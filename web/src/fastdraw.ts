@@ -18,6 +18,20 @@ vec4 place(vec2 p) {
   return vec4((m * vec3(p, 1.0)).xy, 0.0, 1.0);
 }`;
 
+// signed distance to a node's outline: 0 box, 1 ellipse, 2 rounded box
+const SHAPE_DIST = `
+float box(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+float shapeDist(vec2 p, vec2 hb, float kind) {
+  if (kind > 0.5 && kind < 1.5) {
+    vec2 b = max(hb, vec2(1e-4));
+    return (length(p / b) - 1.0) * min(b.x, b.y);           // an ellipse, close enough at node sizes
+  }
+  return box(p, hb, kind > 1.5 ? min(hb.x, hb.y) * 0.5 : 0.0);
+}`;
+
 const NODE_VERT = `
 attribute vec2 aPosition;
 attribute vec4 aBox;       // center x, y; half width, half height
@@ -48,23 +62,106 @@ varying vec4 vStroke;
 varying vec2 vShape;
 uniform highp float uPx;
 uniform vec4 uColor;
-float box(vec2 p, vec2 b, float r) {
-  vec2 q = abs(p) - b + r;
-  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-}
+${SHAPE_DIST}
 void main(void) {
-  float d;
-  if (vShape.x > 0.5 && vShape.x < 1.5) {
-    vec2 b = max(vHalf, vec2(1e-4));
-    d = (length(vLocal / b) - 1.0) * min(b.x, b.y);           // an ellipse, close enough at node sizes
-  } else {
-    d = box(vLocal, vHalf, vShape.x > 1.5 ? min(vHalf.x, vHalf.y) * 0.5 : 0.0);
-  }
+  float d = shapeDist(vLocal, vHalf, vShape.x);
   float bw = vShape.y * 0.5;
   float outer = clamp(0.5 - (d - bw) / uPx, 0.0, 1.0);
   float inner = clamp(0.5 - (d + bw) / uPx, 0.0, 1.0);
   if (outer <= 0.0) discard;
   vec3 rgb = mix(vStroke.rgb, vFill.rgb, bw > 0.0 ? inner / outer : 1.0);
+  float a = outer * vFill.a;
+  gl_FragColor = vec4(rgb * a, a) * uColor;
+}`;
+
+// a pie node: its shape and fill, up to 8 slices running clockwise from the top in a circle of
+// radius min(half width, half height) (ending at aEnds, colors 0xRRGGBB in aCols), then its outline
+const PIE_VERT = `
+attribute vec2 aPosition;
+attribute vec4 aBox;
+attribute vec4 aFill;
+attribute vec4 aStroke;
+attribute vec2 aShape;
+attribute vec4 aPie;       // first slice's start (turns), inner radius (fraction), slice count
+attribute vec4 aEnds0;     // slice ends, in turns after the start
+attribute vec4 aEnds1;
+attribute vec4 aCols0;
+attribute vec4 aCols1;
+${TRANSFORM}
+varying vec2 vLocal;
+varying vec2 vHalf;
+varying vec4 vFill;
+varying vec4 vStroke;
+varying vec2 vShape;
+varying vec4 vPie;
+varying vec4 vEnds0;
+varying vec4 vEnds1;
+varying vec4 vCols0;
+varying vec4 vCols1;
+void main(void) {
+  vec2 h = aBox.zw + aShape.y * 0.5 + uPx * 1.5;
+  vLocal = aPosition * h;
+  gl_Position = place(aBox.xy + vLocal);
+  vHalf = aBox.zw; vFill = aFill; vStroke = aStroke; vShape = aShape;
+  vPie = aPie; vEnds0 = aEnds0; vEnds1 = aEnds1; vCols0 = aCols0; vCols1 = aCols1;
+}`;
+
+const PIE_FRAG = `
+varying vec2 vLocal;
+varying vec2 vHalf;
+varying vec4 vFill;
+varying vec4 vStroke;
+varying vec2 vShape;
+varying vec4 vPie;
+varying vec4 vEnds0;
+varying vec4 vEnds1;
+varying vec4 vCols0;
+varying vec4 vCols1;
+uniform highp float uPx;
+uniform vec4 uColor;
+${SHAPE_DIST}
+// (no indexing by a variable: GLSL ES 1.0 allows only constant or loop indices)
+float pick(vec4 a, vec4 b, int i) {
+  if (i == 0) return a.x; if (i == 1) return a.y; if (i == 2) return a.z; if (i == 3) return a.w;
+  if (i == 4) return b.x; if (i == 5) return b.y; if (i == 6) return b.z; return b.w;
+}
+float endOf(int i) { return pick(vEnds0, vEnds1, i); }
+vec3 colorOf(int i) {
+  float c = pick(vCols0, vCols1, i);
+  return vec3(floor(c / 65536.0), mod(floor(c / 256.0), 256.0), mod(c, 256.0)) / 255.0;
+}
+void main(void) {
+  float d = shapeDist(vLocal, vHalf, vShape.x);
+  float bw = vShape.y * 0.5;
+  float outer = clamp(0.5 - (d - bw) / uPx, 0.0, 1.0);
+  float inner = clamp(0.5 - (d + bw) / uPx, 0.0, 1.0);
+  if (outer <= 0.0) discard;
+  vec3 fill = vFill.rgb;
+  float r = min(vHalf.x, vHalf.y), rho = length(vLocal);
+  float cov = clamp(0.5 - (rho - r) / uPx, 0.0, 1.0);
+  if (vPie.y > 0.0) cov *= clamp(0.5 - (r * vPie.y - rho) / uPx, 0.0, 1.0);
+  if (cov > 0.0) {
+    float turn = fract(atan(vLocal.x, -vLocal.y) / 6.2831853 - vPie.x);   // from the first slice's start, clockwise
+    int n = int(vPie.z + 0.5);
+    float start = 0.0;
+    for (int i = 0; i < 8; i++) {
+      if (i >= n) break;
+      float end = endOf(i);
+      if (turn < end) {
+        vec3 c = colorOf(i);
+        // blend toward the neighbor within a pixel of a slice border (Graphics gets this from multisampling)
+        float px = uPx / max(rho * 6.2831853, 1e-4);
+        float toEnd = end - turn, toStart = turn - start;
+        if (toEnd < toStart && i + 1 < n && end < 0.9999) c = mix(c, colorOf(i + 1), clamp(0.5 - toEnd / px, 0.0, 0.5));
+        else if (toStart <= toEnd && i > 0) c = mix(c, colorOf(i - 1), clamp(0.5 - toStart / px, 0.0, 0.5));
+        else if (toStart <= toEnd && end >= 0.9999 && n > 1) c = mix(c, colorOf(0), clamp(0.5 - toStart / px, 0.0, 0.5));
+        fill = mix(fill, c, cov);
+        break;
+      }
+      start = end;
+    }
+  }
+  vec3 rgb = mix(vStroke.rgb, fill, bw > 0.0 ? inner / outer : 1.0);
   float a = outer * vFill.a;
   gl_FragColor = vec4(rgb * a, a) * uColor;
 }`;
@@ -92,6 +189,41 @@ void main(void) {
   gl_Position = place(mix(a, b, aPosition.x) + n * vAcross);
   vHalf = hw;
   vec4 c = mix(aColor, aColor2, aPosition.x);
+  vColor = vec4(c.rgb, c.a * min(1.0, w / (2.0 * hw)));
+}`;
+
+const CURVE_SEGMENTS = 24;
+
+// a curved edge: a rational quadratic Bezier from aEnds.xy to aEnds.zw with control point
+// aCurve.xy and weight aCurve.z (1: a parabola; cos(half the sweep): a circular arc)
+const CURVE_VERT = `
+attribute vec2 aPosition;  // x: 0 at the source, 1 at the target; y: -1..1 across
+attribute vec4 aEnds;
+attribute vec4 aCurve;
+attribute vec2 aWidth;
+attribute vec4 aColor;
+attribute vec4 aColor2;
+${TRANSFORM}
+varying float vAcross;
+varying float vHalf;
+varying vec4 vColor;
+vec2 at(float t) {
+  float u = 1.0 - t, w = aCurve.z;
+  vec3 p = vec3(aEnds.xy, 1.0) * u * u + vec3(aCurve.xy * w, w) * 2.0 * u * t + vec3(aEnds.zw, 1.0) * t * t;
+  return p.xy / p.z;
+}
+void main(void) {
+  float t = aPosition.x;
+  vec2 p = at(t), d = at(min(t + 0.002, 1.0)) - at(max(t - 0.002, 0.0));
+  float len = length(d);
+  vec2 u = len > 0.0 ? d / len : vec2(1.0, 0.0);
+  vec2 n = vec2(-u.y, u.x);
+  float w = mix(aWidth.x, aWidth.y, t);
+  float hw = max(w * 0.5, uPx * 0.5);
+  vAcross = aPosition.y * (hw + uPx);
+  gl_Position = place(p + n * vAcross);
+  vHalf = hw;
+  vec4 c = mix(aColor, aColor2, t);
   vColor = vec4(c.rgb, c.a * min(1.0, w / (2.0 * hw)));
 }`;
 
@@ -252,9 +384,34 @@ export function edgeLayer() {
     [["aEnds", 4], ["aWidth", 2], ["aColor", 4], ["aColor2", 4]], EDGE_VERT, EDGE_FRAG);
 }
 
+export const PIE_FLOATS = 34;
+export const PIE_SLICES = 8;
+
+export function pieLayer() {
+  return new Instanced([-1, -1, 1, -1, 1, 1, -1, 1],
+    [["aBox", 4], ["aFill", 4], ["aStroke", 4], ["aShape", 2], ["aPie", 4], ["aEnds0", 4], ["aEnds1", 4], ["aCols0", 4], ["aCols1", 4]],
+    PIE_VERT, PIE_FRAG);
+}
+
+export const CURVE_FLOATS = 18;
+
+/** Curved edges: a strip of CURVE_SEGMENTS quads per edge, placed by the vertex shader. */
+export function curveLayer() {
+  const strip: number[] = [], index: number[] = [];
+  for (let i = 0; i <= CURVE_SEGMENTS; i++) strip.push(i / CURVE_SEGMENTS, -1, i / CURVE_SEGMENTS, 1);
+  for (let i = 0; i < CURVE_SEGMENTS; i++) {
+    const k = 2 * i;
+    index.push(k, k + 2, k + 3, k, k + 3, k + 1);
+  }
+  return new Instanced(strip, [["aEnds", 4], ["aCurve", 4], ["aWidth", 2], ["aColor", 4], ["aColor2", 4]], CURVE_VERT, EDGE_FRAG, index);
+}
+
 export type FastLayer = ReturnType<typeof nodeLayer>;
 
 const TRI_FLOATS = 10;
+/** cos and sin of i/k of a half turn, i = 0..k: the points of a round cap */
+const halfTurn = (k: number) => Array.from({ length: 2 * (k + 1) }, (_v, j) => (j % 2 ? Math.sin : Math.cos)(((j >> 1) / k) * Math.PI));
+const CAP4 = halfTurn(4), CAP10 = halfTurn(10);
 const DASH_FLOATS = 14;
 
 /** Dashed and dotted lines, one quad per segment, the dashes cut by the shader (so a long edge costs no more). */
@@ -374,6 +531,18 @@ export class Tris {
       if (round && m === 1) this.dot(p[0], p[1], hw);
       return;
     }
+    if (m === 2 && !closed) {
+      // one segment (most edges): a quad, no joins to work out
+      const ax = p[0], ay = p[1], bx = p[2], by = p[3], L = Math.hypot(bx - ax, by - ay) || 1;
+      const nx = -(by - ay) / L, ny = (bx - ax) / L, ox = nx * hw, oy = ny * hw;
+      this.tri(ax + ox, ay + oy, bx + ox, by + oy, bx - ox, by - oy);
+      this.tri(ax + ox, ay + oy, bx - ox, by - oy, ax - ox, ay - oy);
+      if (round) {
+        this.cap(ax, ay, -nx, -ny, hw, 1);
+        this.cap(bx, by, nx, ny, hw, -1);
+      }
+      return;
+    }
     // the unit normal of segment i (from point i to i + 1; the last wraps when closed)
     const segs = closed ? m : m - 1, nx = new Float64Array(segs), ny = new Float64Array(segs);
     for (let i = 0; i < segs; i++) {
@@ -405,10 +574,11 @@ export class Tris {
 
   /** A half disc of radius r at (x, y), on the side away from the line (normal n, side s). */
   private cap(x: number, y: number, nx: number, ny: number, r: number, s: number) {
-    const k = r < 3 ? 4 : 10, a0 = Math.atan2(ny, nx);
+    const turn = r < 3 ? CAP4 : CAP10;                 // the normal turned by i/k of a half turn
     let px = x + nx * r, py = y + ny * r;
-    for (let i = 1; i <= k; i++) {
-      const t = a0 + s * (i / k) * Math.PI, qx = x + r * Math.cos(t), qy = y + r * Math.sin(t);
+    for (let i = 2; i < turn.length; i += 2) {
+      const c = turn[i], sn = s * turn[i + 1];
+      const qx = x + r * (nx * c - ny * sn), qy = y + r * (nx * sn + ny * c);
       this.tri(x, y, px, py, qx, qy);
       px = qx; py = qy;
     }

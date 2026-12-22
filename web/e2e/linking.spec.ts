@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { boot, clickNode, input, lastError, menu, run } from "./helpers";
+import { boot, clickNode, input, lastError, menu, run, ctxItem } from "./helpers";
 
 test("dicts, sets and f-strings in output link to the graph", async ({ page }) => {
   await boot(page);
@@ -36,7 +36,7 @@ test("right-clicking a histogram bin acts on its query", async ({ page }) => {
   await page.locator(".chart rect.mark").first().click({ button: "right" });
   await expect(page.locator("#menu .menu-head")).toBeVisible();
   // its actions act on the bin's query
-  await page.locator("#menu button", { hasText: "Show labels" }).click();
+  await ctxItem(page, "Show labels");
   await expect(page.locator(".cell-code").last()).toContainText("degree >= 0");
 });
 
@@ -64,7 +64,7 @@ test("alt-click and the menu insert elements as code", async ({ page }) => {
   const grp = page.locator(".result .grp").last();
   const box = (await grp.boundingBox())!;
   await grp.click({ button: "right", position: { x: box.width - 3, y: box.height / 2 } });   // on the "]"
-  await page.locator("#menu button", { hasText: "Insert as code" }).click();
+  await ctxItem(page, "Insert as code");
   await expect(page.locator(input)).toHaveText("v73.color = (v73, v335, v171)");
 });
 
@@ -253,13 +253,13 @@ test("the table filters with Gython and its rows have the element menu", async (
   // right-click a row: the element menu; "Add to selection" fills sel
   await page.locator(".dtable-rows .dtable-row").first().click({ button: "right" });
   await expect(page.locator("#menu .menu-head")).toBeVisible();
-  await page.locator("#menu button", { hasText: "Add to selection (sel)" }).click();
+  await ctxItem(page, "Add to selection (sel)");
   await expect.poll(() => selCount(page)).toBe(1);
   // Actions with nothing else selected but one row: acts on the selected row; clear and act on all 5 shown
   await run(page, "select()");
   await page.locator(".dtable-actions").click();
   await expect(page.locator("#menu .menu-head")).toContainText("5 nodes shown");
-  await page.locator("#menu button", { hasText: "Select these" }).click();
+  await ctxItem(page, "Select these");
   await expect.poll(() => selCount(page)).toBe(5);
   expect(await lastError(page)).toBeNull();
 });
@@ -474,7 +474,7 @@ test("right-clicking selected output acts on just the selected nodes, whole name
   await expect(page.locator("#menu .menu-head")).toContainText("3 nodes");
   expect(await page.evaluate(() => window.getSelection()!.toString())).toBe(names.join(", "));
   const cells = await page.locator(".cell").count();
-  await page.locator("#menu button", { hasText: "Show labels" }).click();
+  await ctxItem(page, "Show labels");
   await expect(page.locator(".cell")).toHaveCount(cells + 1);
   // the cell spells out the nodes, so it means the same when run again or saved
   await expect(page.locator(".cell-code").last()).toHaveText(`(${names.join(", ")}).labelvisible = true`);

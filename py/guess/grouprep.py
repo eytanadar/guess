@@ -377,16 +377,28 @@ def install(session):
         """showGroupsAs("pie", by=dept) draws every collapsed group (or just
         groups=...) as a pie of its members' values of dept; "thumbnail" as a
         small drawing of its members and links; "hull" as the shape around
-        its members, where they were; "node" as a plain node again.
-        groupRepresentations() lists them all; groupRepresentation() adds your
-        own. Matrices (nodeTrix) keep their matrix."""
+        its members, where they were; "matrix" as an adjacency matrix (as
+        matrixGroup); "node" as a plain node again. groupRepresentations() lists
+        them all; groupRepresentation() adds your own. Without groups=, matrices
+        keep their matrix (unless "matrix" is asked for)."""
         g = session.graph
         info = session.groups
         pool = info if groups is None else {x._id for x in (groups if isinstance(groups, (list, tuple, GSet)) else [groups])
                                              if isinstance(x, Node)}
         metas = [g._node_ids[i] for i in pool if i in info and i in g._node_ids and g._alive(g._node_ids[i])]
-        if any(info[m._id].get("matrix") for m in metas) and groups is not None:
-            raise GuessError("matrices keep their matrix: expand(it) and collapse(..., show=...) to draw it another way")
+        # into a matrix or out of one: the group is opened and collapsed again, under its name.
+        # With no groups=, matrices keep their matrix unless "matrix" is asked for.
+        want = str(kind) in ("matrix", "nodetrix")
+        if want or groups is not None:
+            for k, m in enumerate(metas):
+                if bool(info[m._id].get("matrix")) != want:
+                    name, members = m._name, session.ns["expand"](m)
+                    metas[k] = session.ns["collapse"](members, name, show="nodetrix" if want else None)
+        if want:
+            if not metas:
+                raise GuessError("no collapsed groups: make some with collapse(...) or collapseBy(field)")
+            print(f"{len(metas)} group{'s' * (len(metas) != 1)} drawn as matrices")
+            return
         metas = [m for m in metas if not info[m._id].get("matrix")]
         if not metas:
             raise GuessError("no collapsed groups: make some with collapse(...) or collapseBy(field)")
@@ -449,7 +461,7 @@ def install(session):
     def groupRepresentations():
         """The ways collapsed groups can be drawn (showGroupsAs)."""
         print("node: a plain node (the default)")
-        print("matrix: an adjacency matrix (collapse(..., show=\"matrix\"), nodeTrix)")
+        print("matrix: an adjacency matrix (showGroupsAs(\"matrix\"), nodeTrix)")
         for name in sorted(reps):
             doc = reps[name].doc.split("\n")[0]
             print(f"{name}: {doc.split(':', 1)[1].strip() if ':' in doc else doc}")

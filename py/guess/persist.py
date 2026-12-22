@@ -155,7 +155,7 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
                       if info.get("matrix") else [])]
                    for mid, info in groups.items() if mid in g._node_ids],
         "view": {"background": view.background, "image": view.image, "arrow": view.arrow,
-                 "curvature": view.curvature, "edgeColor": view.edge_color, "labels": view.labels,
+                 "curvature": view.curvature, "lombardi": view.lombardi, "edgeColor": view.edge_color, "labels": view.labels,
                  "directedStyle": view.directed,
                  "styles": view.styles, "pie": view.pie, "borderWidth": view.border_width,
                  "slides": getattr(view, "slides", []), "guides": view.guides, "guidesNote": view.guides_note,
@@ -267,6 +267,7 @@ def load(session, data):
     view.image = v.get("image")
     view.arrow = v.get("arrow", {"length": None, "width": None})
     view.curvature = float(v.get("curvature", 0.0))
+    view.lombardi = bool(v.get("lombardi", False))
     view.multi = v.get("multi")
     view.zoom_groups = v.get("zoomGroups")
     view.edge_color = v.get("edgeColor", "original")

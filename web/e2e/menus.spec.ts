@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { boot, input, menu, nodePoint, type } from "./helpers";
+import { boot, ctxItem, input, lastError, menu, nodePoint, run, type } from "./helpers";
 
 const focusInConsole = (page: import("@playwright/test").Page) =>
   page.evaluate(() => !!document.activeElement?.closest(".cm-editor"));
@@ -25,7 +25,7 @@ test("the node menu works from the keyboard and gives focus back", async ({ page
   const m = page.locator("#menu");
   await expect(m).toBeVisible();
   await expect(m).toHaveAttribute("role", "menu");
-  const items = m.locator(":scope > button");
+  const items = m.locator(":scope > button, :scope > .ctx-sub > button");
   await expect(items.first()).toHaveAttribute("role", "menuitem");
   await expect(items.first()).toBeFocused();                // the first command, not a color swatch
   await page.keyboard.press("ArrowDown");
@@ -75,7 +75,7 @@ test("menubar: Enter opens on the first item, Home/End, Tab closes; checkboxes c
   await expect(pop).toBeVisible();
   await expect(pop.locator("#center")).toBeFocused();
   await page.keyboard.press("End");
-  await expect(pop.locator("#clear-output")).toBeFocused();   // View's last item
+  await expect(pop.locator("#btn-tethers")).toBeFocused();   // View's last item
   await page.keyboard.press("Home");
   await expect(pop.locator("#center")).toBeFocused();
   await expect(pop.locator(":scope > #btn-tethers")).toHaveAttribute("aria-checked", "false");
@@ -105,4 +105,94 @@ test("palette: Loading… while it fills, active option announced, focus returns
   await expect(page.locator(".palette-backdrop")).toBeHidden();
   await expect(page.locator(".cell").last()).toContainText("center()");
   expect(await focusInConsole(page)).toBe(true);
+});
+
+test("right-click menus: the empty canvas, and an edge's submenus", async ({ page }) => {
+  const errors = await boot(page);
+  // a point with nothing under it, and a point on an edge
+  const at = await page.waitForFunction(() => {
+    const r = (window as any).__guess.renderer;
+    if (r.tween) return null;
+    const c = r.app.canvas.getBoundingClientRect();
+    let empty = null, edge = null;
+    for (let sx = 20; sx < c.width - 20 && !(empty && edge); sx += 7) {
+      for (let sy = 20; sy < c.height - 20; sy += 7) {
+        const hit = r.hitTest(sx, sy);
+        if (!hit && !empty && r.hullAt(sx, sy) === null) empty = [c.left + sx, c.top + sy];
+        if (hit?.kind === "e" && !edge) edge = [c.left + sx, c.top + sy];
+      }
+    }
+    return empty && edge ? { empty, edge } : null;
+  });
+  const { empty, edge } = (await at.jsonValue()) as { empty: number[]; edge: number[] };
+  const nodes = await page.evaluate(() => (window as any).__guess.renderer.nodes.size);
+  await page.mouse.click(empty[0], empty[1], { button: "right" });
+  await expect(page.locator("#menu .menu-head")).toContainText("graph");
+  await ctxItem(page, "Add a node here");
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.nodes.size)).toBe(nodes + 1);
+  await run(page, "undo()");
+  await page.mouse.click(edge[0], edge[1], { button: "right" });
+  await expect(page.locator("#menu .ctx-sub-title", { hasText: "Line style" })).toBeVisible();
+  await ctxItem(page, /^dashed$/);
+  await expect(page.locator(".cell").last()).toContainText('.linestyle = "dashed"');
+  expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("Centrality: size or color is chosen once for every measure; group links and the palette show state", async ({ page }) => {
+  const errors = await boot(page);
+  await page.evaluate(() => localStorage.removeItem("guess.centralityBy"));
+  // choosing color keeps the menu open, and the measures then color nodes
+  await menu(page, "Analyze", "Show as color");
+  await expect(page.getByRole("menuitemradio", { name: "Show as color" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("menuitemradio", { name: "Show as size" })).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("menuitem", { name: "Degree", exact: true }).click();
+  await expect(page.locator(".cell").last()).toContainText('degree >> color("#fff3b0", "#d7263d")');
+  await menu(page, "Analyze", "Show as size");
+  await page.getByRole("menuitem", { name: "Betweenness", exact: true }).click();   // the menu stayed open
+  await expect(page.locator(".cell").last()).toContainText("betweenness >> size");
+  await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
+  // Links between groups: the mode in use is checked
+  await run(page, "collapseBy(dept)");
+  await menu(page, "Groups", "Every link");
+  await expect(page.locator('[data-group-links="each"]')).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator('[data-group-links=""]')).toHaveAttribute("aria-checked", "false");
+  // the palette lists a command that needs a selection, saying why it can't run yet
+  await run(page, "select([])");
+  await page.locator(input).click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.locator(".palette input").fill("Show only the selection");
+  await expect(page.locator(".palette-item").first()).toContainText("Not yet: Nothing selected");
+  await page.keyboard.press("Escape");
+  expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("groups: Draw groups as checks the look they share; Show as matrix and Ungroup in a group's menu", async ({ page }) => {
+  await boot(page);
+  const checked = async () => {
+    await page.locator(".menu-title", { hasText: "Groups" }).click();
+    const on = await page.locator('[data-group-show][aria-checked="true"]').evaluateAll((bs) => bs.map((b) => (b as HTMLElement).dataset.groupShow));
+    await page.keyboard.press("Escape");
+    return on;
+  };
+  await run(page, "inner = collapse(dept == 'dept1', 'inner')\nouter = collapse([inner] + list(dept == 'dept2'), 'outer')\ncollapse(dept == 'dept3', 'three')\ncenter()");
+  expect(await checked()).toEqual(["node"]);
+  await run(page, 'showGroupsAs("thumbnail", groups=three)');
+  expect(await checked()).toEqual([]);                   // drawn two ways: nothing checked
+  // a group's own menu: Show as → Matrix, and Ungroup only where groups nest
+  const open = async (name: string) => {
+    const [x, y] = await nodePoint(page, name);
+    await page.mouse.click(x, y, { button: "right" });
+  };
+  await open("three");
+  await expect(page.locator("#menu button", { hasText: "Ungroup" })).toHaveCount(0);
+  await ctxItem(page, /^Matrix$/);
+  await expect.poll(() => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].some((n: any) => n.l.startsWith("three") && n.mx))).toBe(true);
+  await open("outer");
+  await ctxItem(page, /^Ungroup/);
+  await expect.poll(() => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()].filter((n: any) => n.m && n.v).length)).toBe(1);
+  expect(await lastError(page)).toBeNull();
+  await run(page, 'showGroupsAs("matrix")');
+  expect(await checked()).toEqual(["matrix"]);
 });

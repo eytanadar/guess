@@ -485,6 +485,25 @@ def install(session):
                     m.weight = _num(e.weight, 1.0)
 
     @cmd
+    def ungroup(node):
+        """ungroup(group) expands a group and every group nested inside it, back to
+        the nodes it was made of (expand opens one level). Returns them."""
+        if isinstance(node, (list, tuple, set, frozenset, GSet)):
+            out = []
+            for m in list(node):
+                out.extend(ungroup(m))
+            return GSet(out, "ungrouped nodes")
+        name = getattr(node, "_name", node)
+        out, todo = [], list(expand(node))
+        while todo:
+            x = todo.pop()
+            if isGroup(x):
+                todo.extend(expand(x))
+            else:
+                out.append(x)
+        return GSet(out, f"members of {name}")
+
+    @cmd
     def expandAll():
         """Expand every collapsed group (repeatedly, for nested groups)."""
         while True:

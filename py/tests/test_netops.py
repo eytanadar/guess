@@ -113,6 +113,12 @@ def test_edge_direction_transforms():
         [("ab", False, 3.0), ("bc", False, 2.0)]
     assert s.run("toDirected()") and ev(s, "len(g.edges), all(e.directed for e in g.edges)") == (4, True)
     assert s.run("undo()") and ev(s, "len(g.edges)") == 2
+    graph(s, [("a", "b"), ("b", "c")], directed=True, weights=[5, 2])
+    assert s.run("setDirected(g.edges[0], false)"), s.rec.of("error")      # one edge, fields kept
+    assert sorted(ev(s, "[(e.node1.name + e.node2.name, e.directed, e.weight) for e in g.edges]")) == \
+        [("ab", False, 5.0), ("bc", True, 2.0)]
+    assert s.run("setDirected(g.edges)") and ev(s, "all(e.directed for e in g.edges)")
+    assert s.run("undo()") and ev(s, "sorted(e.directed for e in g.edges)") == [False, True]
     graph(s, [("h", "a"), ("h", "b"), ("h", "c"), ("a", "b")], weights=[3, 2, 1, 1])
     assert s.run("keepStrongest(1)"), s.rec.of("error")
     # each node keeps its strongest: h-a (h, a), h-b (b), h-c (c); a-b goes

@@ -19,8 +19,10 @@ export interface NodeRec {
   bw?: number;
   l: string; lv: boolean; lc: number; v: boolean;
   img: string | null;
-  /** 1 if this node is a collapsed group (meta-node) */
+  /** 1 if this node is a collapsed group (meta-node), 2 if it holds other groups */
   m?: number;
+  /** how a collapsed group is drawn (showGroupsAs: "pie", "thumbnail", "hull", …); absent: a plain node, or a matrix (mx) */
+  gk?: string;
   /** marks drawn over its shape (a pie, or a collapsed group's representation, py/guess/grouprep.py),
    *  placed in the node's box (0..1 across and down); f: 0 fills the shape with the canvas color; s: a shape to use instead */
   gl?: { m: GlyphMark[]; f?: 0; s?: number; b?: 1 };
@@ -140,6 +142,10 @@ export interface Overlay {
   curvature: number;
   /** how directed edges show direction: taper (default), fade (dark to light) or arrow (arrowheads) */
   directedStyle?: "taper" | "fade" | "arrow";
+  /** lombardiEdges(live=true): dragging a node refits its edges' arcs */
+  lombardi?: boolean;
+  /** groupLinks(mode): how links to collapsed groups are drawn (null: the defaults) */
+  groupLinks?: string | null;
   edgeColor?: "original" | "source" | "target" | "mixed";
   /** names of saved styles (defineStyle) */
   styles?: string[];

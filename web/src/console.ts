@@ -4,9 +4,9 @@
 // working cell to edit and run again.
 import { redactKeys } from "./llm";
 import { reflowDoc } from "./help";
-import { Compartment, EditorState, Prec, StateField, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, Prec, StateEffect, StateField, type Extension } from "@codemirror/state";
 import {
-  EditorView, hoverTooltip, keymap, placeholder, drawSelection, tooltips, showTooltip, rectangularSelection,
+  Decoration, type DecorationSet, EditorView, WidgetType, hoverTooltip, keymap, placeholder, drawSelection, tooltips, showTooltip, rectangularSelection,
   crosshairCursor, type Command, type Tooltip,
 } from "@codemirror/view";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
@@ -147,6 +147,18 @@ export class Console {
   constructor(root: HTMLElement, private host: ConsoleHost) {
     root.classList.add("console");
     this.out = el("div", "console-out");
+    // at the end, the console stays at the end when it changes size (a panel docked below it,
+    // the find bar, the window); scrolled up to read something, it stays where it is
+    // (a failed cell's code going back into the input box shrinks it too). A scroll event can
+    // arrive after the resize, so "at the end" is measured against the height it had before.
+    let atEnd = true, height = 0;
+    this.out.addEventListener("scroll", () => {
+      atEnd = this.out.scrollHeight - this.out.scrollTop - (height || this.out.clientHeight) < 8;
+    });
+    new ResizeObserver(() => {
+      if (atEnd) this.scroll();
+      height = this.out.clientHeight;
+    }).observe(this.out);
     this.findInput.type = "search";
     this.findInput.placeholder = "Find in output…";
     this.findInput.oninput = () => this.applyFind();
@@ -303,6 +315,7 @@ export class Console {
       /* storage unavailable */
     }
     return [
+      errorMarks,
       this.vimMode.of(vimOn ? vim() : []),
       history(),
       drawSelection(),
@@ -516,7 +529,7 @@ export class Console {
   /** The executed cells, for notebook and report export. */
   cellsForExport(): ExportCell[] {
     const showMoves = this.out.classList.contains("show-moves");
-    return [...this.archived, ...[...this.out.querySelectorAll<HTMLElement>(".cell")].map((c) => this.exportCell(c))]
+    return [...this.archived, ...[...this.out.querySelectorAll<HTMLElement>(".cell:not(.pending)")].map((c) => this.exportCell(c))]
       .map((c) => ({ ...c, hidden: c.hidden && !showMoves }));
   }
 
@@ -862,6 +875,9 @@ export class Console {
     });
   }
   private lastCellText = "";
+  private cellSeq = 0;
+  /** where the running cell's error is (line from 1, columns from 0), to mark in the working cell */
+  private errAt: { line: number; col?: number; end?: number } | null = null;
 
   /** A hidden cell (a node drag) is a normal command — history(), undo, logs and
    * exports include it — but stays out of sight unless "Show hidden commands" is on,
@@ -904,10 +920,12 @@ export class Console {
       this.lastCellText = cell.out.innerText;
       if (!hidden) this.lastError = ok ? null : this.lastCellText.slice(0, 600);
       // a failed command comes back to the working cell (unless something is typed there), to fix in place
-      if (!ok && !hidden && badge !== "assistant" && !this.code().trim()) this.setCode(code);
+      const back = !ok && !hidden && badge !== "assistant" && !this.code().trim();
+      if (back) this.setCode(code);
+      if (!ok && badge !== "assistant") this.pendFailure(cell, back);
       this.runsThisVisit++;
       if (/\bdemo\(/.test(code)) this.newcomer = false;
-      if (!hidden && !badge) await this.startLive(cell, code);
+      if (ok && !hidden && !badge) await this.startLive(cell, code);
       this.nextHint();
       if (this.watched.size) await this.runWatched();
       else this.host.afterRun?.();
@@ -915,10 +933,45 @@ export class Console {
     }
   }
 
+  /** A command that failed was undone (py session.run): it isn't kept as a numbered cell. Only
+   *  what it printed and its error stay, at the end of the output, until the next command;
+   *  its code is back in the working cell to fix (`back`). */
+  private pendFailure(cell: Cell, back: boolean) {
+    const root = cell.root;
+    // the spot the error points at, marked in the code that came back, with the caret there
+    const at = this.errAt, doc = this.view.state.doc;
+    if (back && at && at.line <= doc.lines) {
+      const ln = doc.line(at.line);
+      const caret = at.col !== undefined ? Math.min(ln.from + at.col, ln.to) : ln.from + /^\s*/.exec(ln.text)![0].length;
+      this.view.dispatch({ effects: markError.of(at), selection: { anchor: caret }, scrollIntoView: true });
+    }
+    // the failing line, as marked in the cell's code, stays under the error
+    const bad = back ? root.querySelector(".cell-code .code-line.err-line") : null;
+    if (bad) {
+      const line = el("div", "pending-line");
+      line.append(bad);
+      cell.out.append(line);
+    }
+    root.classList.add("pending");
+    root.classList.remove("hidden-move");
+    root.querySelector(".cell-head")?.remove();
+    if (back) root.querySelector(".cell-code")?.remove();   // else it stays here: the input box was in use
+    if (Number(root.dataset.n) === this.cellCount) this.cellCount--;
+    delete root.dataset.n;
+    const note = el("div", "pending-note");
+    note.textContent = `Nothing was changed: the command was undone.${back ? " Its code is below, to fix and run again." : ""}`;
+    cell.out.append(note);
+    this.scroll();
+  }
+
   private newCell(code: string, hidden = false): Cell {
+    for (const p of this.out.querySelectorAll(".cell.pending")) p.remove();   // the last failure's error
+    this.errAt = null;
+    this.view.dispatch({ effects: markError.of(null) });
     const n = ++this.cellCount;
     const root = el("div", hidden ? "cell hidden-move" : "cell");
     root.dataset.n = String(n);
+    root.dataset.seq = String(++this.cellSeq);   // never reused (a failed cell gives its number back)
     const head = el("div", "cell-head");
     const num = el("button", "cell-num");
     num.textContent = `[${n}]`;
@@ -1452,6 +1505,7 @@ export class Console {
       d.textContent = where + t;
     }
     if (line && this.currentCell) {
+      this.errAt = { line, col, end };
       const lines = this.currentCell.querySelectorAll(".cell-code .code-line");
       const lineEl = lines[line - 1] as HTMLElement | undefined;
       lineEl?.classList.add("err-line");
@@ -1781,6 +1835,40 @@ function docDom(doc: string) {
   }
   return d;
 }
+
+/** The error of a failed command, marked in its code back in the working cell: the line,
+ *  and the columns it points at (a thin mark where something is missing). Edits carry the
+ *  marks along; the next run clears them. */
+class ErrGap extends WidgetType {
+  toDOM() {
+    return el("span", "err-at err-gap");
+  }
+}
+const markError = StateEffect.define<{ line: number; col?: number; end?: number } | null>();
+const errorMarks = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(marks, tr) {
+    marks = marks.map(tr.changes);
+    for (const e of tr.effects) {
+      if (!e.is(markError)) continue;
+      const at = e.value, doc = tr.state.doc;
+      if (!at || at.line > doc.lines) {
+        marks = Decoration.none;
+        continue;
+      }
+      const ln = doc.line(at.line);
+      const ranges = [Decoration.line({ class: "cm-err-line" }).range(ln.from)];
+      if (at.col !== undefined) {
+        const a = Math.min(ln.from + at.col, ln.to), b = Math.min(ln.from + (at.end ?? at.col), ln.to);
+        ranges.push(b > a ? Decoration.mark({ class: "cm-err-at" }).range(a, b)
+          : Decoration.widget({ widget: new ErrGap(), side: 1 }).range(a));
+      }
+      marks = Decoration.set(ranges, true);
+    }
+    return marks;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
 
 /** Mark columns [from, to) of a highlighted code line (whose text is spread over
  *  token spans): wrap them in .err-at, or, when from == to (something missing

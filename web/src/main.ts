@@ -17,7 +17,7 @@ import { SplitView } from "./split";
 import { BUILD, VERSION } from "./version";
 import { icon, iconizeToolbar } from "./icons";
 import { fastTips } from "./fasttips";
-import { BRUSH_FIELDS, BRUSH_TYPE, PropsPanel, shapeName, type Brush } from "./props";
+import { ARROWHEADS, BRUSH_FIELDS, BRUSH_TYPE, PropsPanel, SHAPES, shapeName, type Brush } from "./props";
 import { loadStamps, saveStamps, STAMP_FIELDS, type Stamp } from "./stamps";
 import { toGIF, toPDF, toPS } from "./rasterexport";
 import { FONT_NOTE_EVENT, svgToPDF } from "./svgpdf";
@@ -133,10 +133,12 @@ const renderer = new Renderer($("#graph"), {
     if (sampling && sampling !== "brush") void previewSample(hit);
   },
   context: (hit, x, y) => {
-    // right-clicking a selected node acts on the whole selection
-    if (hit?.kind === "n" && renderer.selection.has(hit.id) && renderer.selection.size > 1) {
-      openMenu([...renderer.selection].map((id) => ["n", id] as Item), x, y);
+    // right-clicking a selected node or edge acts on the whole selection, nodes and edges
+    const inSel = hit && (hit.kind === "n" ? renderer.selection : renderer.edgeSelection).has(hit.id);
+    if (inSel && renderer.selection.size + renderer.edgeSelection.size > 1) {
+      openMenu(nodeEdgeItems([...renderer.selection], [...renderer.edgeSelection]), x, y);
     } else if (hit) openMenu([[hit.kind, hit.id]], x, y);
+    else openCanvasMenu(x, y);
   },
   held: (pos, done) => {
     pos = fisheyeTrue(pos);
@@ -166,6 +168,12 @@ const renderer = new Renderer($("#graph"), {
       for (let k = 0; k < moves.length; k += 3) {
         const e = nodeExpr(moves[k]);
         lines.push(`${e}.x = ${fmtNum(moves[k + 1], false)}; ${e}.y = ${fmtNum(moves[k + 2], false)}`);
+      }
+      // lombardiEdges(live=true): the arcs refit during the drag, in the same cell (one undo step)
+      // shortcut: an edge is named by its ends, so parallel edges all get the arc; name edges by id if that matters
+      for (const [id, k] of renderer.takeArcs()) {
+        const e = spellItems([["e", id]]);
+        if (e) lines.push(`${e}.arc = ${fmtNum((k * 180) / Math.PI, false)}`);
       }
       void term.submit(lines.join("\n"), { hidden: true });
     });
@@ -1516,6 +1524,9 @@ function handle(m: FromWorker) {
       renderer.setOverlay(m);
       renderLegends(m.legends);
       $("#curved").setAttribute("aria-pressed", String(m.curvature > 0));
+      $("#lombardi-live").setAttribute("aria-pressed", String(!!m.lombardi));
+      for (const b of document.querySelectorAll<HTMLElement>("[data-group-links]")) b.setAttribute("aria-checked", String(b.dataset.groupLinks === (m.groupLinks ?? "")));
+      for (const b of document.querySelectorAll<HTMLElement>("[data-direction]")) b.setAttribute("aria-checked", String(b.dataset.direction === (m.directedStyle ?? "taper")));
       $("#label-outlines").setAttribute("aria-pressed", String(!!m.labels?.outline));
       $("#label-cull").setAttribute("aria-pressed", String(!!m.labels?.cull));
       $("#raise-changed").setAttribute("aria-pressed", String(m.raiseChanged ?? true));
@@ -1910,13 +1921,67 @@ async function targetExpr(items: Item[]): Promise<string> {
   return menuExpr ?? spellItems(items) ?? "()";
 }
 
+/** A command in the context menu or one of its submenus. */
+function menuButton(to: HTMLElement, label: string, fn: () => unknown, title?: string) {
+  const b = document.createElement("button");
+  b.textContent = label;
+  if (title) b.title = title;
+  b.onclick = async () => {
+    closeMenu();
+    await fn();
+  };
+  to.append(b);
+  return b;
+}
+/** A line between the context menu's sections (none at the top, none twice). */
+function menuSep() {
+  const last = menu.lastElementChild;
+  if (!last || last.matches(".menu-sep, .menu-head, .swatches")) return;
+  const d = document.createElement("div");
+  d.className = "menu-sep";
+  menu.append(d);
+}
+/** A submenu of the context menu, opened by pointing at it, clicking it or →; left out when empty. */
+function menuSub(label: string, fill: (pop: HTMLElement) => void) {
+  const wrap = document.createElement("div");
+  wrap.className = "ctx-sub";
+  const t = document.createElement("button");
+  t.className = "ctx-sub-title";
+  t.textContent = label;
+  t.setAttribute("aria-haspopup", "menu");
+  const pop = document.createElement("div");
+  pop.className = "ctx-pop";
+  pop.setAttribute("role", "menu");
+  fill(pop);
+  if (!pop.childElementCount) return;
+  t.onclick = () => pop.querySelector("button")?.focus();
+  // near the window's bottom, the submenu moves up to fit
+  const fit = () => {
+    pop.style.top = "";
+    pop.style.display = "block";
+    const over = pop.getBoundingClientRect().bottom - window.innerHeight + 8;
+    pop.style.display = "";
+    if (over > 0) pop.style.top = `${-5 - over}px`;
+  };
+  wrap.addEventListener("pointerenter", fit);
+  wrap.addEventListener("focusin", fit);
+  wrap.append(t, pop);
+  menu.append(wrap);
+}
+const STRAIGHT = "removeBundles(); straightenEdges()";
+const LINE_STYLE_NAMES = ["solid", "dashed", "dotted", "taper", "wave", "double", "fuzzy", "gradient", "flow", "fade"];
+
+/** The right-click menu of nodes and edges (and of legend rows, console output, table rows and
+ *  chart marks, with expr: the query naming them). Its sections, in this order: select,
+ *  appearance, structure, visibility, navigate, Python's own items, More (the code). */
 function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; title?: string } = {}) {
   items = items.filter((i) => i[0] !== "h");
   if (!items.length) return;
   hideTip();
   menuExpr = opts.expr ?? null;
-  const nodes = items.filter((i) => i[0] === "n").length;
-  const edges = items.length - nodes;
+  const nodeIds = items.filter((i) => i[0] === "n").map((i) => i[1]);
+  const edgeIds = items.filter((i) => i[0] === "e").map((i) => i[1]);
+  const nodes = nodeIds.length, edges = edgeIds.length;
   menu.replaceChildren();
   const head = document.createElement("div");
   head.className = "menu-head";
@@ -1927,45 +1992,130 @@ function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; ti
     : count;
   menu.append(head);
 
-  const act = (label: string, fn: () => unknown) => {
-    const b = document.createElement("button");
-    b.textContent = label;
-    b.onclick = async () => {
-      closeMenu();
-      await fn();
-    };
-    menu.append(b);
-  };
+  const act = (label: string, fn: () => unknown, to: HTMLElement = menu) => menuButton(to, label, fn);
   const runOn = (code: (t: string) => string) => async () => term.submit(code(await targetExpr(items)), QUIET);
+  const askNumber = (title: string, label: string, value: string, code: (t: string, v: number) => string) => async () => {
+    const v = await ask({ title, label, value, type: "number" });
+    if (v && !isNaN(Number(v))) await runOn((t) => code(t, Number(v)))();
+  };
+  // one element itself, not a legend row or chart mark standing for a query
+  const one = items.length === 1 && !opts.expr;
+  const node = one && nodes ? renderer.nodes.get(nodeIds[0]) : undefined;
+  const edge = one && edges ? renderer.edges.get(edgeIds[0]) : undefined;
+  const directed = edgeIds.some((id) => renderer.edges.get(id)?.d);
 
   menuSwatches((c) => runOn((t) => `${t}.color = ${colorExpr(c)}`)());
+  // a collapsed group: its own commands first
+  if (node?.m) {
+    act("Expand", runOn((t) => `expand(${t})`));
+    if (node.m === 2) act("Ungroup (all the way down)", runOn((t) => `ungroup(${t})`));
+    menuSub("Show as", (pop) => {
+      act("Plain node", runOn((t) => `showGroupsAs("node", groups=${t})`), pop);
+      act("Pie of a field…", async () => {
+        const f = await pickNodeField("Show the group as a pie of");
+        if (f) await runOn((t) => `showGroupsAs("pie", groups=${t}, by=${f})`)();
+      }, pop);
+      act("Thumbnail", runOn((t) => `showGroupsAs("thumbnail", groups=${t})`), pop);
+      act("Hull", runOn((t) => `showGroupsAs("hull", groups=${t})`), pop);
+      act("Matrix", runOn((t) => `showGroupsAs("matrix", groups=${t})`), pop);
+    });
+    menuSep();
+  }
+
+  // select
   act(items.length === 1 ? "Select" : "Select these", () => selectItems(items, false));
-  if (nodes > 1) act("Encircle", runOn((t) => `encircle(${t})`));
   act("Add to selection (sel)", () => selectItems(items, true));
-  if (nodes) {
-    act("Show labels", runOn((t) => `${t}.labelvisible = true`));
-    act("Hide labels", runOn((t) => `${t}.labelvisible = false`));
-    act("Size 5 / 10 / 20 …", async () => {
-      const v = await ask({ title: "Node size", label: "Size", value: "15", type: "number" });
-      if (v && !isNaN(Number(v))) await runOn((t) => `${t}.size = ${Number(v)}`)();
-    });
-    act("Style: circle", runOn((t) => `${t}.style = "circle"`));
-    act("Style: square", runOn((t) => `${t}.style = "square"`));
-  }
-  if (edges && !nodes) {
-    act("Width…", async () => {
-      const v = await ask({ title: "Edge width", label: "Width", value: "3", type: "number" });
-      if (v && !isNaN(Number(v))) await runOn((t) => `${t}.width = ${Number(v)}`)();
+  if (node) {
+    menuSub("Select neighbors", (pop) => {
+      for (const k of [1, 2, 3]) act(`Within ${k} step${k === 1 ? "" : "s"}`, runOn((t) => `select(${t}.neighbors(${k === 1 ? "" : `hops=${k}`}))`), pop);
     });
   }
-  if (nodes) {
-    const ids = items.filter((i) => i[0] === "n").map((i) => i[1]);
-    act("Duplicate", () => void duplicateSelection(ids));
-    act("New cluster", () => void newCluster(ids));
-    if (ids.length > 1) act("Align…", () => void alignSelection(ids));
+  if (edge) {
+    act("Select its two nodes", runOn((t) => `select((${t}.node1, ${t}.node2))`));
+    const pair = (e: { s: number; t: number }) => e.s < e.t ? `${e.s},${e.t}` : `${e.t},${e.s}`;
+    const same = [...renderer.edges.values()].filter((e) => e.v && pair(e) === pair(edge));
+    if (same.length > 1) act(`Select parallel edges (${same.length})`, () => selectItems(same.map((e) => ["e", e.i] as Item), false));
   }
-  act("Select similar…", () => void selectSimilar(items.filter((i) => i[0] === "n").map((i) => i[1]), items.filter((i) => i[0] === "e").map((i) => i[1])));
-  if (items.length === 1 && !opts.expr) act("Save as stamp", () => void saveStamp(items[0][0] as "n" | "e", items[0][1]));
+  act("Select similar…", () => void selectSimilar(nodeIds, edgeIds));
+
+  // appearance
+  menuSep();
+  if (nodes) {
+    menuSub(node ? "Label" : "Labels", (pop) => {
+      act("Show labels", runOn((t) => `${t}.labelvisible = true`), pop);
+      act("Hide labels", runOn((t) => `${t}.labelvisible = false`), pop);
+      if (node) {
+        act("Edit text…", async () => {
+          const v = await ask({ title: "Label", label: "Text", value: node.l ?? node.name, allowEmpty: true });
+          if (v !== null && v !== undefined) await runOn((t) => `${t}.label = ${JSON.stringify(v)}`)();
+        }, pop);
+      }
+    });
+    act("Size…", askNumber("Node size", "Size", "15", (t, v) => `${t}.size = ${v}`));
+    menuSub("Shape", (pop) => {
+      for (const [name] of SHAPES) if (name !== "image") act(name, runOn((t) => `${t}.style = "${name}"`), pop);
+    });
+  }
+  if (edges) {
+    act("Width…", askNumber("Edge width", "Width", "3", (t, v) => `${t}.width = ${v}`));
+    menuSub("Line style", (pop) => {
+      for (const s of LINE_STYLE_NAMES) act(s, runOn((t) => `${t}.linestyle = "${s}"`), pop);
+    });
+    if (directed) {
+      menuSub("Arrowhead", (pop) => {
+        for (const a of ARROWHEADS) act(a, runOn((t) => `${t}.arrowhead = "${a}"`), pop);
+      });
+    }
+    menuSub("Curve", (pop) => {
+      act("Straight", runOn((t) => `${t}.arc = 0`), pop);
+      act("Arc to the left", runOn((t) => `${t}.arc = -25`), pop);
+      act("Arc to the right", runOn((t) => `${t}.arc = 25`), pop);
+    });
+  }
+  if (nodes) act("Duplicate", () => void duplicateSelection(nodeIds));
+
+  // structure
+  menuSep();
+  if (node) {
+    menuSub("Lay out around it", (pop) => {
+      act("Radial", runOn((t) => `radialLayout(${t})`), pop);
+      act("Focus rings", runOn((t) => `focusLayout(${t})`), pop);
+      act("Tree from here", runOn((t) => `treeLayout(${t})`), pop);
+      act("Bubble tree", runOn((t) => `bubbleTreeLayout(${t})`), pop);
+    });
+    act("Shortest path to…", async () => {
+      const v = (await ask({ title: "Shortest path", label: "To the node named", value: "" }))?.trim();
+      if (!v) return;
+      const to = [...renderer.nodes.values()].find((n) => n.name === v || n.l === v);
+      if (!to) return void (status.textContent = `No node named ${v}`);
+      await runOn((t) => `select(shortestPath(${t}, ${nodeExpr(to.i)}))`)();
+    });
+  }
+  if (nodes > 1 || (nodes && opts.expr)) {
+    menuSub("Group", (pop) => {
+      if (!opts.expr) act("New cluster…", () => void newCluster(nodeIds), pop);
+      act("Encircle", runOn((t) => `encircle(${t})`), pop);
+      act("Collapse into a group", runOn((t) => `collapse(${t})`), pop);
+      act("Show as a matrix", runOn((t) => `matrixGroup(${t})`), pop);
+    });
+    menuSub("Align and distribute", (pop) => {
+      for (const [side, label] of [["left", "Align left"], ["center", "Align centers"], ["right", "Align right"],
+        ["top", "Align top"], ["middle", "Align middles"], ["bottom", "Align bottom"]]) {
+        act(label, runOn((t) => `alignNodes("${side}", nodes=${t})`), pop);
+      }
+      act("Distribute horizontally", runOn((t) => `distributeNodes("x", nodes=${t})`), pop);
+      act("Distribute vertically", runOn((t) => `distributeNodes("y", nodes=${t})`), pop);
+    });
+    act("New graph from these", runOn((t) => `subgraph(${t})`));
+  }
+  if (edges && directed) act("Reverse direction", runOn((t) => `reverseEdges(${t})`));
+  if (edges) {
+    if (edgeIds.some((id) => !renderer.edges.get(id)?.d)) act("Make directed", runOn((t) => `setDirected(${t})`));
+    if (directed) act("Make undirected", runOn((t) => `setDirected(${t}, false)`));
+  }
+
+  // visibility, navigate
+  menuSep();
   act("Hide", runOn((t) => `${t}.visible = false`));
   act("Delete", async () => {
     const ok = await runOn((t) => `remove(${t})`)();
@@ -1975,33 +2125,85 @@ function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; ti
     }
   });
   act("Center on", runOn((t) => `center(${t})`));
+
   // entries added from Python: NodeEditorPopup / EdgeEditorPopup / GraphElementPopup
   const scope = nodes && edges ? "ne" : nodes ? "n" : "e";
   const extra = customMenuItems.filter((i) => i.scope === scope);
   if (extra.length) {
-    const sep = document.createElement("div");
-    sep.className = "menu-sep";
-    menu.append(sep);
+    menuSep();
     for (const it of extra) act(it.label, () => uiEvent(it.id, "menuEvent", items));
   }
   const exprHere = menuExpr;
-  act("Insert as code", () => insertItems(items, exprHere));
-  if (items.length === 1) {
-    act("Show the code that changed it", async () => {
-      const info = await request<Info | null>((id) => ({ type: "describe", id, kind: items[0][0] as "n" | "e", ident: items[0][1] }));
-      const newest = info?.prov?.[0];
-      if (!newest) term.note("No console cell has changed it (it is as loaded).");
-      else if (!term.reveal(newest[1])) term.note(`[${newest[1]}] ${newest[2]} (no longer in the console)`);
-    });
-  }
-  act("Assign to variable…", async () => {
-    const name = await ask({ title: "Assign to a variable", note: `${items.length === 1 ? "This item" : `These ${items.length} items`} will be available in the console under this name.`, label: "Name", value: "foo", ok: "Assign" });
-    if (!name) return;
-    if (!/^[A-Za-z_]\w*$/.test(name.trim()) || PY_KEYWORDS.has(name.trim())) {
-      term.error(`invalid variable name: ${name}`);
-      return;
+  menuSep();
+  menuSub("More", (pop) => {
+    if (one) act("Save as stamp", () => void saveStamp(items[0][0] as "n" | "e", items[0][1]), pop);
+    act("Insert as code", () => insertItems(items, exprHere), pop);
+    if (items.length === 1) {
+      act("Show the code that changed it", async () => {
+        const info = await request<Info | null>((id) => ({ type: "describe", id, kind: items[0][0] as "n" | "e", ident: items[0][1] }));
+        const newest = info?.prov?.[0];
+        if (!newest) term.note("No console cell has changed it (it is as loaded).");
+        else if (!term.reveal(newest[1])) term.note(`[${newest[1]}] ${newest[2]} (no longer in the console)`);
+      }, pop);
     }
-    await runOn((t) => `${name.trim()} = ${t}`)();
+    act("Assign to variable…", async () => {
+      const name = await ask({ title: "Assign to a variable", note: `${items.length === 1 ? "This item" : `These ${items.length} items`} will be available in the console under this name.`, label: "Name", value: "foo", ok: "Assign" });
+      if (!name) return;
+      if (!/^[A-Za-z_]\w*$/.test(name.trim()) || PY_KEYWORDS.has(name.trim())) {
+        term.error(`invalid variable name: ${name}`);
+        return;
+      }
+      await runOn((t) => `${name.trim()} = ${t}`)();
+    }, pop);
+  });
+  placeMenu(x, y);
+}
+
+/** Layout commands run from the Layout menu, the latest first, for the empty canvas's menu. */
+const recentLayouts: HTMLButtonElement[] = [];
+for (const b of document.querySelectorAll<HTMLButtonElement>(".menubar .menu-root")) {
+  if (b.querySelector(".menu-title")?.textContent !== "Layout") continue;
+  b.querySelector(".menu-pop")!.addEventListener("click", (ev) => {
+    const it = (ev.target as HTMLElement).closest<HTMLButtonElement>("button[data-run], button[data-run-sel], button[data-run-field]");
+    if (!it) return;
+    recentLayouts.splice(0, recentLayouts.length, it, ...recentLayouts.filter((x) => x !== it).slice(0, 4));
+  });
+}
+
+/** Right-click on the empty canvas: fit, add a node or a note there, paste, select, lay out, export. */
+function openCanvasMenu(x: number, y: number) {
+  hideTip();
+  menuExpr = null;
+  menu.replaceChildren();
+  const head = document.createElement("div");
+  head.className = "menu-head";
+  head.textContent = `graph (${renderer.nodes.size} nodes)`;
+  menu.append(head);
+  const r = $("#graph").getBoundingClientRect();
+  const at = renderer.toWorld(x - r.left, y - r.top);
+  const act = (label: string, fn: () => unknown, to: HTMLElement = menu) => menuButton(to, label, fn);
+  const click = (sel: string) => () => $<HTMLButtonElement>(sel).click();
+  act("Fit graph", click("#center"));
+  act("Add a node here", async () => {
+    const v = freeNodeName();
+    await term.submit(`${newNodeCode(v, at.x, at.y)}; select(${v})`, EDIT);
+    givenNames.delete(v);
+  });
+  act("Add a note here…", () => writeNote([at.x, at.y], null, null, null));
+  act("Paste data…", click("#paste-data"));
+  menuSep();
+  act("Select all nodes", () => term.submit("select(g.nodes)", QUIET));
+  if (renderer.selection.size || renderer.edgeSelection.size) act("Clear selection", click("#clear-sel"));
+  menuSep();
+  menuSub("Layout", (pop) => {
+    for (const b of recentLayouts) act(b.textContent ?? "", () => b.click(), pop);
+    if (!recentLayouts.length) act("ForceAtlas2", () => term.submit("forceAtlas2Layout()", QUIET), pop);
+    act("Choose the best layout…", click("[data-best=bestLayout]"), pop);
+  });
+  menuSub("Export view", (pop) => {
+    act("Image (PNG)", click("#png"), pop);
+    act("Vector image (SVG)", click("#svg"), pop);
+    act("PDF", () => term.submit(`exportPDF("graph.pdf")`, QUIET), pop);
   });
   placeMenu(x, y);
 }
@@ -2021,15 +2223,9 @@ function openHullMenu(id: number, x: number, y: number) {
   menu.append(head);
   const run = (code: string) => term.submit(code, QUIET);
   menuSwatches((c) => run(`${hull}.color = ${colorExpr(c)}.alpha(60)`));
-  const act = (text: string, fn: () => unknown) => {
-    const b = document.createElement("button");
-    b.textContent = text;
-    b.onclick = async () => {
-      closeMenu();
-      await fn();
-    };
-    menu.append(b);
-  };
+  const act = (text: string, fn: () => unknown) => menuButton(menu, text, fn);
+  act("Select its nodes", () => selectHull(id, false));
+  menuSep();
   act(label ? "Rename…" : "Add a label…", async () => {
     const v = await ask({ title: label ? "Rename shape" : "Label shape", label: "Label", value: label ?? "", allowEmpty: !!label,
       note: label ? "Leave it empty to remove the label." : undefined });
@@ -2037,14 +2233,14 @@ function openHullMenu(id: number, x: number, y: number) {
     const text = v.trim();
     await run(`${hull}.label = ${text ? JSON.stringify(text) : "None"}`);
   });
-  act("Select its nodes", () => selectHull(id, false));
   menuChips("Shape", ["hull", "ellipse", "box", "roundbox", "blob", "bubble"], rec?.sh ?? "hull", (v) => run(`${hull}.shape = "${v}"`));
   if (label) {
     menuChips("Label", ["auto", "top", "bottom", "left", "right", "center"], rec?.la ? "" : rec?.lp ?? "auto",
       (v) => run(`${hull}.labelpos = "${v}"`));
   }
+  menuSep();
   act("Hide", async () => {
-    if (await run(`${hull}.visible = false`)) status.textContent = `Shape ${id} hidden: View → Show hidden shapes brings it back`;
+    if (await run(`${hull}.visible = false`)) status.textContent = `Shape ${id} hidden: Edit → Show hidden shapes brings it back`;
   });
   act("Delete", () => run(`removeConvexHull(${id})`));
   placeMenu(x, y);
@@ -2058,16 +2254,30 @@ function placeMenu(x: number, y: number) {
   const r = menu.getBoundingClientRect();
   menu.style.left = `${Math.min(x, window.innerWidth - r.width - 8)}px`;
   menu.style.top = `${Math.min(y, window.innerHeight - r.height - 8)}px`;
-  const cmds = menuCommands();
-  for (const b of cmds) b.setAttribute("role", "menuitem");
-  cmds[0]?.focus({ preventScroll: true });
+  // submenus open to the left when there's no room on the right
+  menu.classList.toggle("flip", r.left + r.width * 2 + 16 > window.innerWidth);
+  for (const b of menu.querySelectorAll(":scope > button, .ctx-sub > button, .ctx-pop > button")) b.setAttribute("role", "menuitem");
+  menuCommands()[0]?.focus({ preventScroll: true });
 }
 /** The menu's commands (not its swatches or chips), in order. */
-const menuCommands = () => [...menu.querySelectorAll<HTMLButtonElement>(":scope > button")];
-// ↑ ↓ Home End move between the commands (as in the menubar); Esc closes (the document handler below)
+const menuCommands = () => [...menu.querySelectorAll<HTMLButtonElement>(":scope > button, :scope > .ctx-sub > button")];
+// ↑ ↓ Home End move between the commands (as in the menubar), → ← into and out of a submenu;
+// Esc closes (the document handler below)
 menu.addEventListener("keydown", (ev) => {
-  const list = menuCommands();
-  const j = list.indexOf(document.activeElement as HTMLButtonElement);
+  const active = document.activeElement as HTMLButtonElement | null;
+  const pop = active?.closest<HTMLElement>(".ctx-pop");
+  if (ev.key === "ArrowRight" && active?.classList.contains("ctx-sub-title")) {
+    ev.preventDefault();
+    active.nextElementSibling?.querySelector<HTMLButtonElement>("button")?.focus();
+    return;
+  }
+  if (ev.key === "ArrowLeft" && pop) {
+    ev.preventDefault();
+    (pop.previousElementSibling as HTMLElement).focus();
+    return;
+  }
+  const list = pop ? [...pop.querySelectorAll<HTMLButtonElement>(":scope > button")] : menuCommands();
+  const j = list.indexOf(active as HTMLButtonElement);
   const k = { ArrowDown: j + 1, ArrowUp: (j < 0 ? 0 : j) - 1 + list.length, Home: 0, End: list.length - 1 }[ev.key];
   if (k === undefined || !list.length) return;
   ev.preventDefault();
@@ -2136,15 +2346,7 @@ function openDrawingMenu(id: number, x: number, y: number) {
   menu.append(head);
   const run = (code: string) => term.submit(code, QUIET);
   menuSwatches((c) => run(`${ref}.color = ${colorExpr(c)}`));
-  const act = (text: string, fn: () => unknown) => {
-    const b = document.createElement("button");
-    b.textContent = text;
-    b.onclick = async () => {
-      closeMenu();
-      await fn();
-    };
-    menu.append(b);
-  };
+  const act = (text: string, fn: () => unknown) => menuButton(menu, text, fn);
   if (d.k === "text") {
     act("Edit text…", async () => {
       const v = await ask({ title: "Edit note", label: "Text", value: d.t });
@@ -2156,6 +2358,7 @@ function openDrawingMenu(id: number, x: number, y: number) {
     menuChips("Style", ["solid", "dashed", "dotted"], d.st, (v) => run(`${ref}.style = "${v}"`));
     if (d.k === "line") act(d.ar ? "Remove the arrowhead" : "Add an arrowhead", () => run(`${ref}.arrow = ${d.ar ? "false" : "true"}`));
   }
+  menuSep();
   act("Delete", () => run(`removeDrawing(${id})`));
   placeMenu(x, y);
 }
@@ -2545,6 +2748,8 @@ $("#btn-tethers").setAttribute("aria-pressed", String(tethers.on));
 $("#btn-tethers").addEventListener("click", () => void tethers.toggle());
 window.addEventListener(SETTINGS_EVENT, () => $("#btn-tethers").setAttribute("aria-pressed", String(tethers.on)));
 $("#curved").addEventListener("click", () => term.submit(`curvedEdges(${renderer.curvature > 0 ? "false" : "true"})`, QUIET));
+$("#lombardi-live").addEventListener("click", () =>
+  term.submit(`lombardiEdges(live=${$("#lombardi-live").getAttribute("aria-pressed") === "true" ? "false" : "true"})`, QUIET));
 // a layout that keeps running between cells (forceAtlas2Layout(continuous=true), ...)
 let layoutLooping = false;
 let holdFrame = 0;
@@ -2606,6 +2811,39 @@ $("#center").addEventListener("click", () => term.submit("center()", QUIET));
 }
 
 // ---- menus ---------------------------------------------------------------------------
+const DRAWN = new Set(["x", "y", "visible", "color", "strokecolor", "strokewidth", "labelcolor", "fixed", "style",
+  "width", "height", "label", "labelvisible", "labelpos", "labelsize", "image"]);
+/** Ask for one of the graph's own node fields or degrees, not how nodes are drawn (x, color, width, ...),
+ *  numeric ones only if asked; its Gython spelling, or null (none, or cancelled). */
+async function pickNodeField(title: string, numeric = false): Promise<string | null> {
+  const fields = (await loadFields("n")).filter((f) => !DRAWN.has(f.name) && (!numeric || f.numeric));
+  if (!fields.length) {
+    status.textContent = `This graph has no ${numeric ? "numeric " : ""}node fields to use here`;
+    return null;
+  }
+  const f = await choose({ title, choices: fields.map((x) => ({ label: x.name, value: x.name })) });
+  return f ? (/^[A-Za-z_]\w*$/.test(f) ? f : pyLit(f)) : null;
+}
+/** Items that act on the selection are marked disabled while it can't serve them, with the
+ *  reason as their tooltip (aria-disabled, not disabled: the tooltip shows and keys still reach them). */
+function syncMenuState() {
+  // Draw groups as: checked when every collapsed group is drawn that way (none when they differ)
+  const kinds = new Set<string>();
+  for (const nd of renderer.nodes.values()) if (nd.m && nd.v) kinds.add(nd.mx ? "matrix" : nd.gk ?? "node");
+  const kind = kinds.size === 1 ? [...kinds][0] : null;
+  for (const b of document.querySelectorAll<HTMLElement>("[data-group-show]")) b.setAttribute("aria-checked", String(b.dataset.groupShow === kind));
+  const n = renderer.selection.size, any = n + renderer.edgeSelection.size;
+  for (const b of document.querySelectorAll<HTMLButtonElement>(".menubar [data-run-sel]:not([data-run-none]), #delete-sel, #clear-sel")) {
+    const code = b.dataset.runSel ?? "";
+    const why = code.includes("{second}") && n < 2 ? "Select two nodes first (shift-click the second)"
+      : code.includes("{first}") && !n ? "Select a node first"
+      : !any ? "Nothing selected: click a node, or shift-drag a box" : "";
+    b.dataset.tip ??= b.title;
+    b.title = why || b.dataset.tip;
+    if (why) b.setAttribute("aria-disabled", "true");
+    else b.removeAttribute("aria-disabled");
+  }
+}
 /** Wire a menu (title + pop-up) so it opens, closes and moves like the others
  *  (apps add their own with ui.menubar). */
 let wireMenuRoot: (r: HTMLElement) => void = () => {};
@@ -2617,9 +2855,10 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
   // items the keyboard can reach: the menu's own, plus those of an open submenu
   const items = (r: HTMLElement) => [...pop(r).querySelectorAll<HTMLButtonElement>("button:not([disabled])")]
     .filter((b) => !b.closest(".menu-sub-pop[hidden]"));
+  // close every submenu but `except` and the submenus around it
   const closeSubs = (r: HTMLElement, except?: Element | null) => {
     for (const sp of pop(r).querySelectorAll<HTMLElement>(".menu-sub-pop")) {
-      if (sp.parentElement === except) continue;
+      if (except && sp.parentElement?.contains(except)) continue;
       sp.hidden = true;
       sp.parentElement?.querySelector(".menu-sub-title")?.setAttribute("aria-expanded", "false");
     }
@@ -2649,6 +2888,7 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
     }
   };
   const open = (r: HTMLElement, focusFirst = false) => {
+    syncMenuState();
     if (openRoot !== r) close();
     if (!openRoot) returnFocus = document.activeElement;
     openRoot = r;
@@ -2685,6 +2925,7 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
         else openSub(r, sub);
         return;
       }
+      if (b.dataset.showBy) return;   // a setting for the items below it: stay open to pick one
       close();
     });
     // hovering a submenu's title opens it; hovering another item of the menu closes it
@@ -2692,7 +2933,7 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
       const b = (ev.target as HTMLElement).closest("button");
       if (!b) return;
       if (b.classList.contains("menu-sub-title")) openSub(r, b.parentElement as HTMLElement);
-      else if (!b.closest(".menu-sub-pop")) closeSubs(r);
+      else closeSubs(r, b.closest(".menu-sub"));
     });
     pop(r).addEventListener("keydown", (ev) => {
       const list = items(r);
@@ -2706,7 +2947,7 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
       if (ev.key === "ArrowLeft" && inSub) {
         ev.preventDefault();
         const t = inSub.parentElement!.querySelector<HTMLButtonElement>(".menu-sub-title")!;
-        closeSubs(r);
+        closeSubs(r, inSub.parentElement!.parentElement?.closest(".menu-sub"));
         t.focus();
         return;
       }
@@ -2752,8 +2993,24 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
       status.textContent = "Edit the values, then Shift+Enter to run";
     });
   }
+  // Analyze › Centrality: {show} is the channel chosen there (size, or color), {showlow} the same
+  // reversed, for measures where lower is more central
+  let showBy = localStorage.getItem("guess.centralityBy") === "color" ? "color" : "size";
+  const shown = (code: string) => code
+    .replaceAll("{showlow}", showBy === "size" ? "size(30, 5)" : `color("#d7263d", "#fff3b0")`)
+    .replaceAll("{show}", showBy === "size" ? "size" : `color("#fff3b0", "#d7263d")`);
+  const radios = document.querySelectorAll<HTMLButtonElement>("[data-show-by]");
+  const check = () => radios.forEach((r) => r.setAttribute("aria-checked", String(r.dataset.showBy === showBy)));
+  check();
+  radios.forEach((r) => r.addEventListener("click", () => {
+    showBy = r.dataset.showBy!;
+    try {
+      localStorage.setItem("guess.centralityBy", showBy);
+    } catch { /* no storage: for this session */ }
+    check();
+  }));
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-run]")) {
-    b.addEventListener("click", () => void term.submit(b.dataset.run!, QUIET));
+    b.addEventListener("click", () => void term.submit(shown(b.dataset.run!), QUIET));
   }
   // data-run-sel: a command on the selection, which is spelled out ({sel}: every
   // selected node, {first}: the first) so the cell can be replayed; data-run-none
@@ -2772,28 +3029,16 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
         status.textContent = "Select two nodes first (shift-click the second)";
         return;
       }
-      void term.submit(code.replaceAll("{sel}", all).replaceAll("{first}", nodeExpr(picked[0]))
+      void term.submit(shown(code).replaceAll("{sel}", all).replaceAll("{first}", nodeExpr(picked[0]))
         .replaceAll("{second}", picked.length > 1 ? nodeExpr(picked[1]) : ""), QUIET);
     });
   }
-  const DRAWN = new Set(["x", "y", "visible", "color", "strokecolor", "strokewidth", "labelcolor", "fixed", "style",
-    "width", "height", "label", "labelvisible", "labelpos", "labelsize", "image"]);
   // data-run-field: a command by a node field ({field}, and {field2} for a second),
   // picked from the graph's own fields (numeric ones only with data-numeric)
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-run-field]")) {
     b.addEventListener("click", async () => {
-      const numeric = b.dataset.numeric !== undefined;
-      // the graph's own fields and the degrees, not how nodes are drawn (x, color, width, ...)
-      const fields = (await loadFields("n")).filter((f) => !DRAWN.has(f.name) && (!numeric || f.numeric));
-      if (!fields.length) {
-        status.textContent = `This graph has no ${numeric ? "numeric " : ""}node fields to lay it out by`;
-        return;
-      }
       const name = (b.textContent ?? "").replace("…", "");
-      const pick = async (which: string) => {
-        const f = await choose({ title: `${name}: ${which}`, choices: fields.map((x) => ({ label: x.name, value: x.name })) });
-        return f && (/^[A-Za-z_]\w*$/.test(f) ? f : pyLit(f));
-      };
+      const pick = (which: string) => pickNodeField(`${name}: ${which}`, b.dataset.numeric !== undefined);
       let code = b.dataset.runField!;
       const prompts = b.dataset.prompts?.split("|") ?? ["the field across (x)", "the field up and down (y)"];
       const f1 = await pick(code.includes("{field2}") ? prompts[0] : "which field?");
@@ -2815,8 +3060,28 @@ let wireMenuRoot: (r: HTMLElement) => void = () => {};
     });
   }
 }
-$("#find-output").addEventListener("click", () => term.openFind());
-$("#clear-output").addEventListener("click", () => term.clear());
+$("#select-similar").addEventListener("click", () => void selectSimilar());
+// the console's own menu (⋯ at its top right): find in and clear its output, save it as a script
+{
+  const more = document.createElement("button");
+  more.className = "console-more";
+  more.textContent = "⋯";
+  more.title = "Find in the output, clear it, save the commands";
+  more.setAttribute("aria-label", "Console menu");
+  more.setAttribute("aria-haspopup", "menu");
+  $("#console").append(more);
+  more.addEventListener("click", () => {
+    hideTip();
+    menuExpr = null;
+    menu.replaceChildren();
+    menuButton(menu, "Find in console output (⇧⌘F)", () => term.openFind());
+    menuButton(menu, "Clear console output (⌃L)", () => term.clear(),
+      "Remove the cells from the console; history(), saveHistory() and the exports still have them");
+    menuButton(menu, "Save commands as script", () => term.submit(`saveHistory("history.py")`, QUIET));
+    const r = more.getBoundingClientRect();
+    placeMenu(r.right - 220, r.bottom + 2);
+  });
+}
 term.setShowMoves(term.showMoves);
 document.addEventListener("keydown", (ev) => {
   if ((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === "f") {
@@ -3103,7 +3368,7 @@ async function printFigure(o: FigureOpts) {
   setTimeout(done, 60000);         // and in any case, eventually
 }
 
-/** File → Export figure…: figure(…)'s settings in a dialog; it runs the command (in the console, to reuse). */
+/** File → Export → Figure…: figure(…)'s settings in a dialog; it runs the command (in the console, to reuse). */
 function figureDialog() {
   type Saved = { name: string; format: string; width: string; height: string; units: string; dpi: string; legends: string; fontsize: string; background: string };
   let saved: Partial<Saved> = {};
@@ -4241,15 +4506,21 @@ const palette = new Palette(async () => {
     items.push({ kind: "recipe", label: r.title, detail: `${books.get(r.book) ?? r.book} · ${r.chapter}`, run: () => void openSide("help", `cookbook:${r.book}#${r.id}`) });
   }
   for (const code of term.recent()) items.push({ kind: "recent", label: code.split("\n")[0], detail: code.includes("\n") ? "…" : "", run: () => term.insert(code) });
+  syncMenuState();
   for (const b of document.querySelectorAll<HTMLButtonElement>(".menu-pop button, [data-tool], #stop")) {
     if (b.id === "btn-palette" || b.disabled || b.classList.contains("menu-sub-title")) continue;
     const label = b.getAttribute("aria-label")
       || [...b.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("").trim();
     if (!label) continue;
-    const sub = b.closest(".menu-sub")?.querySelector(".menu-sub-title")?.textContent;
+    const path: string[] = [];
+    for (let s = b.closest(".menu-sub"); s; s = s.parentElement?.closest(".menu-sub") ?? null) {
+      path.unshift(s.querySelector(":scope > .menu-sub-title")?.textContent ?? "");
+    }
     const root = b.closest(".menu-root")?.querySelector(".menu-title")?.textContent;
-    const menu = root && sub ? `${root} › ${sub}` : root;
-    items.push({ kind: "action", label: menu ? `${menu} › ${label}` : `Tool: ${label}`, detail: b.title || b.dataset.run || (b.dataset.runSel ?? b.dataset.runField ?? b.dataset.runAsk)?.replace(/\{(sel|first|second|field|field2|value)\}/g, "…") || "", run: () => b.click() });
+    const menu = root ? [root, ...path].join(" › ") : undefined;
+    // one that needs a selection is listed with why it can't run yet (choosing it says so too)
+    const why = b.getAttribute("aria-disabled") === "true" ? `Not yet: ${b.title}` : "";
+    items.push({ kind: "action", label: menu ? `${menu} › ${label}` : `Tool: ${label}`, detail: why || b.title || b.dataset.run || (b.dataset.runSel ?? b.dataset.runField ?? b.dataset.runAsk)?.replace(/\{(sel|first|second|field|field2|value|show|showlow)\}/g, "…") || "", run: () => b.click() });
   }
   for (const n of renderer.nodes.values()) {
     items.push({ kind: "node", label: n.name, detail: n.l && n.l !== n.name ? n.l : "", run: () => {

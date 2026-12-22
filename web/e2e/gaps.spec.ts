@@ -42,7 +42,8 @@ test("drawings show on the display and in SVG export", async ({ page }) => {
 test("menus have submenus that open by hover, click and keyboard", async ({ page }) => {
   const errors = await boot(page);
   await page.locator(".menu-title", { hasText: "View" }).click();
-  const sub = page.locator(".menu-sub", { has: page.locator(".menu-sub-title", { hasText: "Edges" }) });
+  const viewMenu = page.locator(".menu-root", { has: page.locator(".menu-title", { hasText: "View" }) });
+  const sub = viewMenu.locator(".menu-sub", { has: page.locator(".menu-sub-title", { hasText: "Edges" }) });
   await expect(sub.locator(".menu-sub-pop")).toBeHidden();
   await sub.locator(".menu-sub-title").hover();
   await expect(sub.locator(".menu-sub-pop")).toBeVisible();
@@ -52,13 +53,25 @@ test("menus have submenus that open by hover, click and keyboard", async ({ page
   // keyboard: down to a submenu title, right opens it, left closes it
   await page.locator(".menu-title", { hasText: "File" }).focus();
   await page.keyboard.press("ArrowDown");
-  const exportData = page.locator(".menu-sub-title", { hasText: "Export data" });
-  await exportData.focus();
+  const exportMenu = page.locator(".menu-sub-title", { hasText: /^Export$/ });
+  const exportPop = exportMenu.locator("xpath=following-sibling::div[1]");
+  await exportMenu.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".menu-sub", { has: exportData }).locator(".menu-sub-pop")).toBeVisible();
+  await expect(exportPop).toBeVisible();
+  // a submenu in a submenu: → opens it and keeps Export open; ← closes only it
+  const data = page.locator(".menu-sub-title", { hasText: "Data for other programs" });
+  const dataPop = data.locator("xpath=following-sibling::div[1]");
+  await data.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(dataPop).toBeVisible();
+  await expect(exportPop).toBeVisible();
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator(".menu-sub", { has: exportData }).locator(".menu-sub-pop")).toBeHidden();
-  await expect(exportData).toBeFocused();
+  await expect(dataPop).toBeHidden();
+  await expect(exportPop).toBeVisible();
+  await expect(data).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(exportPop).toBeHidden();
+  await expect(exportMenu).toBeFocused();
   await page.keyboard.press("Escape");
   // an insert item puts code in the cell instead of running it
   await page.locator(".menu-title", { hasText: "File" }).click();

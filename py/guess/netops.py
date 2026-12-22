@@ -575,6 +575,20 @@ def install(session):
         return GSet(made, "reversed edges")
 
     @cmd
+    def setDirected(seq, directed=True):
+        """setDirected(edges) makes these edges directed, from their first node
+        to their second; setDirected(edges, false) makes them undirected.
+        Fields are kept. Returns the new edges; undo() turns them back.
+        (toDirected and toUndirected change every edge, merging pairs.)"""
+        gr = g()
+        want = bool(directed)
+        es = [e for e in elements_of(seq) if not isinstance(e, Node) and e._directed != want and gr._alive(e)]
+        made = [replace_edge(e, e._n1, e._n2, want) for e in es]
+        gr.remove(es, keep=False)
+        print(f"made {len(made)} edge{'' if len(made) == 1 else 's'} {'directed' if want else 'undirected'}")
+        return GSet(made, "directed edges" if want else "undirected edges")
+
+    @cmd
     def toUndirected(combine="sum", weight="weight"):
         """toUndirected() makes every directed edge undirected, merging a -> b
         and b -> a (and parallel edges) into one edge whose weight is the

@@ -1,6 +1,6 @@
 // Graph renderer on PixiJS. Holds only visual state; the model lives in the worker.
 import { Application, BitmapFont, BitmapText, Container, Graphics, RendererType, Sprite, Texture, type TextStyleFontWeight } from "pixi.js";
-import { EDGE_FLOATS, NODE_FLOATS, Tris, edgeLayer, fastShape, nodeLayer, putColor } from "./fastdraw";
+import { CURVE_FLOATS, EDGE_FLOATS, NODE_FLOATS, PIE_FLOATS, PIE_SLICES, Tris, curveLayer, edgeLayer, fastShape, nodeLayer, pieLayer, putColor } from "./fastdraw";
 import { activationScales, anneal, type Candidate, type Choice, greedyRepair, type Item, Occupancy, particles, type Rect, rectOf } from "./labelplace";
 import type { Columns, DrawingRec, EdgeRec, GlyphMark, HullRec, MessageRec, Morph, NodeRec, Overlay } from "./protocol";
 import { GroupTree, OPEN_MS, OPEN_PX, FADE, eased, groupEdges, groupId, groupNodes, groupOf, zoomFade } from "./semzoom";
@@ -343,14 +343,17 @@ export class Renderer {
   /** plain nodes and straight edges, drawn by the GPU (fastdraw.ts); the Graphics layers keep the rest */
   private fastNodes = nodeLayer();
   private fastEdges = edgeLayer();
+  private fastCurves = curveLayer();
+  private fastPies = pieLayer();
   /** everything else the GPU draws as triangles: styled edges, flow edges, polygon and pie nodes */
   private edgeTris = new Tris();
   private flowTris = new Tris();
   private nodeTris = new Tris();
   private fast = false;
-  private labels = new Container();
+  // a render group each: the overlay redrawn as the view moves doesn't make Pixi re-pack thousands of labels
+  private labels = new Container({ isRenderGroup: true });
   private labelPool = new Map<string, BitmapText>();
-  private halos = new Container();
+  private halos = new Container({ isRenderGroup: true });
   private haloPool = new Map<string, BitmapText>();
   private labelPriority = new Map<string, number>();
   private labelOutline = false;
@@ -378,6 +381,10 @@ export class Renderer {
   /** how directed edges show direction by default (directedEdges()): Holten & van Wijk (CHI 2009) found a
    * tapered edge, wide at the source and narrow at the target, read best, and arrowheads worst */
   private directedStyle: "taper" | "fade" | "arrow" = "taper";
+  /** lombardiEdges(live=true): dragging nodes refits the arcs of their edges (refitArcs) */
+  private lombardi = false;
+  /** arcs refit since the last takeArcs(): edge id -> k (radians) */
+  private arcEdits = new Map<number, number>();
   private activation = new Map<string, number>();
   private sizedFor = 0;
   private probe: BitmapText | null = null;
@@ -541,7 +548,7 @@ export class Renderer {
     }).observe(this.host);
     // draw only when something changed (idle graphs cost nothing)
     this.app.ticker.remove(this.app.render, this.app);
-    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.fastEdges.mesh, ...this.edgeTris.meshes, this.edgeG, ...this.flowTris.meshes, this.flowG, this.badgeG, this.badgeTexts, this.groupShapeG, this.fastNodes.mesh, ...this.nodeTris.meshes, this.nodeG, this.matrixTexts, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
+    this.world.addChild(this.backdrop, this.mapG, this.densityHeat, this.densityG, this.guideG, this.guideLabels, this.hullG, this.drawG, this.fastEdges.mesh, this.fastCurves.mesh, ...this.edgeTris.meshes, this.edgeG, ...this.flowTris.meshes, this.flowG, this.badgeG, this.badgeTexts, this.groupShapeG, this.fastNodes.mesh, this.fastPies.mesh, ...this.nodeTris.meshes, this.nodeG, this.matrixTexts, this.msgG, this.imageLayer, this.leaderG, this.pills, this.halos, this.labels, this.drawTexts, this.overlay);
     this.app.stage.addChild(this.world);
     this.app.ticker.add(() => this.frame());
     this.bindInput();
@@ -926,6 +933,7 @@ export class Renderer {
       this.labelsDirty = true;
     }
     this.directedStyle = ov.directedStyle ?? "taper";
+    this.lombardi = !!ov.lombardi;
     this.edgeColorMode = ov.edgeColor ?? "original";
     this.raiseChanged = ov.raiseChanged ?? true;
     const ss = { color: ov.selStyle?.color ?? SELECT, width: ov.selStyle?.width ?? 2, dim: ov.selStyle?.dim ?? 1,
@@ -1153,6 +1161,74 @@ export class Renderer {
         }
     }
     return this.adj;
+  }
+
+  /** lombardiEdges(live=true), as nodes are dragged: refit the arcs of the edges at these nodes so
+   *  the fans of their ends spread evenly. It is py/guess/mathtools.py lombardiEdges with only these
+   *  edges free, run to convergence each frame. It starts from the arcs as drawn, so an arc stays on
+   *  its side while that side still works, and only flips when it stops working. */
+  private refitArcs(moved: Iterable<number>) {
+    const CAP = (70 * Math.PI) / 180, TAU = 2 * Math.PI, ITER = 200;
+    const adj = this.adjacency();
+    const shown = (e: EdgeRec | undefined): e is EdgeRec =>
+      !!e && e.v && e.s !== e.t && !!this.nodes.get(e.s)?.v && !!this.nodes.get(e.t)?.v;
+    const theta = new Map<number, number>();     // the free edges, and their arcs as they are fitted
+    for (const v of moved) for (const id of adj.get(v) ?? []) if (shown(this.edges.get(id))) theta.set(id, this.edges.get(id)!.k ?? 0);
+    if (!theta.size) return;
+    // the fans that pull on them: each end of a free edge, as (edge, sign, chord angle) at that node
+    const ends = new Set<number>();
+    for (const id of theta.keys()) {
+      const e = this.edges.get(id)!;
+      ends.add(e.s);
+      ends.add(e.t);
+    }
+    const mid = (id: number) => {
+      const n = this.nodes.get(id)!;
+      return [n.x + n.w / 2, n.y + n.h / 2];
+    };
+    const fans: [number, number, number][][] = [];
+    for (const v of ends) {
+      const fan: [number, number, number][] = [];
+      for (const id of adj.get(v) ?? []) {
+        const e = this.edges.get(id);
+        if (!shown(e)) continue;
+        const [x1, y1] = mid(e.s), [x2, y2] = mid(e.t), a = Math.atan2(y2 - y1, x2 - x1);
+        fan.push(e.s === v ? [id, 1, a] : [id, -1, a + Math.PI]);
+      }
+      if (fan.length > 1) fans.push(fan);
+    }
+    const arc = (id: number) => theta.get(id) ?? this.edges.get(id)!.k ?? 0;
+    const turn = (a: number) => (((a + Math.PI) % TAU) + TAU) % TAU - Math.PI;
+    for (let it = 0; it < ITER; it++) {
+      const push = new Map<number, number>();
+      for (const fan of fans) {
+        const tang = fan.map(([id, sg, c]) => [(((c + sg * arc(id)) % TAU) + TAU) % TAU, id, sg]).sort((p, q) => p[0] - q[0]);
+        const d = tang.length, step = TAU / d;
+        // the evenly spaced fan nearest the tangents: the ideal template, turned onto them
+        let sx = 0, sy = 0;
+        for (let i = 0; i < d; i++) {
+          sx += Math.cos(tang[i][0] - i * step);
+          sy += Math.sin(tang[i][0] - i * step);
+        }
+        const rot = Math.atan2(sy, sx);
+        tang.forEach(([t, id, sg], i) => {
+          if (theta.has(id)) push.set(id, (push.get(id) ?? 0) + (sg * turn(rot + i * step - t)) / 2);
+        });
+      }
+      const rate = 0.6 * (1 - it / ITER) + 0.05;
+      for (const [id, p] of push) theta.set(id, Math.max(-CAP, Math.min(CAP, theta.get(id)! + rate * p)));
+    }
+    for (const [id, k] of theta) {
+      this.edges.get(id)!.k = k;
+      this.arcEdits.set(id, k);
+    }
+  }
+
+  /** The arcs refit while dragging (edge id, k in radians), once: the drop's cell records them. */
+  takeArcs(): [number, number][] {
+    const out = [...this.arcEdits];
+    this.arcEdits.clear();
+    return out;
   }
 
   /** Dim everything except a node and what is within k hops of it, ignoring direction (null clears). */
@@ -1838,7 +1914,9 @@ export class Renderer {
     if (this.needsRender || this.app.renderer.width !== this.lastSize[0] || this.app.renderer.height !== this.lastSize[1]) {
       const px = 1 / (this.scale * this.app.renderer.resolution);
       this.fastNodes.setPixel(px);
+      this.fastPies.setPixel(px);
       this.fastEdges.setPixel(px);
+      this.fastCurves.setPixel(px);
       this.edgeTris.setPixel(px);
       this.flowTris.setPixel(px);
       this.needsRender = false;
@@ -2128,7 +2206,8 @@ export class Renderer {
     const styled: [EdgeRec, NodeRec, NodeRec, number, number][] = [];
     const flow: [EdgeRec, NodeRec, NodeRec, number, number][] = [];
     const fe = this.fastEdges, fd = fe.begin(this.fast ? this.edges.size + this.ze.size + this.ghostE.size : 0);
-    let nf = 0;
+    let nf = 0, nc = 0;
+    const fc = this.fastCurves, cd = fc.begin(this.fast ? this.edges.size + this.ze.size + this.ghostE.size : 0);
     const et = this.edgeTris;
     et.begin();
     const marks: [EdgeRec, NodeRec, NodeRec, number, number][] = [];     // pairs drawn with badges or ticks
@@ -2153,19 +2232,15 @@ export class Renderer {
         } else {
           fd[k] = a.x + a.w / 2; fd[k + 1] = a.y + a.h / 2; fd[k + 2] = b.x + b.w / 2; fd[k + 3] = b.y + b.h / 2;
         }
-        const st = e.st ?? (e.d ? this.directedStyle : "solid");
-        if (st === "fade" || st === "gradient") {
-          // dark to light, or source color to target color, as linePrims draws it
-          const q = linePrims(st, [], w, c, alpha, a.c, b.c, this.bgColor())[0] as Extract<Prim, { k: "line" }>;
-          fd[k + 4] = q.w; fd[k + 5] = q.w;
-          putColor(fd, k + 6, q.grad![0], alpha);
-          putColor(fd, k + 10, q.grad![1], alpha);
-          continue;
-        }
-        // a directed edge tapers (as linePrims "taper"): wide at the source, a point at the target
-        if (e.d) { fd[k + 4] = Math.max(w * 2.4, 3) + 0.4; fd[k + 5] = 0.4; } else { fd[k + 4] = w; fd[k + 5] = w; }
-        putColor(fd, k + 6, c, alpha);
-        putColor(fd, k + 10, c, alpha);
+        this.putLook(fd, k + 4, e, a, b, c, alpha);
+        continue;
+      }
+      const curve = this.fast ? this.fastCurve(e, a, b) : null;
+      if (curve) {
+        const k = nc++ * CURVE_FLOATS;
+        cd[k] = a.x + a.w / 2; cd[k + 1] = a.y + a.h / 2; cd[k + 2] = b.x + b.w / 2; cd[k + 3] = b.y + b.h / 2;
+        cd[k + 4] = curve[0]; cd[k + 5] = curve[1]; cd[k + 6] = curve[2]; cd[k + 7] = 0;
+        this.putLook(cd, k + 8, e, a, b, c, alpha);
         continue;
       }
       if (this.fast) {
@@ -2198,6 +2273,7 @@ export class Renderer {
       if (arrows) g.fill({ color: c, alpha });
     }
     fe.end(nf);
+    fc.end(nc);
     if (this.fast) et.prims(glyphs);
     et.end();
     for (const [e, a, b, c, alpha] of styled) this.drawPrims(g, this.edgePrims(e, a, b, c, alpha));
@@ -2279,6 +2355,67 @@ export class Renderer {
     }
     ft.end();
     ft.setTime(now / 1000);
+  }
+
+  /** An edge's widths (at k, k + 1) and colors at its ends (k + 2, k + 6) for the GPU edge and curve
+   *  layers: solid, tapered (a directed edge), fading or graded, as linePrims draws them. */
+  private putLook(out: Float32Array, k: number, e: EdgeRec, a: NodeRec, b: NodeRec, c: number, alpha: number) {
+    const w = Math.max(e.w, 0.1), st = e.st ?? (e.d ? this.directedStyle : "solid");
+    if (st === "fade" || st === "gradient") {
+      const q = linePrims(st, [], w, c, alpha, a.c, b.c, this.bgColor())[0] as Extract<Prim, { k: "line" }>;
+      out[k] = q.w; out[k + 1] = q.w;
+      putColor(out, k + 2, q.grad![0], alpha);
+      putColor(out, k + 6, q.grad![1], alpha);
+      return;
+    }
+    // a directed edge tapers (as linePrims "taper"): wide at the source, a point at the target
+    if (e.d) { out[k] = Math.max(w * 2.4, 3) + 0.4; out[k + 1] = 0.4; } else { out[k] = w; out[k + 1] = w; }
+    putColor(out, k + 2, c, alpha);
+    putColor(out, k + 6, c, alpha);
+  }
+
+  /** A curved edge the GPU curve layer can draw: [control x, y, weight] of the curve edgePoints
+   *  samples (circular arcs and parallel-edge fans); null for anything else. */
+  private fastCurve(e: EdgeRec, a: NodeRec, b: NodeRec): number[] | null {
+    if (a === b || e.ah || (e.b && e.b.length >= 2) || e.pa !== undefined || e.pb !== undefined) return null;
+    if (e.st ? (e.st !== "fade" && e.st !== "gradient") || (e.d && this.directedStyle === "arrow")
+      : e.d && this.directedStyle !== "taper" && this.directedStyle !== "fade") return null;
+    if (this.laneShift(e) !== undefined) return null;
+    const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
+    if (e.k) {
+      const kk = this.lombardiK(e);
+      return e.k < 0 ? arcControl(ax, ay, bx, by, kk) : arcControl(bx, by, ax, ay, kk);
+    }
+    const off = this.curveOffset.get(e.i);
+    if (this.curvature > 0) {
+      const k = this.arcK(e, off);
+      return this.curveFlip.get(e.i) ? arcControl(bx, by, ax, ay, k) : arcControl(ax, ay, bx, by, k);
+    }
+    return off ? [...this.fanControl(e, ax, ay, bx, by, off), 1] : null;
+  }
+
+  /** Lombardi-style arcs (the arc field): leaving each end at angle k from the chord. */
+  private lombardiK(e: EdgeRec): number {
+    return Math.min(1.99, 2 * Math.sin(Math.min(Math.abs(e.k!), 1.5)));
+  }
+
+  /** curvedEdges: the arc's k; parallel edges in the same direction get different ones (Gephi overlaps them). */
+  private arcK(e: EdgeRec, off: number | undefined): number {
+    return off ? Math.min(1.98, Math.max(0.05, this.curvature * (1 + 0.45 * off * (e.s < e.t ? 1 : -1)))) : this.curvature;
+  }
+
+  /** A parallel edge's control point: offset perpendicular to the canonical (low id -> high id)
+   *  direction, so a->b and b->a bend to different sides. */
+  private fanControl(e: EdgeRec, ax: number, ay: number, bx: number, by: number, off: number): [number, number] {
+    const [lo, hi] = e.s < e.t ? [[ax, ay], [bx, by]] : [[bx, by], [ax, ay]];
+    const dx = hi[0] - lo[0], dy = hi[1] - lo[1];
+    const len = Math.hypot(dx, dy) || 1;
+    // the bulge of the k-th curve is half its control point's offset; the outermost stays
+    // within maxSpread of the length, so many edges squeeze together instead of fanning wider
+    const n = this.pairOf.get(e.i)?.length ?? 2;
+    const each = Math.min(Math.max(CURVE_SPACING, len * 0.12) * 2, (2 * (this.multi?.maxSpread ?? 0.4) * len) / Math.max(1, (n - 1) / 2));
+    const bend = off * each;
+    return [(ax + bx) / 2 - (dy / len) * bend, (ay + by) / 2 + (dx / len) * bend];
   }
 
   /** Whether the GPU edge layer can draw an edge: a straight line between centers, solid, fading or
@@ -2565,7 +2702,7 @@ export class Renderer {
     if (e.b && e.b.length >= 2) return [ax, ay, ...e.b, bx, by];
     if (e.k) {
       // a circular arc leaving each end at angle k from the chord (Lombardi-style edges)
-      const kk = Math.min(1.99, 2 * Math.sin(Math.min(Math.abs(e.k), 1.5)));
+      const kk = this.lombardiK(e);
       return e.k < 0 ? arcPoints(ax, ay, bx, by, kk) : reversedArc(ax, ay, bx, by, kk);
     }
     const shift = this.laneShift(e);
@@ -2578,22 +2715,11 @@ export class Renderer {
     }
     const off = this.curveOffset.get(e.i);
     if (this.curvature > 0) {
-      // parallel edges in the same direction get different curvatures (Gephi overlaps them)
-      const k = off ? Math.min(1.98, Math.max(0.05, this.curvature * (1 + 0.45 * off * (e.s < e.t ? 1 : -1)))) : this.curvature;
+      const k = this.arcK(e, off);
       return this.curveFlip.get(e.i) ? reversedArc(ax, ay, bx, by, k) : arcPoints(ax, ay, bx, by, k);
     }
     if (!off) return [ax, ay, bx, by];
-    // control point offset perpendicular to the canonical (low id -> high id) direction,
-    // so a->b and b->a bend to different sides
-    const [lo, hi] = e.s < e.t ? [[ax, ay], [bx, by]] : [[bx, by], [ax, ay]];
-    const dx = hi[0] - lo[0], dy = hi[1] - lo[1];
-    const len = Math.hypot(dx, dy) || 1;
-    // the bulge of the k-th curve is half its control point's offset; the outermost stays
-    // within maxSpread of the length, so many edges squeeze together instead of fanning wider
-    const n = this.pairOf.get(e.i)?.length ?? 2;
-    const each = Math.min(Math.max(CURVE_SPACING, len * 0.12) * 2, (2 * (this.multi?.maxSpread ?? 0.4) * len) / Math.max(1, (n - 1) / 2));
-    const bend = off * each;
-    const cx = (ax + bx) / 2 - (dy / len) * bend, cy = (ay + by) / 2 + (dx / len) * bend;
+    const [cx, cy] = this.fanControl(e, ax, ay, bx, by, off);
     const pts: number[] = [];
     for (let k = 0; k <= CURVE_SAMPLES; k++) {
       const t = k / CURVE_SAMPLES, u = 1 - t;
@@ -2645,7 +2771,8 @@ export class Renderer {
     this.groupShapeG.clear();
     for (const c of this.imageLayer.removeChildren()) c.destroy();
     const fn = this.fastNodes, fd = fn.begin(this.fast ? this.nodes.size + this.zn.size + this.ghostN.size : 0);
-    let nf = 0;
+    let nf = 0, np = 0;
+    const fp = this.fastPies, pd = fp.begin(this.fast ? this.nodes.size + this.zn.size : 0);
     const nt = this.nodeTris;
     nt.begin();
     const extra = [...this.zn.keys(), ...[...this.ghostN.keys()].filter((id) => !this.nodes.has(id))];
@@ -2664,6 +2791,10 @@ export class Renderer {
         putColor(fd, k + 8, n.sc >= 0 && fill === n.c ? n.sc : darken(fill), alpha);
         fd[k + 12] = kind;
         fd[k + 13] = n.bw ?? (n.m ? Math.max(2.5, this.borderWidth) : this.borderWidth);
+        continue;
+      }
+      if (this.fast && !tex && !n.mx && n.gl && this.putPie(pd, np * PIE_FLOATS, n, alpha)) {
+        np++;
         continue;
       }
       if (this.fast && !tex && !n.mx && this.trisNode(n, id, alpha)) continue;
@@ -2704,6 +2835,7 @@ export class Renderer {
       else g.stroke({ width: border, color: sc >= 0 ? sc : darken(fill), alpha });
     }
     fn.end(nf);
+    fp.end(np);
     nt.end();
     for (const [id, m] of this.matrixBoxes) {
       const n = this.nodes.get(id);
@@ -2712,6 +2844,32 @@ export class Renderer {
         this.matrixBoxes.delete(id);
       }
     }
+  }
+
+  /** A pie node for the GPU pie layer (fastdraw.ts PIE_FRAG), as drawNodes draws it with Graphics:
+   *  up to PIE_SLICES wedges, end to end, of one inner radius, in a box, ellipse or rounded box.
+   *  False: leave it to the triangle layer. */
+  private putPie(out: Float32Array, k: number, n: NodeRec, alpha: number): boolean {
+    const gl = n.gl!, m = gl.m;
+    const kind = fastShape(gl.s ?? n.s);
+    if (gl.b || kind < 0 || !m.length || m.length > PIE_SLICES) return false;
+    for (let i = 0; i < m.length; i++) {
+      const w = m[i];
+      if (w[0] !== "w" || w[4] !== (m[0] as typeof w)[4] || (i > 0 && Math.abs(w[1] - (m[i - 1] as typeof w)[2]) > 1e-6)) return false;
+    }
+    const first = m[0] as Extract<GlyphMark, ["w", ...number[]]>;
+    out[k] = n.x + n.w / 2; out[k + 1] = n.y + n.h / 2; out[k + 2] = n.w / 2; out[k + 3] = n.h / 2;
+    putColor(out, k + 4, gl.f === 0 ? this.bgColor() : n.c, alpha);
+    putColor(out, k + 8, n.sc >= 0 ? n.sc : darken(n.c), alpha);
+    out[k + 12] = kind;
+    out[k + 13] = n.bw ?? (n.m ? Math.max(2.5, this.borderWidth) : this.borderWidth);
+    out[k + 14] = first[1]; out[k + 15] = first[4] > 0 ? first[4] : 0; out[k + 16] = m.length; out[k + 17] = 0;
+    for (let i = 0; i < PIE_SLICES; i++) {
+      const w = m[i] as Extract<GlyphMark, ["w", ...number[]]> | undefined;
+      out[k + 18 + i] = w ? Math.min(1, w[2] - first[1]) : 2;
+      out[k + 26 + i] = w ? w[3] & 0xffffff : 0;
+    }
+    return true;
   }
 
   /** A polygon or pie node as GPU triangles, as drawNodes draws it with Graphics; false: leave it to Graphics. */
@@ -2808,7 +2966,7 @@ export class Renderer {
     this.probe.text = text;
     const b = this.probe.getLocalBounds();
     m = [b.width, b.height || LABEL_STYLE.fontSize * 1.15];
-    if (this.measureCache.size > 20000) this.measureCache.clear();
+    if (this.measureCache.size > 250000) this.measureCache.clear();     // room for every label of a big graph: measuring is the slow part
     this.measureCache.set(text, m);
     return m;
   }
@@ -3899,6 +4057,7 @@ export class Renderer {
             pos.push(n.i, n.x, n.y);
             this.holding.add(n.i);
           }
+          if (this.lombardi) this.refitArcs(drag.saved!.keys());
           this.invalidate(true);
           this.events.held?.(pos, false);
         }
@@ -5006,6 +5165,21 @@ export function matrixPort(n: NodeRec, k: number, ox: number, oy: number): [numb
   const size = n.mx!.o.length || 1, dx = ox - (n.x + n.w / 2), dy = oy - (n.y + n.h / 2);
   if (Math.abs(dx) * n.h >= Math.abs(dy) * n.w) return [dx > 0 ? n.x + n.w : n.x, n.y + ((k + 0.5) * n.h) / size, dx > 0 ? 1 : -1, 0];
   return [n.x + ((k + 0.5) * n.w) / size, dy > 0 ? n.y + n.h : n.y, 0, dy > 0 ? 1 : -1];
+}
+
+/** arcPoints' arc as a rational quadratic Bezier: [control x, y, weight]. The control point is
+ *  where the tangents at the ends meet; the weight is the cosine of half the sweep. Null for a
+ *  (near) semicircle, whose control point is at infinity. */
+export function arcControl(ax: number, ay: number, bx: number, by: number, k: number): number[] | null {
+  const dx = bx - ax, dy = by - ay;
+  const L = Math.hypot(dx, dy);
+  if (L < 1e-9) return null;
+  const r = L / k;
+  const b = Math.sqrt(Math.max(r * r - (L * L) / 4, 0));
+  if (b < r * 0.02) return null;
+  const mx = (ax + bx) / 2, my = (ay + by) / 2, cx = mx - (b * dy) / L, cy = my + (b * dx) / L;
+  const f = (r * r) / (b * b);                       // |OC| / |OM| = 1 / cos^2(half sweep)
+  return [cx + (mx - cx) * f, cy + (my - cy) * f, b / r];
 }
 
 /** arcPoints from b to a, listed from a to b: the same arc bowing the other way. */

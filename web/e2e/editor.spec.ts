@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { boot, clickNode, lastError, menu, nodePoint, run } from "./helpers";
+import { boot, clickNode, lastError, menu, nodePoint, run, ctxItem } from "./helpers";
 
 const counts = (page: Page) => page.evaluate(() => {
   const r = (window as any).__guess.renderer;
@@ -833,12 +833,12 @@ test("stamps: save a node's or edge's look from the menu; its thumbnail gives it
   // save a's look: right-click → Save as stamp
   const [ax, ay] = await nodePoint(page, "a");
   await page.mouse.click(ax, ay, { button: "right" });
-  await page.locator("#menu button", { hasText: "Save as stamp" }).click();
+  await ctxItem(page, "Save as stamp");
   await expect(page.locator(".pointer-note.on")).toContainText("Saved as a stamp");
   // and the edge's (the middle of a-b)
   const [bx, by] = await nodePoint(page, "b");
   await page.mouse.click((ax + bx) / 2, (ay + by) / 2, { button: "right" });
-  await page.locator("#menu button", { hasText: "Save as stamp" }).click();
+  await ctxItem(page, "Save as stamp");
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("guess.stamps") ?? "[]").map((s: any) => s.kind))).toEqual(["n", "e"]);
   // c selected: the node stamp's tile gives it a's look
   await clickNode(page, "c");

@@ -438,6 +438,7 @@ class View:
         self.image = None           # {"url", "x", "y"}
         self.arrow = {"length": None, "width": None}
         self.curvature = 0.0        # 0 = straight edges; > 0 = Gephi-style curves
+        self.lombardi = False       # lombardiEdges(live=true): dragging a node refits its edges' arcs
         self.edge_color = "original"  # or source / target / mixed (node colors)
         self.directed = "taper"     # how directed edges show direction: taper / fade / arrow (directedEdges)
         self.labels = {"outline": False, "cull": False, "along": False, "placement": "candidates", "screen": False, "by": None, "padding": 0.0}
@@ -529,7 +530,7 @@ class View:
                 "legends": [(lg, list(lg._entries), lg._ramp, lg._auto) for lg in self.legends.values()],
                 "background": self.background, "image": self.image, "arrow": dict(self.arrow),
                 "curvature": self.curvature, "edge_color": self.edge_color, "labels": dict(self.labels),
-                "directed": self.directed,
+                "directed": self.directed, "lombardi": self.lombardi,
                 "styles": {k: list(v) for k, v in self.styles.items()},
                 "pie": self.pie, "border_width": self.border_width,
                 "slides": [dict(s) for s in getattr(self, "slides", [])],
@@ -557,6 +558,7 @@ class View:
         self.arrow, self.curvature = dict(snap["arrow"]), snap["curvature"]
         self.edge_color, self.labels = snap["edge_color"], dict(snap["labels"])
         self.directed = snap.get("directed", "taper")
+        self.lombardi = snap.get("lombardi", False)
         self.styles = {k: list(v) for k, v in snap.get("styles", {}).items()}
         self.pie, self.border_width = snap.get("pie"), snap.get("border_width", 0.75)
         self.slides = [dict(s) for s in snap.get("slides", [])]
@@ -602,7 +604,7 @@ class View:
         bg = None if self.background is None else colors.to_rgba_int(self.background, (255, 255, 255, 255))[0]
         return {"type": "overlay", "background": bg, "image": self.image, "arrow": self.arrow,
                 "curvature": self.curvature, "edgeColor": self.edge_color, "directedStyle": self.directed,
-                "labels": dict(self.labels), "styles": list(self.styles),
+                "lombardi": self.lombardi, "groupLinks": getattr(self.session, "group_links", None), "labels": dict(self.labels), "styles": list(self.styles),
                 "borderWidth": self.border_width, "raiseChanged": self.raise_changed, "selStyle": self.sel_style, "hoverStyle": self.hover_style,
                 "hoverFields": {k: list(v) for k, v in self.hover_fields.items()}, "drag": self._drag_record(),
                 "guides": self.guides, "guidesNote": self.guides_note, "map": self.map, "drawings": self.drawings, "hulls": hulls,

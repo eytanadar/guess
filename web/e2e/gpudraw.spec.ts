@@ -55,7 +55,8 @@ async function compare(page: Page, name: string) {
       return c.toDataURL("image/png");
     };
     (window as any).__gpudraw = [png(cpu), png(gpu)];
-    return { cpuTris, gpuTris, drawn, off, total: W * H, dashes: r.edgeTris.dash.layer.mesh.geometry.instanceCount };
+    return { cpuTris, gpuTris, drawn, off, total: W * H, dashes: r.edgeTris.dash.layer.mesh.geometry.instanceCount,
+      curves: r.fastCurves.mesh.geometry.instanceCount, pies: r.fastPies.mesh.geometry.instanceCount };
   });
   if (process.env.GPUDRAW_PNG) {          // GPUDRAW_PNG=/some/prefix saves both pictures to look at
     const [a, b] = await page.evaluate(() => (window as any).__gpudraw as string[]);
@@ -74,7 +75,15 @@ test("the GPU draws styled edges, polygon nodes and pies as Graphics did", async
   await page.waitForTimeout(1200);
   const styles = await compare(page, "styles");
   test.skip(styles === null, "no WebGL here: the GPU path is off");
-  for (const result of [styles!, (await run(page, "pieChart([p1, p2])"), await page.waitForTimeout(500), await compare(page, "pies"))!]) {
+  await run(page, "pieChart([p1, p2])");
+  await page.waitForTimeout(500);
+  const pies = await compare(page, "pies");
+  expect(pies!.pies).toBe(12);                             // every node is a two-slice pie, drawn by the pie shader
+  await run(page, "curvedEdges(); directedEdges('fade')");
+  await page.waitForTimeout(500);
+  const curves = await compare(page, "curves");
+  expect(curves!.curves).toBeGreaterThan(2);              // the plain curved edges went to the curve layer
+  for (const result of [styles!, pies!, curves!]) {
     expect(result.cpuTris).toBe(0);                    // with fast off, nothing goes to the triangle layers
     expect(result.gpuTris).toBeGreaterThan(500);        // with it on, the styled things do
     expect(result.dashes).toBeGreaterThan(0);

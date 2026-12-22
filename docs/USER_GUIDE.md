@@ -172,7 +172,7 @@ hides the rest and `showAll()` brings it back.
   Edge can list every installed font), hover lines (lines from names in the console and from chart marks to the graph:
   bundling, dash, width, color), the code cell (Vim keys, editable values, hidden commands) and the
   language model.
-- *File → Export image* saves the view as PNG or SVG; `startMovie()` / `stopMovie()` record WebM.
+- *File → Export → Image* saves the view as PNG or SVG; `startMovie()` / `stopMovie()` record WebM.
 
 ## States, ranges, charts, apps
 

@@ -5,7 +5,7 @@ graph uses arrowheads, curved edges, polygon shapes, pies or many labels, those 
 back to Pixi `Graphics`, which tessellates each one on the CPU every redraw, and frame times
 climb. This plan moves those elements onto the GPU path that already exists for plain ones.
 
-**Status (2026-12-21): steps 0–4 built; 5 and 6 measured and left for now.** See "What was
+**Status (2026-12-21): steps 0–4 and 6 built; step 5 (SDF labels) not needed (see the end).** See "What was
 built" at the end. Companion plans: [GPU_LAYOUT_PLAN.md](GPU_LAYOUT_PLAN.md) (layouts on the GPU)
 and [WEBGPU_PLAN.md](WEBGPU_PLAN.md) (WebGPU instead of WebGL).
 
@@ -130,27 +130,40 @@ Checks: `web/e2e/gpudraw.spec.ts` draws a scene with every edge style, arrowhead
 and pie both ways and compares pixels (about 0.4% differ, all antialiasing);
 `web/e2e/perf.spec.ts` is the benchmark (`PERF=1`).
 
+Second round, after profiling at 50k nodes:
+
+- **Curves** (step 4 proper): `curveLayer` draws each curved edge (curvedEdges arcs, arc
+  field arcs, parallel-edge fans) as a 24-segment strip placed by the vertex shader from a
+  rational quadratic Bezier: two ends, a control point and a weight, which is exact for
+  circular arcs (`arcControl`) and parabolas. No points are sampled on the CPU. Solid,
+  tapered, fading and graded curves; ones with arrowheads or line styles stay on `Tris`.
+- **Pies** (step 6): `pieLayer`, one quad per pie, up to 8 slices end to end (ends and colors
+  packed in the instance), slice borders antialiased in the shader; others stay on `Tris`.
+- **Labels**: the real costs were not drawing. (1) The selection overlay, redrawn as the view
+  moves, made Pixi re-pack every label each pan frame; `labels` and `halos` are now render
+  groups of their own. (2) The text measuring cache was cleared at 20k entries, so a graph
+  with more labels re-measured all of them on every redraw; the limit is now 250k.
+- Round caps from a table, and a short path for two-point lines (most edges).
+
 Median full redraw (and pan frame), R-MAT graphs with 3 edges per node, random layout, on the
 development Mac:
 
 | style    | 10k before        | 10k after       | 50k after        |
 |----------|-------------------|-----------------|------------------|
-| plain    | 416 ms (11 ms)    | 28 ms (10 ms)   | 94 ms (49 ms)    |
-| arrows   | 151 ms (5 ms)     | 40 ms (5 ms)    | 183 ms (22 ms)   |
-| fade     | 866 ms (5 ms)     | 37 ms (10 ms)   | 107 ms (48 ms)   |
-| dashed   | > 30 s to turn on | 38 ms (11 ms)   | 128 ms (54 ms)   |
-| curves   | > 30 s to turn on | 106 ms (15 ms)  | 524 ms (78 ms)   |
-| polygons | 441 ms (11 ms)    | 36 ms (11 ms)   | 121 ms (52 ms)   |
-| pies     | 524 ms (12 ms)    | 132 ms (27 ms)  | 646 ms (132 ms)  |
-| labels   | 478 ms (29 ms)    | 61 ms (26 ms)   | 455 ms (136 ms)  |
+| plain    | 416 ms (11 ms)    | 31 ms (10 ms)   | 89 ms (52 ms)    |
+| arrows   | 151 ms (5 ms)     | 38 ms (6 ms)    | 135 ms (22 ms)   |
+| fade     | 866 ms (5 ms)     | 27 ms (11 ms)   | 97 ms (50 ms)    |
+| dashed   | > 30 s to turn on | 40 ms (11 ms)   | 135 ms (58 ms)   |
+| curves   | > 30 s to turn on | 40 ms (10 ms)   | 178 ms (53 ms)   |
+| polygons | 441 ms (11 ms)    | 32 ms (11 ms)   | 119 ms (53 ms)   |
+| pies     | 524 ms (12 ms)    | 23 ms (10 ms)   | 96 ms (49 ms)    |
+| labels   | 478 ms (29 ms)    | 30 ms (10 ms)   | 121 ms (51 ms)   |
 
-What's left, and why steps 5 and 6 wait:
+What's left:
 
-- **Labels**: with 10k labels showing, they take ~10 ms of a 20 ms pan frame (Pixi walks one
-  BitmapText per label). At 50k the redraw is mostly label *placement* on the CPU (275 ms),
-  which SDF text would not change. Making the world a Pixi render group did not help.
-  Revisit SDF labels only if pan frames with thousands of visible labels become a complaint.
-- **Pies**: about 260 triangles a pie (64-point circle, outline, wedges); 4x faster than before
-  but the slowest style at 50k. A shader pie (step 6) would make them as cheap as plain nodes.
-- **Plain at 50k**: the pan frame (49 ms) is the GPU filling 150k long random edges; a real
-  layout has far shorter edges.
+- **SDF labels (step 5)**: not needed for speed any more; labels now cost about what nodes
+  do. It would still make text sharper when zoomed far in.
+- **The 50k pan floor** (~50 ms) is the GPU filling 150k long edges of a random layout
+  (tapered directed edges are fat at the source); real layouts have far shorter edges.
+- "Turn on" times at 50k (1–2 s for dashes, pies, labels) are the Python side and the
+  transfer, not drawing.

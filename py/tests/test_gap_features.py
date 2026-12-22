@@ -181,6 +181,11 @@ def test_lombardi_edges_and_layout_raise_lombardiness():
     rec = s.edge_record(next(e for e in s.graph.edges if e.arc))
     assert "k" in rec
     assert s.run("straightenEdges()") and not any(e.arc for e in s.graph.edges)
+    # live: the view keeps the mode (the display refits a dragged node's arcs); undo and straighten end it
+    assert s.run("lombardiEdges(live=true)") and s.view.lombardi and any(e.arc for e in s.graph.edges)
+    assert s.view.record()["lombardi"] is True
+    assert s.run("undo()") and not s.view.lombardi
+    assert s.run("lombardiEdges(live=true)") and s.run("straightenEdges()") and not s.view.lombardi
     assert s.run("makeSample('karate')"), s.rec.of("error")
     b2, a2 = ev(s, "lombardiLayout()")
     assert a2 > 85 and a2 > b2

@@ -66,10 +66,11 @@ type Field = { name: string; type: string; editable: boolean; value: unknown; mi
 // py/guess/model.py: STYLE_NAMES (the first name of each number), LABEL_POSITIONS, LINE_STYLES, ARROWHEADS
 export const SHAPES: [string, number][] = [["rectangle", 1], ["circle", 2], ["rounded", 3], ["image", 7], ["triangle", 11],
   ["diamond", 12], ["hexagon", 13], ["octagon", 14], ["pentagon", 105], ["heptagon", 107], ["nonagon", 109], ["decagon", 110]];
+export const ARROWHEADS = ["triangle", "swept", "open", "diamond", "circle", "tee", "none"];
 const CHOICES: Record<string, string[]> = {
   labelpos: ["right", "left", "above", "below", "inside", "outside"],
   linestyle: ["solid", "dashed", "dotted", "taper", "wave", "double", "fuzzy", "gradient", "flow", "fade"],
-  arrowhead: ["triangle", "swept", "open", "diamond", "circle", "tee", "none"],
+  arrowhead: ARROWHEADS,
 };
 // a shape's lists (py/guess/visuals.py: HULL_SHAPES, HULL_LABEL_POSITIONS, HULL_LABEL_SHAPES)
 const HULL_CHOICES: Record<string, string[]> = {

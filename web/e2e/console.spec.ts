@@ -376,12 +376,23 @@ test("the last cell's values change through widgets, replacing the cell in place
 test("syntax errors say where and what, and mark the spot in the code", async ({ page }) => {
   await boot(page);
   const cells = page.locator(".cell");
+  // the failed code is back in the input box, with the spot marked there
+  const box = page.locator(input);
   await run(page, "colorize(dept");
   await expect(cells.last().locator(".error-summary")).toContainText("Column 9: Syntax error: this '(' after colorize is never closed: add a ')'");
-  await expect(cells.last().locator(".err-at")).toHaveText("(");
+  await expect(box.locator(".cm-err-at")).toHaveText("(");
+  await expect(cells.last().locator(".pending-line .err-at")).toHaveText("(");
+  expect(await page.evaluate(() => {                     // the caret at the '(': its column in the line
+    const sel = getSelection()!, r = document.createRange();
+    r.setStart(sel.anchorNode!.parentElement!.closest(".cm-line")!, 0);
+    r.setEnd(sel.anchorNode!, sel.anchorOffset);
+    return r.toString().length;
+  })).toBe(8);
   await run(page, "x = 3\nfor n in g.nodes\n    n.size = 3");
   await expect(cells.last().locator(".error-summary")).toContainText("Line 2, column 17: Syntax error: a 'for' line must end with ':'");
-  await expect(cells.last().locator(".code-line").nth(1).locator(".err-gap")).toHaveCount(1);
+  await expect(box.locator(".cm-line").nth(1)).toHaveClass(/cm-err-line/);
+  await expect(box.locator(".cm-line").nth(1).locator(".err-gap")).toHaveCount(1);
+  await expect(box.locator(".cm-err-at")).toHaveCount(0);       // the old mark went with the next run
   await page.locator("#console").screenshot({ path: "/private/tmp/claude-503/-Users-eadar-Documents-GitHub-guess/8a5cf0a4-a09f-45c1-a19f-da4afdadc839/scratchpad/syntax.png" });
 });
 
@@ -416,4 +427,65 @@ test("completion finds a word inside names: layout lists every layout", async ({
   await page.keyboard.type("trajectory");
   await page.keyboard.press("Tab");                                     // the only match replaces the word
   await expect(page.locator(input)).toHaveText("plotTrajectory");
+});
+
+test("a long cell that fails keeps its error in view; scrolled up, the console stays put", async ({ page }) => {
+  await boot(page);
+  const left = () => page.evaluate(() => {
+    const o = document.querySelector(".console-out")!;
+    return o.scrollHeight - o.scrollTop - o.clientHeight;
+  });
+  for (let i = 0; i < 3; i++) await run(page, "for i in range(15): print(i)");
+  // the failed code goes back into the input box, which grows and shrinks the output above it
+  await type(page, Array.from({ length: 40 }, (_, i) => `# line ${i}`).join("\n") + "\nnosuchCommand()");
+  await page.keyboard.press("Shift+Enter");
+  await expect(page.locator(".cell").last()).toHaveClass(/failed/);
+  await expect.poll(left).toBeLessThan(8);
+  await expect(page.locator(".cell").last().locator(".error")).toBeInViewport();
+  // scrolled up to read: a smaller window (the console shrinks) leaves it where it was
+  await page.evaluate(() => { document.querySelector(".console-out")!.scrollTop = 40; });
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: size.height - 120 });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.querySelector(".console-out")!.scrollTop)).toBe(40);
+});
+
+test("a command that fails is undone and not kept: its error waits above the input, its code is back to fix", async ({ page }) => {
+  await boot(page);
+  const color = () => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()][0].c);
+  const c0 = await color();
+  await run(page, "k = 1");
+  const numbered = page.locator(".cell:not(.pending)");
+  const before = await numbered.count();
+  await type(page, "g.nodes.color = red\nk = 5\nnosuchCommand()");
+  await page.keyboard.press("Shift+Enter");
+  const pending = page.locator(".cell.pending");
+  await expect(pending).toHaveCount(1);
+  await expect(pending.locator(".error")).toContainText("nosuchCommand");
+  await expect(pending).toContainText("Nothing was changed");
+  await expect(pending.locator(".cell-num")).toHaveCount(0);
+  await expect(numbered).toHaveCount(before);
+  await expect(page.locator(input)).toContainText("nosuchCommand()");
+  // the failing line shows under the error, and the caret is on it in the code
+  await expect(pending.locator(".pending-line")).toHaveText("nosuchCommand()");
+  expect(await page.evaluate(() => (getSelection()!.anchorNode as Node).parentElement!.closest(".cm-line")!.textContent)).toBe("nosuchCommand()");
+  expect(await color()).toBe(c0);                         // the red was undone
+  // fixed and run: the error goes, the cell is numbered next in line
+  await type(page, "print(k)");
+  await page.keyboard.press("Shift+Enter");
+  await expect(pending).toHaveCount(0);
+  await expect(numbered).toHaveCount(before + 1);
+  await expect(numbered.last()).toContainText("1");       // k = 5 was undone too
+  await expect(numbered.last().locator(".cell-num")).toHaveText(`[${before + 1}]`);
+});
+
+test("a failed cell's panels and charts close: the user's broker program", async ({ page }) => {
+  await boot(page);
+  const panels = page.locator("section.panel");
+  const before = await panels.count();
+  await type(page, "forceAtlas2Layout()\ndept >> color\naddNodeField(\"span\", INTEGER, 0)\nfor n in g.nodes: n.span = len(set(m.dept for m in n.getNeighbors()) - {n.dept})\nspan >> size(4, 26)\nplotHistogram(constraint)\n\ndef brokers(v):\n    g.nodes.labelvisible = false\n    picked = (span >= int(v))\n    g.nodes.color = \"215,asf215,215\"\n    dept >> color\n    (span < int(v)).color = \"225,225,225\"\n    picked.labelvisible = true\n    summary.text = f\"{len(picked)} people reach {int(v)} or more other departments\"\n\nsummary, person = Label(\"\"), Label(\"click a person\")\nui.dock(Panel(\"Brokers\", Slider(0, 6, 2, label=\"other departments reached\", onChange=brokers), summary, person, position=\"bottom\"))\nbrokers(2)\ncenter(giantComponent())\n");
+  await page.keyboard.press("Shift+Enter");
+  await expect(page.locator(".cell.pending")).toHaveCount(1, { timeout: 60000 });
+  await expect(panels).toHaveCount(before);
+  await expect(page.locator(".cell.pending .error")).toContainText("asf215");
 });

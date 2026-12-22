@@ -557,7 +557,7 @@ class Session:
         before = self._undo_snapshot()
         fields_before = (set(g.node_schema), set(g.edge_schema), g.source)
         top = self.undo_stack[-1] if self.undo_stack else None
-        ns_before = dict(self.ns) if cell is not None and not quiet else None
+        ns_before = dict(self.ns)
         g.journal = Journal()
         self._history_op = False
         self._recorded = self._pin_selection(source) + source if interactive and not quiet else source
@@ -568,6 +568,16 @@ class Session:
             self.executed_cells.append(cell)
             self._recorded_at = len(self.executed)
         gen = self.graph_gen
+        self._stopped = False
+        ui_before = self._ui_snapshot() if cell is not None else None
+        opened, emit = [], self.emit
+        shown = self.__dict__.setdefault("_charts_shown", set())
+        if cell is not None:          # charts the cell opens, to close if it fails
+            def watch(m):
+                if m.get("type") in ("chart", "vega", "tiles") and not m.get("inline") and m.get("id"):
+                    opened.append(m["id"])
+                emit(m)
+            self.emit = watch
         self._run_depth += 1
         try:
             ok = self._run(source, interactive, filename)
@@ -579,13 +589,24 @@ class Session:
                 self._lay_out_new_graph()
         finally:
             self._run_depth -= 1
+            if self.emit is not emit and cell is not None:
+                self.emit = emit
+            if ok:
+                shown.update(opened)
             j, g.journal = g.journal, None
-            if not self._history_op and not quiet:
+            # a console cell that fails is undone, as if it never ran (scripts and apps keep what ran
+            # before the error); one the user stops keeps what it did
+            if not ok and cell is not None and not self._stopped and not self._history_op and self.graph is g:
+                self._roll_back(j, before, ns_before)
+                # a chart that was already up keeps its pane (shortcut: with what the cell drew in it)
+                self._roll_back_ui(ui_before, [c for c in opened if c not in shown])
+                j = None
+            elif not self._history_op and not quiet:
                 self._record_undo(source, j, before, cell)
             self._mark_derived(g, fields_before, source)
             if not quiet:
                 new_top = self.undo_stack[-1] if self.undo_stack else None
-                self._live = None if cell is None or self._history_op or self.graph is not g else {
+                self._live = None if cell is None or not ok or self._history_op or self.graph is not g else {
                     "cell": cell, "graph": g, "source": source, "ns": ns_before,
                     "entry": new_top if new_top is not top else None, "top": new_top,
                     "recorded": self._recorded_at is not None and self._recorded_at == len(self.executed)}
@@ -653,6 +674,7 @@ class Session:
             self.emit(self._error_message(e, _format_syntax_error(e), filename, source=source))
         except BaseException as e:  # noqa: BLE001 - includes KeyboardInterrupt from interrupts
             ok = False
+            self._stopped = isinstance(e, KeyboardInterrupt)
             self.emit(self._error_message(e, _format_exception(e), filename))
         finally:
             sys.stdout, sys.stderr = old_out, old_err
@@ -795,6 +817,52 @@ class Session:
             if rec:
                 for a in [a for a, c in rec.items() if c == cell]:
                     del rec[a]
+
+    def _roll_back(self, journal, before, ns_before):
+        """A command failed: put back everything it changed (the graph, the display, saved
+        states and ranges, the variables it set), as if it never ran. What it printed stays."""
+        g = self.graph
+        if journal:
+            g.revert(journal)
+        if self.view.version != before["view_version"]:
+            self.view.restore(before["view"])
+        g.states.clear()
+        g.states.update(before["states"])
+        g.ranges.clear()
+        g.ranges.update(before["ranges"])
+        for k in [k for k in self.ns if k not in ns_before and k not in self.system]:
+            del self.ns[k]
+        for k, v in ns_before.items():
+            if k not in self.system and self.ns.get(k) is not v:
+                self.ns[k] = v
+        self.flush()
+
+    def _ui_snapshot(self):
+        gui = self.gui
+        return {"docked": set(gui.docked), "events": dict(gui.events._handlers), "timers": set(gui.timers),
+                "bound": set(gui.bound), "bound_charts": set(gui.bound_charts)}
+
+    def _roll_back_ui(self, before, charts):
+        """What a failed cell set up on screen goes too: panels it docked, charts it opened,
+        timers it started, live labels it bound and the graph events it set."""
+        gui = self.gui
+        for pid in [p for p in gui.docked if p not in before["docked"]]:
+            gui.docked.discard(pid)
+            self.emit({"type": "ui", "op": "close", "id": pid})
+        for cid in dict.fromkeys(charts):
+            self.chart_recipes.pop(cid, None)
+            self.live_charts.discard(cid)
+            self.emit({"type": "ui", "op": "close", "id": cid})
+        for tid in [t for t in gui.timers if t not in before["timers"]]:
+            gui.timers[tid].stop()
+        for k in ("bound", "bound_charts"):
+            for wid in [w for w in getattr(gui, k) if w not in before[k]]:
+                del getattr(gui, k)[wid]
+        if gui.events._handlers != before["events"]:
+            gui.events._handlers.clear()
+            gui.events._handlers.update(before["events"])
+            gui.emit_events()
+        self.flush()
 
     def _revert(self, entry):
         g = self.graph
@@ -1540,10 +1608,20 @@ class Session:
             **({"ls": float(val("labelsize"))} if val("labelsize") not in (None, 1.0) else {}),
             **({"lr": math.radians(float(val("labelrotation")))} if val("labelrotation") else {}),
             **_zoom_keys(val),
-            **({"m": 1} if n._id in getattr(self, "groups", ()) else {}),
+            **(self._group_keys(n) if n._id in getattr(self, "groups", ()) else {}),
             **({"mx": matrix_record(self.groups[n._id])} if getattr(self, "groups", {}).get(n._id, {}).get("matrix") else {}),
             **({"gl": gl} if (gl := self._glyph(n)) else {}),
         }
+
+    def _group_keys(self, n):
+        """A collapsed group's m (2: it holds other groups, for Ungroup) and gk (how it's drawn,
+        showGroupsAs; absent: a plain node)."""
+        from .grouprep import spec_of
+        info = self.groups[n._id]
+        keys = {"m": 2 if any(x._id in self.groups for x in info["members"]) else 1}
+        if not info.get("matrix") and (spec := spec_of(n)) and spec.get("kind"):
+            keys["gk"] = spec["kind"]
+        return keys
 
     def _glyph(self, n):
         """What a node is drawn with besides its shape: a collapsed group's

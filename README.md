@@ -39,7 +39,7 @@ gestures, interface building, deployment, and the full command reference):
   index page to `docs/manual/build/` (needs pandoc 3 and XeLaTeX; see
   [docs/manual/README.md](docs/manual/README.md)).
 
-In a deployed copy of the app, **Help → Manual** opens the same manual.
+In a deployed copy of the app, **Help → Documentation → Manual** opens the same manual.
 
 
 ## Cookbooks
@@ -47,7 +47,7 @@ In a deployed copy of the app, **Help → Manual** opens the same manual.
 Short, runnable recipes for network analysis in one field each, built on a
 shared "Kitchen" of basics. Every book ends with a capstone: a small
 visual-analytics app built with GUESS's panels, sliders and menus. In the app:
-**Help → Cookbooks**.
+**Help → Documentation → Cookbooks**.
 
 | book | |
 |---|---|

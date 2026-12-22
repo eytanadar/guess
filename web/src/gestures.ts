@@ -68,7 +68,7 @@ export const GESTURE_SECTIONS: { title: string; items: Gesture[] }[] = [
         what: "remove(…); one undo puts it back." },
       { id: "edgesel", title: "Select edges", how: "With Edit on: click an edge · Shift-click adds or removes one · a box or lasso takes the edges with both ends inside",
         what: "Selected edges are in sel, after the nodes. A drag from an edge does nothing (it pans outside Edit)." },
-      { id: "props", title: "Properties", how: "Edit → Properties (P), or View → Properties panel",
+      { id: "props", title: "Properties", how: "Edit → Properties (P), or View → Panels → Properties panel",
         what: "The selection's fields, grouped (Look, Label, Position, Data) under plain names (hover for the Gython name); one that differs shows mixed, and a change sets it on all of them. Drag a number's name sideways, or press ↑/↓ in it, to change it. Width and height are locked together for nodes (the link button). The eyedropper beside a field copies it from the next node, edge or shape you click, showing the hovered item's value in the field first (Shift-click: keep sampling; Esc: stop)." },
       { id: "similar", title: "Select similar", how: "With Edit on: S · Select similar… in Properties · Select similar… on the right-click menu",
         what: "A dialog of the fields that tell items apart (not x, y or the name, and not a field every item shares), visual or not, such as color or dept; tick some, give numbers a tolerance, and it selects the matching nodes or edges: select(g.nodes.where(lambda x: x.color == bob.color and …), edges=True). It can add to the selection." },

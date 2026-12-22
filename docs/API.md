@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (374)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (375)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -32,7 +32,7 @@ Commands can be called without parentheses when they take no arguments
 - [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (54)
 - [Styles and visual mappings](#styles-and-visual-mappings) (15)
 - [Pie nodes, borders and edge bundling](#pie-nodes-borders-and-edge-bundling) (6)
-- [Grouping: collapse and expand](#grouping-collapse-and-expand) (9)
+- [Grouping: collapse and expand](#grouping-collapse-and-expand) (10)
 - [Several graphs: subgraphs and tabs](#several-graphs-subgraphs-and-tabs) (7)
 - [Time: ranges, years and the timeline](#time-ranges-years-and-the-timeline) (1)
 - [Presentations (slides)](#presentations-slides) (6)
@@ -2053,7 +2053,7 @@ charts conductance against group size, and returns the members.
 Direction is ignored. Seeds in different parts of the network give
 one combined group.
 
-### `lombardiEdges(iterations=300, maxAngle=70)`
+### `lombardiEdges(iterations=300, maxAngle=70, live=None)`
 
 lombardiEdges() turns the edges into circular arcs, without moving
 any node, so that each node's edges leave it as evenly spread as
@@ -2061,7 +2061,9 @@ possible (a "near-Lombardi" drawing, after the artist Mark Lombardi;
 Chernobelskiy et al., GD 2011). Each edge's bend is the angle, in
 degrees, at which it leaves its ends, stored in its `arc` field (0 =
 straight; at most `maxAngle`). Returns lombardiness() before and after.
-straightenEdges() undoes it.
+straightenEdges() undoes it. live=true also keeps it so: dragging a
+node refits the arcs of its edges as it moves; live=false stops that
+(the arcs stay).
 
 ### `lombardiLayout(iterations=400, seed=0)`
 
@@ -3642,6 +3644,13 @@ wherever the code is shown or kept. With no key, it opens Edit →
 Settings to type it there instead. On the dev server, a key in .env
 (ANTHROPIC_API_KEY, OPENAI_API_KEY) is used without setting one.
 
+### `setDirected(seq, directed=True)`
+
+setDirected(edges) makes these edges directed, from their first node
+to their second; setDirected(edges, false) makes them undirected.
+Fields are kept. Returns the new edges; undo() turns them back.
+(toDirected and toUndirected change every edge, merging pairs.)
+
 ### `setTimeLimit(seconds=0)`
 
 setTimeLimit(30) stops any console run that takes longer than 30
@@ -3692,9 +3701,10 @@ draws it in the console under the cell instead (as chart >> inline).
 showGroupsAs("pie", by=dept) draws every collapsed group (or just
 groups=...) as a pie of its members' values of dept; "thumbnail" as a
 small drawing of its members and links; "hull" as the shape around
-its members, where they were; "node" as a plain node again.
-groupRepresentations() lists them all; groupRepresentation() adds your
-own. Matrices (nodeTrix) keep their matrix.
+its members, where they were; "matrix" as an adjacency matrix (as
+matrixGroup); "node" as a plain node again. groupRepresentations() lists
+them all; groupRepresentation() adds your own. Without groups=, matrices
+keep their matrix (unless "matrix" is asked for).
 
 ### `showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False, side='right')`
 
@@ -6691,6 +6701,11 @@ The same as collapseBy(field, show="nodetrix").
 nodeTrixLinks(mode) is groupLinks(mode): how links between NodeTrix
 matrices (and to other nodes) are drawn ("each", "merged", "bundled"
 or "aggregate", the options of Henry, Fekete and McGuffin 2007).
+
+### `ungroup(node)`
+
+ungroup(group) expands a group and every group nested inside it, back to
+the nodes it was made of (expand opens one level). Returns them.
 
 ## Several graphs: subgraphs and tabs
 

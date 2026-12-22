@@ -24,6 +24,7 @@
 <button role="menuitem" data-run="newGraph()" title="Start an empty graph to build by hand; the current one stays in the session (newGraph, use)">New blank graph</button>
 <button role="menuitem" id="open" title="Open a graph (GDF, GEXF, GraphML, GML, DOT, Pajek, CSV, Excel, Cytoscape, RDF…), a .py script or an image">Open…<kbd>⌘O</kbd></button>
 <button role="menuitem" id="paste-data" title="Paste an edge table, node table, adjacency matrix or list">Paste a table…</button>
+<button role="menuitem" id="files" title="Upload documents (text, tables, images) for this session, see them and remove them; reloading removes them">Files…</button>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Sample graphs</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" id="sample" title="the GUESS sample: 402 people in departments (makeFromGDF(&quot;sample.gdf&quot;))">GUESS sample</button>
@@ -37,7 +38,9 @@
 <button role="menuitem" id="samples-more" title="every example graph that comes with GUESS">More…</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Generate</button>
-<div class="menu-pop menu-sub-pop menu-scroll" role="menu" hidden>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Random</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-insert="makeErdosRenyiRandom(100, 0.05)" title="each pair linked with probability p (makeErdosRenyiRandom)">Erdős–Rényi (edge probability p)…</button>
 <button role="menuitem" data-insert="makeSimpleRandom(100, 200)" title="m edges between uniformly random pairs (makeSimpleRandom)">Random (n nodes, m edges)…</button>
 <button role="menuitem" data-insert="makeSimpleDirectedRandom(100, 200)" title="m directed edges between uniformly random pairs (makeSimpleDirectedRandom)">Random directed…</button>
@@ -46,7 +49,9 @@
 <button role="menuitem" data-insert="makeConfigurationModel([3] * 50 + [1] * 50)" title="random edges matching a list of degrees (makeConfigurationModel)">Given degrees (configuration model)…</button>
 <button role="menuitem" data-insert="makeExpectedDegree([10] * 10 + [2] * 90)" title="random edges with these expected degrees (makeExpectedDegree)">Expected degrees (Chung–Lu)…</button>
 <button role="menuitem" data-insert="makeGeometricRandom(200, 0.1)" title="points in a square, linked when closer than radius (makeGeometricRandom)">Random geometric…</button>
-<hr />
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Small world and growth</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-insert="makeWattsStrogatz(100, 4, 0.1)" title="a ring lattice with a fraction p of edges rewired (makeWattsStrogatz)">Small world (Watts–Strogatz)…</button>
 <button role="menuitem" data-insert="makeKleinbergRandom(10, 2)" title="a grid plus one long-range edge per node, likelier when near (makeKleinbergRandom)">Small world on a grid (Kleinberg)…</button>
 <hr />
@@ -59,7 +64,9 @@
 <button role="menuitem" data-insert="makeForestFire(200)" title="directed: new nodes burn through their neighbors&#x27; links (makeForestFire)">Forest fire…</button>
 <button role="menuitem" data-insert="makeGrowingNetwork(200)" title="one node at a time, with tunable attachment (makeGrowingNetwork)">Growing network…</button>
 <button role="menuitem" data-insert="makeGeoPrefAttach(200, 2, 0.2)" title="preferential attachment among nearby nodes (makeGeoPrefAttach)">Geographic preferential attachment…</button>
-<hr />
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Communities and structure</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-insert="makeBlockModel([30, 30, 40], 0.3, 0.02)" title="dense groups, sparse links between them (makeBlockModel)">Communities (stochastic block model)…</button>
 <button role="menuitem" data-insert="makeLFR(250)" title="power-law degrees and community sizes, mixing mu (makeLFR)">Communities benchmark (LFR)…</button>
 <button role="menuitem" data-insert="makeHierarchical(3)" title="deterministic modules within modules (makeHierarchical)">Hierarchical (Ravasz–Barabási)…</button>
@@ -67,12 +74,17 @@
 <button role="menuitem" data-insert="makeRMat(256, 1024)" title="recursive matrix model with skewed degrees (makeRMat)">R-MAT…</button>
 <button role="menuitem" data-insert="makeMAG(500, [0.5, 0.3], [[[0.9, 0.4], [0.4, 0.1]], [[0.8, 0.2], [0.2, 0.8]]])" title="links depend on nodes&#x27; binary attributes (makeMAG)">Attribute graph (MAG)…</button>
 <button role="menuitem" data-insert="makeNicheModel(30, 0.15)" title="species eat the prey within their niche (makeNicheModel)">Food web (niche model)…</button>
-<hr />
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Regular shapes</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-insert="makeLattice1DRandom(20, True)" title="a path, closed into a ring (makeLattice1DRandom)">Ring…</button>
 <button role="menuitem" data-insert="makeLattice2DRandom(10, False)" title="a size × size grid (makeLattice2DRandom)">Grid…</button>
 <button role="menuitem" data-insert="makeCompleteTree(3, 2)" title="a balanced tree: depth, children per node (makeCompleteTree)">Complete tree…</button>
 <button role="menuitem" data-insert="makeRandomTree(50)" title="a uniformly random tree (makeRandomTree)">Random tree…</button>
 <button role="menuitem" data-insert="makeRandomPlanar(50)" title="a random planar triangulation, drawn without crossings (makeRandomPlanar)">Random planar graph…</button>
+</div></div>
+<hr />
+<button role="menuitem" data-best="bestModel" title="choose random-graph models to compare with this graph (bestModel())">Fit a model to this graph…</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Open from the web</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
@@ -89,104 +101,99 @@
 <button role="menuitem" data-insert='makeFromGraphQL("""{ episodes(page: 1) { results { id __typename name characters { id __typename name } } } }""", "https://rickandmortyapi.com/graphql")' title="Open what a GraphQL query returns: objects with an id become nodes, nested ones edges (makeFromGraphQL; makeFromGraphQLSchema maps a service)">GraphQL query…</button>
 <button role="menuitem" data-insert='streamFrom("http://localhost:8080/workspace1?operation=getGraph")' title="Follow a live graph stream in Gephi's streaming format, over HTTP or a ws:// WebSocket (streamFrom; stopStream() stops)">Live stream (Gephi streaming)…</button>
 </div></div>
-<button role="menuitem" id="files" title="Upload documents (text, tables, images) for this session, see them and remove them; reloading removes them">Files…</button>
 <hr />
 <button role="menuitem" id="save" title="Download a .guess session file (graph, fields, states, hulls, legends)">Save session<kbd>⌘S</kbd></button>
 <button role="menuitem" data-run='saveHistory("history.py")'>Save commands as script</button>
-<button role="menuitem" id="share-link" title="A link that opens this graph and view (the data is in the link itself)">Copy share link</button>
-<button role="menuitem" id="share-viewer" title="A link that opens this graph as a read-only viewer (no console)">Copy viewer link</button>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Share</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" id="share-link" title="A link that opens this graph and view (the data is in the link itself)">Copy a share link</button>
+<button role="menuitem" id="share-viewer" title="A link that opens this graph as a read-only viewer (no console)">Copy a viewer link</button>
+</div></div>
 <hr />
-<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Export image</button>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Export</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Image</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" id="png">Image (PNG)</button>
 <button role="menuitem" id="svg">Vector image (SVG)</button>
 <button role="menuitem" data-run="exportPDF(&quot;graph.pdf&quot;)">PDF</button>
 <button role="menuitem" data-run="exportJPG(&quot;graph.jpg&quot;)">JPEG</button>
 </div></div>
-<button role="menuitem" id="export-figure" title="The whole graph at a printed size, with its legends beside it, as PDF, SVG, PNG or JPEG (figure)">Export figure…</button>
-<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Export data</button>
+<button role="menuitem" id="export-figure" title="The whole graph at a printed size, with its legends beside it, as PDF, SVG, PNG or JPEG (figure)">Figure…</button>
+<hr />
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Data for other programs</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run='exportGEXF("graph.gexf")'>GEXF for Gephi</button>
 <button role="menuitem" data-run='exportGraphML("graph.graphml")'>GraphML</button>
 <button role="menuitem" data-run='exportCYJS("graph.cyjs")' title="Cytoscape.js JSON, which Cytoscape imports (exportCYJS)">Cytoscape (.cyjs)</button>
-<button role="menuitem" data-run='exportGML("graph.gml")'>GML</button>
-<button role="menuitem" data-run='exportDOT("graph.dot")'>Graphviz DOT</button>
-<button role="menuitem" data-run='exportMermaid("graph.mmd")' title="A Mermaid flowchart for Markdown (exportMermaid)">Mermaid flowchart</button>
-<button role="menuitem" data-run='exportCSV("edges.csv"); exportCSV("nodes.csv", "nodes")'>CSV tables</button>
-<button role="menuitem" data-run='exportExcel("graph.xlsx")' title="An Edges sheet and a Nodes sheet (exportExcel)">Excel workbook</button>
+<button role="menuitem" data-run='exportXGMML("graph.xgmml")' title="Cytoscape's XML, with fields, positions and colors (exportXGMML)">Cytoscape (.xgmml)</button>
 <button role="menuitem" data-run='exportPajek("graph.net")'>Pajek (.net)</button>
 <button role="menuitem" data-run='exportPajekZip("graph.zip")' title="The network, a .paj project and a partition, vector or cluster file per node field (exportPajekZip)">Pajek bundle (.zip)</button>
-<button role="menuitem" data-run='exportXGMML("graph.xgmml")' title="Cytoscape's XML, with fields, positions and colors (exportXGMML)">Cytoscape (.xgmml)</button>
 <button role="menuitem" data-run='exportDL("graph.dl")' title="An edge list for UCINET (exportDL)">UCINET DL</button>
 <button role="menuitem" data-run='exportVNA("graph.vna")' title="For NetDraw, with fields, positions and colors (exportVNA)">NetDraw VNA</button>
 <button role="menuitem" data-run='exportTLP("graph.tlp")' title="For Tulip, with fields, positions and colors (exportTLP)">Tulip (.tlp)</button>
-<button role="menuitem" data-run='exportRDF("graph.nt")' title="RDF N-Triples, also valid Turtle (exportRDF)">RDF (N-Triples)</button>
+<button role="menuitem" data-run='exportGML("graph.gml")'>GML</button>
+<button role="menuitem" data-run='exportDOT("graph.dot")'>Graphviz DOT</button>
+<button role="menuitem" data-run='exportMermaid("graph.mmd")' title="A Mermaid flowchart for Markdown (exportMermaid)">Mermaid flowchart</button>
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Tables</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-run='exportCSV("edges.csv"); exportCSV("nodes.csv", "nodes")'>CSV tables</button>
+<button role="menuitem" data-run='exportExcel("graph.xlsx")' title="An Edges sheet and a Nodes sheet (exportExcel)">Excel workbook</button>
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Web and maps</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-run='exportHTML("graph.html")' title="One self-contained, interactive page: pan, zoom, search, hover and click nodes (exportHTML)">Interactive web page (HTML)</button>
 <button role="menuitem" data-run='exportJSON("graph.json")' title="graphology JSON for sigma.js and other web libraries (exportJSON)">JSON for sigma.js</button>
 <button role="menuitem" data-run='exportKML("graph.kml")' title="Placemarks and lines for Google Earth, from latitude and longitude fields (exportKML)">KML for Google Earth</button>
 <button role="menuitem" data-run='exportSHP("graph.zip")' title="Point and line shapefiles for QGIS or ArcGIS, from latitude and longitude fields (exportSHP)">Shapefiles for GIS</button>
+<button role="menuitem" data-run='exportRDF("graph.nt")' title="RDF N-Triples, also valid Turtle (exportRDF)">RDF (N-Triples)</button>
 </div></div>
-<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Export page or notebook</button>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Notebook and report</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" id="export-notebook" title="The console's cells as a Jupyter notebook, with a snapshot of the graph">Jupyter notebook (.ipynb)</button>
 <button role="menuitem" id="export-report" title="A self-contained HTML page: graph snapshot, legends and the cells you ran">Report (HTML)</button>
-<button role="menuitem" data-run='exportHTML("graph.html")' title="One self-contained, interactive page: pan, zoom, search, hover and click nodes (exportHTML)">Interactive web page (HTML)</button>
+</div></div>
 </div></div>
 <hr />
 <button role="menuitem" id="print" title="Print the graph and its legends (printFigure)">Print…<kbd>⌘P</kbd></button>
-<hr />
-<button role="menuitem" data-run="connectAssistant()" title="Let an AI assistant (Claude or another MCP client) work here; what it runs shows in the console (connectAssistant)">Connect AI assistant</button>
 </div>
 </div>
 <div class="menu-root">
-          <button class="menu-title" aria-haspopup="menu" aria-expanded="false">Edit</button>
-          <div class="menu-pop" role="menu" hidden>
-            <button role="menuitem" id="undo" title="Undo the last command">Undo<kbd>⌘Z</kbd></button>
-            <button role="menuitem" id="redo" title="Redo">Redo<kbd>⇧⌘Z</kbd></button>
-            <button role="menuitemcheckbox" id="btn-history" aria-pressed="false" title="Step back and forward through the undo history; hover a step to see what it changed">History…</button>
-            <hr />
-            <button role="menuitem" data-run="select(g.nodes)">Select all nodes</button>
-            <button role="menuitem" data-run-sel="select(ninverse({sel}))">Invert selection</button>
-            <button role="menuitem" id="delete-sel" title="Remove the selected nodes and their edges (undoable)">Delete selected nodes<kbd>⌫</kbd></button>
-            <button role="menuitem" id="clear-sel">Clear selection<kbd>Esc</kbd></button>
-            <hr />
-            <button role="menuitem" data-run-sel="collapse({sel})">Collapse selection into a group</button>
-            <button role="menuitem" data-run-sel="matrixGroup({sel})">Show selection as a matrix (NodeTrix)</button>
-            <button role="menuitem" data-run="nodeTrix()">Communities as matrices (NodeTrix)</button>
-            <button role="menuitem" data-run="collapseBy()" title="Collapse each community into one node (finds them first; collapseBy())">Communities as groups</button>
-            <button role="menuitem" data-run-field='collapseBy(show="pie", by={field})' title="Collapse each community into a pie of what its members are made of (asks for the field)">Communities as pies of a field…</button>
-<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Draw groups as</button>
+<button class="menu-title" aria-haspopup="menu" aria-expanded="false">Edit</button>
+<div class="menu-pop" role="menu" hidden>
+<button role="menuitem" id="undo" title="Undo the last command">Undo<kbd>⌘Z</kbd></button>
+<button role="menuitem" id="redo" title="Redo">Redo<kbd>⇧⌘Z</kbd></button>
+<button role="menuitemcheckbox" id="btn-history" aria-pressed="false" title="Step back and forward through the undo history; hover a step to see what it changed">History…</button>
+<hr />
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Select</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
-<button role="menuitem" data-run='showGroupsAs("node")' title="Plain group nodes (showGroupsAs(&quot;node&quot;))">Plain nodes</button>
-<button role="menuitem" data-run-field='showGroupsAs("pie", by={field})' title="Each group a pie of its members' values (asks for the field)">Pies of a field…</button>
-<button role="menuitem" data-run='showGroupsAs("thumbnail")' title="Each group a small drawing of its members and links (showGroupsAs(&quot;thumbnail&quot;))">Thumbnails</button>
-<button role="menuitem" data-run='showGroupsAs("hull")' title="Each group the shape around its members, where they were (showGroupsAs(&quot;hull&quot;))">Hulls</button>
+<button role="menuitem" data-run="select(g.nodes)">Select all nodes</button>
+<button role="menuitem" data-run-sel="select(ninverse({sel}))">Invert selection</button>
+<button role="menuitem" id="clear-sel">Clear selection<kbd>Esc</kbd></button>
+<button role="menuitem" id="select-similar" title="Nodes or edges like the selected ones, by the fields you choose">Similar to the selection…</button>
 </div></div>
-<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Links between groups</button>
+<button role="menuitem" id="delete-sel" title="Remove the selected nodes and their edges (undoable)">Delete selected nodes<kbd>⌫</kbd></button>
+<button role="menuitem" data-run-sel="subgraph({sel})">New graph from selection</button>
+<hr />
+<button role="menuitem" data-run-sel="showOnly({sel})">Show only the selection</button>
+<button role="menuitem" data-run="showAll()">Show all</button>
+<button role="menuitem" data-run="getConvexHulls().visible = true" title="Show every shape drawn around a group, including ones hidden from their right-click menu (getConvexHulls().visible = true)">Show hidden shapes</button>
+<hr />
+<button role="menuitem" id="open-settings" title="Theme and background, hover lines, the console and the language model">Settings…<kbd>⌘,</kbd></button>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Extensions</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
-<button role="menuitem" data-run="groupLinks()" title="One link per neighbor for a group node, every link for a matrix (groupLinks())">Default</button>
-<button role="menuitem" data-run='groupLinks("each")' title="Every underlying link (groupLinks(&quot;each&quot;))">Every link</button>
-<button role="menuitem" data-run='groupLinks("merged")' title="Every link, drawn thick so neighbors blend into bands (groupLinks(&quot;merged&quot;))">Merged into bands</button>
-<button role="menuitem" data-run='groupLinks("bundled")' title="Links between two matrices gathered into one band (groupLinks(&quot;bundled&quot;))">Bundled</button>
-<button role="menuitem" data-run='groupLinks("aggregate")' title="One link per pair of groups, as wide as the links it stands for (groupLinks(&quot;aggregate&quot;))">One per pair, with counts</button>
+<button role="menuitem" data-run="extensions()" title="The installed extensions: turn them on or off, or remove them">Manage extensions…</button>
+<button role="menuitem" id="install-ext" title="Install an extension (.gy or .py) that adds commands">Install an extension…</button>
 </div></div>
-            <button role="menuitem" data-run="expandAll()">Expand all groups</button>
-            <button role="menuitem" data-run-sel="subgraph({sel})">New graph from selection</button>
-            <hr />
-            <button role="menuitem" data-run-sel="showOnly({sel})">Show only the selection</button>
-            <button role="menuitem" data-run="showAll()">Show all</button>
-            <hr />
-            <button role="menuitem" id="open-settings" title="Theme and background, hover lines, the console and the language model">Settings…<kbd>⌘,</kbd></button>
-            <button role="menuitem" data-run="extensions()" title="The installed extensions: turn them on or off, or remove them">Extensions…</button>
-            <button role="menuitem" id="install-ext" title="Install an extension (.gy or .py) that adds commands">Install Extension…</button>
-          </div>
-        </div>
+<button role="menuitem" data-run="connectAssistant()" title="Let an AI assistant (Claude or another MCP client) work here; what it runs shows in the console (connectAssistant)">Connect AI assistant</button>
+</div>
+</div>
 <div class="menu-root">
 <button class="menu-title" aria-haspopup="menu" aria-expanded="false">View</button>
 <div class="menu-pop" role="menu" hidden>
 <button role="menuitem" id="center" title="Fit the graph (or double-click the background)">Fit graph</button>
 <button role="menuitemcheckbox" id="btn-minimap" aria-pressed="false" title="A small map of the whole graph in the corner: click or drag in it to move around, scroll to zoom">Overview map</button>
-<button role="menuitemcheckbox" id="btn-tethers" aria-pressed="false" title="While pointing at names in the console or at the graph, draw lines joining the text to the nodes and edges it mentions">Hover lines (text ↔ graph)</button>
-<hr />
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Panels</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitemcheckbox" id="btn-table" aria-pressed="false" title="Data table of nodes and edges (table())">Data table</button>
@@ -198,21 +205,8 @@
 <button role="menuitemcheckbox" id="btn-present" aria-pressed="false" title="Step through saved views with notes (← →)">Presentation</button>
 <button role="menuitemcheckbox" id="btn-timeline" aria-pressed="false" title="Scrub or play through time (ranges or a field such as year)">Timeline</button>
 <button role="menuitem" data-run="sideBySide()" title="The live graph beside a saved state, pointing linked both ways (sideBySide(state); sideBySide(false) closes)">Side by side with a saved state</button>
-<button role="menuitem" data-run="clusterView()" title="A small drawing of each cluster, in a panel (clusterView(field, relayout=true))">Cluster viewer</button>
 </div></div>
-<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Edges</button>
-<div class="menu-pop menu-sub-pop" role="menu" hidden>
-<button role="menuitemcheckbox" id="curved" aria-pressed="false" title="Gephi-style curved edges (curvedEdges(true))">Curved edges</button>
-<button role="menuitem" data-run="bundleEdges()" title="MINGLE: merge edges that run alike into bundles (good for large graphs)">Bundle edges (MINGLE)</button>
-<button role="menuitem" data-run='bundleEdges(method="fdeb")' title="Force-directed edge bundling: smooth, organic bundles">Bundle edges (force-directed)</button>
-<button role="menuitem" data-run="lombardiEdges()" title="lombardiEdges(): bend edges into circular arcs so each node's edges are evenly spread, without moving nodes">Round edges (Lombardi)</button>
-<button role="menuitem" data-run="routeEdges()" title="routeEdges(): curve edges around the nodes in their way, nodes kept in place">Route around nodes</button>
-<button role="menuitem" data-run="routeEdges(&quot;ortho&quot;)" title="routeEdges(&quot;ortho&quot;): horizontal and vertical edges with right-angle turns, around the nodes">Route at right angles</button>
-<button role="menuitem" data-run="removeBundles(); straightenEdges()">Straighten edges</button>
-<button role="menuitem" data-run="directedEdges(&quot;taper&quot;)" title="directedEdges(&quot;taper&quot;): directed edges wide at the source, a point at the target, no arrowheads (the default; read best in Holten &amp; van Wijk's study)">Direction: tapered</button>
-<button role="menuitem" data-run="directedEdges(&quot;fade&quot;)" title="directedEdges(&quot;fade&quot;): directed edges dark at the source, light at the target">Direction: dark to light</button>
-<button role="menuitem" data-run="directedEdges(&quot;arrow&quot;)" title="directedEdges(&quot;arrow&quot;): directed edges with arrowheads">Direction: arrowheads</button>
-</div></div>
+<hr />
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Labels and tooltips</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitemcheckbox" id="label-outlines" aria-pressed="false">Label outlines</button>
@@ -220,7 +214,15 @@
 <button role="menuitem" id="hover-fields" title="Choose the fields the tooltip shows at once (hoverFields())">Hover fields…</button>
 <button role="menuitem" data-run="hideOverlappingLabels(false); optimizeLabels()" title="optimizeLabels(): move labels off edges, nodes and other labels where there is room around their node">Place labels to avoid overlaps</button>
 </div></div>
-<button role="menuitem" data-run="getConvexHulls().visible = true" title="Show every shape drawn around a group, including ones hidden from their right-click menu (getConvexHulls().visible = true)">Show hidden shapes</button>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Edges</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitemcheckbox" id="curved" aria-pressed="false" title="Gephi-style curved edges (curvedEdges(true))">Curved edges</button>
+<button role="menuitemcheckbox" id="lombardi-live" aria-pressed="false" title="lombardiEdges(live=true): bend edges into circular arcs so each node's edges are evenly spread, without moving nodes; dragging a node refits its edges">Round edges (Lombardi)</button>
+<hr />
+<button role="menuitemradio" aria-checked="false" data-direction="taper" data-run="directedEdges(&quot;taper&quot;)" title="directedEdges(&quot;taper&quot;): directed edges wide at the source, a point at the target, no arrowheads (the default; read best in Holten &amp; van Wijk's study)">Direction: tapered</button>
+<button role="menuitemradio" aria-checked="false" data-direction="fade" data-run="directedEdges(&quot;fade&quot;)" title="directedEdges(&quot;fade&quot;): directed edges dark at the source, light at the target">Direction: dark to light</button>
+<button role="menuitemradio" aria-checked="false" data-direction="arrow" data-run="directedEdges(&quot;arrow&quot;)" title="directedEdges(&quot;arrow&quot;): directed edges with arrowheads">Direction: arrowheads</button>
+</div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Nodes as pies</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run-field="pieNeighbors({field})" title="Each node a pie of its neighbors' values (asks for the field; pieNeighbors)">Of their neighbors' values…</button>
@@ -233,34 +235,55 @@
 <button role="menuitem" data-run-field="zoomGroups({field})" title="Each group of nodes with the same value one node until you zoom in on it (asks for the field; zoomGroups)">Groups from far away…</button>
 <button role="menuitem" data-run="zoomGroups(None); g.nodes.labelzoom = 0" title="Draw everything at every zoom again (zoomGroups(None); g.nodes.labelzoom = 0)">Off</button>
 </div></div>
+<hr />
 <button role="menuitemcheckbox" id="raise-changed" aria-pressed="true" title="Draw a node or edge on top of the others once its color, size or label changes (raiseChanged())">Bring changed elements to the front</button>
 <button role="menuitemcheckbox" id="pause-display" aria-pressed="false" title="Stop redrawing the graph while you work on a large one; layouts run faster (pauseDisplay())">Pause display</button>
-<hr />
-<button role="menuitem" id="find-output">Find in console output<kbd>⇧⌘F</kbd></button>
-<button role="menuitem" id="clear-output" title="Remove the cells from the console; history(), saveHistory() and the exports still have them">Clear console output<kbd>⌃L</kbd></button>
+<button role="menuitemcheckbox" id="btn-tethers" aria-pressed="false" title="While pointing at names in the console or at the graph, draw lines joining the text to the nodes and edges it mentions">Hover lines (text ↔ graph)</button>
 </div>
 </div>
 <div class="menu-root">
-<button class="menu-title" aria-haspopup="menu" aria-expanded="false" title="compare several methods on this graph and keep the best: a quick start">Best</button>
+<button class="menu-title" aria-haspopup="menu" aria-expanded="false">Groups</button>
 <div class="menu-pop" role="menu" hidden>
-<button role="menuitem" data-best="bestLayout" title="choose layouts to try; each is scored on crossings, overlaps, stress, edge lengths and angles, and the best is kept (bestLayout())">Layout…</button>
-<button role="menuitem" data-best="bestClusters" title="choose community methods to compare; the best partition is kept in best_class (bestClusters())">Communities…</button>
-<button role="menuitem" data-best="bestBackbone" title="choose backbone methods to compare; the best one's edges are shown (bestBackbone())">Backbone…</button>
-<button role="menuitem" data-best="bestLinks" title="choose link predictors to compare on hidden edges (bestLinks())">Link predictor…</button>
-<button role="menuitem" data-best="bestModel" title="choose random-graph models to compare with this graph (bestModel())">Random-graph model…</button>
-<button role="menuitem" data-best="bestAttack" title="choose attacks to compare by how fast they break the network (bestAttack())">Attack…</button>
+<button role="menuitem" data-run-sel="collapse({sel})">Collapse the selection</button>
+<button role="menuitem" data-run-sel="matrixGroup({sel})">Show the selection as a matrix (NodeTrix)</button>
+<button role="menuitem" data-run-sel="encircle({sel})" title="Draw a shape around the selected nodes (encircle)">Encircle the selection</button>
+<hr />
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Communities as</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-run="collapseBy()" title="Collapse each community into one node (finds them first; collapseBy())">Groups</button>
+<button role="menuitem" data-run="nodeTrix()">Matrices (NodeTrix)</button>
+<button role="menuitem" data-run-field='collapseBy(show="pie", by={field})' title="Collapse each community into a pie of what its members are made of (asks for the field)">Pies of a field…</button>
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Draw groups as</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitemradio" aria-checked="false" data-group-show="node" data-run='showGroupsAs("node")' title="Plain group nodes (showGroupsAs(&quot;node&quot;))">Plain nodes</button>
+<button role="menuitemradio" aria-checked="false" data-group-show="pie" data-run-field='showGroupsAs("pie", by={field})' title="Each group a pie of its members' values (asks for the field)">Pies of a field…</button>
+<button role="menuitemradio" aria-checked="false" data-group-show="thumbnail" data-run='showGroupsAs("thumbnail")' title="Each group a small drawing of its members and links (showGroupsAs(&quot;thumbnail&quot;))">Thumbnails</button>
+<button role="menuitemradio" aria-checked="false" data-group-show="hull" data-run='showGroupsAs("hull")' title="Each group the shape around its members, where they were (showGroupsAs(&quot;hull&quot;))">Hulls</button>
+<button role="menuitemradio" aria-checked="false" data-group-show="matrix" data-run='showGroupsAs("matrix")' title="Each group its adjacency matrix (showGroupsAs(&quot;matrix&quot;))">Matrices</button>
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Links between groups</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitemradio" aria-checked="true" data-group-links="" data-run="groupLinks()" title="One link per neighbor for a group node, every link for a matrix (groupLinks())">Default</button>
+<button role="menuitemradio" aria-checked="false" data-group-links="each" data-run='groupLinks("each")' title="Every underlying link (groupLinks(&quot;each&quot;))">Every link</button>
+<button role="menuitemradio" aria-checked="false" data-group-links="merged" data-run='groupLinks("merged")' title="Every link, drawn thick so neighbors blend into bands (groupLinks(&quot;merged&quot;))">Merged into bands</button>
+<button role="menuitemradio" aria-checked="false" data-group-links="bundled" data-run='groupLinks("bundled")' title="Links between two matrices gathered into one band (groupLinks(&quot;bundled&quot;))">Bundled</button>
+<button role="menuitemradio" aria-checked="false" data-group-links="aggregate" data-run='groupLinks("aggregate")' title="One link per pair of groups, as wide as the links it stands for (groupLinks(&quot;aggregate&quot;))">One per pair, with counts</button>
+</div></div>
+<hr />
+<button role="menuitem" data-run="expandAll()">Expand all groups</button>
+<button role="menuitem" data-run="clusterView()" title="A small drawing of each cluster, in a panel (clusterView(field, relayout=true))">Cluster viewer</button>
 </div>
 </div>
 <div class="menu-root">
 <button class="menu-title" aria-haspopup="menu" aria-expanded="false">Layout</button>
 <div class="menu-pop" role="menu" hidden>
-<button role="menuitemcheckbox" id="pull-components" aria-pressed="true" title="When a force-directed layout finishes, slide small components back toward the largest so no big empty space is left (pullComponents())">Pull in small components</button>
-<button role="menuitem" data-run="layoutStats()" title="crossings, overlaps, stress, edge length spread and angular resolution of the current drawing (layoutStats())">Measure this layout</button>
+<button role="menuitem" data-best="bestLayout" title="choose layouts to try; each is scored on crossings, overlaps, stress, edge lengths and angles, and the best is kept (bestLayout())">Choose the best layout…</button>
+<hr />
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Force-directed</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="forceAtlas2Layout()" title="Gephi's force layout (forceAtlas2Layout())">ForceAtlas2</button>
 <button role="menuitem" data-run="forceAtlas2Layout(linLog=true)" title="tighter, more separated clusters (forceAtlas2Layout(linLog=true))">ForceAtlas2 (LinLog clusters)</button>
-<button role="menuitemcheckbox" id="layout-loop" aria-pressed="false" title="Keep ForceAtlas2 running while you work: drag nodes or change the graph and it adapts (forceAtlas2Layout(continuous=true); Esc or stopLayout() stops it)">Run continuously (ForceAtlas2)</button>
 <button role="menuitem" data-run="frLayout()" title="from the current positions (frLayout())">Fruchterman–Reingold</button>
 <button role="menuitem" data-run="bigAngleLayout()" title="a spring layout that also opens edge crossings toward right angles and spreads each node's edges evenly; for small graphs (bigAngleLayout())">BigAngle (wide angles)</button>
 <button role="menuitem" data-run="springLayout()" title="GUESS's spring layout, from the current positions (springLayout())">Spring</button>
@@ -273,14 +296,13 @@
 <button role="menuitem" data-run="dhLayout()" title="even spacing, few crossings; small graphs (dhLayout())">Davidson–Harel</button>
 <button role="menuitem" data-run="isomLayout()" title="JUNG ISOM (isomLayout())">Self-organizing map (ISOM)</button>
 <hr />
-<button role="menuitem" data-run="jSpringLayout()" title="the 2006 JUNG version, random start (jSpringLayout())">Spring (JUNG)</button>
-<button role="menuitem" data-run="jfrLayout()" title="the 2006 JUNG version, random start (jfrLayout())">Fruchterman–Reingold (JUNG)</button>
+<button role="menuitem" data-run="jSpringLayout()" title="the 2006 JUNG version, random start (jSpringLayout())">Spring, classic GUESS (JUNG)</button>
+<button role="menuitem" data-run="jfrLayout()" title="the 2006 JUNG version, random start (jfrLayout())">Fruchterman–Reingold, classic GUESS (JUNG)</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Stress and distances</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="kkLayout()" title="distances on screen follow distances in the graph (kkLayout())">Kamada–Kawai</button>
 <button role="menuitem" data-run="weightedKKLayout()" title="edge weights as lengths (weightedKKLayout())">Kamada–Kawai by edge weight</button>
-<button role="menuitem" data-run="jkkLayout()" title="the 2006 JUNG version (jkkLayout())">Kamada–Kawai (JUNG)</button>
 <button role="menuitem" data-run="sgdLayout()" title="stress layout by stochastic gradient descent (sgdLayout())">Stress (SGD)</button>
 <button role="menuitem" data-run="neatoLayout()" title="Graphviz neato (neatoLayout())">Stress (neato)</button>
 <button role="menuitem" data-run="backboneLayout()" title="lay out the most embedded edges: hidden groups in a hairball come apart (backboneLayout())">Backbone (hidden groups)</button>
@@ -288,6 +310,8 @@
 <button role="menuitem" data-run="mdsLayout()" title="multidimensional scaling (mdsLayout())">MDS</button>
 <button role="menuitem" data-run="spectralLayout()" title="eigenvectors of the Laplacian; no randomness (spectralLayout())">Spectral</button>
 <button role="menuitem" data-run="umapLayout()" title="tight, well-separated islands for clusters (umapLayout())">UMAP (clusters apart)</button>
+<hr />
+<button role="menuitem" data-run="jkkLayout()" title="the 2006 JUNG version (jkkLayout())">Kamada–Kawai, classic GUESS (JUNG)</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Layers and trees</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
@@ -303,7 +327,7 @@
 <button role="menuitem" data-run-sel="twopiLayout({first})" data-run-none="twopiLayout()" title="twopiLayout: Graphviz rings around a root">Rings around selection (twopi)</button>
 <button role="menuitem" data-run-sel="focusLayout({first})" data-run-none="focusLayout(highest(degree, 1)[0])" title="focusLayout: rings by distance from the selected node, arranged by stress so every edge reads">Focus rings around selection</button>
 </div></div>
-<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Circles and groups</button>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Circles and rings</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="circleLayout()" title="circleLayout()">Circle</button>
 <button role="menuitem" data-run="circoLayout()" title="Graphviz circo (circoLayout())">Circles by block (circo)</button>
@@ -341,12 +365,23 @@
 <button role="menuitem" data-run="pivotMDSLayout()" title="fast multidimensional scaling from a few pivot nodes (pivotMDSLayout())">Pivot MDS</button>
 </div></div>
 <hr />
-<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Adjust</button>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Edges</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
-<button role="menuitem" data-run="prismLayout()" title="Graphviz PRISM (prismLayout())">Remove overlaps (keep shape)</button>
-<button role="menuitem" data-run="noverlapLayout()" title="noverlapLayout()">Remove overlaps</button>
-<button role="menuitem" data-run="forbidLayout()" title="pushes overlapping nodes apart while keeping the layout&#x27;s shape (forbidLayout())">Remove overlaps (FORBID)</button>
+<button role="menuitem" data-run="bundleEdges()" title="MINGLE: merge edges that run alike into bundles (good for large graphs)">Bundle edges (MINGLE)</button>
+<button role="menuitem" data-run='bundleEdges(method="fdeb")' title="Force-directed edge bundling: smooth, organic bundles">Bundle edges (force-directed)</button>
+<button role="menuitem" data-run="routeEdges()" title="routeEdges(): curve edges around the nodes in their way, nodes kept in place">Route around nodes</button>
+<button role="menuitem" data-run="routeEdges(&quot;ortho&quot;)" title="routeEdges(&quot;ortho&quot;): horizontal and vertical edges with right-angle turns, around the nodes">Route at right angles</button>
+<button role="menuitem" data-run="removeBundles(); straightenEdges()">Straighten edges</button>
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Overlaps</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-run="prismLayout()" title="Graphviz PRISM (prismLayout())">Remove node overlaps, keeping the shape</button>
+<button role="menuitem" data-run="noverlapLayout()" title="noverlapLayout()">Remove node overlaps</button>
+<button role="menuitem" data-run="forbidLayout()" title="pushes overlapping nodes apart while keeping the layout&#x27;s shape (forbidLayout())">Remove node overlaps (FORBID, for crowded graphs)</button>
 <button role="menuitem" data-run="labelAdjustLayout()" title="labelAdjustLayout()">Remove label overlaps</button>
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Transform</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="rotateLayout(90)" title="rotateLayout(90)">Rotate 90°</button>
 <button role="menuitem" data-run="mirrorLayout()" title="mirrorLayout()">Mirror</button>
 <button role="menuitem" data-run="rescaleLayout(1.5)" title="rescaleLayout(1.5)">Spread out (150%)</button>
@@ -354,7 +389,9 @@
 <button role="menuitem" data-run-ask="translateLayout({value})" data-ask-label="Shift by dx, dy" data-ask-value="100, 0" title="translateLayout(dx, dy)">Shift…</button>
 <button role="menuitem" data-run="moveLayout(0, 0)" title="the layout's top-left corner at 0, 0 (moveLayout(0, 0))">Move to the origin</button>
 <button role="menuitem" data-run="randomLayout()" title="randomLayout()">Random positions</button>
-<hr />
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Align and distribute</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="alignNodes(&quot;left&quot;)" title="the selected nodes (or all) share the leftmost x (alignNodes(&quot;left&quot;))">Align left</button>
 <button role="menuitem" data-run="alignNodes(&quot;center&quot;)" title="alignNodes(&quot;center&quot;)">Align centers (vertical line)</button>
 <button role="menuitem" data-run="alignNodes(&quot;right&quot;)" title="alignNodes(&quot;right&quot;)">Align right</button>
@@ -364,13 +401,17 @@
 <button role="menuitem" data-run="distributeNodes(&quot;x&quot;)" title="even horizontal spacing (distributeNodes(&quot;x&quot;))">Distribute horizontally</button>
 <button role="menuitem" data-run="distributeNodes(&quot;y&quot;)" title="even vertical spacing (distributeNodes(&quot;y&quot;))">Distribute vertically</button>
 </div></div>
+<hr />
+<button role="menuitemcheckbox" id="pull-components" aria-pressed="true" title="When a force-directed layout finishes, slide small components back toward the largest so no big empty space is left (pullComponents())">Pull in small components</button>
+<button role="menuitemcheckbox" id="layout-loop" aria-pressed="false" title="Keep ForceAtlas2 running while you work: drag nodes or change the graph and it adapts (forceAtlas2Layout(continuous=true); Esc or stopLayout() stops it)">Run ForceAtlas2 continuously</button>
+<button role="menuitem" data-run="layoutStats()" title="crossings, overlaps, stress, edge length spread and angular resolution of the current drawing (layoutStats())">Measure this layout</button>
 </div>
 </div>
 <div class="menu-root">
 <button class="menu-title" aria-haspopup="menu" aria-expanded="false">Analyze</button>
 <div class="menu-pop" role="menu" hidden>
 <button role="menuitem" data-run="graphStats()" title="graphStats()">Graph statistics</button>
-<button role="menuitem" data-run="report()" title="sizes, components, degrees, hubs and communities in one summary (report())">Report on the graph</button>
+<button role="menuitem" data-run="report()" title="sizes, components, degrees, hubs and communities in one summary (report())">Summary of the graph</button>
 <button role="menuitem" data-run="graphTests()" title="planar, tree, acyclic, simple, connected, biconnected… in one table (graphTests())">Graph tests (planar, tree, DAG…)</button>
 <hr />
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Whole-graph measures</button>
@@ -389,26 +430,36 @@
 <hr />
 <button role="menuitem" data-run="percolation()" title="the largest connected piece as nodes are removed at random (percolation())">Percolation</button>
 <button role="menuitem" data-run="robustness()" title="how the network falls apart as nodes fail, at random or by degree (robustness())">Robustness to failures and attacks</button>
+<button role="menuitem" data-best="bestAttack" title="choose attacks to compare by how fast they break the network (bestAttack())">Choose the worst attack…</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Centrality</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
-<button role="menuitem" data-run="degree >> size" title="degree >> size">Size by degree</button>
-<button role="menuitem" data-run="pagerank >> size" title="pagerank >> size">Size by PageRank</button>
-<button role="menuitem" data-run="betweenness >> size" title="betweenness >> size">Size by betweenness</button>
-<button role="menuitem" data-run="eigenvector >> size" title="eigenvector >> size">Size by eigenvector centrality</button>
-<button role="menuitem" data-run="katzCentrality() >> size" title="katzCentrality() >> size">Size by Katz centrality</button>
-<button role="menuitem" data-run="weightedBridging() >> size" title="nodes that link otherwise separate parts (weightedBridging() >> size)">Size by bridging</button>
-<button role="menuitem" data-run="secondOrderCentrality()&#10;second_order >> color(&quot;#d7263d&quot;, &quot;#fff3b0&quot;)" title="spread of random-walk return times; lower is more central (secondOrderCentrality())">Color by second-order centrality</button>
-<button role="menuitem" data-run="closeness >> color(&quot;#fff3b0&quot;, &quot;#d7263d&quot;)" title="closeness >> color(&quot;#fff3b0&quot;, &quot;#d7263d&quot;)">Color by closeness</button>
-<button role="menuitem" data-run-sel="personalizedPagerank({sel}) >> size" title="personalized PageRank from the selected nodes (personalizedPagerank({sel}) >> size)">Size by closeness to the selection</button>
+<button role="menuitemradio" aria-checked="true" data-show-by="size" title="The measures below set node sizes">Show as size</button>
+<button role="menuitemradio" aria-checked="false" data-show-by="color" title="The measures below set node colors, light to dark red">Show as color</button>
+<hr />
+<button role="menuitem" data-run="degree >> {show}" title="the number of neighbors (degree)">Degree</button>
+<button role="menuitem" data-run="pagerank >> {show}" title="pagerank">PageRank</button>
+<button role="menuitem" data-run="betweenness >> {show}" title="how many shortest paths pass through each node (betweenness)">Betweenness</button>
+<button role="menuitem" data-run="closeness >> {show}" title="how near each node is to all the others (closeness)">Closeness</button>
+<button role="menuitem" data-run="eigenvector >> {show}" title="eigenvector">Eigenvector centrality</button>
+<button role="menuitem" data-run="katzCentrality() >> {show}" title="katzCentrality()">Katz centrality</button>
+<button role="menuitem" data-run="weightedBridging() >> {show}" title="nodes that link otherwise separate parts (weightedBridging())">Bridging</button>
+<button role="menuitem" data-run="secondOrderCentrality()&#10;second_order >> {showlow}" title="spread of random-walk return times; lower is more central (secondOrderCentrality())">Second-order centrality</button>
+<button role="menuitem" data-run-sel="personalizedPagerank({sel}) >> {show}" title="personalized PageRank from the selected nodes (personalizedPagerank({sel}))">Closeness to the selection</button>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Communities</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
-<button role="menuitem" data-run="louvainClusters()&#10;louvain_class >> color&#10;legendFor(louvain_class)" title="Louvain (louvainClusters())">Find communities</button>
-<button role="menuitem" data-run="leidenClusters()&#10;leiden_class >> color&#10;legendFor(leiden_class)" title="every community internally connected (leidenClusters())">Find communities (Leiden)</button>
-<button role="menuitem" data-run="infomapClusters()&#10;infomap_class >> color&#10;legendFor(infomap_class)" title="communities that trap a random walker; good for directed graphs (infomapClusters())">Find communities (Infomap)</button>
-<button role="menuitem" data-run="labelPropagationClusters()&#10;lpa_class >> color&#10;legendFor(lpa_class)" title="fast: each node takes its neighbors&#x27; most common label (labelPropagationClusters())">Find communities (label propagation)</button>
+<button role="menuitem" data-best="bestClusters" title="choose community methods to compare; the best partition is kept in best_class (bestClusters())">Choose the best method…</button>
 <hr />
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Find communities</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-run="louvainClusters()&#10;louvain_class >> color&#10;legendFor(louvain_class)" title="Louvain (louvainClusters())">Louvain</button>
+<button role="menuitem" data-run="leidenClusters()&#10;leiden_class >> color&#10;legendFor(leiden_class)" title="every community internally connected (leidenClusters())">Leiden</button>
+<button role="menuitem" data-run="infomapClusters()&#10;infomap_class >> color&#10;legendFor(infomap_class)" title="communities that trap a random walker; good for directed graphs (infomapClusters())">Infomap</button>
+<button role="menuitem" data-run="labelPropagationClusters()&#10;lpa_class >> color&#10;legendFor(lpa_class)" title="fast: each node takes its neighbors&#x27; most common label (labelPropagationClusters())">Label propagation</button>
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">More methods</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="fastGreedyClusters()&#10;fastgreedy_class >> color&#10;legendFor(fastgreedy_class)" title="merges communities greedily by modularity (fastGreedyClusters())">Fast greedy</button>
 <button role="menuitem" data-run="walktrapClusters()&#10;walktrap_class >> color&#10;legendFor(walktrap_class)" title="groups nodes that short random walks keep together (walktrapClusters())">Walktrap</button>
 <button role="menuitem" data-run="eigenvectorClusters()&#10;eigen_class >> color&#10;legendFor(eigen_class)" title="eigenvectorClusters()">Leading eigenvector</button>
@@ -418,17 +469,22 @@
 <button role="menuitem" data-run="strengthClusters()&#10;strength_class >> color&#10;legendFor(strength_class)" title="cut the weakest edges, keep the pieces (strengthClusters())">Strength clusters (cut weak edges)</button>
 <button role="menuitem" data-run-field="convolutionClusters({field})&#10;convolution_class >> color&#10;legendFor(convolution_class)" data-numeric title="split a numeric field at the valleys of its histogram (asks for the field)">By a field&#x27;s histogram valleys…</button>
 <button role="menuitem" data-run="optimalClusters()&#10;optimal_class >> color&#10;legendFor(optimal_class)" title="exact; slow beyond a few hundred nodes (optimalClusters())">Best possible modularity (small graphs)</button>
-<hr />
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">With a number or size</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run-ask="fluidClusters({value})&#10;fluid_class >> color&#10;legendFor(fluid_class)" data-ask-label="How many communities?" data-ask-value="5" title="fluidClusters(count)">Exactly N communities (fluid; connected graphs)…</button>
 <button role="menuitem" data-run-ask="edgeBetweennessClusters({value})&#10;edgebetweenness_class >> color&#10;legendFor(edgebetweenness_class)" data-ask-label="How many communities?" data-ask-value="5" title="edgeBetweennessClusters(count)">Edge betweenness (Girvan–Newman)…</button>
 <button role="menuitem" data-run-ask="sbmClusters({value})&#10;sbm_class >> color&#10;legendFor(sbm_class)" data-ask-label="How many groups?" data-ask-value="3" title="sbmClusters(count)">Stochastic block model (slow on big graphs)…</button>
 <button role="menuitem" data-run-ask="blockModelClusters({value})&#10;blockmodel_class >> color&#10;legendFor(blockmodel_class)" data-ask-label="How many roles?" data-ask-value="4" title="blockModelClusters(count): structurally equivalent positions">Roles (block model)…</button>
 <button role="menuitem" data-run-ask="cutDendrogram({value})" data-ask-label="How many communities?" data-ask-value="5" title="cutDendrogram(count), after Walktrap or Fast greedy">Re-cut the last hierarchy…</button>
-<hr />
+</div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Overlapping and roles</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="showOverlaps(cliquePercolationClusters())" title="showOverlaps(cliquePercolationClusters())">Overlapping (clique percolation)</button>
 <button role="menuitem" data-run="showOverlaps(linkCommunities())" title="showOverlaps(linkCommunities())">Overlapping (link communities)</button>
 <button role="menuitem" data-run="showOverlaps(egoSplitClusters())" title="showOverlaps(egoSplitClusters())">Overlapping (ego-splitting)</button>
 <button role="menuitem" data-run="roleClusters(); role_class >> color">Roles (same position, anywhere)</button>
+</div></div>
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Groups by a field</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
@@ -441,6 +497,8 @@
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Structure</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-best="bestBackbone" title="choose backbone methods to compare; the best one's edges are shown (bestBackbone())">Choose the best backbone…</button>
+<hr />
 <button role="menuitem" data-run="showOnly(giantComponent())" title="showOnly(giantComponent())">Largest component only</button>
 <button role="menuitem" data-run="showOnly(kCore(2))" title="showOnly(kCore(2))">2-core only</button>
 <button role="menuitem" data-run="showOnly(kBrace(2))" title="what&#x27;s left after removing edges not in enough triangles (showOnly(kBrace(2)))">2-brace only</button>
@@ -488,6 +546,8 @@
 </div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Predicted links</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-best="bestLinks" title="choose link predictors to compare on hidden edges (bestLinks())">Choose the best predictor…</button>
+<hr />
 <button role="menuitem" data-run="predictLinks()" title="pairs of nodes with many neighbors in common (predictLinks())">Likely missing links</button>
 <button role="menuitem" data-run="evaluateLinks()" title="hides some edges and checks how many predictLinks finds (evaluateLinks())">How good are the predictions?</button>
 </div></div>
@@ -510,10 +570,13 @@
 <button role="menuitem" id="btn-gestures" title="Selecting, dragging with meaning, click tools and panels, with pictures">Mouse and gestures</button>
 <button role="menuitem" data-run="history()">Commands run so far</button>
 <hr />
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Documentation</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" id="btn-manual" title="The GUESS manual as a web page, PDF, EPUB or Word (opens in a new tab)">Manual</button>
 <button role="menuitem" id="btn-cookbooks" title="GUESS cookbooks: runnable recipes for social networks, organizations, social media, biology, text, infrastructure, software, investigations and ecology (opens in a new tab)">Cookbooks</button>
 <button role="menuitem" id="btn-explainers" title="Interactive programs for each section of Newman's Networks (opens in a new tab)">Networks explainers</button>
 <button role="menuitem" id="btn-crowds" title="Interactive programs for the topics of Easley and Kleinberg's Networks, Crowds, and Markets (opens in a new tab)">Networks, Crowds, and Markets explainers</button>
+</div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Example apps</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-app="apps/interactome/manifest.json" title="Biology: BRCA1's protein interactions, laid out by structure (opens in a new tab)">Interactome Explorer</button>

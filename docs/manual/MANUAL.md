@@ -113,10 +113,13 @@ The window has three parts:
   command you run becomes a numbered cell above it, followed by its output.
   You can drag the divider between the graph and the console. On a narrow
   screen the console moves below the graph.
-- **The menu bar** (top): *File*, *Edit*, *View*, *Best*, *Layout*,
-  *Analyze* and *Help*. *Best* is a quick start: each item compares several
-  layouts, clusterings, backbones, link predictors, models or attacks on
-  your graph and keeps the best. Longer menus group their items in submenus (▸): hover over one, or
+- **The menu bar** (top): *File*, *Edit*, *View*, *Groups*, *Layout*,
+  *Analyze* and *Help*. Items named "Choose the best …" are a quick start:
+  each compares several layouts, clusterings, backbones, link predictors,
+  models or attacks on your graph and keeps the best (*Layout → Choose the
+  best layout…*, *Analyze → Communities → Choose the best method…* and so
+  on). Items that need a selection are greyed until there is one; their
+  tooltip says what to select. Longer menus group their items in submenus (▸): hover over one, or
   use the arrow keys. Some items, such as *File → Open from the web →
   Wikipedia links…*, put a command in the code cell for you to edit and run.
   Then come the toolbar icons (below), a *Search* box, *Stop*, and a
@@ -199,9 +202,9 @@ There are several ways in:
 - When something goes wrong, the error names the line and, for misspelled
   names, the name you probably meant. Click *details* for the full Python
   traceback.
-- **Help → Manual** opens this manual in a new tab, as a web page, PDF, EPUB
-  or Word file. **Help → Cookbooks** has runnable recipes by field, and
-  **Help → Networks explainers** small interactive programs for each section
+- **Help → Documentation → Manual** opens this manual in a new tab, as a web page, PDF, EPUB
+  or Word file. **Help → Documentation → Cookbooks** has runnable recipes by field, and
+  **Help → Documentation → Networks explainers** small interactive programs for each section
   of Mark Newman's textbook *Networks*, and **Help → Networks, Crowds, and
   Markets explainers** more for the topics of David Easley and Jon
   Kleinberg's textbook. **Help → GitHub** opens the project's
@@ -357,6 +360,13 @@ Made a mess? Press **Cmd/Ctrl+Z** (when the cursor isn't in the code cell),
 choose *Edit → Undo*, or type `undo()`. Each command is one step, and
 undone cells are struck through in the console. Redo brings them back.
 
+A cell that stops with an error is undone by itself: nothing it did before
+the error is kept, not even its variables, the panels and charts it opened or the
+click handlers it set. Its error stays above the code
+cell until your next command, and its code goes back into the code cell
+with the error's line marked, ready to fix and run again. A command you
+stop yourself (the Stop button, or `setTimeLimit`) keeps what it did.
+
 GUESS also has analysis commands that simplify common tasks. First, let's
 put things back: `g.nodes.visible = true`, `g.edges.color = dandelion` and
 `g.nodes.color = cornflowerblue` (the defaults). Now type `density()`. This
@@ -453,7 +463,7 @@ such as `pagerank`, are computed again for the new graph.
 
 An opened file is also copied into GUESS's own file space, so the command
 form works on it afterward. If you dropped `office.gdf` on the window,
-`makeFromGDF("office.gdf")` reloads it. *File → Paste data…* takes a table
+`makeFromGDF("office.gdf")` reloads it. *File → Paste a table…* takes a table
 copied from a spreadsheet.
 
 GML and DOT files bring their layout with them when they have one: GML
@@ -1221,7 +1231,7 @@ communities, `ciseLayout(louvain_class)` puts each on its own circle.
 **Measuring and picking a layout.** `layoutStats()` measures the drawing on
 screen. `bestLayout()` tries several layouts from the current positions,
 measures each, keeps the best and prints a table of all of them. From the
-menu, *Best → Layout…* first asks which layouts to try: the
+menu, *Layout → Choose the best layout…* first asks which layouts to try: the
 usual five are ticked, and a dozen more (BigAngle, spectral, fCoSE, Cola,
 DrL and others) can be added. Every layout tried is kept: click its name in the table (or
 type `morph("kkLayout()")`) to animate back to it, fitted to the view.
@@ -1254,8 +1264,8 @@ and overlaps count on a log scale, so one hopeless layout doesn't make the
 rest look alike. By default `bestLayout` tries one quick layout from each
 family: `forceAtlas2Layout(linLog=true)` (energy), `frLayout` (spring),
 `kkLayout` (stress), `lglLayout` (multilevel) and `motifLayout` (structure
-first). Best → Layout… offers the rest, grouped by family,
-and Analyze has the same kind of dialog for `bestClusters`, `bestBackbone`,
+first). *Layout → Choose the best layout…* offers the rest, grouped by family,
+and Analyze and File have the same kind of dialog for `bestClusters`, `bestBackbone`,
 `bestModel`, `bestLinks` and `bestAttack`. Edges count as straight lines between node
 centers. With labels showing, `bestLayout` measures `labelClutter` with every
 layout scaled to the size of the drawing you started from, so a layout
@@ -3573,6 +3583,8 @@ dept >> collapse           # one node per department (3 or more people), edges m
 expandAll()
 collapse(dept == 'dept3', 'dept3group')
 expand(dept3group)
+both = collapse([collapse(dept == 'dept3')] + list(dept == 'dept4'), 'both')   # a group in a group
+ungroup(both)              # opens every level, back to the nodes (expand opens one)
 ```
 
 A meta-node's area grows with how many nodes it holds, and double-clicking
@@ -3580,7 +3592,7 @@ it expands it. `collapseBy()` with no field finds communities first, as
 `nodeTrix()` does. Groups are named after their value: `dept3` for
 department 3, or `louvain_class_3` when the value alone doesn't say which
 field it came from. `collapseBy` then pushes nodes apart so the groups
-don't overlap. *Edit* has *Communities as groups* and *Expand all groups*.
+don't overlap. *Groups* has *Communities as → Groups* and *Expand all groups*.
 
 **Drawing groups.** A meta-node can show what it stands for. `show=` picks
 how when collapsing, and `showGroupsAs` changes it afterward:
@@ -3590,6 +3602,7 @@ collapseBy(show="pie", by=dept)                  # each community: a pie of its 
 showGroupsAs("thumbnail")                        # each: a small drawing of its members and links
 showGroupsAs("hull")                             # each: the shape around its members, where they were
 showGroupsAs("hull", shape="ellipse")            # ... or "box", "roundbox", "blob"
+showGroupsAs("matrix", groups=[n for n in g.nodes if isGroup(n)][:1])   # one group as its adjacency matrix
 showGroupsAs("node")                             # plain nodes again
 groupRepresentations()                           # the ways there are
 ```
@@ -3603,8 +3616,10 @@ roundbox, ellipse or blob. Collapsing to a hull, and expanding one, fades
 the members out and in where they are instead of sliding them. Exports
 (SVG, PDF, TikZ, HTML) draw a blob as the plain hull.
 
-![Two karate club communities collapsed with show='hull' and each shape=. The other nodes stay on top; links to a group meet its edge.](img/hullgroups.png) *Edit → Draw groups as*
-has the same choices. Undo takes a change back, and saved sessions keep it.
+![Two karate club communities collapsed with show='hull' and each shape=. The other nodes stay on top; links to a group meet its edge.](img/hullgroups.png) *Groups → Draw groups as*
+has the same choices and checks the one every group is drawn with (none when they
+differ); right-click a group for *Show as*, and for *Ungroup* when it holds other
+groups. Without `groups=`, matrices keep their matrix unless you ask for `"matrix"`. Undo takes a change back, and saved sessions keep it.
 
 You can add your own. A representation is a function that gets one group
 and returns marks placed in the node's box, from 0 to 1 across and down:
@@ -3656,7 +3671,7 @@ links from neighboring rows blend into bands as wide as their number),
 out at each end) and `"aggregate"` (one link per pair, labeled with how many
 it stands for). `groupLinks()` goes back to the defaults: one link per
 neighbor for a meta-node, every link for a matrix. `nodeTrixLinks(mode)` is
-the same command. *Edit → Links between groups* has these too.
+the same command. *Groups → Links between groups* has these too.
 `bundleEdges()` also bundles from a matrix's ports.
 
 ```python
@@ -3816,7 +3831,7 @@ legends take colors that suit it; `"none"` makes PNG and SVG transparent. Only
 the legends are sized in points: node labels keep their size relative to the
 graph, so on a small figure make them larger beforehand.
 
-*File → Export figure…* sets all of this in a dialog, shows the `figure(...)`
+*File → Export → Figure…* sets all of this in a dialog, shows the `figure(...)`
 command it will run, and runs it in the console, so you can edit and rerun it.
 
 **Printing.** *File → Print…* (Cmd+P or Ctrl+P) runs `printFigure()`: the whole
@@ -3826,8 +3841,8 @@ beside the graph instead, and `printFigure(background="white")` saves ink when
 the display is dark.
 
 In a browser, "saving a file" means downloading it, so these files go to your
-downloads folder. *File → Export image*, *Export data* and *Export page or
-notebook* have the common ones, plus:
+downloads folder. *File → Export* has the common ones (*Image*, *Data for other
+programs*, *Tables*, *Web and maps*, *Notebook and report*), plus:
 
 - **Export notebook** writes the session as a Jupyter notebook (one cell per
   command).
@@ -4456,7 +4471,7 @@ them all. Drag a shape's label to put it somewhere else: that pins it
 (`h.labelat = (dx, dy)`, from the middle of the shape) until you choose a
 side again with `labelpos`. Right-click a shape or its label for a menu:
 a color, **Rename…** (or *Add a label…*), **Select its nodes**, its shape,
-its label's side, **Hide** (*View → Show hidden shapes* brings hidden
+its label's side, **Hide** (*Edit → Show hidden shapes* brings hidden
 shapes back) and **Delete**. Leaving the name empty in **Rename…** removes
 the label. To draw a shape around nodes
 you have selected, right-click one of them and choose **Encircle**. Each of
@@ -4506,6 +4521,14 @@ extra force that turns edges so both ends can agree on an arc). Both return
 equal angles. Each edge's bend is its `arc` field (degrees; 0 = straight),
 which you can also set yourself; `straightenEdges()` undoes it (and any other
 curving: routed or bundled edges and `curvedEdges(true)`).
+
+`lombardiEdges(live=true)` (*View → Edges → Round edges (Lombardi)*) keeps
+the drawing Lombardi while you edit it: dragging a node refits the arcs of
+its edges as it moves, so its fan and its neighbors' fans stay even. Each
+arc keeps its side while that side still works, so arcs flip only when they
+must.
+The new arcs are part of the move, so one undo puts back both;
+`lombardiEdges(live=false)` stops refitting and keeps the arcs.
 
 ```python
 makeSample("petersen")
@@ -5154,7 +5177,7 @@ edited (`styleLike`), or of the stamp you picked (below).
 
 ![Dragging the end of edge a–b from b to c. The circle around c shows where it will land.](img/reconnect.png){width=50%}
 
-**Properties** (P, or *View → Properties panel*) shows the fields of everything
+**Properties** (P, or *View → Panels → Properties panel*) shows the fields of everything
 selected, under *Look*, *Label*, *Position* and *Data*, with plain names (hover one
 for its Gython name: *outline color* is `strokecolor`). A field whose values differ
 says *mixed*; a value typed or picked is set on everything selected, as one undo step
@@ -5227,7 +5250,7 @@ replayed.
 | Tab | complete commands, fields, nodes and attributes (a word also finds names it is part of: `layout` lists every layout), a command's options (`palette=`) and their values |
 | ↑ / ↓ | move between the lines of the code; ↑ on the first line recalls the previous command, ↓ on the last line goes forward again, back to your unsaved code (kept, as are edits to recalled commands). With the start of a command typed (`color`), ↑ and ↓ step through only the commands that start with it; press Esc first if the completion list is open |
 | Esc, or *Stop* | interrupt running code |
-| Ctrl+L, or *View → Clear console output* | clear the output (`history()`, `saveHistory()` and the exports keep the cells) |
+| Ctrl+L, or the console's ⋯ menu → *Clear console output* | clear the output (`history()`, `saveHistory()` and the exports keep the cells) |
 | Shift+Cmd/Ctrl+F | find in the console output |
 | `⋯` beside a cell's number | point at it for the cell's actions: |
 | **Edit** (or double-click the code) | copy it into the working cell |
@@ -5790,8 +5813,8 @@ it needs) and `requires: scipy` (Python packages that must be available).
 
 | | |
 |---|---|
-| *Edit → Install Extension…*, `installExtension("hubs.gy")` | shows what the file adds (its commands and code) and a link that installs it; `confirm=true` installs at once. Installing a newer version replaces the old one |
-| *Edit → Extensions…*, `extensions()` | the installed extensions, with links to turn each off or on and to remove it. It returns a list (`.name`, `.version`, `.enabled`, `.loaded`, `.commands`, `.error`) |
+| *Edit → Extensions → Install an extension…*, `installExtension("hubs.gy")` | shows what the file adds (its commands and code) and a link that installs it; `confirm=true` installs at once. Installing a newer version replaces the old one |
+| *Edit → Extensions → Manage extensions…*, `extensions()` | the installed extensions, with links to turn each off or on and to remove it. It returns a list (`.name`, `.version`, `.enabled`, `.loaded`, `.commands`, `.error`) |
 | `disableExtension("hubs")`, `enableExtension("hubs")` | off (its commands go, and it doesn't load at start-up) or back on |
 | `removeExtension("hubs")` | asks, then uninstalls; `confirm=true` uninstalls at once |
 | `loadExtension("draft.gy")` | loads a file for this session only, without installing it: for trying one out while you write it |
@@ -5827,14 +5850,14 @@ history as a script.
 
 ## 16.2 Links
 
-*File → Share link* puts the whole session, compressed, into a URL. Nothing
+*File → Share → Copy a share link* puts the whole session, compressed, into a URL. Nothing
 is uploaded: the graph travels in the link itself, so links to big graphs are
 long. *Share as viewer* adds `&app=1`, which hides the console.
 
 ## 16.3 Notebooks and reports
 
-*File → Export page or notebook → Jupyter notebook* writes a Jupyter notebook of your commands.
-*File → Export page or notebook → Report* writes a self-contained HTML page with the commands,
+*File → Export → Notebook and report → Jupyter notebook* writes a Jupyter notebook of your commands.
+*File → Export → Notebook and report → Report (HTML)* writes a self-contained HTML page with the commands,
 their output and a picture of the graph. Use it to send someone what you
 found. So that someone else can check or repeat it, the report also says
 where the data came from, describes the graph (nodes, edges, mean degree and
@@ -5900,7 +5923,7 @@ npm run bundle -- --offline   # the same, with the Python runtime included
 Copy the contents of the `guess-web-<version>` folder (or unzip the archive)
 to the server. The front page is the GUESS home page; the app itself is under
 `app/`. The site includes this manual under `manuals/`, which
-*Help → Manual* opens. A normal bundle loads the Python runtime from a CDN the
+*Help → Documentation → Manual* opens. A normal bundle loads the Python runtime from a CDN the
 first time it runs. An `--offline` bundle carries it (about 25 MB more), so it
 works with no internet access. The server must send two
 headers (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`) for
@@ -5933,7 +5956,7 @@ for Claude Desktop (`claude_desktop_config.json`):
 ```
 
 or for Claude Code: `claude mcp add guess -- node /path/to/guess/mcp/guess-mcp.mjs`.
-Then, in GUESS, choose *File → Connect AI assistant* or run
+Then, in GUESS, choose *Edit → Connect AI assistant* or run
 `connectAssistant()`; *● assistant* in the toolbar shows the connection,
 and clicking it (or `disconnectAssistant()`) ends it.
 

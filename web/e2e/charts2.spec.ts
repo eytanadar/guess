@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { boot, lastError, run } from "./helpers";
+import { boot, lastError, run, ctxItem } from "./helpers";
 
 const hlCount = (page: Page) => page.evaluate(() => (window as any).__guess.renderer.hl.nodes.size as number);
 
@@ -61,7 +61,7 @@ test("plotParallel draws a line per node and brushes on its axes select nodes, A
   const ax = (await page.locator(".vega-body").last().locator("svg g.concat_2_group path.background").first().boundingBox())!;
   await page.mouse.click(ax.x + ax.width / 2, ax.y + ax.height * 0.8, { button: "right" });
   await expect(page.locator("#menu .menu-head")).toContainText(`(${two} nodes)`);
-  await page.locator("#menu button", { hasText: "Assign to variable" }).click();
+  await ctxItem(page, "Assign to variable");
   await page.locator("dialog.ask-dialog input").fill("picked");
   await page.keyboard.press("Enter");
   await expect(page.locator(".cell").last()).toContainText("picked =");

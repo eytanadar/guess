@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { boot, clickNode, input, lastError, menu, nodePoint, run, type, setting } from "./helpers";
+import { boot, clickNode, input, lastError, menu, nodePoint, run, type, setting, ctxItem } from "./helpers";
 
 test("layouts run without errors", async ({ page }) => {
   await boot(page);
@@ -322,9 +322,8 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   // errors: summary, suggestion, line
   await run(page, "a1 = 1\ncolorize(dpet)");
   await expect(cells.last().locator(".error-summary")).toContainText("did you mean 'dept'");
-  await expect(cells.last().locator(".code-line.err-line")).toHaveText("colorize(dpet)");
-  // a failed command comes back to the working cell, to fix in place
-  await expect(page.locator(input)).toContainText("colorize(dpet)");
+  // a failed command comes back to the working cell, to fix in place, its line marked
+  await expect(page.locator(input).locator(".cm-err-line")).toHaveText("colorize(dpet)");
   // palette: search a value and select it
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("ControlOrMeta+k");
@@ -526,7 +525,7 @@ test("gestures guide, one-time tips and modal dialogs", async ({ page }) => {
   await page.waitForTimeout(700);
   const box = (await page.locator("#graph canvas").boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
-  await page.locator("#menu button", { hasText: "Assign to variable" }).click();
+  await ctxItem(page, "Assign to variable");
   await expect(page.locator("dialog.ask-dialog")).toBeVisible();
   await page.locator("dialog.ask-dialog input").fill("mine");
   await page.keyboard.press("Enter");
@@ -549,7 +548,7 @@ test("2006 manual compatibility: custom menu items and old export formats", asyn
   await page.waitForTimeout(700);
   const box = (await page.locator("#graph canvas").boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
-  await page.locator("#menu button", { hasText: "Paint red" }).click();
+  await ctxItem(page, "Paint red");
   await expect(page.locator(".console-out")).toContainText("painted v1");
   // exportPDF/PS/EPS/GIF (manual §9)
   for (const [cmd, name, magic] of [["exportPDF('g.pdf')", "g.pdf", "%PDF-1.4"], ["exportPS('g.ps')", "g.ps", "%!PS-Adobe"],
@@ -609,7 +608,7 @@ test("legendFor: one live legend per field; rows highlight and have a menu", asy
   expect(hl).toBeGreaterThan(0);
   await row.click({ button: "right" });
   await expect(page.locator("#menu .menu-head")).toContainText(`dept4 (${hl} nodes)`);
-  await page.locator("#menu button", { hasText: "Hide labels" }).click();
+  await ctxItem(page, "Hide labels");
   await expect(page.locator(".cell").last()).toContainText("(dept == 'dept4').labelvisible = false");
   // the legend follows colorize
   const before = await page.locator("#legends .sw").first().evaluate((e) => getComputedStyle(e).backgroundColor);
@@ -673,7 +672,7 @@ test("open GML and DOT files; delete selected nodes (key, menu, right-click)", a
     return [c.left + c.width / 2 + (n.x + n.w / 2 - v[0]) * v[2], c.top + c.height / 2 + (n.y + n.h / 2 - v[1]) * v[2]];
   });
   await page.mouse.click(at[0], at[1], { button: "right" });
-  await page.locator("#menu button", { hasText: /^Delete$/ }).click();
+  await ctxItem(page, /^Delete$/);
   await expect(page.locator(".cell").last()).toContainText("remove(w)");
   await run(page, "print(sorted(n.name for n in g.nodes))");
   await expect(page.locator(".cell").last()).toContainText("['r']");
@@ -1273,11 +1272,16 @@ test("layouts by a field ask which field, from the graph's own", async ({ page }
 
 test("analysis menu items on the selection name the selected nodes", async ({ page }) => {
   const errors = await boot(page);
-  await menu(page, "Analyze", "Shortest path between two selected nodes");
-  await expect(page.locator("#status")).toContainText("Nothing selected");
-  await run(page, "select(v1)");
-  await menu(page, "Analyze", "Shortest path between two selected nodes");
-  await expect(page.locator("#status")).toContainText("Select two nodes");   // one isn't enough
+  // shown disabled, with the reason as its tooltip, until two nodes are selected
+  const sp = page.getByRole("menuitem", { name: "Shortest path between two selected nodes", includeHidden: true });
+  const analyze = page.locator(".menu-title", { hasText: "Analyze" });
+  for (const code of ["select([])", "select(v1)"]) {
+    await run(page, code);
+    await analyze.click();
+    await expect(sp).toHaveAttribute("aria-disabled", "true");
+    await expect(sp).toHaveAttribute("title", /Select two nodes first/);
+    await analyze.click();
+  }
   await run(page, "select((v1, v1.getNeighbors()[0].getNeighbors()[0]))");
   await menu(page, "Analyze", "Shortest path between two selected nodes");
   await expect(page.locator(".cell").last()).toContainText("select(shortestPath(v1, ");
@@ -1580,7 +1584,7 @@ test("multiEdges draws parallel edges as a fan, lanes, merged, stripes, badges o
 
 test("Best → Communities has the same kind of dialog, grouped by family", async ({ page }) => {
   await boot(page);
-  await menu(page, "Best", "Communities");
+  await menu(page, "Analyze", "Choose the best method…");
   const dlg = page.locator("dialog.pick-fields");
   await expect(dlg.locator("legend")).toHaveText(["Modularity", "Flow and spreading", "Other"]);
   await expect(dlg.locator('input[data-field="louvainClusters()"]')).toBeChecked();
@@ -1595,20 +1599,20 @@ test("Best → Communities has the same kind of dialog, grouped by family", asyn
 
 test("Best → Layout asks which layouts to try, then prints their scores as a table", async ({ page }) => {
   const errors = await boot(page);
-  await menu(page, "Best", "Layout");
+  await menu(page, "Layout", "Choose the best layout…");
   const dlg = page.locator("dialog.pick-fields");
   await expect(dlg.locator('input[data-field="kkLayout()"]')).toBeChecked();          // the defaults are ticked
   await expect(dlg.locator('input[data-field="spectralLayout()"]')).not.toBeChecked();
   await dlg.getByRole("button", { name: "Cancel" }).click();                          // canceling runs nothing
   await expect(dlg).toHaveCount(0);
   // the defaults as they are: plain bestLayout()
-  await menu(page, "Best", "Layout");
+  await menu(page, "Layout", "Choose the best layout…");
   await page.locator("dialog.pick-fields").getByRole("button", { name: "Try them" }).click();
   const cell = page.locator(".cell").last();
   await expect(cell).toContainText("bestLayout()");
   await expect(cell.locator("table")).toContainText("crossings", { timeout: 60000 });
   // a choice of one's own: the list goes into the command
-  await menu(page, "Best", "Layout");
+  await menu(page, "Layout", "Choose the best layout…");
   await page.locator("dialog.pick-fields").getByRole("button", { name: "Select none" }).click();
   await page.locator('dialog.pick-fields input[data-field="spectralLayout()"]').check();
   await page.locator('dialog.pick-fields input[data-field="circleLayout()"]').check();
@@ -1913,7 +1917,10 @@ test("File → Sample graphs opens the main samples, and More… lists every bun
   // File → Generate: every generator, as code to edit before running; the list scrolls if it's too tall
   await menu(page, "File", "Small world (Watts–Strogatz)…");
   await expect(page.locator(".cm-content").last()).toContainText("makeWattsStrogatz(100, 4, 0.1)");
-  expect(await page.locator(".menu-scroll button").count()).toBeGreaterThan(25);
+  // Generate's models come in four submenus, with more than 25 between them
+  const generate = page.locator(".menu-sub", { has: page.locator(":scope > .menu-sub-title", { hasText: "Generate" }) });
+  await expect(generate.locator(":scope > .menu-sub-pop > .menu-sub")).toHaveCount(4);
+  expect(await generate.locator("[data-insert]").count()).toBeGreaterThan(25);
   expect(await lastError(page)).toBeNull();
   expect(errors).toEqual([]);
 });
@@ -2018,7 +2025,11 @@ test("Open from the web: Bluesky and a URL ask first, the others put code in the
   await menu(page, "File", "Open a URL…");
   await page.locator("dialog.ask-dialog[open] input").fill("https://example.org/g.gexf");
   await page.locator("dialog.ask-dialog[open] input").press("Enter");
-  await expect(page.locator(".cell-code", { hasText: 'makeFromURL("https://example.org/g.gexf")' })).toHaveCount(1);
+  // offline it fails: its code is back in the input box (or kept with its error, if the box was in use)
+  await expect(page.locator(`.cell-code, ${input}`).filter({ hasText: 'makeFromURL("https://example.org/g.gexf")' })).toHaveCount(1);
+  await page.locator(input).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
   for (const [item, code] of [["GloBI species interactions…", "makeFromGloBI("], ["Neo4j (Cypher query)…", "makeFromCypher("],
                               ["GraphQL query…", "makeFromGraphQL("],
                               ["Live stream (Gephi streaming)…", "streamFrom("]] as const) {
@@ -2119,7 +2130,7 @@ test("right-clicking a shape renames its label or deletes it", async ({ page }) 
   const [lx, ly] = await at("label");
   await page.mouse.click(lx, ly, { button: "right" });
   await expect(page.locator("#menu .menu-head")).toContainText("Trio");
-  await page.locator("#menu button", { hasText: "Rename…" }).click();
+  await ctxItem(page, "Rename…");
   await expect(page.locator("dialog.ask-dialog[open] input")).toHaveValue("Trio");
   await page.locator("dialog.ask-dialog[open] input").fill('The "three"');
   await page.locator("dialog.ask-dialog[open] input").press("Enter");
@@ -2128,7 +2139,7 @@ test("right-clicking a shape renames its label or deletes it", async ({ page }) 
   await expect(page.locator(".stdout").last()).toHaveText('The "three"');
   const [ix, iy] = await at("inside");
   await page.mouse.click(ix, iy, { button: "right" });
-  await page.locator("#menu button", { hasText: "Delete" }).click();
+  await ctxItem(page, "Delete");
   await expect(page.locator(".cell-code").last()).toHaveText(/removeConvexHull\(\d+\)/);
   await run(page, "print(len(getConvexHulls()))");
   await expect(page.locator(".stdout").last()).toHaveText("0");
@@ -2200,7 +2211,7 @@ test("shapes, their labels and notes can be handled on the canvas", async ({ pag
   await page.waitForTimeout(300);
   await page.mouse.click(nx + 40, ny, { button: "right" });
   await expect(page.locator("#menu .menu-head")).toContainText("look here");
-  await page.locator("#menu button", { hasText: "Delete" }).click();
+  await ctxItem(page, "Delete");
   await run(page, "print(len(getDrawings()))");
   await expect(page.locator(".stdout").last()).toHaveText("0");
   // a selection's menu can encircle it
@@ -2212,7 +2223,7 @@ test("shapes, their labels and notes can be handled on the canvas", async ({ pag
     return [c.left + (n.x + n.w / 2) * r.scale + r.world.x, c.top + (n.y + n.h / 2) * r.scale + r.world.y];
   });
   await page.mouse.click(ax2, ay2, { button: "right" });
-  await page.locator("#menu button", { hasText: "Encircle" }).click();
+  await ctxItem(page, "Encircle");
   await run(page, "print(len(getConvexHulls()))");
   await expect(page.locator(".stdout").last()).toHaveText("1");
 });
