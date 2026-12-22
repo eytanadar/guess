@@ -1919,7 +1919,7 @@ resize(pagerank)                        # node size (or edge width) from a field
 resize(pagerank, 5, 40, transform='log')      # ... with your own sizes and transform
 labelBy(dept)                           # labels from a field
 shapeBy(dept)                           # a shape per value, the most distinct shapes first
-shapeBy(dept, order=['dept3', 'dept1']) # ... which value gets which: a list, or 'value'
+shapeBy(dept, order=['dept3', 'dept1']) # ... which value gets which: a list, 'value' or 'text'
 shapeBy(degree)                         # a number: more sides for more (triangle to octagon)
 legendFor(degree, encoding='shape')     # a legend for the shapes: one row per step
 polygonBy(dept, 3, 8)                   # a regular polygon per value (3 to 8 sides)
@@ -1937,6 +1937,24 @@ For other numbers that are really classes, ask for it:
 different color, however many there are. To choose colors, sizes or shapes
 for particular values yourself, give a dictionary (see the start of this
 section): `dept >> color({"dept1": red})`.
+
+**The order of a field's values.** Distinct colors and categorical palettes
+go to the largest group first. To hand them out in an order of your own,
+set the field's order once; colors, shapes, legends and `dept.distinct`
+then follow it:
+
+```python
+dept.order = ["dept3", "dept1"]       # these first, the rest after (natural order)
+dept.order = "value"                  # natural order: dept2 before dept10
+dept.order = "text"                   # plain text order: dept10 before dept2
+dept.order = "count"                  # the largest group first (the default; None does the same)
+dept >> color(palette="pajek")        # dept3 gets the first color, dept1 the second
+dept.distinct                         # the departments, in that order
+dept >> color(palette="pajek", order="count")   # this time only: the largest first
+```
+
+The order is saved with the session. A binned field (`degree.bin(5)`)
+already has one, its bins from low to high.
 
 A palette of your own works like the built-in ones.
 `addPalette("100distinct", distinctColors(100))` names one, and then
@@ -1996,7 +2014,7 @@ about 70 built-in palettes. They come from ColorBrewer, d3 and Vega:
 ```python
 betweenness >> color(palette="viridis")         # a perceptually even gradient
 degree >> color(palette="RdBu", midpoint=3)       # diverging: the middle color at 3
-dept >> color(palette="Set2")                  # categorical: the largest group gets the first color
+dept >> color(palette="Set2")                  # categorical: the largest group gets the first color (or dept.order)
 degree >> color(palette="distinct")            # numbers as classes: one distinct color each, any number of them
 dept >> color({"dept1": red, "dept2": blue})   # your own color for chosen values; the rest are left as they are
 addPalette("100distinct", distinctColors(100))   # a named palette of your own

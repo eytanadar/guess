@@ -102,6 +102,7 @@ EXAMPLES = [
         ("A Run/Pause button", "sim = State(t=0)\ndef step():\n    sim.t += 1\n    return sim.t < 20\nui.dock(Panel('Run', PlayButton(step)))", "play pause animation timer button state step simulation"),
         ("Label font", "labelFont(\"Georgia, serif\", weight=\"bold\")\nlabelFont()", "font typeface family bold weight text labels"),
         ("Fonts you can use", "listFonts()", "font list installed available typeface"),
+        ("Colors in an order of your own", "dept.order = [\"dept3\", \"dept1\"]\ndept.order = \"value\"\ndept >> color(palette=\"pajek\")\ndept.distinct", "order sort sorted first color which value gets which color palette categorical natural text lexicographic count largest"),
         ("Palettes and their colors", "palettes()\npal = palette(\"pajek\").colors()\naddPalette(\"mine\", [red, blue, green])", "palette palettes color scale scheme colorbrewer viridis list colors swatches categorical sequential diverging own custom"),
         ("Where the nodes crowd (density map)", "densityMap()\ndensityMap(pagerank, palette=\"Reds\", heat=false)\nremoveDensityMap()", "density heatmap heat map contours kde crowd weight"),
         ("Shade a group", "encircle(dept == 'dept1', 'hull', lavender.alpha(90))", "hull region"),

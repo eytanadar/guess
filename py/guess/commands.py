@@ -5,7 +5,7 @@ import os
 import random
 
 from . import colors, formats, gdf, gexf
-from .model import DEADLINE, EDGE, NODE, Edge, Field, GSet, GuessError, Node, TimeLimitReached, as_field, elements_of, encoded, group_by, natural_key, order_key, sort_by
+from .model import DEADLINE, EDGE, NODE, Edge, Field, GSet, GuessError, Node, TimeLimitReached, as_field, elements_of, encoded, group_by, natural_key, order_key, ordered_groups, sort_by
 
 
 def install(session):
@@ -790,7 +790,7 @@ def install(session):
 
     # ---- visual mapping ---------------------------------------------------------
     @cmd
-    def colorize(field, *cs, palette=None, transform=None):
+    def colorize(field, *cs, palette=None, transform=None, order=None):
         """colorize(field) picks colors to suit the field: each value its own
         clearly different color for text, true/false and group ids (louvain_class
         and the like; the largest group first, see distinctColors), a gradient
@@ -805,8 +805,14 @@ def install(session):
         values. palette="distinct" treats any field, numbers included, as
         classes: each value its own clearly different color, as many as needed.
         colorize(field, {"dept1": red, "dept2": blue}) colors the listed values
-        (as field >> color({...}) does); the rest keep their color."""
+        (as field >> color({...}) does); the rest keep their color. Classes
+        take colors in the field's order (dept.order = ["dept3", "dept1"],
+        "value", "text"; the largest group first when it has none); order=
+        overrides it for this call: colorize(dept, "pajek", order="value")."""
         field = _field(field)
+        if order is not None:
+            from .model import check_order
+            check_order(field, order)
         if len(cs) == 1 and isinstance(cs[0], dict) and palette is None and transform is None:
             from .channels import _by_map
             _by_map(session, field, "color", cs[0])
@@ -819,14 +825,14 @@ def install(session):
         distinct = cs == ("distinct",)
         if distinct:
             cs = ()
-        elif not cs and getattr(field, "order", None):
+        elif not cs and field.ranked:
             from . import scales     # ordered classes (bins): viridis in their order, darkest quarter dropped as for numbers
             cs = (scales.ColorScale("viridis", "sequential", "d3", scales.SCALES["viridis"][2].split()[8:]),)
         if len(cs) == 1:
             from . import scales
             sc = scales.get(cs[0])
             if sc.categorical:
-                groups = sorted(group_by(field.elements(), field), key=len, reverse=True)
+                groups = ordered_groups(field, order)
                 if len(groups) > len(sc.stops):
                     print(f"note: {len(groups)} values but {sc.name} has {len(sc.stops)} colors; "
                           f"they repeat ({field.name} >> color(palette=\"distinct\") gives each its own)")
@@ -848,7 +854,7 @@ def install(session):
                 print(f"colorize({field.name}): numbers, so a {pal} gradient ({t}); legendFor({field.name}) "
                       f"explains it; {field.name} >> color(transform=..., palette=...) changes it")
                 return
-            groups = sorted(group_by(field.elements(), field), key=len, reverse=True)
+            groups = ordered_groups(field, order)
             for grp, c in zip(groups, colors.distinctColors(len(groups))):
                 grp.color = c
             return

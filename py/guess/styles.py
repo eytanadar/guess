@@ -11,7 +11,7 @@ the data table. The style panel in the page writes these commands.
 import math
 
 from . import colors, timeline
-from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, elements_of, encoded, group_by, natural_key, order_key
+from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, elements_of, encoded, group_by, natural_key, order_key, ordered_groups
 
 LEGEND_MAX = 300   # rows a legendFor legend lists when expanded
 
@@ -48,7 +48,7 @@ def install(session):
                 x.labelvisible = True
 
     @cmd
-    def shapeBy(field, levels=None, transform="linear", ordered=None, order="count"):
+    def shapeBy(field, levels=None, transform="linear", ordered=None, order=None):
         """shapeBy(field) gives node shapes by a field. Categories (text, or a
         field of group numbers such as louvain_class) get the most distinct
         shapes first: circle, triangle, square, diamond, hexagon, rounded
@@ -60,8 +60,9 @@ def install(session):
         transform= "linear", "log", "sqrt" or "rank" (equal counts).
         ordered=true or false overrides the guess (e.g. shapeBy(kind,
         ordered=false) for 1/2 codes). For categories, order= says which
-        value gets the first shape: "count" (the most common, default),
-        "value" (dept2 before dept10) or a list of values, e.g.
+        value gets the first shape: the field's own order (dept.order = ...;
+        when it has none, "count": the most common first), "count", "value"
+        (dept2 before dept10), "text" (dept10 before dept2) or a list of values, e.g.
         shapeBy(dept, order=['dept3', 'dept1']) (unlisted values follow, by
         count). legendFor(field, encoding="shape") explains them, in the same
         order with legendFor(..., order="value"). polygonBy(field) instead
@@ -77,17 +78,7 @@ def install(session):
         if ordered and not numeric:
             raise GuessError(f"shapeBy(..., ordered=true) needs numbers; {f.name} has values like {vals[0][1]!r}")
         if not ordered:
-            groups = sorted(group_by(f.elements(), f), key=len, reverse=True)
-            if order == "value":
-                groups.sort(key=lambda grp: order_key(f)(f.get(grp[0])))
-            elif isinstance(order, (list, tuple)):
-                rank = {v: i for i, v in enumerate(order)}
-                unknown = [v for v in order if v not in {f.get(grp[0]) for grp in groups}]
-                if unknown:
-                    raise GuessError(f"{f.name} has no value {unknown[0]!r} (order= lists values of the field)")
-                groups.sort(key=lambda grp: rank.get(f.get(grp[0]), len(rank)))   # stable: the rest stay by count
-            elif order != "count":
-                raise GuessError('order should be "count", "value" or a list of values')
+            groups = ordered_groups(f, order)
             for i, grp in enumerate(groups):
                 grp.style = SHAPES[i % len(SHAPES)]
             if len(groups) > len(SHAPES):
@@ -164,7 +155,7 @@ def install(session):
         if isinstance(marks, str):
             marks = [marks]
         vals = [f.get(grp[0]) for grp in groups]
-        ordered = getattr(f, "order", None) or all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals)
+        ordered = f.ranked or all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals)
         if marks is None and ordered and len(groups) <= len(MARK_ORDERED):
             marks, groups = MARK_ORDERED, sorted(groups, key=lambda grp: order_key(f)(f.get(grp[0])))
         else:
@@ -421,7 +412,7 @@ def fill_legend(lg, f, title=None, mode="auto", enc="color", order="auto", rever
     # by default colors that run along the values (a sequential palette, colorBy) go in
     # value order; one color per category (colorize): the largest group first
     if order == "auto":
-        order = "value" if getattr(f, "order", None) or (len(groups) >= 3 and _looks_like_gradient(groups, f)) else "count"
+        order = "value" if f.order is not None or (len(groups) >= 3 and _looks_like_gradient(groups, f)) else "count"
     groups = _order(groups, lambda grp: f.get(grp[0]), len, order, reverse, key=order_key(f))
     # long legends: the 12 largest groups, then "… N more" which expands (in the
     # page) to the rest, up to LEGEND_MAX rows; the extra rows carry hid=True

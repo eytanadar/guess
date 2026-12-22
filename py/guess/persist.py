@@ -121,7 +121,8 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
     def fields(schema):
         return [{"name": f.name, "type": f.type, "default": _jsonable(f.default), **({"derived": True} if f.derived else {}),
                  **({"categorical": True} if getattr(f, "categorical", False) else {}),
-                 **({"order": list(f.order)} if getattr(f, "order", None) else {})}
+                 **({"order": f.order if isinstance(f.order, str) else list(f.order)} if f.order else {}),
+                 **({"ranked": f.ranked} if f.order else {})}
                 for f in schema.values() if not f.builtin and f.compute is None]
 
     view = session.view
@@ -190,13 +191,11 @@ def load(session, data):
     for spec in data.get("nodeFields", []):
         f = g.addNodeField(spec["name"], spec["type"], spec["default"])
         f.derived, f.categorical = bool(spec.get("derived")), bool(spec.get("categorical"))
-        if spec.get("order"):
-            f.order = spec["order"]
+        f._order, f.ranked = spec.get("order"), bool(spec.get("ranked", isinstance(spec.get("order"), list)))   # older files: only bins had an order
     for spec in data.get("edgeFields", []):
         f = g.addEdgeField(spec["name"], spec["type"], spec["default"])
         f.derived, f.categorical = bool(spec.get("derived")), bool(spec.get("categorical"))
-        if spec.get("order"):
-            f.order = spec["order"]
+        f._order, f.ranked = spec.get("order"), bool(spec.get("ranked", isinstance(spec.get("order"), list)))   # older files: only bins had an order
     nodes, renamed = [], []
     alive_names = {rec["name"] for rec in data["nodes"] if rec.get("alive", True)}
     for i, rec in enumerate(data["nodes"]):

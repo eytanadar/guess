@@ -711,6 +711,21 @@ class Field:
         self.derived = False
 
     __hash__ = object.__hash__
+    _order = None        # the order of the field's values: None (largest group first), "value", "text" or a list
+    ranked = False       # the order is a ranking (bins, low to high): colorize gives a gradient
+
+    @property
+    def order(self):
+        """dept.order = ["dept3", "dept1"] (those first, the rest after),
+        "value" (natural order: dept2 before dept10), "text" (plain text order:
+        dept10 before dept2) or "count" / None (the largest group first, the
+        default). Colors from a categorical palette, distinct colors, legends
+        and shapes follow it."""
+        return self._order
+
+    @order.setter
+    def order(self, spec):
+        self._order = check_order(self, spec)
 
     def __repr__(self):
         return self.name
@@ -824,6 +839,9 @@ class Field:
     @property
     def distinct(self):
         out = _distinct(self.name, self.values())
+        if self._order is not None and self.type != LIST:      # in the field's order (dept.order = ...)
+            key = order_key(self)
+            out.sort(key=lambda v: (v is None, key(v)))
         return DistinctValues(out, self.name, self.elements(), whole=True)
 
     # queries --------------------------------------------------------------
@@ -2094,11 +2112,40 @@ def _side(x):
 # Grouping / sorting
 # --------------------------------------------------------------------------
 
-def order_key(field):
-    """Sort key for a field's values: the field's own order when it has one
-    (bins from field.bin(): low to high), else natural order (dept2 before dept10)."""
-    order = {v: i for i, v in enumerate(getattr(field, "order", None) or [])}
+def check_order(field, spec):
+    """An order for field's values, checked: None, "value", "text" or a list of its values."""
+    if spec is None or spec == "count":
+        return None
+    if spec in ("value", "text"):
+        return spec
+    if isinstance(spec, (list, tuple)) and not isinstance(spec, str):
+        have = {field.get(e) for e in field.elements()}
+        unknown = [v for v in spec if v not in have]
+        if unknown:
+            raise GuessError(f"{field.name} has no value {unknown[0]!r} (an order lists values of the field)")
+        return list(spec)
+    raise GuessError(f'{field.name}.order is "count", "value", "text", a list of values or None')
+
+
+def order_key(field, spec="field"):
+    """Sort key for a field's values in an order (by default the field's own,
+    else natural order: dept2 before dept10). A list puts its values first."""
+    spec = getattr(field, "order", None) if spec == "field" else spec
+    if spec == "text":
+        return lambda v: (1, "" if v is None else str(v))
+    order = {v: i for i, v in enumerate(spec)} if isinstance(spec, list) else {}
     return lambda v: (0, order[v]) if v in order else (1, natural_key(v))
+
+
+def ordered_groups(field, order=None):
+    """field's groups of equal value in an order (None: the field's own): the
+    largest first for "count" (or a field with no order), else by order_key."""
+    spec = getattr(field, "order", None) if order is None else check_order(field, order)
+    groups = group_by(field.elements(), field)
+    if spec is None:
+        return sorted(groups, key=len, reverse=True)
+    key = order_key(field, spec)
+    return sorted(groups, key=lambda grp: key(field.get(grp[0])))
 
 
 def natural_key(v):

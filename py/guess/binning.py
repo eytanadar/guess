@@ -199,7 +199,7 @@ def bin_field(field, bins=5, method="quantile", name=None):
             f.set(e, None)
     keep = [n for n, c in zip(names, counts) if c]
     f.categorical = True
-    f.order = keep                       # the bins' order, low to high (colorize, resize, legends use it)
+    f._order, f.ranked = keep, True      # the bins' order, low to high (colorize, resize, legends use it)
     how = f"cut at {', '.join(_fmt(c, 4) for c in cuts)}" if isinstance(bins, (list, tuple)) else f"by {method}"
     fewer = "" if isinstance(bins, (list, tuple)) or len(keep) >= int(bins) else \
         f" (fewer than {bins}: " + {"quantile": "many equal values", "headtail": "the head stopped getting smaller",

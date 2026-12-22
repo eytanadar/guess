@@ -48,7 +48,7 @@ BY_COMMAND = {"label": "labelBy", "border": "borderBy", "linestyle": "lineStyleB
               "bundle": "bundleEdges"}
 COMMANDS = {"color": "colorize", "size": "resize", "shape": "shapeBy", "labelsize": "labelSizeBy"}
 ZOOM_LIMITS = ("labelzoom", "minzoom", "maxzoom")
-OPTIONS = {"color": ("start", "middle", "end", "palette", "transform", "midpoint"),
+OPTIONS = {"color": ("start", "middle", "end", "palette", "transform", "midpoint", "order"),
            "size": ("start", "end", "transform"),
            "labelsize": ("start", "end", "transform"),
            "shape": ("levels", "transform", "order"),
@@ -196,7 +196,7 @@ def pipe(session, a, ch):
         numeric = f.type in (INT, DOUBLE) or all(
             isinstance(v, (int, float)) and not isinstance(v, bool) for v in (f.get(x) for x in f.elements()) if v is not None)
         categorical = pal == "distinct" or (pal is not None and scales.get(pal).categorical)
-        if numeric and (cols or (pal is not None and not categorical) or "midpoint" in opts):
+        if numeric and "order" not in opts and (cols or (pal is not None and not categorical) or "midpoint" in opts):
             # numbers with a range or a scale: colors in proportion to the values (colorBy)
             start, end = (cols[0], cols[-1]) if cols else (None, None)
             middle = cols[1] if len(cols) == 3 else None

@@ -729,7 +729,7 @@ groups, largest first: len(colorGraph()) is the number of colors).
 Planar networks (maps) never need more than four, though greedy
 methods sometimes use five.
 
-### `colorize(field, *cs, palette=None, transform=None)`
+### `colorize(field, *cs, palette=None, transform=None, order=None)`
 
 colorize(field) picks colors to suit the field: each value its own
 clearly different color for text, true/false and group ids (louvain_class
@@ -745,7 +745,10 @@ diverging one ("Blues", "viridis", "RdBu") runs over the sorted
 values. palette="distinct" treats any field, numbers included, as
 classes: each value its own clearly different color, as many as needed.
 colorize(field, {"dept1": red, "dept2": blue}) colors the listed values
-(as field >> color({...}) does); the rest keep their color.
+(as field >> color({...}) does); the rest keep their color. Classes
+take colors in the field's order (dept.order = ["dept3", "dept1"],
+"value", "text"; the largest group first when it has none); order=
+overrides it for this call: colorize(dept, "pajek", order="value").
 
 ### `combineGraphs(other, how='union', name=None)`
 
@@ -6609,7 +6612,7 @@ removeLegends() removes every legend.
 
 removeStyle(name) deletes a saved style.
 
-### `shapeBy(field, levels=None, transform='linear', ordered=None, order='count')`
+### `shapeBy(field, levels=None, transform='linear', ordered=None, order=None)`
 
 shapeBy(field) gives node shapes by a field. Categories (text, or a
 field of group numbers such as louvain_class) get the most distinct
@@ -6622,8 +6625,9 @@ at most 6, i.e. up to an octagon), the values binned evenly after
 transform= "linear", "log", "sqrt" or "rank" (equal counts).
 ordered=true or false overrides the guess (e.g. shapeBy(kind,
 ordered=false) for 1/2 codes). For categories, order= says which
-value gets the first shape: "count" (the most common, default),
-"value" (dept2 before dept10) or a list of values, e.g.
+value gets the first shape: the field's own order (dept.order = ...;
+when it has none, "count": the most common first), "count", "value"
+(dept2 before dept10), "text" (dept10 before dept2) or a list of values, e.g.
 shapeBy(dept, order=['dept3', 'dept1']) (unlisted values follow, by
 count). legendFor(field, encoding="shape") explains them, in the same
 order with legendFor(..., order="value"). polygonBy(field) instead
@@ -8161,6 +8165,15 @@ labelFont()
 
 ```python
 listFonts()
+```
+
+**Colors in an order of your own**
+
+```python
+dept.order = ["dept3", "dept1"]
+dept.order = "value"
+dept >> color(palette="pajek")
+dept.distinct
 ```
 
 **Palettes and their colors**

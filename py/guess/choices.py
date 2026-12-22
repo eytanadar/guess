@@ -156,7 +156,7 @@ FIXED = {
     "paths.direction": ["both", "out"],
     "radialLayout.direction": ["out", "in", "both"],
     "shapeBy.transform": ["linear", "log", "sqrt", "rank"],
-    "shapeBy.order": ["count", "value"],
+    "shapeBy.order": ["count", "value", "text"], "colorize.order": ["count", "value", "text"],
     "encircle.labelpos": ["auto", "top", "bottom", "left", "right", "center"],
     "encircle.labelshape": ["none", "pill", "box"],
     "encircleBy.labelpos": ["auto", "top", "bottom", "left", "right", "center"],
