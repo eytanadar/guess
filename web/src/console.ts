@@ -2014,9 +2014,11 @@ function renderTable(s: Extract<Seg, { tbl: unknown }>): HTMLElement {
       desc = sorted === i ? !desc : false;
       sorted = i;
       const text = (tr: HTMLElement) => tr.children[i]?.textContent ?? "";
-      const nums = trs.every((tr) => text(tr) === "" || !isNaN(Number(text(tr))));
+      // numbers as printed: thousands separators, a typographic minus
+      const num = (t: string) => (t.trim() === "" ? -Infinity : Number(t.trim().replace(/,/g, "").replace(/^[−–]/, "-")));
+      const nums = trs.every((tr) => !isNaN(num(text(tr))));
       const order = [...trs].sort((a, b) => {
-        const d = nums ? Number(text(a) || -Infinity) - Number(text(b) || -Infinity)
+        const d = nums ? num(text(a)) - num(text(b))
           : text(a).localeCompare(text(b), undefined, { numeric: true });
         return desc ? -d : d;
       });

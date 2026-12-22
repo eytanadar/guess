@@ -2415,6 +2415,14 @@ test("triadCensus(panel=true): the 16 triad types in a gallery; clicking one sel
   await expect(panel.locator(".tile")).toHaveCount(4);
   await expect(panel.locator(".tile-arrow")).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("triads-undirected.png") });
+  // printed numbers (1,234.5, −3.1) sort as numbers, not text
+  await run(page, "triadCensus(trials=5)");
+  const table = page.locator(".cell").last().locator("table");
+  await table.locator("th", { hasText: "random" }).click();
+  const col = await table.locator("tbody tr").evaluateAll((trs) => trs.map((tr) => tr.children[2].textContent!));
+  const vals = col.map((t) => Number(t.replace(/,/g, "").replace(/^[−–]/, "-")));
+  expect(vals).toEqual([...vals].sort((a, b) => a - b));
+  expect(vals.length).toBe(4);
   await page.screenshot({ path: test.info().outputPath("triads-z.png") });
   expect(errors).toEqual([]);
 });
