@@ -77,3 +77,17 @@ def test_a_number_compared_with_a_field_carries_its_values_for_the_scented_slide
     assert n["dist"]["op"] == "<"                                  # written field-first
     n = [p for p in livecell.spots(s, "(freq < 100).size = 3") if p["kind"] == "number"][1]
     assert "dist" not in n                                         # not a comparison
+
+
+def test_a_palette_name_passed_positionally_offers_the_palettes():
+    from guess.livecell import spots
+    from guess.session import Session
+    from tests.test_gython import Recorder
+    s = Session(Recorder())
+    for code in ('colorize(dept, "pajek")', 'colorize(dept, "Set2")', "colorize(dept, palette='viridis')"):
+        (spot,) = [x for x in spots(s, code) if x.get("kind") == "choice" and x["text"].strip("'\"").lower() in
+                   ("pajek", "set2", "viridis")]
+        opts = [o.strip("'\"") for o in spot["options"]]
+        assert "pajek" in opts and "Set2" in opts and "viridis" in opts, code
+    # a color stays a color, not a palette
+    assert not [x for x in spots(s, 'colorize(dept, "red", "blue")') if x.get("kind") == "choice"]

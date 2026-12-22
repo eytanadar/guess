@@ -14,6 +14,14 @@ from . import colors
 from ._colorscales import DISCRETE, SCALES
 from .model import GuessError
 
+# Pajek's partition colors, in Pajek's order (class 1 cyan, 2 yellow, 3 chartreuse, 4 red, ...)
+SCALES["pajek"] = ("categorical", "Pajek", " ".join([
+    "#00ffff", "#ffff00", "#7fff00", "#ff0000", "#0000ff", "#ffd8f2", "#ffffff", "#ff6321",
+    "#8c23ff", "#606dc4", "#1ef9a3", "#009900", "#808080", "#000000", "#800000", "#ccffb2",
+    "#ffff99", "#ff00ff", "#007091", "#ffb528", "#ff0a9b", "#00e000", "#ff779e", "#d8f2ff",
+    "#d8ff4f", "#ff84ff", "#e5ffcc", "#ccccff", "#59ddff", "#ffd9bc", "#db9370", "#ccffff",
+    "#d8d8d8", "#666666", "#a5a5a5", "#3f3f3f", "#e5e5e5", "#262626", "#bfbfbf", "#595959"]))
+
 # other names for the same scales (Vega's long names, matplotlib's)
 ALIASES = {
     "bluegreen": "BuGn", "bluepurple": "BuPu", "greenblue": "GnBu", "orangered": "OrRd",
@@ -62,11 +70,12 @@ class ColorScale:
         c = colors.mix_stops(self.stops, t)
         return colors.Color(c[:-4] if c.endswith(",255") and c.count(",") == 3 else c)
 
-    def colors(self, n):
+    def colors(self, n=None):
         """n colors from the scale: a categorical scheme's first n (repeating
         if it has fewer); ColorBrewer's n-class scheme when there is one;
-        otherwise n evenly spaced along it."""
-        n = int(n)
+        otherwise n evenly spaced along it. colors() with no n: the scale's own
+        colors (all of a categorical scheme's, in order)."""
+        n = len(self.stops) if n is None else int(n)
         if n <= 0:
             return []
         if self.categorical:
@@ -97,7 +106,7 @@ class ColorScale:
         return [self.at(i / 10) for i in range(11)] if n is None else self.colors(n)
 
     def __repr__(self):
-        return f"<color scale {self.label} ({self.kind})>"
+        return f"<palette {self.label} ({self.kind})>"
 
     @property
     def label(self):
@@ -143,14 +152,14 @@ def find(name):
     return ColorScale(real, kind, src, hexes.split(), rev)
 
 
-def get(name, what="color scale"):
+def get(name, what="palette"):
     """The ColorScale called name; an error with suggestions if there is none."""
     s = find(name)
     if s is not None:
         return s
     near = difflib.get_close_matches(_key(name), list(_BY_KEY), n=3, cutoff=0.6)
     hint = f"; did you mean {', '.join(repr(_BY_KEY[x]) for x in near)}?" if near else ""
-    raise GuessError(f"no {what} called {name!r}{hint} (colorScales() lists them)")
+    raise GuessError(f"no {what} called {name!r}{hint} (palettes() lists them)")
 
 
 def is_scale(x):
@@ -162,55 +171,55 @@ KIND_ORDER = ["sequential", "diverging", "cyclical", "categorical"]
 
 def install(session):
     session.choices["palette"] = lambda: sorted(SCALES, key=str.lower)
-    session.choices["colorScales.kind"] = KIND_ORDER
-    session.choices["addColorScale.kind"] = KIND_ORDER
+    for c in ("palettes.kind", "addPalette.kind", "colorScales.kind", "addColorScale.kind"):
+        session.choices[c] = KIND_ORDER
     session.choices["colorBy.transform"] = ["linear", "log", "sqrt", "rank"]
     def cmd(fn):
         session.register_command(fn.__name__, fn)
         return fn
 
     @cmd
-    def colorScale(name):
-        """colorScale("viridis") is that color scale: .at(0.3) is the color 30%
+    def palette(name):
+        """palette("viridis") is that palette: .colors() lists its colors, .at(0.3) is the color 30%
         of the way along, .colors(5) five colors from it, .reversed() runs the
-        other way. Anywhere a scale is taken, its name works too:
+        other way. Anywhere a palette is taken, its name works too:
         colorBy(degree, "viridis"), colorize(dept, "Set2"),
         generateColors("RdBu", 7), GradientLegend("magma", 0, 10). Add "_r" to
-        a name to reverse it ("viridis_r"). colorScales() lists them all."""
+        a name to reverse it ("viridis_r"). palettes() lists them all."""
         return get(name)
 
     @cmd
-    def addColorScale(name, colors, kind="categorical"):
-        """addColorScale("100distinct", distinctColors(100)) adds a color scale of
-        your own, usable by name anywhere a scale is: dept >> color(palette=
+    def addPalette(name, colors, kind="categorical"):
+        """addPalette("100distinct", distinctColors(100)) adds a palette of
+        your own, usable by name anywhere a palette is: dept >> color(palette=
         "100distinct"), colorize(dept, "100distinct"). colors is a list of colors
         (names, "#hex" or "r,g,b"); kind is "categorical" (each value takes the
         next color, the largest group first) or "sequential" / "diverging"
         (colors spread over the sorted values). A list also works directly:
-        dept >> color(palette=[red, blue, green]). Scales you add last until the
+        dept >> color(palette=[red, blue, green]). Palettes you add last until the
         page is reloaded (add them again then, or keep the line in a script)."""
         if kind not in KIND_ORDER:
-            raise GuessError(f"addColorScale(name, colors, kind): kind is one of {', '.join(KIND_ORDER)}")
+            raise GuessError(f"addPalette(name, colors, kind): kind is one of {', '.join(KIND_ORDER)}")
         sc = _palette(str(name), list(colors), kind)
         if sc is None:
-            raise GuessError("addColorScale(name, colors): colors is a list of colors, such as distinctColors(100) or [red, blue]")
+            raise GuessError("addPalette(name, colors): colors is a list of colors, such as distinctColors(100) or [red, blue]")
         old = _BY_KEY.get(_key(name))
         if old is not None and SCALES[old][1] != "yours":
-            raise GuessError(f"{old!r} is a built-in color scale; call yours something else")
+            raise GuessError(f"{old!r} is a built-in palette; call yours something else")
         # shortcut: kept in this module, not in saved sessions; persist them if people rely on reloading
         SCALES[str(name)] = (kind, "yours", " ".join(sc._hex))
         _BY_KEY[_key(name)] = str(name)
-        print(f"added color scale {name!r} ({len(sc._hex)} {kind} colors)")
+        print(f"added palette {name!r} ({len(sc._hex)} {kind} colors)")
         return sc
 
     @cmd
-    def colorScales(kind=None):
-        """colorScales() lists the built-in color scales with a preview of each:
+    def palettes(kind=None):
+        """palettes() lists the built-in palettes with a preview of each:
         sequential (Blues, viridis, magma, turbo, …), diverging (RdBu, Spectral,
         …), cyclical (rainbow, sinebow) and categorical (Set2, tableau10, …).
-        colorScales("diverging") lists one kind. From ColorBrewer, d3 and Vega."""
+        palettes("diverging") lists one kind. From ColorBrewer, d3 and Vega."""
         if kind is not None and kind not in KIND_ORDER:
-            raise GuessError(f"colorScales(kind): kind is one of {', '.join(KIND_ORDER)}")
+            raise GuessError(f"palettes(kind): kind is one of {', '.join(KIND_ORDER)}")
         from .session import _color_seg
         rows = []
         names = sorted(SCALES, key=lambda n: (KIND_ORDER.index(SCALES[n][0]), SCALES[n][1] != "d3"))
@@ -227,6 +236,9 @@ def install(session):
             rows.append([n, k, {"g": prev}])
         session.emit({"type": "out", "gid": session.graph_gen,
                       "segs": [{"tbl": {"cols": ["name", "kind", "colours"], "rows": rows},
-                                "a": f"{len(rows)} color scales"}]})
+                                "a": f"{len(rows)} palettes"}]})
+
+    for old, fn in (("colorScale", palette), ("colorScales", palettes), ("addColorScale", addPalette)):
+        session.register_command(old, fn)          # the old names, kept for scripts
 
     session.ns["ColorScale"] = ColorScale

@@ -14,6 +14,7 @@ recipes first with tools/check_recipes.py; make the figures with
 """
 import datetime
 import html
+import hashlib
 import json
 import re
 import shutil
@@ -67,20 +68,28 @@ FORMATS = {
 }
 
 
-def newest_input(vol):
-    """The latest change to what a book is built from: its text, figures and the shared styles."""
-    files = [BOOKS / vol / "cookbook.md", *(BOOKS / vol / "img").glob("*"), *HERE.glob("*.css"), *HERE.glob("*.lua"), *HERE.glob("*.tex"),
-             *MANUAL_TOOLS.glob("*.css"), *MANUAL_TOOLS.glob("*.tex"), *MANUAL_TOOLS.glob("*.html")]
-    return max(f.stat().st_mtime for f in files if f.is_file())
+STAMPS = OUT / "sources.json"
+
+
+def source_hash(vol):
+    """A hash of what a book is written from: its text and its figures."""
+    # shortcut: shared styles (css/lua/tex) aren't hashed, so a style change rebuilds nothing; use --force then
+    h = hashlib.sha256()
+    for f in [BOOKS / vol / "cookbook.md", *sorted((BOOKS / vol / "img").glob("*"))]:
+        if f.is_file():
+            h.update(f.name.encode() + b"\0" + f.read_bytes())
+    return h.hexdigest()
 
 
 def build(vol, fmts, force=False):
     src = BOOKS / vol / "cookbook.md"
     OUT.mkdir(exist_ok=True)
-    changed = newest_input(vol)
+    stamps = json.loads(STAMPS.read_text()) if STAMPS.exists() else {}
+    digest = source_hash(vol)
+    built = False
     for fmt in fmts:
         out = OUT / f"GUESS-for-{vol}.{fmt}"
-        if not force and out.exists() and out.stat().st_mtime >= changed:
+        if not force and out.exists() and stamps.get(out.name) == digest:
             continue
         extra = font_args() if fmt == "pdf" else []
         args = list(FORMATS[fmt])
@@ -91,6 +100,10 @@ def build(vol, fmts, force=False):
                *COMMON, *args, *extra]
         print(f"  {out.relative_to(ROOT)}")
         subprocess.run(cmd, check=True, cwd=BOOKS / vol)
+        stamps[out.name] = digest
+        built = True
+        STAMPS.write_text(json.dumps(stamps, indent=1, sort_keys=True) + "\n")
+    return built
 
 
 def recipe_index(vol):
@@ -172,9 +185,9 @@ def main(args):
         sys.exit("pandoc not found (https://pandoc.org/installing.html)")
     vols = [a for a in args if a in volumes()] or volumes()
     fmts = [a for a in args if a in FORMATS] or list(FORMATS)
-    for v in vols:
-        build(v, fmts, force="--force" in args)
-    write_index()
+    built = [build(v, fmts, force="--force" in args) for v in vols]
+    if any(built) or not (OUT / "index.html").exists():   # its footer has the date: only touch it when a book changed
+        write_index()
     write_recipes()
 
 

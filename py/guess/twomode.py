@@ -21,7 +21,7 @@ coefficients and Hopcroft-Karp matching; the rest is written from the papers.
 """
 import math
 import random
-from collections import deque
+from collections import defaultdict, deque
 
 import numpy as np
 
@@ -72,6 +72,85 @@ def two_mode(gr, field, rows=None, weight=None, cmd="this"):
         elif b in ri and a in ci:
             M[ri[b], ci[a]] += w(e)
     return R, C, M, f, side
+
+
+def _wedges(nb, middle):
+    """Every wedge a - m - b (a < b) through the nodes `middle`: arrays (m, a, b)."""
+    ms, as_, bs = [], [], []
+    for m in middle:
+        nbr = np.fromiter(sorted(nb[m]), np.int64, len(nb[m]))
+        if len(nbr) < 2:
+            continue
+        i, j = np.triu_indices(len(nbr), 1)
+        ms.append(np.full(len(i), m, np.int64))
+        as_.append(nbr[i])
+        bs.append(nbr[j])
+    if not ms:
+        z = np.zeros(0, np.int64)
+        return z, z, z
+    return np.concatenate(ms), np.concatenate(as_), np.concatenate(bs)
+
+
+def _middle(nb, sides):
+    """The side to put in the middle of wedges: the one with fewer of them (sum of d^2)."""
+    a, b = sides
+    return a if sum(len(nb[v]) ** 2 for v in a) <= sum(len(nb[v]) ** 2 for v in b) else b
+
+
+def butterfly_counts(nb, sides):
+    """Butterflies (2x2 bicliques, 4-cycles) of a two-mode network with neighbor sets nb
+    and sides (two lists of node indexes): (total, per node array, {(u, v): per edge}). Wedges
+    through the cheaper side; a pair of end nodes sharing c middle nodes makes C(c, 2)
+    butterflies (Sanei-Mehri et al., ExactBFC)."""
+    n = len(nb)
+    m, a, b = _wedges(nb, _middle(nb, sides))
+    node = np.zeros(n, np.int64)
+    if not len(m):
+        return 0, node, {}
+    keys, inv, c = np.unique(a * n + b, return_inverse=True, return_counts=True)
+    pa, pb = keys // n, keys % n
+    bf = c * (c - 1) // 2
+    np.add.at(node, pa, bf)
+    np.add.at(node, pb, bf)
+    per_wedge = c[inv] - 1                       # butterflies through this wedge's middle node
+    np.add.at(node, m, per_wedge)
+    edge = defaultdict(int)
+    for k, (x, y) in enumerate(((m, a), (m, b))):
+        lo, hi = np.minimum(x, y), np.maximum(x, y)
+        ek, s = np.unique(lo * n + hi, return_inverse=True)
+        tot = np.bincount(s, weights=per_wedge, minlength=len(ek))
+        for key, t in zip(ek.tolist(), tot.tolist()):
+            edge[divmod(key, n)] += int(t)
+    return int(bf.sum()), node, dict(edge)
+
+
+def bitriangle_count(nb, sides):
+    """Bitriangles (6-cycles) of a two-mode network: each triangle x, y, z of one side's
+    projection, with a, b, c middle nodes shared by its pairs and t shared by all three,
+    closes abc - t(a + b + c) + 2t of them (inclusion-exclusion over the middle nodes)."""
+    n = len(nb)
+    m, a, b = _wedges(nb, _middle(nb, sides))
+    if not len(m):
+        return 0
+    keys, c = np.unique(a * n + b, return_counts=True)
+    share = dict(zip(keys.tolist(), c.tolist()))
+    proj = defaultdict(set)
+    for key in share:
+        x, y = divmod(key, n)
+        proj[x].add(y)
+        proj[y].add(x)
+    rank = {v: (len(proj[v]), v) for v in proj}
+    total = 0
+    for x in proj:
+        up = {y for y in proj[x] if rank[y] > rank[x]}
+        for y in up:
+            for z in up & proj[y]:
+                if rank[z] > rank[y]:
+                    p, q, r = sorted((x, y, z))
+                    ab, bc, ac = share[p * n + q], share[q * n + r], share[p * n + r]
+                    t = len(nb[p] & nb[q] & nb[r])
+                    total += ab * bc * ac - t * (ab + bc + ac) + 2 * t
+    return total
 
 
 def curveball(M, rng, swaps=None):
@@ -1004,6 +1083,62 @@ def install(session):
         if cyc:
             session.say("girth ", str(best), ": ", ("the cycle", cycle_set(nodes, cyc, f"cycle of {best}")))
         return best
+
+    def two_sides(field, what):
+        """(nodes, neighbor sets, the two sides as index lists) from a side field, or by
+        two-coloring the graph when field is None."""
+        nodes, idx, nb = simple()
+        if field is None:
+            col, cyc = coloring(nodes, nb)
+            if cyc is not None:
+                raise GuessError(f"{what}: not two-mode, there is an odd cycle of {len(cyc)} nodes "
+                                 "(oddCycle() shows it); give the side field, e.g. " + what + "(kind)")
+            return nodes, nb, ([i for i, c in enumerate(col) if c == 0], [i for i, c in enumerate(col) if c == 1])
+        f, vals = side_field(g(), field, what)
+        sv = [f.get(n) for n in nodes]
+        for i in range(len(nodes)):
+            for j in nb[i]:
+                if sv[i] is not None and sv[i] == sv[j]:
+                    raise GuessError(f"{what}: {nodes[i].name} and {nodes[j].name} are both {f.name} == {sv[i]!r} "
+                                     "but linked; a two-mode network links only across the sides")
+        return nodes, nb, ([i for i, v in enumerate(sv) if v == vals[0]], [i for i, v in enumerate(sv) if v == vals[1]])
+
+    @cmd
+    def butterflies(field=None, name="butterfly_count"):
+        """butterflies() counts the butterflies of a two-mode network: two nodes
+        on one side both linked to the same two on the other (a 2x2 biclique, the
+        smallest cycle a two-mode network can have; Robins-Alexander clustering
+        is built on them). Each node and edge gets the number of butterflies it
+        is in, in the field butterfly_count (name= another). The sides come from
+        the two-valued node field given (butterflies(kind)), or from
+        two-coloring the graph. Counted through wedges, from whichever side has
+        fewer (Sanei-Mehri et al. 2018): fast on large sparse networks. Returns
+        the total."""
+        nodes, nb, sides = two_sides(field, "butterflies")
+        total, per_node, per_edge = butterfly_counts(nb, sides)
+        f = node_field(name, INT, 0)
+        for v, c in zip(nodes, per_node.tolist()):
+            f.set(v, int(c))
+        idx = {v: i for i, v in enumerate(nodes)}
+        ef = g().addEdgeField(str(getattr(name, "name", name)), INT, 0)
+        for e in g()._edges_list():
+            a, b = idx[e._n1], idx[e._n2]
+            ef.set(e, per_edge.get((min(a, b), max(a, b)), 0))
+        print(f"{total:,} butterflies (2x2 bicliques); each node's and edge's count is in {f.name}")
+        return total
+
+    @cmd
+    def bitriangles(field=None):
+        """bitriangles() counts the bitriangles of a two-mode network: cycles of
+        six, three nodes from each side (Opsahl 2013's two-mode analog of a
+        triangle). The sides come from the two-valued node field given
+        (bitriangles(kind)), or from two-coloring the graph. Counted from the
+        triangles of one side's projection, with the nodes each pair shares
+        (inclusion-exclusion; no exhaustive search, unlike cycleCounts(6))."""
+        _nodes, nb, sides = two_sides(field, "bitriangles")
+        total = bitriangle_count(nb, sides)
+        print(f"{total:,} bitriangles (6-cycles across the two sides)")
+        return total
 
     @cmd
     def cycleCounts(maxLength=6, limit=5_000_000):

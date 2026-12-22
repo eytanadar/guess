@@ -2423,6 +2423,11 @@ test("triadCensus(panel=true): the 16 triad types in a gallery; clicking one sel
   const vals = col.map((t) => Number(t.replace(/,/g, "").replace(/^[−–]/, "-")));
   expect(vals).toEqual([...vals].sort((a, b) => a - b));
   expect(vals.length).toBe(4);
+  // typed motifs: triangles and paths by a node field, nodes colored by value
+  await run(page, "makeFromGDF('sample.gdf')\ntypedMotifs(dept, panel=true, trials=5)");
+  const typed = page.locator(".panel", { hasText: "triangles and paths by dept" });
+  await expect(typed.locator(".tile")).toHaveCount(30);
+  await page.screenshot({ path: test.info().outputPath("typed.png") });
   await page.screenshot({ path: test.info().outputPath("triads-z.png") });
   expect(errors).toEqual([]);
 });

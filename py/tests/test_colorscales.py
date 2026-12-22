@@ -41,7 +41,7 @@ def test_commands_take_scales():
     assert big[0].color == "102,194,165"                    # the largest group gets the first color
     assert s.run("colorize(dept, 'YlGnBu')")
     assert ev(s, "generateColors('Blues', 3)") == ["222,235,247", "158,202,225", "49,130,189"]
-    assert ev(s, "colorScale('magma').colors(2)") == ["0,0,4", "252,253,191"]
+    assert ev(s, "palette('magma').colors(2)") == ["0,0,4", "252,253,191"]
     lg = ev(s, "GradientLegend(palette='magma', lo=0, hi=10)")
     assert lg._ramp["min"] == 0 and lg._ramp["max"] == 10 and len(lg._ramp["stops"]) == 17
     assert s.run("heatMap(v1, palette='turbo')")
@@ -52,10 +52,18 @@ def test_commands_take_scales():
 def test_scales_print_as_swatches():
     s = _s()
     s.rec.clear()
-    assert s.run("colorScale('viridis')")
+    assert s.run("palette('viridis')")
     seg = s.rec.of("out")[-1]["segs"][0]
     assert seg["g"][0] == "viridis " and seg["g"][1]["col"] == [68, 1, 84, 255]
     s.rec.clear()
-    assert s.run("colorScales('diverging')")
+    assert s.run("palettes('diverging')")
     rows = s.rec.of("out")[-1]["segs"][0]["tbl"]["rows"]
     assert "RdBu" in [r[0] for r in rows] and all(r[1] == "diverging" for r in rows)
+
+
+def test_pajek_palette_in_pajek_order():
+    p = scales.get("Pajek")
+    assert p.kind == "categorical" and len(p.colors(40)) == 40
+    assert p.colors(5) == ["0,255,255", "255,255,0", "127,255,0", "255,0,0", "0,0,255"]
+    assert p.colors(40)[-1] == "89,89,89"
+    assert p.colors() == p.colors(40) and len(scales.get("tableau10").colors()) == 10   # no n: all of them

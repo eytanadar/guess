@@ -140,7 +140,7 @@ def generateColors(*args, palette=None, count=None):
     """generateColors(start, end, count) or generateColors(start, middle, end,
     count): count colors along a gradient. generateColors(palette="viridis",
     count=8) (or generateColors("viridis", 8)): count colors from a color
-    scale (see colorScales)."""
+    palette (see palettes)."""
     if palette is not None:
         args = (palette,) + args
     if count is not None:

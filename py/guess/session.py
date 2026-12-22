@@ -228,6 +228,8 @@ class Session:
         snapgenerators.install(self)
         snapmisc.install(self)
         snapmotif.install(self)
+        from . import motifcounts
+        motifcounts.install(self)
         snapcasc.install(self)
         bigclam.install(self)
         walks.install(self)

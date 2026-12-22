@@ -86,7 +86,7 @@ def install(session):
         reads each node's own list of values from it: v1.f = [12, 21, 12] gives
         v1 three slices (slice k has the same color on every node).
         palette=[colors] sets slice colors, or a color scale's name (palette="Set2",
-        see colorScales); labels=[...] names the slices in the legend."""
+        see palettes); labels=[...] names the slices in the legend."""
         from . import scales
         if isinstance(palette, (str, scales.ColorScale)):
             k = len(fields) if isinstance(fields, (list, tuple)) else 12

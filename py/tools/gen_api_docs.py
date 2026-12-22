@@ -30,8 +30,8 @@ def main():
     s = Session(lambda m: None)
     groups = {}
     for name, (obj, kind) in sorted(s.system.items(), key=lambda kv: kv[0].lower()):
-        if kind != "command" or not callable(obj):
-            continue
+        if kind != "command" or not callable(obj) or getattr(obj, "__name__", name) != name:
+            continue                                  # old names (colorScale, clusterView) aren't listed
         groups.setdefault(helpdata.group_of(name, obj), []).append((name, obj))
     lines = [
         "# Gython API reference",

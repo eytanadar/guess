@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (375)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (378)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -391,6 +391,15 @@ found by annealing (seed=); for nodes, the best-connected node of
 each odd cycle, keeping only those still needed. Returns the set;
 e.g. bipartize().color = red, or remove(bipartize(true)).
 
+### `bitriangles(field=None)`
+
+bitriangles() counts the bitriangles of a two-mode network: cycles of
+six, three nodes from each side (Opsahl 2013's two-mode analog of a
+triangle). The sides come from the two-valued node field given
+(bitriangles(kind)), or from two-coloring the graph. Counted from the
+triangles of one side's projection, with the nodes each pair shares
+(inclusion-exclusion; no exhaustive search, unlike cycleCounts(6)).
+
 ### `blockDensity(field, permutations=1000, seed=0)`
 
 blockDensity(field) prints the density of ties within and between
@@ -497,6 +506,18 @@ around it, leaving an opening toward its parent, so edges stay short
 and subtrees never overlap. The bubbles are outlined; any later layout
 removes them.
 
+### `butterflies(field=None, name='butterfly_count')`
+
+butterflies() counts the butterflies of a two-mode network: two nodes
+on one side both linked to the same two on the other (a 2x2 biclique, the
+smallest cycle a two-mode network can have; Robins-Alexander clustering
+is built on them). Each node and edge gets the number of butterflies it
+is in, in the field butterfly_count (name= another). The sides come from
+the two-valued node field given (butterflies(kind)), or from
+two-coloring the graph. Counted through wedges, from whichever side has
+fewer (Sanei-Mehri et al. 2018): fast on large sparse networks. Returns
+the total.
+
 ### `cascadesFromEvents(events, window, name='cascade', minSize=2, show=True)`
 
 cascadesFromEvents(events, window) finds cascades in a log of
@@ -581,6 +602,18 @@ Plots the series with the flagged points marked and returns
 
 clearMessages() removes every message.
 
+### `cliqueCensus(maxSize=None, perNode=False, limit=50000000)`
+
+cliqueCensus() counts the cliques of every size from 3 up (groups where
+everyone is linked to everyone; a triangle is a 3-clique), every clique,
+not just the largest ones, which largestCliques() gives. maxSize=5 stops
+at 5. perNode=true also stores in each node how many cliques of each
+size it is in, in fields cliques3, cliques4, ... Each clique is found
+once, grown only toward later nodes of a degeneracy order (kClist,
+Danisch et al. 2018): quick on sparse graphs, but dense ones can have
+very many cliques; it stops with an error after `limit` of them.
+Direction is ignored. Returns {size: count}.
+
 ### `clusterAgreement(fields, name='agreement')`
 
 clusterAgreement([louvain_class, leiden_class, infomap_class]) gives
@@ -631,27 +664,6 @@ reshuffling at every step; then trackCommunities(leiden_class) and
 plotFlow follow them. Returns a row per state: its groups and how
 much they agree with the state before (NMI: 1 the same, 0 unrelated).
 
-### `clusterView(field=None, relayout=False, count=60, order='size', columns=None, live=False, images=False, side='right')`
-
-clusterGallery(louvain_class) opens a gallery with a small drawing of each
-group of a node field (largest first, up to count), each scaled to fit
-its tile. relayout=true lays each group out on its own (a spring
-layout of just its nodes and the edges among them) instead of keeping
-its place in the whole drawing. Hovering a tile highlights its nodes,
-clicking selects them; pointing at nodes in the graph lights up their
-tiles. With no field, the newest clustering (a *_class field).
-order= sets the order of the tiles: "size" (largest first, the default),
-"value" (by the field's value), a numeric node field (highest group
-average first, e.g. order=pagerank), or a list of values; a leading
-"-" reverses it ("-size": smallest first). columns=1 shows one tile
-per row (wider tiles); the default fits as many as the panel allows.
-live=true redraws it after every change to the graph (or click Live
-on the panel). images=true draws each tile as a picture (PNG) instead
-of SVG, which is much lighter with many or big clusters (count=500).
-side="bottom" puts the tiles in one long row under the graph instead.
-Any groups can go in a gallery too: groupBy(dept) >> gallery.
-(clusterView is its old name.)
-
 ### `codaClusters(count=None, seed=0, name='coda', minStrength=None)`
 
 codaClusters() finds communities in a directed network with CoDA
@@ -689,7 +701,7 @@ time, recomputing as it goes. Returns the field.
 
 colorBy(field, start, end) colors elements along a gradient in
 proportion to a numeric field's value; colorBy(field, palette="viridis")
-uses a color scale instead (see colorScales; colorBy(field, "viridis")
+uses a palette instead (see palettes; colorBy(field, "viridis")
 is the same; "RdBu" with midpoint=0 for diverging data). transform may
 be "linear", "log", "sqrt" or "rank"; middle=color adds a midpoint
 color. midpoint=value makes a diverging gradient: that value gets the
@@ -726,7 +738,7 @@ for numbers (viridis; diverging around 0 when the values cross it, and
 a sqrt or log transform when they are skewed; transform= overrides it,
 "linear", "log", "sqrt" or "rank"). colorize(field, start, end) or
 colorize(field, start, middle, end) a gradient over the sorted values.
-colorize(field, palette="Set2") uses a color scale (see colorScales;
+colorize(field, palette="Set2") uses a palette (see palettes;
 colorize(field, "Set2") is the same): a categorical one ("Set2",
 "tableau10") gives the largest group its first color; a sequential or
 diverging one ("Blues", "viridis", "RdBu") runs over the sorted
@@ -972,7 +984,7 @@ counting it once (missing or negative values count 0).
 radius= is how far each node spreads, in graph units (default: from
 the spacing of the nodes); levels= is the number of contour lines, or
 a list of levels as fractions of the peak, e.g. [0.25, 0.5, 0.75];
-palette= any color scale (colorScales()); heat=false draws only the
+palette= any palette (palettes()); heat=false draws only the
 lines, lines=false only the heat; opacity= the heat's strongest
 opacity. It follows layouts and hidden nodes. removeDensityMap().
 
@@ -4149,6 +4161,26 @@ the weighted ones:
 and, with weight=, interactionDiversity (Shannon H of the links),
 interactionEvenness (H / ln(|U| |V|)) and H2' (specialization, 0..1).
 
+### `typedMotifs(field, trials=20, seed=0, panel=False, side='right', show=True)`
+
+typedMotifs(dept) counts triangles and open paths (two links sharing a
+node, the third pair unlinked) by the values of a node field on their
+nodes (typed motifs, Rossi et al. 2019): how many triangles have all
+three nodes in one department, how many paths run A-B-A (B in the
+middle) or A-A-B, and so on. trials=20 compares each count with the
+field's values shuffled among the nodes that many times, keeping the
+network as it is: z = (count - shuffled mean) / shuffled sd (taken as at
+least 1, so a mix shuffling almost never makes needs more than a few
+cases to stand out), so a large z
+marks a mix of types far commoner than the types alone would give
+(homophily at the level of triangles and paths); trials=0 just counts.
+Nodes without a value are left out. panel=true draws the patterns in a
+gallery beside the network (side="bottom": in a row under it), nodes
+colored by type; clicking one selects the nodes in that pattern.
+The table lists the 40 most unusual (all are returned), the panel 30.
+Direction is ignored. Returns a row per pattern: {"motif", "types",
+"count", "random", "sd", "z"}, most unusual first.
+
 ### `useModel(provider, model=None, url=None)`
 
 useModel(provider, model) picks the language model: provider is
@@ -4306,7 +4338,7 @@ spread=True (default) spaces the colors by how many nodes are at
 each distance, so every band is visible; spread=False spaces them by
 distance alone. start, middle, end and unreachable change the colors
 (middle=None: a straight blend); palette= uses a color scale
-instead, heatMap(v1, palette="magma_r") (see colorScales). Gephi's
+instead, heatMap(v1, palette="magma_r") (see palettes). Gephi's
 heat map tool.
 
 ### `interEdges(field)`
@@ -6284,7 +6316,7 @@ The drawings on the display.
 A color ramp legend: GradientLegend(start, end, lo, hi[, ticks]) shows
 the ramp from color start at value lo to color end at value hi, with a
 tick mark every `ticks` units; GradientLegend(palette="viridis", lo=0,
-hi=10) shows a color scale (see colorScales; GradientLegend("viridis",
+hi=10) shows a palette (see palettes; GradientLegend("viridis",
 0, 10) is the same). GradientLegend(field[, title]) shows a numeric
 field's current colors from its lowest to its highest value (after
 colorBy), and follows them.
@@ -6637,7 +6669,7 @@ node's values of those numeric fields. pieChart(f) with one text field
 reads each node's own list of values from it: v1.f = [12, 21, 12] gives
 v1 three slices (slice k has the same color on every node).
 palette=[colors] sets slice colors, or a color scale's name (palette="Set2",
-see colorScales); labels=[...] names the slices in the legend.
+see palettes); labels=[...] names the slices in the legend.
 
 ### `pieNeighbors(field)`
 
@@ -7825,7 +7857,7 @@ most different first — the categorical palette colorize(field) uses.
 generateColors(start, end, count) or generateColors(start, middle, end,
 count): count colors along a gradient. generateColors(palette="viridis",
 count=8) (or generateColors("viridis", 8)): count colors from a color
-scale (see colorScales).
+palette (see palettes).
 
 ### `randomColor(alpha=None)`
 
@@ -7833,32 +7865,32 @@ A random color "r,g,b"; randomColor(alpha) adds an alpha (0..255).
 
 ## Color scales: ColorBrewer, viridis, turbo, Tableau and more
 
-### `addColorScale(name, colors, kind='categorical')`
+### `addPalette(name, colors, kind='categorical')`
 
-addColorScale("100distinct", distinctColors(100)) adds a color scale of
-your own, usable by name anywhere a scale is: dept >> color(palette=
+addPalette("100distinct", distinctColors(100)) adds a palette of
+your own, usable by name anywhere a palette is: dept >> color(palette=
 "100distinct"), colorize(dept, "100distinct"). colors is a list of colors
 (names, "#hex" or "r,g,b"); kind is "categorical" (each value takes the
 next color, the largest group first) or "sequential" / "diverging"
 (colors spread over the sorted values). A list also works directly:
-dept >> color(palette=[red, blue, green]). Scales you add last until the
+dept >> color(palette=[red, blue, green]). Palettes you add last until the
 page is reloaded (add them again then, or keep the line in a script).
 
-### `colorScale(name)`
+### `palette(name)`
 
-colorScale("viridis") is that color scale: .at(0.3) is the color 30%
+palette("viridis") is that palette: .colors() lists its colors, .at(0.3) is the color 30%
 of the way along, .colors(5) five colors from it, .reversed() runs the
-other way. Anywhere a scale is taken, its name works too:
+other way. Anywhere a palette is taken, its name works too:
 colorBy(degree, "viridis"), colorize(dept, "Set2"),
 generateColors("RdBu", 7), GradientLegend("magma", 0, 10). Add "_r" to
-a name to reverse it ("viridis_r"). colorScales() lists them all.
+a name to reverse it ("viridis_r"). palettes() lists them all.
 
-### `colorScales(kind=None)`
+### `palettes(kind=None)`
 
-colorScales() lists the built-in color scales with a preview of each:
+palettes() lists the built-in palettes with a preview of each:
 sequential (Blues, viridis, magma, turbo, …), diverging (RdBu, Spectral,
 …), cyclical (rainbow, sinebow) and categorical (Set2, tableau10, …).
-colorScales("diverging") lists one kind. From ColorBrewer, d3 and Vega.
+palettes("diverging") lists one kind. From ColorBrewer, d3 and Vega.
 
 ## Examples
 
@@ -8129,6 +8161,14 @@ labelFont()
 
 ```python
 listFonts()
+```
+
+**Palettes and their colors**
+
+```python
+palettes()
+pal = palette("pajek").colors()
+addPalette("mine", [red, blue, green])
 ```
 
 **Where the nodes crowd (density map)**
@@ -9077,6 +9117,25 @@ localCommunity(v73)
 
 ```python
 motifCensus(size=4)
+```
+
+**Triangles and paths by node type**
+
+```python
+typedMotifs(dept, panel=true)
+```
+
+**How many cliques of each size**
+
+```python
+cliqueCensus(perNode=true)
+```
+
+**Butterflies and bitriangles (two-mode)**
+
+```python
+butterflies(kind)
+bitriangles(kind)
 ```
 
 **Key players (reach, fragment, closeness)**

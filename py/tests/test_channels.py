@@ -148,7 +148,7 @@ def test_a_dictionary_sets_chosen_values_and_leaves_the_rest():
 def test_palettes_of_your_own():
     s = session()
     colors = lambda: {n.color for n in s.graph._nodes_list()}
-    ok(s, 'addColorScale("test-many", distinctColors(30))\ndept >> color(palette="test-many")')
+    ok(s, 'addPalette("test-many", distinctColors(30))\ndept >> color(palette="test-many")')
     assert colors() <= set(s.ns["distinctColors"](30)) and len(colors()) == 21
     ok(s, "colorize(dept, 'test-many')")
     assert len(colors()) == 21
@@ -156,8 +156,8 @@ def test_palettes_of_your_own():
     assert len(colors()) == 21
     ok(s, "dept >> color(palette=[red, blue])")                     # fewer colors than values: they repeat
     assert len(colors()) == 2
-    ok(s, "addColorScale('test-ramp', [white, red], kind='sequential')\nfreq >> color(palette='test-ramp')")
-    fails(s, "addColorScale('viridis', [red])", "built-in color scale")
+    ok(s, "addPalette('test-ramp', [white, red], kind='sequential')\nfreq >> color(palette='test-ramp')")
+    fails(s, "addColorScale('viridis', [red])", "built-in palette")   # the old name still works
     fails(s, "addColorScale('test-bad', [1, 2, 3])", "list of colors")
     fails(s, "addColorScale('test-bad', [red], kind='odd')", "kind is one of")
 

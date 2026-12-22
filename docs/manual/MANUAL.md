@@ -1776,7 +1776,7 @@ Each channel takes the same options, written as a call:
 ```python
 betweenness >> size(5, 40, transform="sqrt")      # smallest and largest, and the scale
 degree >> color(white, red)             # a gradient between two colors (or three)
-dept >> color(palette="Set2")           # a color scale by name (see below)
+dept >> color(palette="Set2")           # a palette by name (see below)
 dept >> shape(order="value")            # which value gets which shape
 betweenness >> size(legend=true)        # ... and a legend that explains it
 betweenness >> size(start=5, end=40, title="betweenness", legend=true)
@@ -1939,7 +1939,7 @@ for particular values yourself, give a dictionary (see the start of this
 section): `dept >> color({"dept1": red})`.
 
 A palette of your own works like the built-in ones.
-`addColorScale("100distinct", distinctColors(100))` names one, and then
+`addPalette("100distinct", distinctColors(100))` names one, and then
 `dept >> color(palette="100distinct")` or `colorize(dept, "100distinct")` uses
 it; `kind="sequential"` spreads its colors over numbers instead. A list also
 works without a name: `dept >> color(palette=[red, blue, "#00aa00"])`. Named
@@ -1990,44 +1990,50 @@ pictures are kept in SVG and PDF exports and in `exportHTML` pages.
 whichever the field belongs to). `colorize(freq, blue, red)` with two colors
 behaves like `colorBy`.
 
-**Color scales.** Instead of choosing two colors, you can name one of
-about 70 built-in scales. They come from ColorBrewer, d3 and Vega:
+**Palettes.** Instead of choosing two colors, you can name one of
+about 70 built-in palettes. They come from ColorBrewer, d3 and Vega:
 
 ```python
-betweenness >> color(palette="viridis")         # a perceptually even scale
+betweenness >> color(palette="viridis")         # a perceptually even gradient
 degree >> color(palette="RdBu", midpoint=3)       # diverging: the middle color at 3
 dept >> color(palette="Set2")                  # categorical: the largest group gets the first color
 degree >> color(palette="distinct")            # numbers as classes: one distinct color each, any number of them
 dept >> color({"dept1": red, "dept2": blue})   # your own color for chosen values; the rest are left as they are
-addColorScale("100distinct", distinctColors(100))   # a named palette of your own
+addPalette("100distinct", distinctColors(100))   # a named palette of your own
 degree >> color(palette="YlGnBu")              # sequential, over the sorted values
 generateColors("Blues", 5)              # ColorBrewer's own 5-class Blues
-heatMap(v1, palette="magma_r")          # _r reverses a scale
-GradientLegend("viridis", 0, 1)         # a legend for a scale
+heatMap(v1, palette="magma_r")          # _r reverses a palette
+GradientLegend("viridis", 0, 1)         # a legend for a palette
 pieChart([indegree, outdegree], palette="Dark2")
-colorScales()                           # every scale, with a preview of each
+palettes()                              # every palette, with a preview of each
 ```
 
-| Kind | Scales |
+| Kind | Palettes |
 |---|---|
 | sequential | `Blues`, `Greens`, `Greys`, `Oranges`, `Purples`, `Reds`, `BuGn`, `BuPu`, `GnBu`, `OrRd`, `PuBu`, `PuBuGn`, `PuRd`, `RdPu`, `YlGn`, `YlGnBu`, `YlOrBr`, `YlOrRd`; `viridis`, `inferno`, `magma`, `plasma`, `cividis`, `turbo`, `warm`, `cool`, `cubehelix`; Vega's `tealblues`, `teals`, `browns`, `warmgreys`, `goldgreen`, `goldorange`, `goldred`, `lightgreyred`, `lightgreyteal`, `lightmulti`, `lightorange`, `lighttealblue`, `darkblue`, `darkgold`, `darkgreen`, `darkmulti`, `darkred` |
 | diverging | `BrBG`, `PRGn`, `PiYG`, `PuOr`, `RdBu`, `RdGy`, `RdYlBu`, `RdYlGn`, `Spectral`, `blueorange` |
 | cyclical | `rainbow`, `sinebow` |
-| categorical | `category10`, `tableau10`, `observable10`, `Accent`, `Dark2`, `Paired`, `Pastel1`, `Pastel2`, `Set1`, `Set2`, `Set3`, `category20`, `category20b`, `category20c`, `tableau20` |
+| categorical | `category10`, `tableau10`, `observable10`, `Accent`, `Dark2`, `Paired`, `Pastel1`, `Pastel2`, `Set1`, `Set2`, `Set3`, `category20`, `category20b`, `category20c`, `tableau20`; `pajek` (Pajek's 40 partition colors, in Pajek's order) |
 
 Names ignore case, so `"rdbu"` is `"RdBu"`. Vega's long names work too
 (`"redblue"`, `"yellowgreenblue"`), as do matplotlib's `"tab10"` and
-`"tab20"`. With a ColorBrewer scale, `colorize` and `generateColors` use
+`"tab20"`. With a ColorBrewer palette, `colorize` and `generateColors` use
 ColorBrewer's own colors for that number of classes (3 to 9, or 11 for the
-diverging scales) when there is one.
+diverging palettes) when there is one.
 
-`colorScale("viridis")` is the scale itself:
+To see a palette's colors, `palette("pajek")` shows it as a strip and
+`palette("pajek").colors()` lists all its colors as swatches with their
+names (`colors(5)`: the first 5). The result is a list, so
+`pal = palette("pajek").colors()` then `v1.color = pal[3]` works, and
+`print(pal)` gives the colors as plain `r,g,b` text.
+
+`palette("viridis")` is the palette itself:
 
 - `.at(0.3)` is the color 30% of the way along;
 - `.colors(5)` gives five colors from it;
 - `.reversed()` runs it the other way.
 
-Printing a scale or a color shows swatches of the colors. The viridis
+Printing a palette or a color shows swatches of the colors. The viridis
 family is easy to read in grayscale and for color-blind readers, which a
 red-to-green gradient isn't.
 
@@ -3005,6 +3011,13 @@ use(home)
   `powerGraph()` compresses the network into bicliques, stars and cliques.
   `girth()` and `cycleCounts(6)` give the shortest cycle and the cycles of
   each length.
+- *Butterflies and bitriangles.* `butterflies(kind)` counts the two-mode
+  network's butterflies (two nodes on one side both linked to the same two
+  on the other, the smallest two-mode cycle) and stores each node's and
+  edge's count in `butterfly_count`, so you can size or color by it.
+  `bitriangles(kind)` counts six-cycles, three nodes from each side, the
+  two-mode analog of a triangle. Both are quick on large networks; without
+  `kind` they two-color the graph themselves.
 - *Failure and ranking.* `percolation(bond=true, alpha=1)` makes the links
   between hubs fail first. `rankFromPreferences(prefs)` ranks nodes from
   pairs (better, worse), smoothed along the network's links.
@@ -3301,6 +3314,15 @@ Leskovec et al.; BSD license), ported to Python:
   every possible pattern as a small graph, labeled with its count (and its
   z-score and color with `trials=`), in a fixed order so grids of different
   networks line up.
+- `typedMotifs(dept)`: triangles and open paths counted by the values of a
+  field on their nodes: how many triangles lie inside one department, how
+  many paths run A–B–A, and so on, against the field's values shuffled among
+  the nodes (`trials=20`). A large z marks homophily, or its opposite, at the
+  level of triangles and paths rather than single links. `panel=true` draws
+  the patterns in a gallery, nodes colored by value.
+- `cliqueCensus()`: how many cliques there are of each size, 3 and up
+  (every clique, not just the largest ones `largestCliques()` finds);
+  `perNode=true` also stores each node's counts in `cliques3`, `cliques4`, ...
 - `keyPlayers(k, goal=)`: the k nodes that together reach the most others
   (`"reach"`), whose removal breaks the network up most (`"fragment"`), or
   that are closest to everyone (`"closeness"`) (Borgatti's key player problem).
@@ -4684,7 +4706,7 @@ line style, or to delete it.
   `densityMap(sales)` weights each node by a numeric field instead of
   counting it once. `radius=` is how far each node spreads (default: from the
   node spacing), `levels=` the number of contour lines or a list of fractions
-  of the peak (`levels=[0.25, 0.5, 0.75]`), `palette=` any color scale,
+  of the peak (`levels=[0.25, 0.5, 0.75]`), `palette=` any palette,
   `heat=false` keeps only the lines and `lines=false` only the heat. It follows
   layouts and hidden nodes and is redrawn as nodes move.
   `removeDensityMap()` takes it away.
@@ -6064,8 +6086,8 @@ Gython is Python 3 with these additions:
 - **Ranges.** Sizes run from `smallest` to `largest`, colors from `start` to
   `end` (with an optional `middle`). `midpoint=` is the value that gets the
   middle color (`lfc >> color(blue, red, midpoint=0)`).
-- **Color scales.** `palette=` takes a scale's name or a `colorScale(...)`
-  wherever colors can come from a scale (`colorBy`, `colorize`,
+- **Palettes.** `palette=` takes a palette's name or a `palette(...)`
+  wherever colors can come from a palette (`colorBy`, `colorize`,
   `generateColors`, `GradientLegend`, `heatMap`, `pieChart`, `plotLine`,
   `showOverlaps`).
 - **Transforms.** `transform=` (`"linear"`, `"log"`, `"sqrt"`, `"rank"`)

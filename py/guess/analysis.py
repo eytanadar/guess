@@ -769,7 +769,7 @@ def install(session):
         each distance, so every band is visible; spread=False spaces them by
         distance alone. start, middle, end and unreachable change the colors
         (middle=None: a straight blend); palette= uses a color scale
-        instead, heatMap(v1, palette="magma_r") (see colorScales). Gephi's
+        instead, heatMap(v1, palette="magma_r") (see palettes). Gephi's
         heat map tool."""
         from . import scales
         scale = None if palette is None else scales.get(palette)

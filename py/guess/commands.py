@@ -798,7 +798,7 @@ def install(session):
         a sqrt or log transform when they are skewed; transform= overrides it,
         "linear", "log", "sqrt" or "rank"). colorize(field, start, end) or
         colorize(field, start, middle, end) a gradient over the sorted values.
-        colorize(field, palette="Set2") uses a color scale (see colorScales;
+        colorize(field, palette="Set2") uses a palette (see palettes;
         colorize(field, "Set2") is the same): a categorical one ("Set2",
         "tableau10") gives the largest group its first color; a sequential or
         diverging one ("Blues", "viridis", "RdBu") runs over the sorted
@@ -1065,7 +1065,7 @@ def install(session):
     def colorBy(field, start=None, end=None, middle=None, palette=None, transform="linear", midpoint=None):
         """colorBy(field, start, end) colors elements along a gradient in
         proportion to a numeric field's value; colorBy(field, palette="viridis")
-        uses a color scale instead (see colorScales; colorBy(field, "viridis")
+        uses a palette instead (see palettes; colorBy(field, "viridis")
         is the same; "RdBu" with midpoint=0 for diverging data). transform may
         be "linear", "log", "sqrt" or "rank"; middle=color adds a midpoint
         color. midpoint=value makes a diverging gradient: that value gets the

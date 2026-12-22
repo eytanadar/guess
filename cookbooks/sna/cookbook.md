@@ -576,6 +576,16 @@ one k-component:
 [len(c) for c in kComponents(3)]
 ```
 
+`largestCliques()` gives only the biggest cliques. `cliqueCensus()` counts
+every clique by size: the club has 45 triangles, 11 cliques of four and 2 of
+five. `perNode=true` also stores each member's counts in `cliques3`,
+`cliques4` and so on, so you can size members by them:
+
+```python
+cliqueCensus(perNode=true)
+cliques4 >> size
+```
+
 **See also.** [*Kitchen: Cores and cliques*](GUESS-for-core.html#cores-and-cliques-intermediate), [Core and periphery](#core-and-periphery-intermediate) and [The core of a two-mode network](#the-core-of-a-two-mode-network-intermediate).
 
 ## Groups looser than cliques [Intermediate]{.level}
@@ -1171,6 +1181,23 @@ g.nodes.side_code = club.map({"Mr Hi": 1}, default=2)
 assortativity(side_code, categorical=true)
 ```
 
+Homophily also shows in triangles and paths. `typedMotifs(leaning)`
+counts them by the leanings of their three blogs and compares each count
+with the leanings shuffled 20 times among the same blogs:
+
+```python
+makeFromGDF("adamic-glance.gdf")
+typedMotifs(leaning, panel=true)
+```
+
+All-conservative triangles number 833 against 349 with the leanings
+shuffled, and all-liberal ones 558 against 320. A blog seldom sits between
+two blogs of the other side: a liberal blog linked to two conservative
+blogs that aren't linked to each other occurs 67 times, against 443 by
+chance. In the table a path is written end–middle–end, so this pattern is
+Conservative–Liberal–Conservative. Pointing at a count, or clicking a tile in
+the gallery, selects the blogs involved.
+
 **Pitfalls.** Homophily has two explanations that the network alone can't
 separate: people choose similar others (*selection*), or tied people grow
 alike (*influence*). Telling them apart needs data over time.
@@ -1390,6 +1417,30 @@ rankNodes(endorsements=true).agreement    # 0.65 of the links agree with the lad
 [n.name for n in sortBy(rank)[-3:]]       # the top: Wonkette, JuanCole, BlogJohnKerry
 ```
 
+Raw counts mostly reflect how many ties each blog has. To see which triads
+are more or less common than chance, compare them with random networks.
+`trials=20` builds 20 of them and gives each type a z-score. `panel=true`
+draws the 16 types in a gallery, red where a type is far commoner than
+chance and blue where it's rarer:
+
+```python
+triadCensus(trials=20, null="man", panel=true)
+```
+
+`null="man"` keeps the numbers of mutual, one-way and unlinked pairs, so
+reciprocity can't explain what's left. Given how often these blogs link
+back, transitive triads are still far commoner than chance (030T, z +10.5)
+and cycles rarer (030C, z −8.0): the pecking order isn't a side effect of
+reciprocity. The default, `null="degree"`, keeps each blog's in- and
+out-degree instead, so hubs can't explain the result.
+
+**Pitfalls.** The default null swaps links to keep degrees but doesn't keep
+mutual pairs. In a network as reciprocal as this one, every triad type with
+a mutual pair then looks far commoner than chance (102, z +32). Use
+`null="man"` when reciprocity is high. On an undirected network,
+`triadCensus` shows only the four types that can occur there: empty, one
+edge, open triad and triangle.
+
 **See also.** [Friends and enemies](#friends-and-enemies-intermediate) and [*Software: Draw the layers*](GUESS-for-software.html#draw-the-layers-basic).
 
 ## Is the hierarchy really a hierarchy? [Intermediate]{.level}
@@ -1558,6 +1609,21 @@ name >> label
 **How it works.** `bipartiteLayout(field)` draws the two kinds of nodes in
 two rows and orders each row to reduce crossings, so groups of women who
 attend the same events cluster together.
+
+**Variations.** A two-mode network has no triangles. Its smallest cycle is
+a *butterfly*: two women who both attended the same two events.
+`butterflies(kind)` counts them and stores each woman's and each event's
+count in the field `butterfly_count`. `bitriangles(kind)` counts cycles of three
+women and three events, the two-mode counterpart of a triangle:
+
+```python
+butterflies(kind)                         # 341
+butterfly_count >> size
+bitriangles(kind)                         # 4,683
+```
+
+Event E8 is in the most butterflies (143), and Theresa Anderson is the
+woman in the most (91).
 
 ## The core of a two-mode network [Intermediate]{.level}
 

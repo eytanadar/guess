@@ -302,6 +302,13 @@ def _string(session, code, toks, i, a, b):
             if (cp[0], cp[1]) == ("labelFont", "family"):
                 spot["font"] = True               # the list shows each name in its own font
             return spot
+    # a palette name anywhere (colorize(dept, "Set2") passes it positionally): the palettes
+    from . import scales
+    if isinstance(v, str) and not _is_color(v) and scales.find(v) is not None:
+        names = session._choices(None, "palette") or []
+        if v not in names:
+            names = [v] + names
+        return _choice(a, b, text, [lit(o) for o in names])
     prop = _assigned_prop(toks, i)
     pc = _prop_choices()
     if prop in pc:

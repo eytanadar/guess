@@ -306,7 +306,7 @@ class GradientLegend(Legend):
     """A color ramp legend: GradientLegend(start, end, lo, hi[, ticks]) shows
     the ramp from color start at value lo to color end at value hi, with a
     tick mark every `ticks` units; GradientLegend(palette="viridis", lo=0,
-    hi=10) shows a color scale (see colorScales; GradientLegend("viridis",
+    hi=10) shows a palette (see palettes; GradientLegend("viridis",
     0, 10) is the same). GradientLegend(field[, title]) shows a numeric
     field's current colors from its lowest to its highest value (after
     colorBy), and follows them."""
