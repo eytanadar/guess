@@ -402,6 +402,7 @@
 <button role="menuitem" data-run="distributeNodes(&quot;y&quot;)" title="even vertical spacing (distributeNodes(&quot;y&quot;))">Distribute vertically</button>
 </div></div>
 <hr />
+<button role="menuitem" data-run-sel="layoutOnly({sel})" title="Lay out just the selected nodes among their neighbors; the rest stay put (layoutOnly(sel); layoutOnly(sel, circleLayout) for another layout)">Lay out just the selection</button>
 <button role="menuitemcheckbox" id="pull-components" aria-pressed="true" title="When a force-directed layout finishes, slide small components back toward the largest so no big empty space is left (pullComponents())">Pull in small components</button>
 <button role="menuitemcheckbox" id="layout-loop" aria-pressed="false" title="Keep ForceAtlas2 running while you work: drag nodes or change the graph and it adapts (forceAtlas2Layout(continuous=true); Esc or stopLayout() stops it)">Run ForceAtlas2 continuously</button>
 <button role="menuitem" data-run="layoutStats()" title="crossings, overlaps, stress, edge length spread and angular resolution of the current drawing (layoutStats())">Measure this layout</button>

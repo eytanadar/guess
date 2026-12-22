@@ -2,8 +2,9 @@
 
 Status: built (2026-12-21): all four steps, plus the Centrality size-or-color choice, a
 check on the Links between groups mode, and the palette listing commands that need a
-selection with the reason. Not built: "Lay out just these" (no command does it; see the discussion of
-bounds, to come back to). Built later: "Ungroup" (`ungroup()`, shown for groups that hold
+selection with the reason. Everything is built. Built later: "Lay out just these" (`layoutOnly()`: ForceAtlas2 with the
+rest pinned, or another layout sized by edge length and capped by the nodes' old box; a first
+version, to improve), "Ungroup" (`ungroup()`, shown for groups that hold
 groups), "Show as matrix" for an existing group (`showGroupsAs("matrix", groups=...)`), and
 checks on "Draw groups as" (the look every group shares; none when they differ). Changes from the proposal:
 - Round edges (Lombardi) stayed in View → Edges as a checkbox that keeps edges Lombardi

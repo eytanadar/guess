@@ -2098,6 +2098,13 @@ function openMenu(items: Item[], x: number, y: number, opts: { expr?: string; ti
       act("Collapse into a group", runOn((t) => `collapse(${t})`), pop);
       act("Show as a matrix", runOn((t) => `matrixGroup(${t})`), pop);
     });
+    menuSub("Lay out just these", (pop) => {
+      act("In place, among their neighbors (ForceAtlas2)", runOn((t) => `layoutOnly(${t})`), pop);
+      for (const [lay, label] of [["circleLayout", "Circle"], ["treeLayout", "Tree"], ["fcoseLayout", "fCoSE"],
+        ["kkLayout", "Kamada–Kawai"], ["mdsLayout", "MDS"]]) {
+        act(label, runOn((t) => `layoutOnly(${t}, ${lay})`), pop);
+      }
+    });
     menuSub("Align and distribute", (pop) => {
       for (const [side, label] of [["left", "Align left"], ["center", "Align centers"], ["right", "Align right"],
         ["top", "Align top"], ["middle", "Align middles"], ["bottom", "Align bottom"]]) {

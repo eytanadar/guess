@@ -196,3 +196,24 @@ test("groups: Draw groups as checks the look they share; Show as matrix and Ungr
   await run(page, 'showGroupsAs("matrix")');
   expect(await checked()).toEqual(["matrix"]);
 });
+
+test("Lay out just these: a right-click submenu and Layout → Lay out just the selection move only those nodes", async ({ page }) => {
+  await boot(page);
+  await run(page, "forceAtlas2Layout()\nsel = dept == 'dept1'");
+  const outside = () => page.evaluate(() => JSON.stringify([...(window as any).__guess.renderer.nodes.values()]
+    .filter((n: any) => !(window as any).__guess.renderer.selection.has(n.i)).map((n: any) => [Math.round(n.x), Math.round(n.y)])));
+  await run(page, "select(dept == 'dept1')");
+  const before = await outside();
+  await menu(page, "Layout", "Lay out just the selection");
+  await expect(page.locator(".cell-code").last()).toContainText("layoutOnly(");
+  await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
+  expect(await outside()).toBe(before);
+  const name = await page.evaluate(() => { const r = (window as any).__guess.renderer; return r.nodes.get([...r.selection][0]).l; });
+  const [x, y] = await nodePoint(page, name);
+  await page.mouse.click(x, y, { button: "right" });
+  await ctxItem(page, /^Circle$/);
+  await expect(page.locator(".cell-code").last()).toContainText("circleLayout)");
+  await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
+  expect(await lastError(page)).toBeNull();
+  expect(await outside()).toBe(before);
+});

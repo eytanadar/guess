@@ -1447,6 +1447,22 @@ about to touch a node already there. Components with a fixed node stay put.
 `pullComponents(false)` turns this off; `binPackLayout()` packs components
 side by side instead.
 
+**Laying out some nodes.** `layoutOnly(sel)` lays out just those nodes and
+leaves every other node where it is. By default it runs ForceAtlas2 with the
+rest pinned, so the nodes settle among their neighbors. Give it another
+layout and the nodes are arranged by themselves, sized so their edges are as
+long as the rest of the graph's (but no bigger than the area they took up),
+and centered there; their links to the rest can then be long:
+
+```python
+layoutOnly(dept == 'dept1')                    # settle them among their neighbors
+layoutOnly(dept == 'dept2', circleLayout)      # a circle where they were
+layoutOnly(dept == 'dept3', "kkLayout", tidy=false)   # by name; without nudging them apart
+```
+
+Right-click a selection for *Lay out just these*, or use *Layout → Lay out
+just the selection*.
+
 ![louvainClusters(); louvain_class >> color; pagerank >> size(6, 40); forceAtlas2Layout(linLog=true, preventOverlap=true)](img/fa2.png){width=80%}
 
 **Hive plots.** A hive plot puts each group on its own axis and places nodes

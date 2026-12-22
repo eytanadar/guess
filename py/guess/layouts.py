@@ -22,7 +22,7 @@ from functools import cached_property
 
 import numpy as np
 
-from .model import DOUBLE, INT, NODE, Edge, Field, GuessError, Node, elements_of
+from .model import DOUBLE, INT, NODE, Edge, Field, GSet, GuessError, Node, elements_of
 
 BOX = 1000.0          # GUESS initialized every layout with Dimension(1000, 1000)
 
@@ -2847,6 +2847,28 @@ def _label_adjust_gen(snap, rng, margin=2.0, max_iter=600):
         yield C - snap.size / 2
 
 
+def _fit_in_place(g, free, ids, box):
+    """Scale `free` (laid out on their own) uniformly so the edges among ids are as long as the
+    rest of the graph's (median), no larger than box, and center them in box."""
+    def length(e):
+        return math.hypot(_num(e._n1.x, 0) - _num(e._n2.x, 0), _num(e._n1.y, 0) - _num(e._n2.y, 0))
+    inner = [length(e) for e in g._edges_list() if e._n1._id in ids and e._n2._id in ids and e._n1 is not e._n2]
+    rest = [length(e) for e in g._edges_list() if e._n1._id not in ids and e._n2._id not in ids and e._n1 is not e._n2]
+    xs, ys = [_num(n.x, 0) for n in free], [_num(n.y, 0) for n in free]
+    w, h = max(xs) - min(xs), max(ys) - min(ys)
+    bw, bh = box[2] - box[0], box[3] - box[1]
+    ks = []
+    if inner and rest and float(np.median(inner)) > 0:
+        ks.append(float(np.median(rest)) / float(np.median(inner)))
+    if bw > 0 and bh > 0 and w > 0 and h > 0:
+        ks.append(min(bw / w, bh / h))
+    k = min(ks) if ks else 1.0
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    bx, by = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    for n, x, y in zip(free, xs, ys):
+        n.x, n.y = bx + (x - cx) * k, by + (y - cy) * k
+
+
 def install(session):
     lay = _Layouts(session)
     session._layouts = lay          # shared with morelayouts (centerAfterLayout applies to all)
@@ -3252,6 +3274,51 @@ def install(session):
                                 bool(dissuadeHubs), bool(preventOverlap), float(edgeWeightInfluence), anchors=anchors)
 
         _run_or_loop(lay, "forceAtlas2Layout", go, continuous)
+
+    # layouts that place the free nodes against pinned ones (the rest arrange them on their own)
+    PINNED_AWARE = {"forceAtlas2Layout"}
+
+    @cmd
+    def layoutOnly(nodes, layout=None, *args, **options):
+        """layoutOnly(sel) lays out just those nodes, leaving every other node where
+        it is: forceAtlas2Layout settles them against their neighbors.
+        layoutOnly(sel, circleLayout) uses another layout (any, by function or
+        name; more arguments go to it): the nodes are laid out by themselves, then
+        sized so their edges are as long as the graph's usual edge, but never
+        larger than the box they took up, and centered in it. Nodes pinned
+        (n.fixed = true) stay pinned. Then they are nudged apart from each other
+        (tidy=false skips it). Returns the nodes."""
+        tidy = bool(options.pop("tidy", True))
+        layout = layout if layout is not None else session.ns["forceAtlas2Layout"]
+        if isinstance(layout, str):
+            name = layout.removesuffix("()")
+            layout = session.ns.get(name)
+        if not callable(layout) or not getattr(layout, "__name__", "").endswith("Layout"):
+            raise GuessError("layoutOnly needs a layout, e.g. layoutOnly(sel, circleLayout)")
+        targets = [n for n in elements_of(nodes) if isinstance(n, Node) and session.graph._alive(n)]
+        if len(targets) < 2:
+            raise GuessError("layoutOnly needs at least two nodes")
+        g = session.graph
+        ids = {n._id for n in targets}
+        pos = lambda n: (_num(n.x, 0), _num(n.y, 0))
+        x0, y0 = min(pos(n)[0] for n in targets), min(pos(n)[1] for n in targets)
+        x1, y1 = max(pos(n)[0] for n in targets), max(pos(n)[1] for n in targets)
+        pinned = {n._id: bool(n.fixed) for n in g.nodes}
+        try:
+            for n in g.nodes:
+                if n._id not in ids:
+                    n.fixed = True
+            layout(*args, **options)
+            free = [n for n in targets if not pinned[n._id]]
+            if layout.__name__ not in PINNED_AWARE and free:
+                _fit_in_place(g, free, ids, (x0, y0, x1, y1))
+            if tidy:
+                noverlapLayout()
+        finally:
+            for n in g.nodes:
+                if bool(n.fixed) != pinned[n._id]:
+                    n.fixed = pinned[n._id]
+        return GSet(targets, f"laid out with {layout.__name__}")
 
     @cmd
     def noverlapLayout(margin=5, ratio=1.2):

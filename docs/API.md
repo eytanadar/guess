@@ -25,7 +25,7 @@ Commands can be called without parentheses when they take no arguments
 - [ELK layouts (Eclipse Layout Kernel): layered, trees, radial, stress, force, packing](#elk-layouts-eclipse-layout-kernel-layered-trees-radial-stress-force-packing) (1)
 - [Cola layout (WebCola): constrained stress layout, no overlaps, flow](#cola-layout-webcola-constrained-stress-layout-no-overlaps-flow) (1)
 - [CiSE: clusters drawn as circles](#cise-clusters-drawn-as-circles) (1)
-- [Layouts](#layouts) (37)
+- [Layouts](#layouts) (38)
 - [Spatial networks: proximity graphs (Gabriel, Delaunay, nearest neighbors) and interaction models (gravity, Rihll-Wilson, radiation)](#spatial-networks-proximity-graphs-gabriel-delaunay-nearest-neighbors-and-interaction-models-gravity-rihll-wilson-radiation) (2)
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
 - [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
@@ -5739,6 +5739,17 @@ uses that area instead.
 
 labelAdjustLayout() moves nodes just enough that nodes and their
 visible labels stop overlapping (Gephi's Label Adjust).
+
+### `layoutOnly(nodes, layout=None, *args, **options)`
+
+layoutOnly(sel) lays out just those nodes, leaving every other node where
+it is: forceAtlas2Layout settles them against their neighbors.
+layoutOnly(sel, circleLayout) uses another layout (any, by function or
+name; more arguments go to it): the nodes are laid out by themselves, then
+sized so their edges are as long as the graph's usual edge, but never
+larger than the box they took up, and centered in it. Nodes pinned
+(n.fixed = true) stay pinned. Then they are nudged apart from each other
+(tidy=false skips it). Returns the nodes.
 
 ### `mdsLayout()`
 
