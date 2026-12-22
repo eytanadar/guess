@@ -73,6 +73,48 @@ content when the extension doesn't say (`.xml`, `.txt`, `.json`), and
 (the karate club, *Les Misérables*, Florentine families, Davis's southern
 women…). `makeSample("karate")` opens one without a file.
 
+Some data isn't a network file at all:
+
+```python
+makeFromMatrix("human-connectome-fc-SIMULATED.csv", threshold=0.3)
+```
+
+- `makeFromMatrix` reads a square table of numbers as an adjacency matrix,
+  with the names in the first row and column. Use it for correlation or
+  connectivity matrices. Cells at or below `threshold` make no edge: this
+  brain matrix has 4,946 pairs above 0 among 128 regions, and only 18 are
+  above 0.3. A symmetric matrix gives undirected edges.
+- `makeFromGephi("project.gephi")` opens a whole Gephi project, with its
+  time intervals as ranges, when you have only the project and not an
+  export from it.
+- `makeFromJSON("graph.json")` reads the JSON that sigma.js and Gephi's JSON
+  exporter write, so a network from a web page comes in with its layout.
+- `makeFromFolder()` draws the current folder as a tree of files and
+  folders, each with its `size` in bytes. It is a quick way to get a real
+  tree to practice on ([Layouts for particular shapes](#layouts-for-particular-shapes-intermediate)).
+
+Going the other way, pick the export by what the next tool must keep.
+Exporting the karate club and opening each file again gives:
+
+```python
+makeFromGDF("karate.gdf")
+frLayout(); club >> color
+exportGraphML("karate.graphml")
+exportGEXF("karate.gexf")
+exportGML("karate.gml")
+exportPajek("karate.net")
+```
+
+| export | for | keeps |
+|---|---|---|
+| `exportGraphML` | yEd, Cytoscape, networkx | names, every field, positions, colors |
+| `exportGEXF` | Gephi | names, every field, positions, colors |
+| `exportGML` | networkx, igraph | every field, positions, colors; nodes come back named by their labels |
+| `exportPajek` | Pajek | labels, positions (rescaled) and edge weights only; `partitions=` and `vectors=` add node fields as a Pajek project |
+
+GraphML or GEXF is the safe choice when you don't know what the other
+tool needs.
+
 ## Build a network from a spreadsheet [Basic]{.level}
 
 **You have** a table of who is linked to whom. **You want** a network.
@@ -316,6 +358,60 @@ hubs.
 **Pitfalls.** No sample keeps everything. Check the measures you care about
 on two or three samples (`seed=`) and methods before trusting one.
 
+## Thin a dense network [Intermediate]{.level}
+
+**You have** a network in which nearly every pair is tied, as a correlation
+or similarity matrix gives. **You want** the strong ties only, without
+losing any node.
+
+::: ingredients
+**Ingredients:** `human-connectome-fc-SIMULATED.csv` · `keepStrongest` · `removeLeaves` · `shortcutNodes`
+:::
+
+```python
+makeFromMatrix("human-connectome-fc-SIMULATED.csv")
+keepStrongest(3)
+louvainClusters(seed=1);
+frLayout()
+louvain_class >> color
+```
+
+![A brain correlation matrix thinned to each region's three strongest ties, colored by community](img/core-thin.png)
+
+**How it works.** The matrix joins its 128 brain regions by 4,946 positive
+correlations, 61% of all possible pairs: drawn as is, it is a solid ball.
+`keepStrongest(k)` keeps an edge only if it is among the k heaviest of at
+least one of its two nodes (Pajek's "all lines except k highest per
+vertex"). Here 308 edges are left, every region keeps at least three, and
+the network stays in one piece. A node can keep more than k: the right
+caudate keeps 25, because it is among the strongest partners of many
+regions. A single cut-off treats regions unequally instead. With
+`threshold=0.05`, `makeFromMatrix` keeps a similar 350 edges, but 14
+regions have none left and only 102 are in the main piece: regions whose
+correlations are all weak drop out. `undo()` brings the removed edges back.
+
+**Variations.** A sparse network has the opposite problem: long chains and
+dangling ends hide its loops. On the power grid, `removeLeaves()` deletes
+nodes with one tie until none is left, and `shortcutNodes()` replaces each
+node with two ties by an edge between its neighbors:
+
+```python
+makeFromGDF("power-grid-region.gdf")
+removeLeaves();                           # 400 nodes become 285
+shortcutNodes();                          # 125: the loops, without the chains
+```
+
+`condenseGraph()` repeats the two (and drops isolates and self-loops)
+until nothing changes, leaving 110 nodes and 216 edges.
+
+**Pitfalls.** Each step deletes data: weights and fields on the removed
+nodes and edges are gone, and an edge added by `shortcutNodes` has none of
+the chain's lengths. Both return what they removed, nodes and edges
+together. For a test of which edges are stronger than chance, rather than
+a rule of thumb, use the backbones in *SNA*.
+
+**See also.** [*SNA: Keep only the ties that matter (backbones)*](GUESS-for-sna.html#keep-only-the-ties-that-matter-backbones-intermediate), [Merge duplicate edges into weights](#merge-duplicate-edges-into-weights-basic) and [Simplify a hairball with motifs](#simplify-a-hairball-with-motifs-intermediate).
+
 ## Make, rename and fill fields [Basic]{.level}
 
 **You have** values to store or derive. **You want** them as fields you can
@@ -426,6 +522,70 @@ length, average clustering, transitivity and degree assortativity (plus
 reciprocity for directed graphs). Each is also a command on its own
 (`density()`, `diameter()`, `transitivity()`…).
 
+## What kind of graph is this? [Basic]{.level}
+
+**You want** to know whether your network is a tree, planar, or hard to
+cut apart, because that decides which layouts and measures suit it.
+
+::: ingredients
+**Ingredients:** `florentine.gdf`, `southern-women.gdf` · `graphTests`, `girth`, `cycleCounts`
+:::
+
+```python
+makeFromGDF("florentine.gdf")
+graphTests()
+girth()                 # 3: the shortest cycle is a triangle
+cycleCounts(5)          # {3: 3, 4: 2, 5: 3}
+```
+
+**How it works.** `graphTests()` prints one yes/no table. The 15
+Florentine families and their 20 marriages make a simple, connected,
+planar graph. It is not a tree, not outerplanar, and not biconnected: the
+detail column counts 4 cut nodes (Medici, Albizzi, Salviati and Guadagni),
+and pointing at the count lights them up. Each test is also a command that
+returns `true` or `false`, for scripts:
+
+| command | true when | why it matters |
+|---|---|---|
+| `isSimple()` | no self-loops or parallel edges | most measures assume it; see [Merge duplicate edges into weights](#merge-duplicate-edges-into-weights-basic) |
+| `isConnected()` | every node can reach every other, ignoring direction | closeness, diameter and path length need it; see [Drop isolates and keep the main component](#drop-isolates-and-keep-the-main-component-basic) |
+| `isAcyclic()` | no directed cycle (a DAG); for undirected edges, no cycle at all | a DAG has levels, which `dagLevel()` and `dotLayout()` use |
+| `isTree()` | connected, with one edge fewer than nodes | tree layouts draw it with no crossings |
+| `isBiconnected()` | connected, with no cut node | no single node can split it |
+| `isTriconnected()` | connected after removing any two nodes | if also planar, `tutteLayout()` can draw it with no crossings |
+| `isPlanar()` | it can be drawn with no edges crossing | any crossings are the layout's doing, not the data's |
+| `isOuterplanar()` | it can be drawn with no crossings and every node on a circle | a circle layout can be clean, in the right order |
+
+`girth()` is the length of the shortest cycle, and it prints the cycle.
+`cycleCounts(5)` counts the cycles of each length up to 5. A girth of 3
+means there are triangles, so clustering is above zero.
+
+A two-mode network has no odd cycles, because every cycle alternates
+between the two kinds of node:
+
+```python
+makeFromGDF("southern-women.gdf")
+girth()                 # 4
+cycleCounts(5)          # {3: 0, 4: 341, 5: 0}
+```
+
+If a network you think is two-mode has a girth of 3, some tie joins two
+nodes of the same kind. `isBipartite()` checks directly and prints an odd
+cycle when it fails.
+
+**Variations.** `makeRandomTree(60, seed=1)` then `graphTests()` shows what
+a tree looks like in the table: acyclic, tree, planar and outerplanar all
+"yes", and 35 of the 60 nodes are cut nodes.
+
+**Pitfalls.** Every test except `isAcyclic` ignores direction. Cycle counts
+grow fast: *Les Misérables* has 467 triangles, 2,672 cycles of length 4 and
+16,053 of length 5, so keep `cycleCounts` to short lengths on dense
+networks (it stops with an error after `limit` steps). On large graphs
+`graphTests()` skips the triconnected test; run `isTriconnected()` to force
+it.
+
+**See also.** [Components, bridges and cut points](#components-bridges-and-cut-points-basic) and [Layouts for particular shapes](#layouts-for-particular-shapes-intermediate).
+
 ## Who is central? [Basic]{.level}
 
 **You want** to find the important nodes, and to know which kind of
@@ -502,6 +662,21 @@ reference line, `log=true` (or `logX=`, `logY=`) uses log axes, and
 **Pitfalls.** Many dots on top of each other look like one: use log axes for
 heavy-tailed measures, or color the nodes first (`colorize(...)`) so the
 dots carry a third variable.
+
+**Variations.** For three or more measures at once:
+
+```python
+plotScatterMatrix(degree, betweenness, closeness)
+plotParallel(degree, betweenness, closeness, pagerank)
+```
+
+`plotScatterMatrix` draws a scatter for every pair, so you can see which
+measures move together before you pick two to study. `plotParallel` draws
+each node as a line across one axis per measure. Use it to find a profile,
+such as nodes high on one measure and low on another. In both, dragging a
+box selects the nodes inside it and grays the rest in every panel; in
+`plotParallel`, boxes on several axes must all hold, so you can ask for
+"high betweenness and low degree" with two drags.
 
 ## Fit a power law [Intermediate]{.level}
 
@@ -692,6 +867,23 @@ In *Les Misérables* 86% of pairs of characters are within three hops, and
 the effective diameter is 3.3, against a diameter of 5. On large networks
 both start from a sample of nodes (`samples=`).
 
+`mds()` turns all the distances into coordinates at once (classical
+multidimensional scaling): nodes few hops apart get close coordinates,
+stored in `mds1`, `mds2`:
+
+```python
+makeFromGDF("karate.gdf")
+mds()
+scatterLayout(mds1, mds2)
+club >> color
+```
+
+Two coordinates hold 59% of the variance of the karate club's distances,
+and the first alone separates the two sides (its correlation with the side each
+member chose is about 0.85, ignoring sign). Unlike a force layout, the result has no randomness, and
+the fields can go into a model like any other measure. `mds(3)` adds a
+third coordinate, `weight=` reads an edge field as a length.
+
 **See also.** [*Infrastructure: Fewest hops or shortest distance?*](GUESS-for-infrastructure.html#fewest-hops-or-shortest-distance-intermediate), [*Epidemiology: How far is it, for an epidemic?*](GUESS-for-epidemiology.html#how-far-is-it-for-an-epidemic-advanced) and [*Text: Does the field densify?*](GUESS-for-text.html#does-the-field-densify-intermediate).
 
 ## Coordinates for machine learning [Advanced]{.level}
@@ -811,6 +1003,38 @@ department. Larger groups are no better separated (0.043 at 100). In many
 large social networks the curve rises again after a few dozen nodes: small
 communities are real, big ones are not much better than random sets.
 
+Some methods answer a narrower question than "which groups are dense?":
+
+```python
+makeFromGDF("karate.gdf")
+fluidClusters(2)                          # exactly 2 groups
+eigenvectorClusters()                     # Newman's leading-eigenvector splits
+v = voronoiClusters()                     # the nodes nearest each of a few centers
+biComponentClusters()                     # pieces that survive losing any one node
+```
+
+- `fluidClusters(k)` gives exactly k groups, for when the number is known.
+  Asked for two, it matches the karate club's real split far better (NMI
+  0.84) than the best-modularity answer, which has four groups (0.59).
+- `eigenvectorClusters()` splits the network in two by the leading
+  eigenvector of the modularity matrix, then splits the parts again. It
+  has no randomness, so it gives the same answer every run.
+- `voronoiClusters()` picks a few central nodes (`v.seeds`: here members
+  1, 25 and 34) and gives every other node to the nearest one. Use it when
+  the groups should form around leaders or depots.
+- `biComponentClusters()` finds the pieces that stay connected after any
+  one node is removed. On the power grid that is a core of 248 stations
+  and 130 small pieces hanging off it.
+- `convolutionClusters(degree)` groups nodes by one number, cutting where
+  the values are rare (the valleys of a smoothed histogram). In *Les
+  Misérables* the degrees fall into 1–2, 3–22 and Valjean alone at 36.
+- `dbscanClusters()` groups nodes that sit close together *in the drawing*
+  and leaves stragglers as noise (−1). Comparing it with a community
+  method shows whether the layout shows the communities you found.
+- `showOnly(groupsOfSize(louvain_class, 10))` hides the communities with
+  fewer than 10 members. On the visualization institutions, Louvain finds
+  141 communities, and the 13 with ten or more hold 693 of the 932 nodes.
+
 **Pitfalls.** Every method finds communities, even in random graphs. Check
 that the modularity is well above chance (`clusterSignificance()`) and that
 the result is stable (`resolutionSweep()`, `consensusClusters()`); see
@@ -907,6 +1131,19 @@ boundary between two communities.
 - For overlapping methods, `compareClusters(cpm_classes, slpa_classes,
   method="onmi")` (or `"omega"`) compares covers, and `showOverlaps` draws
   them as pies.
+- On a small network, `optimalClusters()` finds the partition with the
+  highest modularity there is, so you can see how far a fast method falls
+  short. In the karate club the best is 0.4449. Louvain reaches it with 1
+  of 10 seeds, gets 0.4439 with 7 of them (NMI 0.89 against the best), and
+  0.4266 at worst. The method is exact and slow, so it refuses graphs over
+  150 nodes.
+
+```python
+makeFromGDF("karate.gdf")
+optimalClusters()
+louvainClusters(seed=1)
+compareClusters(louvain_class, optimal_class)
+```
 
 **Pitfalls.** Agreement between methods isn't correctness: methods that
 optimize the same thing (Louvain, Leiden and fast greedy all maximize
@@ -944,6 +1181,33 @@ extra groups must pay for themselves. In sparse networks, where spectral
 methods usually fail, `nonBacktrackingClusters()` still works and also
 estimates the number of groups.
 
+To see what a method does when you know the answer, plant the groups
+yourself. `makeBlockModel(sizes, p_in, p_out)` joins pairs inside a group
+with probability `p_in` and pairs across groups with `p_out`, and stores
+each node's group in `block`:
+
+```python
+makeBlockModel([40, 40, 40], 0.2, 0.02)
+louvainClusters(seed=1)
+compareClusters(louvain_class, block)
+infomapClusters();
+compareClusters(infomap_class, block)
+```
+
+With `p_out=0.02` both methods find the three groups (NMI 0.90). At
+`0.05`, a third of each node's ties leave its group: Louvain's answer
+falls to 0.56 and Infomap returns a single community. At `0.1`, a node
+has as many ties outside its group as inside, and the planted groups sit
+at the limit below which no method can find them (Decelle et al. 2011). Louvain still reports 7 communities with modularity 0.20, but
+`clusterSignificance()` gives z = −1.0: no better than chance.
+
+The opposite mistake happens too. A 10 × 10 grid
+(`makeLattice2DRandom(10, false)`) has no groups, only distance, yet
+Louvain splits it into 6 communities with modularity 0.65, and
+`clusterSignificance()` calls that highly significant (z = 8.1). Random
+networks with the same degrees are not a fair baseline for a network laid
+out in space, such as roads, power lines or contacts between neighbors.
+
 **Pitfalls.** A significant modularity says there is structure, not that
 this partition is the right one. Many quite different partitions have
 nearly the same modularity, which is why `consensusClusters` and
@@ -975,6 +1239,26 @@ repeated edges the random wiring makes. `makeExpectedDegree(weights)` joins
 each pair independently with probability w_i w_j / Σw instead.
 `makeErdosRenyiRandom(n, p)` keeps only the size and density. `rewire()`
 does the same as the configuration model in place, by swapping edge ends.
+
+**Variations.** A network laid out in space needs a second baseline, a
+grid. The regional power grid's average path is 7.4 hops. A random
+network with the same 400 nodes and 549 edges has 5.7, and a 20 × 20 grid
+has 13.3: the power grid is much closer to the random end.
+
+```python
+makeFromGDF("power-grid-region.gdf")
+averagePathLength()
+makeSimpleRandom(400, 549)                # exactly 549 edges, placed at random
+averagePathLength()
+makeLattice2DRandom(20, false)            # a grid; true wraps it into a torus
+averagePathLength()
+```
+
+Other generators: `makeKleinbergRandom(size, r)` adds one long link per
+node to a grid, more often to near nodes as `r` grows. `makeLattice1DRandom`
+makes a path or ring, `makeSimpleDirectedRandom(n, m)` a directed random
+network, and `makeEppsteinRandom(n, m, r)` a random network whose degrees
+follow a power law, without copying any real degrees.
 
 **Pitfalls.**
 
@@ -1084,7 +1368,127 @@ lombardiLayout()                          # returns how even the angles were, be
 ```
 
 Layouts are seeded, so the same network and starting positions give the
-same picture every time.
+same picture every time. For trees, levels, one focus node, planar graphs
+and very large networks, see the next recipe.
+
+## Layouts for particular shapes [Intermediate]{.level}
+
+**You have** a network with a known shape: a tree, levels, a node you care
+about, a planar mesh, or thousands of nodes. **You want** a layout that
+uses that shape instead of a general force layout.
+
+::: ingredients
+**Ingredients:** `lesmis.gdf`, `org-hightech.gdf`, `world-airports.gdf`, `guess-imports.gdf` · `bubbleTreeLayout`, `multipartiteLayout`, `focusLayout`, `tutteLayout`, `pivotMDSLayout`, `routeEdges`
+:::
+
+A tree:
+
+```python
+makeRandomTree(60, seed=1)
+bubbleTreeLayout()            # each subtree in its own circle
+center()
+```
+
+![A random tree, each subtree in its own circle](img/core-bubble-tree.png)
+
+Levels, one column each:
+
+```python
+makeFromGDF("org-hightech.gdf")
+multipartiteLayout(level)     # 16 managers, 4 vice presidents, the president
+```
+
+One node's point of view:
+
+```python
+makeFromGDF("lesmis.gdf")
+focusLayout(Valjean)          # rings at 1, 2 and 3 steps from Valjean
+```
+
+![Les Misérables from Valjean's point of view](img/core-focus.png)
+
+A planar graph with no crossings:
+
+```python
+makeSample("dodecahedron")
+tutteLayout()
+```
+
+![A Tutte drawing of the dodecahedron: no crossings](img/core-tutte.png)
+
+Thousands of nodes:
+
+```python
+makeFromGDF("world-airports.gdf")
+pivotMDSLayout()              # 3,257 airports in a fraction of a second
+forceAtlas2Layout()           # then refine
+```
+
+Clean edges for a diagram:
+
+```python
+makeFromGDF("guess-imports.gdf")
+dotLayout()
+routeEdges("ortho")           # right-angled edges that go around the nodes
+```
+
+![Right-angled edges routed around the nodes](img/core-route.png)
+
+**How it works.** Each layout uses what the shape guarantees.
+
+- **Trees.** `bubbleTreeLayout()` puts each node at the middle of a circle
+  that holds its subtree, so subtrees never overlap. On this 60-node tree
+  it draws no crossings; `frLayout()` draws 38. Run
+  [`graphTests()`](#what-kind-of-graph-is-this-basic) first if you aren't
+  sure you have a tree. Both tree layouts work from a spanning tree, so
+  they also run on graphs that aren't quite trees.
+- **Levels.** `multipartiteLayout(field)` makes one column per value, in
+  value order, and orders each column to cut crossings. `vertical=true`
+  makes rows. It suits org charts, years, or kinds of node (person, phone,
+  address).
+- **A focus node.** `focusLayout(node)` puts the node in the middle and
+  every other node on a ring at its distance in steps. Valjean meets 36
+  characters directly, 38 more are two steps away, and only 2 are three
+  steps away. Unlike `radialLayout`, it places each ring by the whole
+  graph, not by a spanning tree, so the rest stays readable.
+- **Planar graphs.** `tutteLayout()` pins a cycle on a circle and puts
+  every other node at the average of its neighbors. For a planar,
+  3-connected graph this draws no crossings when the pinned cycle is a
+  face (a cycle with nothing inside it), and `tutteLayout()` picks the
+  largest face it can find: the dodecahedron comes out with none.
+  `tutteLayout(outer=[...])` pins a cycle of your choosing instead, for
+  example the pentagon `girth()` finds.
+- **Large graphs.** `pivotMDSLayout()` places nodes by their distances to
+  50 pivot nodes. It took under a tenth of a second for 3,257 airports and
+  18,930 routes, against about 3 seconds for `forceAtlas2Layout()`.
+  Since layouts start from the current positions, a fast
+  rough layout followed by a force layout is a good habit.
+- **Edges.** `routeEdges()` moves edges, not nodes. It reroutes them
+  around the nodes in their way: `"curved"` (the default), `"ortho"` (right
+  angles, as in architecture diagrams) or `"polyline"`. Here it routed 106
+  imports in 0.2 seconds. `straightenEdges()` undoes it.
+
+**Variations.**
+
+- `treemapLayout()` turns a tree into nested boxes. After
+  `makeFromFolder()`, `treemapLayout(size)` gives each file an area by its
+  size in bytes: a disk-usage map.
+- `concentricLayout(degree, rings=4)` puts nodes on rings by the value of
+  a field, highest in the center. `centralityLayout(betweenness)` does the
+  same with a radius that follows the value exactly; on *Les Misérables*
+  Valjean ends up in the center.
+- `drlLayout()` and `lglLayout()` are force layouts built for tens of
+  thousands of nodes; `lglLayout` suits big, tree-like networks.
+  `sgdLayout()` minimizes stress (graph distance becomes drawn distance)
+  and is often better than `kkLayout()`, but it stops at components of
+  3,000 nodes.
+
+**Pitfalls.** `routeEdges` needs nodes that don't overlap: run
+`prismLayout()` first. It doesn't remove crossings; on a dense network the
+routed edges cross more, not less. Any later layout straightens the edges
+again.
+
+**See also.** [Choose a layout](#choose-a-layout-basic), [What kind of graph is this?](#what-kind-of-graph-is-this-basic) and [Try settings side by side](#try-settings-side-by-side-intermediate).
 
 ## Try settings side by side [Intermediate]{.level}
 
@@ -1147,7 +1551,6 @@ the two ends of the picture. Dragging a node with the mouse also moves it.
 makeFromGDF("sample.gdf")
 dept >> color                     # a distinct color per value
 degree >> size(6, 30)              # proportional to a number
-jobfun >> shape                    # a shape per value
 freq >> width(1, 6)                 # edge widths, for an edge field
 legendFor(dept)
 ```
@@ -1173,6 +1576,48 @@ without changing the fill. For a cyclic value, such as a phase or an angle,
 `colorByPhase(field, period=)` colors around a color wheel so the two ends
 of the cycle match.
 
+**Variations.** Color is one channel. When you have two or three things to
+show at once, give each its own:
+
+```python
+makeFromGDF("school-contacts-SIMULATED.gdf")
+room >> color                 # fill: the class (10 of them)
+borderBy(grade)               # outline: the grade, shared by its two classes
+shapeBy(role)                 # circles for pupils, triangles for teachers
+```
+
+`shapeBy` is what `field >> shape` runs; it gives categories the most
+distinct shapes first, so keep it to five values or fewer. `borderBy`
+colors outlines by a field and leaves the fill free.
+`labelSizeBy(degree, 0.8, 2)` scales labels from 0.8 to 2 times their
+normal size, for when the labels, not the nodes, should carry the
+emphasis.
+
+Edges can carry a category without color too. In this bank network, 46 of
+1,146 transfers belong to a laundering pattern:
+
+```python
+makeFromGDF("transfers-SIMULATED.gdf")
+lineStyleBy(pattern)          # dashed, wavy, double... per pattern
+edgeMarkBy(pattern)           # a dot, box, triangle... on each edge
+```
+
+Ordinary transfers, with no pattern, stay plain, so the 46 stand out in
+any color scheme, and in black and white. `arrowheadBy(field)` varies the
+arrowhead instead (triangle, swept, open, diamond…), which suits a
+directed network where the head is already the part people look at.
+
+If you use the same look on several networks, save it once:
+
+```python
+defineStyle("school", ["room >> color", "borderBy(grade)", "shapeBy(role)"])
+makeFromGDF("school-contacts-SIMULATED.gdf")
+applyStyle("school")
+```
+
+A style is a list of console lines. It is saved with the session, and the
+style panel builds one for you from the current look.
+
 ## Labels that don't collide [Basic]{.level}
 
 ```python
@@ -1193,6 +1638,13 @@ collide, smallest nodes first. `degree >> labelsize` makes important labels
 bigger. `constantLabelSize(size=14)` keeps labels the same size on screen as
 you zoom, so they stay readable on a big graph (zooming in then reveals
 more of them).
+
+**Variations.** `optimizeLabels()` keeps labels next to their nodes. When a
+dense area has no room, `labelPlacement("particles")` searches further out
+and draws a leader line to a label it moves away from its node; it is the
+better choice for a printed figure, where nothing can be hidden on zoom.
+`labelOutlines()` puts a halo in the background color around each label, so
+labels stay readable where they cross edges.
 
 ## Outline groups and bundle the hairball [Intermediate]{.level}
 
@@ -1261,6 +1713,16 @@ be named with numbers (`saveState(1999)`), which suits snapshots over time.
 pointing at a node in one frame rings it in all of them, and clicking a
 frame morphs to it.
 
+**Variations.** A morph shows the change as motion, which is hard to study
+for long. `sideBySide("before")` splits the display instead: the live graph
+on the left and the saved state on the right, as it was saved. Pointing at
+a node on one side highlights it on the other. On the right, nodes that
+exist only there get a green border, and nodes that exist only on the left
+show as faint red ghosts. Here the live graph has lost the instructor, so
+he appears only on the right, with a green border.
+`sideBySide("before", "after")` compares two saved states, and
+`sideBySide(false)` closes the split.
+
 **See also.** [Show a network as of a date](#show-a-network-as-of-a-date-intermediate) and [*Text: Name the research fronts*](GUESS-for-text.html#name-the-research-fronts-intermediate).
 
 ## Show a network as of a date [Intermediate]{.level}
@@ -1293,6 +1755,26 @@ most `step`, and the edges between them, and returns what arrived at exactly
 that step, ready to highlight. The growth models (`makePriceModel`,
 `makeBarabasiAlbertRandom`, `makeGrowingNetwork`, `makeCopyingModel`) set
 `born` themselves; for your own data, store the step or year in a field.
+
+**Variations.** With ranges you can also ask who was around at the same
+time, without changing what is shown:
+
+```python
+makeFromGDF("karate.gdf")
+addRange(m1, "1970-1972")
+addRange(m34, "1971-1973")
+addRange(m2, "1968-1969,1972")
+addRange(m3, "1970")
+getRange(m2)                                # '1968-1969,1972'
+searchOverlap("1972")                       # [m1, m34, m2]: present at some point in 1972
+searchContained("1969-1972")                # [m1, m3]: present only within 1969-1972
+```
+
+`searchOverlap` answers "who was there during this period", for example
+everyone whose term overlapped a scandal. `searchContained` finds those
+who came and went inside it. `showTime(1971)` then shows 32 of the 34
+members: the 30 without a range are always shown, and of the four with
+one, only `m1` and `m34` were present in 1971.
 
 **See also.** [*Text: Does the field densify?*](GUESS-for-text.html#does-the-field-densify-intermediate) and [*Text: Name the research fronts*](GUESS-for-text.html#name-the-research-fronts-intermediate).
 
@@ -1354,6 +1836,40 @@ exportPNG("karate.png")
 
 **How it works.** SVG and PDF are vector: the whole graph, at any size, with
 labels and legends, ready for a paper. PNG is the current view as you see it.
+
+**Variations.** A figure for a paper usually needs notes and a legend that
+says exactly what you mean:
+
+```python
+drawText(m1, "instructor")                   # a note above a node; it moves with the node
+drawText(m34, "administrator")
+drawLine(0, 0, 60, 0, on=m34, arrow=true)    # an arrow measured from m34's middle
+l = Legend(club, "faction")                  # a legend with your own title
+betweenness >> color(yellow, red)
+GradientLegend(betweenness, "betweenness")   # a color ramp for a number
+```
+
+- `drawText`, `drawLine` and `drawRect(x, y, w, h, fill="255,200,0,60")`
+  draw in graph coordinates, so they stay in place as you zoom, and they go
+  into the SVG and PDF. `on=node` ties a drawing to a node.
+- `legendFor(field)` writes the legend for you. `Legend(field, title)` does
+  the same with your own title, and `Legend()` starts an empty one that you
+  fill with `l.add(m1, "instructor")`. `GradientLegend(field, title)` shows
+  a numeric field's color ramp from lowest to highest.
+- `exportTikZ("karate.tex")` writes the graph as a TikZ picture, for a
+  LaTeX paper whose figures should share its fonts. The first lines of the
+  file list the `\usetikzlibrary` line it needs.
+- `exportEPS("karate.eps", legends="right")` is for journals that still
+  ask for EPS. It holds an image of the view, not vector shapes, so prefer
+  PDF when it is accepted. `legends="right"` puts the legends beside the
+  graph so they don't cover it.
+- `printFigure(legends="right", background="white")` prints the whole graph
+  through the system's print dialog, with a white background on a dark
+  display to save ink.
+
+**Pitfalls.** TikZ is built from the node and edge fields alone, so it
+leaves out `drawText` notes, legends, hulls and bundled edges. Use SVG or
+PDF for a figure that needs them.
 
 ## Tell a story with slides [Intermediate]{.level}
 

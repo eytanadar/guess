@@ -119,5 +119,9 @@ def test_small_casos_measures():
     r = val(s, "oraStats(lvl)")
     assert r["span of control"] == 1 and r["minimum speed"] == 0.5
     assert r["average speed"] == pytest.approx((1 + 1 + 0.5) / 6)
-    assert (r["lateral links"], r["sequential links"], r["skip links"]) == (0, 1, 1)
+    assert (r["lateral links"], r["sequential links"], r["skip links"], r["network levels"]) == (0, 1, 0, 2)
+    s.run("addDirectedEdge(a, c)\naddDirectedEdge(c, b)")   # a->c, a->b skip via the other; b<->c reciprocal
+    r = val(s, "oraStats(a)")
+    assert r["skip links"] == 0.5 and r["reciprocal links"] == 0.5 and r["pooled links"] == 1
+    assert r["sequential links"] == 0 and r["lateral links"] == 0.5
     assert val(s, "superFriends()").get(s.graph._nodes["a"]) == 0

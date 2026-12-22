@@ -98,7 +98,7 @@ def install(session):
         events, groups or papers they belong to) into a one-mode network of
         just the nodes whose `kind` is "woman": two are linked when they share
         a neighbor of the other kind. It opens as a new graph (the two-mode
-        one stays; use() goes back), keeping fields and positions. Each edge
+        one stays; use(name) goes back), keeping fields and positions. Each edge
         gets `shared` (how many neighbors in common) and `weight`, by method:
           "count"    the number shared (default)
           "jaccard"  shared / neighbors of either (0..1; removes the size

@@ -24,6 +24,7 @@ import re
 
 import numpy as np
 
+from . import igr
 from .algorithms import _betweenness_nodes, _nx, to_networkx
 from .analysis import _arrays, _weight
 from .model import scatter_position, BOOL, DOUBLE, EDGE, INT, NODE, STRING, Edge, Field, GSet, GuessError, Node, as_field, elements_of, normalize_type
@@ -344,7 +345,7 @@ def install(session):
             if G.has_edge(e._n1, e._n2):
                 d = min(d, G[e._n1][e._n2]["dist"])       # parallel edges: the strongest
             G.add_edge(e._n1, e._n2, dist=d)
-        btw = nx.betweenness_centrality(G, weight="dist", normalized=False)
+        btw = igr.nx_betweenness(G, weight="dist")
         bc = _bridging_coef(g)
         fw = g.addNodeField(str(name), DOUBLE, 0.0)
         for v in g._nodes_list():
@@ -382,8 +383,8 @@ def install(session):
         weight=... an edge field read as a distance), storing the coordinates
         in fields mds1, mds2, ... (or name=...) and returning them as a list.
         Unreachable pairs count as one more than the longest distance.
-        scatterLayout(mds1, mds2) draws them; mdsLayout() does both in one
-        go."""
+        scatterLayout(mds1, mds2) draws them. (mdsLayout() is different: it
+        scales edge weights, with every other pair at distance 1.)"""
         g = gr()
         dims = int(dims)
         if dims < 1 or dims > 10:
@@ -407,12 +408,7 @@ def install(session):
                     v = 1.0
                 d["dist"] = v if math.isfinite(v) and v > 0 else 1.0
         idx = {v: i for i, v in enumerate(nodes)}
-        D = np.full((n, n), np.inf)
-        paths = (nx.all_pairs_dijkstra_path_length(G, weight=wname) if wname
-                 else nx.all_pairs_shortest_path_length(G))
-        for a, row in paths:
-            for b, d in row.items():
-                D[idx[a], idx[b]] = d
+        D = igr.distance_matrix(G, weight=wname, nodes=nodes)
         finite = D[np.isfinite(D)]
         far = (finite.max() if finite.size else 0.0) + 1.0
         D[~np.isfinite(D)] = far

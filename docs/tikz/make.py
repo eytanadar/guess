@@ -8,6 +8,7 @@ docs/manual/build.py runs this too (the PDF needs pdflatex), and
 web/scripts/copy-manuals.mjs deploys the folder beside the manual (manuals/tikz/).
 """
 import shutil
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -242,7 +243,9 @@ def main():
         shutil.copy(f, OUT / f.name)
     (OUT / "example.tex").write_text(DOC % shown)
     if shutil.which("pdflatex"):
-        r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "example.tex"],
+        # a fixed date (and so a fixed PDF id): the same source gives the same bytes, so git sees no change
+        env = {**os.environ, "SOURCE_DATE_EPOCH": "0", "FORCE_SOURCE_DATE": "1"}
+        r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "example.tex"], env=env,
                            cwd=OUT, capture_output=True, text=True)
         if r.returncode:
             sys.exit("tikz example: pdflatex failed\n" + r.stdout[-2000:])

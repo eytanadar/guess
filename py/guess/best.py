@@ -9,6 +9,7 @@ import time
 
 import numpy as np
 
+from . import igr
 from .model import DEADLINE, GuessError, TimeLimitReached
 from .structure import compare_partitions
 
@@ -249,7 +250,7 @@ def _louvain(n, pairs, w=None, seed=0):
     G.add_nodes_from(range(n))
     G.add_weighted_edges_from((int(a), int(b), float(x)) for (a, b), x in
                               zip(pairs, np.ones(len(pairs)) if w is None else w))
-    comms = nx.community.louvain_communities(G, weight="weight", seed=seed) if len(pairs) else [{i} for i in range(n)]
+    comms = igr.louvain(G, weight="weight", seed=seed) if len(pairs) else [{i} for i in range(n)]
     lab = np.zeros(n, np.intp)
     for c, members in enumerate(comms):
         lab[list(members)] = c

@@ -90,10 +90,20 @@ def _biconnected(adj, skip=-1):
 
 def _triconnected(adj):
     # shortcut: removes each vertex and retests biconnectivity, O(n*(n+m));
-    # use SPQR trees (Hopcroft-Tarjan) if big graphs need it.
+    # use SPQR trees (Hopcroft-Tarjan) if big graphs need it. igraph's C code
+    # does each test when it is loaded (4x); its vertex_connectivity is far slower.
     n = len(adj)
     if n < 4 or min(len(a) for a in adj) < 3 or not _biconnected(adj):
         return False
+    from . import igr
+    if igr.module() is not None:
+        H = igr.module().Graph(n=n, edges=[(v, w) for v in range(n) for w in adj[v] if v < w])
+        for v in range(n):
+            K = H.copy()
+            K.delete_vertices(v)
+            if not K.is_connected() or K.articulation_points():
+                return False
+        return True
     return all(_biconnected(adj, v) for v in range(n))
 
 
@@ -420,7 +430,7 @@ def install(session):
             ["simple", yn[not loops and not para],
              (f"{len(loops)} self-loops, {len(para)} parallel edges", loops + para)],
             ["connected", yn[bool(nodes) and ncomp == 1], f"{ncomp} components"],
-            ["acyclic", yn[isAcyclic()], "no directed cycle (DAG)" if directed else "a forest"],
+            ["acyclic", yn[isAcyclic()], "yes means a DAG (no directed cycle)" if directed else "yes means a forest"],
             ["tree", yn[isTree()], f"{len(gr._nodes)} nodes, {len(gr._edges)} edges"],
             ["biconnected", yn[bic], (f"{len(cuts)} cut nodes", cut_nodes)],
             ["triconnected", tri, ""],

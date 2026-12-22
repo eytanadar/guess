@@ -137,6 +137,72 @@ to itself.
 managers keep their teams focused on purpose. The numbers start a
 conversation about how a unit works; they don't end it.
 
+## The chart, the advice and the friendships as architectures [Intermediate]{.level}
+
+**You want** a few numbers that say how an organization is wired: how
+many people each boss directs, how fast word can travel, and whether ties
+run up and down the hierarchy or across it.
+
+::: ingredients
+**Ingredients:** `org-hightech.gdf` · `oraStats` · `reverseEdges`
+:::
+
+```python
+for rel in ["reports", "advice", "friends"]:
+    makeFromGDF("org-hightech.gdf")
+    remove(relation != rel)
+    if rel == "reports": reverseEdges()       # boss -> report, as ORA reads a chart
+    st = oraStats(level)
+    print(rel, round(st["span of control"], 1), round(st["average speed"], 2),
+          round(st["reciprocal links"], 2), round(st["sequential links"], 2),
+          round(st["skip links"], 2), round(st["lateral links"], 2))
+```
+
+**How it works.** `oraStats` gives the measures of *organizational
+architecture* from CMU's ORA (Carley 2002). Each is a share of the ties or
+an average over people:
+
+- *span of control*: how many ties go out from each person who has any;
+- *average speed*: the mean of 1 / distance over all ordered pairs, so 1
+  when everyone reaches everyone directly;
+- *reciprocal*, *pooled* and *sequential* links: ties returned, ties into
+  someone who has other incoming ties, and ties that are neither (a chain
+  of hand-offs);
+- *skip links*: ties you could drop and still get from one end to the other,
+  the shortcuts;
+- *lateral links*, given a level field: ties between people on the same level.
+
+The three relations come out very differently:
+
+| | span | speed | reciprocal | sequential | skip | lateral |
+|---|---|---|---|---|---|---|
+| reports | 4.0 | 0.07 | 0 | 1 | 0 | 0 |
+| advice | 9.0 | 0.71 | 0.47 | 0 | 0.99 | 0.55 |
+| friends | 5.4 | 0.52 | 0.45 | 0.01 | 0.95 | 0.75 |
+
+The chart is a pure tree: the president directs four vice presidents, and
+the five of them direct 16 managers; every tie is a hand-off down the
+line, and nothing skips a level. Advice is the opposite: almost every tie
+has a way around it, and word reaches most people in one or two steps.
+Two people chosen at random share a level 60% of the time. Advice ties do
+so less often (55%), so advice crosses the hierarchy; friendships do so
+more often (75%), so friends stay among peers.
+
+**Variations.** Without a level field, `dagLevel()` makes one from a
+directed acyclic network, and `oraStats(a)` with a node measures levels as
+the distance from that node. `oraStats()` also counts *interlockers* and
+*radials*, the people in many or few triangles (fields `is_interlocker`,
+`is_radial`).
+
+**Pitfalls.** Direction matters. The data's `reports` edges point from a
+manager to their boss; read that way the span of control is 1 and every
+tie is "pooled", because each boss has several reports pointing in. ORA
+reads a chart as boss → report, hence `reverseEdges()`. Pooled links
+follow the guide's formula (the receiving end has another incoming tie);
+the guide's prose describes the sending end instead.
+
+**See also.** [Draw the org chart](#draw-the-org-chart-basic), [Is advice a ladder?](#is-advice-a-ladder-intermediate) and [*SNA: Advice, work and friendship: kinds of tie compared*](GUESS-for-sna.html#advice-work-and-friendship-kinds-of-tie-compared-intermediate).
+
 ## Does the chart predict who asks whom? [Advanced]{.level}
 
 **You want** to test whether advice follows the reporting lines, the

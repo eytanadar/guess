@@ -350,8 +350,9 @@ def install(session):
         `width` cm wide, from the node and edge fields: positions, sizes, shapes,
         colors, visible labels, line styles, arrows and arcs (hidden elements are
         left out). Include it with `\\input{fig.tex}` after `\\usepackage{tikz}` and
-        `\\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`. Screen-only effects
-        (bundled edges, hulls) are not drawn; use the SVG export for those.
+        `\\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds, decorations.markings}`.
+        Screen-only effects (bundled edges, hulls) and annotations (drawText and other
+        drawings, legends) are not drawn; use the SVG export for those.
         Offered as a download."""
         from . import tikz
         _offer(filename, tikz.write_tikz(g, width=float(width), session=session))
@@ -532,7 +533,8 @@ def install(session):
 
     @cmd
     def removeLeaves():
-        """Repeatedly remove nodes of total degree <= 1. Returns what was removed."""
+        """Repeatedly remove nodes of total degree <= 1. Returns what was
+        removed: the nodes and their edges together."""
         out = GSet(annotation="leaves")
         while True:
             leaves = [n for n in g._nodes_list() if len(n._inc) <= 1]
@@ -543,7 +545,9 @@ def install(session):
     @cmd
     def shortcutNodes():
         """Repeatedly replace degree-2 nodes by an edge between their neighbors.
-        Returns [removed, added]."""
+        If the neighbors are already joined the node just goes, which can
+        leave new leaves. Returns [removed, added]; removed holds the nodes
+        and their edges."""
         removed, added = GSet(annotation="removed"), GSet(annotation="added")
         while True:
             cands = [n for n in g._nodes_list() if len(n._inc) == 2]

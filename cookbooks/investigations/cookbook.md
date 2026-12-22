@@ -152,6 +152,32 @@ and one of its two addresses: the four groups hold all 8 members of ring 1,
 4 of ring 2's 6 and 4 of ring 3's 10. `minMembers=2` finds smaller groups
 too.
 
+A ring that mixes and matches its identifiers also leaves a *shape* in the
+projection. If Ann and Bob share a phone, Bob and Cal an address, Cal and
+Dee another phone, and Dee and Ann another address, the four people form a
+square in which no one is linked across the diagonal. A family at one
+address forms a clique instead, where everyone is linked to everyone.
+`findPattern` searches for a shape by structure alone:
+
+```python
+makeFromGDF("claims-SIMULATED.gdf")
+project(kind, "person")
+removeDisconnected();
+squares = findPattern([("a", "b"), ("b", "c"), ("c", "d"), ("d", "a")], induced=True)
+suspects = set(n for sq in squares for n in sq)
+len(squares), len(suspects), set(n.ring for n in suspects)
+```
+
+`induced=True` demands that the matched nodes have no other edges among
+them, so diagonals are ruled out. It finds 32 squares, all among the same
+10 people, who are exactly ring 3. Without `induced=True` it finds 229
+squares, most of them inside cliques such as ring 1, whose 8 members all
+share something with each other. Use `findPattern` when the giveaway is
+how the links are arranged rather than what the nodes are. The pattern
+knows nothing about kinds, which is why it runs on the projection, where
+every node is a person; for patterns that mix kinds, see the variation
+under [Score the groups](#score-the-groups-intermediate).
+
 **See also.** [Score the groups](#score-the-groups-intermediate) and [*SNA: Project onto one kind*](GUESS-for-sna.html#project-onto-one-kind-intermediate).
 
 ## Score the groups [Intermediate]{.level}
@@ -194,10 +220,174 @@ month. The three rings stand out at once. Each files 17 to 34 claims
 within 25 days through one doctor and one lawyer. The family has 5 claims
 over 216 days, through four doctors.
 
+**Variations.** When you already know the scheme you're looking for, you
+can search for it directly instead of scoring every group. Here the
+template is two people who share a phone and who each have a claim
+through the same doctor:
+
+```python
+makeFromGDF("claims-SIMULATED.gdf")
+m = match("(a)-(ph)-(b), (a)-(c1)-(d), (b)-(c2)-(d)",
+          a=kind == "person", b=kind == "person", ph=kind == "phone",
+          c1=kind == "claim", c2=kind == "claim", d=kind == "doctor")
+len(m), set(n.ring for n in m.a), len(set(m.ph)), len(set(m.d))
+showOnly(findNodes(m))
+findEdges(m).color = red
+```
+
+`match` finds 414 places where the template occurs. They involve 6
+phones and 3 doctors, and every person in them belongs to a planted ring:
+no ordinary family or pair of namesakes fits. Each match is a set of
+both nodes and edges. `findNodes(m)` picks out the nodes and
+`findEdges(m)` the edges (109 distinct nodes and 176 edges here), so the
+lines above show only the matched people, phones, claims and doctors,
+and draw the links that make up the template in red. A template is
+quicker to review than a score, but it finds only the scheme you thought
+of. A ring that uses two doctors, or no shared phone, slips through.
+
 **Pitfalls.** A score is a way to order the review queue, not a verdict.
 Every ingredient here has an innocent explanation (families do share
 doctors), and real schemes adapt to known rules. Prefer scores whose
 parts an investigator can read and challenge over a black box.
+
+## Let the network describe itself [Intermediate]{.level}
+
+**You want** the few groups that stand out in a big network, without
+choosing in advance what to look for.
+
+```python
+makeFromGDF("claims-SIMULATED.gdf")
+shapes = structures(panel=true)
+structure >> color
+subgraph(structure >= 0, "shapes")
+frLayout()
+center()
+[(s["type"], s["size"], sorted({n.ring for n in s["nodes"]} - {None})) for s in shapes]
+```
+
+![The shapes structures() keeps are the planted rings](img/inv-shapes.png)
+
+**How it works.** `structures()` describes the network as a short list
+of cliques, stars, chains and bipartite cores, keeping each only if it
+makes the description of the whole network shorter. Of 2,161 nodes it
+keeps four shapes, all bipartite cores, and every one is part of a planted
+ring. The first is all of ring 1: its 8 people with their doctor and
+lawyer on one side, and their 25 claims, 2 phones and address on the other.
+Ring 2 comes out in two pieces (its people and claims, and its people and
+their identifiers). Nothing was projected and no score was chosen: the
+rings stand out because a group in which everyone is tied to the same
+things is cheap to describe. `subgraph(structure >= 0, "shapes")` opens the
+shapes alone in a new tab, and each row of `shapes` names the
+two sides of its core: `shapes[0]["left"]` and `shapes[0]["right"]`.
+
+**Pitfalls.** The second shape, ring 3, is a *near* core of 74 nodes that
+also holds six people outside the ring: each has one claim through the
+ring's doctor. They may be the doctor's ordinary patients, or the ring's
+next recruits; the shape says they belong together, not why.
+
+**See also.** [Link people by what they share](#link-people-by-what-they-share-intermediate) and [*SNA: A network in a few shapes*](GUESS-for-sna.html#a-network-in-a-few-shapes-intermediate).
+
+## What if some links are wrong? [Intermediate]{.level}
+
+**You have** links you trust to different degrees. **You want** to know
+which conclusions still hold if the weaker ones turn out to be false.
+
+::: ingredients
+**Ingredients:** `claims-SIMULATED.gdf` · `project` · `netHOPs` · `centralityRange`
+:::
+
+```python
+makeFromGDF("claims-SIMULATED.gdf")
+addNodeField("phones", VARCHAR, "")
+for pp in (kind == "person"):
+    pp.phones = ";".join(ph.name for ph in pp.getNeighbors() if ph.kind == "phone")
+project(kind, "person")
+removeDisconnected();
+keep = [n for rw in groupStats(component, show=False)[:4] for n in rw["members"]]
+remove([n for n in g.nodes if n not in keep])
+addEdgeField("confidence", DOUBLE, 0.5)          # a shared address only
+for e in g.edges:
+    if set(e.node1.phones.split(";")) & set(e.node2.phones.split(";")): e.confidence = 0.9
+h = netHOPs(confidence)
+h.pause()
+```
+
+![One of 100 versions of the four largest groups, with each address-only link kept half the time](img/inv-uncertain.png)
+
+**How it works.** The data have no confidence column, so the recipe makes
+one from the kind of link. Two people who share a phone are probably
+connected, and get 0.9. Two who share only an address might be
+neighbors in one building, or one might be a past tenant, so they get
+0.5. Each person's phones are stored before projecting, as in
+[Score the groups](#score-the-groups-intermediate), so the projected
+links can be checked against them. The recipe then keeps the four largest
+groups: 31 people and 93 links, 41 of them backed by a phone.
+
+`netHOPs(confidence)` draws 100 versions of the network. In each one,
+every link is kept or dropped at random according to its confidence. It
+then plays them one after another, a *hypothetical outcome plot* (Zhang,
+Adar and Hullman). You judge how firm a group is by how often it stays
+together. Communities keep their color from one version to the next.
+`h.pause()` stops on the first version, `h.play()` starts it again and
+`h.stop()` puts the graph back. `hops_stability` records, for each
+person, the share of versions in which they stay linked and grouped
+with their most constant partner. In the three rings it is between 0.89
+and 0.97. In the family, linked only by addresses, it is between 0.51
+and 0.62.
+
+`h.values(f)` applies a function to every version. Here it checks
+whether each group stays in one piece:
+
+```python
+import networkx as nx
+for grp in groupBy(component):
+    names = [n.name for n in grp]
+    print(len(grp), h.values(lambda G: nx.is_connected(G.subgraph(names))).count(True))
+```
+
+The 10- and 8-person rings hold together in all 100 versions. The
+6-person ring breaks in 12. Four of its members share both a phone and
+an address. Riley Tamsin is linked to them only through the address,
+and Micah Dunmore is linked only to Riley.
+
+`centralityRange` asks the same question of a ranking:
+
+```python
+centralityRange(betweenness, top=3)
+centralityRange(betweenness, top=3, drop=0.3)
+```
+
+It recomputes betweenness 50 times, each time with a random tenth of the
+links removed. Riley Tamsin has the highest betweenness (4) and is in
+the top three in 92% of the trials. With 30% of the links removed, that
+falls to 58%. In the 10-person ring, four people tie on 2, and each one
+reaches the top three in only 40% to 62% of the trials. That ring has no
+single person at its center. Picking one would be an artifact of
+whichever links happened to be recorded.
+
+**Variations.** `hops_frequency` is the share of versions that kept each
+link. With 100 versions it differs from `confidence` by 4 points on
+average and by up to 16, so for a firmer reading ask for more versions
+(`samples=500`). Set
+`netHOPs(confidence, alpha=1)` to keep every person in one place, so
+only the links flicker. Use `hulls="hull"` to draw a shape around each
+community.
+
+**Pitfalls.**
+
+- **The confidences are assumptions.** 0.9 and 0.5 are choices, not
+  measurements. Write them down with the finding, and try others: if
+  the conclusion changes between 0.4 and 0.6, it depends on the
+  assumption.
+- **Links are dropped independently.** Both commands assume each link is
+  wrong on its own. One bad address record removes all the links made
+  through it at once. Riley's four links to the ring all come from one
+  address, so they stand or fall together, not one at a time.
+- **`centralityRange` ignores the confidences.** It drops every link with
+  the same chance. Use it to test whether a ranking is robust, and
+  `netHOPs` to see which links matter.
+
+**See also.** [Link people by what they share](#link-people-by-what-they-share-intermediate) and [Score the groups](#score-the-groups-intermediate).
 
 # Money flows
 

@@ -26,6 +26,7 @@ between agents, all the agent-task, agent-knowledge, ... ties).
 """
 import numpy as np
 
+from . import igr
 from .algorithms import _nx
 from .metanet import block, blocks, class_field, class_order
 from .model import DOUBLE, INT, GuessError
@@ -265,10 +266,7 @@ def ssa(AA, P, S, alpha=1.0, beta=1.0, delta=1.0, gamma=1.0, mu=1.0):
     n = len(AA)
     e = _eig(AA)
     nx = _nx()
-    G = np.full((n, n), np.inf)
-    for i, d in nx.all_pairs_shortest_path_length(nx.from_numpy_array(AA, create_using=nx.DiGraph)):
-        for j, x in d.items():
-            G[i, j] = x
+    G = igr.distance_matrix(nx.from_numpy_array(AA, create_using=nx.DiGraph), nodes=range(n))
     D = _offdiag(alpha * np.outer(e, e) + beta * P + _div(delta * S, np.where(np.isinf(G), 0, gamma * G))
                  + mu * AA * AA.T)
     node = _div(D.sum(1), D.sum(1).max() if n else 0)
@@ -295,7 +293,7 @@ def _agent_centrality(AA):
     nx = _nx()
     n = len(AA)
     G = nx.from_numpy_array(AA)
-    bc = nx.betweenness_centrality(G) if n else {}
+    bc = igr.nx_betweenness(G, normalized=True) if n else {}
     return {"degree": _div(((AA + AA.T) > 0).sum(1), n - 1),
             "betweenness": np.array([bc[i] for i in range(n)]), "eigenvector": _eig(((AA + AA.T) > 0) * 1.0)}
 

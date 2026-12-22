@@ -438,7 +438,8 @@ def install(session):
     def plotUpset(*sets, max=40, title=None):
         """plotUpset(fruit) draws an UpSet plot in the dock: how many nodes (or
         edges) have each exact combination of sets. A set is an item of a
-        list field (plotUpset(fruit): one set per fruit), a true/false field,
+        list field (plotUpset(fruit): one set per fruit), a field of overlapping
+        groups such as cpm_classes ("0;2": one set per group), a true/false field,
         or a query or set of elements (plotUpset(fruit, degree > 5)). Bars on
         top count each combination (largest first, at most max=); the dots
         below show which sets make it up; bars beside count each set. Pointing
@@ -468,6 +469,15 @@ def install(session):
                                       f"{q} == {item!r}", f"{q} != {item!r}"))
                 elif a.type == BOOL:
                     parts.append((a.name, (lambda e, f=a: f.get(e) is True), f"{q} == true", f"{q} != true"))
+                elif any(isinstance(a.get(e), str) and ";" in a.get(e) for e in a.elements()):
+                    # overlapping memberships ("0;2": cpm_classes, bigclam_classes, ...): one set per group
+                    split = lambda e, f=a: [x for x in str(f.get(e) or "").split(";") if x]
+                    counts = {}
+                    for e in a.elements():
+                        for item in split(e):
+                            counts[item] = counts.get(item, 0) + 1
+                    for item in sorted(counts, key=lambda x: (-counts[x], int(x) if x.lstrip("-").isdigit() else 0, x)):
+                        parts.append((f"{a.name} {item}", (lambda e, sp=split, it=item: it in sp(e)), None, None))
                 else:
                     raise GuessError(f"plotUpset: '{a.name}' holds one value each; give a list field, a "
                                      f"true/false field, or queries such as {a.name} == ...")

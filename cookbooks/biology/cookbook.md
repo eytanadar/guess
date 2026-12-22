@@ -398,6 +398,89 @@ keeps proteins with a single tie into it.
 
 **See also.** [Find modules and name them](#find-modules-and-name-them-intermediate), [*SNA: Members of several groups at once*](GUESS-for-sna.html#members-of-several-groups-at-once-intermediate) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
 
+## Is the network just its complexes? [Intermediate]{.level}
+
+**You want** to know how much of an interaction network its complexes
+explain, and what is left over.
+
+```python
+makeFromGDF("yeast-modules.gdf")
+shapes = structures()
+structure >> color
+[(s["size"], sorted({n.module for n in s["nodes"]})) for s in shapes]
+s = supergraph()
+```
+
+![Each module is one clique](img/bio-complexes.png)
+
+**How it works.** `structures()` summarizes the network as cliques, stars,
+chains and bipartite cores, and keeps a shape only when it shortens the
+description of the whole network (minimum description length). Here it
+keeps seven cliques, one per module: the proteasome (31 of its 31 genes),
+the cell cycle (23 of 27), the small ribosomal subunit, the pheromone
+response, the TCA cycle, RNA polymerase II and DNA repair (7 of 10). The
+seven hold 86% of the 1,320 interactions, and the description is 48%
+shorter. What's left (the four cell-cycle and three DNA-repair genes, and
+the links between modules) is what deserves a closer look.
+
+`supergraph()` compresses the same network into 18 supernodes and 35
+superedges plus corrections: 245 items for 1,320 interactions, 81% smaller.
+Each of its large supernodes lies inside one module.
+
+**Pitfalls.** As with MCL, the modules here are easy, because the genes
+were chosen from well-known complexes. On a whole proteome most links are
+noise to this kind of summary, and the shapes it keeps are the densest
+complexes.
+
+**See also.** [Find protein complexes with MCODE and MCL](#find-protein-complexes-with-mcode-and-mcl-intermediate) and [*SNA: A network in a few shapes*](GUESS-for-sna.html#a-network-in-a-few-shapes-intermediate).
+
+## Rank genes from a few known ones [Intermediate]{.level}
+
+**You know** a few genes that matter most to your question, a few that
+matter less, and a few that don't. **You want** the rest of the network
+ranked the same way.
+
+::: ingredients
+**Ingredients:** `yeast-modules.gdf` · `rankFromPreferences`
+:::
+
+```python
+makeFromGDF("yeast-modules.gdf")
+first = ["CLN2", "SIC1", "CDC20"]                 # cell cycle
+second = ["STE2", "FUS3", "STE12"]                # pheromone response
+rest = ["RPN11", "PRE1", "RPB2", "CIT1", "RPS3", "RAD52"]
+prefs = [(a, b) for a in first for b in second] + \
+        [(a, b) for a in second for b in rest] + \
+        [(a, b, 2) for a in first for b in rest]
+rankFromPreferences(prefs, smooth=0.1)
+rank >> color("200,210,240", "200,40,40")
+modules = sorted({n.module for n in g.nodes})
+{m: round(sum(n.rank for n in g.nodes if n.module == m) / len([n for n in g.nodes if n.module == m]), 2) for m in modules}
+```
+
+![Genes colored by rank: the cell cycle and pheromone response (red) above the other five modules](img/bio-rank-prefs.png)
+
+**How it works.** This is the protein-ranking task from Agarwal's *ranking
+on graph data* (2006), on a small scale: genes in a target group first,
+genes in a related group next, everything else last. Twelve genes are
+judged; each pair `(a, b)` says "rank a above b", and the weight 2 asks for
+a wider gap between the first and last levels. `rankFromPreferences`
+scores all 134 genes so the 45 judgements hold and interacting genes score
+alike. The mean rank comes out at 0.88 for the cell cycle, 0.76 for the
+pheromone response and 0.14 or less for the other five modules. 20 of the
+24 top-ranked unjudged genes are cell-cycle genes; the other four (FAR1,
+STE5, STE11, DIG2) are pheromone genes. FAR1 binds the cell-cycle kinase
+to arrest the cycle, so its place is earned, not a mistake (see
+[Case study: how pheromone stops the cell cycle](#case-study-how-pheromone-stops-the-cell-cycle-intermediate)).
+
+**Pitfalls.** With `smooth=1` (the default) the network evens the scores
+out more and only 18 of the top 24 are cell-cycle genes; at 10 the
+judgements are lost. The modules here are cliques, which makes the task
+easy. In a whole proteome, judge more genes, and use STRING's `score` as
+`weight="score"` so weak links pull less.
+
+**See also.** [Find modules and name them](#find-modules-and-name-them-intermediate) and [*Text: Rank papers from a few judgements*](GUESS-for-text.html#rank-papers-from-a-few-judgements-intermediate).
+
 ## Which wiring patterns are over-represented? [Intermediate]{.level}
 
 **You have** an interaction network. **You want** the small patterns that

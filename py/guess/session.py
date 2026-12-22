@@ -230,6 +230,8 @@ class Session:
         snapmotif.install(self)
         from . import motifcounts
         motifcounts.install(self)
+        from . import summarize
+        summarize.install(self)
         snapcasc.install(self)
         bigclam.install(self)
         walks.install(self)

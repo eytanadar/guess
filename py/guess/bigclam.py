@@ -154,7 +154,8 @@ def _ascend(X, Y, side, eps, maxval, restrict, attr=None, alpha=0.0):
         return out + alpha * attr.rows(Z) if attr is not None else out
 
     d = eps + np.einsum("ij,ij->i", X[rows], Yn)
-    G = wg * (_rsum(ptr, Yn / np.expm1(d)[:, None]) - B)
+    with np.errstate(over="ignore"):          # expm1 -> inf for very strong ties: that term is 0, as it should be
+        G = wg * (_rsum(ptr, Yn / np.expm1(d)[:, None]) - B)
     if attr is not None:
         G += alpha * attr.grad(X)
     if restrict:

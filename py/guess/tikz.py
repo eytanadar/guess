@@ -59,7 +59,8 @@ def _tex(s):
 
 
 def _f(v):
-    return f"{v:.3f}".rstrip("0").rstrip(".")
+    t = f"{v:.3f}".rstrip("0").rstrip(".")
+    return "0" if t == "-0" else t          # -0.0001 rounds to "-0"
 
 
 def _port(box, k, ox, oy):

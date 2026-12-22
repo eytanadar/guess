@@ -274,6 +274,7 @@ def install(session):
         gap = max(4.0, float(np.median(s.size.max(1))) / 2)
         own = s.size.max(1) / 2 + gap / 2
         R = own.copy()                    # bubble radius
+        off = np.zeros(s.n)               # bubble center's distance from the node, away from its parent
         ang = np.zeros(s.n)               # child direction, relative to its parent's
         ring = np.zeros(s.n)              # distance from its parent
         for u in _postorder(tops, kids):
@@ -288,9 +289,27 @@ def install(session):
             a = sep / 2 if u in top_set else free / 2
             for v, h in zip(ch, half):
                 ang[v] = a + h
-                ring[v] = d
+                ring[v] = d - off[v]       # the child's bubble center sits on the ring
                 a += 2 * h + sep
-            R[u] = d + max(R[v] for v in ch)
+            if u in top_set:
+                R[u] = d + max(R[v] for v in ch)
+                continue
+            # the smallest circle around the node's own disk and its children's bubbles, centered
+            # on the side away from the parent (Grivet et al.); a node at its bubble's center would
+            # double the radius at every level
+            pts = [(d * math.cos(ang[v]), d * math.sin(ang[v]), R[v]) for v in ch]
+
+            def radius(t):
+                return max(own[u] + t, max(math.hypot(x + t, y) + r for x, y, r in pts))
+            lo_t, hi_t = 0.0, d
+            for _ in range(60):
+                m1, m2 = lo_t + (hi_t - lo_t) / 3, hi_t - (hi_t - lo_t) / 3
+                if radius(m1) <= radius(m2):
+                    hi_t = m2
+                else:
+                    lo_t = m1
+            off[u] = (lo_t + hi_t) / 2
+            R[u] = radius(off[u])
         circles = [_C(R[t] + gap) for t in tops]
         _pack_siblings(circles, random.Random(0))
         C = np.zeros((s.n, 2))
@@ -310,4 +329,6 @@ def install(session):
         inner = [u for u in range(s.n) if kids[u]]
         if len(inner) <= 300:
             segs = 48 if len(inner) <= 60 else 24
-            set_guides([gd for u in inner for gd in _circle_guides(C[u, 0], C[u, 1], R[u], segs)], "bubbles")
+            away = base + math.pi          # bubble centers lie off[u] from the node, away from its parent
+            cx, cy = C[:, 0] + off * np.cos(away), C[:, 1] + off * np.sin(away)
+            set_guides([gd for u in inner for gd in _circle_guides(cx[u], cy[u], R[u], segs)], "bubbles")

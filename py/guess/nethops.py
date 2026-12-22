@@ -44,6 +44,7 @@ import math
 
 import numpy as np
 
+from . import igr
 from .model import DOUBLE, EDGE, Field, GuessError
 from .stresslayouts import apsp as _apsp, classical as _classical, stress_major
 
@@ -232,7 +233,7 @@ class NetHOPs:
                 G.add_nodes_from(range(n))
                 keep = self.kept[k] & ~loops
                 G.add_edges_from(zip(src[keep].tolist(), dst[keep].tolist()))
-                for c, members in enumerate(nx.community.louvain_communities(G, seed=int(seed) + k)):
+                for c, members in enumerate(igr.louvain(G, seed=int(seed) + k)):
                     labels[k, list(members)] = c
             self.threshold, self.colors, self.anchors = match_communities(labels, linked)
         else:
@@ -447,6 +448,8 @@ def _resolve(g, probability):
         return f
     if isinstance(probability, Field) and probability.kind != EDGE:
         raise GuessError("probability= should be an edge field")
+    if not isinstance(probability, (Field, int, float)) and not callable(probability):
+        raise GuessError(f"probability= should be an edge field, a number or a function of an edge, not {probability!r}")
     return probability
 
 

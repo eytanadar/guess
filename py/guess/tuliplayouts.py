@@ -78,6 +78,29 @@ def _long_cycle(snap, comp):
     return cyc
 
 
+def _planar_face(snap, comp):
+    """The largest face of a planar embedding of the component, as a node cycle (None if
+    the component isn't planar): pinning a face, not any cycle, is what keeps Tutte's
+    drawing free of crossings."""
+    import networkx as nx
+    members = set(comp)
+    G = nx.Graph()
+    G.add_edges_from((int(a), int(b)) for a, b in snap.pairs if a in members and b in members and a != b)
+    if G.number_of_nodes() < 3:
+        return None
+    planar, emb = nx.check_planarity(G)
+    if not planar:
+        return None
+    seen, best = set(), None
+    for u, v in emb.edges():
+        if (u, v) in seen:
+            continue
+        face = emb.traverse_face(u, v, mark_half_edges=seen)
+        if len(face) >= 3 and len(set(face)) == len(face) and (best is None or len(face) > len(best)):
+            best = face
+    return best
+
+
 def _tutte_positions(snap, outer):
     P = snap.pos.copy()
     fixed = {}
@@ -87,7 +110,7 @@ def _tutte_positions(snap, outer):
         members = set(comp)
         cyc = [i for i in outer if i in members] if outer else []
         if len(cyc) < 3:
-            cyc = _long_cycle(snap, comp)
+            cyc = _planar_face(snap, comp) or _long_cycle(snap, comp)
         if cyc is None:
             trees += 1
             continue
@@ -233,8 +256,9 @@ def install(session):
         """tutteLayout() draws each connected component as a Tutte barycentric
         embedding: an outer cycle is pinned evenly on a circle and every other
         node sits at the average of its neighbors (planar, 3-connected graphs
-        come out with no crossings). The cycle is a long one found by depth-first
-        search from the best-connected node, avoiding that node if it can;
+        come out with no crossings). The cycle is the largest face of a planar
+        embedding when the component is planar, else a long cycle found by
+        depth-first search from the best-connected node;
         tutteLayout(outer=[a, b, c, ...]) pins those nodes, in that order, instead.
         Components without a cycle (trees) keep their layout."""
         s = lay.snap()

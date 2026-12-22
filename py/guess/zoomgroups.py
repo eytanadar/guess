@@ -19,6 +19,7 @@ grouping fields or the nodes change.
 """
 from collections import Counter
 
+from . import igr
 from .model import Field, GuessError, NODE, INT, natural_key
 
 LEVEL = "louvain_level"
@@ -181,7 +182,7 @@ def install(session):
         if G.number_of_nodes() == 0:
             raise GuessError("louvainLevels needs some nodes")
         _positive_weights(G)
-        levels = [list(p) for p in nx.community.louvain_partitions(G, weight="weight", resolution=float(resolution), seed=seed)]
+        levels = igr.louvain(G, weight="weight", resolution=float(resolution), seed=seed, levels=True)
         levels.reverse()                                  # coarsest first
         # each level's communities numbered by size, largest 0
         out = []

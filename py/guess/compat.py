@@ -125,11 +125,11 @@ def install(session):
 
     def findNodes(seq):
         """The nodes among the members of a (possibly mixed) set."""
-        return GSet((x for x in elements_of(seq) if isinstance(x, Node)), "nodes")
+        return GSet(dict.fromkeys(x for x in elements_of(seq) if isinstance(x, Node)), "nodes")   # each once
 
     def findEdges(seq):
         """The edges among the members of a (possibly mixed) set."""
-        return GSet((x for x in elements_of(seq) if isinstance(x, Edge)), "edges")
+        return GSet(dict.fromkeys(x for x in elements_of(seq) if isinstance(x, Edge)), "edges")
 
     for fn in (findNodes, findEdges):
         reg(fn.__name__, fn)

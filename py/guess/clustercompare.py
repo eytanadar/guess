@@ -23,6 +23,7 @@ import math
 
 import numpy as np
 
+from . import igr
 from .model import INT, NODE, GSet, GuessError, as_field
 
 MAX_DENSE = 5000          # nodes: consensusClusters and the omega index hold an n x n matrix
@@ -171,7 +172,7 @@ def louvain_at(n, pairs, w, s, gamma=1.0):
     G.add_nodes_from(range(n))
     G.add_weighted_edges_from((int(a), int(b), float(x)) for (a, b), x in zip(pairs, w))
     lab = np.zeros(n, np.intp)
-    for c, mem in enumerate(nx.community.louvain_communities(G, weight="weight", resolution=gamma, seed=s)):
+    for c, mem in enumerate(igr.louvain(G, weight="weight", resolution=gamma, seed=s)):
         lab[list(mem)] = c
     return lab
 
@@ -358,14 +359,10 @@ def install(session):
         q = q_of(pairs, seed)
         null = []
         for k in range(max(2, int(samples))):
-            G = nx.Graph()
-            G.add_nodes_from(range(n))
-            G.add_edges_from(map(tuple, pairs.tolist()))
-            try:
-                nx.double_edge_swap(G, nswap=10 * m, max_tries=100 * m, seed=seed + 1 + k)
-            except nx.NetworkXException:
-                pass                                    # too dense to swap more: use what was swapped
-            pp = np.array(sorted((min(a, b), max(a, b)) for a, b in G.edges()), np.intp).reshape(-1, 2)
+            from .structure import rewired_arcs
+            R = rewired_arcs(n, np.asarray(pairs, np.int64).reshape(-1, 2), np.random.default_rng(seed + 1 + k), undirected=True)
+            pp = np.sort(R, axis=1).astype(np.intp)                 # each edge (low, high), edges in order
+            pp = pp[np.lexsort((pp[:, 1], pp[:, 0]))]
             null.append(q_of(pp, seed + 1 + k))
         null = np.array(null)
         sd = float(null.std(ddof=1))

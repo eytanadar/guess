@@ -11,7 +11,7 @@ User's Guide), written from the published definitions:
     modularityVitality(field)                   change in modularity without each node (Magelinski et al. 2021)
     boundarySpanners(field)                     nodes that are their group's only tie to another group
     superFriends(min)                           strong reciprocated ties per node
-    oraStats(level)                             span of control, average/minimum speed, lateral/sequential/skip links
+    oraStats(level)                             span of control, speeds, levels; reciprocal/pooled/sequential/skip/lateral link shares
 
 Node fields computed on first use:
 
@@ -25,6 +25,7 @@ import random
 
 import numpy as np
 
+from . import igr
 from .algorithms import _nx
 from .egostats import _adj, _hops
 from .model import DOUBLE, INT, NODE, GuessError, Node, as_field, elements_of
@@ -70,13 +71,11 @@ def _net(G):
     nx = _nx()
     n, m = G.number_of_nodes(), G.number_of_edges()
     comps = list(nx.connected_components(G)) if n else []
-    tot = cnt = diam = 0
-    for _, d in nx.all_pairs_shortest_path_length(G):
-        for x in d.values():
-            if x:
-                tot, cnt, diam = tot + x, cnt + 1, max(diam, x)
+    D = igr.distance_matrix(G) if n else np.zeros((0, 0))
+    hop = D[np.isfinite(D) & (D > 0)]
+    tot, cnt, diam = float(hop.sum()), int(hop.size), (int(hop.max()) if hop.size else 0)
     degs = [d for _, d in G.degree()]
-    bc = list(nx.betweenness_centrality(G).values()) if n else []
+    bc = list(igr.nx_betweenness(G, normalized=True).values()) if n else []
     return {"nodes": n, "edges": m, "density": 2 * m / (n * (n - 1)) if n > 1 else 0.0,
             "components": len(comps), "largest share": max(map(len, comps)) / n if n else 0.0,
             "average distance": tot / cnt if cnt else None, "diameter": diam,
@@ -421,7 +420,7 @@ def install(session):
                 row["sd"] = float(np.std(vals)) if vals else None
             rows.append(row)
         if perNode and gone is not None:
-            b0, b1 = nx.betweenness_centrality(G, normalized=False), nx.betweenness_centrality(H, normalized=False)
+            b0, b1 = igr.nx_betweenness(G), igr.nx_betweenness(H)
             store({v: (H.degree(v) - G.degree(v)) if v in H else None for v in G}, "impact_degree", INT)
             store({v: (b1[v] - b0[v]) if v in H else None for v in G}, "impact_betweenness")
         return table(rows)
@@ -636,17 +635,22 @@ def install(session):
 
     @cmd
     def oraStats(level=None):
-        """oraStats() gives some of ORA's whole-network measures:
+        """oraStats() gives ORA's measures of organizational architecture
+        (Carley 2002, as defined in the ORA User's Guide). Ties are read as a
+        binary matrix: an undirected edge is a tie each way.
           span of control   mean out-degree of the nodes with out-ties
           average speed     mean over ordered pairs of 1 / distance (0 if unreachable)
-          minimum speed     1 / the longest finite distance
+          network levels    the longest shortest path; minimum speed = 1 / it
+          reciprocal links  share of ties (i, j) whose (j, i) is also a tie
+          pooled links      share of ties (i, j) whose j has another incoming tie
+          sequential links  share of ties that are neither reciprocal nor pooled
+          skip links        share of ties (i, j) where j stays reachable from i
+                            without that tie: the shortcuts in a chain of command
           interlockers, radials   nodes with many / few triangles (fields is_interlocker, is_radial)
-        With level= a numeric node field giving each node's level in a
-        hierarchy (dagLevel() makes one), also counts the links within a
-        level (lateral), between adjacent levels (sequential) and skipping a
-        level (skip).
+        With level= a numeric node field (dagLevel() makes one) or a root
+        node (levels = distance from it), also gives lateral links: the share
+        of ties between two nodes on the same level.
             oraStats()
-            dagLevel()
             oraStats(dag_level)
         Distances follow directed edges. Returns a dict."""
         gr = g()
@@ -660,18 +664,41 @@ def install(session):
                 if x:
                     speed += 1.0 / x
                     far = max(far, x)
+        ties = [(a, b) for a, s in nb.items() for b in s if a is not b]
+        indeg = dict.fromkeys(nb, 0)
+        for _a, b in ties:
+            indeg[b] += 1
+        recip = {(a, b) for a, b in ties if a in nb.get(b, ())}
+        pooled = {(a, b) for a, b in ties if indeg[b] > 1}
+
+        def skips(a, b):
+            # shortcut: one search per tie, O(ties x size); fine for organizations, slow past ~10,000 ties
+            seen, todo = {a}, [a]
+            while todo:
+                v = todo.pop()
+                for w in nb[v]:
+                    if (v, w) == (a, b) or w in seen:
+                        continue
+                    if w is b:
+                        return True
+                    seen.add(w)
+                    todo.append(w)
+            return False
+        m = len(ties) or 1
         outs = [len(s) for s in nb.values() if s]
         res = {"span of control": sum(outs) / len(outs) if outs else 0.0,
-               "average speed": speed / (n * (n - 1)), "minimum speed": 1.0 / far if far else 0.0,
+               "average speed": speed / (n * (n - 1)), "network levels": far,
+               "minimum speed": 1.0 / far if far else 0.0,
+               "reciprocal links": len(recip) / m, "pooled links": len(pooled) / m,
+               "sequential links": sum((t not in recip and t not in pooled) for t in ties) / m,
+               "skip links": sum(skips(a, b) for a, b in ties) / m,
                **dict(zip(("interlockers", "radials"), (sum(r[0].values()) for r in _triad_roles(gr))))}
         if level is not None:
-            f = as_field(gr, level, "oraStats", (NODE,))
-            lat = seq = skip = 0
-            for e in gr._edges_list():
-                a, b = f.get(e._n1), f.get(e._n2)
-                if a is None or b is None or e._n1 is e._n2:
-                    continue
-                d = abs(float(a) - float(b))
-                lat, seq, skip = lat + (d == 0), seq + (d == 1), skip + (d > 1)
-            res.update({"lateral links": lat, "sequential links": seq, "skip links": skip})
+            if isinstance(level, Node):
+                lv = _hops(nb, level)
+                get = lv.get
+            else:
+                get = as_field(gr, level, "oraStats", (NODE,)).get
+            same = [get(a) == get(b) for a, b in ties if get(a) is not None and get(b) is not None]
+            res["lateral links"] = sum(same) / (len(same) or 1)
         return res

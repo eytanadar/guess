@@ -123,6 +123,98 @@ class IG:
 
 # ---- faster versions of existing statistics ---------------------------------
 
+# These take a networkx graph, so call sites keep their networkx code as the
+# fallback for when igraph isn't loaded (the browser loads it in the background).
+
+LOUVAIN_IGRAPH_EDGES = 5000     # below this networkx is quick, and examples keep their published results
+
+
+def _from_nx(G, weight=None):
+    ig = module()
+    nodes = list(G)
+    idx = {v: i for i, v in enumerate(nodes)}
+    pairs = list(G.edges(data=True))
+    H = ig.Graph(n=len(nodes), edges=[(idx[a], idx[b]) for a, b, _d in pairs], directed=G.is_directed())
+    w = [float(d.get(weight, 1.0)) for _a, _b, d in pairs] if weight else None
+    return ig, H, nodes, pairs, w
+
+
+def louvain(G, weight="weight", resolution=1.0, seed=0, levels=False):
+    """Louvain communities of networkx graph G as node sets (levels=True: each
+    level, finest first, as louvain_partitions), by igraph on big graphs when it
+    is loaded, else networkx. The same seed gives the same result."""
+    import networkx as nx
+    if module() is None or G.is_directed() or G.is_multigraph() or G.number_of_edges() < LOUVAIN_IGRAPH_EDGES:
+        if levels:
+            return [list(p) for p in nx.community.louvain_partitions(G, weight=weight, resolution=resolution, seed=seed)]
+        return nx.community.louvain_communities(G, weight=weight, resolution=resolution, seed=seed)
+    ig, H, nodes, _pairs, w = _from_nx(G, weight)
+    ig.set_random_number_generator(random.Random(seed))
+    try:
+        res = H.community_multilevel(weights=w, resolution=float(resolution), return_levels=levels)
+    finally:
+        ig.set_random_number_generator(random)
+    sets = lambda cl: [{nodes[i] for i in c} for c in cl if c]
+    return [sets(cl) for cl in res] if levels else sets(res)
+
+
+def nx_betweenness(G, weight=None, normalized=False, k=None, seed=None, edges=False):
+    """networkx's betweenness_centrality (edges=True: edge_betweenness_centrality)
+    of networkx graph G, by igraph when it is loaded. igraph's answer is exact
+    even where k= asks networkx to sample k sources: it is still the faster one.
+    Weighted paths whose lengths differ only by rounding count as ties in igraph."""
+    import networkx as nx
+    if module() is None or G.is_multigraph():
+        f = nx.edge_betweenness_centrality if edges else nx.betweenness_centrality
+        return f(G, k=k, seed=seed, weight=weight, normalized=normalized)
+    _ig, H, nodes, pairs, w = _from_nx(G, weight)
+    n, both = len(nodes), 1 if G.is_directed() else 2
+    if edges:
+        vals = H.edge_betweenness(directed=G.is_directed(), weights=w)
+        if normalized:
+            vals = [v * both / (n * (n - 1)) if n > 1 else v for v in vals]
+        return {(a, b): v for (a, b, _d), v in zip(pairs, vals)}
+    vals = H.betweenness(directed=G.is_directed(), weights=w)
+    if normalized:
+        vals = [v * both / ((n - 1) * (n - 2)) if n > 2 else v for v in vals]
+    return dict(zip(nodes, vals))
+
+
+def maximal_cliques(G, smallest=1):
+    """The maximal cliques of undirected networkx graph G with at least
+    smallest members, as node lists: igraph when loaded, else networkx."""
+    import networkx as nx
+    if module() is None or G.is_multigraph() or G.is_directed():
+        return [c for c in nx.find_cliques(G) if len(c) >= smallest]
+    _ig, H, nodes, _pairs, _w = _from_nx(G)
+    H.simplify()
+    return [[nodes[i] for i in c] for c in H.maximal_cliques(min=max(int(smallest), 1))]
+
+
+def distance_matrix(G, weight=None, nodes=None):
+    """Shortest-path lengths of networkx graph G as an n x n array (inf: no
+    path), rows and columns in the order of nodes (default list(G)): igraph
+    when loaded, else networkx's all-pairs search."""
+    import networkx as nx
+    nodes = list(G) if nodes is None else list(nodes)
+    n = len(nodes)
+    if module() is not None and not G.is_multigraph():
+        _ig, H, order, _pairs, w = _from_nx(G, weight)
+        D = np.empty((n, n))
+        for lo in range(0, n, 512):           # in blocks: igraph returns Python lists
+            D[lo:lo + 512] = np.array(H.distances(source=range(lo, min(n, lo + 512)), weights=w), float)
+        if order != nodes:
+            pos = [order.index(v) for v in nodes] if n < 50 else [{v: i for i, v in enumerate(order)}[v] for v in nodes]
+            D = D[np.ix_(pos, pos)]
+        return D
+    idx = {v: i for i, v in enumerate(nodes)}
+    D = np.full((n, n), np.inf)
+    paths = nx.all_pairs_dijkstra_path_length(G, weight=weight) if weight else nx.all_pairs_shortest_path_length(G)
+    for a, row in paths:
+        D[idx[a], [idx[b] for b in row]] = list(row.values())
+    return D
+
+
 def betweenness_nodes(graph):
     I = IG(graph, directed=None)
     return I.node_values(I.G.betweenness(directed=I.directed))
@@ -262,7 +354,9 @@ def install(session):
                 renum[I.vid(n)] = i
         q = I.G.modularity(renum, weights=I.positive_weights()) if I.G.ecount() else 0.0
         if show:
-            print(f"modularity {q:.4f}: {len(ordered)} communities in {fieldname}")
+            signed = I.G.ecount() and min(I.G.es["weight"] or [1]) < 0
+            note = " (positive ties only)" if signed else ""
+            print(f"modularity {q:.4f}{note}: {len(ordered)} communities in {fieldname}")
         return GSet((GSet(sorted(c, key=lambda n: n._id), f"{label} {i}") for i, c in enumerate(ordered)),
                     f"{len(ordered)} {_plural(label)}")
 
@@ -798,7 +892,8 @@ def install(session):
         """findPattern(pattern) finds every place where a small pattern occurs in
         the graph (subgraph isomorphism, LAD algorithm). The pattern is a list of
         pairs, e.g. findPattern([("a","b"), ("b","c"), ("c","a")]) for
-        triangles, or a networkx graph (nx.cycle_graph(4), nx.star_graph(3)).
+        triangles, or a networkx graph (after import networkx as nx:
+        nx.cycle_graph(4), nx.star_graph(3)).
         induced=True requires no extra edges among the matched nodes. Returns
         up to `limit` matches, each a set of nodes; the same nodes matched in
         another order count once."""

@@ -283,6 +283,28 @@ T = 0.1, 85% at 0.15). The two questions, "how likely?" and "how big?",
 have one answer here because contacts are symmetric; with a random
 infectious period they come apart a little.
 
+**Variations.** An infection needs one contact. Some things that spread
+need several: a habit, a rumour, or deciding to skip a vaccine, which
+people often adopt only once a few of their contacts have. This is
+*complex contagion*, and its threshold behaves differently:
+
+```python
+makeFromGDF("school-contacts-SIMULATED.gdf")
+curve = bootstrapPercolation(6)
+[(f, round(share, 2)) for f, share in curve[2:6]]
+```
+
+`bootstrapPercolation(k)` starts a random share f of the school
+"active", then activates anyone with at least k active contacts, until
+nothing changes. It charts the final active share against f, averaged
+over 10 trials. With k = 6, starting 7.5% active ends with 9% active;
+starting 10% active ends with 62%, and 12.5% with 97%. Below the
+threshold almost nothing spreads; just above it, nearly everyone is
+reached. In the SIR model the outbreak size grows smoothly as β
+increases, but here it jumps, a *discontinuous* transition. The threshold rises
+with k: at k = 2 starting 2.5% active reaches everyone, while k = 8
+needs 17.5% to reach 80%.
+
 **See also.** [Fit the textbook model to a curve](#fit-the-textbook-model-to-a-curve-intermediate)
 for the R₀ a well-mixed model reads off the same outbreak.
 
@@ -495,6 +517,30 @@ grades: not simply the ten most connected, who share many contacts.
 `goal="fragment"` picks the people whose removal breaks a network apart,
 which suits sparser networks than a school's.
 
+*Collective influence* (Morone and Makse 2015) is another way to choose
+whom to vaccinate. It ranks people by their own contacts *and* by the
+contacts of the people two steps away, so it can pick someone who isn't a
+hub but sits next to several:
+
+```python
+makeFromGDF("school-contacts-SIMULATED.gdf")
+dose = round(0.2 * len(g.nodes))
+collectiveInfluence()
+outbreaks(300, beta=0.03, gamma=0.2, immune=highest(ci, dose), show=False)
+dismantle("ci", show=False)["removed"], dismantle("degree", show=False)["removed"]
+```
+
+In this school it makes no difference. Of the 51 people it picks, 41 are
+among the 51 with the most contacts, and outbreaks average 15 people
+against 14. It is designed to break a network into pieces, and
+`dismantle` shows that it does that better: to leave no piece larger than
+10% of the school it removes 139 people, against 181 for most contacts
+first. But either way that is more than half the school. A school is
+too densely connected to be broken apart. Collective influence is worth
+trying instead of degree in sparse networks, such as sexual contacts or
+the links between farms, where a few people or places hold the network
+together.
+
 **See also.** [Your contacts have more contacts than you](#your-contacts-have-more-contacts-than-you-basic) and [*Infrastructure: Find the weak points*](GUESS-for-infrastructure.html#find-the-weak-points-basic).
 
 
@@ -528,6 +574,42 @@ it was when it ends.
 **Variations.** Cut only the contacts between grades (`e.node1.grade !=
 e.node2.grade`) and see how much of the benefit remains, or keep
 teachers' contacts across classes.
+
+## Who carries it between grades? [Intermediate]{.level}
+
+**You want** to know which pupils link the grades: the ones through whom
+an outbreak in one grade reaches the next.
+
+```python
+makeFromGDF("school-contacts-SIMULATED.gdf")
+snapGroups(grade, k=8)
+collapseBy(snap_class)
+circleLayout()
+center()
+```
+
+![Each grade split by whether its pupils meet the next grade](img/epi-grade-groups.png)
+
+**How it works.** `snapGroups(grade, k=8)` (k-SNAP, Tian et al. 2008)
+starts from the five grades and splits a group whenever its members
+disagree about some other group: some have a contact there and some
+don't. It splits the group where the disagreement is largest, until there
+are 8 groups. The three splits are grades 2, 3 and 4, each into the pupils
+with a contact in the next grade (27, 25 and 25 of them; for grade 2, the
+grade below) and those without (26, 28 and 25). About half of each grade
+is a way in; the other half meets only its own grade. The table shows, for
+each group, the share of its members with a contact in every other group,
+and `collapseBy(snap_class)` draws the eight groups as one node each.
+
+**Variations.** Start from classes instead (`snapGroups(room, k=15)`), or
+from two fields at once (`snapGroups([grade, role], k=12)`) to keep
+teachers apart from pupils.
+
+**Pitfalls.** k-SNAP only splits, so `k` must be at least the number of
+values of the field. The splits are greedy, and a pupil with a single
+contact across counts as fully as one with ten.
+
+**See also.** [Do class bubbles work?](#do-class-bubbles-work-intermediate).
 
 # Case data
 

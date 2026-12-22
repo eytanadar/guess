@@ -309,7 +309,16 @@ def expand(g, centre, size, sp, opts, target_of):
 # --------------------------------------------------------------------------
 
 def _distances(k, adj, lengths):
-    """All-pairs shortest path lengths on the virtual graph (Dijkstra)."""
+    """All-pairs shortest path lengths on the virtual graph (Dijkstra; igraph's when loaded)."""
+    from . import igr
+    if igr.module() is not None and k:
+        pairs = list(lengths)
+        H = igr.module().Graph(n=k, edges=pairs)
+        w = [float(lengths[p]) for p in pairs]
+        D = np.empty((k, k))
+        for lo in range(0, k, 512):
+            D[lo:lo + 512] = np.array(H.distances(source=range(lo, min(k, lo + 512)), weights=w), float)
+        return D
     D = np.full((k, k), np.inf)
     for s in range(k):
         dist = D[s]

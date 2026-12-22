@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (378)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (381)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -1221,7 +1221,7 @@ it has edges in, the layer's edges between the copies, and
 points the interlayer edges forward, as for time: a temporal network
 where nothing travels back in time. Copies keep the node's position
 and get `layer` and `original`; run isometricLayout(layer) to stack
-the layers. use() goes back to the original.
+the layers. use(name) goes back to the original (the message names it).
 
 ### `exportCluster(nodes, filename='cluster.cls')`
 
@@ -1354,8 +1354,9 @@ exportTikZ("fig.tex") writes the graph as a TikZ picture for LaTeX,
 `width` cm wide, from the node and edge fields: positions, sizes, shapes,
 colors, visible labels, line styles, arrows and arcs (hidden elements are
 left out). Include it with `\input{fig.tex}` after `\usepackage{tikz}` and
-`\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`. Screen-only effects
-(bundled edges, hulls) are not drawn; use the SVG export for those.
+`\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds, decorations.markings}`.
+Screen-only effects (bundled edges, hulls) and annotations (drawText and other
+drawings, legends) are not drawn; use the SVG export for those.
 Offered as a download.
 
 ### `exportTLP(filename='graph.tlp')`
@@ -3021,17 +3022,22 @@ name + "_settled" (or name=) and returned, with .rounds and .converged.
 
 ### `oraStats(level=None)`
 
-oraStats() gives some of ORA's whole-network measures:
+oraStats() gives ORA's measures of organizational architecture
+(Carley 2002, as defined in the ORA User's Guide). Ties are read as a
+binary matrix: an undirected edge is a tie each way.
   span of control   mean out-degree of the nodes with out-ties
   average speed     mean over ordered pairs of 1 / distance (0 if unreachable)
-  minimum speed     1 / the longest finite distance
+  network levels    the longest shortest path; minimum speed = 1 / it
+  reciprocal links  share of ties (i, j) whose (j, i) is also a tie
+  pooled links      share of ties (i, j) whose j has another incoming tie
+  sequential links  share of ties that are neither reciprocal nor pooled
+  skip links        share of ties (i, j) where j stays reachable from i
+                    without that tie: the shortcuts in a chain of command
   interlockers, radials   nodes with many / few triangles (fields is_interlocker, is_radial)
-With level= a numeric node field giving each node's level in a
-hierarchy (dagLevel() makes one), also counts the links within a
-level (lateral), between adjacent levels (sequential) and skipping a
-level (skip).
+With level= a numeric node field (dagLevel() makes one) or a root
+node (levels = distance from it), also gives lateral links: the share
+of ties between two nodes on the same level.
     oraStats()
-    dagLevel()
     oraStats(dag_level)
 Distances follow directed edges. Returns a dict.
 
@@ -3230,7 +3236,8 @@ has no point there.
 
 plotUpset(fruit) draws an UpSet plot in the dock: how many nodes (or
 edges) have each exact combination of sets. A set is an item of a
-list field (plotUpset(fruit): one set per fruit), a true/false field,
+list field (plotUpset(fruit): one set per fruit), a field of overlapping
+groups such as cpm_classes ("0;2": one set per group), a true/false field,
 or a query or set of elements (plotUpset(fruit, degree > 5)). Bars on
 top count each combination (largest first, at most max=); the dots
 below show which sets make it up; bars beside count each set. Pointing
@@ -3407,7 +3414,8 @@ Its commands go away and its code is deleted from this browser or folder.
 
 ### `removeLeaves()`
 
-Repeatedly remove nodes of total degree <= 1. Returns what was removed.
+Repeatedly remove nodes of total degree <= 1. Returns what was
+removed: the nodes and their edges together.
 
 ### `removeMap()`
 
@@ -3701,7 +3709,9 @@ item sets, so very large cores need higher minimums.
 ### `shortcutNodes()`
 
 Repeatedly replace degree-2 nodes by an edge between their neighbors.
-Returns [removed, added].
+If the neighbors are already joined the node just goes, which can
+leave new leaves. Returns [removed, added]; removed holds the nodes
+and their edges.
 
 ### `showChart(chart, title=None, inline=False)`
 
@@ -3814,6 +3824,19 @@ the small-world index sigma = (C/C_random) / (L/L_random)
 clustered like a lattice yet as short as a random graph. Unweighted;
 L is measured within the largest connected piece. Returns {"C",
 "L", "C_random", "L_random", "sigma"}.
+
+### `snapGroups(by=None, k=10, name='snap_class', show=True)`
+
+snapGroups(dept, k) groups nodes by a field and then by how they
+connect (k-SNAP, Tian et al. 2008): it starts from the groups of `by`
+(a field or list of fields; None: one group) and repeatedly splits
+the group whose members disagree most about linking to some other
+group, into those with a tie there and those without, until there
+are k groups or every member of a group links to the same groups.
+Writes the group number to snap_class (name= another), prints each
+group with its values and the groups it links to, and returns the
+field. collapseBy(snap_class) then draws the summary. Direction is
+ignored.
 
 ### `sortBy(*d, descending=False)`
 
@@ -3969,6 +3992,24 @@ a spanning tree. Returns {"balanced": ..., "unbalanced": [(a, b, c), ...]
 (triangles with an odd number of negative edges), "frustrated": [edges
 that disagree with the camps]}. Direction is ignored.
 
+### `structures(k=10, method='greedy', panel=False, collapse=False, side='right', name='structure', show=True)`
+
+structures() summarizes the network as a short list of familiar
+shapes (VoG, Koutra et al. 2014): cliques and near cliques, stars,
+chains, and bipartite cores (full or near). Candidates come from
+repeatedly removing the biggest hubs (SlashBurn): each hub's
+neighborhood, and the pieces that break off. Each is labeled with the
+shape that describes it in the fewest bits, and a shape is kept only
+if it makes the description of the whole network (shapes plus their
+missing and extra edges) shorter: minimum description length.
+method="top" keeps the k best by their own saving instead. Returns
+the first k shapes as rows (type, nodes, size, bits saved, and the
+parts: hub and spokes, left and right sides of a core, or a chain's
+order), largest saving first; each node's first shape goes in the field structure
+(name= another; -1 for none). panel=true draws them in a gallery
+(click one to select it); collapse=true folds each into one node.
+Direction is ignored.
+
 ### `superFriends(min=1, weight=None, name='superfriends')`
 
 superFriends(min) counts each node's super friends (ORA): others
@@ -3978,6 +4019,21 @@ undirected edge counts both ways).
     superFriends()                 # reciprocated ties
     superFriends(5, weight=freq)   # at least 5 messages each way
 Stored in superfriends (name= another) and returned.
+
+### `supergraph(lossless=True, name='supernode', collapse=False, seed=0, show=True)`
+
+supergraph() compresses the network into supernodes (groups of
+nodes), superedges (every pair across two supernodes, or inside one,
+is linked) and corrections (edges to add or remove), merging nodes
+two steps apart while the total shrinks (minimum description length;
+Navlakha et al. 2008). With the corrections it rebuilds the network
+exactly; lossless=false drops them and reports how many pairs the
+summary gets wrong. Writes each node's supernode to supernode (name=
+another), prints the sizes, and returns a dict: supernodes (sets of
+two or more nodes), superedges (pairs of supernode numbers), add and
+remove (pairs of nodes). collapse=true folds supernodes of two or
+more nodes into meta-nodes (or collapseBy(supernode, smallest=2)).
+Direction is ignored.
 
 ### `taskCompletion(agent='agent', task='task', knowledge='knowledge', resource='resource', relation=None)`
 
@@ -4102,8 +4158,9 @@ Prints a summary and returns the trophic field.
 tutteLayout() draws each connected component as a Tutte barycentric
 embedding: an outer cycle is pinned evenly on a circle and every other
 node sits at the average of its neighbors (planar, 3-connected graphs
-come out with no crossings). The cycle is a long one found by depth-first
-search from the best-connected node, avoiding that node if it can;
+come out with no crossings). The cycle is the largest face of a planar
+embedding when the component is planar, else a long cycle found by
+depth-first search from the best-connected node;
 tutteLayout(outer=[a, b, c, ...]) pins those nodes, in that order, instead.
 Components without a cycle (trees) keep their layout.
 
@@ -4588,8 +4645,8 @@ multidimensional scaling of their shortest-path distances (hops; with
 weight=... an edge field read as a distance), storing the coordinates
 in fields mds1, mds2, ... (or name=...) and returning them as a list.
 Unreachable pairs count as one more than the longest distance.
-scatterLayout(mds1, mds2) draws them; mdsLayout() does both in one
-go.
+scatterLayout(mds1, mds2) draws them. (mdsLayout() is different: it
+scales edge weights, with every other pair at distance 1.)
 
 ### `readNames(filename, field='name')`
 
@@ -5040,7 +5097,7 @@ circles (bridges(), which have no other path at all, are among them).
 Every edge gets its span in bridge_span (name= another): the length of
 the shortest other path between its ends (2 when the ends share a
 neighbor, 1 for a parallel edge, -1 when there is none). Direction is
-ignored. Uses networkx's local_bridges.
+ignored.
 
 ### `nClans(n=2, smallest=3, limit=1000)`
 
@@ -5112,7 +5169,8 @@ saved state and no longer in the graph.
 transitiveClosure() opens a copy of the graph in a new tab with an
 edge added from every node to every node it can reach (in an
 undirected graph, between every pair in the same piece), marked
-implied = true; the original edges stay. use() goes back. Uses
+implied = true; the original edges stay. use(name) goes back (the
+message names the original). Uses
 networkx's transitive_closure.
 
 ## Centralization, reach, power and group centrality; ego-network composition (UCINET)
@@ -5312,7 +5370,8 @@ walktrapClusters. Stored in fastgreedy_class; cutDendrogram(count) re-cuts.
 findPattern(pattern) finds every place where a small pattern occurs in
 the graph (subgraph isomorphism, LAD algorithm). The pattern is a list of
 pairs, e.g. findPattern([("a","b"), ("b","c"), ("c","a")]) for
-triangles, or a networkx graph (nx.cycle_graph(4), nx.star_graph(3)).
+triangles, or a networkx graph (after import networkx as nx:
+nx.cycle_graph(4), nx.star_graph(3)).
 induced=True requires no extra edges among the matched nodes. Returns
 up to `limit` matches, each a set of nodes; the same nodes matched in
 another order count once.
@@ -5893,7 +5952,9 @@ pair of nodes moves toward being as far apart as their graph distance,
 and reliable, often better than Kamada-Kawai. iterations= sets the
 number of passes (30), weight= an edge field used as edge lengths,
 eps= how small the last steps get (0.01), seed= the random start.
-Each connected component is laid out on its own, then packed.
+Each connected component is laid out on its own, then packed;
+components of more than 3,000 nodes are refused (use pivotMDSLayout
+or drlLayout).
 
 ### `springLayout(iterations=None, continuous=False)`
 
@@ -6648,7 +6709,8 @@ instead (sort= and descending= as above).
 ### `borderBy(field, width=2.5)`
 
 borderBy(field) gives node borders a distinct color per value of a
-field (as colorize does for fills) and widens them.
+field (as colorize does for fills) and widens them (a display-wide
+border width). Nodes with no value keep their border.
 
 ### `bundleEdges(field=None, strength=0.85, method=None, neighbors=10, angleStrength=1.2, stiffness=0.1, compatibility=0.6, cycles=6)`
 
@@ -6794,7 +6856,7 @@ project(kind, "woman") turns a two-mode network (people and the
 events, groups or papers they belong to) into a one-mode network of
 just the nodes whose `kind` is "woman": two are linked when they share
 a neighbor of the other kind. It opens as a new graph (the two-mode
-one stays; use() goes back), keeping fields and positions. Each edge
+one stays; use(name) goes back), keeping fields and positions. Each edge
 gets `shared` (how many neighbors in common) and `weight`, by method:
   "count"    the number shared (default)
   "jaccard"  shared / neighbors of either (0..1; removes the size
@@ -9149,6 +9211,27 @@ cliqueCensus(perNode=true)
 ```python
 butterflies(kind)
 bitriangles(kind)
+```
+
+**Summarize as cliques, stars, chains, cores (VoG)**
+
+```python
+structures(panel=true)
+```
+
+**Group by a field and by links (k-SNAP)**
+
+```python
+snapGroups(dept, k=30)
+collapseBy(snap_class)
+```
+
+**Supernodes, superedges, corrections**
+
+```python
+s = supergraph()
+s['supernodes']
+collapseBy(supernode, smallest=2)
 ```
 
 **Key players (reach, fragment, closeness)**

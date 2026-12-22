@@ -110,20 +110,42 @@ def install(session):
             v = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
             return 0 if abs(v) < 1e-9 else (1 if v > 0 else -1)
         out, count = [], 0
-        for i in range(len(segs)):
-            e, p, lx, hx, ly, hy = segs[i]
-            for j in range(i + 1, len(segs)):
-                f, q, lx2, hx2, ly2, hy2 = segs[j]
-                if lx2 > hx:
-                    break                                   # sorted by left end: no more overlaps in x
-                if hy2 < ly or ly2 > hy:
-                    continue
-                if {e.node1, e.node2} & {f.node1, f.node2}:
-                    continue
-                if cross(p, q):
-                    count += 1
-                    if pairs:
-                        out.append((e, f))
+        if not segs:
+            return out if pairs else count
+        import numpy as np
+        m = len(segs)
+        LX = np.array([s_[2] for s_ in segs]); HX = np.array([s_[3] for s_ in segs])
+        LY = np.array([s_[4] for s_ in segs]); HY = np.array([s_[5] for s_ in segs])
+        A = np.array([s_[0]._n1._id for s_ in segs]); B = np.array([s_[0]._n2._id for s_ in segs])
+        straight = np.array([len(s_[1]) == 2 for s_ in segs])
+        P0 = np.array([s_[1][0] for s_ in segs], float); P1 = np.array([s_[1][-1] for s_ in segs], float)
+
+        def sign(ax, ay, bx, by, cx, cy):
+            v = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)      # as orient(), elementwise
+            return np.where(np.abs(v) < 1e-9, 0, np.where(v > 0, 1, -1))
+        for i in range(m):
+            # candidates: later edges overlapping in x (sorted by left end), then in y, sharing no node
+            stop = int(np.searchsorted(LX, HX[i], side="right"))
+            j = np.arange(i + 1, max(stop, i + 1))
+            j = j[~((HY[j] < LY[i]) | (LY[j] > HY[i]))]
+            j = j[(A[j] != A[i]) & (A[j] != B[i]) & (B[j] != A[i]) & (B[j] != B[i])]
+            if not len(j):
+                continue
+            hits = []
+            if straight[i]:
+                js = j[straight[j]]                  # segment against segment, in numpy
+                x1, y1 = P0[i]; x2, y2 = P1[i]
+                u1, v1, u2, v2 = P0[js, 0], P0[js, 1], P1[js, 0], P1[js, 1]
+                box = ~((np.maximum(u1, u2) < min(x1, x2)) | (np.minimum(u1, u2) > max(x1, x2)) |
+                        (np.maximum(v1, v2) < min(y1, y2)) | (np.minimum(v1, v2) > max(y1, y2)))
+                hit = box & (sign(x1, y1, x2, y2, u1, v1) * sign(x1, y1, x2, y2, u2, v2) < 0) & \
+                    (sign(u1, v1, u2, v2, x1, y1) * sign(u1, v1, u2, v2, x2, y2) < 0)
+                hits.extend(js[hit].tolist())
+                j = j[~straight[j]]
+            hits.extend(int(x) for x in j if cross(segs[i][1], segs[x][1]))
+            count += len(hits)
+            if pairs:
+                out.extend((segs[i][0], segs[x][0]) for x in sorted(hits))
         return out if pairs else count
 
     def expandLayers(field, order=None, directed=False, name="layers"):
@@ -136,7 +158,7 @@ def install(session):
         points the interlayer edges forward, as for time: a temporal network
         where nothing travels back in time. Copies keep the node's position
         and get `layer` and `original`; run isometricLayout(layer) to stack
-        the layers. use() goes back to the original."""
+        the layers. use(name) goes back to the original (the message names it)."""
         from .model import as_field
         gr = g()
         f = as_field(gr, field, "expandLayers")

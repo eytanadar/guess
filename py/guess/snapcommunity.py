@@ -53,10 +53,11 @@ def _triangle_weights(adj):
     return out
 
 
-def approx_ppr(adj, seeds, alpha, eps):
+def approx_ppr(adj, seeds, alpha, eps, deg=None):
     """Andersen-Chung-Lang push for the lazy walk (as SNAP's TLocClust):
-    p approximates personalized PageRank from the seeds with residual r[u] < eps*d(u)."""
-    deg = [sum(nb.values()) for nb in adj]
+    p approximates personalized PageRank from the seeds with residual r[u] < eps*d(u).
+    deg: the weighted degrees, when calling many times on one graph."""
+    deg = [sum(nb.values()) for nb in adj] if deg is None else deg
     p, r = defaultdict(float), defaultdict(float)
     for s in seeds:
         r[s] += 1.0 / len(seeds)

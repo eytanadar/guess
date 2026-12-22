@@ -21,6 +21,7 @@ coefficients and Hopcroft-Karp matching; the rest is written from the papers.
 """
 import math
 import random
+import heapq
 from collections import defaultdict, deque
 
 import numpy as np
@@ -997,7 +998,8 @@ def install(session):
         nodes, _i, nb = simple()
         cands = {frozenset(s) for s in nb if len(s) >= 2}
         for a in range(len(nodes)):
-            for b in range(a + 1, len(nodes)):
+            # only pairs two steps apart can share neighbors
+            for b in sorted({y for x in nb[a] for y in nb[x] if y > a}):
                 c = nb[a] & nb[b]
                 if len(c) >= 2:
                     cands.add(frozenset(c))
@@ -1012,12 +1014,19 @@ def install(session):
 
         def links(A, B):
             return {(min(a, b), max(a, b)) for a in A for b in B if a != b}
-        while options:
-            score = [(len(links(A, B) - covered), k) for k, (A, B) in enumerate(options)]
-            s, k = max(score)
+        # lazy greedy: a score only falls as links get covered, so only the top of the heap is
+        # re-scored; the pick is still the largest (score, index), as a full re-scan would give
+        heap = [(-len(links(A, B)), -k) for k, (A, B) in enumerate(options)]
+        heapq.heapify(heap)
+        while heap:
+            s0, k = heapq.heappop(heap)
+            A, B = options[-k]
+            s = len(links(A, B) - covered)
+            if s < -s0:
+                heapq.heappush(heap, (-s, k))
+                continue
             if s < int(minEdges):
                 break
-            A, B = options.pop(k)
             covered |= links(A, B)
             chosen.append((A, B))
         total = sum(map(len, nb)) // 2

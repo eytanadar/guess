@@ -252,7 +252,7 @@ def _distance_graph(graph):
 
 
 def _wbetweenness(graph):
-    return _nx().betweenness_centrality(_distance_graph(graph), weight="dist")
+    return igr.nx_betweenness(_distance_graph(graph), weight="dist", normalized=True)
 
 
 def _wcloseness(graph):
@@ -470,7 +470,7 @@ def install(session):
         if G.number_of_nodes() == 0:
             return GSet(annotation="no communities")
         _positive_weights(G)
-        comms = nx.community.louvain_communities(G, weight="weight", resolution=float(resolution), seed=seed)
+        comms = igr.louvain(G, weight="weight", resolution=float(resolution), seed=seed)
         out = partition(comms, "community")
         f = g.addNodeField(str(getattr(name, "name", name)), INT, -1)
         f.categorical = True          # group ids, not quantities

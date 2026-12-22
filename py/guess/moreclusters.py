@@ -32,6 +32,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
+from . import igr
 from . import colors
 from .algorithms import _nx, to_networkx
 from .model import EDGE, INT, NODE, Field, GSet, GuessError, Node, as_field
@@ -770,7 +771,7 @@ def install(session):
             P.add_edge(persona[a, b], persona[b, a], weight=w)
         P.remove_nodes_from([p for p in list(P) if P.degree(p) == 0])
         groups = defaultdict(set)
-        for c in nx.community.louvain_communities(P, weight="weight", resolution=float(resolution), seed=seed):
+        for c in igr.louvain(P, weight="weight", resolution=float(resolution), seed=seed):
             members = {owner[p] for p in c}
             if len(members) >= int(smallest):
                 groups[len(groups)] = members

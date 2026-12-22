@@ -169,13 +169,13 @@ def _crossing_angle(pairs):
     """Mean acute angle (degrees) at which crossing edges meet; 90 when nothing crosses."""
     if not pairs:
         return 90.0
-    tot = 0.0
-    for e, f in pairs:
-        ux, uy = e.node2.x - e.node1.x, e.node2.y - e.node1.y
-        vx, vy = f.node2.x - f.node1.x, f.node2.y - f.node1.y
-        t = math.degrees(math.atan2(abs(ux * vy - uy * vx), ux * vx + uy * vy))
-        tot += min(t, 180 - t)
-    return tot / len(pairs)
+    vec = {}                                   # each edge's direction, read once
+    for e in {x for pair in pairs for x in pair}:
+        vec[e] = (e.node2.x - e.node1.x, e.node2.y - e.node1.y)
+    U = np.array([vec[e] for e, _f in pairs], float)
+    V = np.array([vec[f] for _e, f in pairs], float)
+    t = np.degrees(np.arctan2(np.abs(U[:, 0] * V[:, 1] - U[:, 1] * V[:, 0]), (U * V).sum(1)))
+    return float(np.minimum(t, 180 - t).mean())
 
 
 def _neighborhood(c, E, n):

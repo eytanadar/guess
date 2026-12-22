@@ -18,6 +18,8 @@ import math
 
 import numpy as np
 
+from . import igr
+from .structure import rewired_graph
 from .model import DOUBLE, STRING, Field, GuessError, check_time
 
 MEASURES = ("spe", "spl", "hops", "navigation", "search", "transitivity", "mfpt", "diffusion", "communicability")
@@ -149,6 +151,23 @@ def shortest(L):
     return D, nxt
 
 
+def distances(L):
+    """All shortest path lengths over the length matrix L (inf: no edge): igraph's
+    Dijkstra when it is loaded (Floyd-Warshall is n^3), else shortest()."""
+    if igr.module() is None:
+        return shortest(L)[0]
+    n = len(L)
+    off = np.isfinite(L) & ~np.eye(n, dtype=bool)
+    ii, jj = np.nonzero(off)
+    H = igr.module().Graph(n=n, edges=list(zip(ii.tolist(), jj.tolist())), directed=True)
+    w = L[ii, jj].tolist()
+    D = np.empty((n, n))
+    for lo in range(0, n, 512):
+        check_time()
+        D[lo:lo + 512] = np.array(H.distances(source=range(lo, min(n, lo + 512)), weights=w, mode="out"), float)
+    return np.minimum(D, np.where(np.eye(n, dtype=bool), np.minimum(np.diag(L), 0), np.inf)) if n else D
+
+
 def walk_pointers(nxt_to, target, cost, n):
     """Follow next hops from every node toward target at once, adding cost(u, v) per step:
     (total per source, arrived?)."""
@@ -270,18 +289,19 @@ def path_transitivity(W, nxt):
 
 def compute(measure, nodes, W, L, coords=None, strengths=None):
     m = measure
-    if m in ("spl", "spe", "search", "transitivity"):
-        D, nxt = shortest(L)
+    if m in ("spl", "spe"):
+        D = distances(L)
         if m == "spl":
             return D
-        if m == "spe":
-            with np.errstate(divide="ignore"):
-                out = np.where(D > 0, 1 / D, 0.0)
-            np.fill_diagonal(out, np.nan)
-            return out
+        with np.errstate(divide="ignore"):
+            out = np.where(D > 0, 1 / D, 0.0)
+        np.fill_diagonal(out, np.nan)
+        return out
+    if m in ("search", "transitivity"):
+        D, nxt = shortest(L)                  # these follow the paths themselves: keep Floyd-Warshall's choice
         return search_information(W, D, nxt) if m == "search" else path_transitivity(W, nxt)
     if m == "hops":
-        return shortest(np.where(W > 0, 1.0, np.where(np.eye(len(W)) > 0, 0, np.inf)))[0]
+        return distances(np.where(W > 0, 1.0, np.where(np.eye(len(W)) > 0, 0, np.inf)))
     if m == "navigation":
         return navigation(L, W, coords)
     if m in ("mfpt", "diffusion"):
@@ -385,7 +405,7 @@ def install(session):
         out = NodeMatrix(session, nodes, M, TITLES[m])
         if show:
             if m == "navigation":
-                D, _ = shortest(L)
+                D = distances(L)
                 off = ~np.eye(len(nodes), dtype=bool) & np.isfinite(D)
                 ok = off & np.isfinite(M)
                 ratio = np.where(ok, D / np.where(ok, M, 1), 0)
@@ -612,13 +632,13 @@ def install(session):
 
         def stats(H):
             big = H.subgraph(max(nx.connected_components(H), key=len))
-            return nx.average_clustering(H), nx.average_shortest_path_length(big)
+            D = igr.distance_matrix(big)
+            return nx.average_clustering(H), float(D[D > 0].mean()) if len(big) > 1 else 0.0
         C, L = stats(G)
         cs, ls = [], []
         for t in range(max(1, int(trials))):
             check_time()
-            R = G.copy()
-            nx.double_edge_swap(R, nswap=4 * R.number_of_edges(), max_tries=40 * R.number_of_edges(), seed=seed + t)
+            R = rewired_graph(G, seed=seed + t)
             c, l_ = stats(R)
             cs.append(c)
             ls.append(l_)

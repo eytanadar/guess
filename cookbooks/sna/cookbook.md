@@ -172,6 +172,23 @@ f.limit                                   # alpha must stay below this: 1/κ₁
 With α near 0 it ranks almost by degree; as α approaches the limit it
 ranks almost like eigenvector centrality.
 
+When what matters is how steadily something passing at random comes
+round to a person, rather than shortest paths, use *second-order
+centrality* (Kermarrec, Le Merrer, Sericola and Tredan, 2011). It lets a
+random walker wander the network, adjusted so that it visits everyone
+equally often in the long run, and measures how irregular the gaps
+between visits to each person are. Lower is more central:
+
+```python
+secondOrderCentrality()
+[(n.label, round(n.second_order, 1), n.degree) for n in sortBy(second_order)[:4]]
+```
+
+The officer (51.6) and the instructor (55.6) come first, and then member
+`m3` (57.5) ahead of `m33` (61.5), although `m3` has 10 ties to `m33`'s 12:
+`m3` has friends on both sides, so the walker returns to him from either.
+Member `m12`, with a single friend, is last (194.7).
+
 **Pitfalls.** Betweenness and closeness assume things flow along shortest
 paths. Gossip, which wanders, is better modeled by `rwbetweenness`
 (random-walk betweenness) or `pagerank`.
@@ -206,6 +223,67 @@ the Medici's power came from bridging, not from size.
 **Variations.** `scatterLayout(degree, betweenness)` with labels on puts
 each family at its degree (x) and betweenness (y). Families far above the
 diagonal are brokers.
+
+## How sure is the ranking? [Intermediate]{.level}
+
+**You have** a centrality ranking built from data that probably missed a
+few ties (a survey someone skipped, a marriage the records lost). **You
+want** to know which places in the ranking would survive that.
+
+::: ingredients
+**Ingredients:** `florentine.gdf` · `centralityRange` · `betweenness`
+:::
+
+```python
+makeFromGDF("florentine.gdf")
+kkLayout()
+centralityRange(betweenness, top=5)
+betweenness >> size(10, 50)
+betweenness_top >> color(lightgray, red)
+name >> label
+```
+
+![Florentine marriages, sized by betweenness and colored by how often each family stays in the top five](img/sna-centrality-range.png)
+
+**How it works.** `centralityRange` recomputes betweenness 50 times, each
+time on a copy of the network with a random 10% of the ties removed: here
+2 of the 20 marriages. For each family it keeps the range its score falls
+in (the 5th to the 95th percentile, in `betweenness_low` and
+`betweenness_high`) and the share of trials in which it is in the top
+five (`betweenness_top`, the color).
+
+The Medici are in the top five in every trial; their betweenness (47.5
+with every tie) stays above 23.5 in 95% of them. The Guadagni (88%) and
+the Albizzi (86%) are fairly safe too. The Salviati are fourth on the full
+data, with 13, yet make the top five in only 48% of trials, less often
+than the fifth-placed Ridolfi (54%). Their range runs from 0 to 13, and
+the reason is plain from the picture: all of their betweenness comes from
+the Pazzi, whose one marriage is to the Salviati, and who reach everyone
+else through the Salviati and then the Medici. Lose either of the
+Salviati's two ties and their score drops to 0. Note too that the
+Ridolfi's range reaches 23.67, above their full score of 10.33: removing a
+tie pushes paths onto other routes, so it raises some scores as it lowers
+others.
+
+**Variations.** `drop=` sets how much is missing. With `drop=0.2` the
+Medici are still in the top five every time, but the Albizzi fall to 64%
+and the Salviati to 30%. Any computed node measure works in place of
+betweenness:
+
+```python
+centralityRange(betweenness, top=5, drop=0.2)
+centralityRange(closeness, top=5)
+```
+
+Closeness is steadier here: the Medici are in its top five 98% of the
+time and the Ridolfi 94%.
+
+**Pitfalls.** Dropping ties models ties that were missed, not ties that
+were reported but aren't real. The shares come from random trials, so
+they move by a few points from run to run: with `trials=200` the Guadagni
+are at 94% rather than 88%. Use more trials before reporting a share.
+
+**See also.** [Which kind of central?](#which-kind-of-central-basic) and [How you sample changes what you see](#how-you-sample-changes-what-you-see-intermediate).
 
 ## How centralized is the network? [Intermediate]{.level}
 
@@ -297,6 +375,26 @@ cost of losing those particular people.
 **Variations.** `perNode=true` stores each person's change in degree and
 betweenness, to see who would take over the brokering. `keyPlayers` finds
 the set whose removal fragments the network most.
+
+To ask how many people it would take to break the organization up, rank
+them by *collective influence* (Morone and Makse, 2015). A person scores
+high when they have many ties and so do the people two steps away, so a
+moderately connected person next to several busy ones can outrank a hub:
+
+```python
+collectiveInfluence()
+[(n.name, n.degree) for n in highest(ci, 3)]
+dismantle("ci")
+dismantle("betweenness")
+```
+
+The top scorer, `v271`, has 13 ties, fewer than the three people with the
+most (19, 18 and 16). `dismantle` removes people one at a time, from a
+copy, until no piece holds more than 10% of the employees. Going by
+collective influence, recomputed after each removal, it takes 36 people;
+going by betweenness, 52, and by degree (`dismantle("degree")`), 50. Use
+it when the question is how fast the whole network falls apart; for the
+loss of particular people, `immediateImpact` above is the direct answer.
 
 ## Heavy tails, and do two groups differ? [Intermediate]{.level}
 
@@ -586,6 +684,55 @@ cliqueCensus(perNode=true)
 cliques4 >> size
 ```
 
+The karate ties have weights, from 1 to 7: Zachary's count of how many
+settings each pair met in. A k-core ignores them. `generalizedCore`
+(Batagelj and Zaversnik) builds the cores from the total weight of each
+member's ties inside the core instead of their number:
+
+```python
+generalizedCore(method="sum")
+gcore >> color(lightgray, red)
+```
+
+The 4-core mixes ten members from both sides of the club. The weighted
+cores pull them apart: the top core (13) is the instructor's circle, 1, 2,
+3, 4, 8 and 14, and the next (12) is the officer's, 9, 24, 26, 32, 33 and
+34. Use it when a few strong ties should count for more than many weak
+ones; `method="max"` uses each member's strongest tie inside, and
+`mode="in"` or `"out"` counts one direction in a directed network.
+
+A k-core asks that each member have enough ties; a *k-brace* asks it of
+each tie. `kBrace(k)` drops every tie whose two ends have fewer than k
+friends in common, and repeats until no more go:
+
+```python
+kBrace(2).color = red
+kBrace(3)
+```
+
+Of the 78 ties, 25 survive at k = 2, among 12 members around both
+leaders; at k = 3 only the 14 ties inside the instructor's circle are
+left. Pick it when the question is about ties (which friendships sit
+inside a tight group, and which merely touch it) rather than members.
+
+`edgeStrength` (Auber, Chiricota, Jourdan and Melançon) scores each tie by
+the triangles and squares that pass through it, relative to how many
+could. `strengthClusters` then cuts every tie weaker than a threshold and
+takes the pieces that are left, choosing the threshold with the highest
+modularity:
+
+```python
+edgeStrength() >> width(1, 6)
+strengthClusters()
+```
+
+The tie from the instructor to member 12, his only friend, scores 0; ties
+inside the instructor's circle score above 2. Cutting at 1.33 leaves the
+officer's group (9, 24, 27, 30, 31, 33, 34), the instructor's circle, the
+satellite 5, 6, 7 and 11, the pair 25 and 26, and 15 members on their
+own. Use it to find dense kernels without fixing their number in
+advance, not to place everyone: the members on the edge end up alone.
+
 **See also.** [*Kitchen: Cores and cliques*](GUESS-for-core.html#cores-and-cliques-intermediate), [Core and periphery](#core-and-periphery-intermediate) and [The core of a two-mode network](#the-core-of-a-two-mode-network-intermediate).
 
 ## Groups looser than cliques [Intermediate]{.level}
@@ -626,6 +773,59 @@ everyone":
 **Pitfalls.** n-cliques and k-plexes overlap heavily, and their number
 grows fast with network size: use `smallest=` to keep the large ones, and
 read them as a map of overlapping circles, not a partition.
+
+## A network in a few shapes [Intermediate]{.level}
+
+**You have** a network too big to read edge by edge. **You want** a short
+description of it: the handful of groups and patterns that account for
+most of its links.
+
+::: ingredients
+**Ingredients:** `lesmis.gdf` · `structures` · `supergraph` · `collapseBy`
+:::
+
+```python
+makeFromGDF("lesmis.gdf")
+shapes = structures(panel=true)
+structure >> color
+```
+
+![The five cliques of Les Misérables, and the gallery of shapes](img/sna-shapes.png)
+
+**How it works.** `structures()` (VoG, Koutra et al. 2014) describes the
+network as a list of familiar shapes: cliques and near cliques, stars,
+chains, and bipartite cores. It keeps a shape only if naming it (its type
+and its members) plus listing the links it gets wrong takes fewer bits
+than leaving its links as unexplained noise. In *Les Misérables* it keeps
+five cliques: the friends at the barricade (13), Tholomyès and the four
+couples with Fantine (8), Thénardier's gang with Éponine and Javert (9),
+the Champmathieu trial (6), and the Gillenormands with Marius and Cosette
+(5). Together they hold 61% of the 254 links and make the description 21%
+shorter. Each character's first shape is in `structure` (−1 for none),
+and the gallery draws each shape; click a tile to select its members.
+
+**Variations.** A supergraph is another kind of summary. It groups nodes
+into supernodes, links supernodes with superedges (every pair across them
+is linked), and lists the corrections that rebuild the network exactly:
+
+```python
+makeFromGDF("lesmis.gdf")
+s = supergraph()
+collapseBy(supernode, smallest=2)
+```
+
+It takes 101 items for the 254 links (60% smaller). Its supernodes are not
+only cliques: one holds seven characters who appear with Bishop Myriel and
+no one else, plus his sister and his housekeeper (who also meet Valjean),
+corrected by a few additions and removals. `lossless=false`
+drops the corrections and counts the pairs the summary then gets wrong.
+
+**Pitfalls.** Small or dense networks often have no shape worth naming:
+on the karate club `structures()` finds none, because in so small a
+network naming a shape's members costs more bits than its links save. That is an answer,
+not a failure.
+
+**See also.** [Cores, cliques and cohesive blocks](#cores-cliques-and-cohesive-blocks-intermediate) and [*Biology: Is the network just its complexes?*](GUESS-for-biology.html#is-the-network-just-its-complexes-intermediate).
 
 ## Core and periphery [Intermediate]{.level}
 
@@ -703,10 +903,97 @@ they hear, so people between groups keep several (`slpa_classes`).
 `compareClusters(cpm_classes, slpa_classes, method="onmi")` says how far
 two overlapping answers agree.
 
+Clique percolation lumps 25 members into one core. Ego-splitting (Epasto,
+Lattanzi and Paes Leme, 2017) asks each person instead which of their
+friends know each other, splits the person into one copy per circle, and
+clusters the copies:
+
+```python
+egoSplitClusters(smallest=3)
+showOverlaps(ego_classes, hulls=true)
+```
+
+It finds the two sides of the club (15 and 10 members), the instructor's
+small circle (`m5`, `m6`, `m7`, `m11`, `m17`) and the trio `m25`, `m26`,
+`m32`. The instructor and `m32` are again the members of two groups. Use
+it when you want the main groups *and* the overlaps; without `smallest=3`
+it also keeps eleven groups of two. `bigclamClusters()` (Yang and Leskovec,
+2013) instead fits a model in which two people are likelier to be tied the
+more groups they share, and gives everyone a strength in every group
+(`bigclam0`, `bigclam1`, …). It suits large networks with dense, overlapping
+cores; on the club it is strict, leaving 16 members in no group.
+
 **Pitfalls.** People in no community (`cpm_count == 0`) are not isolates:
 they have ties, just none that close a triangle.
 
-**See also.** [Grow a group around one person](#grow-a-group-around-one-person-intermediate) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
+**See also.** [Grow a group around one person](#grow-a-group-around-one-person-intermediate), [Groups made of ties and traits](#groups-made-of-ties-and-traits-advanced) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
+
+## Groups made of ties and traits [Advanced]{.level}
+
+**You have** a network whose members have attributes: office, job,
+seniority. **You want** overlapping groups that use both, and a
+description of each group by the attributes its members share.
+
+::: ingredients
+**Ingredients:** `org-lawfirm.gdf` · `cesnaClusters` · `showOverlaps`
+:::
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+subgraph(relation == "friends", "friends")
+frLayout()
+cesnaClusters([office, practice, status])
+showOverlaps(cesna_classes)
+```
+
+![Friendship groups among the law firm's attorneys, found from ties and traits together](img/sna-cesna.png)
+
+**How it works.** Lazega's law firm has 71 attorneys in three offices,
+partners and associates, in litigation or corporate law; 69 of them have
+at least one friendship tie in the firm. CESNA (Yang, McAuley and Leskovec, 2013)
+gives every attorney a strength of membership in every group, and asks the
+groups to explain two things at once: who is friends with whom, and who
+has which attribute. Attorneys who share attributes are pulled together
+even where their ties alone are thin, and each group is labeled with the
+attributes it raises most. It picks the number of groups, here 7, by
+hiding some ties and keeping the number that predicts them best.
+
+The groups follow the firm's formal lines. The largest is 16 partners,
+15 of them in Boston, from both practices. Next are 14 litigators, partners
+and associates together, and 10 associates. One group is all 10 of its
+members in the Hartford office. Fifteen attorneys belong to two groups or
+more (drawn as pies), and 18 to none. `cesna_classes` lists each
+attorney's groups and `cesna0`, `cesna1`, … the strengths.
+
+**Variations.** `alpha=` (0 to 1, default 0.5) sets how much the
+attributes count against the ties. Text fields become one yes-or-no trait
+per value (`office=Boston`); numbers become "above the median".
+
+When ties have a direction, a group can be of two kinds: people who talk
+among themselves, or people who ask and others who answer. CoDA (Yang,
+McAuley and Leskovec, 2014) gives each person a strength for sending and
+one for receiving in every group, so it finds both. On the advice ties:
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+subgraph(relation == "advice", "advice")
+codaClusters()
+```
+
+It finds five groups and labels four of them *cohesive*: the same people
+ask and are asked. In the three made up mostly of partners, 12 associates
+ask for advice and none is asked. The fifth is *2-mode*: 7 associates ask
+14 others, 12 of them associates, so the askers and the asked are
+different people. `coda_out0` and `coda_in0` hold the strengths. Use it
+instead of an undirected method when who-asks-whom matters, as in advice,
+citation or trade.
+
+**Pitfalls.** The attributes shape the groups, so finding that the groups
+match the offices is partly built in. To ask whether friendship *follows*
+office, use a method that ignores attributes and compare its answer with
+`office` (`compareClusters`), or test it as in [Is this pattern more than chance?](#is-this-pattern-more-than-chance-intermediate).
+
+**See also.** [Members of several groups at once](#members-of-several-groups-at-once-intermediate) and [Do like link to like?](#do-like-link-to-like-basic).
 
 ## Bridges with few ties [Intermediate]{.level}
 
@@ -880,6 +1167,25 @@ compareClusters(motif_class, club)
 Its *motif conductance* (triangles cut ÷ triangles touching the smaller
 side) is 0.035, and it puts 31 of 32 members on the side they joined (only m9 is misplaced). m10 and m12 are in no triangle,
 so they get no group (`motif_class == -1`).
+
+Groups often sit inside larger groups: classes inside grades, teams
+inside departments. Louvain builds its answer by merging small groups
+into larger ones, and `louvainLevels` keeps every stage instead of only
+the last:
+
+```python
+makeFromGDF("school-contacts-SIMULATED.gdf")
+louvainLevels(resolution=0.2)
+compareClusters(louvain_level1, grade)
+compareClusters(louvain_level2, room)
+```
+
+At a low resolution, which favors fewer, larger groups, the coarse level
+has 5 communities, exactly the five grades (NMI 1.0), and the finer level
+has 11, almost exactly the ten classes (NMI 0.99). Use it instead of one
+`louvainClusters` call when you expect groups within groups;
+`zoomGroups(louvainLevels(resolution=0.2))` draws the grades and opens
+them into classes as you zoom in.
 
 **See also.** [Case study: the karate club split](#case-study-the-karate-club-split-intermediate), [Test a model of positions (generalized blockmodeling)](#test-a-model-of-positions-generalized-blockmodeling-advanced) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
 
@@ -1081,6 +1387,26 @@ peripheral members (few ties, small ego networks), 13 near the average, and
 m34 and his lieutenant m33. Each member's share of each role is in
 `rolx0`, `rolx1`, …; the pie chart shows members who are part hub, part
 ordinary.
+
+**Variations.** RolX starts from counts you can name. GraphWave (Donnat
+et al., 2018) starts instead from how heat placed on a person spreads
+through the network, which picks up finer differences in position but
+gives up the plain-language labels. `roleClusters` groups people by it:
+
+```python
+roleClusters(3)
+role_class >> color
+[(n.label, round(n.similarity, 2)) for n in similarTo(m34, method="role", count=3)]
+```
+
+It agrees with RolX that most of the club is ordinary (29 members), but
+splits RolX's three hubs. The two leaders, `m1` and `m34`, form a role of
+their own; their lieutenants `m2`, `m3` and `m33` form another. Asked for
+the members most like the officer, it names the instructor (0.64), then
+`m33` (0.33) and `m3` (0.28): it matches people by the shape of their
+position, not by the friends they share. `roleEmbed()` stores the signatures themselves
+(`role0` to `role7`), to plot or to cluster another way. Use GraphWave when
+you want finer roles and don't need them explained.
 
 **Pitfalls.** Roles summarize position, not personality, and a small
 network supports only a few. The labels (hub, peripheral) are rules of
@@ -1327,6 +1653,22 @@ the 95% range of the shuffled values and p.
   `"assortativity"`, `"eiIndex"`) against the same values shuffled: 0.80
   for the classes, against a null mean near 0.
 
+**Variations.** When several attributes might explain a number, such as
+how often a person is asked for advice, `nodeRegression` fits them
+together, with p-values from the same shuffling:
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+subgraph(relation == "advice", "advice")
+nodeRegression(indegree, [seniority, age], permutations=200)
+```
+
+In Lazega's law firm, each year with the firm brings about half an extra
+attorney asking for advice (0.54, p = 0.005), while age, once seniority
+is known, adds nothing (p = 0.55). The two explain 30% of the variation
+(R² 0.30). Use it instead of `nodeTTest` or `nodeAnova` when the
+explanations are numbers, or when there is more than one.
+
 **Pitfalls.** The smallest p a test can show is about 1 / permutations:
 p = 0.01 from 200 shuffles means "none did as well", so use the default
 1,000 or more for a finer p in a report. `seed=` makes a run repeatable.
@@ -1380,6 +1722,69 @@ dependent relation instead.
 these structures, labels at random?" They don't make the regression a
 model of how ties form, and with tens of thousands of pairs even tiny
 effects are significant: judge them by the coefficients.
+
+## Advice, work and friendship: kinds of tie compared [Intermediate]{.level}
+
+**You have** several kinds of tie among the same people, stored as one
+network with an edge field saying which kind each tie is. **You want** to
+know how far the kinds go together: do people ask advice of the people
+they work with, and are they friends with them too?
+
+::: ingredients
+**Ingredients:** `org-lawfirm.gdf` · `layerStats`
+:::
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+frLayout()
+r = layerStats(relation)
+office >> color
+(multiplexity < 3).visible = false
+(relation != "cowork").visible = false      # one drawn edge per tie
+```
+
+![The law firm's attorneys colored by office, showing only the pairs tied by advice, work and friendship at once](img/sna-layers.png)
+
+**How it works.** Lazega asked the 71 attorneys of a law firm whom they
+go to for advice, whom they work with, and whom they see socially. The
+file holds all three as edges, with the kind in `relation`.
+`layerStats(relation)` treats each kind as a *layer* and, ignoring
+direction, counts the pairs tied in each: 717 for advice, 726 for work and
+399 for friendship (among 69 attorneys; two have no friends in the firm).
+
+The second table compares the layers two at a time. The *edge overlap* is
+the share of pairs tied in either layer that are tied in both. Advice and
+work overlap most (0.55), then advice and friendship (0.37), then work and
+friendship (0.29). To judge these, ask what chance would give: there are
+2,485 pairs of attorneys, so if the 717 advice pairs and the 726 work pairs
+were scattered independently, about 717 × 726 / 2,485 ≈ 209 pairs would
+be in both and the overlap would be 0.17. Friendship with either would
+overlap about 0.12. Every pair of layers overlaps two to three times as
+much as chance. The *degree correlation* asks whether an attorney with
+many ties of one kind has many of the other: +0.76 for advice and work.
+
+`layerStats` also adds three fields. `multiplexity` on each edge counts
+the layers its pair is tied in: of the 1,008 tied pairs, 400 are tied one
+way, 382 two ways and 226 all three. The picture keeps only those 226,
+and they mostly stay within an office: 203 of them (90%), against 73% of
+all tied pairs. `layercount` on each node counts its layers, and
+`participation` is 0 when all of a node's ties are in one layer and 1 when
+they are spread evenly. Here it is high for everyone (mean 0.93); the
+lowest, 0.72, are the two Providence associates with no friends in the
+firm.
+
+**Variations.** To study one layer on its own, take it as a subgraph:
+`subgraph(relation == "advice", "advice")`, as in [Groups made of ties and traits](#groups-made-of-ties-and-traits-advanced).
+`order=["friends", "advice", "cowork"]` sets the order of the layers in
+the tables.
+
+**Pitfalls.** The overlap counts pairs, not directions: if A asks B for
+advice and B calls A a friend, the pair counts as tied in both. Dense
+layers overlap more by chance than sparse ones, so compare an overlap with
+what chance would give for those two layers, as above, not with the
+overlap of a different pair.
+
+**See also.** [Does one relation predict another? (QAP)](#does-one-relation-predict-another-qap-advanced), for p-values on how strongly one relation goes with another.
 
 
 ## Reciprocity, triads and status [Intermediate]{.level}
@@ -1561,6 +1966,28 @@ a positive tie between groups. The best division now puts Gus on his own:
 his friendship with Fay crosses groups (error 0.2), but neither of his
 rivalries sits inside one. With two groups the error is 0.8.
 
+`signedClusters` needs to be told how many groups to look for.
+`spinglassClusters` (Reichardt and Bornholdt, with Traag and Bruggeman's
+version for negative ties) chooses the number itself. It reads the signs
+from the `weight` field, so copy them there first:
+
+```python
+g.edges.weight = sign
+spinglassClusters()
+spinglass_class >> color
+spinglassClusters(gamma=2)
+```
+
+It finds the same two camps as `structuralBalance`. A larger `gamma` asks
+for smaller groups: with `gamma=2` it finds three, Ann, Bob and Cy; Dee
+and Eve; Fay and Gus. Unlike `signedClusters(3)`, which left Gus alone,
+it breaks up the Dee–Eve–Fay triangle to keep Gus with his friend Fay and
+apart from his rival Dee. Use it when you don't know how many groups to
+expect, or when the ties have strengths as well as signs (−3 for a feud,
+−1 for a coolness). Forget the first line and every rivalry counts as a
+friendship. Here that happens to give the same two camps, so the mistake
+wouldn't show; check the weights before trusting the groups.
+
 `signedTriads(sign)` makes the comparison with chance (Leskovec,
 Huttenlocher and Kleinberg): it counts the triangles of each sign pattern
 and sets each count against what the same share of positive ties, placed
@@ -1624,6 +2051,20 @@ bitriangles(kind)                         # 4,683
 
 Event E8 is in the most butterflies (143), and Theresa Anderson is the
 woman in the most (91).
+
+To see who went to which combination of a few events, draw an UpSet plot.
+Each bar counts the women with one exact combination, and the dots below
+it say which:
+
+```python
+plotUpset(E7.neighbors(), E8.neighbors(), E9.neighbors())
+```
+
+All 18 women went to at least one of the three big events, but only 4 to
+all three. The largest combination is E8 and E9 without E7 (5 women),
+then E7 and E8 without E9 (4). Olivia and Flora went only to E9. Venn
+diagrams become unreadable past three sets; UpSet plots don't, so use them
+for overlaps among many events or groups.
 
 ## The core of a two-mode network [Intermediate]{.level}
 
@@ -1807,6 +2248,25 @@ the women) and E9 are the most central.
 **Variations.** `twoModeClusters(kind, "brim")` uses Barber's BRIM and
 splits the middle group differently. `bicluster(kind, 2)` asks for exactly
 two blocks.
+
+When you want a map rather than groups, *correspondence analysis*
+(Greenacre, 1984) places the women and the events in one space, so that
+women sit near the events they went to:
+
+```python
+correspondenceAnalysis(kind, layout=true)
+```
+
+![Women and events placed by correspondence analysis](img/sna-correspondence.png)
+
+The first axis carries 38% of the pattern. It runs from E1 to E5 and
+Evelyn's circle (Charlotte, Brenda, Laura) at one end, through the big
+events E7 and E8 in the middle, to E10 to E14 and Katherina's circle
+(Sylvia, Nora, Myra) at the other: Davis's two cliques, as a gradient
+instead of a boundary. The second axis (19%) sets Flora, Olivia and E11
+far apart from everyone. Coordinates are in `ca1` and `ca2`. Use it when
+the membership shades from one group to the other, or to find who sits
+between.
 
 ## Is it really two-mode? [Basic]{.level}
 
@@ -2115,6 +2575,26 @@ seeds spread across groups, because bridging ties carry them poorly. That's
 the opposite of the advice for simple contagions, where a single central
 seed does well.
 
+**Variations.** The threshold model asks about chosen seeds. *Bootstrap
+percolation* asks about random ones: start a random share of people
+active, let anyone with at least `k` active contacts become active, and see
+how far it goes. Plotting the final share against the starting share shows
+whether adoption creeps up or tips all at once:
+
+```python
+makeFromGDF("school-contacts-SIMULATED.gdf")
+bootstrapPercolation(6)
+makeFromGDF("sample.gdf")
+bootstrapPercolation(2)
+```
+
+In the school, where each pupil has many contacts, a behavior that needs
+six of them barely moves with 7.5% of pupils starting (9% end up active),
+then reaches 62% at 10% and 97% at 12.5%: it tips. In the sparse
+organization, needing only two contacts, it creeps from 29% at 5% to 74%
+at 50%, because people with one tie can never be persuaded. Use it to ask
+how many early adopters a complex contagion needs before it takes off.
+
 **See also.** [How far does it spread, and from where?](#how-far-does-it-spread-and-from-where-intermediate).
 
 ## How do opinions settle? [Intermediate]{.level}
@@ -2405,6 +2885,35 @@ hubs avoid each other more than any of these models' hubs do.
 This is a search by simulation, not a likelihood fit. Its result is only as
 good as the statistics you weight: `weights="clustering"` fits clustering
 alone.
+
+**Variations.** Any generator can join the comparison. Each stands for a
+different idea of how ties form:
+
+```python
+bestModel(["scale-free", "makeBarabasiAlbertAging(34, 2, aging=1)", "makeWattsStrogatz(34, 4, 0.1)", "makeGeometricRandom(34, 0.25)", "makeRandomRegular(34, 4)", "makeRMat(34, 78, directed=false)"])
+```
+
+- `makeBarabasiAlbertAging` is preferential attachment in which
+  newcomers lose their pull as they age, for networks where only recent
+  arrivals attract ties (papers, posts). It fits the club's degrees better
+  than plain preferential attachment (a gap of 0.12 against 0.17) and comes
+  second overall (0.82 against 0.84).
+- `makeWattsStrogatz(n, k, p)` is the small world with the rewiring
+  chosen by you rather than fitted. With 10% rewired, path lengths miss by
+  0.45.
+- `makeGeometricRandom(n, radius)` ties people who are close in space, as
+  in contact between neighbors or sensors. It comes nearest the club's
+  clustering (a gap of 0.10), but misses its assortativity by 0.92: in
+  space, busy places neighbor busy places, while the club's hubs avoid
+  each other.
+- `makeRandomRegular(n, k)` gives everyone exactly k ties. It scores
+  worst on degrees (0.53), as it should; its use is as a baseline with no
+  hubs at all.
+- `makeRMat(n, m)` places ties by repeatedly splitting the adjacency
+  matrix into quarters (Chakrabarti, Zhan and Faloutsos, 2004), giving
+  hubs and groups within groups, like the web. At 34 nodes it leaves some
+  isolated (the largest piece misses by 0.16); it is meant for large
+  synthetic test networks.
 
 ## Block models and graphons [Advanced]{.level}
 

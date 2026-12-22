@@ -60,10 +60,26 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
     state = {n: "S" for n in nodes}
     for n in immune:
         state[n] = "V"
+    # the nodes in each state, walked in node order so the random draws come in the same order
+    # as a scan of every node would make them (a step costs about the infected, not all nodes)
+    order = {n: i for i, n in enumerate(nodes)}
+    of = {"I": set(), "E": set(), "R": set()}
+
+    def put(n, st):
+        old = state[n]
+        if old in of:
+            of[old].discard(n)
+        if st in of:
+            of[st].add(n)
+        state[n] = st
+
+    def walk(st):
+        return sorted(of[st], key=order.__getitem__)
     when = {n: -1 for n in nodes}
     for n in start:
         if state[n] == "S":
-            state[n], when[n] = "I", 0
+            put(n, "I")
+            when[n] = 0
     fresh = [n for n in start if when[n] == 0]
     n_v = sum(1 for v in state.values() if v == "V")
     counts = Counts([(0, sum(1 for v in state.values() if v == "S"), len(fresh), 0)])
@@ -81,7 +97,7 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
                     if sum(1 for p in inc[n] if state[p] == "I") / len(inc[n]) >= th:
                         new.append(n)
         else:
-            sources = fresh if m == "cascade" else [n for n in nodes if state[n] == "I"]
+            sources = fresh if m == "cascade" else walk("I")
             for n in sources:
                 for nb, p in out[n]:
                     if state[nb] == "S" and nb not in seen and rng.random() < p:
@@ -89,20 +105,20 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
                         seen.add(nb)
                         src[nb] = n
         recovered, waned, onset = [], [], []
-        for n in nodes:
-            if state[n] == "I":
-                steps_in[n] += 1
+        infectious = walk("I")
+        for n in infectious:
+            steps_in[n] += 1
         if m in ("sir", "sis", "sirs", "seir"):
             if dur is not None:
-                recovered = [n for n in nodes if state[n] == "I" and t - since.get(n, 0) >= dur]
+                recovered = [n for n in infectious if t - since.get(n, 0) >= dur]
             else:
-                recovered = [n for n in nodes if state[n] == "I" and rng.random() < g_]
+                recovered = [n for n in infectious if rng.random() < g_]
         if m == "sirs" and w_ > 0:
-            waned = [n for n in nodes if state[n] == "R" and rng.random() < w_]
+            waned = [n for n in walk("R") if rng.random() < w_]
         if m == "seir":
-            onset = [n for n in nodes if state[n] == "E" and rng.random() < s_ig]
+            onset = [n for n in walk("E") if rng.random() < s_ig]
         for n in new:
-            state[n] = "E" if m == "seir" else "I"
+            put(n, "E" if m == "seir" else "I")
             if m != "seir":
                 since[n] = t
             if when[n] < 0:
@@ -110,16 +126,15 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
                 if n in src:
                     by[n] = src[n]
         for n in onset:
-            state[n] = "I"
+            put(n, "I")
             since[n] = t
         for n in recovered:
-            state[n] = "S" if m == "sis" else "R"
+            put(n, "S" if m == "sis" else "R")
         for n in waned:
-            state[n] = "S"
+            put(n, "S")
         fresh = new
-        s_ = sum(1 for v in state.values() if v == "S")
-        i_ = sum(1 for v in state.values() if v == "I")
-        e_ = sum(1 for v in state.values() if v == "E")
+        i_, e_ = len(of["I"]), len(of["E"])
+        s_ = len(state) - i_ - e_ - len(of["R"]) - n_v
         counts.append((t, s_, i_, len(state) - s_ - i_ - e_ - n_v))
         counts.exposed.append(e_)
         if m in ("sir", "sis", "sirs", "seir"):

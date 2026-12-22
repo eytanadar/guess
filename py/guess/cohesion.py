@@ -21,6 +21,7 @@ import math
 
 import numpy as np
 
+from . import igr
 from .model import BOOL, DOUBLE, EDGE, INT, GSet, GuessError, Node
 
 MAX_STEPS = 500000          # k-plex search budget
@@ -219,6 +220,40 @@ def reciprocity_by(gr, method, by, name):
 
 # ---- commands ------------------------------------------------------------------
 
+
+def local_bridge_spans(G):
+    """{(a, b): span} for each edge of networkx graph G whose ends share no
+    neighbor: the length of the shortest other path between them, -1 when
+    there is none (as networkx's local_bridges, which searches whole
+    components). Bridges need no search; for the rest a two-sided BFS stops
+    at the level where the sides meet."""
+    import networkx as nx
+    nb = {v: set(G[v]) - {v} for v in G}
+    cut = {frozenset(e) for e in nx.bridges(G)}
+    out = {}
+    for a, b in G.edges():
+        if a == b or nb[a] & nb[b]:
+            continue
+        if frozenset((a, b)) in cut:
+            out[a, b] = -1
+            continue
+        da, db, fa, fb, best = {a: 0}, {b: 0}, [a], [b], None
+        while fa and fb and best is None:
+            if len(fa) > len(fb):                          # grow the smaller side by a level
+                fa, fb, da, db = fb, fa, db, da
+            nxt = []
+            for u in fa:
+                for w in nb[u]:
+                    if w in da or (u == a and w == b) or (u == b and w == a):
+                        continue
+                    da[w] = da[u] + 1
+                    if w in db:
+                        best = da[w] + db[w] if best is None else min(best, da[w] + db[w])
+                    nxt.append(w)
+            fa = nxt
+        out[a, b] = -1 if best is None else best
+    return out
+
 def install(session):
     from .algorithms import store_partition, _nx
     from .structure import _directed, _undirected
@@ -239,13 +274,25 @@ def install(session):
         if len(G) > 3000:
             raise GuessError(f"{'nClans' if clans else 'nCliques'} compares every pair of nodes; "
                              f"{len(G)} is too many (3000 at most)")
+        nodes = list(G)
+        D = igr.distance_matrix(G, nodes=nodes)
         P = nx.Graph()
-        P.add_nodes_from(G)
-        for s, d in nx.all_pairs_shortest_path_length(G, cutoff=n):
-            P.add_edges_from((s, t) for t in d if t is not s)
-        found = [c for c in nx.find_cliques(P) if len(c) >= int(smallest)]
-        if clans:
-            found = [c for c in found if nx.is_connected(G.subgraph(c)) and nx.diameter(G.subgraph(c)) <= n]
+        P.add_nodes_from(nodes)
+        ii, jj = np.nonzero(np.triu((D <= n) & (D > 0), 1))
+        P.add_edges_from((nodes[i], nodes[j]) for i, j in zip(ii.tolist(), jj.tolist()))
+        found = igr.maximal_cliques(P, int(smallest))
+        if clans:          # an n-clan: an n-clique whose own subgraph has diameter n or less
+            if igr.module() is not None:
+                _ig, H, order, _p, _w = igr._from_nx(G)
+                at = {v: i for i, v in enumerate(order)}
+
+                def tight(c):
+                    sub = H.induced_subgraph([at[v] for v in c])
+                    return sub.is_connected() and sub.diameter() <= n
+            else:
+                def tight(c):
+                    return nx.is_connected(G.subgraph(c)) and nx.diameter(G.subgraph(c)) <= n
+            found = [c for c in found if tight(c)]
         return _groups(found, limit, f"{n}-{'clans' if clans else 'cliques'}", smallest)
 
     @cmd
@@ -290,13 +337,8 @@ def install(session):
         order = {v: i for i, v in enumerate(_sorted(core))}
         found, steps = [], [0]
 
-        def ok(u, P):
-            s = len(P) + 1
-            if len(adj[u] & P) < s - k:
-                return False
-            return all(len(adj[w] & P) >= s - k for w in P if u not in adj[w])
-
-        def grow(P, C, X):
+        def grow(P, C, X, din):
+            # din: each member's ties inside P, kept as P grows (a check is then two set operations)
             steps[0] += 1
             if steps[0] > MAX_STEPS:
                 return
@@ -306,17 +348,27 @@ def install(session):
                 return
             if len(P) + len(C) < smallest:
                 return
-            C = list(C)
-            while C:
-                v = C.pop(0)
+            for i, v in enumerate(C):
                 P2 = P | {v}
-                grow(P2, [u for u in C if ok(u, P2)], [u for u in X if ok(u, P2)])
+                din2 = {w: d + (w in adj[v]) for w, d in din.items()}
+                din2[v] = len(adj[v] & P)
+                need = len(P2) + 1 - k               # ties into P2 that a newcomer and every member need
+                # u fits if it has `need` ties into P2 and is tied to every member that can't lose another
+                tight = [w for w, d in din2.items() if d < need]
+                if tight:
+                    near = set.intersection(*(adj[w] for w in tight))     # tied to all of them
+                    C2 = [u for u in C[i + 1:] if u in near and len(adj[u] & P2) >= need]
+                    X2 = [u for u in X if u in near and len(adj[u] & P2) >= need]
+                else:
+                    C2 = [u for u in C[i + 1:] if len(adj[u] & P2) >= need]
+                    X2 = [u for u in X if len(adj[u] & P2) >= need]
+                grow(P2, C2, X2, din2)
                 X = X + [v]
 
         for v in _sorted(core):
             near = set(adj[v]).union(*(adj[u] for u in adj[v])) - {v}   # a k-plex this big has diameter <= 2
             grow({v}, [u for u in _sorted(near) if order[u] > order[v]],
-                 [u for u in _sorted(near) if order[u] < order[v]])
+                 [u for u in _sorted(near) if order[u] < order[v]], {v: 0})
         out = _groups(found, limit, f"{k}-plexes", smallest)
         if steps[0] > MAX_STEPS:
             print("stopped early (search too large): raise smallest= or lower k")
@@ -369,12 +421,10 @@ def install(session):
         Every edge gets its span in bridge_span (name= another): the length of
         the shortest other path between its ends (2 when the ends share a
         neighbor, 1 for a parallel edge, -1 when there is none). Direction is
-        ignored. Uses networkx's local_bridges."""
-        nx = _nx()
+        ignored."""
         gr = g()
         G = _undirected(gr)
-        span = {frozenset((a, b)): (-1 if math.isinf(s) else int(s))
-                for a, b, s in nx.local_bridges(G, with_span=True)}
+        span = {frozenset(e): s for e, s in local_bridge_spans(G).items()}
         f = gr.edge_schema.get(str(name)) or gr.addEdgeField(str(name), INT, 2)
         out = []
         for e in gr._edges_list():
@@ -549,12 +599,8 @@ def install(session):
                     raise GuessError("rege handles up to 300 nodes")
                 S = rege_matrix(_matrix(gr, nodes))
             elif similarity == "hops":
-                nx = _nx()
-                idx = {v: i for i, v in enumerate(nodes)}
-                D = np.full((n, n), np.nan)
-                for s, d in nx.all_pairs_shortest_path_length(_undirected(gr)):
-                    D[idx[s], [idx[t] for t in d]] = list(d.values())
-                D[np.isnan(D)] = np.nanmax(D) + 1
+                D = igr.distance_matrix(_undirected(gr), nodes=nodes)
+                D[~np.isfinite(D)] = (D[np.isfinite(D)].max() if np.isfinite(D).any() else 0) + 1
                 S = -D
             else:
                 raise GuessError('similarity should be "structural", "rege", "hops" or a matrix')
@@ -614,7 +660,8 @@ def install(session):
         """transitiveClosure() opens a copy of the graph in a new tab with an
         edge added from every node to every node it can reach (in an
         undirected graph, between every pair in the same piece), marked
-        implied = true; the original edges stay. use() goes back. Uses
+        implied = true; the original edges stay. use(name) goes back (the
+        message names the original). Uses
         networkx's transitive_closure."""
         nx = _nx()
         gr = g()

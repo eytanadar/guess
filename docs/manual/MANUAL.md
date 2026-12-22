@@ -3153,8 +3153,9 @@ use(home)
   goes. ORA calls the positive ones hubs and the negative ones bridges.
   `boundarySpanners(group)` finds nodes that are their group's only tie to
   another group. `superFriends(min, weight=)` counts strong two-way ties.
-  `oraStats(level)` gives span of control, average and minimum speed, and,
-  with a hierarchy level field, the lateral, sequential and skip links.
+  `oraStats(level)` gives span of control, average and minimum speed,
+  network levels, and the shares of reciprocal, pooled, sequential and skip
+  links; with a hierarchy level field, also the share of lateral links.
 
 **Meta-networks (as in ORA).** ORA studies an organization as one network of
 several kinds of node: agents (people), organizations, knowledge, resources,
@@ -3341,6 +3342,22 @@ Leskovec et al.; BSD license), ported to Python:
 - `cliqueCensus()`: how many cliques there are of each size, 3 and up
   (every clique, not just the largest ones `largestCliques()` finds);
   `perNode=true` also stores each node's counts in `cliques3`, `cliques4`, ...
+- `structures()`: a summary of the network as a short list of familiar
+  shapes: cliques and near cliques, stars, chains, and bipartite cores (VoG,
+  Koutra et al.). A shape is kept only if naming it, and listing the edges it
+  gets wrong, takes fewer bits than leaving its edges as noise. Each node's
+  first shape goes in `structure`; `panel=true` draws the shapes in a
+  gallery and `collapse=true` folds each into one node. Small or dense
+  networks often have none worth naming, and it says so.
+- `snapGroups(dept, k)`: starts from the groups of a field and splits them
+  until the members of each group link to the same other groups (k-SNAP,
+  Tian et al.). The table shows, for each group, the share of its members
+  linked to each other group; `collapseBy(snap_class)` draws the summary.
+- `supergraph()`: supernodes, superedges and corrections that rebuild the
+  network exactly, found by merging nodes two steps apart while the total
+  shrinks (Navlakha et al.). It prints how much smaller the summary is;
+  `lossless=false` drops the corrections and reports how many pairs the
+  summary then gets wrong. Each node's supernode goes in `supernode`.
 - `keyPlayers(k, goal=)`: the k nodes that together reach the most others
   (`"reach"`), whose removal breaks the network up most (`"fragment"`), or
   that are closest to everyone (`"closeness"`) (Borgatti's key player problem).

@@ -114,6 +114,21 @@ def rewired_arcs(n, A, rng, rounds=20, undirected=False):
     return A[np.argsort(key(A[:, 0], A[:, 1]))]
 
 
+
+def rewired_graph(G, seed=0, rounds=20):
+    """A copy of undirected simple networkx graph G with every degree kept and the
+    edges swapped at random (rewired_arcs, numpy): the null of double_edge_swap."""
+    import networkx as nx
+    nodes = list(G)
+    idx = {v: i for i, v in enumerate(nodes)}
+    A = np.array([(idx[a], idx[b]) for a, b in G.edges() if a != b], np.int64).reshape(-1, 2)
+    R = nx.Graph()
+    R.add_nodes_from(nodes)
+    if len(A) >= 2:
+        A = rewired_arcs(len(nodes), A, np.random.default_rng(seed), rounds=rounds, undirected=True)
+    R.add_edges_from((nodes[a], nodes[b]) for a, b in A.tolist())
+    return R
+
 def man_arcs(n, A, rng):
     """A random graph with the same numbers of mutual, one-way (and so empty) pairs as A (the
     U|MAN null of Holland & Leinhardt): the pairs at random, each one-way pair a random way."""

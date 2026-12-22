@@ -389,6 +389,60 @@ Kawai, Eades, Di Battista et al. and Davidson and Harel. PageRank blends
 the two roles into one score; HITS keeps them apart, which is how to find
 the best reading list (a hub) on a topic.
 
+## Rank papers from a few judgements [Intermediate]{.level}
+
+**You want** to sort a whole literature by how close each paper is to the
+kind of work you care about, and you can judge only a handful of papers
+yourself.
+
+::: ingredients
+**Ingredients:** `vis-papers.gdf` · `rankFromPreferences`
+:::
+
+```python
+makeFromGDF("vis-papers.gdf")
+removeDisconnected()
+paper = {n.label: n for n in g.nodes}
+theory = [paper["Kant 1996"], paper["Rosenstiehl 1986"], paper["Chrobák 1995"]]
+design = [paper["Herman 2000"], paper["Wongsuphasawat 2017"], paper["Doncheva 2012"]]
+rankFromPreferences([(a, b) for a in theory for b in design], smooth=0.1)
+rank >> color(blue, red, midpoint=0.49)
+for n in sortBy(rank)[-8:]: print(round(n.rank, 2), n.label, n.title[:50])
+for n in sortBy(rank)[:8]: print(round(n.rank, 2), n.label, n.title[:50])
+```
+
+![Papers colored by rank: near the planar-drawing algorithms (red), near the visualization tools (blue), no evidence (white)](img/text-rank-prefs.png)
+
+**How it works.** Each pair `(a, b)` says "rank a above b". Here three
+algorithm papers on planar drawing are each preferred to three papers about
+visualization systems and their users: nine judgements in all.
+`rankFromPreferences` (Agarwal's *ranking on graph data*, 2006) gives
+every paper a score in `rank` that keeps those nine orders and changes
+little along a citation. So a paper takes the side of the papers it cites
+and is cited by. The top of the list is convex and grid drawings of planar
+graphs (Bonichon 2007, Felsner 2001, Chrobák 1997); the bottom is
+visualizations of neural networks and of genetic or protein data (TensorFlow's
+graph viewer, NetView). Checked against OpenAlex's keywords, a theory paper
+outranks a design paper 96.5% of the time, among the 205 papers that
+carry one kind of keyword and not the other.
+
+**Variations.** Agarwal's own examples rank in levels: a document's own
+newsgroup first, then the rest of its category, then everything else. Give
+a third weight to say how far apart two levels are:
+`(a, b, 2)` asks for a gap twice as wide as `(a, b)`.
+[*Biology: Rank genes from a few known ones*](GUESS-for-biology.html#rank-genes-from-a-few-known-ones-intermediate)
+does this with three levels.
+
+**Pitfalls.** `smooth` sets how far the judgements spread. At 1, the
+default, the network pulls every paper toward the middle and the two
+sides blur; at 0.1 they reach only a few citations out. Papers far from
+every judged paper stay near the middle (about 0.49): no evidence either
+way, which is not the same as "in between". Labels are not unique (954
+labels for 1,044 papers), so check that `paper[...]` found the paper you
+meant.
+
+**See also.** [Explore a citation network](#explore-a-citation-network-basic) and [Name the research fronts](#name-the-research-fronts-intermediate).
+
 ## Cumulative advantage [Intermediate]{.level}
 
 **You want** to know why a few papers collect most of the citations, and

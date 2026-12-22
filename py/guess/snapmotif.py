@@ -198,10 +198,11 @@ def ncp(adj, seeds, alphas, max_size, rng):
     # shortcut: one eps (push work <= total/alpha per seed); vary eps too, as SNAP's ncpplot, if large graphs need it
     eps = 1.0 / total
     live = [u for u, nb in enumerate(adj) if nb]
+    degs = [sum(nb.values()) for nb in adj]
     best = {}
     for s in rng.sample(live, min(seeds, len(live))):
         for alpha in alphas:
-            p, deg = approx_ppr(adj, [s], alpha, eps)
+            p, deg = approx_ppr(adj, [s], alpha, eps, degs)
             order, prof, _ = sweep(adj, deg, p)
             for size, c in prof:
                 if size > max_size:

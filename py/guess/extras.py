@@ -307,12 +307,8 @@ def install(session):
             acc = {k: 0.0 for k in raw}
             rng = random.Random(seed)
             for t in range(max(1, int(trials))):
-                R = G.copy()
-                try:
-                    nx.double_edge_swap(R, nswap=4 * R.number_of_edges(), max_tries=40 * R.number_of_edges(),
-                                        seed=rng.randint(0, 10 ** 9))
-                except nx.NetworkXException:
-                    pass
+                from .structure import rewired_graph
+                R = rewired_graph(G, seed=rng.randint(0, 10 ** 9))
                 rr = nx.rich_club_coefficient(R, normalized=False)
                 for k in acc:
                     acc[k] += rr.get(k, 0.0)

@@ -3170,7 +3170,9 @@ def install(session):
         and reliable, often better than Kamada-Kawai. iterations= sets the
         number of passes (30), weight= an edge field used as edge lengths,
         eps= how small the last steps get (0.01), seed= the random start.
-        Each connected component is laid out on its own, then packed."""
+        Each connected component is laid out on its own, then packed;
+        components of more than 3,000 nodes are refused (use pivotMDSLayout
+        or drlLayout)."""
         s = lay.snap()
         n_iter = _iters(iterations, 30)
         if n_iter < 1:

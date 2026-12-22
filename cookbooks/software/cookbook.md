@@ -239,7 +239,104 @@ two-module cycles (`algorithms`–`igr`, `model`–`states` and
 three are safe. `feedbackEdges()` lists a small set of edges whose removal
 would break every cycle: the places to refactor first.
 
-**See also.** [Case study: the cycle hidden in `import networkx as nx`](#case-study-the-cycle-hidden-in-import-networkx-as-nx-intermediate) and [*Biology: Find the feedback loops*](GUESS-for-biology.html#find-the-feedback-loops-advanced).
+**Variations.** When you only need to know *whether* there is a cycle,
+`isAcyclic()` answers in one call: `False` for GUESS. It suits a check run
+after every change, in a test or a build script, that fails as soon as a
+new cycle appears. It follows only directed edges, so an import graph
+with no cycles is what dependency tools call a DAG. For networkx it stays
+`False` even after the package root is removed: the knot in
+`networkx.utils` is still there.
+
+**See also.** [From cycles to layers](#from-cycles-to-layers-intermediate), [Case study: the cycle hidden in `import networkx as nx`](#case-study-the-cycle-hidden-in-import-networkx-as-nx-intermediate) and [*Biology: Find the feedback loops*](GUESS-for-biology.html#find-the-feedback-loops-advanced).
+
+## From cycles to layers [Intermediate]{.level}
+
+**You want** the diagram an architect would draw: each module once, each
+import cycle as one box, and only the imports that aren't implied by
+others.
+
+```python
+makeFromGDF("guess-imports.gdf")
+isAcyclic()                                       # False: there are import cycles
+members = {}
+for n in g.nodes: members.setdefault(n.strongcomponent, []).append(n.label)
+knots = collapseBy(strongcomponent, smallest=2)   # each cycle becomes one node
+for k in knots: k.label = " + ".join(sorted(members[k.strongcomponent]))
+isAcyclic()                                       # True
+implied = transitiveReduction()
+len(implied), len(g.edges)
+implied.visible = False
+labelBy(label)
+g.nodes.labelpos = "inside"
+fitNodesToLabels()
+dotLayout()
+```
+
+![Import cycles as single boxes, implied imports hidden](img/sw-cycles-layers.png)
+
+**How it works.** Two steps turn an import graph into a layer diagram.
+First, `collapseBy(strongcomponent, smallest=2)` replaces each import
+cycle by a single node. In GUESS the three two-module cycles become
+`algorithms + igr`, `model + states` and `styles + visuals`, and the 42
+modules become 39. Modules in a cycle can't be put one above the other,
+so they share a box. What's left has no cycles, and `isAcyclic()` now
+says `True`.
+
+Second, `transitiveReduction()` marks the imports that are implied by a
+longer chain: if `session` imports `layouts`, and `layouts` imports
+`model`, then a direct import from `session` to `model` adds nothing to
+the layering. It marks 29 of the 91 imports as `redundant` and returns
+them. Hidden, they leave 62. Most of the hidden ones point at the bottom
+layer. Twelve modules import `colors` directly, but every one of them
+also reaches it through `model + states`, which is the only import of
+`colors` the diagram keeps. `session` loses eight of its imports the
+same way.
+
+The hidden imports are still in the code. The diagram shows which
+modules sit above which, not everything each module uses.
+
+**Variations.** Once the graph has no cycles, `strahler()` measures how
+much each module's dependencies branch:
+
+```python
+strahler()
+strahler_number >> color(lightgray, purple)
+[(k, len(strahler_number == k)) for k in (1, 2, 3)]
+```
+
+A module that imports nothing scores 1. A module scores one more than
+its highest-scoring import when two or more of its imports share that
+top score. Otherwise it takes that top score unchanged. A long chain
+still scores 1, so the number counts places where the dependencies fork,
+not how deep they go or how many there are. In GUESS, 21 modules score 1,
+15 score 2, and only `guess`, `session` and `commands` score 3, although
+`session` imports 29 modules and `commands` 8.
+
+**Pitfalls.** `strahler()` follows the edge directions only when every
+edge is directed and there are no cycles. On the raw import graph,
+which has cycles, it treats the edges as undirected, builds a spanning
+tree from the middle of the graph and scores that, so the result no
+longer follows the imports. Collapse the cycles first, as above. Also,
+the number was made for trees, where every branch is separate. In an
+import graph, the same module is shared by many importers and is counted
+under each one. `dot`, `formats` and `gexf` each score 2 only because
+each imports both `colors` and `model + states`. `commands` scores 3
+because it imports all three of them: what looks like three branches is
+the same two modules counted three times.
+Removing the implied imports (`remove(implied)` before `strahler()`)
+leaves 30 modules at 1, 7 at 2 and 2 at 3.
+
+`transitiveReduction()` stops with an error if any cycle is
+left (it names `feedbackEdges()` as the way out). Removing the feedback
+edges also works, but it throws an import away. Collapsing the cycle keeps
+every import and admits that the modules in it are one unit.
+`expandAll()` brings the modules back.
+
+`condenseGraph()`, despite its name, does something else: it removes
+leaves and short chains to simplify a network's shape, and deletes
+modules on the way. For import cycles use `collapseBy(strongcomponent)`.
+
+**See also.** [Draw the layers](#draw-the-layers-basic), [Find the import cycles](#find-the-import-cycles-intermediate) and [*Kitchen: Collapse groups into single nodes*](GUESS-for-core.html#collapse-groups-into-single-nodes-intermediate).
 
 # Change impact
 
@@ -261,6 +358,26 @@ that can be affected by a change to `model` are its *ancestors*: everything
 that imports it, directly or through others. Here that's 34 of 42 modules.
 Change it carefully and test widely. `descendants(m)` goes the other way:
 everything `m` needs, which is what you must ship or mock to test it alone.
+
+**Variations.** To rank every module by its blast radius at once, rather
+than asking module by module, add an edge for every path:
+
+```python
+makeFromGDF("guess-imports.gdf")
+transitiveClosure()
+for n in sortBy(indegree)[-4:]: print(n.module, n.indegree)
+use("main")
+```
+
+`transitiveClosure()` opens a copy of the graph in a new tab, with an
+edge from each module to every module it reaches; the 144 added edges are
+marked `implied`. A module's indegree there is the number of its
+ancestors: 34 for `model` (as above), 34 for `states`, which is in a cycle
+with it, 35 for `colors` and 36 for `_colortable`, the table of color names
+at the very bottom. Outdegree gives each module's `descendants` the same way:
+`session` reaches 40 modules. Use it to make a "riskiest to change" list
+for a whole package, or to compare two snapshots of it. `use("main")`
+goes back to the original graph.
 
 **See also.** [Who controls access to whom?](#who-controls-access-to-whom-advanced) and [*Ecology: What does a predator depend on?*](GUESS-for-ecology.html#what-does-a-predator-depend-on-basic).
 

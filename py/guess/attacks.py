@@ -21,6 +21,7 @@ import random as _random
 
 import numpy as np
 
+from . import igr
 from .model import INT, Field, GSet, GuessError, NODE, check_time
 
 ADAPTIVE = ("adaptive degree", "adaptive betweenness", "adaptive pagerank")
@@ -180,7 +181,7 @@ def centrality(kind, n, adj, alive, seed=0):
     nx, G = _subgraph_nx(n, adj, alive)
     if kind == "betweenness":
         k = None if G.number_of_nodes() <= 1000 else 200         # sampled sources on big graphs
-        c = nx.betweenness_centrality(G, k=k, seed=seed, normalized=False) if G.number_of_edges() else {}
+        c = igr.nx_betweenness(G, k=k, seed=seed) if G.number_of_edges() else {}
     elif kind == "pagerank":      # numpy power iteration: nx.pagerank needs scipy, missing in the browser
         deg = np.array([sum(1 for y in adj[x] if alive[y]) if alive[x] else 0 for x in range(n)], float)
         live = np.array(alive, float)
@@ -392,7 +393,7 @@ def edge_order(method, n, adj, pairs, values=None, seed=0, stop=1):
         G.add_nodes_from(range(n))
         G.add_edges_from(p for i, p in enumerate(pairs) if present[i])
         k = None if n <= 1000 else 200
-        c = nx.edge_betweenness_centrality(G, k=k, seed=seed, normalized=False)
+        c = igr.nx_betweenness(G, k=k, seed=seed, edges=True)
         return {index[(min(a, b), max(a, b))]: v for (a, b), v in c.items()}
     if m == "betweenness":
         c = ebc()

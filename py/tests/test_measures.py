@@ -102,9 +102,10 @@ def test_bridging_coefficient_and_centrality(s):
 def test_weighted_bridging_uses_inverse_weights(s):
     G = karate(s)
     said = run(s, "weightedBridging()")
+    from fractions import Fraction
     H = nx.Graph()
     for a, b, d in G.edges(data=True):
-        H.add_edge(a, b, dist=1 / d["weight"])
+        H.add_edge(a, b, dist=Fraction(1, int(d["weight"])))     # exact: 1/3 + 1/6 ties with 1/2, as igraph counts it
     btw = nx.betweenness_centrality(H, weight="dist", normalized=False)
     assert ev(s, "n0.wbetweenness") == pytest.approx(btw[0] / (33 * 32 / 2))     # the computed field, normalized
     assert ev(s, "n0.wbridging") == pytest.approx(btw[0] * ev(s, "n0.bridging_coef"))

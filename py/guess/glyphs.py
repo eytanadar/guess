@@ -140,9 +140,11 @@ def install(session):
     @cmd
     def borderBy(field, width=2.5):
         """borderBy(field) gives node borders a distinct color per value of a
-        field (as colorize does for fills) and widens them."""
+        field (as colorize does for fills) and widens them (a display-wide
+        border width). Nodes with no value keep their border."""
         f = _field_arg(field, "borderBy")
-        grps = sorted(group_by(f.elements(), f), key=len, reverse=True)
+        grps = sorted((g_ for g_ in group_by(f.elements(), f) if f.get(next(iter(g_))) not in (None, "")),
+                      key=len, reverse=True)
         for grp, c in zip(grps, colors.distinctColors(len(grps), seed=7)):
             grp.strokecolor = c
         view.border_width = float(width)
