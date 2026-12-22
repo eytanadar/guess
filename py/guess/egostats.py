@@ -319,6 +319,10 @@ def install(session):
         G = _undirected(g())
         if len(S) >= len(G):
             raise GuessError("the group should leave some nodes outside it")
+        # networkx's group betweenness goes wrong when two group members' hashes collide in a
+        # set (nodes hash by address, so at random): small integers never collide
+        idx = {v: i for i, v in enumerate(G)}
+        G, S = nx.relabel_nodes(G, idx), [idx[v] for v in S]
         return {"degree": float(nx.group_degree_centrality(G, S)),
                 "closeness": float(nx.group_closeness_centrality(G, S)),
                 "betweenness": float(nx.group_betweenness_centrality(G, S))}

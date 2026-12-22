@@ -84,3 +84,10 @@ def test_ego_stats_directed_modes():
     assert val(s, "egoStats(nodes=[a], mode='out')").value[0]["size"] == 1
     assert val(s, "egoStats(nodes=[a], mode='in')").value[0]["size"] == 1
     assert val(s, "egoStats(nodes=[a])").value[0]["size"] == 2
+
+
+def test_group_betweenness_does_not_depend_on_node_hashes():
+    # networkx gets it wrong when group members' hashes collide; nodes hash by address
+    for _ in range(60):
+        s = _graph([("a", "b"), ("b", "c"), ("c", "d"), ("d", "e")])
+        assert val(s, "groupCentrality([b, c])")["betweenness"] == pytest.approx(2 / 3)

@@ -89,10 +89,15 @@ e.g. `makeFromGDF("karate.gdf")`. Each is downloaded the first time it's used.
 
 *File → Files…* holds documents for the session: upload a text, a table or
 an image without opening it as a graph, then read it by name
-(`makeFromSentences("notes.txt")`, `open("notes.txt").read()`). The dialog
-lists what you've uploaded or written and removes files. Drop several
-files on the dialog to upload them all at once. They're kept in the
-tab's memory only: reloading the page or *Start fresh* removes them.
+(`makeFromSentences("upload/notes.txt")`, `open("upload/notes.txt").read()`).
+The dialog lists what you've uploaded or written and removes files. Drop
+several files on the dialog to upload them all at once. In the browser,
+every file you upload, drop on the page or open with *File → Open…* goes
+in `upload/` and is kept in the browser, so a later visit can read it again
+(`makeFromPajek("upload/foo.net")`) until you remove it here or *Start
+fresh*. Files your code writes stay in the tab's memory only. The desktop
+app reads files from your disk, so it keeps uploads by their name alone
+and only until you close it.
 
 If you want to run your own copy, on a laptop with no network or on your
 group's web server, see [Deploying GUESS](#deploying-guess).
@@ -108,10 +113,13 @@ The window has three parts:
   command you run becomes a numbered cell above it, followed by its output.
   You can drag the divider between the graph and the console. On a narrow
   screen the console moves below the graph.
-- **The menu bar** (top): *File*, *Edit*, *View*, *Best*, *Layout*,
-  *Analyze* and *Help*. *Best* is a quick start: each item compares several
-  layouts, clusterings, backbones, link predictors, models or attacks on
-  your graph and keeps the best. Longer menus group their items in submenus (▸): hover over one, or
+- **The menu bar** (top): *File*, *Edit*, *View*, *Groups*, *Layout*,
+  *Analyze* and *Help*. Items named "Choose the best …" are a quick start:
+  each compares several layouts, clusterings, backbones, link predictors,
+  models or attacks on your graph and keeps the best (*Layout → Choose the
+  best layout…*, *Analyze → Communities → Choose the best method…* and so
+  on). Items that need a selection are greyed until there is one; their
+  tooltip says what to select. Longer menus group their items in submenus (▸): hover over one, or
   use the arrow keys. Some items, such as *File → Open from the web →
   Wikipedia links…*, put a command in the code cell for you to edit and run.
   Then come the toolbar icons (below), a *Search* box, *Stop*, and a
@@ -194,9 +202,9 @@ There are several ways in:
 - When something goes wrong, the error names the line and, for misspelled
   names, the name you probably meant. Click *details* for the full Python
   traceback.
-- **Help → Manual** opens this manual in a new tab, as a web page, PDF, EPUB
-  or Word file. **Help → Cookbooks** has runnable recipes by field, and
-  **Help → Networks explainers** small interactive programs for each section
+- **Help → Documentation → Manual** opens this manual in a new tab, as a web page, PDF, EPUB
+  or Word file. **Help → Documentation → Cookbooks** has runnable recipes by field, and
+  **Help → Documentation → Networks explainers** small interactive programs for each section
   of Mark Newman's textbook *Networks*, and **Help → Networks, Crowds, and
   Markets explainers** more for the topics of David Easley and Jon
   Kleinberg's textbook. **Help → GitHub** opens the project's
@@ -352,6 +360,13 @@ Made a mess? Press **Cmd/Ctrl+Z** (when the cursor isn't in the code cell),
 choose *Edit → Undo*, or type `undo()`. Each command is one step, and
 undone cells are struck through in the console. Redo brings them back.
 
+A cell that stops with an error is undone by itself: nothing it did before
+the error is kept, not even its variables, the panels and charts it opened or the
+click handlers it set. Its error stays above the code
+cell until your next command, and its code goes back into the code cell
+with the error's line marked, ready to fix and run again. A command you
+stop yourself (the Stop button, or `setTimeLimit`) keeps what it did.
+
 GUESS also has analysis commands that simplify common tasks. First, let's
 put things back: `g.nodes.visible = true`, `g.edges.color = dandelion` and
 `g.nodes.color = cornflowerblue` (the defaults). Now type `density()`. This
@@ -397,24 +412,48 @@ There are three ways to get a graph into GUESS:
 
 ## 4.1 Opening files
 
-*File → Open…* (or drag and drop) understands these formats. A file without
+*File → Open…* (or drag and drop) understands these formats. Some files
+add to the graph instead of replacing it: a Pajek partition (`.clu`),
+vector (`.vec`), permutation (`.per`) or cluster (`.cls`) runs
+`readPartition`, `readVector`, `readPermutation` or `readCluster`, each of
+which gives the nodes a field. GUESS also looks at what's in a file: one
+number per line under a `*Vertices` header is one of these whatever its
+extension. When a file could be read more than one way, GUESS asks which.
+For example, a table whose first column names this graph's nodes could be
+a new graph or sets for `readSets`. Likewise, a matrix over its nodes could
+be a new graph or `readMatrix`, and a list of its node names a new graph or
+`readNames`. A file without
 node positions is laid out with `frLayout()` as it opens, when it has up to
-1,000 nodes; a larger one gets a *lay it out* link (`fcoseLayout()`) after the
+1,000 nodes; a larger one is placed at random and pulled toward its
+neighbors (`randomLayout(smooth=3)`, quick at any size, edges much shorter
+than a plain scatter), with a *lay it out* link (`fcoseLayout()`) after the
 "loaded" line. Random-graph generators that don't place their nodes
-(`makeSimpleRandom`, `makeErdosRenyiRandom`, ...) get the same. This happens
+(`makeSimpleRandom`, `makeErdosRenyiRandom`, ...) get the same. The other
+generators (`makeRMat`, `makeLFR`, `makePriceModel`, ...) run `frLayout()` up
+to 3,000 nodes and `randomLayout(smooth=3)` above that, in scripts too. This happens
 only for commands run in the console: scripts and explainers get the nodes
 where the file or generator left them.
+
+Compressed files open too: a `.gz`, `.bz2` or `.xz` file is unpacked and the
+file inside opened as usual (`makeFromFile("net.graphml.gz")`). A `.zip`
+holding one graph file opens it; one holding several asks which, and in the
+console you name it: `makeFromFile("data.zip", "edges.csv")`. 7-Zip (`.7z`)
+and Unix `.Z` files aren't read: unpack those first.
 
 | extension | format | command |
 |---|---|---|
 | `.gdf` | GUESS data file (section 4.2) | `makeFromGDF("f.gdf")` |
 | `.gexf` | Gephi | `makeFromGEXF("f.gexf")` |
+| `.gephi` | Gephi project (the graph, its columns, colors, sizes, positions and time intervals; not the appearance or layout settings) | `makeFromGephi("f.gephi")` |
 | `.graphml`, `.xml` | GraphML | `makeFromGraphML("f.graphml")` |
 | `.gml` | GML (networkx, igraph, yEd, Cytoscape) | `makeFromGML("f.gml")` |
 | `.dot`, `.gv` | Graphviz DOT | `makeFromDOT("f.dot")` |
 | `.json` | graphology / sigma.js JSON (sigma.js 2+, and the older sigma JSON that Gephi exports), or Cytoscape.js JSON: GUESS tells them apart | `makeFromJSON("f.json")` |
 | `.mmd`, `.mermaid` | Mermaid flowchart (laid out in layers in its own direction; subgraphs become a `cluster` field and labeled hulls) | `makeFromMermaid("f.mmd")` |
-| `.net` | Pajek | `makeFromPajek("f.net")` |
+| `.net`, `.paj` | Pajek network or project (a project's partitions, vectors, permutations and clusters become fields) | `makeFromPajek("f.net")` |
+| `.clu`, `.vec`, `.per`, `.cls` | Pajek partition, vector, permutation, cluster: fields for the current graph | `readPartition("f.clu")` |
+| `.vna` | NetDraw (UCINET) | `makeFromVNA("f.vna")` |
+| `.tlp` | Tulip | `makeFromTLP("f.tlp")` |
 | `.dl` | UCINET DL | `makeFromDL("f.dl")` |
 | `.csv`, `.tsv` | edge table, node table, adjacency matrix or list (as Gephi reads them) | `makeFromCSV("edges.csv", "nodes.csv")` |
 | `.guess` | a saved GUESS session | `makeFromSession("s.guess")` |
@@ -428,7 +467,7 @@ such as `pagerank`, are computed again for the new graph.
 
 An opened file is also copied into GUESS's own file space, so the command
 form works on it afterward. If you dropped `office.gdf` on the window,
-`makeFromGDF("office.gdf")` reloads it. *File → Paste data…* takes a table
+`makeFromGDF("office.gdf")` reloads it. *File → Paste a table…* takes a table
 copied from a spreadsheet.
 
 GML and DOT files bring their layout with them when they have one: GML
@@ -1123,8 +1162,8 @@ Graphviz) runs to its end before either notices.
 
 The spring layouts (`forceAtlas2Layout`, `frLayout`, `springLayout`,
 `weightedSpringLayout`, `physicsLayout`) can also keep running while you
-work, as in Gephi: add `continuous=true`, or tick *Layout → Run continuously
-(ForceAtlas2)*. The console stays free. A node you drag stays under the
+work, as in Gephi: add `continuous=true`, or tick *Layout → Run ForceAtlas2
+continuously*. The console stays free. A node you drag stays under the
 pointer, held in place while the rest of the layout moves around it, until
 you let go; change the graph and the layout carries on from there. `stopLayout()`, Esc (on the graph) or
 starting another layout stops it. Continuous running isn't recorded for undo.
@@ -1159,7 +1198,7 @@ stopLayout()
 | `circleLayout()` | a circle; `circleLayout(dept)` makes one circle per group |
 | `hiveLayout(axis, position)` | a hive plot (below) |
 | `scatterLayout(x, y)` | a scatter plot of two fields |
-| `randomLayout()` | random positions |
+| `randomLayout()`, `randomLayout(smooth=3)` | random positions; smooth= then pulls each node toward its neighbors a few times (quick, much shorter edges) |
 | `drlLayout()`, `lglLayout()`, `umapLayout()` | for large graphs (igraph, section 7.9): DrL (tens of thousands of nodes, clusters well apart), LGL (grown from a root), UMAP (tight islands) |
 | `dhLayout()` | Davidson–Harel: even spacing, few crossings; small graphs |
 | `dotLayout(rankdir="TB", clusters=None)` | Graphviz dot: layers with few crossings, long edges routed around nodes; `clusters=dept` keeps groups together |
@@ -1196,7 +1235,7 @@ communities, `ciseLayout(louvain_class)` puts each on its own circle.
 **Measuring and picking a layout.** `layoutStats()` measures the drawing on
 screen. `bestLayout()` tries several layouts from the current positions,
 measures each, keeps the best and prints a table of all of them. From the
-menu, *Best → Layout…* first asks which layouts to try: the
+menu, *Layout → Choose the best layout…* first asks which layouts to try: the
 usual five are ticked, and a dozen more (BigAngle, spectral, fCoSE, Cola,
 DrL and others) can be added. Every layout tried is kept: click its name in the table (or
 type `morph("kkLayout()")`) to animate back to it, fitted to the view.
@@ -1229,8 +1268,8 @@ and overlaps count on a log scale, so one hopeless layout doesn't make the
 rest look alike. By default `bestLayout` tries one quick layout from each
 family: `forceAtlas2Layout(linLog=true)` (energy), `frLayout` (spring),
 `kkLayout` (stress), `lglLayout` (multilevel) and `motifLayout` (structure
-first). Best → Layout… offers the rest, grouped by family,
-and Analyze has the same kind of dialog for `bestClusters`, `bestBackbone`,
+first). *Layout → Choose the best layout…* offers the rest, grouped by family,
+and Analyze and File have the same kind of dialog for `bestClusters`, `bestBackbone`,
 `bestModel`, `bestLinks` and `bestAttack`. Edges count as straight lines between node
 centers. With labels showing, `bestLayout` measures `labelClutter` with every
 layout scaled to the size of the drawing you started from, so a layout
@@ -1411,6 +1450,22 @@ straight back toward the center of the largest, nearest first, until it is
 about to touch a node already there. Components with a fixed node stay put.
 `pullComponents(false)` turns this off; `binPackLayout()` packs components
 side by side instead.
+
+**Laying out some nodes.** `layoutOnly(sel)` lays out just those nodes and
+leaves every other node where it is. By default it runs ForceAtlas2 with the
+rest pinned, so the nodes settle among their neighbors. Give it another
+layout and the nodes are arranged by themselves, sized so their edges are as
+long as the rest of the graph's (but no bigger than the area they took up),
+and centered there; their links to the rest can then be long:
+
+```python
+layoutOnly(dept == 'dept1')                    # settle them among their neighbors
+layoutOnly(dept == 'dept2', circleLayout)      # a circle where they were
+layoutOnly(dept == 'dept3', "kkLayout", tidy=false)   # by name; without nudging them apart
+```
+
+Right-click a selection for *Lay out just these*, or use *Layout → Lay out
+just the selection*.
 
 ![louvainClusters(); louvain_class >> color; pagerank >> size(6, 40); forceAtlas2Layout(linLog=true, preventOverlap=true)](img/fa2.png){width=80%}
 
@@ -3548,6 +3603,8 @@ dept >> collapse           # one node per department (3 or more people), edges m
 expandAll()
 collapse(dept == 'dept3', 'dept3group')
 expand(dept3group)
+both = collapse([collapse(dept == 'dept3')] + list(dept == 'dept4'), 'both')   # a group in a group
+ungroup(both)              # opens every level, back to the nodes (expand opens one)
 ```
 
 A meta-node's area grows with how many nodes it holds, and double-clicking
@@ -3555,7 +3612,7 @@ it expands it. `collapseBy()` with no field finds communities first, as
 `nodeTrix()` does. Groups are named after their value: `dept3` for
 department 3, or `louvain_class_3` when the value alone doesn't say which
 field it came from. `collapseBy` then pushes nodes apart so the groups
-don't overlap. *Edit* has *Communities as groups* and *Expand all groups*.
+don't overlap. *Groups* has *Communities as → Groups* and *Expand all groups*.
 
 **Drawing groups.** A meta-node can show what it stands for. `show=` picks
 how when collapsing, and `showGroupsAs` changes it afterward:
@@ -3565,6 +3622,7 @@ collapseBy(show="pie", by=dept)                  # each community: a pie of its 
 showGroupsAs("thumbnail")                        # each: a small drawing of its members and links
 showGroupsAs("hull")                             # each: the shape around its members, where they were
 showGroupsAs("hull", shape="ellipse")            # ... or "box", "roundbox", "blob"
+showGroupsAs("matrix", groups=[n for n in g.nodes if isGroup(n)][:1])   # one group as its adjacency matrix
 showGroupsAs("node")                             # plain nodes again
 groupRepresentations()                           # the ways there are
 ```
@@ -3578,8 +3636,10 @@ roundbox, ellipse or blob. Collapsing to a hull, and expanding one, fades
 the members out and in where they are instead of sliding them. Exports
 (SVG, PDF, TikZ, HTML) draw a blob as the plain hull.
 
-![Two karate club communities collapsed with show='hull' and each shape=. The other nodes stay on top; links to a group meet its edge.](img/hullgroups.png) *Edit → Draw groups as*
-has the same choices. Undo takes a change back, and saved sessions keep it.
+![Two karate club communities collapsed with show='hull' and each shape=. The other nodes stay on top; links to a group meet its edge.](img/hullgroups.png) *Groups → Draw groups as*
+has the same choices and checks the one every group is drawn with (none when they
+differ); right-click a group for *Show as*, and for *Ungroup* when it holds other
+groups. Without `groups=`, matrices keep their matrix unless you ask for `"matrix"`. Undo takes a change back, and saved sessions keep it.
 
 You can add your own. A representation is a function that gets one group
 and returns marks placed in the node's box, from 0 to 1 across and down:
@@ -3631,7 +3691,7 @@ links from neighboring rows blend into bands as wide as their number),
 out at each end) and `"aggregate"` (one link per pair, labeled with how many
 it stands for). `groupLinks()` goes back to the defaults: one link per
 neighbor for a meta-node, every link for a matrix. `nodeTrixLinks(mode)` is
-the same command. *Edit → Links between groups* has these too.
+the same command. *Groups → Links between groups* has these too.
 `bundleEdges()` also bundles from a matrix's ports.
 
 ```python
@@ -3739,6 +3799,11 @@ are saved with the session.
 | `figure("fig.pdf", width=3.5, legends="right")` | the whole graph at a printed size for a paper (PDF, SVG, PNG or JPEG, by the ending), legends beside it (below) |
 | `printFigure()` | prints the graph and its legends (*File → Print…*, Cmd+P) |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
+| `exportXGMML("g.xgmml")`, `exportExcel("g.xlsx")`, `exportVNA("g.vna")`, `exportTLP("g.tlp")` | the graph, its fields, positions, colors and sizes, for Cytoscape, Excel, NetDraw and Tulip. NetDraw and Tulip ties are directed, so an undirected edge is written both ways |
+| `exportDL("g.dl")`, `exportTGF(...)`, `exportSIF(...)`, `exportNNF(...)` | just the network (names, labels, weights or interactions), for UCINET, yEd and Cytoscape |
+| `exportRDF("g.nt")` | RDF N-Triples (also Turtle): node fields as typed values, edges as triples named by `predicate` or the label |
+| `exportPermutation(degree)`, `exportCluster(degree > 3)` | a Pajek permutation (`.per`) or cluster (`.cls`), alongside `exportPartition` and `exportVector` |
+| `exportPajekZip("g.zip")` | a zip for Pajek: the network (`.net`), a project with everything (`.paj`), and a `.clu`, `.vec` or `.cls` file per node field (`partitions=`, `vectors=`, `clusters=`, `permutations=` choose them) |
 | `exportMermaid("g.mmd", direction="LR")` | a Mermaid flowchart to paste into Markdown (GitHub, GitLab, Notion, Obsidian): labels, shapes, directed and undirected links, colors, subgraphs from the `cluster` field. Mermaid lays it out itself, so positions are not kept. Worked examples: *Mermaid diagrams for Markdown* on the manual's web site |
 | `exportTikZ("g.tex", width=8)` | a TikZ picture for LaTeX, `width` cm wide, drawn from the fields (positions, shapes, colors, visible labels, arrows, dashes, arcs). `\input{g.tex}` it after `\usepackage{tikz}` and `\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`; bundled edges and hulls are screen-only, so use SVG for those. Worked examples: *Network figures for LaTeX* on the manual's web site |
 | `exportHTML("g.html")` | one self-contained, interactive web page (below) |
@@ -3786,7 +3851,7 @@ legends take colors that suit it; `"none"` makes PNG and SVG transparent. Only
 the legends are sized in points: node labels keep their size relative to the
 graph, so on a small figure make them larger beforehand.
 
-*File → Export figure…* sets all of this in a dialog, shows the `figure(...)`
+*File → Export → Figure…* sets all of this in a dialog, shows the `figure(...)`
 command it will run, and runs it in the console, so you can edit and rerun it.
 
 **Printing.** *File → Print…* (Cmd+P or Ctrl+P) runs `printFigure()`: the whole
@@ -3796,8 +3861,8 @@ beside the graph instead, and `printFigure(background="white")` saves ink when
 the display is dark.
 
 In a browser, "saving a file" means downloading it, so these files go to your
-downloads folder. *File → Export image*, *Export data* and *Export page or
-notebook* have the common ones, plus:
+downloads folder. *File → Export* has the common ones (*Image*, *Data for other
+programs*, *Tables*, *Web and maps*, *Notebook and report*), plus:
 
 - **Export notebook** writes the session as a Jupyter notebook (one cell per
   command).
@@ -4426,7 +4491,7 @@ them all. Drag a shape's label to put it somewhere else: that pins it
 (`h.labelat = (dx, dy)`, from the middle of the shape) until you choose a
 side again with `labelpos`. Right-click a shape or its label for a menu:
 a color, **Rename…** (or *Add a label…*), **Select its nodes**, its shape,
-its label's side, **Hide** (*View → Show hidden shapes* brings hidden
+its label's side, **Hide** (*Edit → Show hidden shapes* brings hidden
 shapes back) and **Delete**. Leaving the name empty in **Rename…** removes
 the label. To draw a shape around nodes
 you have selected, right-click one of them and choose **Encircle**. Each of
@@ -4476,6 +4541,14 @@ extra force that turns edges so both ends can agree on an arc). Both return
 equal angles. Each edge's bend is its `arc` field (degrees; 0 = straight),
 which you can also set yourself; `straightenEdges()` undoes it (and any other
 curving: routed or bundled edges and `curvedEdges(true)`).
+
+`lombardiEdges(live=true)` (*View → Edges → Round edges (Lombardi)*) keeps
+the drawing Lombardi while you edit it: dragging a node refits the arcs of
+its edges as it moves, so its fan and its neighbors' fans stay even. Each
+arc keeps its side while that side still works, so arcs flip only when they
+must.
+The new arcs are part of the move, so one undo puts back both;
+`lombardiEdges(live=false)` stops refitting and keeps the arcs.
 
 ```python
 makeSample("petersen")
@@ -5124,7 +5197,7 @@ edited (`styleLike`), or of the stamp you picked (below).
 
 ![Dragging the end of edge a–b from b to c. The circle around c shows where it will land.](img/reconnect.png){width=50%}
 
-**Properties** (P, or *View → Properties panel*) shows the fields of everything
+**Properties** (P, or *View → Panels → Properties panel*) shows the fields of everything
 selected, under *Look*, *Label*, *Position* and *Data*, with plain names (hover one
 for its Gython name: *outline color* is `strokecolor`). A field whose values differ
 says *mixed*; a value typed or picked is set on everything selected, as one undo step
@@ -5197,7 +5270,7 @@ replayed.
 | Tab | complete commands, fields, nodes and attributes (a word also finds names it is part of: `layout` lists every layout), a command's options (`palette=`) and their values |
 | ↑ / ↓ | move between the lines of the code; ↑ on the first line recalls the previous command, ↓ on the last line goes forward again, back to your unsaved code (kept, as are edits to recalled commands). With the start of a command typed (`color`), ↑ and ↓ step through only the commands that start with it; press Esc first if the completion list is open |
 | Esc, or *Stop* | interrupt running code |
-| Ctrl+L, or *View → Clear console output* | clear the output (`history()`, `saveHistory()` and the exports keep the cells) |
+| Ctrl+L, or the console's ⋯ menu → *Clear console output* | clear the output (`history()`, `saveHistory()` and the exports keep the cells) |
 | Shift+Cmd/Ctrl+F | find in the console output |
 | `⋯` beside a cell's number | point at it for the cell's actions: |
 | **Edit** (or double-click the code) | copy it into the working cell |
@@ -5760,8 +5833,8 @@ it needs) and `requires: scipy` (Python packages that must be available).
 
 | | |
 |---|---|
-| *Edit → Install Extension…*, `installExtension("hubs.gy")` | shows what the file adds (its commands and code) and a link that installs it; `confirm=true` installs at once. Installing a newer version replaces the old one |
-| *Edit → Extensions…*, `extensions()` | the installed extensions, with links to turn each off or on and to remove it. It returns a list (`.name`, `.version`, `.enabled`, `.loaded`, `.commands`, `.error`) |
+| *Edit → Extensions → Install an extension…*, `installExtension("hubs.gy")` | shows what the file adds (its commands and code) and a link that installs it; `confirm=true` installs at once. Installing a newer version replaces the old one |
+| *Edit → Extensions → Manage extensions…*, `extensions()` | the installed extensions, with links to turn each off or on and to remove it. It returns a list (`.name`, `.version`, `.enabled`, `.loaded`, `.commands`, `.error`) |
 | `disableExtension("hubs")`, `enableExtension("hubs")` | off (its commands go, and it doesn't load at start-up) or back on |
 | `removeExtension("hubs")` | asks, then uninstalls; `confirm=true` uninstalls at once |
 | `loadExtension("draft.gy")` | loads a file for this session only, without installing it: for trying one out while you write it |
@@ -5797,14 +5870,14 @@ history as a script.
 
 ## 16.2 Links
 
-*File → Share link* puts the whole session, compressed, into a URL. Nothing
+*File → Share → Copy a share link* puts the whole session, compressed, into a URL. Nothing
 is uploaded: the graph travels in the link itself, so links to big graphs are
 long. *Share as viewer* adds `&app=1`, which hides the console.
 
 ## 16.3 Notebooks and reports
 
-*File → Export page or notebook → Jupyter notebook* writes a Jupyter notebook of your commands.
-*File → Export page or notebook → Report* writes a self-contained HTML page with the commands,
+*File → Export → Notebook and report → Jupyter notebook* writes a Jupyter notebook of your commands.
+*File → Export → Notebook and report → Report (HTML)* writes a self-contained HTML page with the commands,
 their output and a picture of the graph. Use it to send someone what you
 found. So that someone else can check or repeat it, the report also says
 where the data came from, describes the graph (nodes, edges, mean degree and
@@ -5870,7 +5943,7 @@ npm run bundle -- --offline   # the same, with the Python runtime included
 Copy the contents of the `guess-web-<version>` folder (or unzip the archive)
 to the server. The front page is the GUESS home page; the app itself is under
 `app/`. The site includes this manual under `manuals/`, which
-*Help → Manual* opens. A normal bundle loads the Python runtime from a CDN the
+*Help → Documentation → Manual* opens. A normal bundle loads the Python runtime from a CDN the
 first time it runs. An `--offline` bundle carries it (about 25 MB more), so it
 works with no internet access. The server must send two
 headers (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`) for
@@ -5903,7 +5976,7 @@ for Claude Desktop (`claude_desktop_config.json`):
 ```
 
 or for Claude Code: `claude mcp add guess -- node /path/to/guess/mcp/guess-mcp.mjs`.
-Then, in GUESS, choose *File → Connect AI assistant* or run
+Then, in GUESS, choose *Edit → Connect AI assistant* or run
 `connectAssistant()`; *● assistant* in the toolbar shows the connection,
 and clicking it (or `disconnectAssistant()`) ends it.
 
@@ -6647,7 +6720,7 @@ say which role b plays:
   liaison         all three in different groups
 Undirected edges count both ways. Each role goes into a node field
 brokerage_coordinator, ... (name= another prefix), with the total in
-brokerage. Returns a table of the nodes with any brokerage, most first.
+brokerage_total. Returns a table of the nodes with any brokerage, most first.
 
 ### `bubbleTreeLayout(root=None)`
 
@@ -6681,7 +6754,8 @@ none; a node in several takes the largest) and `cascade_edge` on
 the edges events traveled along. Prints a table (size = nodes,
 events, depth = longest chain of hops, duration, start node; point at
 a row to see the cascade), charts the size distribution, and returns
-the cascades, largest first, each a set of its nodes and edges;
+the cascades, largest first, each a set of its nodes and the edges
+it traveled (c.edges is every edge touching its nodes, as for any set);
 .times is [{node: time}, ...] for inferNetwork(c.times) to guess who
 passed it to whom without the graph. Time grows with events x degree.
 
@@ -6989,8 +7063,8 @@ what the tasks need, as ORA does on a meta-network (see metaNetwork):
                       a task by its agents) that is not needed
     resource_needs, resource_waste   the same for resources
   node fields on agents:
-    communication     share of other agents it talks to or must (handoff,
-                      shared task, negotiation)
+    agent_communication   share of other agents it talks to or must (handoff,
+                          shared task, negotiation)
     individual_congruence, weighted_congruence   share of its coordination
                       needs (AT*TT*AT') met by an actual tie
 Returns and prints the network values: the organization's needs and
@@ -7369,10 +7443,23 @@ where nothing travels back in time. Copies keep the node's position
 and get `layer` and `original`; run isometricLayout(layer) to stack
 the layers. use() goes back to the original.
 
+### `exportCluster(nodes, filename='cluster.cls')`
+
+exportCluster(degree > 3) writes a Pajek cluster (.cls): the vertex
+numbers of some nodes (a set, a list, or a BOOLEAN node field: its true
+nodes), in the vertex order exportPajek uses. readCluster reads it back.
+Offered as a download.
+
 ### `exportCSV(filename='edges.csv', table='edges')`
 
 exportCSV("edges.csv") writes the edge table (Source, Target, Type, Weight,
 Label and edge fields); exportCSV("nodes.csv", "nodes") the node table.
+
+### `exportDL(filename='graph.dl')`
+
+exportDL("graph.dl") writes the graph as UCINET DL (an edge list with
+weights). UCINET ties are directed, so an undirected edge is written both
+ways. Offered as a download.
 
 ### `exportDOT(filename='graph.dot', clusters='cluster', layout=True)`
 
@@ -7382,6 +7469,13 @@ every user field; nodes are grouped into cluster subgraphs by the field
 named by clusters= (default `cluster`, e.g. clusters="louvain_class").
 layout=False leaves positions out so Graphviz lays the graph out itself.
 makeFromDOT reads it back. Offered as a download.
+
+### `exportExcel(filename='graph.xlsx')`
+
+exportExcel("graph.xlsx") writes an Excel workbook with an Edges sheet
+(Source, Target, Type, Weight, Label, edge fields) and a Nodes sheet (Id,
+Label, node fields), as exportCSV writes them; makeFromExcel reads it
+back. Offered as a download.
 
 ### `exportGDF(filename)`
 
@@ -7411,6 +7505,12 @@ subgraphs by the field named by clusters= (default `cluster`). Mermaid
 lays the chart out itself, so positions are not kept. Hidden elements
 are left out. Offered as a download.
 
+### `exportNNF(filename='graph.nnf', network='graph')`
+
+exportNNF("graph.nnf") writes the graph as Cytoscape's nested network
+format: each edge in its network (the edge field `network`, or
+network=) with its interaction. Offered as a download.
+
 ### `exportPajek(filename=None, partitions=None, vectors=None)`
 
 exportPajek("graph.net") writes the graph for Pajek: vertices with
@@ -7420,11 +7520,53 @@ take node fields (one, or a list) and write a Pajek project (.paj)
 instead, e.g. exportPajek("g.paj", partitions=[cluster], vectors=pagerank).
 A text field is numbered 1, 2, ... in sorted order. Offered as a download.
 
+### `exportPajekZip(filename='graph.zip', partitions=None, vectors=None, clusters=None, permutations=None)`
+
+exportPajekZip("graph.zip") writes a zip of Pajek files: the network
+(graph.net), a project with everything in it (graph.paj, which Pajek
+opens in one go), and a file per node field: a partition (.clu) for
+whole numbers and for text that groups nodes (fewer distinct values
+than half the nodes), a vector (.vec) for decimals, a cluster (.cls)
+for true/false fields. partitions=, vectors=, clusters= and
+permutations= (.per) choose the fields instead, e.g.
+exportPajekZip("g.zip", partitions=[dept], vectors=pagerank). Offered
+as a download.
+
 ### `exportPartition(field, filename=None)`
 
 exportPartition(cluster) writes a node field as a Pajek partition
 (cluster.clu), in the vertex order exportPajek uses. A text field is
 numbered 1, 2, ... in sorted order; no value is 0. Offered as a download.
+
+### `exportPermutation(field, filename=None)`
+
+exportPermutation(degree) writes a Pajek permutation (degree.per): each
+vertex's place, 1 to n, when the nodes are sorted by the field (smallest
+first), in the vertex order exportPajek uses. readPermutation reads it
+back. Offered as a download.
+
+### `exportRDF(filename='graph.nt')`
+
+exportRDF("graph.nt") writes the graph as RDF N-Triples (also valid
+Turtle, so "graph.ttl" works): each node is a resource (its `uri` field,
+or urn:guess:node:<name>) with an rdfs:label and its fields as typed
+values; each edge a triple whose property is the edge's `predicate` (or
+its label). Edge fields aren't written. makeFromRDF reads it back.
+Offered as a download.
+
+### `exportSIF(filename='graph.sif')`
+
+exportSIF("graph.sif") writes the graph as Cytoscape's SIF: one line per
+edge (source, interaction, target; the interaction from the edge field
+`interaction`, `relation` or `predicate`, or the label) and each
+unconnected node on its own. Names only: no fields or positions. Offered
+as a download.
+
+### `exportTGF(filename='graph.tgf')`
+
+exportTGF("graph.tgf") writes the graph as Trivial Graph Format (yEd):
+node names and labels, then edges with their labels. makeFromTGF reads it
+back (as directed edges). Offered as a download.
 
 ### `exportTikZ(filename='graph.tex', width=8)`
 
@@ -7436,10 +7578,31 @@ left out). Include it with `\input{fig.tex}` after `\usepackage{tikz}` and
 (bundled edges, hulls) are not drawn; use the SVG export for those.
 Offered as a download.
 
+### `exportTLP(filename='graph.tlp')`
+
+exportTLP("graph.tlp") writes the graph as a Tulip TLP file: labels,
+positions, colors, sizes and every user field as properties. Tulip edges
+are directed, so an undirected edge is written both ways. Offered as a
+download.
+
 ### `exportVector(field, filename=None)`
 
 exportVector(pagerank) writes a number node field as a Pajek vector
 (pagerank.vec), in the vertex order exportPajek uses. Offered as a download.
+
+### `exportVNA(filename='graph.vna')`
+
+exportVNA("graph.vna") writes the graph as NetDraw VNA: node fields,
+positions, colors, sizes, labels and hidden nodes, and ties with their
+weight and text fields (number edge fields are left out: VNA reads a
+tie's only number as its weight). Ties are directed, so an undirected
+edge is written both ways. Offered as a download.
+
+### `exportXGMML(filename='graph.xgmml')`
+
+exportXGMML("graph.xgmml") writes the graph as XGMML (Cytoscape): names,
+labels, every user field, positions, sizes, shapes, colors and edge
+widths. makeFromXGMML reads it back. Offered as a download.
 
 ### `extensions()`
 
@@ -8125,7 +8288,7 @@ charts conductance against group size, and returns the members.
 Direction is ignored. Seeds in different parts of the network give
 one combined group.
 
-### `lombardiEdges(iterations=300, maxAngle=70)`
+### `lombardiEdges(iterations=300, maxAngle=70, live=None)`
 
 lombardiEdges() turns the edges into circular arcs, without moving
 any node, so that each node's edges leave it as evenly spread as
@@ -8133,7 +8296,9 @@ possible (a "near-Lombardi" drawing, after the artist Mark Lombardi;
 Chernobelskiy et al., GD 2011). Each edge's bend is the angle, in
 degrees, at which it leaves its ends, stored in its `arc` field (0 =
 straight; at most `maxAngle`). Returns lombardiness() before and after.
-straightenEdges() undoes it.
+straightenEdges() undoes it. live=true also keeps it so: dragging a
+node refits the arcs of its edges as it moves; live=false stops that
+(the arcs stay).
 
 ### `lombardiLayout(iterations=400, seed=0)`
 
@@ -8340,6 +8505,14 @@ or children of the same ancestors through two lines: the largest
 bicomponent, its "kinship core", is in node field core, and the
 printout gives the share of couples in it (structural endogamy).
 
+### `makeFromGephi(filename)`
+
+makeFromGephi("project.gephi") replaces the current graph with the
+graph in a Gephi project: nodes and edges, their columns as fields,
+positions, colors and sizes, edge weights, edge types (the edge field
+`relation`) and time intervals (as ranges, see showTime). Columns that
+change over time become text ("3 [1920, 1925]; 5 [1925, 1930]").
+
 ### `makeFromGEXF(filename)`
 
 Replace the current graph with a GEXF file (Gephi's format): attributes,
@@ -8424,8 +8597,9 @@ a two-mode network (*Vertices 30 10) gets a node field `kind` (1 for the
 first 10 vertices, 2 for the rest), ready for project(kind, 1); time
 intervals like [5-10,12-*] become ranges for showTime and rcontains.
 A Pajek project (.paj) loads its first network (network=2 or
-network="name" picks another) and each partition (INTEGER field) and
-vector (DOUBLE field) with one value per vertex.
+network="name" picks another) and each partition (INTEGER field),
+vector (DOUBLE field), permutation (INTEGER field) and cluster (BOOLEAN
+field) that fits its vertices.
 
 ### `makeFromSentences(filename, method='textrank', threshold=0.1, by='sentence', stopwords=None)`
 
@@ -8484,6 +8658,13 @@ writes it): one node per line ("id label"), a line with just #, then
 one edge per line ("source target label"). Edges are directed, as
 yEd reads them; the labels become node and edge labels.
 
+### `makeFromTLP(filename)`
+
+makeFromTLP("graph.tlp") replaces the current graph with a Tulip TLP
+file: its nodes and (directed) edges, labels, positions, colors and sizes
+(viewLabel, viewLayout, viewColor, viewSize), its other properties as
+fields, and each node's subgraph (cluster) in the node field `subgraph`.
+
 ### `makeFromTwoMode(filename, a=None, b=None, weight=None)`
 
 makeFromTwoMode("paper-authors.csv", "paper", "author") reads a table
@@ -8494,6 +8675,14 @@ to the column's name, ready for bipartiteLayout(kind) or
 project(kind, "author"). a= and b= name the columns (default: the
 first two); weight= names a numeric column to use as edge weight.
 Repeated rows add to the weight.
+
+### `makeFromVNA(filename)`
+
+makeFromVNA("net.vna") replaces the current graph with a NetDraw VNA
+file: node attributes become node fields, each relation column of the
+ties an edge field (ties are directed; a row with every relation 0 is no
+tie), and the node and tie properties (x, y, color, size, shortlabel,
+active) set positions, colors, sizes, labels and what's visible.
 
 ### `makeGeoPrefAttach(n, m, radius, seed=0)`
 
@@ -9356,6 +9545,12 @@ node field rank (higher = above; name= another) and returns it, with
 .agreement: the share of edges that agree with the ladder. alpha > 0
 pulls ranks toward 0 (useful when the network is in pieces).
 
+### `readCluster(filename, name=None)`
+
+readCluster("core.cls") reads a Pajek cluster, a list of vertex numbers,
+as a BOOLEAN node field (true for its vertices) and returns those nodes.
+name= names the field (default: the file's name).
+
 ### `readMatrix(filename, label=None)`
 
 readMatrix("fc.csv") reads a square table of numbers (comma, tab
@@ -9370,6 +9565,13 @@ qapCorrelation(m, ...)).
 readPartition("groups.clu") adds a Pajek partition as an INTEGER node
 field, one value per vertex in Pajek order (pajek1, pajek2, ... for a
 graph from makeFromPajek). name= names the field (default: the file's name).
+
+### `readPermutation(filename, name=None)`
+
+readPermutation("order.per") adds a Pajek permutation as an INTEGER node
+field: each vertex's place in an order (1 to n, each once), in Pajek vertex
+order, e.g. for sortBy(order) or circleLayout(order). name= names the field
+(default: the file's name).
 
 ### `readSets(filename, item=None, set=None, where=None)`
 
@@ -9677,6 +9879,13 @@ wherever the code is shown or kept. With no key, it opens Edit →
 Settings to type it there instead. On the dev server, a key in .env
 (ANTHROPIC_API_KEY, OPENAI_API_KEY) is used without setting one.
 
+### `setDirected(seq, directed=True)`
+
+setDirected(edges) makes these edges directed, from their first node
+to their second; setDirected(edges, false) makes them undirected.
+Fields are kept. Returns the new edges; undo() turns them back.
+(toDirected and toUndirected change every edge, merging pairs.)
+
 ### `setTimeLimit(seconds=0)`
 
 setTimeLimit(30) stops any console run that takes longer than 30
@@ -9727,9 +9936,10 @@ draws it in the console under the cell instead (as chart >> inline).
 showGroupsAs("pie", by=dept) draws every collapsed group (or just
 groups=...) as a pie of its members' values of dept; "thumbnail" as a
 small drawing of its members and links; "hull" as the shape around
-its members, where they were; "node" as a plain node again.
-groupRepresentations() lists them all; groupRepresentation() adds your
-own. Matrices (nodeTrix) keep their matrix.
+its members, where they were; "matrix" as an adjacency matrix (as
+matrixGroup); "node" as a plain node again. groupRepresentations() lists
+them all; groupRepresentation() adds your own. Without groups=, matrices
+keep their matrix (unless "matrix" is asked for).
 
 ### `showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False, side='right')`
 
@@ -10210,7 +10420,7 @@ minLength= the shortest word kept.
 
 workload() gives each agent of a meta-network (see metaNetwork) ORA's
 load measures as node fields:
-  workload, knowledge_workload, resource_workload   the knowledge and
+  actual_workload, knowledge_workload, resource_workload   the knowledge and
       resources its tasks use, / all the task requirements
   potential_workload, knowledge_potential, resource_potential   the same
       if it did every task
@@ -10851,8 +11061,10 @@ cited, it runs from recent work back to the field's foundations.
 
 mixingMatrix(dept) counts the edges between each pair of values of a
 node field (dept1-dept1, dept1-dept2, ...), printed as a table and
-returned as {value: {value: count}}. Direction is ignored. With many
-values only the 20 most common are printed.
+returned as {value: {value: count}}. A directed edge counts once, in
+its source's row and its target's column (advice up vs. down); an
+undirected edge counts both ways. With many values only the 20 most
+common are printed.
 
 ### `percolation(order='random', bond=False, trials=10, seed=0, show=True, alpha=None, theory=False, core=None)`
 
@@ -11763,6 +11975,17 @@ uses that area instead.
 labelAdjustLayout() moves nodes just enough that nodes and their
 visible labels stop overlapping (Gephi's Label Adjust).
 
+### `layoutOnly(nodes, layout=None, *args, **options)`
+
+layoutOnly(sel) lays out just those nodes, leaving every other node where
+it is: forceAtlas2Layout settles them against their neighbors.
+layoutOnly(sel, circleLayout) uses another layout (any, by function or
+name; more arguments go to it): the nodes are laid out by themselves, then
+sized so their edges are as long as the graph's usual edge, but never
+larger than the box they took up, and centered in it. Nodes pinned
+(n.fixed = true) stay pinned. Then they are nudged apart from each other
+(tidy=false skips it). Returns the nodes.
+
 ### `mdsLayout()`
 
 mdsLayout() places nodes by classical multidimensional scaling of the
@@ -11809,11 +12032,14 @@ radialLayout(node, edges) restricts the tree to the given edges.
 Directed edges are followed outwards; direction="in" follows them
 backwards (everything that leads to node), "both" ignores direction.
 
-### `randomLayout(width=None, height=None)`
+### `randomLayout(width=None, height=None, smooth=0)`
 
 randomLayout() places nodes at random in a square sized for the graph
 (side about 8 x node size x sqrt(nodes): 10 nodes of size 10, 253);
-randomLayout(width, height) uses a width x height area.
+randomLayout(width, height) uses a width x height area. smooth=3 then
+moves each node halfway to its neighbors' average, 3 times: still quick
+on huge graphs (about 50 ms more for 50,000 nodes), with edges about 6
+times shorter. More rounds shorten them further but pile leaves onto hubs.
 
 ### `rescaleLayout(*d)`
 
@@ -12231,7 +12457,7 @@ their text size in points (8 when a size is given). background="white",
 display's; labels and legends take colors that suit it.
     figure("fig1.pdf", width=8.5, units="cm", legends="right")
     figure("fig1.png", width=3.5, dpi=600, legends="bottom", background="white")
-File → Export figure… sets all of this in a dialog.
+File → Export → Figure… sets all of this in a dialog.
 
 ### `fisheyeLens(on=True, distortion=None, radius=None, mode=None, sizes=None, focus=None)`
 
@@ -12297,7 +12523,7 @@ Waiting a moment shows every field. Node fields go to nodes' tooltips
 and edge fields to edges'; a kind you don't mention keeps its fields.
 hoverFields(nodes=["dept"], edges=["weight"]) names them by kind (for a
 field both have, such as color); hoverFields() goes back to labels
-only. View → Hover fields… picks them from a list.
+only. View → Labels and tooltips → Hover fields… picks them from a list.
 
 ### `hoverStyle(color=None, width=None, dim=None, neighbors=None)`
 
@@ -12725,6 +12951,11 @@ nodeTrixLinks(mode) is groupLinks(mode): how links between NodeTrix
 matrices (and to other nodes) are drawn ("each", "merged", "bundled"
 or "aggregate", the options of Henry, Fekete and McGuffin 2007).
 
+### `ungroup(node)`
+
+ungroup(group) expands a group and every group nested inside it, back to
+the nodes it was made of (expand opens one level). Returns them.
+
 ## Several graphs: subgraphs and tabs
 
 ### `closeGraph(name)`
@@ -12794,7 +13025,8 @@ whose numeric field is <= t (window=w: only within the last w).
 A field of dates works the same way: showTime("2021-03-04", date,
 window=7) shows the week up to 4 March (window in days, or "12h",
 "30min", "2w", "3mo", "1y"); t may also be "2021-03-04 18:00".
-Edges are shown only when both ends are.
+Edges are shown only when both ends are; with an edge field (when
+each reply was posted), the nodes shown are those with an edge shown.
 
 ## Presentations (slides)
 
@@ -12851,14 +13083,17 @@ makeFromCypher(query, url, user, password) runs a Cypher query on a
 Neo4j server's HTTP API and builds the graph from the nodes and
 relationships it returns (properties become fields).
 
-### `makeFromFile(filename)`
+### `makeFromFile(filename, member=None)`
 
 makeFromFile(filename) opens a graph file in any format GUESS reads,
 choosing the reader from the file's extension or, when the extension
 doesn't say (.xml, .txt, .json, …), from its content: GraphML, XGMML,
 SBML, PSI-MI, KGML or GPML in .xml; PSI-MI TAB, SIF or CSV in .txt;
-Cytoscape.js JSON or CX in .json. Opening a file in the page (File →
-Open, or dropping it) does this.
+Cytoscape.js JSON or CX in .json. A Pajek .clu, .vec, .per or .cls adds
+a field to the current graph instead (readPartition, ...). Compressed
+files (.gz, .bz2, .xz, .zip) are unpacked first; for a zip holding
+several graph files, name one: makeFromFile("data.zip", "edges.csv").
+Opening a file in the page (File → Open, or dropping it) does this.
 
 ### `makeFromGraphQL(query, endpoint, token=None, headers=None, variables=None)`
 
