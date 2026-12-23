@@ -7,7 +7,7 @@
 """
 import random
 
-from .model import scatter_position, BOOL, DOUBLE, INT, LIST, STRING, GuessError, coerce, normalize_type
+from .model import scatter_position, BOOL, DOUBLE, INT, LIST, STRING, GuessError, coerce, file_column, normalize_type
 
 
 def split_line(line):
@@ -75,6 +75,10 @@ def _parse_def(defn, schema, add_field, kind):
         if name in ("node1", "node2", "directed", "__edgeid") and kind == "edge":
             cols.append(name)
             continue
+        if not cols and kind != "edge":                # the first node column is the name
+            cols.append(name)
+            continue
+        name = file_column(schema, name)               # degree, indegree, ...: degree_
         f = schema.get(name)
         if f is None:
             add_field(name, ftype or STRING, default)

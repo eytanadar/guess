@@ -1,6 +1,6 @@
 ---
 title: "GUESS for Epidemiology"
-subtitle: "Contact networks, simulated outbreaks and the epidemic threshold, vaccination and class bubbles, transmission trees and superspreading, backward tracing, effective distance through air travel, with an outbreak control room"
+subtitle: "Contact networks, simulated outbreaks and the epidemic threshold, vaccination and class bubbles, transmission trees and superspreading, backward tracing, effective distance through air travel, symptom networks, with an outbreak control room"
 ---
 
 # Why networks?
@@ -31,7 +31,12 @@ can be shared freely and the patterns in them are known:
   respiratory outbreak in a town. Gatherings were banned on day 28.
 
 The travel recipe uses the real world airline network from *GUESS for
-Infrastructure*.
+Infrastructure*. The symptom recipes use real survey answers:
+
+- `phq9-nhanes.csv`: the nine questions of the PHQ-9 depression screener
+  (0 = not at all to 3 = nearly every day, over the last two weeks), as
+  5,068 adults answered them in the US National Health and Nutrition
+  Examination Survey, 2017–2018. Public domain, from the CDC.
 
 In the simulations, one step is one day. With `gamma=0.2`, an infected
 person stays infectious for five days on average.
@@ -52,7 +57,7 @@ room >> color
 degree >> size(4, 20)
 (role == "teacher").style = "square"
 legendFor(room)
-[(grp[0].room, len(grp)) for grp in groupBy(room)][:3]
+groupBy(room)[:3] >> table
 ```
 
 ![A school's contact network: one color per class, teachers as squares](img/epi-school.png)
@@ -213,10 +218,12 @@ large outbreak in this school.
 makeFromGDF("school-contacts-SIMULATED.gdf")
 k = degree.avg
 k2 = sum(d ** 2 for d in degree) / len(g.nodes)
+rows = []
 for b in [0.01, 0.02, 0.03, 0.05]:
     T = b / (b + 0.2 - b * 0.2)
     sz = outbreaks(200, beta=b, gamma=0.2, show=False)
-    print(b, round(T * (k2 - k) / k, 2), sz.large)
+    rows.append((b, round(T * (k2 - k) / k, 2), sz.large))
+rows >> table(columns=["beta", "R0", "take off"])
 ```
 
 **How it works.** The *basic reproduction number* R₀ is the number of
@@ -257,10 +264,12 @@ of kept edges around the first case. So outbreak sizes can be read off
 ```python
 makeFromGDF("school-contacts-SIMULATED.gdf")
 percolation(bond=True, trials=20);       # largest cluster against the share of edges kept
+rows = []
 for b in [0.01, 0.02, 0.03, 0.05]:
     T = 1 - (1 - b) ** 5
     sz = outbreaks(200, beta=b, duration=5, show=False)
-    print(b, round(T, 3), sz.large, round(sz.meanLarge / len(g.nodes), 2))
+    rows.append((b, round(T, 3), sz.large, round(sz.meanLarge / len(g.nodes), 2)))
+rows >> table(columns=["beta", "T", "take off", "their mean size"])
 spread(g.nodes[:1], beta=0.03, duration=5, steps=200, show=False)
 (infected_at >= 0).color = "220,60,50"   # one outbreak: the cluster of transmitting contacts around the first case
 ```
@@ -291,7 +300,7 @@ people often adopt only once a few of their contacts have. This is
 ```python
 makeFromGDF("school-contacts-SIMULATED.gdf")
 curve = bootstrapPercolation(6)
-[(f, round(share, 2)) for f, share in curve[2:6]]
+[(f, round(share, 2)) for f, share in curve[2:6]] >> table(columns=["started active", "ended active"])
 ```
 
 `bootstrapPercolation(k)` starts a random share f of the school
@@ -355,9 +364,11 @@ Fitting a curve that is still rising is the real use, and the hard one:
 
 ```python
 inc = [len(infected_at == d) for d in range(50)]
+rows = []
 for days in [10, 15, 20]:
     early = fitEpidemic(inc[:days], population=256, show=false)
-    print(days, round(early.R0, 2), round(256 * final_size(early.R0)))
+    rows.append((days, round(early.R0, 2), round(256 * final_size(early.R0))))
+rows >> table(columns=["days of data", "fitted R0", "predicted size"])
 ```
 
 | days of data | fitted R₀ | predicted size |
@@ -382,9 +393,11 @@ gives R₀ = 18.9. Even with a population, early data hardly pin it down:
 ```python
 makeFromCSV("outbreak-transmissions-SIMULATED.csv", "outbreak-cases-SIMULATED.csv", directed=true)
 before = [len(onset == d) for d in range(28)]       # cases a day, before the ban on gatherings
+rows = []
 for N in [1000, 10000, 100000]:
     f = fitEpidemic(before, population=N, show=false)
-    print(N, round(f.R0, 2), round(1 / f.gamma, 1))
+    rows.append((N, round(f.R0, 2), round(1 / f.gamma, 1)))
+rows >> table(columns=["population", "R0", "infectious days"])
 ```
 
 A town of 1,000 gives R₀ = 2.35 and an infectious period of 11 days;
@@ -437,8 +450,8 @@ school this size.
 
 ```python
 makeFromGDF("school-contacts-SIMULATED.gdf")
-for n in highest(degree, 2) + lowest(degree, 2):
-    print(n.name, n.degree, outbreaks(100, seeds=[n], beta=0.03, gamma=0.2, show=False).large)
+[(n, n.degree, outbreaks(100, seeds=[n], beta=0.03, gamma=0.2, show=False).large)
+ for n in highest(degree, 2) + lowest(degree, 2)] >> table(columns=["first case", "contacts", "take off"])
 ```
 
 **How it works.** `seeds=[n]` starts every run from the same person, and
@@ -475,8 +488,11 @@ acq = set()
 while len(acq) < dose:
     acq.add(rng.choice(list(rng.choice(list(g.nodes)).getNeighbors())))
 chosen["acquaintance"] = list(acq)
+rows = []
 for how, who in chosen.items():
-    print(how, outbreaks(300, beta=0.03, gamma=0.2, immune=who, show=False))
+    sz = outbreaks(300, beta=0.03, gamma=0.2, immune=who, show=False)
+    rows.append((how, round(sz.mean), sz.large))
+rows >> table(columns=["who gets the doses", "mean outbreak", "take off"])
 ```
 
 **How it works.** `immune=` marks people who can't be infected. With no
@@ -775,7 +791,7 @@ emerges in Mexico City, as H1N1 influenza did in 2009.
 ```python
 makeFromGDF("world-airports.gdf")
 effectiveDistance(MEX)
-for c in [GDL, CUN, LAX, JFK, MAD, LHR, NRT, SYD]: print(c.name, c.city, c.eff_distance)
+[GDL, CUN, LAX, JFK, MAD, LHR, NRT, SYD] >> table(city, eff_distance)
 radialLayout(MEX, eff_tree == true)
 import math
 for n in eff_distance != None:
@@ -819,6 +835,136 @@ used passenger flows. With passenger numbers in `weight`, the same
 command gives their measure.
 
 **See also.** [*Infrastructure: Fewest hops or shortest distance?*](GUESS-for-infrastructure.html#fewest-hops-or-shortest-distance-intermediate) and [*Kitchen: Paths and distances*](GUESS-for-core.html#paths-and-distances-basic).
+
+# Symptoms as a network
+
+## Which symptoms hold depression together? [Intermediate]{.level}
+
+**You have** survey answers: how often each person had each symptom.
+**You want** to see which symptoms go together once the others are
+accounted for, as clinical psychologists draw a *symptom network*.
+
+::: ingredients
+**Ingredients:** `phq9-nhanes.csv` · `makeFromPartialCorrelations` · `networkStability`
+:::
+
+```python
+makeFromPartialCorrelations("phq9-nhanes.csv", correlation="spearman")
+weight >> width(1, 10)
+strength >> color(white, red)             # darker = more central
+labelBy(name)
+fitNodesToLabels()
+rescaleLayout(2.0)                        # room between the labelled nodes
+cs = networkStability()
+[(n, round(n.strength, 2)) for n in sorted(g.nodes, key=lambda n: -n.strength)] >> table(columns=["symptom", "strength"])
+```
+
+![The PHQ-9 symptom network of 5,068 US adults: thicker lines are stronger partial correlations, redder nodes are more central](img/epi-symptoms.png)
+
+**How it works.** Every symptom correlates with every other, because
+people who are depressed tend to have all of them. A *partial
+correlation* asks a sharper question: do two symptoms still go together
+among people with the same level of every other symptom? Sleep problems
+and tiredness do (0.31), as do depressed mood and feeling a failure
+(0.31). Sleep problems and suicidal thoughts barely do (0.02): they
+travel together only through the rest. The graphical lasso sets the
+smallest partial correlations to exactly zero, and the extended BIC
+(`gamma=0.5`) decides how many to drop, the defaults of the R packages
+qgraph and bootnet (Epskamp and Fried 2018). With so many people it keeps
+33 of the 36 possible links. Answers on a 0–3 scale are far from normal,
+so `correlation="spearman"` works on ranks.
+
+A node's `strength` adds up its links. Depressed mood is the most central
+(1.16), then feeling a failure (0.90), tiredness (0.89) and loss of
+interest (0.84); suicidal thoughts are the least (0.44). The rarest
+answer is also the least central: fewer than 4% of people report suicidal
+thoughts at all.
+
+`networkStability()` refits the network on resampled people. Each link
+gets `low` and `high`, the range holding 95% of its resampled values: the
+three strongest links are all between 0.25 and 0.35. The *CS coefficient*
+is the share of people you can drop and still get nearly the same
+centrality ranking. Here it is 0.75, the most the test checks: with
+5,068 people, the ranking can be trusted. To check whether two symptoms
+really differ, `differenceTest(depressed, failure)` compares their strength
+over the same resamples. Depressed mood leads feeling a failure by 0.27,
+with a 95% range of 0.18 to 0.35, so the gap is real. Feeling a failure and
+tiredness differ by only 0.01 (−0.07 to 0.07), so their order means
+nothing.
+
+**Variations.**
+
+- `correlation="auto"` treats each 0–3 answer as a cut-up normal
+  variable and uses *polychoric* correlations, as qgraph's `cor_auto`
+  does. They undo the shrinking that rare answers cause, so suicidal
+  thoughts rise from last to fourth in strength (0.91). Ranks and
+  Pearson correlations understate them.
+- `method="ggmModSelect"` refits each candidate network without
+  shrinking, then adds or drops single links while the BIC improves.
+  With many people it is the better choice: it keeps 30 links, not 33,
+  with the same three strongest.
+- `method="ising", binarize=0` asks only whether each symptom is present
+  (an answer above 0) and fits an Ising model by logistic regressions.
+  Its weights are on the log-odds scale; the strongest link is depressed
+  mood with suicidal thoughts.
+- Group the symptoms, say into bodily (sleep, tired, appetite, motor) and
+  mood (the rest), and `bridgeCentrality(kind)` finds the symptoms that
+  tie the groups together: psychomotor change (0.48) and concentration
+  (0.41).
+
+**Pitfalls.**
+
+- **Central is not causal.** These are correlations measured at one
+  time. A central symptom is one that goes with many others, not one
+  that causes them, and treating it need not help the rest.
+- **Rare symptoms look weak.** Little variation leaves little to
+  correlate. Suicidal thoughts look peripheral here because few people
+  report them, not because they matter less; polychoric correlations
+  (above) correct part of this.
+- **People are not averages.** The network describes the population. It
+  doesn't say how symptoms connect inside any one person.
+
+## How many people does a symptom network need? [Intermediate]{.level}
+
+**You want** to know whether a symptom network from a typical study, of
+a few hundred people, can be trusted.
+
+::: ingredients
+**Ingredients:** `phq9-nhanes.csv` · `makeFromPartialCorrelations` · `networkStability`
+:::
+
+```python
+import csv, random
+rows = list(csv.reader(open("phq9-nhanes.csv")))
+random.seed(1)
+csv.writer(open("phq9-200.csv", "w", newline="")).writerows(rows[:1] + random.sample(rows[1:], 200))
+makeFromPartialCorrelations("phq9-200.csv", correlation="spearman")
+cs = networkStability()
+highest(strength, 3) >> table(strength)
+```
+
+**How it works.** The code draws 200 of the 5,068 people at random and
+builds the network again. On its own it looks just as convincing: 31
+links, and a clear most central symptom. But that symptom is now
+appetite (1.07), not depressed mood, and depressed mood with feeling a
+failure, the strongest link in the full data, has fallen to 0.10.
+`networkStability()` warns about this. The CS coefficient drops to 0.44,
+below the 0.5 that Epskamp, Borsboom and Fried (2018) ask for before a
+centrality ranking is interpreted, and the 95% ranges are wide: that
+link's runs from 0 to 0.24.
+
+**Variations.**
+
+- Change 200 to 500 or 1,000 to see how fast the network settles.
+  `boots=500` gives steadier estimates at the cost of time.
+- To plan a study, `netSimulator()` treats the full network as the truth.
+  It simulates answers for 100 to 1,000 people, cut at the real answer
+  shares, and estimates the network again. With 250 people it finds 58% of
+  the links; with 1,000 people, 91%.
+
+**Pitfalls.** A stable network can still be biased. Who answered the
+survey, and how the questions were asked, affect every sample drawn from
+it alike, and resampling can't detect that.
 
 # Case study
 

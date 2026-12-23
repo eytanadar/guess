@@ -369,7 +369,7 @@ whom, and how often.</p>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(g.edges), <span class="st">&quot;passes&quot;</span>)</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>simplify()</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(g.edges), <span class="st">&quot;links&quot;</span>)</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> e <span class="kw">in</span> highest(weight, <span class="dv">5</span>): <span class="bu">print</span>(e.node1.name, <span class="st">&quot;-&gt;&quot;</span>, e.node2.name, <span class="bu">int</span>(e.weight))</span></code></pre></div>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>highest(weight, <span class="dv">5</span>) <span class="op">&gt;&gt;</span> table(weight)</span></code></pre></div>
 <p><strong>How it works.</strong> <code>makeFromCSV(edges, nodes)</code>
 reads the pass log as an edge table (its <code>Source</code> and
 <code>Target</code> columns are the passer and the receiver) and the
@@ -587,7 +587,7 @@ the book’s case study does with an analysis of variance.</p>
 <span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>simplify()</span>
 <span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">len</span>(g.nodes), <span class="st">&quot;player-matches&quot;</span>)</span>
 <span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> nodeAnova(instrength, group, seed<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k, v <span class="kw">in</span> <span class="bu">sorted</span>(r[<span class="st">&quot;means&quot;</span>].items(), key<span class="op">=</span><span class="kw">lambda</span> kv: <span class="op">-</span>kv[<span class="dv">1</span>]): <span class="bu">print</span>(k, v)</span></code></pre></div>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="bu">sorted</span>(r[<span class="st">&quot;means&quot;</span>].items(), key<span class="op">=</span><span class="kw">lambda</span> kv: <span class="op">-</span>kv[<span class="dv">1</span>]) <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;role&quot;</span>, <span class="st">&quot;mean instrength&quot;</span>])</span></code></pre></div>
 <p><strong>How it works.</strong> One value per player for the
 tournament is too few to test roles. The trick is a graph with a node
 per player <em>per match</em> (<code>B. Pavard@3</code> is Pavard in
@@ -687,9 +687,9 @@ a few players.</p>
 <div class="sourceCode" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;france-passes.csv&quot;</span>, <span class="st">&quot;france-players.csv&quot;</span>, directed<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>simplify()</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> remove(games <span class="op">&lt;</span> <span class="dv">4</span>)</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;links received&quot;</span>, <span class="bu">round</span>(centralization(indegree), <span class="dv">2</span>))</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;passes received&quot;</span>, <span class="bu">round</span>(centralization(instrength), <span class="dv">2</span>))</span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;passes made&quot;</span>, <span class="bu">round</span>(centralization(outstrength), <span class="dv">2</span>))</span></code></pre></div>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>[(<span class="st">&quot;links received&quot;</span>, <span class="bu">round</span>(centralization(indegree), <span class="dv">2</span>)),</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a> (<span class="st">&quot;passes received&quot;</span>, <span class="bu">round</span>(centralization(instrength), <span class="dv">2</span>)),</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a> (<span class="st">&quot;passes made&quot;</span>, <span class="bu">round</span>(centralization(outstrength), <span class="dv">2</span>))] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;centralization of&quot;</span>, <span class="st">&quot;value&quot;</span>])</span></code></pre></div>
 <p><strong>How it works.</strong> Freeman’s centralization is 1 for a
 star, where all the passing goes through one node, and 0 when every node
 is equally central. On the 15 players of at least four matches, France
@@ -784,7 +784,7 @@ against some and weak against others.</p>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="st">          typeefficacies(where: {damage_factor: </span><span class="sc">{_eq: 200}</span><span class="st">}) {</span></span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="st">            TypeByTargetTypeId { id __typename name } } } }&quot;&quot;&quot;</span></span>
 <span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>makeFromGraphQL(q, <span class="st">&quot;https://graphql.pokeapi.co/v1beta2&quot;</span>)</span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>remove([n <span class="cf">for</span> n <span class="kw">in</span> g.nodes <span class="cf">if</span> n.degree <span class="op">==</span> <span class="dv">0</span>])</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>remove([n <span class="cf">for</span> n <span class="kw">in</span> g.nodes <span class="cf">if</span> n.degree <span class="op">==</span> <span class="dv">0</span>])<span class="op">;</span></span>
 <span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> rankNodes()</span>
 <span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>r.agreement, cyclicity(), transitivity(directed<span class="op">=</span>true)</span>
 <span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>findCycles(maxLength<span class="op">=</span><span class="dv">3</span>)</span></code></pre></div>

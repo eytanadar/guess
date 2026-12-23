@@ -201,6 +201,10 @@ export class Dock {
   private widgets = new Map<string, HTMLElement>();
   /** chart id -> marks (each with the elements it stands for) */
   private marks = new Map<string, { el: Element; keys: Set<string> }[]>();
+  /** each bar chart's standing range brush (first and last bar), kept across redraws */
+  private brushes = new Map<string, [number, number]>();
+  /** each scatter plot's standing box brush (x0, y0, x1, y1 in the chart's own units) */
+  private boxes = new Map<string, [number, number, number, number]>();
   /** panels that want to know when they are closed (pinned cells, history) */
   private onClose = new Map<string, () => void>();
   /** Altair charts by panel id */
@@ -1002,6 +1006,7 @@ export class Dock {
         note.textContent = c.logX && c.logY ? "log–log" : c.logX ? "log x" : "log y";
         svg.append(note);
       }
+      const dots: { x: number; y: number; ids: Item[] }[] = [];
       if (c.scatter) {
         // one dot per element: pointing highlights it, clicking selects it
         for (const s of c.series ?? []) {
@@ -1043,8 +1048,10 @@ export class Dock {
             if (ids.length) dot.addEventListener("click", (ev) => this.host.click(ids, ev));
             if (ids.length) marks.push({ el: dot, keys: new Set(ids.map(([kk, id]) => kk + id)) });
             svg.append(clipped(dot));
+            dots.push({ x: X(x), y: Y(y), ids });
           });
         }
+        this.boxBrush(svg, left, top, pw, ph, dots, key);
       }
       if (c.ylabel) {
         const yl = document.createElementNS(SVG, "text");
@@ -1374,7 +1381,7 @@ export class Dock {
       xl.setAttribute("class", "axis-label");
       xl.textContent = c.kind === "distrib" ? c.xlabel : "";
       svg.append(xl);
-      this.brush(svg, W, left, top, pw, ph, bw, items, c);
+      this.brush(svg, W, left, top, pw, ph, bw, items, c, key);
     }
     body.replaceChildren(svg);
     this.marks.set(key, marks);
@@ -1646,8 +1653,118 @@ export class Dock {
   /** Drag across bars to pick a range of them: while dragging, the graph shows
    *  their elements; letting go selects them (shift adds). The query is the
    *  bars' queries joined with |, when every bar has one. */
+  /** A box brush on a scatter plot: drag to draw it, drag inside it to move it (the dots in it
+   *  are selected on release), right-click it for the selection menu, double-click it to clear it. */
+  private boxBrush(svg: SVGSVGElement, left: number, top: number, pw: number, ph: number,
+                   dots: { x: number; y: number; ids: Item[] }[], key: string) {
+    if (!dots.some((d) => d.ids.length)) return;
+    type Box = [number, number, number, number];
+    const rect = document.createElementNS(SVG, "rect");
+    rect.setAttribute("class", "brush");
+    rect.style.display = "none";
+    svg.append(rect);
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    const at = (ev: MouseEvent): [number, number] => {
+      const pt = svg.createSVGPoint();
+      pt.x = ev.clientX;
+      pt.y = ev.clientY;
+      const q = pt.matrixTransform(svg.getScreenCTM()!.inverse());
+      return [q.x, q.y];
+    };
+    const inside = (b: Box, x: number, y: number) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+    const show = (b: Box) => {
+      rect.setAttribute("x", String(b[0]));
+      rect.setAttribute("y", String(b[1]));
+      rect.setAttribute("width", String(Math.max(b[2] - b[0], 0.5)));
+      rect.setAttribute("height", String(Math.max(b[3] - b[1], 0.5)));
+      rect.style.display = "";
+    };
+    const picked = (b: Box) => {
+      const hit = dots.filter((d) => inside(b, d.x, d.y));
+      return { ids: hit.flatMap((d) => d.ids), title: `${hit.length} point${hit.length === 1 ? "" : "s"}` };
+    };
+    let sel: Box | null = this.boxes.get(key) ?? null;
+    if (sel) show(sel);
+    let start: [number, number] | null = null, cur: Box | null = null, grab: Box | null = null;
+    let dragging = false, swallowClick = false;
+    const box = (ev: MouseEvent): Box => {
+      const [x, y] = at(ev);
+      if (grab) {
+        const w = grab[2] - grab[0], h = grab[3] - grab[1];
+        const x0 = clamp(grab[0] + x - start![0], left, left + pw - w), y0 = clamp(grab[1] + y - start![1], top, top + ph - h);
+        return [x0, y0, x0 + w, y0 + h];
+      }
+      const [cx, cy] = [clamp(x, left, left + pw), clamp(y, top, top + ph)];
+      return [Math.min(start![0], cx), Math.min(start![1], cy), Math.max(start![0], cx), Math.max(start![1], cy)];
+    };
+    const move = (ev: MouseEvent) => {
+      if (!start) return;
+      const [x, y] = at(ev);
+      if (!dragging && Math.hypot(x - start[0], y - start[1]) < 4) return;
+      dragging = true;
+      svg.classList.add("brushing");
+      cur = box(ev);
+      show(cur);
+      const p = picked(cur);
+      this.host.hover(p.ids, p.title, [], ev);
+    };
+    const up = (ev: MouseEvent) => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+      if (!start) return;
+      svg.classList.remove("brushing");
+      if (dragging && cur) {
+        sel = cur;
+        this.boxes.set(key, sel);
+        this.host.hover(null, "", [], null);
+        this.host.click(picked(sel).ids, ev);
+        swallowClick = true;          // the click that follows isn't a dot click
+      }
+      start = null;
+      grab = null;
+      dragging = false;
+    };
+    svg.addEventListener("mousedown", (ev) => {
+      if (ev.button !== 0) return;
+      const [x, y] = at(ev);
+      if (x < left || x > left + pw || y < top || y > top + ph) return;
+      start = [x, y];
+      grab = sel && inside(sel, x, y) ? [...sel] as Box : null;
+      dragging = false;
+      swallowClick = false;
+      ev.preventDefault();
+      window.addEventListener("mousemove", move);
+      window.addEventListener("mouseup", up);
+    });
+    svg.addEventListener("click", (ev) => {
+      if (!swallowClick) return;
+      swallowClick = false;
+      ev.stopPropagation();
+    }, true);
+    svg.addEventListener("contextmenu", (ev) => {
+      const [x, y] = at(ev);
+      if (!sel || !inside(sel, x, y)) return;
+      const p = picked(sel);
+      if (!p.ids.length) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.host.context(p.ids, ev, undefined, p.title);
+    }, true);
+    svg.addEventListener("dblclick", (ev) => {
+      const [x, y] = at(ev);
+      if (!sel || !inside(sel, x, y)) return;
+      sel = null;
+      this.boxes.delete(key);
+      rect.style.display = "none";
+      this.host.click([], ev);
+    });
+  }
+
+  /** A range brush over the bars: drag to draw it, drag inside it to move it (the selection
+   *  follows on release), right-click it for the selection menu, double-click it to clear it.
+   *  It stays after the mouse is let go. */
   private brush(svg: SVGSVGElement, W: number, left: number, top: number, pw: number, ph: number, bw: number,
-                items: ChartMsg["items"], c: ChartMsg) {
+                items: ChartMsg["items"], c: ChartMsg, key: string) {
     if (items.length < 2 || !items.some((it) => it.ids.length)) return;
     const band = document.createElementNS(SVG, "rect");
     band.setAttribute("class", "brush");
@@ -1660,10 +1777,24 @@ export class Dock {
       return ((ev.clientX - r.left) / r.width) * W;
     };
     const bar = (x: number) => Math.max(0, Math.min(items.length - 1, Math.floor((x - left) / bw)));
+    const show = (lo: number, hi: number) => {
+      band.setAttribute("x", String(left + lo * bw));
+      band.setAttribute("width", String((hi - lo + 1) * bw));
+      band.style.display = "";
+    };
+    let sel = this.brushes.get(key) ?? null;
+    if (sel && sel[1] >= items.length) sel = null;
+    if (sel) show(...sel);
     let start: number | null = null, dragging = false, swallowClick = false;
-    const range = (ev: MouseEvent) => {
+    let grab: [number, number] | null = null;      // moving the brush: where it was, and the bar grabbed
+    const range = (ev: MouseEvent): [number, number] => {
+      if (grab) {
+        const span = grab[1] - grab[0];
+        const lo = Math.max(0, Math.min(items.length - 1 - span, grab[0] + bar(toX(ev)) - bar(start!)));
+        return [lo, lo + span];
+      }
       const a = bar(start!), b = bar(toX(ev));
-      return [Math.min(a, b), Math.max(a, b)] as const;
+      return [Math.min(a, b), Math.max(a, b)];
     };
     const picked = (lo: number, hi: number) => {
       const chosen = items.slice(lo, hi + 1);
@@ -1680,9 +1811,7 @@ export class Dock {
       dragging = true;
       svg.classList.add("brushing");
       const [lo, hi] = range(ev);
-      band.setAttribute("x", String(left + lo * bw));
-      band.setAttribute("width", String((hi - lo + 1) * bw));
-      band.style.display = "";
+      show(lo, hi);
       const p = picked(lo, hi);
       this.host.hover(p.ids, p.title, p.lines, ev);
     };
@@ -1693,21 +1822,25 @@ export class Dock {
       const was = dragging;
       dragging = false;
       svg.classList.remove("brushing");
-      band.style.display = "none";
       if (was) {
-        const [lo, hi] = range(ev);
-        const p = picked(lo, hi);
+        sel = range(ev);
+        this.brushes.set(key, sel);
+        const p = picked(...sel);
         this.host.hover(null, "", [], null);
         if (p.ids.length) this.host.click(p.ids, ev, p.expr);
         swallowClick = true;          // the click that follows this mouseup isn't a bar click
+      } else if (sel) {
+        show(...sel);
       }
       start = null;
+      grab = null;
     };
     svg.addEventListener("mousedown", (ev) => {
       if (ev.button !== 0) return;
       const x = toX(ev);
       if (x < left || x > left + pw) return;
       start = x;
+      grab = sel && bar(x) >= sel[0] && bar(x) <= sel[1] ? [sel[0], sel[1]] : null;
       dragging = false;
       swallowClick = false;
       ev.preventDefault();
@@ -1719,6 +1852,23 @@ export class Dock {
       swallowClick = false;
       ev.stopPropagation();
     }, true);
+    svg.addEventListener("contextmenu", (ev) => {   // inside the brush: the menu for all of it
+      const b = bar(toX(ev));
+      if (!sel || b < sel[0] || b > sel[1]) return;
+      const p = picked(...sel);
+      if (!p.ids.length) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.host.context(p.ids, ev, p.expr, p.title);
+    }, true);
+    svg.addEventListener("dblclick", (ev) => {      // the band itself lets the mouse through
+      const b = bar(toX(ev));
+      if (!sel || b < sel[0] || b > sel[1]) return;
+      sel = null;
+      this.brushes.delete(key);
+      band.style.display = "none";
+      this.host.click([], ev);
+    });
   }
 
   /** An Altair chart: drawn by Vega (loaded on first use); the same id redraws in place. */

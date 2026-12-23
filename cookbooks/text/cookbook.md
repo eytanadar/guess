@@ -120,8 +120,8 @@ the most frequent ones.
 
 ```python
 makeFromText("scandal-in-bohemia.txt", window=2, maxTerms=300, minCount=2)
-print([n.name for n in highest(pagerank, 12)])
-print([n.name for n in highest(count, 12)])
+highest(pagerank, 12) >> table(pagerank)
+highest(count, 12) >> table(count)
 pagerank >> size(4, 30)
 labelBy(label)
 ```
@@ -152,13 +152,12 @@ for it, or the ones about a given topic.
 
 ```python
 makeFromSentences("scandal-in-bohemia.txt")
-for n in sorted(highest(pagerank, 5), key=lambda n: n.position):
-    print(n.position, n.text)
+sorted(highest(pagerank, 5), key=lambda n: n.position) >> table(position, text)
 ```
 
 **How it works.** `makeFromSentences` makes one node per sentence (678
 here) and links sentences that share words. The most central sentences
-by PageRank are the summary, printed in story order. They name the cast and
+by PageRank are the summary, listed in story order. They name the cast and
 the plot: Watson passing Holmes's door, "this marriage rather simplifies
 matters", "Irene Adler is married", the photograph found behind the
 bell-pull, and Irene's farewell letter. The weight is TextRank's: shared
@@ -175,8 +174,7 @@ words or more, so the summary isn't just the seeds:
 about = [n for n in g.nodes if "photograph" in n.text.lower()]
 personalizedPagerank(about)
 long = [n for n in g.nodes if n.words >= 12]
-for n in sorted(highest(ppr, 5, long), key=lambda n: n.position):
-    print(n.position, n.text)
+sorted(highest(ppr, 5, long), key=lambda n: n.position) >> table(position, text)
 ```
 
 The result tells the photograph's story: the plan to take it, Holmes
@@ -242,8 +240,8 @@ word placed between them.
 ```python
 makeFromText("scandal-in-bohemia.txt", by="sentence", maxTerms=400, minCount=3)
 harmonicScores(holmes, adler)
-print([n.name for n in highest(hscore, 12)])
-print([n.name for n in lowest(hscore, 12)])
+highest(hscore, 12) >> table(hscore)
+lowest(hscore, 12) >> table(hscore)
 hscore >> color
 ```
 
@@ -281,11 +279,11 @@ them, not only the shortest one.
 ```python
 makeFromText("scandal-in-bohemia.txt", by="sentence", maxTerms=400, minCount=3)
 walkDistance(photograph)
-print([n.name for n in lowest(commute, 8)])
+lowest(commute, 8) >> table(commute)
 personalizedPagerank(photograph)
 for n in g.nodes:
     n.ppr = n.ppr / n.pagerank
-print([n.name for n in highest(ppr, 8)])
+highest(ppr, 8) >> table(ppr)
 ```
 
 **How it works.** `walkDistance(v)` gives every word's commute time from
@@ -325,8 +323,7 @@ remove([n for n in g.nodes if n not in context]);
 remove(weight < 2);
 removeDisconnected();
 chineseWhispersClusters()
-for grp in groupBy(cw_class)[:4]:
-    print([n.name for n in grp][:8])
+groupBy(cw_class)[:4] >> table
 ```
 
 **How it works.** Keep only the words that share a sentence with *hand*,
@@ -356,8 +353,8 @@ Run it on a few thresholds before trusting a split.
 ```python
 makeFromGDF("vis-papers.gdf")
 removeDisconnected();
-for n in sortBy(indegree)[-5:]: print(n.indegree, n.cites, n.label, n.title[:50])
-for n in sortBy(pagerank)[-5:]: print(round(n.pagerank, 3), n.label, n.title[:50])
+[(n, n.indegree, n.cites, n.title[:50]) for n in sortBy(indegree)[-5:]] >> table(columns=["paper", "indegree", "cites", "title"])
+[(n, round(n.pagerank, 3), n.title[:50]) for n in sortBy(pagerank)[-5:]] >> table(columns=["paper", "pagerank", "title"])
 ```
 
 **How it works.** Edges run from the citing paper to the cited one, so
@@ -375,8 +372,8 @@ rest of the set.
 two jobs a paper can do:
 
 ```python
-for n in highest(hub, 5): print(n.outdegree, n.label, n.title[:50])
-for n in highest(authority, 5): print(n.indegree, n.label, n.title[:50])
+[(n, n.outdegree, n.title[:50]) for n in highest(hub, 5)] >> table(columns=["paper", "outdegree", "title"])
+[(n, n.indegree, n.title[:50]) for n in highest(authority, 5)] >> table(columns=["paper", "indegree", "title"])
 ```
 
 A good hub cites good authorities, and a good authority is cited by good
@@ -401,14 +398,14 @@ yourself.
 
 ```python
 makeFromGDF("vis-papers.gdf")
-removeDisconnected()
+removeDisconnected();
 paper = {n.label: n for n in g.nodes}
 theory = [paper["Kant 1996"], paper["Rosenstiehl 1986"], paper["Chrobák 1995"]]
 design = [paper["Herman 2000"], paper["Wongsuphasawat 2017"], paper["Doncheva 2012"]]
 rankFromPreferences([(a, b) for a in theory for b in design], smooth=0.1)
 rank >> color(blue, red, midpoint=0.49)
-for n in sortBy(rank)[-8:]: print(round(n.rank, 2), n.label, n.title[:50])
-for n in sortBy(rank)[:8]: print(round(n.rank, 2), n.label, n.title[:50])
+[(n, round(n.rank, 2), n.title[:50]) for n in sortBy(rank)[-8:]] >> table(columns=["paper", "rank", "title"])
+[(n, round(n.rank, 2), n.title[:50]) for n in sortBy(rank)[:8]] >> table(columns=["paper", "rank", "title"])
 ```
 
 ![Papers colored by rank: near the planar-drawing algorithms (red), near the visualization tools (blue), no evidence (white)](img/text-rank-prefs.png)
@@ -630,9 +627,8 @@ makeFromGDF("vis-papers.gdf")
 removeDisconnected();
 leidenClusters() >> table
 kw = readSets("vis-paper-keywords.csv", item="paper", set="keyword")
-for grp in groupBy(leiden_class)[:6]:
-    best = enrichment(grp, kw, show=False)[0]
-    print(len(grp), best["set"], sortBy(grp, indegree)[-1].label)
+[{"papers": len(grp), "keyword": enrichment(grp, kw, show=False)[0]["set"], "most cited": sortBy(grp, indegree)[-1]}
+ for grp in groupBy(leiden_class)[:6]] >> table
 ```
 
 **How it works.** Communities in a citation network are groups of papers
@@ -678,6 +674,53 @@ reshuffling between steps.
 
 **See also.** [Link documents with similar content](#link-documents-with-similar-content-intermediate) and [Map the keywords](#map-the-keywords-intermediate).
 
+## Papers cited together [Intermediate]{.level}
+
+**You want** the field's classic groups of papers, as later authors see
+them: the works they cite side by side.
+
+::: ingredients
+**Ingredients:** `vis-papers.gdf` · `cocitation` · `bibliographicCoupling`
+:::
+
+```python
+makeFromGDF("vis-papers.gdf")
+cocitation()
+[(e.node1, e.node2, e.shared) for e in highest(shared, 4)] >> table(columns=["paper", "paper", "cited together"])
+remove(shared < 5);
+removeDisconnected();
+louvainClusters()
+[{"papers": len(grp), "most cited": sortBy(grp, cites)[-3:]} for grp in groupBy(louvain_class)[:5]] >> table
+```
+
+**How it works.** `cocitation()` opens a new graph on the same papers,
+linking two when later papers cite both (Small 1973); `shared` counts those
+papers. Fruchterman 1991 and Kamada 1989, the two classic force-directed
+layout papers, are cited together 97 times. Keeping pairs cited together
+at least five times leaves 184 papers, and their communities are the
+field's canon in groups: force-directed layout (Eades, Kamada,
+Fruchterman), surveys and matrix views (Di Battista's book, Herman,
+Henry), software (Graphviz, ForceAtlas2), planar drawing (Tamassia, Kant)
+and readability studies (Purchase). Unlike the citation communities of
+the previous recipe, these groups are made by the citing authors, not by
+the papers themselves.
+
+**Variations.** `bibliographicCoupling()` links two papers that cite the
+same earlier work (Kessler 1963). It suits new papers that nobody has
+cited yet: the most strongly coupled pair is Beck 2016 and Beck 2014, two
+surveys of dynamic graph visualization with 34 references in common.
+`method="salton"` divides each count by the square root of the product of
+the two papers' counts, so that two much-cited papers aren't linked only
+for being much cited. For co-authorship, fractional counting (each paper
+adding 1/(authors − 1) to each pair of its authors) is
+`project(kind, "author", method="newman")`.
+
+**Pitfalls.** Co-citation sees only citations inside the collection: two
+papers cited together by work outside it get no link. Old papers collect
+co-citations for longer, so compare papers of similar age.
+
+**See also.** [Name the research fronts](#name-the-research-fronts-intermediate) and [Who writes with whom?](#who-writes-with-whom-intermediate).
+
 # Co-authorship and keywords
 
 ## Who writes with whom? [Intermediate]{.level}
@@ -696,7 +739,7 @@ len(crowded)
 for p in crowded: remove(p)
 project(kind, "author")
 removeDisconnected();
-for n in sortBy(affiliations)[-5:]: print(n.label, n.affiliations, n.degree)
+sortBy(affiliations)[-5:] >> table(affiliations, degree)
 ```
 
 **How it works.** `makeFromTwoMode(file, "paper", "author")` reads one
@@ -726,7 +769,7 @@ people in it and who wrote with whom.
 ```python
 makeFromBibTeX("vis-papers.bib")
 papers >> size(4, 24)
-for e in sortBy(weight)[-3:]: print(e.node1.label, "+", e.node2.label, e.weight)
+sortBy(weight)[-3:] >> table(weight)
 ```
 
 **How it works.** `makeFromBibTeX(file)` makes a node for each author and
@@ -799,8 +842,7 @@ makeFromSimilarity("vis-paper-keywords.csv", features="keyword", values="score",
 makeFromCSV("vis-papers-nodes.csv")
 leidenClusters() >> table
 kw = readSets("vis-paper-keywords.csv", item="paper", set="keyword")
-for grp in groupBy(leiden_class)[:5]:
-    print(len(grp), enrichment(grp, kw, show=False)[0]["set"])
+[{"papers": len(grp), "keyword": enrichment(grp, kw, show=False)[0]["set"]} for grp in groupBy(leiden_class)[:5]] >> table
 ```
 
 **How it works.** `makeFromSimilarity` turns a table into a network:
@@ -892,7 +934,7 @@ so check that edges run from the linking page to the linked one.
 
 ```{.python .norun}
 makeFromOpenAlex("edge bundling", limit=200)
-removeDisconnected()
+removeDisconnected();
 mp = mainPath()
 leidenClusters()
 ```
@@ -1008,10 +1050,12 @@ sample look like a census. Say how the sample was drawn.
 
 ```python
 makeFromGDF("vis-institutions.gdf")
+rows = []
 for d in (1990, 2000, 2010, 2020):
     ties = [e for e in g.edges if d <= e.firstyear < d + 10]
     abroad = [e for e in ties if e.node1.country != e.node2.country]
-    print(d, len(ties), round(len(abroad) / len(ties), 2))
+    rows.append((d, len(ties), round(len(abroad) / len(ties), 2)))
+rows >> table(columns=["decade", "ties", "share abroad"])
 geoLayout(projection="equirectangular")
 g.edges.visible = false
 for e in g.edges: e.visible = e.node1.country != e.node2.country
@@ -1037,7 +1081,7 @@ cast = {"Holmes": ["Holmes", "Sherlock"],
         "the King": ["King", "Majesty", "Count Von Kramm", "Von Kramm"],
         "Godfrey Norton": ["Godfrey Norton", "Godfrey", "Mr. Norton"]}
 makeFromText("scandal-in-bohemia.txt", cast)
-[(n.label, n.first, n.units) for n in sortBy(first)]
+sortBy(first) >> table(first, units)
 ```
 
 The `first` field gives the order of entrances. Irene Adler is named in
@@ -1065,10 +1109,12 @@ names = {}
 for grp in groupBy(leiden_class)[:8]:
     names[grp[0].leiden_class] = enrichment(grp, kw, show=False)[0]["set"]
 for n in g.nodes: n.decade = n.year // 10 * 10
+rows = []
 for d in (1980, 1990, 2000, 2010):
     fronts = sorted(groupBy(decade == d, leiden_class), key=len)[-3:]
-    top = [(names.get(f[0].leiden_class, "other"), len(f)) for f in reversed(fronts)]
-    print(d, len(decade == d), top)
+    top = ", ".join(f"{names.get(f[0].leiden_class, 'other')} ({len(f)})" for f in reversed(fronts))
+    rows.append((d, len(decade == d), top))
+rows >> table(columns=["decade", "papers", "largest fronts"])
 ```
 
 This puts the pieces together. Each research front is named by its top

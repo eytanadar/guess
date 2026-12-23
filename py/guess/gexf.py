@@ -364,11 +364,10 @@ def _add_columns(graph, schema_add, schema, head, rows, skip):
         if h.lower() in skip or not h:
             continue
         f = schema.get(h)
-        if f is not None and f.builtin:
-            if f.compute is None and not f.readonly:   # x, y, color, size, ...: set directly
-                fields[k] = h
-            continue                                  # computed (indegree, ...): skip
-        name = _field_name(h, schema)
+        if f is not None and f.builtin and f.compute is None and not f.readonly:
+            fields[k] = h                             # x, y, color, size, ...: set directly
+            continue
+        name = _field_name(h, schema)                 # computed (degree, ...): degree_
         if name in fields.values():
             continue
         ftype = _infer([r[k] if k < len(r) else "" for r in rows])

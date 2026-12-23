@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (381)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (394)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -33,7 +33,7 @@ Commands can be called without parentheses when they take no arguments
 - [Styles and visual mappings](#styles-and-visual-mappings) (15)
 - [Pie nodes, borders and edge bundling](#pie-nodes-borders-and-edge-bundling) (6)
 - [Grouping: collapse and expand](#grouping-collapse-and-expand) (10)
-- [Several graphs: subgraphs and tabs](#several-graphs-subgraphs-and-tabs) (7)
+- [Several graphs: subgraphs and tabs](#several-graphs-subgraphs-and-tabs) (9)
 - [Time: ranges, years and the timeline](#time-ranges-years-and-the-timeline) (1)
 - [Presentations (slides)](#presentations-slides) (6)
 - [Data from the web: URLs, SPARQL, NDEx, Neo4j, packages](#data-from-the-web-urls-sparql-ndex-neo4j-packages) (14)
@@ -480,6 +480,19 @@ for nodes outside the core's weakly connected component. Sets the node
 field bowtie (name= another) and returns it, with the part sizes in
 .sizes, e.g. {"core": 224, "in": 89, ...}.
 Undirected edges count both ways.
+
+### `bridgeCentrality(field, weight=None)`
+
+bridgeCentrality(community) finds the nodes that tie one group to
+another (Jones, Ma & McNally 2019), for symptoms that link two
+disorders or people who link two teams. field gives each node's
+group. It stores bridge_strength (total size of a node's edges into
+other groups), bridge_ei (their signed sum: one-step expected
+influence), bridge_closeness (1 / average distance to the nodes of
+other groups, edges as long as 1/size) and bridge_betweenness
+(shortest paths between other groups that pass through it). weight=
+an edge field; default pcor if there is one, else weight, else 1.
+Returns the nodes by bridge strength.
 
 ### `brokerage(field, name='brokerage')`
 
@@ -931,6 +944,25 @@ pattern's first named node), and stores the count in a field
   countPattern("(n)-(a)-(b)-(n)", name="triangles")
 Conditions and without= as in match(). Returns the field.
 
+### `cugTest(measure, models=('density', 'degrees'), field=None, samples=200, seed=0)`
+
+cugTest("transitivity") is a conditional uniform graph (CUG) test:
+is a statistic of this network unusual for random networks that share
+some of its features? Each model draws `samples` random networks on
+the same nodes:
+  "density"  the same number of edges, placed at random (G(n, m))
+  "degrees"  every node keeps its degree, edges rewired by swaps
+measure= "transitivity", "clustering" (average local), "reciprocity",
+"degreeAssortativity", "averagePathLength" and "diameter" (over pairs
+that can reach each other), "components", "centralization" (Freeman's,
+of degree), or with field=: "eiIndex" and "assortativity" (the nodes
+keep their values, the edges move). A function works too: it gets a
+networkx graph and returns a number. Returns a table, a row per
+model: observed, nullMean, range95 (middle 95% of the random
+networks), pGreater and pLess (shares at least / at most as extreme,
+counting the observed network). Direction is kept; parallel edges
+count once.
+
 ### `cycleCounts(maxLength=6, limit=5000000)`
 
 cycleCounts(maxLength) counts the simple cycles of each length from 3
@@ -990,6 +1022,16 @@ a list of levels as fractions of the peak, e.g. [0.25, 0.5, 0.75];
 palette= any palette (palettes()); heat=false draws only the
 lines, lines=false only the heat; opacity= the heat's strongest
 opacity. It follows layouts and hidden nodes. removeDensityMap().
+
+### `differenceTest(a=None, b=None, measure='strength')`
+
+differenceTest(a, b) asks whether node a's strength really differs
+from node b's, from networkStability()'s resamples (bootnet's
+bootstrapped difference test): the middle 95% of the resampled
+differences, significant when it leaves out 0. measure="expected
+influence", or two edges with measure="edge". With no a and b it
+prints every significantly different pair. Returns {"difference",
+"low", "high", "significant"} (a list of them for all pairs).
 
 ### `disableExtension(name)`
 
@@ -1107,6 +1149,15 @@ Stores the shortest total in `eff_distance` (name=...; unreachable
 nodes get None) and marks the edges of the shortest-path tree in the
 edge field `eff_tree`. Arrival times of real epidemics grow almost
 linearly with it. Returns the field.
+
+### `eigengenes(traits=None)`
+
+eigengenes() returns each module's eigengene from the last
+makeFromCoexpression: {module: [one value per sample]}, the
+module's main up-and-down pattern. eigengenes(traits), with traits
+a dict {name: [one number per sample]}, instead prints and returns
+the correlation of every module with every trait and its p-value
+(Fisher z), WGCNA's module-trait table.
 
 ### `eiIndex(field)`
 
@@ -1769,6 +1820,27 @@ If the graph you came from has edges, says how many inferred edges
 it contains (precision) and how many of its edges were found (recall).
 A few hundred nodes and cascades take seconds.
 
+### `influenceMax(k, model='cascade', beta=0.1, weight=None, samples=20000, seed=0, name='influencer')`
+
+influenceMax(5) picks the 5 seed nodes that together reach the most
+nodes, on average, when something spreads from them (Kempe, Kleinberg
+and Tardos 2003): who to give free samples, or whom to brief first.
+model="cascade" (independent cascade, as spread(model="cascade")):
+each newly reached node gets one chance, beta, to pass it to each
+neighbor (weight=field: 1 - (1 - beta)**w for an edge of weight w).
+model="linear" (linear threshold): each node has a random threshold
+and is reached when the reached share of its neighbors (by weight)
+passes it. Picks are greedy, each adding the most expected reach,
+which is within 63% of the best possible set; reach is estimated from
+`samples` reverse-reachable sets (Borgs et al. 2014): random nodes and
+everyone who could have reached each. Directed edges are followed in
+their direction. Stores `influence` (a node's own expected reach,
+itself included) and `name` (1 for the first pick, 2 for the next;
+0 for the rest), prints the expected reach as seeds are added
+(estimated again on fresh samples, since the picks look best on the
+samples they were chosen with), and returns the seeds in the order
+chosen.
+
 ### `installExtension(filename, confirm=False)`
 
 installExtension("brokerage.gy") shows what an extension would add (its
@@ -2225,6 +2297,25 @@ Nodes get `function` (Class.name or name), `cls`, `lines`, `params`
 and `public` (no leading underscore); edges get `weight`, the number
 of call sites.
 
+### `makeFromCoexpression(filename, power=None, minSize=20, mergeCut=0.25, signed=False, count=5, id=None, columns=None)`
+
+makeFromCoexpression("expression.csv") finds co-expression modules
+as WGCNA does (Zhang & Horvath 2005): one row per gene (the first
+column or id= names it), one numeric column per sample. Genes are
+correlated across samples and the correlations raised to a power
+that makes connectivity roughly scale-free (power=None picks the
+smallest of 1-10, 12, ..., 20 whose fit R^2 reaches 0.8; signed=true
+keeps only positive co-expression). Topological overlap (how many
+strong partners two genes share) is clustered by average linkage
+and the tree cut top-down while both halves keep at least minSize
+genes; modules whose eigengenes (first principal component)
+correlate above 1 - mergeCut are merged. Nodes get `module` (0 =
+largest; -1 = in no module, WGCNA's grey) and `kME` (correlation
+with their module's eigengene: hubs are near 1); each gene is linked
+to its `count` highest-overlap partners (weight = overlap).
+eigengenes() then relates modules to sample traits. Up to 3000
+genes: keep the most variable ones. Returns the modules.
+
 ### `makeFromCSV(filename, nodes=None, directed=False, source=None, target=None, interaction=None, weight=None, header=True, id=None)`
 
 makeFromCSV("edges.csv") replaces the graph with a spreadsheet table as
@@ -2381,6 +2472,35 @@ A Pajek project (.paj) loads its first network (network=2 or
 network="name" picks another) and each partition (INTEGER field),
 vector (DOUBLE field), permutation (INTEGER field) and cluster (BOOLEAN
 field) that fits its vertices.
+
+### `makeFromPartialCorrelations(filename, columns=None, method='glasso', gamma=None, correlation='pearson', threshold=False, refit=False, binarize=None, id=None)`
+
+makeFromPartialCorrelations("survey.csv") builds the network
+psychologists draw between questionnaire items or symptoms: one node
+per numeric column, one row per person, and an edge where two
+variables are still related after every other variable is held
+fixed (a partial correlation). method:
+"glasso" (default) shrinks small partial correlations to zero with
+the graphical lasso and picks the amount by the extended BIC
+(gamma=0.5; 0 keeps more edges, 1 fewer), as qgraph's EBICglasso;
+threshold=true also drops entries below a theoretical bound (fewer
+false edges) and refit=true refits the chosen edges without
+shrinking. "ggmModSelect" refits each candidate structure without
+shrinking and then adds or drops single edges while the BIC
+(gamma=0) improves: better than glasso with many people.
+"pcor" keeps every partial correlation. "ising" is for yes/no
+answers (0/1 columns; binarize=k turns values above k into 1):
+each item is predicted from the rest by L1 logistic regression
+(IsingFit; gamma=0.25). "mgm" mixes the two: logistic for 0/1
+columns, linear for the rest (a mixed graphical model).
+correlation: "pearson", "spearman" (ranks), "polychoric" (answers on
+short scales as cut-up normal variables) or "auto" (qgraph's
+cor_auto: polychoric for columns of at most 7 levels). A column
+named id, text columns and rows with a blank are left out;
+columns=[...] picks the variables. Edges get `pcor` (signed weight)
+and `weight` (its size); nodes get `mean`, `strength` and
+`expected_influence` (negative edges subtract). networkStability()
+then tests how far to trust it.
 
 ### `makeFromSentences(filename, method='textrank', threshold=0.1, by='sentence', stopwords=None)`
 
@@ -2944,6 +3064,34 @@ edge is in). Follows the authors' R code and graphlayouts'
 layout_as_dynamic. Returns the animation: .play(), .pause(),
 .show(k), .stop() (puts the graph back), .alpha, .speed, and
 .values(f) for a statistic's distribution, e.g. h.values(nx.density).
+
+### `netSimulator(sizes=(100, 250, 500, 1000), reps=20, seed=0)`
+
+netSimulator() asks how many people the last
+makeFromPartialCorrelations network needs (bootnet's netSimulator):
+it treats that network as the truth, draws `reps` data sets of each
+size from it (normal data, cut at the observed thresholds when the
+columns are ordinal) and re-estimates them the same way. Prints and
+returns, per size, the mean sensitivity (true edges found),
+specificity (absent edges left out) and correlation of estimated
+with true edge weights. Gaussian methods only.
+
+### `networkStability(boots=200, seed=0)`
+
+networkStability() asks how far the last makeFromPartialCorrelations
+network can be trusted, by redoing it on resampled people (Epskamp,
+Borsboom & Fried 2018). Each edge gets `low` and `high`, the middle
+95% of its pcor over `boots` resamples with replacement, and `kept`,
+the share of resamples in which it appears. Then another `boots`
+subsamples drop 5% to 75% of the people, and the correlation-
+stability (CS) coefficient of strength and expected influence is the
+largest share that can go while, in 95% of the subsamples at that
+share, the centralities still correlate at least 0.7 with the full
+network's. Read CS above 0.5 as stable and below 0.25 as not to be
+interpreted. Returns {"strength": cs, "expected influence": cs};
+differenceTest() then uses the resamples. It refits the network
+2 x boots times: seconds for ten variables with glasso, longer for
+many variables, polychoric correlations, ising or mgm.
 
 ### `ninverse(seq)`
 
@@ -3642,6 +3790,31 @@ a lone node gets 0), up to MAX_DENSE nodes per part. Directions are
 ignored; weight= names the edge weights. Stored in second_order
 (name=...); returns the field.
 
+### `segregationIndex(field, name='ssi')`
+
+segregationIndex(field) measures how far ties stay inside the groups
+given by field, three ways:
+  Freeman (1978)   one number for the network: 1 - (share of ties
+                   across groups) / (the share expected if ties
+                   ignored groups, given their sizes). 0: no
+                   segregation, 1: no tie crosses, below 0: more
+                   crossing than chance
+  Coleman (1958)   per group: how much more of its members' ties stay
+                   inside than its size alone would give (the share
+                   of other nodes in the group), scaled to -1..1
+  spectral         per node (Echenique and Fryer 2007): within each
+                   group, a node is segregated when most of its ties
+                   go to group members who are themselves
+                   segregated; the leading eigenvalue of the
+                   within-group tie matrix, rows divided by each
+                   node's degree, shared over the component as its
+                   eigenvector. Stored in the node field `name`;
+                   0 for nodes without ties inside their group
+Directed ties count from their sender; nodes without a value are left
+out. Prints Freeman's index and returns a table per group: nodes,
+within (share of ties inside), expected, coleman and ssi (the group's
+mean spectral index).
+
 ### `sendMessage(*path, at=0, duration=1, color=None, size=None)`
 
 sendMessage(a, b) sends a message (a small dot) from node a to node
@@ -4047,6 +4220,23 @@ meta-network (see metaNetwork) have what it needs. Returns and prints:
   knowledge (resource) under supply   missing items per task
 A version is left out when its networks have no ties.
 
+### `temporalCentrality(time, start=None, end=None, direction=None)`
+
+temporalCentrality(time) measures every node by time-respecting
+journeys that start at `start` (default: the first event) and end by
+`end` (default: the last; for dates also a length, end="1d"):
+  temporal_reach        how many nodes it can reach in time order
+  temporal_closeness    how soon, on average over the other nodes:
+                        1 - (arrival - start) / (end - start)
+                        for those reached, 0 for the rest; 1 would
+                        mean reaching everyone at once
+  temporal_betweenness  how many (source, target) earliest-arrival
+                        journeys pass through it (one journey per
+                        pair; ties go to the earlier edge)
+Prints the mean temporal and static reach. A node met late in the
+data has little time left, so its numbers are low: compare nodes
+that were active over the same period, or set start=.
+
 ### `temporalMotifs(time, delta, show=True)`
 
 temporalMotifs(time, delta) counts the 36 kinds of three-event
@@ -4062,6 +4252,28 @@ node2; self-loops and edges without a time are skipped; events at the
 same time are taken in edge order. Returns the grid as 6 lists of 6
 counts (grid[i-1][j-1] is M i,j). SNAP's fast counting algorithms:
 time grows roughly with the number of edges, plus triangles.
+
+### `temporalPath(source, target, time, start=None, end=None, direction=None)`
+
+temporalPath(a, b, time) is the earliest-arriving journey from a to b
+through contacts in time order (see temporalReach): its edges, in
+order, or an empty list when b can't be reached. Each edge's time is
+later than the one before.
+
+### `temporalReach(source, time, start=None, end=None, direction=None)`
+
+temporalReach(v1, time) asks whom v1 could reach through contacts
+that happen in time order (each edge an event at its `time`, a
+number or a date): v1 meets b, then b meets c later, and so on.
+Starts at `start` (default: the first event) and stops at `end`
+(default: the last; for dates also a length, end="1d"). Stores, for every node
+reached, `arrival` (the earliest time it could have it) and
+`reached_by` (the node it got it from; blank for the source and the
+unreached), prints how many it reaches against how many a static
+path reaches, and returns the nodes reached, earliest first.
+Directed edges pass things in their direction; direction="in"
+reverses them (a reply edge author -> parent passes news from the
+parent), "both" ignores it.
 
 ### `tergm(formation, persistence, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0)`
 
@@ -6701,8 +6913,10 @@ nodes or edges (e.g. table(sel), table(freq > 10), table(g.edges)), and
 table(seq, sort=degree) in that order (largest first; descending=False
 for smallest first). After >> it is an output format: x >> table prints
 x as a table in the console, x >> table(degree, dept, sort=degree) with
-those columns; x >> table(docked=true) opens the data table with x
-instead (sort= and descending= as above).
+those columns; rows of tuples, e.g. [(n, n.degree) for n in sel] >>
+table(columns=["node", "degree"]), get those headers. x >>
+table(docked=true) opens the data table with x instead (sort= and
+descending= as above).
 
 ## Pie nodes, borders and edge bundling
 
@@ -6838,9 +7052,30 @@ the nodes it was made of (expand opens one level). Returns them.
 
 ## Several graphs: subgraphs and tabs
 
+### `bibliographicCoupling(method='count', name=None)`
+
+bibliographicCoupling() turns a citation network (citing paper ->
+cited paper) into a new graph where two papers are linked when they
+cite the same earlier work (Kessler 1963): `shared` counts their
+references in common. Unlike co-citation it is fixed once the papers
+are published, so it suits new papers that nobody cites yet.
+method="salton" divides by the square root of the product of their
+numbers of references. Opens as a new graph like cocitation().
+
 ### `closeGraph(name)`
 
 closeGraph(name) discards a graph that isn't the current one.
+
+### `cocitation(method='count', name=None)`
+
+cocitation() turns a citation network (citing paper -> cited
+paper) into a new graph where two papers are linked when later
+papers cite them together (Small 1973): `shared` counts those papers.
+Papers often cited together are usually about the same thing.
+method="salton" divides by the square root of the product of the two
+papers' citation counts, so two famous papers aren't linked just for
+being famous. It opens as a new graph with the same nodes, fields and
+positions (use(name) goes back).
 
 ### `graphNames()`
 
@@ -6862,7 +7097,13 @@ gets `shared` (how many neighbors in common) and `weight`, by method:
   "jaccard"  shared / neighbors of either (0..1; removes the size
              effect of very active nodes)
   "newman"   each shared neighbor adds 1/(its degree - 1), so a
-             small event counts more than a crowded one
+             small event counts more than a crowded one (fractional
+             counting, as for co-authorship)
+  "sri"      the simple ratio index of animal behaviour: groups seen
+             together / groups either was seen in (= "jaccard")
+  "hwi"      the half-weight index: together / the mean of the two
+             animals' numbers of groups (2x / (a + b)), which allows
+             for animals missed when present (Cairns and Schwager 1987)
 Each kept node also gets `affiliations`: its number of other-kind
 neighbors. E.g. project(kind, "event") gives the event network.
 backbone= keeps only the links whose number of shared neighbors is
@@ -6875,6 +7116,10 @@ many pairs), and stores p in each edge's field p:
                     swaps, seed=; Zweig and Kaufmann 2011)
   "sdsm"            against the bipartite configuration model, which
                     keeps them on average (Neal 2014)
+For sightings of animals in groups, backbone="fdsm" is the
+data-stream permutation test of preferred associations (Bejder et al.
+1998): who is seen together more than their numbers of sightings
+explain.
 
 ### `renameGraph(name)`
 
@@ -7579,7 +7824,9 @@ experts preferred.
 
 Each element's value of field, in rank order (or ordered by sortField).
 log=true draws the values on a log axis; horizontal=true draws a row
-per element, largest at the top.
+per element, largest at the top. Dragging across bars selects them; the
+range stays, drag it to move it, right-click it for the menu,
+double-click it to clear it.
 
 ### `plotFrequency(field, log=False, cumulative=False, fit=False, kmin=None, shift=0)`
 
@@ -7632,7 +7879,9 @@ plotScatter([(x, y), ...]) or plotScatter({"name": points, ...}).
 log=true uses log scales on both axes (logX=/logY= for one; values <= 0
 are left out). line=[(x0, y0), (x1, y1), ...] adds a reference line,
 e.g. y = x. xrange=/yrange=(lo, hi) fix the axes. elements= plots just
-those nodes or edges. A chart with the same title replaces the last one.
+those nodes or edges. Dragging a box around dots selects them; the box
+stays, drag it to move it, right-click it for the menu, double-click it
+to clear it. A chart with the same title replaces the last one.
 
 ### `plotSizes(field, horizontal=False)`
 
@@ -9285,6 +9534,14 @@ effectiveDiameter(0.9)
 temporalMotifs(time, 3600)
 ```
 
+**Time-respecting paths and reach**
+
+```python
+temporalReach(v1, time, end='1d')
+temporalPath(v1, v2, time)
+temporalCentrality(time)
+```
+
 **Track communities over time**
 
 ```python
@@ -9536,10 +9793,66 @@ keyEntities(3)
 addTwoMode('skills.csv', 'person', 'skill', classes=('agent', 'knowledge'))
 ```
 
+**Psychological network (partial correlations)**
+
+```python
+makeFromPartialCorrelations('survey.csv', correlation='auto')
+networkStability()
+differenceTest()
+netSimulator()
+```
+
+**Bridge centrality between groups**
+
+```python
+bridgeCentrality(dept)
+```
+
+**Gene co-expression modules (WGCNA)**
+
+```python
+makeFromCoexpression('expression.csv')
+eigengenes()
+```
+
 **E-I index**
 
 ```python
 eiIndex(dept)
+```
+
+**Segregation indices (Freeman, Coleman, spectral)**
+
+```python
+segregationIndex(dept)
+```
+
+**Seeds that spread furthest (influence maximization)**
+
+```python
+seeds = influenceMax(5, beta=0.1)
+seeds >> table(influence, degree)
+```
+
+**Is the network unusual? (CUG test)**
+
+```python
+cugTest('transitivity')
+cugTest('eiIndex', field=dept)
+```
+
+**Co-citation and bibliographic coupling**
+
+```python
+cocitation()
+bibliographicCoupling(method='salton')
+```
+
+**Animal associations (half-weight index)**
+
+```python
+makeFromTwoMode('sightings.csv', 'sighting', 'animal')
+project(kind, 'animal', method='hwi', backbone='fdsm')
 ```
 
 **Islands in a weighted network**

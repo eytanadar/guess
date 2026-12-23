@@ -5,13 +5,14 @@ shares the simulation here.)
     outbreaks(runs=200)              many simulated outbreaks: size, risk per node
     offspring()                      R, dispersion k and superspreading in a transmission tree
     effectiveDistance(origin)        Brockmann-Helbing distance through a travel network
+    influenceMax(k)                  k seeds for the largest expected spread (Kempe et al.)
 """
 import math
 import random
 
 import numpy as np
 
-from .model import BOOL, DOUBLE, INT, Field, GuessError, Node, elements_of
+from .model import BOOL, DOUBLE, INT, Field, GSet, GuessError, Node, elements_of
 
 MODELS = ("si", "sir", "sis", "sirs", "seir", "cascade", "threshold")
 MODEL_NAMES = '"SI", "SIR", "SIS", "SIRS", "SEIR", "cascade" or "threshold"'
@@ -230,6 +231,119 @@ def install(session):
         if isinstance(weight, Field):
             return weight
         raise GuessError("weight should be an edge field, e.g. weight")
+
+    @cmd
+    def influenceMax(k, model="cascade", beta=0.1, weight=None, samples=20000, seed=0, name="influencer"):
+        """influenceMax(5) picks the 5 seed nodes that together reach the most
+        nodes, on average, when something spreads from them (Kempe, Kleinberg
+        and Tardos 2003): who to give free samples, or whom to brief first.
+        model="cascade" (independent cascade, as spread(model="cascade")):
+        each newly reached node gets one chance, beta, to pass it to each
+        neighbor (weight=field: 1 - (1 - beta)**w for an edge of weight w).
+        model="linear" (linear threshold): each node has a random threshold
+        and is reached when the reached share of its neighbors (by weight)
+        passes it. Picks are greedy, each adding the most expected reach,
+        which is within 63% of the best possible set; reach is estimated from
+        `samples` reverse-reachable sets (Borgs et al. 2014): random nodes and
+        everyone who could have reached each. Directed edges are followed in
+        their direction. Stores `influence` (a node's own expected reach,
+        itself included) and `name` (1 for the first pick, 2 for the next;
+        0 for the rest), prints the expected reach as seeds are added
+        (estimated again on fresh samples, since the picks look best on the
+        samples they were chosen with), and returns the seeds in the order
+        chosen."""
+        k = int(k)
+        if model not in ("cascade", "linear"):
+            raise GuessError('model should be "cascade" or "linear"')
+        gr = g()
+        nodes = gr._nodes_list()
+        n = len(nodes)
+        if not 0 < k <= n:
+            raise GuessError(f"k should be between 1 and the number of nodes ({n})")
+        idx = {x: i for i, x in enumerate(nodes)}
+        wf = weight_field(weight)
+        out, _ = contacts(gr, beta, wf)
+        rev = [[] for _ in nodes]               # who can pass it to node i, with the chance (cascade) or weight (linear)
+        for u, lst in out.items():
+            for v, p in lst:
+                if model == "cascade":
+                    rev[idx[v]].append((idx[u], p))
+        if model == "linear":
+            for e in gr._edges_list():
+                if e._n1 is e._n2:
+                    continue
+                w = wf.get(e) if wf is not None else 1.0
+                w = float(w) if isinstance(w, (int, float)) and not isinstance(w, bool) and w > 0 else 0.0
+                a, b = idx[e._n1], idx[e._n2]
+                rev[b].append((a, w))
+                if not e._directed:
+                    rev[a].append((b, w))
+            for i, lst in enumerate(rev):      # each node follows one in-neighbor, chosen by weight
+                tot = sum(w for _, w in lst)
+                rev[i] = [(u, w / tot) for u, w in lst] if tot > 0 else []
+        rng = random.Random(int(seed))
+
+        def rr_set():
+            """A random node and everyone who could have passed it on to it."""
+            v = rng.randrange(n)
+            seen = {v}
+            if model == "cascade":
+                todo = [v]
+                while todo:
+                    x = todo.pop()
+                    for u, p in rev[x]:
+                        if u not in seen and rng.random() < p:
+                            seen.add(u)
+                            todo.append(u)
+            else:
+                x = v
+                while rev[x]:
+                    r, u = rng.random(), None
+                    for cand, p in rev[x]:
+                        r -= p
+                        if r < 0:
+                            u = cand
+                            break
+                    if u is None or u in seen:
+                        break
+                    seen.add(u)
+                    x = u
+            return seen
+
+        theta = int(samples)
+        sets = [list(rr_set()) for _ in range(theta)]
+        member = [[] for _ in nodes]            # node -> the sets it is in
+        for t, rs in enumerate(sets):
+            for x in rs:
+                member[x].append(t)
+        gain = np.array([len(m) for m in member])
+        f_inf = gr.addNodeField("influence", DOUBLE, 0.0)
+        for i, x in enumerate(nodes):
+            f_inf.set(x, round(n * gain[i] / theta, 3))
+        covered = np.zeros(theta, bool)
+        picks = []
+        for _ in range(k):
+            best = int(np.argmax(gain))
+            picks.append(best)
+            for t in member[best]:
+                if not covered[t]:
+                    covered[t] = True
+                    for x in sets[t]:
+                        gain[x] -= 1
+            gain[best] = -1
+        # the reach of the picks, from fresh sets: the ones they were chosen on flatter them
+        order = {x: r for r, x in enumerate(picks)}
+        first = np.array([min((order[x] for x in rr_set() if x in order), default=k) for _ in range(theta)])
+        reach = [n * float((first <= r).mean()) for r in range(k)]
+        label = str(getattr(name, "name", name))
+        f = gr.addNodeField(label, INT, 0)
+        for x in nodes:
+            f.set(x, 0)
+        for r, i in enumerate(picks):
+            f.set(nodes[i], r + 1)
+        print(f"influenceMax ({model}{f', beta {beta}' if model == 'cascade' else ''}): expected reach "
+              + ", ".join(f"{r:.1f}" for r in reach) + f" of {n} nodes with 1..{k} seeds")
+        return GSet([nodes[i] for i in picks], f"{k} seeds chosen by influenceMax")
 
     @cmd
     def outbreaks(runs=200, seeds=1, model="SIR", beta=0.3, gamma=0.1, threshold=0.5, immune=None,

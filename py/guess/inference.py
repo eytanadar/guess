@@ -9,6 +9,8 @@ textbook distributions.
                                       logistic=true for 0/1 ties
     permutationTest(measure, field)   eiIndex, assortativity or modularity
                                       against random relabelings of the nodes
+    cugTest(measure)                  a statistic against random networks of the same
+                                      density or the same degrees (CUG test)
     nodeTTest(y, group), nodeAnova(y, group), nodeRegression(y, [x1, ...])
                                       node-level tests, p by permuting y
     autocorrelation(field)            Moran's I (1950) and Geary's C (1954) over the ties
@@ -55,6 +57,61 @@ def _result(key, obs, null, perms, greater=False):
     lo, hi = np.percentile(null, [2.5, 97.5])
     r = lambda v: round(float(v), 4)  # noqa: E731
     return {key: r(obs), "nullMean": r(null.mean()), "range95": [r(lo), r(hi)], "p": r(p), "permutations": perms}
+
+
+CUG_MEASURES = ("transitivity", "clustering", "reciprocity", "degreeAssortativity", "averagePathLength",
+                "diameter", "components", "centralization", "eiIndex", "assortativity")
+
+
+def _cug_measure(nx, measure, val, directed):
+    """The statistic cugTest compares, as a function of a networkx graph."""
+    if callable(measure):
+        return lambda G: float(measure(G))
+    m = str(measure)
+    if m not in CUG_MEASURES:
+        raise GuessError(f"measure should be a function or one of {', '.join(CUG_MEASURES)}")
+    if m in ("eiIndex", "assortativity") and val is None:
+        raise GuessError(f'cugTest("{m}") needs field=, e.g. cugTest("{m}", field=dept)')
+    und = (lambda G: G.to_undirected(as_view=True)) if directed else (lambda G: G)
+
+    def paths(G):
+        d = [x for _, row in nx.all_pairs_shortest_path_length(G) for t, x in row.items() if x > 0]
+        return d
+
+    def ei(G):
+        same = sum(val[a] == val[b] for a, b in G.edges())
+        return (G.number_of_edges() - 2 * same) / G.number_of_edges() if G.number_of_edges() else None
+
+    def assort(G):
+        vals = [val[n] for n in G]
+        numeric = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals)
+        H = G.copy()
+        nx.set_node_attributes(H, val, "_v")
+        return (nx.numeric_assortativity_coefficient if numeric else nx.attribute_assortativity_coefficient)(H, "_v")
+
+    def centralization(G):
+        d = np.array([x for _, x in und(G).degree()], float)
+        n = len(d)
+        return float((d.max() - d).sum() / ((n - 1) * (n - 2))) if n > 2 else None
+
+    def components(G):
+        return (nx.number_weakly_connected_components if directed else nx.number_connected_components)(G)
+
+    def avg(G):
+        d = paths(G)
+        return float(np.mean(d)) if d else None
+
+    def diam(G):
+        d = paths(G)
+        return float(max(d)) if d else None
+
+    fns = {"transitivity": lambda G: nx.transitivity(und(G)),
+           "clustering": lambda G: nx.average_clustering(und(G)),
+           "reciprocity": lambda G: nx.overall_reciprocity(G) if directed else 1.0,
+           "degreeAssortativity": lambda G: nx.degree_assortativity_coefficient(G),
+           "averagePathLength": avg, "diameter": diam, "components": components,
+           "centralization": centralization, "eiIndex": ei, "assortativity": assort}
+    return fns[m]
 
 
 def _ols(X, y):
@@ -286,6 +343,77 @@ def install(session):
         return out
 
     # ---- permutation tests of existing measures -------------------------------------
+    @cmd
+    def cugTest(measure, models=("density", "degrees"), field=None, samples=200, seed=0):
+        """cugTest("transitivity") is a conditional uniform graph (CUG) test:
+        is a statistic of this network unusual for random networks that share
+        some of its features? Each model draws `samples` random networks on
+        the same nodes:
+          "density"  the same number of edges, placed at random (G(n, m))
+          "degrees"  every node keeps its degree, edges rewired by swaps
+        measure= "transitivity", "clustering" (average local), "reciprocity",
+        "degreeAssortativity", "averagePathLength" and "diameter" (over pairs
+        that can reach each other), "components", "centralization" (Freeman's,
+        of degree), or with field=: "eiIndex" and "assortativity" (the nodes
+        keep their values, the edges move). A function works too: it gets a
+        networkx graph and returns a number. Returns a table, a row per
+        model: observed, nullMean, range95 (middle 95% of the random
+        networks), pGreater and pLess (shares at least / at most as extreme,
+        counting the observed network). Direction is kept; parallel edges
+        count once."""
+        nx = __import__("networkx")
+        k = count(samples)
+        gr = g()
+        dirn = directed()
+        G = nx.DiGraph() if dirn else nx.Graph()
+        G.add_nodes_from(n._name for n in gr._nodes_list())
+        for e in gr._edges_list():
+            if e._n1 is not e._n2:
+                G.add_edge(e._n1._name, e._n2._name)
+                if dirn and not e._directed:
+                    G.add_edge(e._n2._name, e._n1._name)
+        val = None
+        if field is not None:
+            f = node_field(field, "cugTest")
+            val = {n._name: f.get(n) for n in gr._nodes_list()}
+        stat = _cug_measure(nx, measure, val, dirn)
+        if isinstance(models, str):
+            models = (models,)
+        rng = np.random.default_rng(int(seed))
+        m, nodes = G.number_of_edges(), list(G)
+        obs = stat(G)
+        rows = []
+        for model in models:
+            if model not in ("density", "degrees"):
+                raise GuessError('models are "density" and "degrees"')
+            null = []
+            for _ in range(k):
+                s = int(rng.integers(2 ** 31))
+                if model == "density":
+                    R = nx.relabel_nodes(nx.gnm_random_graph(len(nodes), m, seed=s, directed=dirn),
+                                         dict(enumerate(nodes)))
+                else:
+                    R = G.copy()
+                    swap = nx.directed_edge_swap if dirn else nx.double_edge_swap
+                    try:
+                        swap(R, nswap=2 * m, max_tries=200 * m + 100, seed=s)
+                    except Exception:      # too few edges to swap them all: keep the swaps made
+                        pass
+                null.append(stat(R))
+            null = np.array([x for x in null if x is not None and np.isfinite(x)], float)
+            if not len(null):
+                raise GuessError(f"{measure} isn't defined on the {model} model's random networks")
+            r = lambda v: round(float(v), 4)  # noqa: E731
+            lo, hi = np.percentile(null, [2.5, 97.5])
+            rows.append({"model": model, "observed": r(obs), "nullMean": r(null.mean()), "range95": [r(lo), r(hi)],
+                         "pGreater": r((1 + (null >= obs - 1e-12).sum()) / (len(null) + 1)),
+                         "pLess": r((1 + (null <= obs + 1e-12).sum()) / (len(null) + 1))})
+        name = getattr(measure, "__name__", measure)
+        print(f"CUG test of {name}: observed {rows[0]['observed']}; "
+              + "; ".join(f"{x['model']} model mean {x['nullMean']} (p greater {x['pGreater']}, less {x['pLess']})"
+                          for x in rows))
+        return table(rows)
+
     @cmd
     def permutationTest(measure, field, permutations=1000, seed=0):
         """permutationTest(measure, field) compares eiIndex(field),

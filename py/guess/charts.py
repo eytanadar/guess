@@ -262,7 +262,9 @@ def install(session):
         log=true uses log scales on both axes (logX=/logY= for one; values <= 0
         are left out). line=[(x0, y0), (x1, y1), ...] adds a reference line,
         e.g. y = x. xrange=/yrange=(lo, hi) fix the axes. elements= plots just
-        those nodes or edges. A chart with the same title replaces the last one."""
+        those nodes or edges. Dragging a box around dots selects them; the box
+        stays, drag it to move it, right-click it for the menu, double-click it
+        to clear it. A chart with the same title replaces the last one."""
         palette = [0x4E79A7, 0xE15759, 0x59A14F, 0xF28E2B, 0x76B7B2, 0xB07AA1, 0xEDC948]
         lx = bool(log) if logX is None else bool(logX)
         ly = bool(log) if logY is None else bool(logY)
@@ -490,7 +492,9 @@ def install(session):
     def plotDistrib(field, sortField=None, log=False, horizontal=False):
         """Each element's value of field, in rank order (or ordered by sortField).
         log=true draws the values on a log axis; horizontal=true draws a row
-        per element, largest at the top."""
+        per element, largest at the top. Dragging across bars selects them; the
+        range stays, drag it to move it, right-click it for the menu,
+        double-click it to clear it."""
         f = need_field(field)
         order = sort_by(f.elements(), need_field(sortField) if sortField is not None else f, descending=True)
         items = [{"label": repr(e), "value": f.get(e) if isinstance(f.get(e), (int, float)) else 0,

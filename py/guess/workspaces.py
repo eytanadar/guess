@@ -10,6 +10,8 @@ settings, except reading preferences that apply to the whole session
 (constantLabelSize and directedEdges). Switching saves the current graph and loads the other; Python
 variables stay (names of nodes are rebound), and undo history starts afresh.
 """
+import math
+
 import numpy as np
 
 from . import persist
@@ -104,7 +106,13 @@ def install(session):
           "jaccard"  shared / neighbors of either (0..1; removes the size
                      effect of very active nodes)
           "newman"   each shared neighbor adds 1/(its degree - 1), so a
-                     small event counts more than a crowded one
+                     small event counts more than a crowded one (fractional
+                     counting, as for co-authorship)
+          "sri"      the simple ratio index of animal behaviour: groups seen
+                     together / groups either was seen in (= "jaccard")
+          "hwi"      the half-weight index: together / the mean of the two
+                     animals' numbers of groups (2x / (a + b)), which allows
+                     for animals missed when present (Cairns and Schwager 1987)
         Each kept node also gets `affiliations`: its number of other-kind
         neighbors. E.g. project(kind, "event") gives the event network.
         backbone= keeps only the links whose number of shared neighbors is
@@ -116,14 +124,18 @@ def install(session):
                             node's number of neighbors exactly (curveball
                             swaps, seed=; Zweig and Kaufmann 2011)
           "sdsm"            against the bipartite configuration model, which
-                            keeps them on average (Neal 2014)"""
+                            keeps them on average (Neal 2014)
+        For sightings of animals in groups, backbone="fdsm" is the
+        data-stream permutation test of preferred associations (Bejder et al.
+        1998): who is seen together more than their numbers of sightings
+        explain."""
         from .model import Field
         gr = session.graph
         f = field if isinstance(field, Field) else gr.node_schema.get(str(field))
         if f is None or f.kind != "node":
             raise GuessError("project needs a node field that says which kind each node is")
-        if method not in ("count", "jaccard", "newman"):
-            raise GuessError('method should be "count", "jaccard" or "newman"')
+        if method not in ("count", "jaccard", "newman", "sri", "hwi"):
+            raise GuessError('method should be "count", "jaccard", "newman", "sri" or "hwi"')
         if backbone not in (None, "hypergeometric", "fdsm", "sdsm"):
             raise GuessError('backbone should be "hypergeometric", "fdsm" or "sdsm"')
         kept = [n for n in gr._nodes_list() if f.get(n) == keep]
@@ -196,6 +208,8 @@ def install(session):
                 w = float(count)
             elif method == "newman":
                 w = newman
+            elif method == "hwi":
+                w = 2 * count / (len(nbrs[a]) + len(nbrs[b]))
             else:
                 w = count / len(nbrs[a] | nbrs[b])
             extra = {"p": round(pvalue[(a, b)], 6)} if backbone else {}
@@ -203,6 +217,71 @@ def install(session):
         session.scene()
         go_back(f"now in graph '{ws['current']}': {len(kept)} nodes, {len(pairs)} edges (weight = {method}); ",
                 came_from)
+
+    def citation_pairs(cocite, method, name):
+        """cocitation and bibliographicCoupling: a new graph on the same nodes,
+        two linked by the papers that cite both (cocite) or that both cite."""
+        if method not in ("count", "salton"):
+            raise GuessError('method should be "count" or "salton"')
+        gr = session.graph
+        nodes = gr._nodes_list()
+        ends = {x._id: set() for x in nodes}     # cited by (cocite) or cites (coupling)
+        for e in gr._edges_list():
+            if e._n1 is e._n2:
+                continue
+            if not e._directed:
+                raise GuessError("needs a directed citation network (citing paper -> cited paper)")
+            a, b = (e._n2, e._n1) if cocite else (e._n1, e._n2)
+            ends[a._id].add(b._id)
+        pairs = {}
+        via = {}                                 # citing (cocite) or cited (coupling) node -> the nodes it joins
+        for x, ys in ends.items():
+            for y in ys:
+                via.setdefault(y, []).append(x)
+        for joined in via.values():
+            joined.sort()
+            for i, a in enumerate(joined):
+                for b in joined[i + 1:]:
+                    pairs[(a, b)] = pairs.get((a, b), 0) + 1
+        names = {x._id: x._name for x in nodes}
+        data = persist.serialize(session, subset=set(names))
+        data["edges"] = []
+        came_from = ws["current"]
+        what = "co-citation" if cocite else "coupling"
+        switch_to(fresh_name(str(name) if name else what), data)
+        g = session.graph
+        g.addEdgeField("shared", "INTEGER", 0)
+        if "weight" not in g.edge_schema:
+            g.addEdgeField("weight", "DOUBLE", 1.0)
+        for (a, b), c in pairs.items():
+            w = c / math.sqrt(len(ends[a]) * len(ends[b])) if method == "salton" else float(c)
+            g.addUndirectedEdge(names[a], names[b], shared=c, weight=w)
+        session.scene()
+        go_back(f"now in graph '{ws['current']}': {len(names)} nodes, {len(pairs)} {what} links (weight = {method}); ",
+                came_from)
+
+    @cmd
+    def cocitation(method="count", name=None):
+        """cocitation() turns a citation network (citing paper -> cited
+        paper) into a new graph where two papers are linked when later
+        papers cite them together (Small 1973): `shared` counts those papers.
+        Papers often cited together are usually about the same thing.
+        method="salton" divides by the square root of the product of the two
+        papers' citation counts, so two famous papers aren't linked just for
+        being famous. It opens as a new graph with the same nodes, fields and
+        positions (use(name) goes back)."""
+        citation_pairs(True, method, name)
+
+    @cmd
+    def bibliographicCoupling(method="count", name=None):
+        """bibliographicCoupling() turns a citation network (citing paper ->
+        cited paper) into a new graph where two papers are linked when they
+        cite the same earlier work (Kessler 1963): `shared` counts their
+        references in common. Unlike co-citation it is fixed once the papers
+        are published, so it suits new papers that nobody cites yet.
+        method="salton" divides by the square root of the product of their
+        numbers of references. Opens as a new graph like cocitation()."""
+        citation_pairs(False, method, name)
 
     @cmd
     def newGraph(name="untitled"):

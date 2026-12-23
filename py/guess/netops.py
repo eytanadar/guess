@@ -156,6 +156,99 @@ def install(session):
         print(f"E-I index by {field_name(f)}: {out['overall']} ({outside} ties across, {inside} within)")
         return out
 
+    @cmd
+    def segregationIndex(field, name="ssi"):
+        """segregationIndex(field) measures how far ties stay inside the groups
+        given by field, three ways:
+          Freeman (1978)   one number for the network: 1 - (share of ties
+                           across groups) / (the share expected if ties
+                           ignored groups, given their sizes). 0: no
+                           segregation, 1: no tie crosses, below 0: more
+                           crossing than chance
+          Coleman (1958)   per group: how much more of its members' ties stay
+                           inside than its size alone would give (the share
+                           of other nodes in the group), scaled to -1..1
+          spectral         per node (Echenique and Fryer 2007): within each
+                           group, a node is segregated when most of its ties
+                           go to group members who are themselves
+                           segregated; the leading eigenvalue of the
+                           within-group tie matrix, rows divided by each
+                           node's degree, shared over the component as its
+                           eigenvector. Stored in the node field `name`;
+                           0 for nodes without ties inside their group
+        Directed ties count from their sender; nodes without a value are left
+        out. Prints Freeman's index and returns a table per group: nodes,
+        within (share of ties inside), expected, coleman and ssi (the group's
+        mean spectral index)."""
+        f = node_field(field, "segregationIndex")
+        gr = g()
+        nodes = [x for x in gr._nodes_list() if f.get(x) is not None]
+        n = len(nodes)
+        groups = defaultdict(list)
+        for x in nodes:
+            groups[f.get(x)].append(x)
+        if n < 2 or len(groups) < 2:
+            raise GuessError("segregationIndex needs at least two groups")
+        keep = set(nodes)
+        ties = defaultdict(list)            # node -> the nodes its ties go to
+        for e in gr._edges_list():
+            a, b = e._n1, e._n2
+            if a is b or a not in keep or b not in keep:
+                continue
+            ties[a].append(b)
+            if not e._directed:
+                ties[b].append(a)
+        total = sum(len(v) for v in ties.values())
+        if not total:
+            raise GuessError("segregationIndex needs ties between nodes with a value")
+        across = sum(f.get(a) != f.get(b) for a, v in ties.items() for b in v)
+        expected = 1 - sum(len(m) * (len(m) - 1) for m in groups.values()) / (n * (n - 1))
+        freeman = 1 - (across / total) / expected if expected > 0 else 0.0
+        fs = gr.addNodeField(str(getattr(name, "name", name)), DOUBLE, 0.0)
+        for x in gr._nodes_list():
+            fs.set(x, 0.0)
+        rows = []
+        for val, members in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+            sent = sum(len(ties[x]) for x in members)
+            inside = sum(f.get(y) == val for x in members for y in ties[x])
+            s_, w = (inside / sent if sent else 0.0), (len(members) - 1) / (n - 1)
+            cole = (s_ - w) / (1 - w) if s_ >= w and w < 1 else (s_ - w) / w if w > 0 else 0.0
+            # spectral index: components of the within-group ties
+            pos = {x: i for i, x in enumerate(members)}
+            B = np.zeros((len(members), len(members)))
+            for x in members:
+                if ties[x]:
+                    for y in ties[x]:
+                        if y in pos:
+                            B[pos[x], pos[y]] += 1.0 / len(ties[x])
+            ssi = np.zeros(len(members))
+            linked = (B + B.T) > 0
+            seen = np.zeros(len(members), bool)
+            for i in range(len(members)):
+                if seen[i] or not linked[i].any():
+                    continue
+                comp, todo = [i], [i]
+                seen[i] = True
+                while todo:
+                    j = todo.pop()
+                    for t in np.flatnonzero(linked[j] & ~seen):
+                        seen[t] = True
+                        comp.append(t)
+                        todo.append(t)
+                sub = B[np.ix_(comp, comp)]
+                vals, vecs = np.linalg.eig(sub)
+                top = int(np.argmax(vals.real))
+                lam, vec = float(vals[top].real), np.abs(vecs[:, top].real)
+                if vec.sum() > 0:
+                    ssi[comp] = vec * lam * len(comp) / vec.sum()
+            for x in members:
+                fs.set(x, round(float(ssi[pos[x]]), 4))
+            rows.append({"group": val, "nodes": len(members), "within": round(s_, 4), "expected": round(w, 4),
+                         "coleman": round(cole, 4), "ssi": round(float(ssi.mean()), 4)})
+        print(f"segregation by {field_name(f)}: Freeman's index {freeman:.3f} "
+              f"({across} of {total} tie ends cross groups; {expected * total:.0f} expected)")
+        return table(rows)
+
     # ---- islands -----------------------------------------------------------------------
 
     @cmd

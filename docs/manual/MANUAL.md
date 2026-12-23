@@ -565,6 +565,25 @@ sometimes written on one line. Both forms load.
 
 ## 4.3 Other formats
 
+**Columns named like GUESS's own names.** A file's columns become fields,
+but some names are already taken:
+
+- Columns for the look and position (`x`, `y`, `color`, `label`, `size`,
+  `visible`, edge `weight`, ...) set them, as in GDF.
+- Columns named like a field GUESS computes or controls (`degree`,
+  `indegree`, a `name` that isn't the id column, an edge's `source`) keep
+  their values under a name with a trailing underscore: `degree_`,
+  `name_`.
+- Columns named like a computed measure (`betweenness`, `pagerank`, ...)
+  keep the file's numbers, and GUESS computes them again once the graph
+  changes. This is what happens when you export a graph with a measure and
+  load it back. If the column holds something else, such as words, it is
+  renamed (`pagerank_`) and the measure is free again.
+- Columns named like a command (`table`, ...) are renamed with an
+  underscore (`table_`), since the bare name means the command.
+
+A note after loading lists what was renamed or will be recomputed.
+
 - **GEXF** (Gephi's format) keeps node attributes, edge attributes, colors,
   sizes and positions. `exportGEXF("g.gexf")` writes it back for Gephi.
 - **GraphML** keeps typed attributes (`<key>`) with their defaults.
@@ -2285,7 +2304,10 @@ build them by hand.
 Charts are linked to the graph. Hover over a bar or a slice and its nodes
 light up, along with the console output and table rows that mention them;
 click and they're selected (shift-click adds). Drag across several bars of a
-bar chart or histogram to select them all at once. Right-click for the element
+bar chart, histogram or `plotDistrib` to select them all at once; on a
+`plotScatter`, drag a box around the dots. The range or box stays drawn:
+drag inside it to move it (the selection follows), right-click inside it for
+the menu of everything in it, and double-click it to clear it. Right-click for the element
 menu: on a histogram bin or a bar it acts on the bin's query, such as
 `(degree >= 0) & (degree < 4.75)`. Hovering a bar also marks the bars of
 other charts that share its elements. On a line chart (`spread`,
@@ -2799,7 +2821,10 @@ outbreak with the models SI, SIR, SIS (no immunity), SIRS (immunity wanes
 at rate `waning=`), SEIR (a latent stage, leaving at rate `sigma=`), cascade
 or threshold. `duration=k` makes each infection last exactly k steps,
 which makes SIR exactly bond percolation; each node's steps spent infected
-end up in `infected_steps`. `outbreaks()` repeats it many times:
+end up in `infected_steps`. `influenceMax(k)` picks the k seeds that reach
+the most nodes on average under the cascade or linear threshold model
+(greedy, on reverse-reachable samples), and stores each node's own
+expected reach in `influence`. `outbreaks()` repeats it many times:
 
 ```python
 percolation()                             # random failure: share present against largest piece
@@ -3014,7 +3039,13 @@ use(home)
 - *Projections.* `project(kind, side, backbone=)` keeps only the links
   that are more than chance: `"hypergeometric"`, `"fdsm"` (exact degrees)
   or `"sdsm"` (degrees on average). `internalLinks(kind, side)` marks the
-  links the projection doesn't need.
+  links the projection doesn't need. For animals seen in groups,
+  `method="hwi"` (half-weight) or `"sri"` (simple ratio) gives the usual
+  association indices, and `backbone="fdsm"` is the data-stream
+  permutation test.
+- *Citations.* `cocitation()` and `bibliographicCoupling()` open a new
+  graph linking papers cited together, or citing the same work
+  (`method="salton"` normalizes the counts).
 - *Communities.* `twoModeClusters(kind)` uses LPAwb+, or `"brim"`.
   `modularity(field, twoMode=kind)` gives Barber's Q_B. `bicluster(kind, k)`
   groups both sides into k blocks (spectral co-clustering);
@@ -3079,6 +3110,10 @@ blockDensity(dept, permutations=200)
 - *Existing measures.* `permutationTest(measure, field)` tests `eiIndex`,
   `assortativity` or `modularity` of a grouping against the same values
   shuffled among the nodes.
+- *Whole-network statistics (CUG tests).* `cugTest(measure)` compares a
+  statistic (transitivity, clustering, reciprocity, centralization, path
+  length, E-I index with `field=`, or a function of a networkx graph) with
+  random networks of the same density and of the same degrees.
 - *Node-level tests.* `nodeTTest(y, group)` compares two groups' means,
   `nodeAnova(y, group)` several groups (F and r²), and
   `nodeRegression(y, [x1, ...])` regresses a node field on others. The
@@ -3270,6 +3305,9 @@ use(home)
   The counts go into node fields; directed or not.
 - `eiIndex(field)`: Krackhardt's E-I index, from −1 (all ties inside
   groups) to +1 (all across), overall, per group and per node (`ei`).
+- `segregationIndex(field)`: Freeman's segregation index for the network,
+  Coleman's homophily index per group, and Echenique and Fryer's spectral
+  segregation index per node (`ssi`).
 - `islands(weight)`: the islands of a valued network (Zaveršnik and
   Batagelj): connected groups whose internal ties are all stronger than any
   tie leaving them. Give an edge field for line islands, a node field for
@@ -3375,6 +3413,13 @@ Leskovec et al.; BSD license), ported to Python:
   cycles, stars. `trackCommunities(field)` follows a clustering across saved
   states: births, deaths, merges and splits, with a stable id in
   `community_track`.
+- `temporalReach(source, time)`: whom a node can reach through contacts in
+  time order (a meets b, then b meets c later), with each node's earliest
+  `arrival` and `reached_by`; `start=`, `end=` (a time, or a length such as
+  `"1d"`) and `direction=`. `temporalPath(a, b, time)` gives the edges of
+  the earliest journey. `temporalCentrality(time)` stores every node's
+  `temporal_reach`, `temporal_closeness` and `temporal_betweenness`, and
+  compares the reach with static paths over the same contacts.
 - `makeForestFire(n)`: the forest fire model of growing networks;
   `sampleGraph(n, method=)` opens a sample of a large graph in a new tab
   (forest fire, random walk, nodes, edges, and the survey schemes
@@ -3459,6 +3504,49 @@ for n in sorted(highest(pagerank, 5), key=lambda n: n.position): print(n.text)
 makeFromText("story.txt", by="sentence")
 harmonicScores(holmes, adler)             # which words lean to which character
 walkDistance(photograph)
+```
+
+**Networks estimated from measurements.** Two methods build a network
+from a table of numbers, not a list of ties:
+
+- `makeFromPartialCorrelations(file)`: the "psychological network" of
+  questionnaire items or symptoms (one column each, one row per person).
+  Two items are linked when they are still correlated after every other
+  item is held fixed. The graphical lasso sets small partial correlations
+  to zero, and the extended BIC picks how many to keep (`gamma=0.5`; lower
+  keeps more), as R's qgraph does. Edges get `pcor` (signed) and `weight`
+  (its size); nodes get `strength` and `expected_influence` (negative edges
+  subtract). `correlation="spearman"` suits short answer scales.
+  `networkStability()` refits on resampled people. It gives every edge a
+  95% interval (`low`, `high`) and gives strength and expected influence a
+  CS coefficient: the share of people you can drop and still get the same
+  centralities. Above 0.5 is stable; below 0.25, don't interpret the
+  centralities (Epskamp, Borsboom and Fried 2018). `differenceTest(a, b)`
+  then tests whether two nodes' strengths (or two edges) really differ,
+  and `netSimulator()` estimates how many people the network needs.
+  Other estimators: `correlation="polychoric"` or `"auto"` (qgraph's
+  `cor_auto`) for answers on short scales; `threshold=true` and
+  `refit=true` as in EBICglasso; `method="ggmModSelect"` (better with
+  many people); `method="ising"` for yes/no items (`binarize=k` makes
+  answers above k a yes); `method="mgm"` for a mix of yes/no and
+  numeric columns. `bridgeCentrality(group)` finds the nodes that tie
+  groups together, in this or any network.
+- `makeFromCoexpression(file)`: gene co-expression modules as WGCNA finds
+  them (one row per gene, one column per sample). Correlations are raised
+  to the power that makes connectivity roughly scale-free. Genes are
+  clustered by topological overlap (shared strong partners), and modules
+  whose eigengenes (main up-and-down pattern) agree are merged. Nodes get
+  `module` (-1 = in none) and `kME` (how closely a gene follows its
+  module: hubs are near 1). `eigengenes()` returns each module's pattern,
+  and `eigengenes({"trait": [...]})` correlates each module with sample
+  traits.
+
+```{.python .norun}
+makeFromPartialCorrelations("phq9.csv", correlation="spearman")
+networkStability()                        # edge intervals and CS coefficients
+differenceTest(depressed, failure)        # is one really more central?
+makeFromCoexpression("expression.csv")
+eigengenes({"minutes": [0, 7, 14, 21]})   # one value per sample
 ```
 
 **Methods from Tulip.** Ideas from the Tulip graph system, written from the

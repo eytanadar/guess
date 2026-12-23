@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape, quoteattr
 
 from . import ranges
-from .model import scatter_position, NODE, BOOL, DOUBLE, INT, LIST, STRING, GuessError, coerce
+from .model import scatter_position, NODE, BOOL, DOUBLE, INT, LIST, STRING, GuessError, coerce, file_column
 
 # --------------------------------------------------------------------------
 # Pajek
@@ -404,6 +404,7 @@ def read_graphml(graph, text):
             continue
         kind = k.get("for", "all")
         name = _ident(k.get("attr.name") or k.get("id"))
+        name = file_column(graph.edge_schema if kind == "edge" else graph.node_schema, name)   # degree -> degree_
         ftype = _GML_TYPES.get((k.get("attr.type") or "string").lower(), STRING)
         default = None
         for d in k:
@@ -637,7 +638,7 @@ def _fields(graph, schema, add, recs, skip):
             if k not in skip:
                 keys.setdefault(k, []).append(v)
     for k, vals in keys.items():
-        name = _gml_field_name(k)
+        name = file_column(schema, _gml_field_name(k))     # degree -> degree_
         if name not in schema:
             ftype = _gml_type(vals)
             add(name, ftype, coerce(ftype, None))
@@ -647,7 +648,7 @@ def _set_fields(schema, elem, rec, skip):
     for k, v in rec.items():
         if k in skip:
             continue
-        f = schema.get(_gml_field_name(k))
+        f = schema.get(file_column(schema, _gml_field_name(k)))
         if f is None or f.readonly:
             continue
         try:

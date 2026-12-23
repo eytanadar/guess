@@ -565,8 +565,8 @@ points</h1>
 bridges
 <span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;us-airports.gdf&quot;</span>)</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> sortBy(degree)[<span class="op">-</span><span class="dv">5</span>:]: <span class="bu">print</span>(n.iata, n.city, n.degree, <span class="bu">round</span>(n.betweenness))</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> sortBy(betweenness)[<span class="op">-</span><span class="dv">5</span>:]: <span class="bu">print</span>(n.iata, n.city, n.degree, <span class="bu">round</span>(n.betweenness))</span></code></pre></div>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>[(n, n.city, n.degree, <span class="bu">round</span>(n.betweenness)) <span class="cf">for</span> n <span class="kw">in</span> sortBy(degree)[<span class="op">-</span><span class="dv">5</span>:]] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;airport&quot;</span>, <span class="st">&quot;city&quot;</span>, <span class="st">&quot;routes&quot;</span>, <span class="st">&quot;betweenness&quot;</span>])</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>[(n, n.city, n.degree, <span class="bu">round</span>(n.betweenness)) <span class="cf">for</span> n <span class="kw">in</span> sortBy(betweenness)[<span class="op">-</span><span class="dv">5</span>:]] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;airport&quot;</span>, <span class="st">&quot;city&quot;</span>, <span class="st">&quot;routes&quot;</span>, <span class="st">&quot;betweenness&quot;</span>])</span></code></pre></div>
 <p><strong>How it works.</strong> The airports with the most routes
 (Atlanta, Chicago O’Hare, Denver, Dallas–Fort Worth, Minneapolis) are
 hubs. The airport on the most shortest paths is Anchorage, with only 34
@@ -861,7 +861,7 @@ starts at the first stop.</p>
 <span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>addEdgeField(<span class="st">&quot;capacity&quot;</span>, DOUBLE, <span class="va">None</span>)</span>
 <span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>g.edges.capacity <span class="op">=</span> weight</span>
 <span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>minCostFlow(SEA, MIA, <span class="dv">5</span>, cost<span class="op">=</span><span class="st">&quot;km&quot;</span>)</span>
-<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>[(e.node1.iata, e.node2.iata, e.flow) <span class="cf">for</span> e <span class="kw">in</span> g.edges <span class="cf">if</span> e.flow <span class="op">&gt;</span> <span class="dv">0</span>]</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>[(e.node1, e.node2, e.flow) <span class="cf">for</span> e <span class="kw">in</span> g.edges <span class="cf">if</span> e.flow <span class="op">&gt;</span> <span class="dv">0</span>] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;from&quot;</span>, <span class="st">&quot;to&quot;</span>, <span class="st">&quot;flow&quot;</span>])</span>
 <span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">4</span>): sendMessage(SEA, MIA, at<span class="op">=</span>k <span class="op">/</span> <span class="dv">2</span>, duration<span class="op">=</span><span class="dv">2</span>)</span>
 <span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>sendMessage(SEA, TPA, MIA)</span></code></pre></div>
 <p><strong>How it works.</strong> <code>minCostFlow(a, b, amount)</code>
@@ -881,9 +881,7 @@ logistics problems: freight, evacuation, network bandwidth.</p>
 <span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>geoLayout(projection<span class="op">=</span><span class="st">&quot;albers&quot;</span>)</span>
 <span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>louvainClusters() <span class="op">&gt;&gt;</span> table</span>
 <span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>louvain_class <span class="op">&gt;&gt;</span> color</span>
-<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> grp <span class="kw">in</span> groupBy(louvain_class)[:<span class="dv">6</span>]:</span>
-<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    top <span class="op">=</span> sortBy(grp, degree)[<span class="op">-</span><span class="dv">3</span>:]</span>
-<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="bu">len</span>(grp), [n.iata <span class="cf">for</span> n <span class="kw">in</span> top])</span></code></pre></div>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>[{<span class="st">&quot;airports&quot;</span>: <span class="bu">len</span>(grp), <span class="st">&quot;hubs&quot;</span>: sortBy(grp, degree)[<span class="op">-</span><span class="dv">3</span>:]} <span class="cf">for</span> grp <span class="kw">in</span> groupBy(louvain_class)[:<span class="dv">6</span>]] <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p><strong>How it works.</strong> Communities in a transport network are
 regions served mostly from within. Here they follow the airlines’ hub
 systems more than the map: the East around Atlanta, Charlotte and
@@ -923,8 +921,9 @@ why the bridge attack does so much damage so quickly.</p>
 <span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>geoLayout()</span>
 <span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>top_routes <span class="op">=</span> sortBy(degree)[<span class="op">-</span><span class="dv">10</span>:]</span>
 <span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>top_bridges <span class="op">=</span> sortBy(betweenness)[<span class="op">-</span><span class="dv">10</span>:]</span>
-<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>[n.iata <span class="cf">for</span> n <span class="kw">in</span> top_routes], [n.iata <span class="cf">for</span> n <span class="kw">in</span> top_bridges]</span>
-<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>(top_routes <span class="op">&amp;</span> top_bridges)</span></code></pre></div>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>top_routes <span class="op">&gt;&gt;</span> table(city, degree)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>top_bridges <span class="op">&gt;&gt;</span> table(city, betweenness)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>(top_routes <span class="op">&amp;</span> top_bridges)</span></code></pre></div>
 <p>Six airports are on both top-ten lists (Amsterdam, Frankfurt, Paris,
 Istanbul, Chicago O’Hare and Beijing): the great hubs both have many
 routes and join regions. The other four on each list tell different

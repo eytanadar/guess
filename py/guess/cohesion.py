@@ -60,7 +60,7 @@ def _groups(found, limit, what, smallest):
     more = len(found) > int(limit)
     found = found[:int(limit)]
     note = f"{len(found)} {what} of {int(smallest)}+ nodes" + (" (limit reached)" if more else "")
-    return GSet((GSet(c, f"{what[:-1]} {i} ({len(c)})") for i, c in enumerate(found)), note)
+    return GSet((GSet(c, f"{what[:-2] if what.endswith('xes') else what[:-1]} {i} ({len(c)})") for i, c in enumerate(found)), note)
 
 
 def _matrix(gr, nodes):

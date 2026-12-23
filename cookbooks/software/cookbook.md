@@ -203,7 +203,7 @@ addNodeField("instability", DOUBLE, 0)
 for n in g.nodes:
     ca, ce = n.indegree, n.outdegree
     n.instability = ce / (ca + ce) if ca + ce else 0
-for n in sortBy(indegree)[-5:]: print(n.module, n.indegree, n.outdegree, round(n.instability, 2))
+[(n, n.indegree, n.outdegree, round(n.instability, 2)) for n in sortBy(indegree)[-5:]] >> table(columns=["module", "indegree", "outdegree", "instability"])
 ```
 
 **How it works.** `indegree` counts the modules that import a module (its
@@ -223,9 +223,8 @@ instability is close to 0, as a data model's should be.
 ```python
 makeFromGDF("guess-imports.gdf")
 cycles = [grp for grp in groupBy(strongcomponent) if len(grp) > 1]
-[sorted(n.module for n in grp) for grp in cycles]
-for grp in cycles:
-    for e in (grp <-> grp): print(e.node1.module, "->", e.node2.module, "deferred" if not e.toplevel else "")
+cycles >> table
+[e for grp in cycles for e in (grp ? grp)] >> table(toplevel)
 ```
 
 **How it works.** `strongcomponent` groups modules that can reach each
@@ -235,8 +234,8 @@ import cycle when at least one import in it runs late, inside a function,
 after both modules have loaded. A cycle of only top-level imports can fail
 at start-up depending on which module is imported first. GUESS has three
 two-module cycles (`algorithms`–`igr`, `model`–`states` and
-`styles`–`visuals`). In each, at least one direction is deferred, so all
-three are safe. `feedbackEdges()` lists a small set of edges whose removal
+`styles`–`visuals`). In each, at least one direction is deferred
+(`toplevel` is false), so all three are safe. `feedbackEdges()` lists a small set of edges whose removal
 would break every cycle: the places to refactor first.
 
 **Variations.** When you only need to know *whether* there is a cycle,
@@ -301,7 +300,7 @@ much each module's dependencies branch:
 ```python
 strahler()
 strahler_number >> color(lightgray, purple)
-[(k, len(strahler_number == k)) for k in (1, 2, 3)]
+groupBy(strahler_number) >> table
 ```
 
 A module that imports nothing scores 1. A module scores one more than
@@ -365,7 +364,7 @@ than asking module by module, add an edge for every path:
 ```python
 makeFromGDF("guess-imports.gdf")
 transitiveClosure()
-for n in sortBy(indegree)[-4:]: print(n.module, n.indegree)
+sortBy(indegree)[-4:] >> table(indegree)
 use("main")
 ```
 
@@ -453,8 +452,8 @@ indegree >> size(6, 30)
 public >> color
 function >> label
 forceAtlas2Layout()
-unused = [n.function for n in g.nodes if n.indegree == 0 and not n.public]
-unused
+unused = [n for n in g.nodes if n.indegree == 0 and not n.public]
+unused >> table(function, lines)
 ```
 
 **How it works.** `makeFromCalls(module)` makes a node per function and

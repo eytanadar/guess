@@ -527,7 +527,7 @@ depend on?
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> g.nodes:</span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    ca, ce <span class="op">=</span> n.indegree, n.outdegree</span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    n.instability <span class="op">=</span> ce <span class="op">/</span> (ca <span class="op">+</span> ce) <span class="cf">if</span> ca <span class="op">+</span> ce <span class="cf">else</span> <span class="dv">0</span></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> sortBy(indegree)[<span class="op">-</span><span class="dv">5</span>:]: <span class="bu">print</span>(n.module, n.indegree, n.outdegree, <span class="bu">round</span>(n.instability, <span class="dv">2</span>))</span></code></pre></div>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>[(n, n.indegree, n.outdegree, <span class="bu">round</span>(n.instability, <span class="dv">2</span>)) <span class="cf">for</span> n <span class="kw">in</span> sortBy(indegree)[<span class="op">-</span><span class="dv">5</span>:]] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;module&quot;</span>, <span class="st">&quot;indegree&quot;</span>, <span class="st">&quot;outdegree&quot;</span>, <span class="st">&quot;instability&quot;</span>])</span></code></pre></div>
 <p><strong>How it works.</strong> <code>indegree</code> counts the
 modules that import a module (its <em>afferent coupling</em>, in Robert
 Martin’s terms) and <code>outdegree</code> the modules it imports
@@ -544,9 +544,8 @@ be.</p>
 <span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;guess-imports.gdf&quot;</span>)</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>cycles <span class="op">=</span> [grp <span class="cf">for</span> grp <span class="kw">in</span> groupBy(strongcomponent) <span class="cf">if</span> <span class="bu">len</span>(grp) <span class="op">&gt;</span> <span class="dv">1</span>]</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>[<span class="bu">sorted</span>(n.module <span class="cf">for</span> n <span class="kw">in</span> grp) <span class="cf">for</span> grp <span class="kw">in</span> cycles]</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> grp <span class="kw">in</span> cycles:</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> e <span class="kw">in</span> (grp <span class="op">&lt;-&gt;</span> grp): <span class="bu">print</span>(e.node1.module, <span class="st">&quot;-&gt;&quot;</span>, e.node2.module, <span class="st">&quot;deferred&quot;</span> <span class="cf">if</span> <span class="kw">not</span> e.toplevel <span class="cf">else</span> <span class="st">&quot;&quot;</span>)</span></code></pre></div>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>cycles <span class="op">&gt;&gt;</span> table</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>[e <span class="cf">for</span> grp <span class="kw">in</span> cycles <span class="cf">for</span> e <span class="kw">in</span> (grp ? grp)] <span class="op">&gt;&gt;</span> table(toplevel)</span></code></pre></div>
 <p><strong>How it works.</strong> <code>strongcomponent</code> groups
 modules that can reach each other by following imports: every group of
 two or more is a cycle (two modules that import each other, or a longer
@@ -557,9 +556,9 @@ imported first. GUESS has three two-module cycles
 (<code>algorithms</code>–<code>igr</code>,
 <code>model</code>–<code>states</code> and
 <code>styles</code>–<code>visuals</code>). In each, at least one
-direction is deferred, so all three are safe.
-<code>feedbackEdges()</code> lists a small set of edges whose removal
-would break every cycle: the places to refactor first.</p>
+direction is deferred (<code>toplevel</code> is false), so all three are
+safe. <code>feedbackEdges()</code> lists a small set of edges whose
+removal would break every cycle: the places to refactor first.</p>
 <p><strong>Variations.</strong> When you only need to know
 <em>whether</em> there is a cycle, <code>isAcyclic()</code> answers in
 one call: <code>False</code> for GUESS. It suits a check run after every
@@ -622,7 +621,7 @@ modules sit above which, not everything each module uses.</p>
 branch:</p>
 <div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>strahler()</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>strahler_number <span class="op">&gt;&gt;</span> color(lightgray, purple)</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>[(k, <span class="bu">len</span>(strahler_number <span class="op">==</span> k)) <span class="cf">for</span> k <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>)]</span></code></pre></div>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>groupBy(strahler_number) <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p>A module that imports nothing scores 1. A module scores one more than
 its highest-scoring import when two or more of its imports share that
 top score. Otherwise it takes that top score unchanged. A long chain
@@ -680,7 +679,7 @@ at once, rather than asking module by module, add an edge for every
 path:</p>
 <div class="sourceCode" id="cb11"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;guess-imports.gdf&quot;</span>)</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>transitiveClosure()</span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> sortBy(indegree)[<span class="op">-</span><span class="dv">4</span>:]: <span class="bu">print</span>(n.module, n.indegree)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>sortBy(indegree)[<span class="op">-</span><span class="dv">4</span>:] <span class="op">&gt;&gt;</span> table(indegree)</span>
 <span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>use(<span class="st">&quot;main&quot;</span>)</span></code></pre></div>
 <p><code>transitiveClosure()</code> opens a copy of the graph in a new
 tab, with an edge from each module to every module it reaches; the 144
@@ -762,8 +761,8 @@ from the code rather than from memory.</p>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>public <span class="op">&gt;&gt;</span> color</span>
 <span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>function <span class="op">&gt;&gt;</span> label</span>
 <span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>forceAtlas2Layout()</span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>unused <span class="op">=</span> [n.function <span class="cf">for</span> n <span class="kw">in</span> g.nodes <span class="cf">if</span> n.indegree <span class="op">==</span> <span class="dv">0</span> <span class="kw">and</span> <span class="kw">not</span> n.public]</span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>unused</span></code></pre></div>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>unused <span class="op">=</span> [n <span class="cf">for</span> n <span class="kw">in</span> g.nodes <span class="cf">if</span> n.indegree <span class="op">==</span> <span class="dv">0</span> <span class="kw">and</span> <span class="kw">not</span> n.public]</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>unused <span class="op">&gt;&gt;</span> table(function, lines)</span></code></pre></div>
 <p><strong>How it works.</strong> <code>makeFromCalls(module)</code>
 makes a node per function and method, and an edge for each call it can
 resolve by name: <code>f()</code>, <code>self.f()</code>,

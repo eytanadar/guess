@@ -20,7 +20,15 @@ def recording(session, name, fn):
     def make(*args, **kwargs):
         before = getattr(session.graph, "source", None)
         session.graph._from_session = False
-        out = fn(*args, **kwargs)
+        fields = {id(f) for sch in (session.graph.node_schema, session.graph.edge_schema) for f in sch.values()}
+        outer = getattr(session, "_loading", False)
+        session._loading = True
+        try:
+            out = fn(*args, **kwargs)
+        finally:
+            session._loading = outer
+        if not outer and not getattr(session.graph, "_from_session", False):   # once, for the outermost make...
+            session._settle_loaded(fields)
         g = session.graph
         if getattr(g, "_from_session", False):
             return out                                 # a session file brings its own source

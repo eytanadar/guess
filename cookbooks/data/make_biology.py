@@ -7,7 +7,17 @@ yeast-modules.gdf   STRING (string-db.org, CC BY 4.0) interactions with combined
                     pathways; `module` says which list each gene was taken from.
 yeast-go-slim.csv   SGD's GO-slim mapping (yeastgenome.org, CC BY 4.0) for those
                     genes: one row per gene and term.
+
+    .venv/bin/python ../cookbooks/data/make_biology.py cellcycle
+
+yeast-cell-cycle-expression.csv
+                    Spellman et al. (1998) alpha-factor release time course from
+                    NCBI GEO (GSE22): 18 samples 7 minutes apart, log ratios
+                    against an asynchronous culture. The 600 most variable genes
+                    with no missing value; current gene names and GO-slim
+                    processes from SGD.
 """
+import gzip
 import csv
 import io
 import sys
@@ -99,5 +109,63 @@ def main():
     print(f"  yeast-go-slim.csv: {len(rows)} gene-term rows")
 
 
+GEO = "https://ftp.ncbi.nlm.nih.gov/geo"
+
+
+def cellcycle(keep=600):
+    def lines(url):
+        req = urllib.request.Request(url, headers=UA)
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return gzip.decompress(r.read()).decode("utf-8", "replace").splitlines()
+    values = {}                                           # orf -> {minute: [log ratios]}
+    for plat in ("GPL59", "GPL60"):                       # the series was spotted on two array prints
+        orf, on, hdr = {}, False, None
+        for line in lines(f"{GEO}/platforms/GPLnnn/{plat}/soft/{plat}_family.soft.gz"):
+            if line.startswith("!platform_table_"):
+                on = line.endswith("begin")
+                continue
+            if on:
+                f = line.split("\t")
+                if hdr is None:
+                    hdr = f
+                else:
+                    r = dict(zip(hdr, f))
+                    if r["ORF"].startswith("Y") and len(r["ORF"]) >= 7:
+                        orf[r["ID"]] = r["ORF"]
+        rows = lines(f"{GEO}/series/GSEnnn/GSE22/matrix/GSE22-{plat}_series_matrix.txt.gz")
+        # titles end in sample numbers 013..030, taken every 7 minutes from release
+        sample = next(r for r in rows if r.startswith("!Sample_title")).split("\t")[1:]
+        minute = [(int(x.strip('"')[-3:]) - 13) * 7 for x in sample]
+        for r in rows:
+            if r.startswith("!") or r.startswith('"ID_REF"') or not r.strip():
+                continue
+            f = r.split("\t")
+            o = orf.get(f[0].strip('"'))
+            for m, v in zip(minute, f[1:]):
+                if o and v.strip():
+                    values.setdefault(o, {}).setdefault(m, []).append(float(v))
+    minutes = sorted({m for d in values.values() for m in d})
+    assert minutes == list(range(0, 18 * 7, 7)), minutes
+    full = {o: [sum(d[m]) / len(d[m]) for m in minutes] for o, d in values.items() if len(d) == len(minutes)}
+
+    def var(xs):
+        mu = sum(xs) / len(xs)
+        return sum((x - mu) ** 2 for x in xs) / len(xs)
+    top = sorted(full, key=lambda o: -var(full[o]))[:keep]
+    name, proc = {}, {}
+    for line in get("https://downloads.yeastgenome.org/curation/literature/go_slim_mapping.tab").splitlines():
+        f = line.split("\t")
+        if len(f) >= 6 and f[0] in full:
+            name[f[0]] = f[1] or f[0]
+            if f[3] == "P" and f[4] not in ("other", "biological process"):
+                proc.setdefault(f[0], set()).add(f[4])
+    with open(HERE / "yeast-cell-cycle-expression.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["gene", "orf", "process"] + [f"t{m}" for m in minutes])
+        for o in sorted(top, key=lambda o: name.get(o, o)):
+            w.writerow([name.get(o, o), o, ";".join(sorted(proc.get(o, ())))] + [f"{x:.3f}" for x in full[o]])
+    print(f"  yeast-cell-cycle-expression.csv: {len(top)} of {len(full)} complete genes, {len(minutes)} samples")
+
+
 if __name__ == "__main__":
-    main()
+    cellcycle() if sys.argv[1:] == ["cellcycle"] else main()

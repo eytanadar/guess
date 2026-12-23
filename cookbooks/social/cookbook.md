@@ -109,7 +109,7 @@ makeFromCSV("accounts-SIMULATED.csv", id="handle")
 def across(k):
     es = [e for e in (kind == k) if "none" not in (e.node1.camp, e.node2.camp)]
     return len(es), round(sum(e.node1.camp != e.node2.camp for e in es) / len(es), 2)
-[(k, across(k)) for k in ("repost", "reply", "quote")]
+[(k,) + across(k) for k in ("repost", "reply", "quote")] >> table(columns=["kind", "edges", "cross"])
 ```
 
 **How it works.** For each kind of edge between the two camps' accounts,
@@ -129,7 +129,7 @@ import csv
 for r in csv.DictReader(open("posts-SIMULATED.csv")):
     for m in filter(None, r["mentions"].split(";")):
         addDirectedEdge(r["author"], m, kind="mention")
-[(n.name, len([e for e in n.getInEdges() if e.kind == "mention"])) for n in (role == "local")]
+[(n, len([e for e in n.getInEdges() if e.kind == "mention"])) for n in (role == "local")] >> table(columns=["account", "mentions"])
 ```
 
 The 131 mentions all point at the five local institutions, spread
@@ -178,9 +178,9 @@ and the camps' tags separate more cleanly:
 
 ```python
 makeFromCooccurrence("posts-SIMULATED.csv", "hashtags")
-remove(label == "#HarborWind")
+remove(label == "#HarborWind");
 leidenClusters()
-[(e.node1.label, e.node2.label, e.weight) for e in g.edges if "#BayTruth" in (e.node1.label, e.node2.label)]
+[e for e in g.edges if "#BayTruth" in (e.node1.label, e.node2.label)] >> table(weight)
 ```
 
 Modularity rises to 0.29. `#BayTruth` appears in 23 posts and has a
@@ -248,12 +248,12 @@ makeFromCSV("accounts-SIMULATED.csv", id="handle")
 subgraph(kind == "repost", "reposts")
 pagerank >> size(3, 30)
 camp >> color({"yes": "#2a9d8f", "no": "#e76f51", "none": "#8d99ae"})   # the same colors in every recipe
-[(n.name, n.role) for n in sortBy(pagerank)[-8:]]
+sortBy(pagerank)[-8:] >> table(role)
 addNodeField("bridging", INTEGER, 0)
 for n in g.nodes:
     passed = [e.node2.camp for e in n.getOutEdges()]
     n.bridging = min(passed.count("yes"), passed.count("no"))
-[(n.name, n.role, n.bridging) for n in sortBy(bridging)[-8:]]
+sortBy(bridging)[-8:] >> table(role, bridging)
 forceAtlas2Layout()
 g.edges.color = "120,120,120,30"
 g.edges.width = 0.5
@@ -300,7 +300,7 @@ same = [e for e in g.edges if e.node1.camp == e.node2.camp != "none"]
 cross = [e for e in g.edges if "none" not in (e.node1.camp, e.node2.camp) and e.node1.camp != e.node2.camp]
 sum(e in answered for e in same) / len(same), sum(e in answered for e in cross) / len(cross)
 reciprocity(method="node")
-[(r, round(sum(n.reciprocated for n in role == r) / len(role == r), 2)) for r in ("influencer", "bridge", "regular", "local")]
+[(r, round(sum(n.reciprocated for n in role == r) / len(role == r), 2)) for r in ("influencer", "bridge", "regular", "local")] >> table(columns=["role", "reciprocated"])
 ```
 
 **How it works.** `reciprocity()` is the share of directed ties whose
@@ -394,7 +394,7 @@ for e in cross: e.color = "220,40,40,70"
 camp >> color({"yes": "#2a9d8f", "no": "#e76f51", "none": "#8d99ae"})   # the same colors in every recipe
 addNodeField("crossed", INTEGER, 0)
 for e in cross: e.node2.crossed += 1
-[(n.name, n.role, n.crossed) for n in sortBy(crossed)[-6:]]
+sortBy(crossed)[-6:] >> table(role, crossed)
 crossed >> size(4, 30)
 forceAtlas2Layout()
 g.edges.width = 0.5
@@ -425,9 +425,9 @@ went, and whether it stayed on one side.
 
 ```python
 makeFromCSV("posts-SIMULATED.csv", source="parent_id", target="post_id", directed=true)
-remove(kind != "reply")                                # keep the replies
+remove(kind != "reply");                               # keep the replies
 makeFromCSV("posts-SIMULATED.csv", id="post_id")      # each post's author, time and text
-removeDisconnected()
+removeDisconnected();
 threads = groupStats(root_id, count=5)
 subgraph(threads[0]["members"], "thread")
 import csv
@@ -500,6 +500,63 @@ so that follow edges point the way posts travel, from the followed to the
 follower.
 
 **See also.** [*Investigations: Follow the big money round in circles*](GUESS-for-investigations.html#follow-the-big-money-round-in-circles-intermediate) uses the same command on money.
+
+## Who could have heard it in a day? [Intermediate]{.level}
+
+**You have** timestamped interactions. **You want** to know who could
+have passed news to whom, given *when* each conversation happened: a
+reply at noon can't carry something posted at three.
+
+::: ingredients
+**Ingredients:** `posts-SIMULATED.csv` · `temporalCentrality` · `temporalReach` · `temporalPath`
+:::
+
+```python
+makeFromCSV("posts-SIMULATED.csv", source="author", target="parent_author", directed=true)
+makeFromCSV("accounts-SIMULATED.csv", id="handle")
+temporalCentrality(created_at, start="2026-03-15", end="1d", direction="in")
+sortBy(temporal_reach)[-5:] >> table(camp, temporal_reach, indegree)
+sortBy(indegree)[-5:] >> table(camp, temporal_reach, indegree)
+```
+
+**How it works.** Each edge is one interaction at its `created_at` time.
+News can pass from a to c through b only if a's exchange with b comes
+before b's with c. `direction="in"` passes it against the edges, from the
+account replied to (or reposted) to the one replying, who saw it. Over
+15 March, an account could reach 8.2 others on average this way, against
+30.3 if the order of the same day's interactions is ignored. Being much
+replied to over the month is a poor guide to reach in a day. `misty_kelp`,
+with 431 replies and reposts, could reach only 2 accounts that day.
+`sandy_cove`, with 16, could reach 129: what counts is being answered
+early in the day by accounts that go on talking. `temporal_closeness` says how soon the
+others hear, and `temporal_betweenness` how many earliest journeys pass
+through an account.
+
+**Variations.** One account's day, and the route to its last listener:
+
+```python
+makeFromCSV("posts-SIMULATED.csv", source="author", target="parent_author", directed=true)
+heard = temporalReach(brisk_pier, created_at, start="2026-03-15", end="1d", direction="in")
+showOnly(heard)
+temporalPath(brisk_pier, heard[-1], created_at, start="2026-03-15", end="1d", direction="in") >> table(created_at)
+```
+
+`brisk_pier` could reach 153 accounts that day in time order (197 by
+static paths). Each node gets `arrival`, the earliest time it could have
+heard, and `reached_by`. The last, `gentle_buoy` at 23:55, is four hops
+away, and each hop is a reply later than the one before it.
+
+**Pitfalls.**
+
+- **The window matters.** Over a whole month nearly everyone can reach
+  nearly everyone, as with static paths. The difference shows over the
+  time the news is fresh: hours or a day.
+- **Could, not did.** A time-respecting path says news *could* have
+  travelled that way, not that it did. Reposts with a `via` column
+  ([How far did it spread?](#how-far-did-it-spread-intermediate)) show
+  what did.
+
+**See also.** [How far did it spread?](#how-far-did-it-spread-intermediate) and [*Epidemiology*](GUESS-for-epidemiology.html), where the same order limits who can infect whom.
 
 ## Broadcast or viral? [Advanced]{.level}
 
@@ -586,7 +643,7 @@ for (a, b), w in pairs.items():
 plotHistogram(weight)
 subgraph(weight >= 3, "lockstep")
 weakComponentClusters()
-[(len(c), sorted(set(n.created[:7] for n in c))) for c in groupBy(component)]
+[(len(c), sorted(set(n.created[:7] for n in c))) for c in groupBy(component)] >> table(columns=["accounts", "created"])
 ring = max(groupBy(component), key=len)
 g.nodes.color = "170,170,170"
 ring.color = red
@@ -644,7 +701,7 @@ for e in g.edges:
         e.node1.replies_out += 1
         e.node2.replies_in += 1
 quiet = [n for n in g.nodes if n.reposts >= 10 and n.replies_out + n.replies_in == 0]
-[(n.name, n.reposts, n.created) for n in quiet]
+quiet >> table(reposts, created)
 plotScatter(reposts, replies_in)
 ```
 
@@ -683,7 +740,7 @@ total = sum(words.values(), Counter())
 def distinctive(c, k=6):
     rest = total - words[c]
     return [w for w, n in sorted(words[c].items(), key=lambda x: -(x[1] + 1) / (rest[x[0]] + 1)) if n >= 5][:k]
-[(c, distinctive(c)) for c in sorted(words)]
+[(c, distinctive(c)) for c in sorted(words)] >> table(columns=["community", "distinctive words"])
 ```
 
 **How it works.** Each original post's words go to its author's
@@ -726,8 +783,8 @@ top = sortBy(pagerank)[-1]
 got = list(top.getInEdges())
 new = [e for e in got if e.node1.created >= "2026"]
 top.name, len(got), len(new), len(set(e.node1 for e in new))
-remove(created >= "2026")
-[n.name for n in sortBy(pagerank)[-4:]]
+remove(created >= "2026");
+sortBy(pagerank)[-4:] >> table(pagerank)
 ```
 
 The tag is on 526 of the 895 original posts, from both camps. Their

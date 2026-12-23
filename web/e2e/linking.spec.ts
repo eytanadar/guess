@@ -164,6 +164,75 @@ test("dragging across histogram bars selects every bar in the range", async ({ p
   expect(await lastError(page)).toBeNull();
 });
 
+test("a bar-chart brush stays after release, moves when dragged, and clears on double-click", async ({ page }) => {
+  await boot(page);
+  await run(page, "plotDistrib(degree)");
+  const bars = page.locator(".chart rect.mark");
+  const a = (await bars.nth(0).boundingBox())!, b = (await bars.nth(19).boundingBox())!;
+  const y = a.y + a.height - 2;
+  await page.mouse.move(a.x + a.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, y, { steps: 5 });
+  await page.mouse.up();
+  const brush = page.locator(".chart .brush");
+  await expect(brush).toBeVisible();
+  const n = await selCount(page);             // about 20 bars, one node each
+  expect(n).toBeGreaterThanOrEqual(18);
+  const before = (await brush.boundingBox())!;
+  // drag from inside the brush: it moves 10 bars right and keeps its width
+  const c = (await bars.nth(5).boundingBox())!, d = (await bars.nth(15).boundingBox())!;
+  await page.mouse.move(c.x + c.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(d.x + d.width / 2, y, { steps: 5 });
+  await page.mouse.up();
+  const after = (await brush.boundingBox())!;
+  expect(after.x).toBeGreaterThan(before.x + 2);
+  expect(Math.abs(after.width - before.width)).toBeLessThan(1);
+  expect(await selCount(page)).toBe(n);
+  await run(page, "sortBy(degree, descending=true)[0] in sel");
+  await expect(page.locator(".result").last()).toHaveText("False");    // the top node is no longer in it
+  // right-clicking inside the brush opens the selection menu for all of it
+  await page.mouse.click(after.x + after.width / 2, y, { button: "right" });
+  await expect(page.locator("#menu .menu-head")).toContainText(`(${n} nodes)`);
+  await page.keyboard.press("Escape");
+  await page.mouse.dblclick(after.x + after.width / 2, y);
+  await expect(brush).toBeHidden();
+  expect(await lastError(page)).toBeNull();
+});
+
+test("a scatter-plot box brush selects its dots, moves, has a menu and clears", async ({ page }) => {
+  await boot(page);
+  await run(page, "plotScatter(degree, pagerank)");
+  const plot = (await page.locator(".chart path.axis").first().boundingBox())!;
+  const at = (fx: number, fy: number) => [plot.x + plot.width * fx, plot.y + plot.height * fy] as const;
+  // a box over the lower-left half of the plot
+  await page.mouse.move(...at(0.02, 0.45));
+  await page.mouse.down();
+  await page.mouse.move(...at(0.5, 0.98), { steps: 5 });
+  await page.mouse.up();
+  const brush = page.locator(".chart .brush");
+  await expect(brush).toBeVisible();
+  const n = await selCount(page);
+  expect(n).toBeGreaterThan(0);
+  // dragged right, it keeps its size and picks other dots
+  const before = (await brush.boundingBox())!;
+  await page.mouse.move(...at(0.2, 0.7));
+  await page.mouse.down();
+  await page.mouse.move(...at(0.6, 0.7), { steps: 5 });
+  await page.mouse.up();
+  const after = (await brush.boundingBox())!;
+  expect(after.x).toBeGreaterThan(before.x + 10);
+  expect(Math.abs(after.width - before.width)).toBeLessThan(1);
+  const m = await selCount(page);
+  await page.mouse.click(after.x + after.width / 2, after.y + after.height / 2, { button: "right" });
+  if (m > 0) await expect(page.locator("#menu .menu-head")).toContainText(`(${m} node`);
+  await page.keyboard.press("Escape");
+  await page.mouse.dblclick(after.x + after.width / 2, after.y + after.height / 2);
+  await expect(brush).toBeHidden();
+  expect(await selCount(page)).toBe(0);
+  expect(await lastError(page)).toBeNull();
+});
+
 test("hovering a node elsewhere scrolls the data table to its row", async ({ page }) => {
   await boot(page);
   await run(page, "table()");

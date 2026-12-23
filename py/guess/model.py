@@ -649,6 +649,17 @@ def density_of(edges, n):
     return len(arcs) / (n * (n - 1))
 
 
+def file_column(schema, name, keep=()):
+    """The field name for a file column: a column named like a field GUESS
+    computes or controls (degree, indegree, a node's name, ...) gets a trailing
+    underscore instead of being dropped. `keep` lists names the format itself
+    uses (a GDF's name, node1, node2, directed)."""
+    f = schema.get(name)
+    if f is not None and name not in keep and (f.compute is not None or f.readonly):
+        return name + "_"
+    return name
+
+
 def elements_of(obj):
     """Yield the graph elements contained in obj (node, edge, or nested seqs)."""
     if isinstance(obj, (Node, Edge)):
@@ -1741,6 +1752,23 @@ class Graph:
             self.journal.ops.append(("field", schema, name, f))
         self._emit("on_field_added", f)
         return f
+
+    def _rename_field(self, f, new):
+        """Move a field's values to a new name (a loaded column that collides
+        with a GUESS name); returns the new field."""
+        schema = self.node_schema if f.kind == NODE else self.edge_schema
+        nf = self._add_field(schema, f.kind, new, f.type, f.default)
+        if getattr(f, "categorical", False):
+            nf.categorical = True
+        elems = self._nodes_list() if f.kind == NODE else self._edges_list()
+        for elem in elems:
+            if f.name in elem._vals:
+                elem._vals[new] = elem._vals[f.name]
+        del schema[f.name]
+        if self.journal is not None:
+            self.journal.ops.append(("unfield", schema, f.name, f))
+        self._emit("on_field_removed", f)
+        return nf
 
     def _lazy_field(self, kind, name):
         """Create computed-on-first-access fields such as betweenness/pagerank."""

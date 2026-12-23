@@ -365,7 +365,7 @@ interactionModel("retail", alpha=1.05, beta=0.1, lat=Latitude_N, lon=Longitude_E
 W >> size(4, 40)
 terminal >> color
 (terminal == true).labelvisible = True
-print(sorted(v.label for v in g.nodes if v.terminal))
+sorted(terminal == true, key=lambda v: v.label) >> table(W)
 ```
 
 ![Rihll and Wilson's model: terminal places (labeled) and each place's largest flow](img/arch-retail.png)
@@ -632,14 +632,15 @@ degree >> size(4, 40)
 frLayout()
 for v in sortBy(betweenness)[-5:]:
     v.labelvisible = True
+rows = []
 for t in (60, 70, 80, 90):
     with scratch():
         remove(confidence < t)
         bacon = (label == "Francis Bacon")[0]
         linked = sum(1 for v in g.nodes if v.degree > 0)
         top = [v.label for v in sortBy(betweenness)[-4:]]
-        print(f"confidence >= {t}: {len(g.edges)} ties, {linked} people linked, "
-              f"Bacon has {bacon.degree}; most between: {', '.join(reversed(top))}")
+        rows.append((t, len(g.edges), linked, bacon.degree, ", ".join(reversed(top))))
+rows >> table(columns=["confidence at least", "ties", "people linked", "Bacon's ties", "most between"])
 ```
 
 ![Francis Bacon's network: ties under 80% confidence dashed and pale](img/arch-bacon.png)

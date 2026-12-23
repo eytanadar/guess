@@ -199,8 +199,8 @@ and draw individual routes straight when the route itself matters.
 
 ```python
 makeFromGDF("us-airports.gdf")
-for n in sortBy(degree)[-5:]: print(n.iata, n.city, n.degree, round(n.betweenness))
-for n in sortBy(betweenness)[-5:]: print(n.iata, n.city, n.degree, round(n.betweenness))
+[(n, n.city, n.degree, round(n.betweenness)) for n in sortBy(degree)[-5:]] >> table(columns=["airport", "city", "routes", "betweenness"])
+[(n, n.city, n.degree, round(n.betweenness)) for n in sortBy(betweenness)[-5:]] >> table(columns=["airport", "city", "routes", "betweenness"])
 ```
 
 **How it works.** The airports with the most routes (Atlanta, Chicago
@@ -498,7 +498,7 @@ geoDistance()
 addEdgeField("capacity", DOUBLE, None)
 g.edges.capacity = weight
 minCostFlow(SEA, MIA, 5, cost="km")
-[(e.node1.iata, e.node2.iata, e.flow) for e in g.edges if e.flow > 0]
+[(e.node1, e.node2, e.flow) for e in g.edges if e.flow > 0] >> table(columns=["from", "to", "flow"])
 for k in range(4): sendMessage(SEA, MIA, at=k / 2, duration=2)
 sendMessage(SEA, TPA, MIA)
 ```
@@ -522,9 +522,7 @@ makeFromGDF("us-airports.gdf")
 geoLayout(projection="albers")
 louvainClusters() >> table
 louvain_class >> color
-for grp in groupBy(louvain_class)[:6]:
-    top = sortBy(grp, degree)[-3:]
-    print(len(grp), [n.iata for n in top])
+[{"airports": len(grp), "hubs": sortBy(grp, degree)[-3:]} for grp in groupBy(louvain_class)[:6]] >> table
 ```
 
 **How it works.** Communities in a transport network are regions served
@@ -570,7 +568,8 @@ makeFromGDF("world-airports.gdf")
 geoLayout()
 top_routes = sortBy(degree)[-10:]
 top_bridges = sortBy(betweenness)[-10:]
-[n.iata for n in top_routes], [n.iata for n in top_bridges]
+top_routes >> table(city, degree)
+top_bridges >> table(city, betweenness)
 (top_routes & top_bridges)
 ```
 

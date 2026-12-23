@@ -323,8 +323,10 @@ def install(session):
         table(seq, sort=degree) in that order (largest first; descending=False
         for smallest first). After >> it is an output format: x >> table prints
         x as a table in the console, x >> table(degree, dept, sort=degree) with
-        those columns; x >> table(docked=true) opens the data table with x
-        instead (sort= and descending= as above)."""
+        those columns; rows of tuples, e.g. [(n, n.degree) for n in sel] >>
+        table(columns=["node", "degree"]), get those headers. x >>
+        table(docked=true) opens the data table with x instead (sort= and
+        descending= as above)."""
         if seq is None or isinstance(seq, (Field, str)):
             fields = [seq, *more] if seq is not None else list(more)
             opts = {"sort": sort} if sort is not None else {}
@@ -332,6 +334,8 @@ def install(session):
                 opts["descending"] = descending
             if docked is not None:
                 opts["docked"] = docked
+            if columns is not None:
+                opts["columns"] = columns
             if seq is None and not fields and not opts:
                 session.emit({"type": "table", "kind": "n", "ids": None})
                 return

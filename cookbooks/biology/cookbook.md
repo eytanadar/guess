@@ -28,6 +28,7 @@ are in the cookbooks' `data` folder:
 | `WP707-dna-damage.gpml` | WikiPathways' "DNA damage response" pathway (WP707), as drawn there. From wikipathways.org, CC0. |
 | `yeast-go-slim.csv` | Gene Ontology slim terms for those genes (gene, aspect, term), from the Saccharomyces Genome Database, CC BY 4.0. |
 | `pheromone-pathway.csv` | A simplified, directed and signed map of the yeast mating-pheromone pathway, drawn from textbook accounts: who `activates` or `inhibits` whom. For teaching, not a curated resource. |
+| `yeast-cell-cycle-expression.csv` | Real expression data: Spellman et al.'s (1998) yeast cell-cycle time course after release from alpha-factor arrest, 18 samples 7 minutes apart (`t0` to `t119`), as log ratios against unsynchronized cells. It has the 600 most variable genes, with their GO-slim processes (`process`). From NCBI GEO (GSE22); names and processes from SGD, CC BY 4.0. |
 | `pheromone-expression-SIMULATED.csv` | **Simulated** log2 fold changes at 15, 30 and 60 minutes after pheromone, for the 134 genes. They are shaped like the known response (mating genes up, G1 cyclins down) but invented: use them to learn the recipes, never as results. |
 
 # Getting the data in
@@ -121,7 +122,7 @@ q = """{ genes(names: ["EGFR", "ERBB2", "BRAF", "KRAS", "ALK", "MET", "PIK3CA", 
             interactions { interactionScore
               drug { id __typename name approved } } } } }"""
 makeFromGraphQL(q, "https://dgidb.org/api/graphql")
-remove([n for n in g.nodes if n.kind == "Drug" and n.degree < 3])
+remove([n for n in g.nodes if n.kind == "Drug" and n.degree < 3]);
 targets = project(kind, "Gene")
 weight >> width(1, 8)
 for e in sortBy(weight)[-3:]: print(e.node1.label, e.node2.label, e.weight)
@@ -163,7 +164,7 @@ behind each tie.
 makeFromFile("brca2-intact.mitab")
 species >> color
 legendFor(species)
-[(n.name, n.degree) for n in highest(degree, 3)]
+highest(degree, 3) >> table(degree)
 len(species == "Homo sapiens")
 motifLayout()
 ```
@@ -211,7 +212,7 @@ mutation counts. Gene names must match node names. Check the message
 ```python
 makeFromGDF("yeast-modules.gdf")
 plotDistrib(degree)
-[(n.name, n.module, n.degree) for n in sortBy(degree)[-5:]]
+sortBy(degree)[-5:] >> table(module, degree)
 ```
 
 **How it works.** In most molecular networks a few proteins have many
@@ -263,7 +264,7 @@ legendFor(module)
 betweenness >> size(6, 40)
 forceAtlas2Layout()
 interEdges(module).color = gray
-[(n.name, n.module, round(n.betweenness)) for n in sortBy(betweenness)[-6:]]
+[(n, n.module, round(n.betweenness)) for n in sortBy(betweenness)[-6:]] >> table(columns=["protein", "module", "betweenness"])
 ```
 
 ![Seven yeast modules, sized by betweenness](img/bio-bottlenecks.png)
@@ -329,9 +330,11 @@ makeFromGDF("yeast-modules.gdf")
 leidenClusters() >> table
 go = readSets("yeast-go-slim.csv", item="gene", set="term",
               where={"aspect": "process"})
+rows = []
 for grp in groupBy(leiden_class):
     best = enrichment(grp, go, show=False)[0]
-    print(grp[0].leiden_class, len(grp), best["set"], "%.0e" % best["q"])
+    rows.append((grp[0].leiden_class, len(grp), best["set"], "%.0e" % best["q"]))
+rows >> table(columns=["community", "genes", "top term", "q"])
 ```
 
 **Pitfalls.**
@@ -360,7 +363,7 @@ makeFromGDF("yeast-modules.gdf")
 mcodeClusters() >> table
 mcode_class >> color
 (mcode_class == 0).labelvisible = true
-[(c, len(mcode_class == c), sorted({n.module for n in (mcode_class == c)})) for c in range(4)]
+[(c, len(mcode_class == c), sorted({n.module for n in (mcode_class == c)})) for c in range(4)] >> table(columns=["complex", "genes", "modules"])
 ```
 
 **How it works.** MCODE (Bader and Hogue, 2003) was designed for protein
@@ -407,7 +410,7 @@ explain, and what is left over.
 makeFromGDF("yeast-modules.gdf")
 shapes = structures()
 structure >> color
-[(s["size"], sorted({n.module for n in s["nodes"]})) for s in shapes]
+[(s["size"], sorted({n.module for n in s["nodes"]})) for s in shapes] >> table(columns=["size", "modules"])
 s = supergraph()
 ```
 
@@ -455,7 +458,7 @@ prefs = [(a, b) for a in first for b in second] + \
 rankFromPreferences(prefs, smooth=0.1)
 rank >> color("200,210,240", "200,40,40")
 modules = sorted({n.module for n in g.nodes})
-{m: round(sum(n.rank for n in g.nodes if n.module == m) / len([n for n in g.nodes if n.module == m]), 2) for m in modules}
+[(m, round(sum(n.rank for n in g.nodes if n.module == m) / len([n for n in g.nodes if n.module == m]), 2)) for m in modules] >> table(columns=["module", "mean rank"])
 ```
 
 ![Genes colored by rank: the cell cycle and pheromone response (red) above the other five modules](img/bio-rank-prefs.png)
@@ -545,7 +548,7 @@ which every protein can be seen.
 ```python
 makeFromGDF("brca1-intact.gdf")
 motifLayout(outline=true)
-[(n.name, n.degree) for n in highest(degree, 4)]
+highest(degree, 4) >> table(degree)
 len([n for n in g.nodes if n.motif.startswith("star")])
 ```
 
@@ -625,6 +628,98 @@ that share more terms than chance would give.
 bicliques and predictions. Use specific terms (the full GO) for sharper
 blocks.
 
+## Genes that rise and fall together [Advanced]{.level}
+
+**You have** expression measured in many samples. **You want** the groups
+of genes that go up and down together, co-expression modules as WGCNA
+finds them, and what each group is doing.
+
+::: ingredients
+**Ingredients:** `yeast-cell-cycle-expression.csv` · `makeFromCoexpression` · `eigengenes` · `readSets` · `enrichment`
+:::
+
+```python
+modules = makeFromCoexpression("yeast-cell-cycle-expression.csv")
+module >> color
+(module == -1).visible = false            # genes in no module
+g.nodes.size = 14
+g.edges.color = "150,150,150,60"
+patterns = eigengenes()
+rows = []
+for k, m in enumerate(modules):
+    first = patterns[k][:11]              # 0 to 70 minutes: the first cycle
+    rows.append({"module": k, "genes": len(m), "peak (min)": 7 * first.index(max(first)),
+                 "hubs": sorted(m, key=lambda n: -n.kME)[:4]})
+rows >> table
+sets = readSets("yeast-cell-cycle-expression.csv", item="gene", set="process")
+enrichment(modules[5], sets, count=2)
+```
+
+![Co-expression modules in the yeast cell cycle, one color per module; genes in no module are hidden](img/bio-coexpression.png)
+
+**How it works.** The cells were stopped just before the cell cycle with
+mating pheromone (alpha factor), released, and sampled every 7 minutes,
+about two cycles. `makeFromCoexpression` follows WGCNA (Zhang and Horvath
+2005):
+
+1. It correlates every pair of genes across the 18 samples and raises the
+   correlations to a power. That keeps strong ties and fades weak ones. It
+   picks the smallest power at which connectivity looks scale-free (fit
+   R² at least 0.8), which here is 5 (fit 0.82).
+2. It replaces each tie by the genes' *topological overlap*: how many
+   strong partners they share. One noisy correlation counts for less than
+   a shared neighborhood.
+3. It clusters the genes by overlap and cuts the tree into branches of at
+   least `minSize=20` genes. It merges modules whose *eigengenes* (each
+   module's main up-and-down pattern) correlate above 0.75.
+
+It finds 10 modules, and 250 of the 600 genes are in none. `kME` is how
+closely a gene follows its module's pattern, so the genes with the highest
+`kME` are the module's *hubs*. The table gives each module's size, the
+minute in the first cycle at which its pattern peaks, and its hubs:
+
+| module | genes | peak (min) | hubs | GO-slim processes enriched |
+|---|---|---|---|---|
+| 3 | 40 | 0 | PRM1, FUS2, HAP4, BSC1 | nucleus organization, organelle fusion (mating) |
+| 2 | 41 | 14 | SPI1, SRY1, GLK1, MSC1 | carbohydrate metabolism |
+| 0 | 78 | 21 | CDC45, MCD1, RNR1, YDL163W | chromosome organization, DNA metabolism |
+| 5 | 27 | 42 | HHF1, HHF2, HTA2, HTA1 | chromatin organization (the histones) |
+| 1 | 45 | 56 | IQG1, CLB2, CDC5, FRK1 | ion transport (iron uptake), cytoskeleton organization |
+| 6 | 26 | 70 | NIS1, PST1, FAA3, SIC1 | cell wall organization |
+
+Read the peaks in order and they retrace the cell cycle. First come the
+pheromone-response genes, still high from the arrest and fading. Then the
+G1/S genes that copy DNA (RNR1, POL30, CDC45), then the histones that
+package the new DNA, then mitosis (CLB2, CDC5), and last the M/G1 genes
+that separate mother and daughter (SIC1, and cell-wall enzymes such as
+PIR1 and DSE4). `enrichment` tests a module against the GO-slim processes
+in the `process` column. For module 5 it finds chromatin organization 5.3
+times more often than chance would give (q = 0.0007).
+
+**Variations.**
+
+- `eigengenes({"minutes": [7 * i for i in range(18)]})` is WGCNA's
+  module–trait table: each module's correlation with a measured trait of
+  the samples. Here the pheromone and carbohydrate modules (3 and 2) fall
+  with time since release (r = −0.56 and −0.70).
+- `showDendrogram()` draws the clustering tree.
+- `signed=true` builds modules only from genes that go up together, not in
+  opposite directions.
+
+**Pitfalls.**
+
+- **Few samples.** WGCNA's authors recommend at least 15 samples; with
+  fewer, correlations are too noisy to trust. When no power reaches a fit
+  of 0.8, `makeFromCoexpression` uses their recommended default and says so.
+- **Not every module is biology.** Module 7's hubs (YLR365W, YLR434C,
+  YLR460C) all sit on chromosome XII, and none of the GO-slim processes is
+  significantly enriched. Check a module before naming it.
+- **The modules depend on the settings.** `minSize` and `mergeCut` change
+  how many modules there are; the histones only separate with modules as
+  small as 20. A module that survives several settings is more believable.
+
+**See also.** [Color genes by expression](#color-genes-by-expression-basic).
+
 # Pathways and regulation
 
 ## Open a pathway from WikiPathways or KEGG [Basic]{.level}
@@ -640,7 +735,7 @@ drawn as its curators drew it.
 makeFromFile("WP707-dna-damage.gpml")
 center()
 (arrow == "TBar").color = red
-[n.label for n in g.nodes if n.kind == "GeneProduct"][:8]
+(kind == "GeneProduct")[:8] >> table(label)
 ```
 
 **How it works.** WikiPathways stores its pathways as GPML, PathVisio's
@@ -724,11 +819,12 @@ signal (positive feedback) or damps it (negative feedback).
 makeFromCSV("pheromone-pathway.csv")
 import networkx as nx
 G = toNetworkX()
+loops = []
 for cyc in sorted(nx.simple_cycles(G), key=len)[:6]:
     steps = list(zip(cyc, cyc[1:] + cyc[:1]))
     signs = [G.edges[a, b]["effect"] for a, b in steps]
-    kind = "negative" if signs.count("inhibits") % 2 else "positive"
-    print(kind, " -> ".join(cyc))
+    loops.append(("negative" if signs.count("inhibits") % 2 else "positive", [g.nodes[x] for x in cyc]))
+loops >> table(columns=["feedback", "loop"])
 ```
 
 **How it works.** `toNetworkX()` hands the graph to networkx, whose
@@ -918,7 +1014,7 @@ signal reach the cell-cycle machinery?
 makeFromGDF("yeast-modules.gdf")
 module >> color
 p = shortestPath(STE2, CDC28)
-[n.name for n in p if n in g.nodes]
+[n for n in p if n in g.nodes]
 ```
 
 In the STRING network the shortest route from the receptor STE2 to the
@@ -943,7 +1039,7 @@ CDC28 with its G1 cyclins), which the directed pathway map makes explicit:
 
 ```python
 makeFromCSV("pheromone-pathway.csv")
-[n.name for n in shortestPath(STE2, CDC28) if n in g.nodes]
+[n for n in shortestPath(STE2, CDC28) if n in g.nodes]
 ```
 
 Following the arrows, the route is STE2 → STE4 → STE5 → FUS3 → FAR1 -|
@@ -967,9 +1063,11 @@ subgraph(experiments > 0.5, "physical")
 leidenClusters() >> table
 go = readSets("yeast-go-slim.csv", item="gene", set="term",
               where={"aspect": "process"})
+rows = []
 for grp in groupBy(leiden_class)[:5]:
     best = enrichment(grp, go, show=False)[0]
-    print(len(grp), best["set"], "q=%.0e" % best["q"])
+    rows.append((len(grp), best["set"], "%.0e" % best["q"]))
+rows >> table(columns=["genes", "top term", "q"])
 ```
 
 `subgraph(experiments > 0.5, "physical")` opens a graph of just the edges

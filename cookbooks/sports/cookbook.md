@@ -56,7 +56,7 @@ makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 print(len(g.edges), "passes")
 simplify()
 print(len(g.edges), "links")
-for e in highest(weight, 5): print(e.node1.name, "->", e.node2.name, int(e.weight))
+highest(weight, 5) >> table(weight)
 ```
 
 **How it works.** `makeFromCSV(edges, nodes)` reads the pass log as an
@@ -282,7 +282,7 @@ for k, a, b in passes:
 simplify()
 print(len(g.nodes), "player-matches")
 r = nodeAnova(instrength, group, seed=1)
-for k, v in sorted(r["means"].items(), key=lambda kv: -kv[1]): print(k, v)
+sorted(r["means"].items(), key=lambda kv: -kv[1]) >> table(columns=["role", "mean instrength"])
 ```
 
 **How it works.** One value per player for the tournament is too few to
@@ -392,9 +392,9 @@ say who won.
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 simplify()
 _ = remove(games < 4)
-print("links received", round(centralization(indegree), 2))
-print("passes received", round(centralization(instrength), 2))
-print("passes made", round(centralization(outstrength), 2))
+[("links received", round(centralization(indegree), 2)),
+ ("passes received", round(centralization(instrength), 2)),
+ ("passes made", round(centralization(outstrength), 2))] >> table(columns=["centralization of", "value"])
 ```
 
 **How it works.** Freeman's centralization is 1 for a star, where all
@@ -503,7 +503,7 @@ q = """{ type(where: {id: {_lt: 10000}}) { id __typename name
           typeefficacies(where: {damage_factor: {_eq: 200}}) {
             TypeByTargetTypeId { id __typename name } } } }"""
 makeFromGraphQL(q, "https://graphql.pokeapi.co/v1beta2")
-remove([n for n in g.nodes if n.degree == 0])
+remove([n for n in g.nodes if n.degree == 0]);
 r = rankNodes()
 r.agreement, cyclicity(), transitivity(directed=true)
 findCycles(maxLength=3)

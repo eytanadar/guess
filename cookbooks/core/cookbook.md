@@ -177,7 +177,7 @@ makeFromGDF("karate.gdf")
 import networkx as nx
 G = toNetworkX()
 setField(nx.load_centrality(G), "load")
-sortBy(load)[-3:]
+sortBy(load)[-3:] >> table(load)
 ```
 
 **How it works.** `toNetworkX()` hands you the current graph with every
@@ -261,7 +261,7 @@ q = """{ countries { id: code __typename name
           languages { id: code __typename name } } }"""
 makeFromGraphQL(q, "https://countries.trevorblades.com/")
 byLanguage = project(kind, "Country")
-removeDisconnected()
+removeDisconnected();
 leidenClusters()
 leiden_class >> color
 ```
@@ -496,8 +496,8 @@ stay within one.
 
 ```python
 makeFromGDF("sample.gdf")
-sortBy(betweenness)[-5:]                    # the top five
-[(grp[0].dept, len(grp)) for grp in groupBy(dept)]
+sortBy(betweenness)[-5:] >> table(betweenness)  # the top five
+[(grp[0].dept, len(grp)) for grp in groupBy(dept)] >> table(columns=["dept", "nodes"])
 dept.distinct                               # every value once
 table(dept == "dept4")                      # look at them in the data table
 ```
@@ -1225,7 +1225,7 @@ makeConfigurationModel(degree, simple=true)      # the same degrees, wired at ra
 wired = (averageClustering(), assortativity())
 makeErdosRenyiRandom(34, 0.139)                  # only the same size and density
 plain = averageClustering()
-print(real, wired, plain)
+[("karate club", real[0], real[1]), ("same degrees", wired[0], wired[1]), ("same density", plain, None)] >> table(columns=["network", "clustering", "assortativity"])
 ```
 
 **How it works.** A random network with the same degrees as the real one

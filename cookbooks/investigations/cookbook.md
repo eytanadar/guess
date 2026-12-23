@@ -44,7 +44,7 @@ kind >> color
 kind >> shape
 legendFor(kind)
 g.edges.color = "90,90,90,60"           # light edges, so the node types show
-[(grp[0].kind, len(grp)) for grp in groupBy(kind)]
+groupBy(kind) >> table
 ```
 
 ![Claims, people, phones, addresses, doctors and lawyers, colored and shaped by kind](img/inv-types.png)
@@ -207,8 +207,12 @@ def profile(members):
     n = sum(p.claims for p in members)
     score = n / len(members) * (2 if len(docs) == 1 else 1) * (2 if len(laws) == 1 else 1) * (2 if span <= 31 else 1)
     return n, len(docs), len(laws), span, score
+rows = []
 for rw in groupStats(component, show=False)[:6]:
-    print(rw["size"], profile(rw["members"]))
+    n, docs, laws, span, score = profile(rw["members"])
+    rows.append({"members": rw["members"], "size": rw["size"], "claims": n, "doctors": docs,
+                 "lawyers": laws, "days": span, "score": score})
+rows >> table
 ```
 
 **How it works.** Before projecting, each person is given fields
@@ -262,7 +266,8 @@ structure >> color
 subgraph(structure >= 0, "shapes")
 frLayout()
 center()
-[(s["type"], s["size"], sorted({n.ring for n in s["nodes"]} - {None})) for s in shapes]
+[{"type": s["type"], "size": s["size"], "rings": sorted({n.ring for n in s["nodes"]} - {None}), "nodes": s["nodes"]}
+ for s in shapes] >> table
 ```
 
 ![The shapes structures() keeps are the planted rings](img/inv-shapes.png)
@@ -304,7 +309,7 @@ for pp in (kind == "person"):
 project(kind, "person")
 removeDisconnected();
 keep = [n for rw in groupStats(component, show=False)[:4] for n in rw["members"]]
-remove([n for n in g.nodes if n not in keep])
+remove([n for n in g.nodes if n not in keep]);
 addEdgeField("confidence", DOUBLE, 0.5)          # a shared address only
 for e in g.edges:
     if set(e.node1.phones.split(";")) & set(e.node2.phones.split(";")): e.confidence = 0.9
@@ -340,9 +345,12 @@ whether each group stays in one piece:
 
 ```python
 import networkx as nx
+rows = []
 for grp in groupBy(component):
     names = [n.name for n in grp]
-    print(len(grp), h.values(lambda G: nx.is_connected(G.subgraph(names))).count(True))
+    rows.append({"members": grp, "size": len(grp),
+                 "connected in": h.values(lambda G: nx.is_connected(G.subgraph(names))).count(True)})
+rows >> table
 ```
 
 The 10- and 8-person rings hold together in all 100 versions. The
@@ -474,7 +482,7 @@ makeFromGDF("transfers-SIMULATED.gdf")
 addNodeField("small_in", INTEGER, 0)
 for n in g.nodes:
     n.small_in = sum(1 for e in n.getInEdges() if 800 <= e.amount < 1000)
-for n in sortBy(small_in)[-3:]: print(n.name, n.small_in, n.indegree, n.outdegree)
+sortBy(small_in)[-3:] >> table(small_in, indegree, outdegree)
 mule = sortBy(small_in)[-1]
 showOnly(egoNetwork(mule))
 mule.color = red
@@ -555,7 +563,7 @@ countPattern("(p)-(c)", p=kind == "person", c=kind == "claim", name="claims")
 project(kind, "person")
 removeDisconnected();
 suspects = [rw for rw in groupStats(component, show=False) if sum(p.claims for p in rw["members"]) >= 2.5 * rw["size"]]
-[(rw["size"], sum(p.claims for p in rw["members"])) for rw in suspects]
+[{"members": rw["members"], "size": rw["size"], "claims": sum(p.claims for p in rw["members"])} for rw in suspects] >> table
 ```
 
 Resolve duplicates (with a saved state to return to). Give each person

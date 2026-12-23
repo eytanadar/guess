@@ -241,8 +241,9 @@ target.
 makeFromFile("human-connectome.gdf")
 nav = communication("navigation", position=[cx, cy, cz], length=fiber_length)
 navw = communication("navigation", position=[cx, cy, cz])
-lost = [(a.name, b.name) for a in g.nodes for b in g.nodes if a is not b and nav.at(a, b) is None]
-print(len(lost), lost[:3])
+lost = [(a, b) for a in g.nodes for b in g.nodes if a is not b and nav.at(a, b) is None]
+len(lost)
+lost[:3] >> table(columns=["from", "to"])
 ```
 
 **How it works.** Navigation is greedy routing: from the source, step to
@@ -375,8 +376,8 @@ hops = communication("hops", show=False)
 si = communication("search", show=False)
 si.column(target, "si_to_target")
 two = [v for v in g.nodes if hops.at(v, target) == 2]
-for v in sorted(two, key=lambda v: v.si_to_target)[:3]: print(v.name, round(v.si_to_target, 1))
-for v in sorted(two, key=lambda v: v.si_to_target)[-3:]: print(v.name, round(v.si_to_target, 1))
+ranked = sorted(two, key=lambda v: v.si_to_target)
+[(v, round(v.si_to_target, 1)) for v in ranked[:3] + ranked[-3:]] >> table(columns=["region", "bits"])
 g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in gray
 g.nodes.size = 16
 si_to_target >> color
@@ -418,7 +419,7 @@ d = lesion([v for v in g.nodes if v.region == "Hippocampus"])
 g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in gray
 g.nodes.size = 16
 lesion_effect >> color
-for v in lowest(lesion_effect, 3): print(v.name, round(v.lesion_effect, 2))
+[(v, round(v.lesion_effect, 2)) for v in lowest(lesion_effect, 3)] >> table(columns=["region", "lesion effect"])
 d = lesion([v for v in g.nodes if v.region == "Amygdala"], measure="spe")
 ```
 

@@ -484,7 +484,7 @@ def _records(recs, fields, sort_name, descending, rows):
     return _table(cols, rws[:rows], rest=[x for r in recs[rows:] for x in r.values() if isinstance(x, (Node, Edge))])
 
 
-def table(ctx, fields=None, sort=None, descending=None, rows=TABLE_ROWS, docked=False, **_):
+def table(ctx, fields=None, sort=None, descending=None, rows=TABLE_ROWS, docked=False, columns=None, **_):
     v, kind = ctx.value, ctx.kind
     cols = [v] if isinstance(v, Field) else list(v) if isinstance(v, (list, tuple)) and v and all(isinstance(f, Field) for f in v) else None
     if cols:                               # freq >> table, [degree, pagerank] >> table: every element, those columns
@@ -547,7 +547,8 @@ def table(ctx, fields=None, sort=None, descending=None, rows=TABLE_ROWS, docked=
             and len({len(r) for r in v}) == 1 and len(v[0]) > 1:
         # rows of equal length, e.g. [(node, node, score), ...]
         n = len(v[0])
-        return _table([str(i + 1) for i in range(n)], [[_cell(x) for x in r] for r in v[:rows]])
+        names = [str(c) for c in columns][:n] if columns else []
+        return _table(names + [str(i + 1) for i in range(len(names), n)], [[_cell(x) for x in r] for r in v[:rows]])
     if isinstance(v, (list, tuple)) and v and kind == "other":
         return _table(["value"], [[_cell(x)] for x in v[:rows]])
     if isinstance(v, dict):                      # any dict, with or without nodes and edges: key / value

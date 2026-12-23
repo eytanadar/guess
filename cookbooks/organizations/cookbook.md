@@ -54,7 +54,7 @@ g.edges.color = "120,120,120,160"
 dept >> color
 legendFor(dept)
 g.nodes.labelvisible = true
-[(n.name, n.title, n.dept) for n in g.nodes if n.level > 1]
+(level > 1) >> table(title, dept)
 ```
 
 ![Krackhardt's high-tech firm: the reporting chart, colored by department](img/org-chart.png)
@@ -82,7 +82,7 @@ legendFor(title)
 g.edges.color = "120,120,120,50"
 g.edges.width = 0.6
 g.nodes.labelvisible = true
-[(n.name, n.title, n.indegree) for n in highest(indegree, 6)]
+highest(indegree, 6) >> table(title, indegree)
 round(len(g.edges) / (21 * 20), 2)
 ```
 
@@ -113,10 +113,13 @@ team do.
 makeFromGDF("org-hightech.gdf")
 boss = dict((e.node1, e.node2) for e in (relation == "reports"))
 asks = set((e.node1, e.node2) for e in (relation == "advice"))
+rows = []
 for b in sorted(set(boss.values()), key=lambda b: -b.level):
     team = [x for x in boss if boss[x] is b]
     outside = [a for a, t in asks if t is b and boss.get(a) is not b]
-    print(f"{b.name} {b.title}: {len(team)} report, {sum((x, b) in asks for x in team)} of them ask; {len(outside)} others ask")
+    rows.append({"boss": b, "title": b.title, "reports": len(team),
+                 "reports who ask": sum((x, b) in asks for x in team), "others who ask": len(outside)})
+rows >> table
 ```
 
 **How it works.** Both relations are in one graph, told apart by the edge
@@ -148,14 +151,16 @@ run up and down the hierarchy or across it.
 :::
 
 ```python
+rows = []
 for rel in ["reports", "advice", "friends"]:
     makeFromGDF("org-hightech.gdf")
     remove(relation != rel)
     if rel == "reports": reverseEdges()       # boss -> report, as ORA reads a chart
     st = oraStats(level)
-    print(rel, round(st["span of control"], 1), round(st["average speed"], 2),
-          round(st["reciprocal links"], 2), round(st["sequential links"], 2),
-          round(st["skip links"], 2), round(st["lateral links"], 2))
+    rows.append((rel, round(st["span of control"], 1), round(st["average speed"], 2),
+                 round(st["reciprocal links"], 2), round(st["sequential links"], 2),
+                 round(st["skip links"], 2), round(st["lateral links"], 2)))
+rows >> table(columns=["relation", "span", "speed", "reciprocal", "sequential", "skip", "lateral"])
 ```
 
 **How it works.** `oraStats` gives the measures of *organizational
@@ -257,8 +262,8 @@ actual = set((e.node1.name, e.node2.name) for e in g.edges)
 addNodeField("accuracy", DOUBLE, 0)
 for n in g.nodes:
     n.accuracy = 1 - len(seen[n.name] ^ actual) / (21 * 20)
-[(n.name, n.title, round(n.accuracy, 2), len(seen[n.name])) for n in highest(accuracy, 4)]
-[(n.name, n.title, round(n.accuracy, 2), len(seen[n.name])) for n in sortBy(accuracy)[:3]]
+[(n, n.title, round(n.accuracy, 2), len(seen[n.name])) for n in highest(accuracy, 4)] >> table(columns=["manager", "title", "accuracy", "ties seen"])
+[(n, n.title, round(n.accuracy, 2), len(seen[n.name])) for n in sortBy(accuracy)[:3]] >> table(columns=["manager", "title", "accuracy", "ties seen"])
 import numpy as np
 round(float(np.corrcoef([n.accuracy for n in g.nodes], [n.indegree for n in g.nodes])[0, 1]), 2)
 ```
@@ -318,7 +323,7 @@ g.edges.width = 0.5
 interEdges(office).color = "200,40,40,90"
 ei = eiIndex(office)
 n = len(g.nodes)
-[(o, ei["groups"][o], round(1 - 2 * (len(office == o) - 1) / (n - 1), 2)) for o in ["Boston", "Hartford", "Providence"]]
+[(o, ei["groups"][o], round(1 - 2 * (len(office == o) - 1) / (n - 1), 2)) for o in ["Boston", "Hartford", "Providence"]] >> table(columns=["office", "E-I", "chance"])
 eiIndex(practice)["groups"]
 joinCounts(office, permutations=200)
 ```
@@ -330,7 +335,7 @@ within) / all ties, from −1 (everything inside) to +1 (everything
 outside). On its own it misleads, because a small group is *expected* to
 be mostly external: most of the firm is outside it. If ties fell at
 random, a group of *k* people among *n* would score
-1 − 2(*k* − 1)/(*n* − 1), and the list puts that beside each office's
+1 − 2(*k* − 1)/(*n* − 1), and the table puts that beside each office's
 actual index.
 
 Boston (48 attorneys) scores −0.70 where chance gives −0.34. Hartford (19)
@@ -360,7 +365,7 @@ brokerage(office)
 addNodeField("across", INTEGER, 0)
 for n in g.nodes:
     n.across = n.brokerage_total - n.brokerage_coordinator
-[(n.name, n.office, n.status, n.across, n.brokerage_liaison) for n in highest(across, 5)]
+highest(across, 5) >> table(office, status, across, brokerage_liaison)
 frLayout()
 office >> color
 legendFor(office)
@@ -400,7 +405,7 @@ across = interEdges(office)
 providence = [e for e in across if "Providence" in (e.node1.office, e.node2.office)]
 len(across), len(providence), len([e for e in providence if a15 in (e.node1, e.node2)])
 immediateImpact([a15], perNode=true)
-[(n.name, n.office, round(n.impact_betweenness)) for n in highest(impact_betweenness, 3)]
+[(n, n.office, round(n.impact_betweenness)) for n in highest(impact_betweenness, 3)] >> table(columns=["attorney", "office", "impact on betweenness"])
 ```
 
 **How it works.** `interEdges(office)` is the set of ties between
@@ -516,8 +521,8 @@ has, people, skills = metaMatrix("agent", "knowledge", relation="knows")
 needs, _, _ = metaMatrix("agent", "knowledge", relation="derived:agent-task-knowledge")
 gap = (needs > 0) & (has == 0)
 int(gap.sum()), int((needs > 0).sum())
-sorted(((int(gap[i].sum()), p.name, p.title) for i, p in enumerate(people)), reverse=True)[:4]
-[(skills[j].label, int(gap[:, j].sum())) for j in range(len(skills)) if gap[:, j].sum() >= 10]
+sorted(((p, p.title, int(gap[i].sum())) for i, p in enumerate(people)), key=lambda r: (r[2], r[0].name), reverse=True)[:4] >> table(columns=["person", "title", "gaps"])
+[(skills[j], int(gap[:, j].sum())) for j in range(len(skills)) if gap[:, j].sum() >= 10] >> table(columns=["knowledge", "people lacking it"])
 ```
 
 **How it works.** `composeNetworks("agent", "task", "knowledge")`
@@ -563,7 +568,7 @@ center(egoNetwork(Noor))
 ```python
 showAll()
 saveState("before")
-removeNode(Noor)
+removeNode(Noor);
 taskCompletion()
 keyEntities(3, compare="before")
 ```
@@ -603,9 +608,9 @@ makeFromGDF("org-company-SIMULATED.gdf")
 pe = potentialErrors()
 cross = [r for r in pe if r["agents"][0].dept != r["agents"][1].dept]
 len(pe), len(cross)
-[(a.name, a.dept, b.name, b.dept) for r in cross for a, b in [r["agents"]] if r["knowledge similarity"] == 1]
+[(a, a.dept, b, b.dept) for r in cross for a, b in [r["agents"]] if r["knowledge similarity"] == 1] >> table(columns=["person", "dept", "other", "other's dept"])
 congruence()
-[(n.name, n.dept, round(n.agent_communication, 2)) for n in sortBy(nodeclass == "agent", agent_communication)[:4]]
+[(n, n.dept, round(n.agent_communication, 2)) for n in sortBy(nodeclass == "agent", agent_communication)[:4]] >> table(columns=["person", "dept", "communication"])
 ```
 
 **How it works.** `potentialErrors()` (ORA's Potential Errors report)
@@ -638,8 +643,8 @@ rows = []
 for t in (nodeclass == "task"):
     crew = [idx[n] for n in t.getNeighbors() if n.nodeclass == "agent"]
     pairs = [D[i][j] for i in crew for j in crew if i != j]
-    rows.append((round(float(sum(pairs) / len(pairs)), 2), t.label, len(crew)))
-sorted(rows)[:3], sorted(rows)[-2:]
+    rows.append((t, round(float(sum(pairs) / len(pairs)), 2), len(crew)))
+sorted(rows, key=lambda r: r[1]) >> table(columns=["task", "shared awareness", "crew"])
 ```
 
 **How it works.** Shared situation awareness (Graham, as in ORA) scores
@@ -672,7 +677,7 @@ departure leaves missing, before anyone sits in a classroom.
 
 ```python
 makeFromGDF("org-company-SIMULATED.gdf")
-removeNode(Noor)
+removeNode(Noor);
 taskCompletion()
 addTwoMode("org-company-training-SIMULATED.csv", "person", "skill", classes=("agent", "knowledge"),
            weight="hours", relation="knows")
@@ -711,9 +716,8 @@ for n in g.nodes:
     n.into_hartford = "Hartford" if n.office == "Providence" else n.office
     n.office_practice = n.office + " " + n.practice
 louvainClusters()
-for plan in [office, into_boston, into_hartford, practice, office_practice]:
-    print(f"{plan.name}: {len(plan.distinct)} units, E-I {eiIndex(plan)['overall']}, "
-          f"match with working groups {compareClusters(louvain_class, plan):.2f}")
+[(plan.name, len(plan.distinct), eiIndex(plan)["overall"], round(compareClusters(louvain_class, plan), 2))
+ for plan in [office, into_boston, into_hartford, practice, office_practice]] >> table(columns=["plan", "units", "E-I", "match with working groups"])
 ```
 
 **How it works.** A reorganization changes the lines, not (at first) the
@@ -746,12 +750,12 @@ complaint to a diagnosis, using the recipes above.
 ```python
 makeFromGDF("org-company-SIMULATED.gdf")
 crew = [n for n in testing.getNeighbors() if n.nodeclass == "agent"]
-[(n.name, n.dept) for n in crew]
-[t.label for t in testing.getNeighbors() if t.nodeclass == "task"]
+crew >> table(dept)
+[t for t in testing.getNeighbors() if t.nodeclass == "task"]
 downstream = [n for n in production.getNeighbors() if n.nodeclass == "agent"]
-talk = [(a.name, b.name) for e in (relation == "advice") for a, b in [(e.node1, e.node2)]
+talk = [(a, b) for e in (relation == "advice") for a, b in [(e.node1, e.node2)]
         if (a in crew and b in downstream) or (b in crew and a in downstream)]
-talk
+talk >> table(columns=["from", "to"])
 out = [e for e in (relation == "advice") if (e.node1.dept == "Engineering") != (e.node2.dept == "Engineering")]
 len(out), len([e for e in out if Wren in (e.node1, e.node2)])
 exclusivity(count=2)

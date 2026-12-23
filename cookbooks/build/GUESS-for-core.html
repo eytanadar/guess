@@ -655,7 +655,7 @@ GUESS and networkx.</p>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> networkx <span class="im">as</span> nx</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>G <span class="op">=</span> toNetworkX()</span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>setField(nx.load_centrality(G), <span class="st">&quot;load&quot;</span>)</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>sortBy(load)[<span class="op">-</span><span class="dv">3</span>:]</span></code></pre></div>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>sortBy(load)[<span class="op">-</span><span class="dv">3</span>:] <span class="op">&gt;&gt;</span> table(load)</span></code></pre></div>
 <p><strong>How it works.</strong> <code>toNetworkX()</code> hands you
 the current graph with every field as an attribute.
 <code>setField(result, &quot;name&quot;)</code> stores what a networkx function
@@ -740,7 +740,7 @@ on: countries and the languages spoken in them.</p>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="st">          languages { id: code __typename name } } }&quot;&quot;&quot;</span></span>
 <span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>makeFromGraphQL(q, <span class="st">&quot;https://countries.trevorblades.com/&quot;</span>)</span>
 <span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>byLanguage <span class="op">=</span> project(kind, <span class="st">&quot;Country&quot;</span>)</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>removeDisconnected()</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>removeDisconnected()<span class="op">;</span></span>
 <span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>leidenClusters()</span>
 <span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>leiden_class <span class="op">&gt;&gt;</span> color</span></code></pre></div>
 <p><strong>How it works.</strong> This public service lists 250
@@ -957,8 +957,8 @@ the edges that cross between values of a field or stay within one.</p>
 <h2 data-number="4.4" id="rank-and-group-basic"><span class="header-section-number">4.4</span> Rank and group
 <span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb18"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;sample.gdf&quot;</span>)</span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>sortBy(betweenness)[<span class="op">-</span><span class="dv">5</span>:]                    <span class="co"># the top five</span></span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>[(grp[<span class="dv">0</span>].dept, <span class="bu">len</span>(grp)) <span class="cf">for</span> grp <span class="kw">in</span> groupBy(dept)]</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>sortBy(betweenness)[<span class="op">-</span><span class="dv">5</span>:] <span class="op">&gt;&gt;</span> table(betweenness)  <span class="co"># the top five</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>[(grp[<span class="dv">0</span>].dept, <span class="bu">len</span>(grp)) <span class="cf">for</span> grp <span class="kw">in</span> groupBy(dept)] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;dept&quot;</span>, <span class="st">&quot;nodes&quot;</span>])</span>
 <span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>dept.distinct                               <span class="co"># every value once</span></span>
 <span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>table(dept <span class="op">==</span> <span class="st">&quot;dept4&quot;</span>)                      <span class="co"># look at them in the data table</span></span></code></pre></div>
 <p><strong>How it works.</strong> <code>sortBy(field)</code> sorts
@@ -1757,7 +1757,7 @@ just what any network with the same degrees would give.</p>
 <span id="cb50-4"><a href="#cb50-4" aria-hidden="true" tabindex="-1"></a>wired <span class="op">=</span> (averageClustering(), assortativity())</span>
 <span id="cb50-5"><a href="#cb50-5" aria-hidden="true" tabindex="-1"></a>makeErdosRenyiRandom(<span class="dv">34</span>, <span class="fl">0.139</span>)                  <span class="co"># only the same size and density</span></span>
 <span id="cb50-6"><a href="#cb50-6" aria-hidden="true" tabindex="-1"></a>plain <span class="op">=</span> averageClustering()</span>
-<span id="cb50-7"><a href="#cb50-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(real, wired, plain)</span></code></pre></div>
+<span id="cb50-7"><a href="#cb50-7" aria-hidden="true" tabindex="-1"></a>[(<span class="st">&quot;karate club&quot;</span>, real[<span class="dv">0</span>], real[<span class="dv">1</span>]), (<span class="st">&quot;same degrees&quot;</span>, wired[<span class="dv">0</span>], wired[<span class="dv">1</span>]), (<span class="st">&quot;same density&quot;</span>, plain, <span class="va">None</span>)] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;network&quot;</span>, <span class="st">&quot;clustering&quot;</span>, <span class="st">&quot;assortativity&quot;</span>])</span></code></pre></div>
 <p><strong>How it works.</strong> A random network with the same degrees
 as the real one (the configuration model) is the usual baseline:
 whatever it shares with the real network comes from the degrees alone.

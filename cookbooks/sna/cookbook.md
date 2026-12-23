@@ -104,8 +104,8 @@ people each ego's contacts are: their own side, the other side, a mix.
 makeFromGDF("karate.gdf")
 egoStats(club, nodes=[m1, m34, m9, m20])
 egoStats(club, write=true)
-[n.label for n in g.nodes if n.ego_ei > 0]
-[(n.label, round(n.efficiency, 2), round(n.burt_hierarchy, 2)) for n in [m1, m34, m9]]
+(ego_ei > 0) >> table(ego_ei)
+[(n, round(n.efficiency, 2), round(n.burt_hierarchy, 2)) for n in [m1, m34, m9]] >> table(columns=["member", "efficiency", "burt_hierarchy"])
 ```
 
 **How it works.** `egoStats()` is UCINET's ego-network table: one row per
@@ -146,8 +146,7 @@ disagree.
 
 ```python
 makeFromGDF("karate.gdf")
-for n in sortBy(betweenness)[-5:]:
-    print(n.label, n.degree, round(n.betweenness, 1), round(n.eigenvector, 3))
+[(n, n.degree, round(n.betweenness, 1), round(n.eigenvector, 3)) for n in sortBy(betweenness)[-5:]] >> table(columns=["member", "degree", "betweenness", "eigenvector"])
 ```
 
 **How it works.** Each measure models a different idea of importance.
@@ -166,7 +165,7 @@ gives every node a free amount β as well, so it works on any network:
 ```python
 f = katzCentrality(alpha=0.1)
 f.limit                                   # alpha must stay below this: 1/κ₁
-[n.label for n in sortBy(katz)[-3:]]
+sortBy(katz)[-3:] >> table(katz)
 ```
 
 With α near 0 it ranks almost by degree; as α approaches the limit it
@@ -181,7 +180,7 @@ between visits to each person are. Lower is more central:
 
 ```python
 secondOrderCentrality()
-[(n.label, round(n.second_order, 1), n.degree) for n in sortBy(second_order)[:4]]
+[(n, round(n.second_order, 1), n.degree) for n in sortBy(second_order)[:4]] >> table(columns=["member", "second_order", "degree"])
 ```
 
 The officer (51.6) and the instructor (55.6) come first, and then member
@@ -299,9 +298,9 @@ local reach, local brokerage, the power of a group.
 makeFromGDF("karate.gdf")
 centralization(degree), centralization(betweenness), centralization(closeness)
 reachCentrality(2)
-[(n.label, round(n.reach, 2)) for n in highest(reach, 3)]
+[(n, round(n.reach, 2)) for n in highest(reach, 3)] >> table(columns=["member", "reach"])
 kBetweenness(2)
-[(n.label, round(n.kbetweenness), round(n.betweenness)) for n in highest(kbetweenness, 4)]
+[(n, round(n.kbetweenness), round(n.betweenness)) for n in highest(kbetweenness, 4)] >> table(columns=["member", "kbetweenness", "betweenness"])
 groupCentrality([m1, m34])
 ```
 
@@ -336,9 +335,9 @@ for who in ["A", "B", "C", "D", "E"]:
 for u, v in [("A", "B"), ("B", "C"), ("C", "D"), ("D", "E")]:
     addEdge(u, v)
 powerCentrality(0.3).limit                # |beta| must stay below this, 0.58
-[(n.name, round(n.power, 2)) for n in g.nodes]
+[(n, round(n.power, 2)) for n in g.nodes] >> table(columns=["node", "power"])
 powerCentrality(-0.3)
-[(n.name, round(n.power, 2)) for n in g.nodes]
+[(n, round(n.power, 2)) for n in g.nodes] >> table(columns=["node", "power"])
 ```
 
 With β = 0.3 the middle, C, is the most central (1.26). With β = −0.3, B
@@ -383,7 +382,7 @@ moderately connected person next to several busy ones can outrank a hub:
 
 ```python
 collectiveInfluence()
-[(n.name, n.degree) for n in highest(ci, 3)]
+highest(ci, 3) >> table(degree)
 dismantle("ci")
 dismantle("betweenness")
 ```
@@ -559,9 +558,10 @@ makeFromGDF("karate.gdf")
 frLayout()
 lb = localBridges(3)
 lb.color = red
-[(e.node1.label, e.node2.label, e.bridge_span) for e in lb]
+lb >> table(bridge_span)
 modularityVitality(club).modularity
-[n.label for n in lowest(vitality, 3)], [n.label for n in highest(vitality, 3)]
+lowest(vitality, 3) >> table(vitality)
+highest(vitality, 3) >> table(vitality)
 ```
 
 **How it works.** A *local bridge* is a tie whose two ends have no other
@@ -585,7 +585,7 @@ them:
 ```python
 makeFromGDF("sample.gdf")
 len(boundarySpanners(dept))               # 35 people
-[(n.name, n.dept, n.spanner) for n in highest(spanner, 3)]
+highest(spanner, 3) >> table(dept, spanner)
 ```
 
 `v30` alone connects dept8 to five other departments.
@@ -651,7 +651,7 @@ backbones. `weights={"edges": 3}` cares most about size.
 makeFromGDF("karate.gdf")
 frLayout()
 coreness >> color(lightgray, red)
-[sorted(n.label for n in c) for c in largestCliques()]
+largestCliques() >> table
 cohesiveBlocks() >> table
 ```
 
@@ -880,7 +880,7 @@ makeFromGDF("karate.gdf")
 frLayout()
 cs = cliquePercolationClusters(3)
 showOverlaps(cs, hulls=true)
-[(n.label, n.cpm_classes) for n in (cpm_count > 1)]
+(cpm_count > 1) >> table(cpm_classes)
 ```
 
 **How it works.** Clique percolation (Palla et al., 2005) chains triangles
@@ -1006,8 +1006,8 @@ busy hubs themselves.
 
 ```python
 makeFromGDF("karate.gdf")
-[(n.label, round(n.bridging, 1), n.degree) for n in highest(bridging, 3)]
-[(n.label, round(n.betweenness, 1), n.degree) for n in highest(betweenness, 3)]
+[(n, round(n.bridging, 1), n.degree) for n in highest(bridging, 3)] >> table(columns=["member", "bridging", "degree"])
+[(n, round(n.betweenness, 1), n.degree) for n in highest(betweenness, 3)] >> table(columns=["member", "betweenness", "degree"])
 bridging >> color(lightgray, red)
 ```
 
@@ -1299,7 +1299,7 @@ Newman):
 
 ```python
 top = similarTo(m34, method="regular", alpha=0.9, count=3)
-[n.label for n in top]
+top >> table(similarity)
 similarity >> color(white, red)
 ```
 
@@ -1396,7 +1396,7 @@ gives up the plain-language labels. `roleClusters` groups people by it:
 ```python
 roleClusters(3)
 role_class >> color
-[(n.label, round(n.similarity, 2)) for n in similarTo(m34, method="role", count=3)]
+[(n, round(n.similarity, 2)) for n in similarTo(m34, method="role", count=3)] >> table(columns=["member", "similarity"])
 ```
 
 It agrees with RolX that most of the club is ordinary (29 members), but
@@ -1459,7 +1459,7 @@ for who in ["ceo", "ops", "sales", "ann", "bob", "cat", "dan", "eve"]:
     addNode(who)
 for boss, staff in [("ceo", "ops"), ("ceo", "sales"), ("ops", "ann"), ("ops", "bob"), ("sales", "cat"), ("sales", "dan"), ("sales", "eve")]:
     addDirectedEdge(boss, staff)
-[(n.name, round(n.rege, 2)) for n in rege(ann)]
+[(n, round(n.rege, 2)) for n in rege(ann)] >> table(columns=["person", "rege"])
 hierarchicalClusters("rege", count=3)
 ```
 
@@ -1523,6 +1523,21 @@ blogs that aren't linked to each other occurs 67 times, against 443 by
 chance. In the table a path is written end–middle–end, so this pattern is
 Conservative–Liberal–Conservative. Pointing at a count, or clicking a tile in
 the gallery, selects the blogs involved.
+
+Assortativity is one number for the whole network. `segregationIndex` gives
+three classic views, in one table:
+
+```python
+makeFromGDF("adamic-glance.gdf")
+segregationIndex(leaning)
+```
+
+Freeman's index compares the share of ties that cross sides with the
+share expected if links ignored leaning: 0.42 here, so crossing ties are
+42% fewer than chance would give. Coleman's index does the same per group,
+scaled from −1 to 1. The spectral index (`ssi`, stored per node) is high
+for a blog whose links go to its own side, to blogs whose links also stay
+there.
 
 **Pitfalls.** Homophily has two explanations that the network alone can't
 separate: people choose similar others (*selection*), or tied people grow
@@ -1675,6 +1690,47 @@ p = 0.01 from 200 shuffles means "none did as well", so use the default
 Shuffling labels tests against "the same network, groups at random", not
 against a model of how ties form; for that, see the ERGM recipe above.
 
+## Is the network itself unusual? (CUG tests) [Intermediate]{.level}
+
+**You have** a statistic of the whole network: its clustering, its
+centralization, its E-I index. **You want** to know whether it is high
+for a network of this size, or only what any network like it would show.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `cugTest`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+cugTest("transitivity")
+cugTest("eiIndex", field=club)
+```
+
+**How it works.** A conditional uniform graph (CUG) test draws random
+networks that keep some features of the real one, 200 of each by default,
+and asks how often they match the real value. The `density` model keeps
+the number of ties and places them at random; the `degrees` model keeps
+every member's number of ties and rewires them. The karate club's
+transitivity, 0.26, is far above the random networks with the same
+density (mean 0.14, p = 0.005), but not above those with the same degrees
+(mean 0.22, p = 0.11). Most of its clustering comes from a few members
+having many ties. Its E-I index, −0.72, is far below both models (about
+0.02): ties stay inside each faction, and degrees don't explain that.
+
+**Variations.** `measure=` takes `"clustering"`, `"reciprocity"`,
+`"degreeAssortativity"`, `"averagePathLength"`, `"diameter"`,
+`"components"` and `"centralization"`, or with `field=`, `"eiIndex"` and
+`"assortativity"`. A function of a networkx graph works too:
+`cugTest(lambda G: max(dict(G.degree()).values()))`.
+
+**Pitfalls.** A model can't test what it holds fixed.
+`cugTest("centralization")` gives p = 1 under the `degrees` model,
+because degree centralization depends on degrees alone. And a CUG test
+asks about the whole network. For an attribute's pattern on a fixed
+network, shuffle the attribute instead with `permutationTest` (above).
+
+**See also.** [Is this pattern more than chance?](#is-this-pattern-more-than-chance-intermediate) and [*Kitchen: Compare with a random network*](GUESS-for-core.html#compare-with-a-random-network-intermediate).
+
 ## Does one relation predict another? (QAP) [Advanced]{.level}
 
 **You have** two or more relations among the same people: minutes of
@@ -1819,7 +1875,7 @@ ties that agree with the ladder in `.agreement`:
 
 ```python
 rankNodes(endorsements=true).agreement    # 0.65 of the links agree with the ladder
-[n.name for n in sortBy(rank)[-3:]]       # the top: Wonkette, JuanCole, BlogJohnKerry
+sortBy(rank)[-3:] >> table(rank)   # the top: Wonkette, JuanCole, BlogJohnKerry
 ```
 
 Raw counts mostly reflect how many ties each blog has. To see which triads
@@ -2383,7 +2439,7 @@ metaNetwork() >> table
 metaStyle()
 metaLayout()
 M, agents, tasks = metaMatrix("agent", "task")
-[(a.name, int(k)) for a, k in zip(agents, M.sum(axis=1)) if k > 1]
+[(a, int(k)) for a, k in zip(agents, M.sum(axis=1)) if k > 1] >> table(columns=["agent", "tasks"])
 composeNetworks("agent", "task", "knowledge")
 composeNetworks("agent", "task", "agent", tab=true)
 ```
@@ -2427,7 +2483,7 @@ workload()
 exclusivity()
 keyEntities(3) >> table
 saveState("before")
-removeNode(Gus)
+removeNode(Gus);
 keyEntities(3, compare="before") >> table
 ```
 
@@ -2615,8 +2671,8 @@ m1.view = 1.0
 m34.view = -1.0
 (m1, m34).openness = 0.0
 opinionInfluence(view, openness, mode="both")
-[(n.label, round(n.view_settled, 2)) for n in [m1, m3, m9, m20, m32, m34]]
-[n.label for n in g.nodes if (n.view_settled > 0) != (n.club == "Mr Hi")]
+[(n, round(n.view_settled, 2)) for n in [m1, m3, m9, m20, m32, m34]] >> table(columns=["member", "view_settled"])
+[n for n in g.nodes if (n.view_settled > 0) != (n.club == "Mr Hi")] >> table(club)
 ```
 
 **How it works.** In Friedkin and Johnsen's model each round every person
@@ -2798,9 +2854,9 @@ send many ties, some receive many, and ties tend to be returned.
 ```python
 makeFromGDF("adamic-glance.gdf")
 fit = ergm("edges + sender + receiver + mutual", estimate="MPLE")
-print({k: round(v, 2) for k, v in fit.coef.items() if not k.startswith(("sender", "receiver"))})
-for v, k in sorted(((v, k) for k, v in fit.coef.items() if k.startswith("receiver")), reverse=True)[:3]:
-    print(k, round(v, 2))
+[(k, round(v, 2)) for k, v in fit.coef.items() if not k.startswith(("sender", "receiver"))] >> table(columns=["term", "coefficient"])
+top = sorted(((v, k) for k, v in fit.coef.items() if k.startswith("receiver")), reverse=True)[:3]
+[(g.nodes[k[len("receiver."):]], round(v, 2)) for v, k in top] >> table(columns=["blog", "receiver effect"])
 ```
 
 **How it works.** Holland and Leinhardt's p1 model gives each node a
@@ -3010,7 +3066,7 @@ model: the two groups that make the observed friendships most probable.
 
 ```python
 sbmClusters(2, degreeCorrected=false)     # the plain model
-sorted(n.name for n in g.nodes if n.sbm_class == 1)
+(sbm_class == 1) >> table(degree)
 sbmClusters(2)                            # degree-corrected (the default)
 compareClusters(sbm_class, club)
 ```
@@ -3029,8 +3085,7 @@ makeFromGDF("florentine.gdf")
 kkLayout()
 name >> label
 heatMap(Medici)
-for n in sortBy(betweenness)[-4:]:
-    print(n.name, n.degree, round(n.betweenness, 1), round(n.constraint, 2))
+[(n, n.degree, round(n.betweenness, 1), round(n.constraint, 2)) for n in sortBy(betweenness)[-4:]] >> table(columns=["family", "degree", "betweenness", "constraint"])
 ```
 
 The heat map colors families by marriage distance from the Medici. Eleven

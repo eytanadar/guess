@@ -65,8 +65,8 @@ food-web picture.
 ```python
 makeNicheModel(40, 0.12, seed=1)
 trophicLevels()
-[(grp[0].role, len(grp)) for grp in groupBy(role)]
-for n in sortBy(trophic)[-3:]: print(n.name, round(n.trophic, 2), n.role, n.indegree, n.outdegree, round(n.omnivory, 2))
+[(grp[0].role, len(grp)) for grp in groupBy(role)] >> table(columns=["role", "species"])
+[(n, round(n.trophic, 2), n.role, n.indegree, n.outdegree, round(n.omnivory, 2)) for n in sortBy(trophic)[-3:]] >> table(columns=["species", "trophic", "role", "prey", "predators", "omnivory"])
 ```
 
 **How it works.** `role` classifies species as *basal* (eats nothing in
@@ -170,7 +170,7 @@ for n in g.nodes:
                 gone += 1
                 changed = True
     n.cascade = gone - 1
-for n in sortBy(cascade)[-5:]: print(n.name, n.cascade, n.degree)
+sortBy(cascade)[-5:] >> table(cascade, degree)
 cascade >> size(6, 30)
 g.edges.color = "90,90,90,60"           # light edges, so the sizes show
 ```
@@ -416,6 +416,110 @@ compare with the same-degree null model, `rewire(keep=kind)`, as in the
 nestedness recipe.
 
 **See also.** [Is a pollination network nested?](#is-a-pollination-network-nested-advanced) Networks can be nested and modular at once.
+
+# Animal societies
+
+Field teams studying dolphins, whales, primates or birds record who is seen
+together in each group. An animal–group table is a two-mode network, and
+association indices turn it into a social network. These recipes use
+`dolphin-sightings-SIMULATED.csv`, invented sightings of 38 dolphins in 160
+groups (`make_ecology.py` says what was planted in it), and Lusseau's
+observed dolphin network, `dolphins.gdf`.
+
+## Who spends time with whom? [Intermediate]{.level}
+
+**You have** sightings: one row per animal per group. **You want** the
+pairs that stay together, not just the animals that are seen most.
+
+::: ingredients
+**Ingredients:** `dolphin-sightings-SIMULATED.csv` · `makeFromTwoMode` · `project(method="hwi")`
+:::
+
+```python
+makeFromTwoMode("dolphin-sightings-SIMULATED.csv", "sighting", "animal")
+project(kind, "animal", method="hwi")
+highest(weight, 6) >> table(shared, weight)
+highest(affiliations, 4) >> table(affiliations)
+```
+
+**How it works.** `project` links two animals when they were seen in the
+same group. The half-weight index (`method="hwi"`) divides the number of
+groups they shared by the mean of their two numbers of groups. It runs from
+0 (never together) to 1 (never seen apart), and it allows for animals that
+were present but missed. The four pairs at the top are the bonded pairs
+planted in the data, with indices from 0.94 to 1.00. The next pair scores
+0.54. The animals seen most often, A01 (44 groups) and B01 (41), are not
+in any of the top pairs: they join many groups and prefer nobody.
+
+**Variations.** `method="sri"` is the simple ratio index, the other common
+choice: groups together divided by groups either was in. To ask which
+associations are more than the animals' numbers of sightings explain, use
+the data-stream permutation test. It shuffles who was in which group while
+every animal keeps its number of sightings and every group its size:
+
+```python
+makeFromTwoMode("dolphin-sightings-SIMULATED.csv", "sighting", "animal")
+project(kind, "animal", method="hwi", backbone="fdsm")
+louvainClusters()
+louvain_class >> color
+```
+
+133 of the 456 links pass (p < 0.05), and all of them join animals of the
+same community: in this population the test mostly finds the communities.
+
+**Pitfalls.**
+
+- **Sightings are not independent.** Groups seen minutes apart are mostly
+  the same group. Field studies thin their data to one sighting per day or
+  per hour, or permute within days.
+- **Rarely seen animals get extreme indices.** Two animals seen twice,
+  both times together, have an index of 1. Set a minimum number of
+  sightings and leave out animals below it before ranking pairs.
+
+**See also.** [*Social networks: Project onto one kind*](GUESS-for-sna.html#project-onto-one-kind-intermediate) and [*Which shared events mean something?*](GUESS-for-sna.html#which-shared-events-mean-something-advanced).
+
+## Whom to teach a new trick? [Intermediate]{.level}
+
+**You have** a social network of animals. **You want** the few animals
+that would spread a learned behaviour furthest, for example when choosing
+which ones to tag or train.
+
+::: ingredients
+**Ingredients:** `dolphins.gdf` · `influenceMax` · `outbreaks`
+:::
+
+```python
+makeFromGDF("dolphins.gdf")
+louvainClusters()
+seeds = influenceMax(4, beta=0.1)
+hubs = sortBy(degree)[-4:]
+seeds >> table(louvain_class, degree, influence)
+hubs >> table(louvain_class, degree, influence)
+outbreaks(runs=2000, seeds=seeds, model="cascade", beta=0.1, show=false)
+outbreaks(runs=2000, seeds=hubs, model="cascade", beta=0.1, show=false)
+```
+
+**How it works.** In the independent cascade model each animal that has
+just picked up the behaviour gets one chance, here 10%, to pass it to each
+associate. `influenceMax(4)` picks four starting animals greedily, each
+the one that adds the most expected spread to those already picked. The
+best-connected animals are a poor choice because they overlap: two of the
+four hubs are in one community and the other two in another, so they
+reach many of the same dolphins. The greedy picks include Web, from a
+third community. In 2,000 simulated cascades the greedy seeds reach 10.8
+dolphins on average, against 9.6 for the hubs. `influence` is each
+animal's own expected reach, counting itself.
+
+**Variations.** `model="linear"` uses the linear threshold model instead:
+an animal adopts once enough of its associates have, by a threshold drawn
+at random. `weight=` makes strong associations more likely to pass it on.
+
+**Pitfalls.** The answer depends on the spread rate. When `beta` is
+large, almost any seeds reach everyone; when it is small, each seed reaches
+only its own neighbours and the hubs do about as well. Try a few rates
+before trusting a choice.
+
+**See also.** [*Epidemiology*](GUESS-for-epidemiology.html) for `spread` and `outbreaks`, and [*Social networks: What if these people leave?*](GUESS-for-sna.html#what-if-these-people-leave-intermediate) for `keyPlayers`, which picks a set by a structural score instead of by simulated spread.
 
 # Real data
 
