@@ -2,7 +2,7 @@
 title: "GUESS"
 subtitle: "The Graph Exploration System — for the web"
 author: "Eytan Adar"
-date: "Manual version: November 2026"
+date: "Manual version: December 2026"
 lang: en
 toc: true
 toc-depth: 2
