@@ -579,10 +579,10 @@ but some names are already taken:
   changes. This is what happens when you export a graph with a measure and
   load it back. If the column holds something else, such as words, it is
   renamed (`pagerank_`) and the measure is free again.
-- Columns named like a command (`table`, ...) are renamed with an
-  underscore (`table_`), since the bare name means the command.
+- Columns named like a command (`table`, ...) keep their name; the bare
+  name still means the command, so read them as `n.table` or `Node.table`.
 
-A note after loading lists what was renamed or will be recomputed.
+A note after loading lists what was renamed, hidden or will be recomputed.
 
 - **GEXF** (Gephi's format) keeps node attributes, edge attributes, colors,
   sizes and positions. `exportGEXF("g.gexf")` writes it back for Gephi.

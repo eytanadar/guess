@@ -20,11 +20,11 @@ def test_csv_columns_that_collide(tmp_path):
     s.run(f"makeFromCSV({e!r}, {n!r})")
     assert val(s, "a.degree") == 1 and val(s, "a.degree_") == "PhD"     # kept, not dropped
     assert val(s, "a.name") == "a" and val(s, "a.name_") == "Ann"
-    assert val(s, "a.table_") == "t1" and "table" not in s.graph.node_schema
+    assert val(s, "a.table") == "t1"                                      # hidden by table(): noted, kept
     assert val(s, "a.pagerank_") == "high"
     assert isinstance(val(s, "a.pagerank"), float)                       # the computed field is free again
     notes = " ".join(m.get("text", "") for m in s.emit.msgs)
-    assert "table -> table_" in notes and "pagerank -> pagerank_" in notes
+    assert "hidden by the command table()" in notes and "pagerank -> pagerank_" in notes
     assert "betweenness came from the file" in notes
 
 

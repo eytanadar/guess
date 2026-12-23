@@ -42,7 +42,8 @@ def test_project_reads_permutations_and_clusters(tmp_path):
     (tmp_path / "p.paj").write_text("*Network tri\n" + TRI + "*Permutation order.per\n*Vertices 3\n2\n3\n1\n"
                                     "*Cluster hub.cls\n*Vertices 1\n2\n")
     ok(s, f"makeFromPajek({str(tmp_path / 'p.paj')!r})")
-    assert val(s, "[(n.order, n.hub) for n in sortBy(g.nodes, Node.name)]") == [(2, False), (3, True), (1, False)]
+    # hub is GUESS's HITS measure, so the true/false partition loads as hub_
+    assert val(s, "[(n.order, n.hub_) for n in sortBy(g.nodes, Node.name)]") == [(2, False), (3, True), (1, False)]
 
 
 def test_vna(tmp_path):

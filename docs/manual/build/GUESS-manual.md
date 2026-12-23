@@ -565,6 +565,25 @@ sometimes written on one line. Both forms load.
 
 ## 4.3 Other formats
 
+**Columns named like GUESS's own names.** A file's columns become fields,
+but some names are already taken:
+
+- Columns for the look and position (`x`, `y`, `color`, `label`, `size`,
+  `visible`, edge `weight`, ...) set them, as in GDF.
+- Columns named like a field GUESS computes or controls (`degree`,
+  `indegree`, a `name` that isn't the id column, an edge's `source`) keep
+  their values under a name with a trailing underscore: `degree_`,
+  `name_`.
+- Columns named like a computed measure (`betweenness`, `pagerank`, ...)
+  keep the file's numbers, and GUESS computes them again once the graph
+  changes. This is what happens when you export a graph with a measure and
+  load it back. If the column holds something else, such as words, it is
+  renamed (`pagerank_`) and the measure is free again.
+- Columns named like a command (`table`, ...) keep their name; the bare
+  name still means the command, so read them as `n.table` or `Node.table`.
+
+A note after loading lists what was renamed, hidden or will be recomputed.
+
 - **GEXF** (Gephi's format) keeps node attributes, edge attributes, colors,
   sizes and positions. `exportGEXF("g.gexf")` writes it back for Gephi.
 - **GraphML** keeps typed attributes (`<key>`) with their defaults.
@@ -2285,7 +2304,10 @@ build them by hand.
 Charts are linked to the graph. Hover over a bar or a slice and its nodes
 light up, along with the console output and table rows that mention them;
 click and they're selected (shift-click adds). Drag across several bars of a
-bar chart or histogram to select them all at once. Right-click for the element
+bar chart, histogram or `plotDistrib` to select them all at once; on a
+`plotScatter`, drag a box around the dots. The range or box stays drawn:
+drag inside it to move it (the selection follows), right-click inside it for
+the menu of everything in it, and double-click it to clear it. Right-click for the element
 menu: on a histogram bin or a bar it acts on the bin's query, such as
 `(degree >= 0) & (degree < 4.75)`. Hovering a bar also marks the bars of
 other charts that share its elements. On a line chart (`spread`,
@@ -2799,7 +2821,10 @@ outbreak with the models SI, SIR, SIS (no immunity), SIRS (immunity wanes
 at rate `waning=`), SEIR (a latent stage, leaving at rate `sigma=`), cascade
 or threshold. `duration=k` makes each infection last exactly k steps,
 which makes SIR exactly bond percolation; each node's steps spent infected
-end up in `infected_steps`. `outbreaks()` repeats it many times:
+end up in `infected_steps`. `influenceMax(k)` picks the k seeds that reach
+the most nodes on average under the cascade or linear threshold model
+(greedy, on reverse-reachable samples), and stores each node's own
+expected reach in `influence`. `outbreaks()` repeats it many times:
 
 ```python
 percolation()                             # random failure: share present against largest piece
@@ -3014,7 +3039,13 @@ use(home)
 - *Projections.* `project(kind, side, backbone=)` keeps only the links
   that are more than chance: `"hypergeometric"`, `"fdsm"` (exact degrees)
   or `"sdsm"` (degrees on average). `internalLinks(kind, side)` marks the
-  links the projection doesn't need.
+  links the projection doesn't need. For animals seen in groups,
+  `method="hwi"` (half-weight) or `"sri"` (simple ratio) gives the usual
+  association indices, and `backbone="fdsm"` is the data-stream
+  permutation test.
+- *Citations.* `cocitation()` and `bibliographicCoupling()` open a new
+  graph linking papers cited together, or citing the same work
+  (`method="salton"` normalizes the counts).
 - *Communities.* `twoModeClusters(kind)` uses LPAwb+, or `"brim"`.
   `modularity(field, twoMode=kind)` gives Barber's Q_B. `bicluster(kind, k)`
   groups both sides into k blocks (spectral co-clustering);
@@ -3079,6 +3110,10 @@ blockDensity(dept, permutations=200)
 - *Existing measures.* `permutationTest(measure, field)` tests `eiIndex`,
   `assortativity` or `modularity` of a grouping against the same values
   shuffled among the nodes.
+- *Whole-network statistics (CUG tests).* `cugTest(measure)` compares a
+  statistic (transitivity, clustering, reciprocity, centralization, path
+  length, E-I index with `field=`, or a function of a networkx graph) with
+  random networks of the same density and of the same degrees.
 - *Node-level tests.* `nodeTTest(y, group)` compares two groups' means,
   `nodeAnova(y, group)` several groups (F and r²), and
   `nodeRegression(y, [x1, ...])` regresses a node field on others. The
@@ -3153,8 +3188,9 @@ use(home)
   goes. ORA calls the positive ones hubs and the negative ones bridges.
   `boundarySpanners(group)` finds nodes that are their group's only tie to
   another group. `superFriends(min, weight=)` counts strong two-way ties.
-  `oraStats(level)` gives span of control, average and minimum speed, and,
-  with a hierarchy level field, the lateral, sequential and skip links.
+  `oraStats(level)` gives span of control, average and minimum speed,
+  network levels, and the shares of reciprocal, pooled, sequential and skip
+  links; with a hierarchy level field, also the share of lateral links.
 
 **Meta-networks (as in ORA).** ORA studies an organization as one network of
 several kinds of node: agents (people), organizations, knowledge, resources,
@@ -3269,6 +3305,9 @@ use(home)
   The counts go into node fields; directed or not.
 - `eiIndex(field)`: Krackhardt's E-I index, from −1 (all ties inside
   groups) to +1 (all across), overall, per group and per node (`ei`).
+- `segregationIndex(field)`: Freeman's segregation index for the network,
+  Coleman's homophily index per group, and Echenique and Fryer's spectral
+  segregation index per node (`ssi`).
 - `islands(weight)`: the islands of a valued network (Zaveršnik and
   Batagelj): connected groups whose internal ties are all stronger than any
   tie leaving them. Give an edge field for line islands, a node field for
@@ -3341,6 +3380,22 @@ Leskovec et al.; BSD license), ported to Python:
 - `cliqueCensus()`: how many cliques there are of each size, 3 and up
   (every clique, not just the largest ones `largestCliques()` finds);
   `perNode=true` also stores each node's counts in `cliques3`, `cliques4`, ...
+- `structures()`: a summary of the network as a short list of familiar
+  shapes: cliques and near cliques, stars, chains, and bipartite cores (VoG,
+  Koutra et al.). A shape is kept only if naming it, and listing the edges it
+  gets wrong, takes fewer bits than leaving its edges as noise. Each node's
+  first shape goes in `structure`; `panel=true` draws the shapes in a
+  gallery and `collapse=true` folds each into one node. Small or dense
+  networks often have none worth naming, and it says so.
+- `snapGroups(dept, k)`: starts from the groups of a field and splits them
+  until the members of each group link to the same other groups (k-SNAP,
+  Tian et al.). The table shows, for each group, the share of its members
+  linked to each other group; `collapseBy(snap_class)` draws the summary.
+- `supergraph()`: supernodes, superedges and corrections that rebuild the
+  network exactly, found by merging nodes two steps apart while the total
+  shrinks (Navlakha et al.). It prints how much smaller the summary is;
+  `lossless=false` drops the corrections and reports how many pairs the
+  summary then gets wrong. Each node's supernode goes in `supernode`.
 - `keyPlayers(k, goal=)`: the k nodes that together reach the most others
   (`"reach"`), whose removal breaks the network up most (`"fragment"`), or
   that are closest to everyone (`"closeness"`) (Borgatti's key player problem).
@@ -3358,6 +3413,13 @@ Leskovec et al.; BSD license), ported to Python:
   cycles, stars. `trackCommunities(field)` follows a clustering across saved
   states: births, deaths, merges and splits, with a stable id in
   `community_track`.
+- `temporalReach(source, time)`: whom a node can reach through contacts in
+  time order (a meets b, then b meets c later), with each node's earliest
+  `arrival` and `reached_by`; `start=`, `end=` (a time, or a length such as
+  `"1d"`) and `direction=`. `temporalPath(a, b, time)` gives the edges of
+  the earliest journey. `temporalCentrality(time)` stores every node's
+  `temporal_reach`, `temporal_closeness` and `temporal_betweenness`, and
+  compares the reach with static paths over the same contacts.
 - `makeForestFire(n)`: the forest fire model of growing networks;
   `sampleGraph(n, method=)` opens a sample of a large graph in a new tab
   (forest fire, random walk, nodes, edges, and the survey schemes
@@ -3442,6 +3504,49 @@ for n in sorted(highest(pagerank, 5), key=lambda n: n.position): print(n.text)
 makeFromText("story.txt", by="sentence")
 harmonicScores(holmes, adler)             # which words lean to which character
 walkDistance(photograph)
+```
+
+**Networks estimated from measurements.** Two methods build a network
+from a table of numbers, not a list of ties:
+
+- `makeFromPartialCorrelations(file)`: the "psychological network" of
+  questionnaire items or symptoms (one column each, one row per person).
+  Two items are linked when they are still correlated after every other
+  item is held fixed. The graphical lasso sets small partial correlations
+  to zero, and the extended BIC picks how many to keep (`gamma=0.5`; lower
+  keeps more), as R's qgraph does. Edges get `pcor` (signed) and `weight`
+  (its size); nodes get `strength` and `expected_influence` (negative edges
+  subtract). `correlation="spearman"` suits short answer scales.
+  `networkStability()` refits on resampled people. It gives every edge a
+  95% interval (`low`, `high`) and gives strength and expected influence a
+  CS coefficient: the share of people you can drop and still get the same
+  centralities. Above 0.5 is stable; below 0.25, don't interpret the
+  centralities (Epskamp, Borsboom and Fried 2018). `differenceTest(a, b)`
+  then tests whether two nodes' strengths (or two edges) really differ,
+  and `netSimulator()` estimates how many people the network needs.
+  Other estimators: `correlation="polychoric"` or `"auto"` (qgraph's
+  `cor_auto`) for answers on short scales; `threshold=true` and
+  `refit=true` as in EBICglasso; `method="ggmModSelect"` (better with
+  many people); `method="ising"` for yes/no items (`binarize=k` makes
+  answers above k a yes); `method="mgm"` for a mix of yes/no and
+  numeric columns. `bridgeCentrality(group)` finds the nodes that tie
+  groups together, in this or any network.
+- `makeFromCoexpression(file)`: gene co-expression modules as WGCNA finds
+  them (one row per gene, one column per sample). Correlations are raised
+  to the power that makes connectivity roughly scale-free. Genes are
+  clustered by topological overlap (shared strong partners), and modules
+  whose eigengenes (main up-and-down pattern) agree are merged. Nodes get
+  `module` (-1 = in none) and `kME` (how closely a gene follows its
+  module: hubs are near 1). `eigengenes()` returns each module's pattern,
+  and `eigengenes({"trait": [...]})` correlates each module with sample
+  traits.
+
+```{.python .norun}
+makeFromPartialCorrelations("phq9.csv", correlation="spearman")
+networkStability()                        # edge intervals and CS coefficients
+differenceTest(depressed, failure)        # is one really more central?
+makeFromCoexpression("expression.csv")
+eigengenes({"minutes": [0, 7, 14, 21]})   # one value per sample
 ```
 
 **Methods from Tulip.** Ideas from the Tulip graph system, written from the
@@ -6764,6 +6869,19 @@ field bowtie (name= another) and returns it, with the part sizes in
 .sizes, e.g. {"core": 224, "in": 89, ...}.
 Undirected edges count both ways.
 
+### `bridgeCentrality(field, weight=None)`
+
+bridgeCentrality(community) finds the nodes that tie one group to
+another (Jones, Ma & McNally 2019), for symptoms that link two
+disorders or people who link two teams. field gives each node's
+group. It stores bridge_strength (total size of a node's edges into
+other groups), bridge_ei (their signed sum: one-step expected
+influence), bridge_closeness (1 / average distance to the nodes of
+other groups, edges as long as 1/size) and bridge_betweenness
+(shortest paths between other groups that pass through it). weight=
+an edge field; default pcor if there is one, else weight, else 1.
+Returns the nodes by bridge strength.
+
 ### `brokerage(field, name='brokerage')`
 
 brokerage(field) counts, for every node, the five brokerage roles of
@@ -7214,6 +7332,25 @@ pattern's first named node), and stores the count in a field
   countPattern("(n)-(a)-(b)-(n)", name="triangles")
 Conditions and without= as in match(). Returns the field.
 
+### `cugTest(measure, models=('density', 'degrees'), field=None, samples=200, seed=0)`
+
+cugTest("transitivity") is a conditional uniform graph (CUG) test:
+is a statistic of this network unusual for random networks that share
+some of its features? Each model draws `samples` random networks on
+the same nodes:
+  "density"  the same number of edges, placed at random (G(n, m))
+  "degrees"  every node keeps its degree, edges rewired by swaps
+measure= "transitivity", "clustering" (average local), "reciprocity",
+"degreeAssortativity", "averagePathLength" and "diameter" (over pairs
+that can reach each other), "components", "centralization" (Freeman's,
+of degree), or with field=: "eiIndex" and "assortativity" (the nodes
+keep their values, the edges move). A function works too: it gets a
+networkx graph and returns a number. Returns a table, a row per
+model: observed, nullMean, range95 (middle 95% of the random
+networks), pGreater and pLess (shares at least / at most as extreme,
+counting the observed network). Direction is kept; parallel edges
+count once.
+
 ### `cycleCounts(maxLength=6, limit=5000000)`
 
 cycleCounts(maxLength) counts the simple cycles of each length from 3
@@ -7273,6 +7410,16 @@ a list of levels as fractions of the peak, e.g. [0.25, 0.5, 0.75];
 palette= any palette (palettes()); heat=false draws only the
 lines, lines=false only the heat; opacity= the heat's strongest
 opacity. It follows layouts and hidden nodes. removeDensityMap().
+
+### `differenceTest(a=None, b=None, measure='strength')`
+
+differenceTest(a, b) asks whether node a's strength really differs
+from node b's, from networkStability()'s resamples (bootnet's
+bootstrapped difference test): the middle 95% of the resampled
+differences, significant when it leaves out 0. measure="expected
+influence", or two edges with measure="edge". With no a and b it
+prints every significantly different pair. Returns {"difference",
+"low", "high", "significant"} (a list of them for all pairs).
 
 ### `disableExtension(name)`
 
@@ -7391,6 +7538,15 @@ nodes get None) and marks the edges of the shortest-path tree in the
 edge field `eff_tree`. Arrival times of real epidemics grow almost
 linearly with it. Returns the field.
 
+### `eigengenes(traits=None)`
+
+eigengenes() returns each module's eigengene from the last
+makeFromCoexpression: {module: [one value per sample]}, the
+module's main up-and-down pattern. eigengenes(traits), with traits
+a dict {name: [one number per sample]}, instead prints and returns
+the correlation of every module with every trait and its p-value
+(Fisher z), WGCNA's module-trait table.
+
 ### `eiIndex(field)`
 
 eiIndex(field) is Krackhardt and Stern's E-I index: (external ties -
@@ -7504,7 +7660,7 @@ it has edges in, the layer's edges between the copies, and
 points the interlayer edges forward, as for time: a temporal network
 where nothing travels back in time. Copies keep the node's position
 and get `layer` and `original`; run isometricLayout(layer) to stack
-the layers. use() goes back to the original.
+the layers. use(name) goes back to the original (the message names it).
 
 ### `exportCluster(nodes, filename='cluster.cls')`
 
@@ -7637,8 +7793,9 @@ exportTikZ("fig.tex") writes the graph as a TikZ picture for LaTeX,
 `width` cm wide, from the node and edge fields: positions, sizes, shapes,
 colors, visible labels, line styles, arrows and arcs (hidden elements are
 left out). Include it with `\input{fig.tex}` after `\usepackage{tikz}` and
-`\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds}`. Screen-only effects
-(bundled edges, hulls) are not drawn; use the SVG export for those.
+`\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds, decorations.markings}`.
+Screen-only effects (bundled edges, hulls) and annotations (drawText and other
+drawings, legends) are not drawn; use the SVG export for those.
 Offered as a download.
 
 ### `exportTLP(filename='graph.tlp')`
@@ -8050,6 +8207,27 @@ the rate, 1 / the mean delay), "powerlaw" (alpha > 1 the exponent) or
 If the graph you came from has edges, says how many inferred edges
 it contains (precision) and how many of its edges were found (recall).
 A few hundred nodes and cascades take seconds.
+
+### `influenceMax(k, model='cascade', beta=0.1, weight=None, samples=20000, seed=0, name='influencer')`
+
+influenceMax(5) picks the 5 seed nodes that together reach the most
+nodes, on average, when something spreads from them (Kempe, Kleinberg
+and Tardos 2003): who to give free samples, or whom to brief first.
+model="cascade" (independent cascade, as spread(model="cascade")):
+each newly reached node gets one chance, beta, to pass it to each
+neighbor (weight=field: 1 - (1 - beta)**w for an edge of weight w).
+model="linear" (linear threshold): each node has a random threshold
+and is reached when the reached share of its neighbors (by weight)
+passes it. Picks are greedy, each adding the most expected reach,
+which is within 63% of the best possible set; reach is estimated from
+`samples` reverse-reachable sets (Borgs et al. 2014): random nodes and
+everyone who could have reached each. Directed edges are followed in
+their direction. Stores `influence` (a node's own expected reach,
+itself included) and `name` (1 for the first pick, 2 for the next;
+0 for the rest), prints the expected reach as seeds are added
+(estimated again on fresh samples, since the picks look best on the
+samples they were chosen with), and returns the seeds in the order
+chosen.
 
 ### `installExtension(filename, confirm=False)`
 
@@ -8507,6 +8685,25 @@ Nodes get `function` (Class.name or name), `cls`, `lines`, `params`
 and `public` (no leading underscore); edges get `weight`, the number
 of call sites.
 
+### `makeFromCoexpression(filename, power=None, minSize=20, mergeCut=0.25, signed=False, count=5, id=None, columns=None)`
+
+makeFromCoexpression("expression.csv") finds co-expression modules
+as WGCNA does (Zhang & Horvath 2005): one row per gene (the first
+column or id= names it), one numeric column per sample. Genes are
+correlated across samples and the correlations raised to a power
+that makes connectivity roughly scale-free (power=None picks the
+smallest of 1-10, 12, ..., 20 whose fit R^2 reaches 0.8; signed=true
+keeps only positive co-expression). Topological overlap (how many
+strong partners two genes share) is clustered by average linkage
+and the tree cut top-down while both halves keep at least minSize
+genes; modules whose eigengenes (first principal component)
+correlate above 1 - mergeCut are merged. Nodes get `module` (0 =
+largest; -1 = in no module, WGCNA's grey) and `kME` (correlation
+with their module's eigengene: hubs are near 1); each gene is linked
+to its `count` highest-overlap partners (weight = overlap).
+eigengenes() then relates modules to sample traits. Up to 3000
+genes: keep the most variable ones. Returns the modules.
+
 ### `makeFromCSV(filename, nodes=None, directed=False, source=None, target=None, interaction=None, weight=None, header=True, id=None)`
 
 makeFromCSV("edges.csv") replaces the graph with a spreadsheet table as
@@ -8663,6 +8860,35 @@ A Pajek project (.paj) loads its first network (network=2 or
 network="name" picks another) and each partition (INTEGER field),
 vector (DOUBLE field), permutation (INTEGER field) and cluster (BOOLEAN
 field) that fits its vertices.
+
+### `makeFromPartialCorrelations(filename, columns=None, method='glasso', gamma=None, correlation='pearson', threshold=False, refit=False, binarize=None, id=None)`
+
+makeFromPartialCorrelations("survey.csv") builds the network
+psychologists draw between questionnaire items or symptoms: one node
+per numeric column, one row per person, and an edge where two
+variables are still related after every other variable is held
+fixed (a partial correlation). method:
+"glasso" (default) shrinks small partial correlations to zero with
+the graphical lasso and picks the amount by the extended BIC
+(gamma=0.5; 0 keeps more edges, 1 fewer), as qgraph's EBICglasso;
+threshold=true also drops entries below a theoretical bound (fewer
+false edges) and refit=true refits the chosen edges without
+shrinking. "ggmModSelect" refits each candidate structure without
+shrinking and then adds or drops single edges while the BIC
+(gamma=0) improves: better than glasso with many people.
+"pcor" keeps every partial correlation. "ising" is for yes/no
+answers (0/1 columns; binarize=k turns values above k into 1):
+each item is predicted from the rest by L1 logistic regression
+(IsingFit; gamma=0.25). "mgm" mixes the two: logistic for 0/1
+columns, linear for the rest (a mixed graphical model).
+correlation: "pearson", "spearman" (ranks), "polychoric" (answers on
+short scales as cut-up normal variables) or "auto" (qgraph's
+cor_auto: polychoric for columns of at most 7 levels). A column
+named id, text columns and rows with a blank are left out;
+columns=[...] picks the variables. Edges get `pcor` (signed weight)
+and `weight` (its size); nodes get `mean`, `strength` and
+`expected_influence` (negative edges subtract). networkStability()
+then tests how far to trust it.
 
 ### `makeFromSentences(filename, method='textrank', threshold=0.1, by='sentence', stopwords=None)`
 
@@ -9227,6 +9453,34 @@ layout_as_dynamic. Returns the animation: .play(), .pause(),
 .show(k), .stop() (puts the graph back), .alpha, .speed, and
 .values(f) for a statistic's distribution, e.g. h.values(nx.density).
 
+### `netSimulator(sizes=(100, 250, 500, 1000), reps=20, seed=0)`
+
+netSimulator() asks how many people the last
+makeFromPartialCorrelations network needs (bootnet's netSimulator):
+it treats that network as the truth, draws `reps` data sets of each
+size from it (normal data, cut at the observed thresholds when the
+columns are ordinal) and re-estimates them the same way. Prints and
+returns, per size, the mean sensitivity (true edges found),
+specificity (absent edges left out) and correlation of estimated
+with true edge weights. Gaussian methods only.
+
+### `networkStability(boots=200, seed=0)`
+
+networkStability() asks how far the last makeFromPartialCorrelations
+network can be trusted, by redoing it on resampled people (Epskamp,
+Borsboom & Fried 2018). Each edge gets `low` and `high`, the middle
+95% of its pcor over `boots` resamples with replacement, and `kept`,
+the share of resamples in which it appears. Then another `boots`
+subsamples drop 5% to 75% of the people, and the correlation-
+stability (CS) coefficient of strength and expected influence is the
+largest share that can go while, in 95% of the subsamples at that
+share, the centralities still correlate at least 0.7 with the full
+network's. Read CS above 0.5 as stable and below 0.25 as not to be
+interpreted. Returns {"strength": cs, "expected influence": cs};
+differenceTest() then uses the resamples. It refits the network
+2 x boots times: seconds for ten variables with glasso, longer for
+many variables, polychoric correlations, ising or mgm.
+
 ### `ninverse(seq)`
 
 All nodes not in seq.
@@ -9304,17 +9558,22 @@ name + "_settled" (or name=) and returned, with .rounds and .converged.
 
 ### `oraStats(level=None)`
 
-oraStats() gives some of ORA's whole-network measures:
+oraStats() gives ORA's measures of organizational architecture
+(Carley 2002, as defined in the ORA User's Guide). Ties are read as a
+binary matrix: an undirected edge is a tie each way.
   span of control   mean out-degree of the nodes with out-ties
   average speed     mean over ordered pairs of 1 / distance (0 if unreachable)
-  minimum speed     1 / the longest finite distance
+  network levels    the longest shortest path; minimum speed = 1 / it
+  reciprocal links  share of ties (i, j) whose (j, i) is also a tie
+  pooled links      share of ties (i, j) whose j has another incoming tie
+  sequential links  share of ties that are neither reciprocal nor pooled
+  skip links        share of ties (i, j) where j stays reachable from i
+                    without that tie: the shortcuts in a chain of command
   interlockers, radials   nodes with many / few triangles (fields is_interlocker, is_radial)
-With level= a numeric node field giving each node's level in a
-hierarchy (dagLevel() makes one), also counts the links within a
-level (lateral), between adjacent levels (sequential) and skipping a
-level (skip).
+With level= a numeric node field (dagLevel() makes one) or a root
+node (levels = distance from it), also gives lateral links: the share
+of ties between two nodes on the same level.
     oraStats()
-    dagLevel()
     oraStats(dag_level)
 Distances follow directed edges. Returns a dict.
 
@@ -9513,7 +9772,8 @@ has no point there.
 
 plotUpset(fruit) draws an UpSet plot in the dock: how many nodes (or
 edges) have each exact combination of sets. A set is an item of a
-list field (plotUpset(fruit): one set per fruit), a true/false field,
+list field (plotUpset(fruit): one set per fruit), a field of overlapping
+groups such as cpm_classes ("0;2": one set per group), a true/false field,
 or a query or set of elements (plotUpset(fruit, degree > 5)). Bars on
 top count each combination (largest first, at most max=); the dots
 below show which sets make it up; bars beside count each set. Pointing
@@ -9690,7 +9950,8 @@ Its commands go away and its code is deleted from this browser or folder.
 
 ### `removeLeaves()`
 
-Repeatedly remove nodes of total degree <= 1. Returns what was removed.
+Repeatedly remove nodes of total degree <= 1. Returns what was
+removed: the nodes and their edges together.
 
 ### `removeMap()`
 
@@ -9917,6 +10178,31 @@ a lone node gets 0), up to MAX_DENSE nodes per part. Directions are
 ignored; weight= names the edge weights. Stored in second_order
 (name=...); returns the field.
 
+### `segregationIndex(field, name='ssi')`
+
+segregationIndex(field) measures how far ties stay inside the groups
+given by field, three ways:
+  Freeman (1978)   one number for the network: 1 - (share of ties
+                   across groups) / (the share expected if ties
+                   ignored groups, given their sizes). 0: no
+                   segregation, 1: no tie crosses, below 0: more
+                   crossing than chance
+  Coleman (1958)   per group: how much more of its members' ties stay
+                   inside than its size alone would give (the share
+                   of other nodes in the group), scaled to -1..1
+  spectral         per node (Echenique and Fryer 2007): within each
+                   group, a node is segregated when most of its ties
+                   go to group members who are themselves
+                   segregated; the leading eigenvalue of the
+                   within-group tie matrix, rows divided by each
+                   node's degree, shared over the component as its
+                   eigenvector. Stored in the node field `name`;
+                   0 for nodes without ties inside their group
+Directed ties count from their sender; nodes without a value are left
+out. Prints Freeman's index and returns a table per group: nodes,
+within (share of ties inside), expected, coleman and ssi (the group's
+mean spectral index).
+
 ### `sendMessage(*path, at=0, duration=1, color=None, size=None)`
 
 sendMessage(a, b) sends a message (a small dot) from node a to node
@@ -9984,7 +10270,9 @@ item sets, so very large cores need higher minimums.
 ### `shortcutNodes()`
 
 Repeatedly replace degree-2 nodes by an edge between their neighbors.
-Returns [removed, added].
+If the neighbors are already joined the node just goes, which can
+leave new leaves. Returns [removed, added]; removed holds the nodes
+and their edges.
 
 ### `showChart(chart, title=None, inline=False)`
 
@@ -10097,6 +10385,19 @@ the small-world index sigma = (C/C_random) / (L/L_random)
 clustered like a lattice yet as short as a random graph. Unweighted;
 L is measured within the largest connected piece. Returns {"C",
 "L", "C_random", "L_random", "sigma"}.
+
+### `snapGroups(by=None, k=10, name='snap_class', show=True)`
+
+snapGroups(dept, k) groups nodes by a field and then by how they
+connect (k-SNAP, Tian et al. 2008): it starts from the groups of `by`
+(a field or list of fields; None: one group) and repeatedly splits
+the group whose members disagree most about linking to some other
+group, into those with a tie there and those without, until there
+are k groups or every member of a group links to the same groups.
+Writes the group number to snap_class (name= another), prints each
+group with its values and the groups it links to, and returns the
+field. collapseBy(snap_class) then draws the summary. Direction is
+ignored.
 
 ### `sortBy(*d, descending=False)`
 
@@ -10252,6 +10553,24 @@ a spanning tree. Returns {"balanced": ..., "unbalanced": [(a, b, c), ...]
 (triangles with an odd number of negative edges), "frustrated": [edges
 that disagree with the camps]}. Direction is ignored.
 
+### `structures(k=10, method='greedy', panel=False, collapse=False, side='right', name='structure', show=True)`
+
+structures() summarizes the network as a short list of familiar
+shapes (VoG, Koutra et al. 2014): cliques and near cliques, stars,
+chains, and bipartite cores (full or near). Candidates come from
+repeatedly removing the biggest hubs (SlashBurn): each hub's
+neighborhood, and the pieces that break off. Each is labeled with the
+shape that describes it in the fewest bits, and a shape is kept only
+if it makes the description of the whole network (shapes plus their
+missing and extra edges) shorter: minimum description length.
+method="top" keeps the k best by their own saving instead. Returns
+the first k shapes as rows (type, nodes, size, bits saved, and the
+parts: hub and spokes, left and right sides of a core, or a chain's
+order), largest saving first; each node's first shape goes in the field structure
+(name= another; -1 for none). panel=true draws them in a gallery
+(click one to select it); collapse=true folds each into one node.
+Direction is ignored.
+
 ### `superFriends(min=1, weight=None, name='superfriends')`
 
 superFriends(min) counts each node's super friends (ORA): others
@@ -10261,6 +10580,21 @@ undirected edge counts both ways).
     superFriends()                 # reciprocated ties
     superFriends(5, weight=freq)   # at least 5 messages each way
 Stored in superfriends (name= another) and returned.
+
+### `supergraph(lossless=True, name='supernode', collapse=False, seed=0, show=True)`
+
+supergraph() compresses the network into supernodes (groups of
+nodes), superedges (every pair across two supernodes, or inside one,
+is linked) and corrections (edges to add or remove), merging nodes
+two steps apart while the total shrinks (minimum description length;
+Navlakha et al. 2008). With the corrections it rebuilds the network
+exactly; lossless=false drops them and reports how many pairs the
+summary gets wrong. Writes each node's supernode to supernode (name=
+another), prints the sizes, and returns a dict: supernodes (sets of
+two or more nodes), superedges (pairs of supernode numbers), add and
+remove (pairs of nodes). collapse=true folds supernodes of two or
+more nodes into meta-nodes (or collapseBy(supernode, smallest=2)).
+Direction is ignored.
 
 ### `taskCompletion(agent='agent', task='task', knowledge='knowledge', resource='resource', relation=None)`
 
@@ -10273,6 +10607,23 @@ meta-network (see metaNetwork) have what it needs. Returns and prints:
       some (1 - completion)
   knowledge (resource) under supply   missing items per task
 A version is left out when its networks have no ties.
+
+### `temporalCentrality(time, start=None, end=None, direction=None)`
+
+temporalCentrality(time) measures every node by time-respecting
+journeys that start at `start` (default: the first event) and end by
+`end` (default: the last; for dates also a length, end="1d"):
+  temporal_reach        how many nodes it can reach in time order
+  temporal_closeness    how soon, on average over the other nodes:
+                        1 - (arrival - start) / (end - start)
+                        for those reached, 0 for the rest; 1 would
+                        mean reaching everyone at once
+  temporal_betweenness  how many (source, target) earliest-arrival
+                        journeys pass through it (one journey per
+                        pair; ties go to the earlier edge)
+Prints the mean temporal and static reach. A node met late in the
+data has little time left, so its numbers are low: compare nodes
+that were active over the same period, or set start=.
 
 ### `temporalMotifs(time, delta, show=True)`
 
@@ -10289,6 +10640,28 @@ node2; self-loops and edges without a time are skipped; events at the
 same time are taken in edge order. Returns the grid as 6 lists of 6
 counts (grid[i-1][j-1] is M i,j). SNAP's fast counting algorithms:
 time grows roughly with the number of edges, plus triangles.
+
+### `temporalPath(source, target, time, start=None, end=None, direction=None)`
+
+temporalPath(a, b, time) is the earliest-arriving journey from a to b
+through contacts in time order (see temporalReach): its edges, in
+order, or an empty list when b can't be reached. Each edge's time is
+later than the one before.
+
+### `temporalReach(source, time, start=None, end=None, direction=None)`
+
+temporalReach(v1, time) asks whom v1 could reach through contacts
+that happen in time order (each edge an event at its `time`, a
+number or a date): v1 meets b, then b meets c later, and so on.
+Starts at `start` (default: the first event) and stops at `end`
+(default: the last; for dates also a length, end="1d"). Stores, for every node
+reached, `arrival` (the earliest time it could have it) and
+`reached_by` (the node it got it from; blank for the source and the
+unreached), prints how many it reaches against how many a static
+path reaches, and returns the nodes reached, earliest first.
+Directed edges pass things in their direction; direction="in"
+reverses them (a reply edge author -> parent passes news from the
+parent), "both" ignores it.
 
 ### `tergm(formation, persistence, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0)`
 
@@ -10385,8 +10758,9 @@ Prints a summary and returns the trophic field.
 tutteLayout() draws each connected component as a Tutte barycentric
 embedding: an outer cycle is pinned evenly on a circle and every other
 node sits at the average of its neighbors (planar, 3-connected graphs
-come out with no crossings). The cycle is a long one found by depth-first
-search from the best-connected node, avoiding that node if it can;
+come out with no crossings). The cycle is the largest face of a planar
+embedding when the component is planar, else a long cycle found by
+depth-first search from the best-connected node;
 tutteLayout(outer=[a, b, c, ...]) pins those nodes, in that order, instead.
 Components without a cycle (trees) keep their layout.
 
@@ -10871,8 +11245,8 @@ multidimensional scaling of their shortest-path distances (hops; with
 weight=... an edge field read as a distance), storing the coordinates
 in fields mds1, mds2, ... (or name=...) and returning them as a list.
 Unreachable pairs count as one more than the longest distance.
-scatterLayout(mds1, mds2) draws them; mdsLayout() does both in one
-go.
+scatterLayout(mds1, mds2) draws them. (mdsLayout() is different: it
+scales edge weights, with every other pair at distance 1.)
 
 ### `readNames(filename, field='name')`
 
@@ -11323,7 +11697,7 @@ circles (bridges(), which have no other path at all, are among them).
 Every edge gets its span in bridge_span (name= another): the length of
 the shortest other path between its ends (2 when the ends share a
 neighbor, 1 for a parallel edge, -1 when there is none). Direction is
-ignored. Uses networkx's local_bridges.
+ignored.
 
 ### `nClans(n=2, smallest=3, limit=1000)`
 
@@ -11395,7 +11769,8 @@ saved state and no longer in the graph.
 transitiveClosure() opens a copy of the graph in a new tab with an
 edge added from every node to every node it can reach (in an
 undirected graph, between every pair in the same piece), marked
-implied = true; the original edges stay. use() goes back. Uses
+implied = true; the original edges stay. use(name) goes back (the
+message names the original). Uses
 networkx's transitive_closure.
 
 ## Centralization, reach, power and group centrality; ego-network composition (UCINET)
@@ -11595,7 +11970,8 @@ walktrapClusters. Stored in fastgreedy_class; cutDendrogram(count) re-cuts.
 findPattern(pattern) finds every place where a small pattern occurs in
 the graph (subgraph isomorphism, LAD algorithm). The pattern is a list of
 pairs, e.g. findPattern([("a","b"), ("b","c"), ("c","a")]) for
-triangles, or a networkx graph (nx.cycle_graph(4), nx.star_graph(3)).
+triangles, or a networkx graph (after import networkx as nx:
+nx.cycle_graph(4), nx.star_graph(3)).
 induced=True requires no extra edges among the matched nodes. Returns
 up to `limit` matches, each a set of nodes; the same nodes matched in
 another order count once.
@@ -12176,7 +12552,9 @@ pair of nodes moves toward being as far apart as their graph distance,
 and reliable, often better than Kamada-Kawai. iterations= sets the
 number of passes (30), weight= an edge field used as edge lengths,
 eps= how small the last steps get (0.01), seed= the random start.
-Each connected component is laid out on its own, then packed.
+Each connected component is laid out on its own, then packed;
+components of more than 3,000 nodes are refused (use pivotMDSLayout
+or drlLayout).
 
 ### `springLayout(iterations=None, continuous=False)`
 
@@ -12923,15 +13301,18 @@ nodes or edges (e.g. table(sel), table(freq > 10), table(g.edges)), and
 table(seq, sort=degree) in that order (largest first; descending=False
 for smallest first). After >> it is an output format: x >> table prints
 x as a table in the console, x >> table(degree, dept, sort=degree) with
-those columns; x >> table(docked=true) opens the data table with x
-instead (sort= and descending= as above).
+those columns; rows of tuples, e.g. [(n, n.degree) for n in sel] >>
+table(columns=["node", "degree"]), get those headers. x >>
+table(docked=true) opens the data table with x instead (sort= and
+descending= as above).
 
 ## Pie nodes, borders and edge bundling
 
 ### `borderBy(field, width=2.5)`
 
 borderBy(field) gives node borders a distinct color per value of a
-field (as colorize does for fills) and widens them.
+field (as colorize does for fills) and widens them (a display-wide
+border width). Nodes with no value keep their border.
 
 ### `bundleEdges(field=None, strength=0.85, method=None, neighbors=10, angleStrength=1.2, stiffness=0.1, compatibility=0.6, cycles=6)`
 
@@ -13059,9 +13440,30 @@ the nodes it was made of (expand opens one level). Returns them.
 
 ## Several graphs: subgraphs and tabs
 
+### `bibliographicCoupling(method='count', name=None)`
+
+bibliographicCoupling() turns a citation network (citing paper ->
+cited paper) into a new graph where two papers are linked when they
+cite the same earlier work (Kessler 1963): `shared` counts their
+references in common. Unlike co-citation it is fixed once the papers
+are published, so it suits new papers that nobody cites yet.
+method="salton" divides by the square root of the product of their
+numbers of references. Opens as a new graph like cocitation().
+
 ### `closeGraph(name)`
 
 closeGraph(name) discards a graph that isn't the current one.
+
+### `cocitation(method='count', name=None)`
+
+cocitation() turns a citation network (citing paper -> cited
+paper) into a new graph where two papers are linked when later
+papers cite them together (Small 1973): `shared` counts those papers.
+Papers often cited together are usually about the same thing.
+method="salton" divides by the square root of the product of the two
+papers' citation counts, so two famous papers aren't linked just for
+being famous. It opens as a new graph with the same nodes, fields and
+positions (use(name) goes back).
 
 ### `graphNames()`
 
@@ -13077,13 +13479,19 @@ project(kind, "woman") turns a two-mode network (people and the
 events, groups or papers they belong to) into a one-mode network of
 just the nodes whose `kind` is "woman": two are linked when they share
 a neighbor of the other kind. It opens as a new graph (the two-mode
-one stays; use() goes back), keeping fields and positions. Each edge
+one stays; use(name) goes back), keeping fields and positions. Each edge
 gets `shared` (how many neighbors in common) and `weight`, by method:
   "count"    the number shared (default)
   "jaccard"  shared / neighbors of either (0..1; removes the size
              effect of very active nodes)
   "newman"   each shared neighbor adds 1/(its degree - 1), so a
-             small event counts more than a crowded one
+             small event counts more than a crowded one (fractional
+             counting, as for co-authorship)
+  "sri"      the simple ratio index of animal behaviour: groups seen
+             together / groups either was seen in (= "jaccard")
+  "hwi"      the half-weight index: together / the mean of the two
+             animals' numbers of groups (2x / (a + b)), which allows
+             for animals missed when present (Cairns and Schwager 1987)
 Each kept node also gets `affiliations`: its number of other-kind
 neighbors. E.g. project(kind, "event") gives the event network.
 backbone= keeps only the links whose number of shared neighbors is
@@ -13096,6 +13504,10 @@ many pairs), and stores p in each edge's field p:
                     swaps, seed=; Zweig and Kaufmann 2011)
   "sdsm"            against the bipartite configuration model, which
                     keeps them on average (Neal 2014)
+For sightings of animals in groups, backbone="fdsm" is the
+data-stream permutation test of preferred associations (Bejder et al.
+1998): who is seen together more than their numbers of sightings
+explain.
 
 ### `renameGraph(name)`
 
@@ -13800,7 +14212,9 @@ experts preferred.
 
 Each element's value of field, in rank order (or ordered by sortField).
 log=true draws the values on a log axis; horizontal=true draws a row
-per element, largest at the top.
+per element, largest at the top. Dragging across bars selects them; the
+range stays, drag it to move it, right-click it for the menu,
+double-click it to clear it.
 
 ### `plotFrequency(field, log=False, cumulative=False, fit=False, kmin=None, shift=0)`
 
@@ -13853,7 +14267,9 @@ plotScatter([(x, y), ...]) or plotScatter({"name": points, ...}).
 log=true uses log scales on both axes (logX=/logY= for one; values <= 0
 are left out). line=[(x0, y0), (x1, y1), ...] adds a reference line,
 e.g. y = x. xrange=/yrange=(lo, hi) fix the axes. elements= plots just
-those nodes or edges. A chart with the same title replaces the last one.
+those nodes or edges. Dragging a box around dots selects them; the box
+stays, drag it to move it, right-click it for the menu, double-click it
+to clear it. A chart with the same title replaces the last one.
 
 ### `plotSizes(field, horizontal=False)`
 
@@ -15434,6 +15850,27 @@ butterflies(kind)
 bitriangles(kind)
 ```
 
+**Summarize as cliques, stars, chains, cores (VoG)**
+
+```python
+structures(panel=true)
+```
+
+**Group by a field and by links (k-SNAP)**
+
+```python
+snapGroups(dept, k=30)
+collapseBy(snap_class)
+```
+
+**Supernodes, superedges, corrections**
+
+```python
+s = supergraph()
+s['supernodes']
+collapseBy(supernode, smallest=2)
+```
+
 **Key players (reach, fragment, closeness)**
 
 ```python
@@ -15483,6 +15920,14 @@ effectiveDiameter(0.9)
 
 ```python
 temporalMotifs(time, 3600)
+```
+
+**Time-respecting paths and reach**
+
+```python
+temporalReach(v1, time, end='1d')
+temporalPath(v1, v2, time)
+temporalCentrality(time)
 ```
 
 **Track communities over time**
@@ -15736,10 +16181,66 @@ keyEntities(3)
 addTwoMode('skills.csv', 'person', 'skill', classes=('agent', 'knowledge'))
 ```
 
+**Psychological network (partial correlations)**
+
+```python
+makeFromPartialCorrelations('survey.csv', correlation='auto')
+networkStability()
+differenceTest()
+netSimulator()
+```
+
+**Bridge centrality between groups**
+
+```python
+bridgeCentrality(dept)
+```
+
+**Gene co-expression modules (WGCNA)**
+
+```python
+makeFromCoexpression('expression.csv')
+eigengenes()
+```
+
 **E-I index**
 
 ```python
 eiIndex(dept)
+```
+
+**Segregation indices (Freeman, Coleman, spectral)**
+
+```python
+segregationIndex(dept)
+```
+
+**Seeds that spread furthest (influence maximization)**
+
+```python
+seeds = influenceMax(5, beta=0.1)
+seeds >> table(influence, degree)
+```
+
+**Is the network unusual? (CUG test)**
+
+```python
+cugTest('transitivity')
+cugTest('eiIndex', field=dept)
+```
+
+**Co-citation and bibliographic coupling**
+
+```python
+cocitation()
+bibliographicCoupling(method='salton')
+```
+
+**Animal associations (half-weight index)**
+
+```python
+makeFromTwoMode('sightings.csv', 'sighting', 'animal')
+project(kind, 'animal', method='hwi', backbone='fdsm')
 ```
 
 **Islands in a weighted network**

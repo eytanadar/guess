@@ -529,8 +529,7 @@ class Session:
         """After a make... command: fields from the file named like a computed
         field (betweenness, pagerank) keep their values but are computed again
         when the graph changes (or renamed with a trailing _ when they hold
-        something else, such as text); fields named like a command are renamed.
-        `before` holds the ids of the fields that existed before the load."""
+        something else, such as text). `before` holds the ids of the fields that existed before the load."""
         from .model import DOUBLE as _D, INT as _I
         g = self.graph
         kept, renamed = [], []
@@ -549,12 +548,6 @@ class Session:
                 kept.append(name)
             else:
                 renamed.append((name, g._rename_field(f, free(name + "_")).name))
-        for schema in (g.node_schema, g.edge_schema):
-            for f in list(schema.values()):
-                cur = self.system.get(f.name)
-                if id(f) in before or f.builtin or cur is None or cur[1] != "command":
-                    continue
-                renamed.append((f.name, g._rename_field(f, free(f.name + "_")).name))
         if renamed:
             self.emit({"type": "text", "text": "note: renamed columns that GUESS uses as names: "
                        + ", ".join(f"{a} -> {b}" for a, b in renamed) + "\n"})
@@ -572,8 +565,6 @@ class Session:
         cur = self.system.get(name)
         hidden = ("the command " + name + "()" if cur is not None and cur[1] == "command"
                   else "Python's " + name + "()" if self._builtin_name(name) else None)
-        if hidden and getattr(self, "_loading", False) and cur is not None and cur[1] == "command":
-            hidden = None            # a loader's column: _settle_loaded renames it
         if hidden:
             # bare `match` / `round` means the command/builtin, so a data column of that name would be silently out of reach
             self.emit({"type": "text", "text": f"note: the field {name} is hidden by {hidden}: use {ns}.{name} "
