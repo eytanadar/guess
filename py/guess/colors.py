@@ -122,7 +122,11 @@ def to_rgba_int(value, default=(0, 0, 0, 255)):
 
 
 def randomColor(alpha=None):
-    """A random color "r,g,b"; randomColor(alpha) adds an alpha (0..255)."""
+    """A random color as an "r,g,b" string.
+
+    Arguments:
+        alpha  opacity from 0 to 255, added as a fourth part "r,g,b,a"
+               (default: none, an opaque "r,g,b")"""
     r, g, b = (_random.randrange(255) for _ in range(3))
     if alpha is None:
         return f"{r},{g},{b}"
@@ -130,17 +134,27 @@ def randomColor(alpha=None):
 
 
 def averageColor(c1, c2):
-    """The color halfway between two colors."""
+    """The color halfway between two colors, as an "r,g,b,a" string.
+
+    Arguments:
+        c1  first color (a name, "r,g,b", "#rrggbb" and so on)
+        c2  second color"""
     a = parse(c1, (0, 0, 0, 255))
     b = parse(c2, (255, 255, 255, 255))
     return ",".join(str(int((x + y) / 2)) for x, y in zip(a, b))
 
 
 def generateColors(*args, palette=None, count=None):
-    """generateColors(start, end, count) or generateColors(start, middle, end,
-    count): count colors along a gradient. generateColors(palette="viridis",
-    count=8) (or generateColors("viridis", 8)): count colors from a color
-    palette (see palettes)."""
+    """Colors along a gradient, generateColors(start, end, count) or
+    generateColors(start, middle, end, count), or colors from a named
+    palette, generateColors("viridis", 8) (see palettes).
+
+    Arguments:
+        palette  name of a color palette (see palettes), instead of giving
+                 it first
+        count    how many colors, instead of giving it last
+
+    Example: generateColors(palette="viridis", count=8)"""
     if palette is not None:
         args = (palette,) + args
     if count is not None:
@@ -213,8 +227,13 @@ def _lab_to_rgb(L, A, B):
 
 
 def distinctColors(count, seed=1):
-    """distinctColors(count): count clearly different colors (as "r,g,b" strings), the
-    most different first — the categorical palette colorize(field) uses."""
+    """Clearly different colors (as "r,g,b" strings), the most different
+    first: the categorical palette colorize(field) uses.
+
+    Arguments:
+        count  how many colors
+        seed   random seed for picking them (the same seed gives the same
+               palette)"""
     import numpy as np
     count = int(count)
     if count <= 0:

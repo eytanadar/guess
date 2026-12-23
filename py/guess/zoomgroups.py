@@ -95,24 +95,33 @@ def install(session):
     g = lambda: session.graph            # noqa: E731 - the graph can be replaced
 
     def zoomGroups(fields, show=None, at=None, smallest=2, transition=None, **options):
-        """zoomGroups(field) draws each group of nodes with the same value as
-        one node from far away; zooming in on a group opens it into its
-        members (it opens once its node is big enough on screen, so groups
-        near where you zoom open first). Clicking a group zooms in on it;
-        Shift+click selects its members. Only the display changes: queries,
-        undo and saved states still see every node.
-        A list of fields from coarse to fine nests them (zoomGroups([region,
-        country])), as does zoomGroups(louvainLevels()). show="hull" draws a
-        closed group as the shape around its members, with its name, and an
-        open one as a faint shape behind them (shape="box", "roundbox",
-        "ellipse" or "blob" instead of the convex hull); show= any representation
-        (show="pie", by=dept; see showGroupsAs) draws it as a node;
-        at=2 opens every group at zoom 2 instead (1 is the whole graph in
-        view); smallest= the fewest members a group needs (default 2).
-        transition="spread" moves the members out of a group as it opens
-        (and back as it closes); "fade" fades them in where they are, as the
-        group fades out. Hulls fade by default, other groups spread.
-        zoomGroups(None) turns it off."""
+        """Draws each group of nodes with the same value as one node from far away;
+        zooming in on a group opens it into its members (it opens once its node is
+        big enough on screen, so groups near where you zoom open first). Clicking
+        a group zooms in on it; Shift+click selects its members. Only the display
+        changes: queries, undo and saved states still see every node.
+        zoomGroups(None) turns it off.
+
+        Arguments:
+            fields      a node field, or a list of fields from coarse to fine to
+                        nest them, e.g. [region, country] or louvainLevels(); None
+                        turns zoom groups off
+            show        how a group is drawn: None or "node", a plain node; "hull",
+                        a closed group as the shape around its members, with its
+                        name, and an open one as a faint shape behind them
+                        (shape="box", "roundbox", "ellipse" or "blob" instead of the
+                        convex hull); or any representation of showGroupsAs, e.g.
+                        show="pie", by=dept, drawn as a node
+            at          zoom at which every group opens (1 is the whole graph in
+                        view) (default: each opens when its node is big enough on
+                        screen)
+            smallest    fewest members a group needs
+            transition  "spread" moves the members out of a group as it opens (and
+                        back as it closes); "fade" fades them in where they are, as
+                        the group fades out (default: hulls fade, other groups
+                        spread)
+
+        Example: zoomGroups([region, country])"""
         if fields is None:
             if view.zoom_groups is not None:
                 view.zoom_groups = None
@@ -169,11 +178,16 @@ def install(session):
     session.register_command("zoomGroups", zoomGroups)
 
     def louvainLevels(resolution=1.0, seed=0):
-        """louvainLevels() runs Louvain and keeps every level it passes
-        through: louvain_level1 is the coarsest communities, then finer ones,
-        each inside one of the level above. It returns the fields from coarse
-        to fine, so zoomGroups(louvainLevels()) opens communities into
-        smaller ones as you zoom in."""
+        """Runs Louvain and keeps every level it passes through: louvain_level1 is
+        the coarsest communities, then finer ones, each inside one of the level
+        above. It returns the fields from coarse to fine, so
+        zoomGroups(louvainLevels()) opens communities into smaller ones as you
+        zoom in.
+
+        Arguments:
+            resolution  Louvain's resolution: higher gives more, smaller
+                        communities
+            seed        random seed"""
         from .algorithms import _nx, to_networkx
         from .analysis import _positive_weights
         nx = _nx()

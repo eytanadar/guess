@@ -1021,6 +1021,60 @@ link's runs from 0 to 0.24.
 survey, and how the questions were asked, affect every sample drawn from
 it alike, and resampling can't detect that.
 
+## How do moods push each other through the day? [Intermediate]{.level}
+
+**You have** experience-sampling data: 60 people answered six mood
+questions on a phone, five times a day for two weeks. **You want** to know
+which feelings carry over to the next beep, which rise and fall together,
+and whether that matches who is moodier on average. A one-time survey can't
+separate these; repeated measures can.
+
+::: ingredients
+**Ingredients:** `esm-panel-SIMULATED.csv` · `makeFromTimeSeries` · `use`
+:::
+
+```python
+makeFromTimeSeries("esm-panel-SIMULATED.csv", id="id", day="day", beep="beep", method="mlVAR")
+weight >> width(1, 10)
+labelBy(name)
+[(e.node1, e.node2, round(e.beta, 2)) for e in sorted(g.edges, key=lambda e: -e.weight)] >> table(columns=["from", "to", "beta"])
+```
+
+**How it works.** The data are simulated from a known model, so we can
+check the answer. The *temporal* network finds all four planted
+carry-overs: stress raises anxiety at the next beep (0.29), sadness lowers
+cheerfulness (−0.24), tiredness raises sadness (0.22), and stress lowers
+relaxation (−0.21). It also finds one small link that isn't in the model,
+sadness to tiredness (−0.05): the tiniest edges deserve little weight.
+Every item also carries over to itself (`autoregression` 0.28 to 0.39).
+`use("contemporaneous")` shows what moves together within a beep: anxious
+and stressed (0.37), cheerful and sad (−0.31), cheerful and relaxed (0.28),
+relaxed and stressed (−0.26), and sad and tired (0.20) are the five planted
+links; the two extra edges are only 0.01. `use("between")` compares
+people's averages instead. There, the cheerful are less anxious (−0.23) and
+the sad are more tired (0.12), a different pattern from the within-day one.
+With only 60 people the lasso shrinks these links (the model planted 0.40
+and 0.45) and misses a third.
+
+**Variations.**
+
+- For one person, `makeFromTimeSeries("esm-person-SIMULATED.csv",
+  day="day", beep="beep")` fits a graphicalVAR to 30 days × 7 beeps. Only
+  157 pairs of consecutive beeps survive the nights and missed beeps, so
+  the fit is sparse: three of the four carry-overs (sadness to cheerfulness
+  −0.14, stress to relaxation −0.11, stress to anxiety 0.08) and four
+  same-beep links, the strongest anxious and stressed (0.24). R's
+  graphicalVAR package gives the same network.
+- `gamma=0` keeps more edges and `gamma=1` fewer.
+
+**Pitfalls.**
+
+- **The average person may not exist.** mlVAR estimates the average
+  effects. It doesn't estimate how much they differ between people, so it
+  can't tell you one person's network.
+- **Next beep is not cause.** A temporal edge means a feeling predicts
+  another a few hours later; something unmeasured could drive both.
+
 # Case study
 
 ## Case study: trace backwards [Advanced]{.level}

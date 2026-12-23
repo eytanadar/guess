@@ -374,13 +374,22 @@ def install(session):
 
     @cmd
     def showGroupsAs(kind="node", groups=None, **options):
-        """showGroupsAs("pie", by=dept) draws every collapsed group (or just
-        groups=...) as a pie of its members' values of dept; "thumbnail" as a
-        small drawing of its members and links; "hull" as the shape around
-        its members, where they were; "matrix" as an adjacency matrix (as
-        matrixGroup); "node" as a plain node again. groupRepresentations() lists
-        them all; groupRepresentation() adds your own. Without groups=, matrices
-        keep their matrix (unless "matrix" is asked for)."""
+        """Changes how collapsed groups are drawn. Other keyword arguments are
+        the representation's own options, e.g. by=dept for "pie".
+        groupRepresentations() lists the ways; groupRepresentation() adds your
+        own.
+
+        Arguments:
+            kind    "pie" (a pie of the members' values of a field, by=),
+                    "thumbnail" (a small drawing of the members and their
+                    links), "hull" (the shape around the members, where they
+                    were), "matrix" (an adjacency matrix, as matrixGroup),
+                    "node" (a plain node again), or any name added with
+                    groupRepresentation()
+            groups  the collapsed group nodes to change (default: all of them,
+                    but matrices keep their matrix unless kind is "matrix")
+
+        Example: showGroupsAs("pie", by=dept)"""
         g = session.graph
         info = session.groups
         pool = info if groups is None else {x._id for x in (groups if isinstance(groups, (list, tuple, GSet)) else [groups])
@@ -444,15 +453,28 @@ def install(session):
 
     @cmd
     def groupRepresentation(name, draw, prepare=None, legend=None, size=None, fill=True, shape=None):
-        """groupRepresentation("bars", draw) adds a way to draw collapsed
-        groups, for showGroupsAs("bars", ...). draw(group, **options) returns
-        marks made with Glyph.wedge, Glyph.rect, Glyph.line and Glyph.dot, in
-        the node's box (0 to 1 across and down); group.members, group.edges
-        (the links among them) and group.count(field) describe it. Optional:
-        prepare(groups, **options) returns the options to draw every group
-        with; legend(**options) the legend's [(label, color), ...]; size(n)
-        the node's side for n members; fill=false draws on the canvas color;
-        shape= a node style (2 is a circle)."""
+        """Adds a way to draw collapsed groups, for showGroupsAs(name, ...).
+
+        Arguments:
+            name     the representation's name, as given to showGroupsAs
+            draw     a function draw(group, **options) that returns marks made
+                     with Glyph.wedge, Glyph.rect, Glyph.line and Glyph.dot, in
+                     the node's box (0 to 1 across and down); group.members,
+                     group.edges (the links among them) and group.count(field)
+                     describe the group. Its docstring's first line is what
+                     groupRepresentations() shows
+            prepare  a function prepare(groups, **options) that returns the
+                     options to draw every group with (default: the options
+                     as given)
+            legend   a function legend(**options) that returns the legend's
+                     [(label, color), ...] (default: no legend)
+            size     a function size(n) that returns the node's side for n
+                     members (default: GUESS's usual group size)
+            fill     false draws on the canvas color instead of the node's
+            shape    a node style for the group node (2 is a circle; default:
+                     3)
+
+        Example: groupRepresentation("bars", draw)"""
         if not callable(draw):
             raise GuessError("groupRepresentation needs a function that returns marks")
         reps[str(name)] = Rep(str(name), draw, prepare, legend, size, bool(fill), shape, (getattr(draw, "__doc__", "") or "").strip())

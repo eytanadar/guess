@@ -931,14 +931,18 @@ def install(session):
 
     @cmd
     def makeFromSIF(filename, directed=False):
-        """makeFromSIF("network.sif") replaces the graph with a Cytoscape SIF
-        file (simple interaction format): each line is `source type target
-        [target …]`, or a lone node name. If the file has tabs, fields are
-        tab-separated and names may contain spaces; otherwise names are
-        separated by spaces. The type goes in the edge field `interaction`
-        (colorize(interaction) shows it). Edges are undirected by default
-        (directed=false); directed=true makes every edge run from source to
-        target."""
+        """Replace the graph with a Cytoscape SIF file (simple interaction
+        format): each line is `source type target [target …]`, or a lone node
+        name. If the file has tabs, fields are tab-separated and names may
+        contain spaces; otherwise names are separated by spaces. The type goes
+        in the edge field `interaction` (colorize(interaction) shows it).
+
+        Arguments:
+            filename  the .sif file to read
+            directed  true makes every edge run from source to target; false
+                      loads them undirected
+
+        Example: makeFromSIF("network.sif")"""
         text = text_of(filename)
         g = session.graph
         g.clear()
@@ -947,14 +951,19 @@ def install(session):
 
     @cmd
     def makeFromNNF(filename):
-        """makeFromNNF("nested.nnf") replaces the graph with a Cytoscape nested
-        network file: lines `network node` (a node in a network) and `network
-        source type target` (an edge), # comments. Every network's nodes and
-        edges are loaded together: `network` says which network(s) each node
-        and edge is in, and a node named after a network (one that stands for
-        it, nested inside another) has that name in `nested`. So
-        showOnly(network == 'M1') shows one network, and
-        collapse(network == 'M1') folds a nested network into a node."""
+        """Replace the graph with a Cytoscape nested network file: lines
+        `network node` (a node in a network) and `network source type target`
+        (an edge), # comments. Every network's nodes and edges are loaded
+        together: `network` says which network(s) each node and edge is in,
+        and a node named after a network (one that stands for it, nested
+        inside another) has that name in `nested`. So showOnly(network ==
+        'M1') shows one network, and collapse(network == 'M1') folds a nested
+        network into a node.
+
+        Arguments:
+            filename  the .nnf file to read
+
+        Example: makeFromNNF("nested.nnf")"""
         text = text_of(filename)
         g = session.graph
         g.clear()
@@ -966,13 +975,18 @@ def install(session):
 
     @cmd
     def makeFromCYJS(filename):
-        """makeFromCYJS("network.cyjs") replaces the graph with Cytoscape.js
-        JSON, as Cytoscape exports for the web (File → Export → Network to
-        File → Cytoscape.js JSON) and as Cytoscape.js uses: each node's and
-        edge's data become fields, positions are kept, and compound (group)
-        nodes become the field `parent` of their members. Nodes are named by
-        their `name` (or label); a name two nodes share gets the node's id
-        added. exportCYJS writes the format."""
+        """Replace the graph with Cytoscape.js JSON, as Cytoscape exports for
+        the web (File → Export → Network to File → Cytoscape.js JSON) and as
+        Cytoscape.js uses: each node's and edge's data become fields,
+        positions are kept, and compound (group) nodes become the field
+        `parent` of their members. Nodes are named by their `name` (or label);
+        a name two nodes share gets the node's id added. exportCYJS writes the
+        format.
+
+        Arguments:
+            filename  the .cyjs (JSON) file to read
+
+        Example: makeFromCYJS("network.cyjs")"""
         text = text_of(filename)
         g = session.graph
         g.clear()
@@ -981,22 +995,30 @@ def install(session):
 
     @cmd
     def exportCYJS(filename="graph.cyjs"):
-        """exportCYJS("graph.cyjs") writes the graph as Cytoscape.js JSON, which
-        Cytoscape (File → Import → Network from File) and Cytoscape.js read:
-        every field as data, positions, and each node's color, size and
-        shape as data (color, width, height, shape) for a style to map."""
+        """Write the graph as Cytoscape.js JSON, which Cytoscape (File → Import
+        → Network from File) and Cytoscape.js read: every field as data,
+        positions, and each node's color, size and shape as data (color,
+        width, height, shape) for a style to map.
+
+        Arguments:
+            filename  the file to write"""
         from .persist import _write_and_offer
         _write_and_offer(session, str(filename), write_cyjs(session.graph))
 
     @cmd
     def makeFromCX(filename, directed=True):
-        """makeFromCX("network.cx2") replaces the graph with a network in CX2
-        or CX (version 1), the formats of NDEx and Cytoscape's exchange
-        format: attributes (typed as declared), node positions, and the
-        default and per-node colors, sizes and shapes. Nodes are named by
-        their `name` (a name two nodes share gets the id added). CX edges have
-        a direction, as in Cytoscape, so they load directed by default
-        (directed=true); directed=false loads them undirected."""
+        """Replace the graph with a network in CX2 or CX (version 1), the
+        formats of NDEx and Cytoscape's exchange format: attributes (typed as
+        declared), node positions, and the default and per-node colors, sizes
+        and shapes. Nodes are named by their `name` (a name two nodes share
+        gets the id added).
+
+        Arguments:
+            filename  the .cx2 or .cx file to read
+            directed  true loads edges directed (CX edges have a direction, as
+                      in Cytoscape); false loads them undirected
+
+        Example: makeFromCX("network.cx2")"""
         text = text_of(filename)
         g = session.graph
         g.clear()
@@ -1005,12 +1027,16 @@ def install(session):
 
     @cmd
     def makeFromXGMML(filename):
-        """makeFromXGMML("network.xgmml") replaces the graph with an XGMML file,
-        Cytoscape's XML format: node and edge attributes (typed: string,
-        integer, real, boolean; lists joined with '; '), and each node's
-        graphics: position, size, fill and outline color and shape. Files
-        with bare '&' characters (a common fault) are repaired as they are
-        read."""
+        """Replace the graph with an XGMML file, Cytoscape's XML format: node
+        and edge attributes (typed: string, integer, real, boolean; lists
+        joined with '; '), and each node's graphics: position, size, fill and
+        outline color and shape. Files with bare '&' characters (a common
+        fault) are repaired as they are read.
+
+        Arguments:
+            filename  the .xgmml file to read
+
+        Example: makeFromXGMML("network.xgmml")"""
         text = text_of(filename)
         g = session.graph
         g.clear()
@@ -1019,13 +1045,19 @@ def install(session):
 
     @cmd
     def makeFromCYS(filename, network=None):
-        """makeFromCYS("session.cys") opens a network from a Cytoscape session
-        file: its attributes, and positions, colors, sizes and shapes from
-        its view. A session can hold several networks: the first opens and
-        the others are listed; makeFromCYS(file, "name") or
-        makeFromCYS(file, 2) opens another, and makeFromCYS(file, "all") opens
-        each as a graph of its own (tabs above the graph; use(name) switches).
-        Styles (Cytoscape's visual mappings) aren't read."""
+        """Open a network from a Cytoscape session file: its attributes, and
+        positions, colors, sizes and shapes from its view. Styles (Cytoscape's
+        visual mappings) aren't read.
+
+        Arguments:
+            filename  the .cys file to read
+            network   which network to open, since a session can hold
+                      several: its name, its number in the listing (from 0),
+                      or "all" to open each as a graph of its own (tabs above
+                      the graph; use(name) switches). Default: the first, with
+                      the others listed
+
+        Example: makeFromCYS("session.cys")"""
         with open(filename, "rb") as fh:
             data = fh.read()
         nets, node_tab, edge_tab = cys_networks(data)

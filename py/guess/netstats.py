@@ -253,20 +253,26 @@ def install(session):
 
     @cmd
     def layerStats(kind, order=None, show=True):
-        """layerStats(kind) compares the layers of a multiplex network: one set
-        of nodes, several kinds of edge told apart by the edge field `kind`
-        (direction ignored). It prints, per layer, the nodes with an edge in
-        it, its edges, mean degree and density; for each pair of layers the
-        edge overlap (the share of pairs linked in either that are linked in
-        both, Jaccard) and the degree correlation (do hubs in one layer have
-        many edges in the other?). It adds node fields `participation` (0 =
-        all of a node's edges in one layer, 1 = spread evenly over all of
-        them) and `layercount` (layers it has an edge in), and the edge field
-        `multiplexity` (in how many layers that pair is linked), so
-        colorize(participation) or g.edges.width = multiplexity show them.
-        order= a list of layer values sets the order. Returns {"layers":
-        {layer: {...}}, "overlap": {(l1, l2): share}, "correlation": {(l1,
-        l2): r}}."""
+        """Compares the layers of a multiplex network: one set of nodes, several
+        kinds of edge told apart by an edge field (direction ignored). It
+        prints, per layer, the nodes with an edge in it, its edges, mean degree
+        and density; for each pair of layers the edge overlap (the share of pairs
+        linked in either that are linked in both, Jaccard) and the degree
+        correlation (do hubs in one layer have many edges in the other?). It
+        adds node fields `participation` (0 = all of a node's edges in one
+        layer, 1 = spread evenly over all of them) and `layercount` (layers it
+        has an edge in), and the edge field `multiplexity` (in how many layers
+        that pair is linked), so colorize(participation) or g.edges.width =
+        multiplexity show them. Returns {"layers": {layer: {...}}, "overlap":
+        {(l1, l2): share}, "correlation": {(l1, l2): r}}.
+
+        Arguments:
+            kind   the edge field whose values name the layers
+            order  a list of layer values, setting their order (and leaving out
+                   the others; default: sorted)
+            show   true prints the comparison
+
+        Example: layerStats(kind)"""
         gr = g()
         f = field_of(kind, EDGE, "layerStats", "layerStats(kind)")
         layers, pairs, deg = layer_summary(gr, f, order)
@@ -326,17 +332,25 @@ def install(session):
 
     @cmd
     def centralityRange(measure="betweenness", trials=50, drop=0.1, top=10, seed=0, show=True):
-        """centralityRange(betweenness) asks how much a centrality ranking
-        depends on the exact edges: it recomputes the measure `trials` times,
-        each time on a copy with a random share `drop` of the edges removed
-        (as if they had been missed when the data was collected). Node fields
-        <measure>_low and <measure>_high get the 5th and 95th percentiles,
-        <measure>_top the share of trials in which the node was in the top
-        `top`. It prints the current top nodes with their ranges: a hub whose
-        top share is near 1 is a safe call, one near 0.5 could easily be
-        another. measure: a computed node field (betweenness, pagerank,
-        closeness, eigenvector, coreness, katz, ...). The graph isn't
-        changed. Returns {name: (low, high)}."""
+        """Asks how much a centrality ranking depends on the exact edges: it
+        recomputes the measure many times, each time on a copy with a random
+        share of the edges removed (as if they had been missed when the data was
+        collected). Node fields <measure>_low and <measure>_high get the 5th and
+        95th percentiles, <measure>_top the share of trials in which the node was
+        in the top `top`. A hub whose top share is near 1 is a safe call, one
+        near 0.5 could easily be another. The graph isn't changed. Returns
+        {name: (low, high)}.
+
+        Arguments:
+            measure  a computed node field (betweenness, pagerank, closeness,
+                     eigenvector, coreness, katz, ...)
+            trials   how many times to recompute it (default 50)
+            drop     the share of edges removed each time (default 0.1)
+            top      how many top nodes count as "the top" (default 10)
+            seed     random seed
+            show     true prints the current top nodes with their ranges
+
+        Example: centralityRange(betweenness)"""
         gr = g()
         name = getattr(measure, "name", measure)
         fn = gr.lazy_fields.get((NODE, name)) if isinstance(name, str) else None

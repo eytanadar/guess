@@ -372,32 +372,36 @@ def install(session):
 
     @cmd
     def communication(measure="spe", weight="weight", length=None, position=None, show=True):
-        """communication(measure) computes a communication matrix: for every
-        pair of nodes, how well a signal could travel from one to the other
-        under a model of how signals move (Seguin, Sporns and Zalesky 2023).
-        Returns a matrix m: m.row(v) puts v's values to every node in a node
-        field (colorize it: where would stimulating v reach?), m.column(v)
-        those into v, m.at(a, b) one value, m.mean() the average, m.show()
-        draws it; qapCorrelation(m, fc) compares it with another relation.
-        Measures, from routing to diffusion:
-          "spe"   shortest path efficiency, 1/length (the default); "spl"
-                  the length itself; "hops" the fewest steps
-          "navigation"  greedy routing: each node passes the signal to its
-                  neighbor nearest the target in space (fields x, y and
-                  z if there is one; position=[...] others). Prints the
-                  share of pairs it reaches and how its paths compare
-                  with the shortest; failed pairs are None
-          "search"  search information: the bits a random walk would need
-                  to follow the shortest path (lower = easier to find)
-          "transitivity"  path transitivity: how many local detours
-                  surround the shortest path
-          "mfpt"  mean first passage time of a random walk (steps);
-                  "diffusion" its inverse
-          "communicability"  all walks, shorter ones counting more
-        weight= the edge field of connection strengths (more = stronger;
-        None counts each edge as 1). Path measures need lengths: 1/weight
-        by default, length="log" for -log(weight/max), or an edge field of
-        physical lengths (e.g. fiber_length). Direction is ignored."""
+        """Computes a communication matrix: for every pair of nodes, how well a
+        signal could travel from one to the other under a model of how signals
+        move (Seguin, Sporns and Zalesky 2023). Returns a matrix m: m.row(v) puts
+        v's values to every node in a node field (colorize it: where would
+        stimulating v reach?), m.column(v) those into v, m.at(a, b) one value,
+        m.mean() the average, m.show() draws it; qapCorrelation(m, fc) compares
+        it with another relation. Direction is ignored.
+
+        Arguments:
+            measure   the model, from routing to diffusion:
+                      "spe": shortest path efficiency, 1/length (the default);
+                      "spl": the length itself; "hops": the fewest steps;
+                      "navigation": greedy routing, each node passing the signal
+                      to its neighbor nearest the target in space (prints the
+                      share of pairs it reaches and how its paths compare with
+                      the shortest; failed pairs are None); "search": search
+                      information, the bits a random walk would need to follow the
+                      shortest path (lower = easier to find); "transitivity": path
+                      transitivity, how many local detours surround the shortest
+                      path; "mfpt": mean first passage time of a random walk
+                      (steps); "diffusion": its inverse; "communicability": all
+                      walks, shorter ones counting more
+            weight    the edge field of connection strengths (more = stronger;
+                      None counts each edge as 1)
+            length    the lengths path measures use: 1/weight by default, "log"
+                      for -log(weight/max), or an edge field of physical lengths
+                      (e.g. fiber_length)
+            position  for "navigation": a list of node fields giving the position
+                      (default x, y and z if there is a z)
+            show      true prints a summary"""
         m = str(measure).lower()
         if m not in MEASURES:
             raise GuessError(f"no measure {measure!r}: {', '.join(MEASURES)}")
@@ -427,12 +431,19 @@ def install(session):
 
     @cmd
     def readMatrix(filename, label=None):
-        """readMatrix("fc.csv") reads a square table of numbers (comma, tab
-        or space separated), e.g. functional connectivity, as a matrix over
-        the graph's nodes: rows and columns match the nodes by name when the
-        first row is a header of names, else in the graph's node order.
-        Returns a matrix like communication() does (m.row(v), m.show(),
-        qapCorrelation(m, ...))."""
+        """Reads a square table of numbers (comma, tab or space separated), e.g.
+        functional connectivity, as a matrix over the graph's nodes. Returns a
+        matrix like communication() does (m.row(v), m.show(), qapCorrelation(m,
+        ...)).
+
+        Arguments:
+            filename  the file to read; rows and columns match the nodes by name
+                      when the first row is a header of names, else in the
+                      graph's node order
+            label     a name for the matrix (default: the file's name without
+                      its extension)
+
+        Example: readMatrix("fc.csv")"""
         import csv
         import io
         import os
@@ -474,14 +485,27 @@ def install(session):
     @cmd
     def bestCommunication(target, measures=None, weight="weight", length=None, position=None, pairs="all",
                           weights=None):
-        """bestCommunication(fc) asks which model of communication best
-        explains a relation between nodes, e.g. functional connectivity
-        read with readMatrix: it computes each communication matrix and
-        ranks them by the Spearman correlation with the target over pairs
-        of nodes (the sign is flipped for measures where less means more,
-        such as path length, so higher is always better). pairs="unconnected"
-        uses only pairs with no direct edge, where the models differ most
-        (Goni et al. 2014). Click a measure to compute its matrix as m."""
+        """Asks which model of communication best explains a relation between
+        nodes, e.g. functional connectivity read with readMatrix: it computes
+        each communication matrix and ranks them by the Spearman correlation with
+        the target over pairs of nodes (the sign is flipped for measures where
+        less means more, such as path length, so higher is always better). Click
+        a measure to compute its matrix as m.
+
+        Arguments:
+            target    the matrix to explain, e.g. readMatrix("fc.csv")
+            measures  a list of communication measures to try, or one (default:
+                      all of them)
+            weight    the edge field of connection strengths, as in communication
+            length    the lengths path measures use, as in communication
+            position  for "navigation": node fields giving the position, as in
+                      communication
+            pairs     "all" pairs of nodes, or "unconnected": only pairs with no
+                      direct edge, where the models differ most (Goni et al. 2014)
+            weights   how much each measure counts in the ranking, as in
+                      bestLayout (there is one, r)
+
+        Example: bestCommunication(fc)"""
         from .best import rank, table, weights_for
         nodes, W, L = dense(g(), weight, length)
         T = as_matrix(target, nodes, "bestCommunication")
@@ -518,16 +542,22 @@ def install(session):
 
     @cmd
     def lesion(nodes, measure="communicability", weight="weight", length=None, name="lesion_effect"):
-        """lesion(nodes) asks what losing some nodes would do to communication
-        between the rest (Grayson et al. 2016, where removing a monkey's
-        amygdala in silico predicted the change in its brain activity): it
-        computes a communication matrix with and without them, prints the
-        overall change, and stores in the node field lesion_effect each
-        surviving node's change in its mean communication with the others
-        (as a share: -0.2 = 20% less; name= another). measure= as in
-        communication; for lengths and times the sign is flipped, so
-        negative always means worse. The graph isn't changed. Returns the
-        matrix of changes."""
+        """Asks what losing some nodes would do to communication between the rest
+        (Grayson et al. 2016, where removing a monkey's amygdala in silico
+        predicted the change in its brain activity): it computes a communication
+        matrix with and without them, prints the overall change, and stores each
+        surviving node's change in its mean communication with the others (as a
+        share: -0.2 = 20% less). For lengths and times the sign is flipped, so
+        negative always means worse. The graph isn't changed. Returns the matrix
+        of changes.
+
+        Arguments:
+            nodes    the nodes to remove
+            measure  the communication measure, as in communication (default
+                     "communicability")
+            weight   the edge field of connection strengths, as in communication
+            length   the lengths path measures use, as in communication
+            name     the node field for each node's change (default lesion_effect)"""
         gr = g()
         items = [nodes] if hasattr(nodes, "_id") else list(nodes)
         allnodes, W, L = dense(gr, weight, length)
@@ -565,17 +595,21 @@ def install(session):
 
     @cmd
     def moduleRoles(modules, weight=None):
-        """moduleRoles(community) gives each node's role in a network of
-        modules (Guimera and Amaral 2005), as used to find the hubs of
-        brain networks: module_z, how much more connected the node is
-        within its own module than its module-mates (a z-score), and
-        module_participation, how evenly its links spread over modules (0
-        = all in its own). The field module_role names the role:
-        "provincial hub" (z >= 2.5, most links at home), "connector hub"
-        (z >= 2.5, links spread over modules), "connector" (not a hub, but
-        P > 0.62) or "peripheral". modules: a node field of module labels
-        (from a clustering, e.g. louvainClusters()). weight= an edge field
-        to count link strengths."""
+        """Gives each node's role in a network of modules (Guimera and Amaral 2005),
+        as used to find the hubs of brain networks: module_z, how much more
+        connected the node is within its own module than its module-mates (a
+        z-score), and module_participation, how evenly its links spread over
+        modules (0 = all in its own). The field module_role names the role:
+        "provincial hub" (z >= 2.5, most links at home), "connector hub" (z >=
+        2.5, links spread over modules), "connector" (not a hub, but P > 0.62)
+        or "peripheral".
+
+        Arguments:
+            modules  a node field of module labels (from a clustering, e.g.
+                     louvainClusters())
+            weight   an edge field of link strengths (default: each link counts 1)
+
+        Example: moduleRoles(community)"""
         gr = g()
         fname = str(getattr(modules, "name", modules))
         if fname not in gr.node_schema and (("node", fname) not in gr.lazy_fields):
@@ -613,14 +647,17 @@ def install(session):
 
     @cmd
     def smallWorld(trials=10, seed=0):
-        """smallWorld() compares the network with random ones of the same
-        degrees (degree-preserving rewiring, averaged over trials): its
-        clustering C and characteristic path length L against theirs, and
-        the small-world index sigma = (C/C_random) / (L/L_random)
-        (Humphries and Gurney 2008); above 1, and clearly so, means
-        clustered like a lattice yet as short as a random graph. Unweighted;
-        L is measured within the largest connected piece. Returns {"C",
-        "L", "C_random", "L_random", "sigma"}."""
+        """Compares the network with random ones of the same degrees
+        (degree-preserving rewiring): its clustering C and characteristic path
+        length L against theirs, and the small-world index sigma = (C/C_random)
+        / (L/L_random) (Humphries and Gurney 2008); above 1, and clearly so,
+        means clustered like a lattice yet as short as a random graph.
+        Unweighted; L is measured within the largest connected piece. Returns
+        {"C", "L", "C_random", "L_random", "sigma"}.
+
+        Arguments:
+            trials  how many random networks to average over (default 10)
+            seed    random seed"""
         from .algorithms import _nx
         nx = _nx()
         nodes, W, _L = dense(g(), None)

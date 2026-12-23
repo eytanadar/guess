@@ -33,15 +33,19 @@ def install(session):
         return session.graph
 
     def katzCentrality(alpha=None, beta=1.0, name="katz"):
-        """katzCentrality(alpha, beta) gives each node x = alpha A x + beta: the
-        importance its in-neighbors pass on (scaled by alpha) plus a free amount
-        beta, so even nodes no one points to count. alpha must be below 1/kappa1
-        (the largest eigenvalue of A; returned along with the field) for the
-        sum to converge; small alpha ranks nodes almost by degree, alpha near
-        1/kappa1 almost like eigenvector centrality. With alpha left out it is
-        0.85/kappa1. Edges follow their direction (undirected ones both ways).
-        Stores the values in the field katz (name= another) and returns it,
-        with .alpha (the alpha used) and .limit (1/kappa1)."""
+        """Give each node x = alpha A x + beta: the importance its in-neighbors
+        pass on (scaled by alpha) plus a free amount beta, so even nodes no
+        one points to count. Edges follow their direction (undirected ones
+        both ways). Returns the field, with .alpha (the alpha used) and .limit
+        (1/kappa1, kappa1 being the largest eigenvalue of A).
+
+        Arguments:
+            alpha  how much importance passes along each edge; must be below
+                   1/kappa1 for the sum to converge. Small alpha ranks nodes
+                   almost by degree, alpha near 1/kappa1 almost like
+                   eigenvector centrality (default: 0.85/kappa1)
+            beta   the free amount every node gets
+            name   the node field that gets the values"""
         import numpy as np
         gr = g()
         nodes = gr._nodes_list()
@@ -80,15 +84,19 @@ def install(session):
         return 1 if v > 0 else -1
 
     def structuralBalance(sign="sign", name="camp"):
-        """structuralBalance(sign) tests a signed network (an edge field of +1/-1,
-        or "+"/"-") for structural balance: every cycle has an even number of
-        negative edges, so no triangle has exactly one or three. Harary's
-        theorem says a balanced network splits into (at most) two camps with
-        positive edges inside and negative edges between; the node field `camp`
-        (0 or 1) gets that split, or for an unbalanced network one that follows
-        a spanning tree. Returns {"balanced": ..., "unbalanced": [(a, b, c), ...]
-        (triangles with an odd number of negative edges), "frustrated": [edges
-        that disagree with the camps]}. Direction is ignored."""
+        """Test a signed network for structural balance: every cycle has an
+        even number of negative edges, so no triangle has exactly one or
+        three. Harary's theorem says a balanced network splits into (at most)
+        two camps with positive edges inside and negative edges between.
+        Returns {"balanced": ..., "unbalanced": [(a, b, c), ...] (triangles
+        with an odd number of negative edges), "frustrated": [edges that
+        disagree with the camps]}. Direction is ignored.
+
+        Arguments:
+            sign  the edge field of signs: +1/-1, or "+"/"-"
+            name  the node field that gets each node's camp (0 or 1): the
+                  balanced split, or for an unbalanced network one that
+                  follows a spanning tree"""
         gr = g()
         field = getattr(sign, "name", sign)
         nbr = {v: [] for v in gr._nodes_list()}
@@ -134,15 +142,19 @@ def install(session):
         return {"balanced": not frustrated, "unbalanced": bad, "frustrated": GSet(frustrated, "frustrated edges")}
 
     def kComponents(k=2, name="kcomponent_class"):
-        """kComponents(k) finds the k-components: the largest groups of nodes in
-        which every pair is joined by at least k node-independent paths (k = 1:
-        components; 2: bicomponents; 3: tricomponents). Unlike k-cores they need
-        the paths, not just the degrees. Returns them as groups, largest first,
-        and stores each node's in the field kcomponent_class (name= another;
-        -1 for none). A node can belong to more than one, e.g. a cut node
-        shared by two bicomponents: the field holds the largest. Direction is
-        ignored. Exact for k <= 2; for k >= 3 uses networkx's k_components
-        (Moody and White), which can be slow on big graphs."""
+        """Find the k-components: the largest groups of nodes in which every
+        pair is joined by at least k node-independent paths. Unlike k-cores
+        they need the paths, not just the degrees. Returns them as groups,
+        largest first. Direction is ignored. Exact for k <= 2; for k >= 3 uses
+        networkx's k_components (Moody and White), which can be slow on big
+        graphs.
+
+        Arguments:
+            k     the number of independent paths (1: components; 2:
+                  bicomponents; 3: tricomponents)
+            name  the node field that gets each node's group (-1 for none).
+                  A node can belong to more than one, e.g. a cut node shared
+                  by two bicomponents: the field holds the largest"""
         import networkx as nx
         k = int(k)
         if k < 1:
@@ -165,10 +177,12 @@ def install(session):
         can reach it but not be reached from it ("in"), those reached from it
         that can't reach back ("out"), "tube" nodes on paths from in to out that
         bypass the core, "tendril" nodes hanging off in or out, and "other"
-        for nodes outside the core's weakly connected component. Sets the node
-        field bowtie (name= another) and returns it, with the part sizes in
-        .sizes, e.g. {"core": 224, "in": 89, ...}.
-        Undirected edges count both ways."""
+        for nodes outside the core's weakly connected component. Returns the
+        field, with the part sizes in .sizes, e.g. {"core": 224, "in": 89,
+        ...}. Undirected edges count both ways.
+
+        Arguments:
+            name  the node field that gets each node's part"""
         import networkx as nx
         G = session.ns["toNetworkX"](directed=True)
         if len(G) == 0:
@@ -211,17 +225,24 @@ def install(session):
         return alpha, (alpha - 1) / math.sqrt(n), n
 
     def fitPowerLaw(field="degree", kmin=None, shift=0):
-        """fitPowerLaw(degree) fits a power law p(k) ~ k^-alpha to the values
-        of a numeric node field (or a list of numbers) from kmin up, by maximum likelihood (Newman,
-        Networks, eq. 10.9, with the -1/2 correction for whole numbers), not
-        by drawing a line through a log-log plot. With kmin left out it is
-        chosen as the value that makes the fitted distribution closest to the
-        data (the smallest Kolmogorov-Smirnov distance; Clauset, Shalizi and
-        Newman 2009). Returns {"alpha", "sigma" (its standard error), "kmin",
-        "n" (values in the tail), "ks"}. shift=a fits a power law in k + a
-        rather than k, as Price's model gives (p_k ~ (k + a)^-alpha); kmin and
-        the returned kmin stay in units of k. plotFrequency(degree, cumulative=true,
-        log=true, fit=true) draws the fit."""
+        """Fit a power law p(k) ~ k^-alpha to some values from kmin up, by
+        maximum likelihood (Newman, Networks, eq. 10.9, with the -1/2
+        correction for whole numbers), not by drawing a line through a log-log
+        plot. Returns {"alpha", "sigma" (its standard error), "kmin", "n"
+        (values in the tail), "ks"}. plotFrequency(degree, cumulative=true,
+        log=true, fit=true) draws the fit.
+
+        Arguments:
+            field  a numeric node field, or a list of numbers
+            kmin   the smallest value in the tail that is fitted (default: the
+                   value that makes the fitted distribution closest to the
+                   data, the smallest Kolmogorov-Smirnov distance; Clauset,
+                   Shalizi and Newman 2009)
+            shift  a: fit a power law in k + a rather than k, as Price's model
+                   gives (p_k ~ (k + a)^-alpha); kmin and the returned kmin
+                   stay in units of k
+
+        Example: fitPowerLaw(degree)"""
         from .model import as_field
         if isinstance(field, (list, tuple)):                 # plain numbers (a degree sequence)
             fname = "values"
@@ -325,19 +346,27 @@ def install(session):
         return {"selfloops": loops, "multiedges": multi}
 
     def makeConfigurationModel(degrees, simple=False, seed=0, layout=True):
-        """makeConfigurationModel([3, 2, 2, 1, ...]) replaces the graph with a
-        random network with exactly those degrees: each node gets that many
-        "stubs" (half-edges) and the stubs are paired up uniformly at random
-        (Newman, Networks, section 12.1). Some pairs make self-loops or join
-        nodes already joined; simple=true deletes those afterward (so some
-        degrees come out lower). degrees can be a node field of the current
-        graph, e.g. makeConfigurationModel(degree), which randomizes a network
-        keeping its degrees. The node field `stubs` keeps each node's intended
-        degree. The degrees must add up to an even number. Returns the counts of
-        self-loops and repeated edges. layout=false skips the force-directed
-        layout (for when you lay it out yourself). (GUESS's degree field counts a self-loop
-        once; in the book's convention it adds 2 to the degree, which is what
-        `stubs` holds.)"""
+        """Replace the graph with a random network with exactly the given
+        degrees: each node gets that many "stubs" (half-edges) and the stubs
+        are paired up uniformly at random (Newman, Networks, section 12.1).
+        Some pairs make self-loops or join nodes already joined. The node
+        field `stubs` keeps each node's intended degree. Returns the counts of
+        self-loops and repeated edges. (GUESS's degree field counts a
+        self-loop once; in the book's convention it adds 2 to the degree,
+        which is what `stubs` holds.)
+
+        Arguments:
+            degrees  a list of degrees, one per node, adding up to an even
+                     number; or a node field of the current graph, e.g.
+                     makeConfigurationModel(degree), which randomizes a
+                     network keeping its degrees
+            simple   true deletes self-loops and repeated edges afterward (so
+                     some degrees come out lower)
+            seed     random seed
+            layout   false skips laying out the new network (for when you lay
+                     it out yourself)
+
+        Example: makeConfigurationModel([3, 2, 2, 1])"""
         import random as _r
         ks = [int(round(k)) for k in _degrees_arg(degrees, "makeConfigurationModel")]
         if sum(ks) % 2:
@@ -365,13 +394,20 @@ def install(session):
         return made
 
     def makeExpectedDegree(weights, seed=0, layout=True):
-        """makeExpectedDegree([5.5, 3, 1.2, ...]) replaces the graph with a random
-        network in which each pair i, j is joined independently with
-        probability w_i w_j / sum(w) (at most 1), so node i's expected degree is
-        about w_i: the Chung-Lu model, the configuration model's cousin with
-        independent edges (Newman, Networks, section 12.1.2). weights can be a
-        node field of the current graph. No self-loops or repeated edges. The
-        node field `expected` keeps w. layout=false skips the layout."""
+        """Replace the graph with a random network in which each pair i, j is
+        joined independently with probability w_i w_j / sum(w) (at most 1),
+        so node i's expected degree is about w_i: the Chung-Lu model, the
+        configuration model's cousin with independent edges (Newman, Networks,
+        section 12.1.2). No self-loops or repeated edges. The node field
+        `expected` keeps w.
+
+        Arguments:
+            weights  each node's expected degree w: a list, or a node field of
+                     the current graph
+            seed     random seed
+            layout   false skips laying out the new network
+
+        Example: makeExpectedDegree([5.5, 3, 1.2])"""
         import random as _r
         w = [float(x) for x in _degrees_arg(weights, "makeExpectedDegree")]
         total = sum(w)
@@ -410,16 +446,24 @@ def install(session):
         print(f"generated {label}: {n} nodes, {len(edges)} edges")
 
     def makePriceModel(n, c=3, a=1.0, seed=0, layout=True):
-        """makePriceModel(n, c, a) grows a citation network by Price's model
-        (Newman, Networks, section 13.1): papers arrive one at a time, and each
-        cites c earlier papers (on average, when c isn't a whole number),
-        chosen with probability proportional to in-degree + a, so the
-        much-cited get cited more (cumulative advantage). The in-degrees end up
-        with a power-law tail of exponent 2 + a/c. Uses Newman's fast method:
-        with probability c/(c + a) copy a citation made by a random earlier
-        paper, otherwise pick a paper uniformly. Edges point from citing to
-        cited. The field `born` gives each node's and edge's arrival step (paper
-        k arrives at step k), so revealUpTo(step) replays the growth."""
+        """Replace the graph with a citation network grown by Price's model
+        (Newman, Networks, section 13.1): papers arrive one at a time, and
+        each cites earlier papers chosen with probability proportional to
+        in-degree + a, so the much-cited get cited more (cumulative
+        advantage). The in-degrees end up with a power-law tail of exponent
+        2 + a/c. Uses Newman's fast method: with probability c/(c + a) copy a
+        citation made by a random earlier paper, otherwise pick a paper
+        uniformly. Edges point from citing to cited. The field `born` gives
+        each node's and edge's arrival step (paper k arrives at step k), so
+        revealUpTo(step) replays the growth.
+
+        Arguments:
+            n       how many papers (nodes)
+            c       citations per paper (on average, when not a whole number)
+            a       the head start every paper gets: higher a weakens the
+                    rich-get-richer effect
+            seed    random seed
+            layout  false skips laying out the new network"""
         import random as _r
         n, c, a = int(n), float(c), float(a)
         if n < 2:
@@ -444,12 +488,21 @@ def install(session):
                {"born": (INTEGER, [s_ for s_, _t in edges])}, "makePriceModel", layout)
 
     def makeBlockModel(sizes, p_in, p_out=None, seed=0, layout=True):
-        """makeBlockModel([30, 30, 40], 0.3, 0.02) makes a stochastic block model:
-        nodes in groups of the given sizes, each pair inside a group joined with
-        probability p_in and each pair in different groups with p_out, so the
-        network has community structure (Newman, Networks, section 12.11.6).
-        p_in can instead be a matrix of probabilities between groups. The node
-        field `block` gives each node's group (0, 1, ...)."""
+        """Replace the graph with a stochastic block model: nodes in groups,
+        each pair joined with a probability set by the two nodes' groups, so
+        the network has community structure (Newman, Networks, section
+        12.11.6). The node field `block` gives each node's group (0, 1, ...).
+
+        Arguments:
+            sizes   the number of nodes in each group, a list
+            p_in    the probability of a tie inside a group; or a matrix of
+                    probabilities between every pair of groups
+            p_out   the probability of a tie between groups (needed unless
+                    p_in is a matrix)
+            seed    random seed
+            layout  false skips laying out the new network
+
+        Example: makeBlockModel([30, 30, 40], 0.3, 0.02)"""
         import random as _r
         sizes = [int(x) for x in sizes]
         if not sizes or min(sizes) < 1:
@@ -472,18 +525,27 @@ def install(session):
         _build(n, edges, False, {"block": (INTEGER, block)}, {}, "makeBlockModel", layout)
 
     def makeGrowingNetwork(n, m=2, gamma=1.0, a=1.0, extra=0.0, remove=0.0, seed=0, layout=True):
-        """makeGrowingNetwork(n, m, gamma, a) grows an undirected network one node
-        at a time (Newman, Networks, sections 13.2 and 13.4). Each new node links
-        to m existing nodes chosen with probability proportional to
-        (degree + a)^gamma: gamma = 1 is linear preferential attachment (a
-        power law), gamma < 1 gives a stretched exponential, gamma > 1
-        "condensation" where one node gets a finite share of all edges, and
-        gamma = 0 is uniform attachment. extra= adds that many edges per step
-        (on average) between existing nodes, both ends chosen the same way;
-        remove= deletes that many random edges per step. Every node and edge
-        has a `born` step; removed edges stay in the graph, hidden, with the
-        step they were removed in `died` (-1 for edges still there), so
-        revealUpTo(step) replays additions and removals."""
+        """Replace the graph with an undirected network grown one node at a
+        time (Newman, Networks, sections 13.2 and 13.4). Each new node links
+        to existing nodes chosen with probability proportional to (degree +
+        a)^gamma. Every node and edge has a `born` step; removed edges stay in
+        the graph, hidden, with the step they were removed in `died` (-1 for
+        edges still there), so revealUpTo(step) replays additions and
+        removals.
+
+        Arguments:
+            n       how many nodes
+            m       links each new node makes
+            gamma   the attachment exponent: 1 is linear preferential
+                    attachment (a power law), below 1 gives a stretched
+                    exponential, above 1 "condensation" where one node gets a
+                    finite share of all edges, and 0 is uniform attachment
+            a       the head start added to every node's degree
+            extra   edges added per step (on average) between existing nodes,
+                    both ends chosen the same way
+            remove  random edges deleted per step (on average)
+            seed    random seed
+            layout  false skips laying out the new network"""
         import numpy as np
         n, m = int(n), int(m)
         gamma, a, extra, remove = float(gamma), float(a), float(extra), float(remove)
@@ -538,15 +600,23 @@ def install(session):
             print(f"  {sum(1 for d in died if d >= 0)} edges were removed along the way (hidden; field died)")
 
     def makeCopyingModel(n, c=3, copy=0.5, seed=0, layout=True):
-        """makeCopyingModel(n, c, copy) grows a directed network by node copying
-        (Newman, Networks, section 13.5, after Kleinberg et al.): each new node
-        picks an existing node at random and goes through its c out-links; each
-        one is copied with probability `copy`, otherwise replaced by a link to
-        a node chosen uniformly at random. Without any preference this gives a
-        power-law in-degree distribution with exponent 1 + 1/copy (it is Price's
-        model with a = c(1 - copy)/copy). Starts from c + 1 nodes each linking
-        to all the others. Fields: `born` (arrival step, on nodes and edges)
-        and `copied` (the index of the node copied, -1 for the first nodes)."""
+        """Replace the graph with a directed network grown by node copying
+        (Newman, Networks, section 13.5, after Kleinberg et al.): each new
+        node picks an existing node at random and goes through its out-links;
+        each one is copied or else replaced by a link to a node chosen
+        uniformly at random. Without any preference this gives a power-law
+        in-degree distribution with exponent 1 + 1/copy (it is Price's model
+        with a = c(1 - copy)/copy). Starts from c + 1 nodes each linking to
+        all the others. Fields: `born` (arrival step, on nodes and edges) and
+        `copied` (the index of the node copied, -1 for the first nodes).
+
+        Arguments:
+            n       how many nodes
+            c       out-links per node
+            copy    the probability (0 to 1) that each link is copied rather
+                    than made at random
+            seed    random seed
+            layout  false skips laying out the new network"""
         import random as _r
         n, c, copy = int(n), int(c), float(copy)
         if c < 1 or n <= c + 1:
@@ -601,22 +671,29 @@ def install(session):
         return float(t.sum())
 
     def sbmClusters(count=2, degreeCorrected=True, restarts=5, seed=0, name="sbm_class"):
-        """sbmClusters(count) divides the nodes into count groups by fitting a
-        stochastic block model by maximum likelihood (Newman, Networks,
-        section 14.4; Karrer and Newman 2011): the groups that make the
-        observed edges most probable. degreeCorrected=True (the default)
-        allows hubs and small nodes in the same group; the plain model
-        (False) tends to put hubs in one group and everyone else in another,
-        as on the karate club. Uses Kernighan-Lin passes of single-node moves
-        from `restarts` random starts and keeps the best. Stores the groups in
-        sbm_class (0 = largest; name= another field) and returns them, with
-        the fit's log-likelihood in .loglik.
-        count=None chooses the number of groups too, by minimum description
-        length (Peixoto 2013): the fit plus the cost of describing the model,
-        so more groups must earn their place; it tries 1 to sqrt(n) (at most
-        12), printing each one's description length (lower is better).
-        Edge direction and self-loops are ignored. Meant for networks of up to
-        a few hundred nodes."""
+        """Divide the nodes into groups by fitting a stochastic block model by
+        maximum likelihood (Newman, Networks, section 14.4; Karrer and Newman
+        2011): the groups that make the observed edges most probable. Uses
+        Kernighan-Lin passes of single-node moves from random starts and
+        keeps the best. Returns the groups, with the fit's log-likelihood in
+        .loglik. Edge direction and self-loops are ignored. Meant for networks
+        of up to a few hundred nodes.
+
+        Arguments:
+            count            how many groups. None chooses the number too, by
+                             minimum description length (Peixoto 2013): the
+                             fit plus the cost of describing the model, so
+                             more groups must earn their place; it tries 1 to
+                             sqrt(n) (at most 12), printing each one's
+                             description length (lower is better)
+            degreeCorrected  true allows hubs and small nodes in the same
+                             group; the plain model (false) tends to put hubs
+                             in one group and everyone else in another, as on
+                             the karate club
+            restarts         how many random starts
+            seed             random seed
+            name             the node field that gets each node's group (0 =
+                             largest)"""
         import numpy as np
         nodes, nbrs = _adjacency_lists()
         nbrs = [[j for j in ns if j != i] for i, ns in enumerate(nbrs)]
@@ -745,16 +822,28 @@ def install(session):
         return M, np.bincount(grp, minlength=k).astype(float), np.bincount(grp, weights=deg, minlength=k)
 
     def makeLFR(n=250, tau1=2.5, tau2=1.5, mu=0.1, degree=10, maxDegree=None, minCommunity=20, seed=0, layout=True):
-        """makeLFR(n, tau1, tau2, mu) makes a Lancichinetti-Fortunato-Radicchi
-        benchmark network: power-law degrees (exponent tau1) and community sizes
-        (exponent tau2), with a share mu of each node's edges leaving its
-        community (Newman, Networks, section 14.6.2). mu near 0 gives obvious
-        communities; past about 0.5 they stop being communities at all. The
-        node field `community` holds the planted groups (0 = largest), to
-        compare with what an algorithm finds: compareClusters(louvain_class,
-        community). degree= is the mean degree. The construction fails for some
-        seeds, so up to ten seeds from seed= (default 0) are tried, the same
-        ones every time; if all fail, try larger communities or a lower mu."""
+        """Replace the graph with a Lancichinetti-Fortunato-Radicchi benchmark
+        network: power-law degrees and community sizes, with a share of each
+        node's edges leaving its community (Newman, Networks, section
+        14.6.2). The node field `community` holds the planted groups (0 =
+        largest), to compare with what an algorithm finds:
+        compareClusters(louvain_class, community).
+
+        Arguments:
+            n             how many nodes
+            tau1          the exponent of the power-law degrees
+            tau2          the exponent of the power-law community sizes
+            mu            the share of each node's edges leaving its
+                          community: near 0 gives obvious communities; past
+                          about 0.5 they stop being communities at all
+            degree        the mean degree
+            maxDegree     the largest degree (default: no cap set)
+            minCommunity  the smallest community size
+            seed          random seed. The construction fails for some seeds,
+                          so up to ten seeds from this one are tried, the same
+                          ones every time; if all fail, try larger
+                          communities or a lower mu
+            layout        false skips laying out the new network"""
         nx = __import__("networkx")
         seed = 0 if seed is None else seed
         G, last = None, None
@@ -790,10 +879,12 @@ def install(session):
         periphery that links to the core but hardly to itself (Newman, Networks,
         section 14.7.3; Borgatti and Everett's discrete model): the split that
         best matches the ideal pattern where every pair involving a core node
-        is linked and no pair of peripheral nodes is. Sets the node field
-        core (1 in the core, 0 outside; name= another) and returns it, with
+        is linked and no pair of peripheral nodes is. Returns the field, with
         .size (the core's size) and .fit (the correlation with the ideal
-        pattern). Direction is ignored."""
+        pattern). Direction is ignored.
+
+        Arguments:
+            name  the node field set to 1 in the core, 0 outside"""
         import numpy as np
         nodes, nbrs = _adjacency_lists()
         n = len(nodes)
@@ -840,12 +931,17 @@ def install(session):
         edges mostly point the same way (Newman, Networks, section 14.7.4): the
         SpringRank method (De Bacco, Larremore and Moore 2018), where each edge
         i -> j is a spring pulling i one unit above j, as in dominance networks
-        (i beat j) or who-hires-whose-graduates (j hired from i).
-        endorsements=true reads each edge the other way, j above i, for links,
-        citations or votes, where pointing to someone ranks them up. Sets the
-        node field rank (higher = above; name= another) and returns it, with
-        .agreement: the share of edges that agree with the ladder. alpha > 0
-        pulls ranks toward 0 (useful when the network is in pieces)."""
+        (i beat j) or who-hires-whose-graduates (j hired from i). Returns the
+        field, with .agreement: the share of edges that agree with the ladder.
+
+        Arguments:
+            name          the node field that gets each node's rank (higher =
+                          above)
+            alpha         above 0 pulls ranks toward 0 (useful when the
+                          network is in pieces)
+            endorsements  true reads each edge the other way, j above i, for
+                          links, citations or votes, where pointing to someone
+                          ranks them up"""
         import numpy as np
         gr = g()
         nodes = gr._nodes_list()

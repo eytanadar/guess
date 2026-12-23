@@ -144,21 +144,32 @@ def install(session):
 
     @cmd
     def makeRMat(n, m, a=0.57, b=0.19, c=0.19, d=0.05, seed=0, directed=True, layout=True):
-        """makeRMat(n, m) makes an R-MAT graph (Chakrabarti, Zhan & Faloutsos
-        2004; ported from SNAP): each of the m edges is placed by splitting the
-        adjacency matrix into four quarters again and again, going into the
-        top-left with probability a, top-right b, bottom-left c and
-        bottom-right d, until one cell is left. Uneven a, b, c, d give
-        heavy-tailed degrees, communities within communities and a small
-        diameter, like the web or social networks; a = b = c = d = 0.25 is an
-        ordinary random graph, and a larger a makes the hubs bigger. The
-        defaults are the paper's. a, b, c, d are rescaled to add up to 1. As in
-        SNAP, each level's probabilities get a little random noise (smoothing
-        the degree distribution). The matrix is 2^k wide for the smallest
-        2^k >= n; draws outside the n nodes, self-loops and repeats are thrown
-        away and redrawn, so you get exactly n nodes and m distinct edges
-        (directed=false: undirected). Up to about a million edges in a few
-        seconds."""
+        """Makes an R-MAT graph (Chakrabarti, Zhan & Faloutsos 2004; ported from
+        SNAP): each edge is placed by splitting the adjacency matrix into four
+        quarters again and again, going into the top-left with probability a,
+        top-right b, bottom-left c and bottom-right d, until one cell is left.
+        Uneven a, b, c, d give heavy-tailed degrees, communities within
+        communities and a small diameter, like the web or social networks; a = b
+        = c = d = 0.25 is an ordinary random graph, and a larger a makes the hubs
+        bigger. The defaults are the paper's. a, b, c, d are rescaled to add up
+        to 1. As in SNAP, each level's probabilities get a little random noise
+        (smoothing the degree distribution). The matrix is 2^k wide for the
+        smallest 2^k >= n; draws outside the n nodes, self-loops and repeats are
+        thrown away and redrawn, so you get exactly n nodes and m distinct edges.
+        Up to about a million edges in a few seconds.
+
+        Arguments:
+            n         how many nodes
+            m         how many edges
+            a         the chance of the top-left quarter (default 0.57)
+            b         the chance of the top-right quarter (default 0.19)
+            c         the chance of the bottom-left quarter (default 0.19)
+            d         the chance of the bottom-right quarter (default 0.05)
+            seed      random seed
+            directed  true makes directed edges, false undirected
+            layout    true lays the result out when it is small enough
+
+        Example: makeRMat(1000, 5000)"""
         n, m = whole("makeRMat", n=n, m=m)
         P = [float(x) for x in (a, b, c, d)]
         if n < 2:
@@ -174,20 +185,27 @@ def install(session):
 
     @cmd
     def makeGeoPrefAttach(n, m, radius, seed=0):
-        """makeGeoPrefAttach(n, m, radius) grows a network in space by
-        geometric preferential attachment (Flaxman, Frieze & Vera 2006; ported
-        from SNAP): nodes arrive one at a time at random places in the unit
-        square, and each links to m of the earlier nodes within distance
-        radius, picked with probability proportional to their degree + 1
-        (fewer if fewer are that close; a node with none nearby stays alone).
-        You get hubs, like preferential attachment, but only local ones:
-        degrees are heavy-tailed while every edge is short, as in road,
-        wireless or neighborhood networks. Nodes are drawn where they landed
-        (x, y), so the picture shows the geometry. (SNAP puts the points on a
-        sphere to avoid edge effects; nodes near the square's border here have
-        fewer neighbors.) `born` gives each node's and edge's arrival step,
-        so revealUpTo(step) replays the growth. Each step compares the new node
-        with all earlier ones: 10,000 nodes take a few seconds."""
+        """Grows a network in space by geometric preferential attachment (Flaxman,
+        Frieze & Vera 2006; ported from SNAP): nodes arrive one at a time at
+        random places in the unit square, and each links to m of the earlier
+        nodes within distance radius, picked with probability proportional to
+        their degree + 1 (fewer if fewer are that close; a node with none nearby
+        stays alone). You get hubs, like preferential attachment, but only local
+        ones: degrees are heavy-tailed while every edge is short, as in road,
+        wireless or neighborhood networks. Nodes are drawn where they landed (x,
+        y), so the picture shows the geometry. (SNAP puts the points on a sphere
+        to avoid edge effects; nodes near the square's border here have fewer
+        neighbors.) `born` gives each node's and edge's arrival step, so
+        revealUpTo(step) replays the growth. Each step compares the new node with
+        all earlier ones: 10,000 nodes take a few seconds.
+
+        Arguments:
+            n       how many nodes
+            m       how many earlier nodes each new node links to
+            radius  how far away, in the unit square, a node may link
+            seed    random seed
+
+        Example: makeGeoPrefAttach(500, 2, 0.1)"""
         n, m = whole("makeGeoPrefAttach", n=n, m=m)
         radius = float(radius)
         if n < 1 or m < 1:
@@ -200,15 +218,23 @@ def install(session):
 
     @cmd
     def makeRandomBipartite(n1, n2, m=None, p=None, seed=0, layout=True):
-        """makeRandomBipartite(n1, n2, m) makes a random two-mode network
-        (SNAP's GenRndBipart): n1 nodes a0, a1, ... and n2 nodes b0, b1, ...,
-        and m distinct edges, each joining an a to a b chosen uniformly at
-        random; with p= instead of m, every a-b pair is joined independently
-        with probability p. Nodes get `kind` (1 for the a's, 2 for the b's,
-        as makeFromPajek does for two-mode files), ready for
-        bipartiteLayout(kind), project(kind, 1) or nestedness(kind): a null
-        model for affiliation networks such as the Southern Women
-        (makeSample("davis")). Drawn in two rows (layout=false skips that)."""
+        """Makes a random two-mode network (SNAP's GenRndBipart): nodes a0, a1, ...
+        on one side and b0, b1, ... on the other. Nodes get `kind` (1 for the
+        a's, 2 for the b's, as makeFromPajek does for two-mode files), ready for
+        bipartiteLayout(kind), project(kind, 1) or nestedness(kind): a null model
+        for affiliation networks such as the Southern Women (makeSample("davis")).
+
+        Arguments:
+            n1      how many a nodes
+            n2      how many b nodes
+            m       how many distinct edges, each joining an a to a b chosen
+                    uniformly at random
+            p       instead of m: join every a-b pair independently with this
+                    probability
+            seed    random seed
+            layout  true draws the two sides in two rows
+
+        Example: makeRandomBipartite(20, 30, 60)"""
         n1, n2 = whole("makeRandomBipartite", n1=n1, n2=n2)
         if n1 < 1 or n2 < 1:
             raise GuessError("makeRandomBipartite: n1 and n2 should be at least 1")
@@ -233,19 +259,20 @@ def install(session):
 
     @cmd
     def makeHierarchical(levels=3):
-        """makeHierarchical(levels) builds the Ravasz-Barabasi deterministic
-        hierarchical network (Ravasz & Barabasi 2003; ported from SNAP's
-        GenBaraHierar), with 5^levels nodes: start from a module of 5 (a hub
-        joined to a ring of 4), make 4 copies of it and link the outer nodes
-        of the copies to the original hub; make 4 copies of those 25, link
-        the nodes that are outer at every level to the main hub; and so on.
-        Degrees follow a power law, yet clustering stays high, and the
-        clustering of a node falls with its degree as C(k) ~ 1/k: hubs join
-        modules that aren't otherwise linked. Try
-        plotScatter(degree, clustering). Fields: `module` (which 5-node module,
-        0, 1, ...) and `level` (0 for outer nodes, 1 for a module's hub, 2 for
-        the hub of 25, ..., levels for the main hub nd0). Drawn as the paper's
-        nested squares. levels runs from 1 to 6 (15,625 nodes)."""
+        """Builds the Ravasz-Barabasi deterministic hierarchical network (Ravasz &
+        Barabasi 2003; ported from SNAP's GenBaraHierar), with 5^levels nodes:
+        start from a module of 5 (a hub joined to a ring of 4), make 4 copies of
+        it and link the outer nodes of the copies to the original hub; make 4
+        copies of those 25, link the nodes that are outer at every level to the
+        main hub; and so on. Degrees follow a power law, yet clustering stays
+        high, and the clustering of a node falls with its degree as C(k) ~ 1/k:
+        hubs join modules that aren't otherwise linked. Try plotScatter(degree,
+        clustering). Fields: `module` (which 5-node module, 0, 1, ...) and
+        `level` (0 for outer nodes, 1 for a module's hub, 2 for the hub of 25,
+        ..., levels for the main hub nd0). Drawn as the paper's nested squares.
+
+        Arguments:
+            levels  how many levels, from 1 to 6 (15,625 nodes; default 3)"""
         (levels,) = whole("makeHierarchical", levels=levels)
         if not 1 <= levels <= 6:
             raise GuessError("makeHierarchical: levels should be between 1 and 6 (5^levels nodes)")
@@ -263,11 +290,19 @@ def install(session):
 
     @cmd
     def makeRandomRegular(n, k, seed=0, layout=True):
-        """makeRandomRegular(n, k) makes a random network in which every node
-        has exactly k neighbors (no self-loops or repeated edges), chosen
-        uniformly among all such networks (SNAP's GenRndDegK; networkx's
-        random_regular_graph). The null model with no degree variation at
-        all: compare clustering or path lengths against it. n x k must be even."""
+        """Makes a random network in which every node has exactly k neighbors (no
+        self-loops or repeated edges), chosen uniformly among all such networks
+        (SNAP's GenRndDegK; networkx's random_regular_graph). The null model with
+        no degree variation at all: compare clustering or path lengths against
+        it.
+
+        Arguments:
+            n       how many nodes
+            k       how many neighbors each node has; n x k must be even
+            seed    random seed
+            layout  true lays the result out when it is small enough
+
+        Example: makeRandomRegular(100, 4)"""
         n, k = whole("makeRandomRegular", n=n, k=k)
         if not 0 <= k < n:
             raise GuessError("makeRandomRegular: k should be between 0 and n - 1")

@@ -309,13 +309,19 @@ def load(session, data):
 
 def install(session):
     def saveSession(filename="session.guess"):
-        """Save the graph, fields, states, hulls, legends and view to a .guess file
-        (downloaded by the browser). User variables are not saved."""
+        """Saves the graph, fields, states, hulls, legends and view to a .guess
+        file (downloaded by the browser). User variables are not saved.
+
+        Arguments:
+            filename  the file to write (default session.guess)"""
         text = json.dumps(serialize(session))
         _write_and_offer(session, filename, text)
 
     def makeFromSession(filename):
-        """Load a .guess session file, replacing the current graph."""
+        """Loads a .guess session file, replacing the current graph.
+
+        Arguments:
+            filename  the .guess file to read"""
         with open(filename, encoding="utf-8") as fh:
             data = json.load(fh)
         load(session, data)
@@ -325,9 +331,14 @@ def install(session):
               f"{len(session.graph._nodes)} nodes, {len(session.graph._edges)} edges")
 
     def exportApp(filename="app.guess", script=None):
-        """Save a session that opens as an app: with ?app=1 the console is hidden
-        and `script` (Gython source, or the name of a .py file) runs on load —
-        e.g. to dock panels and set graphevents handlers."""
+        """Saves a session that opens as an app: with ?app=1 the console is hidden
+        and a script runs on load, e.g. to dock panels and set graphevents
+        handlers.
+
+        Arguments:
+            filename  the file to write (default app.guess)
+            script    the code to run on load: Gython source, or the name of a .py
+                      file (default: none)"""
         if script is not None and os.path.exists(str(script)):
             with open(script, encoding="utf-8") as fh:
                 script = fh.read()

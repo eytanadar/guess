@@ -162,18 +162,26 @@ def install(session):
                          sliders=sliders, title=title)
 
     def exportHTML(filename="graph.html", title=None, hidden=False, fields=True, states=None, sliders=None):
-        """exportHTML("graph.html") writes the graph as one self-contained web
-        page: open it in any browser, from disk or a web server, with nothing
+        """Writes the graph as one self-contained web page: open it in any browser, from disk or a web server, with nothing
         else to install. It shows the graph as drawn here (colors, sizes,
         shapes, labels, legends, images) and lets the reader pan and zoom,
         search by name, hover for a node's fields, click to see its neighbors
         and click a legend entry to hide or show that color.
-        states=[1999, 2000] (or states=true for every saved state) adds a player
-        that animates between states saved with saveState: positions, sizes,
-        colors and which elements are visible. sliders=["degree", "weight"]
-        adds a slider per number field that hides nodes or edges below it.
-        hidden=true includes hidden nodes and edges; fields=false leaves the
-        data fields out (a smaller, more private page)."""
+
+        Arguments:
+            filename  the page's file name
+            title     the page's title (default: the graph's name, else "Graph")
+            hidden    true includes hidden nodes and edges
+            fields    false leaves the data fields out (a smaller, more private
+                      page)
+            states    a list of states saved with saveState, e.g. [1999, 2000],
+                      or true for every saved state: adds a player that
+                      animates between them (positions, sizes, colors and
+                      which elements are visible)
+            sliders   a list of number fields, e.g. ["degree", "weight"]: adds
+                      a slider per field that hides nodes or edges below it
+
+        Example: exportHTML("graph.html", sliders=["degree"])"""
         name = title or getattr(session.graph, "name", None) or "Graph"
         text = render(_data(str(name), hidden, fields, states, sliders), str(name))
         _write_and_offer(session, str(filename), text)
@@ -182,18 +190,34 @@ def install(session):
 
     def exportEmbed(filename="graph.json", title=None, hidden=False, fields=True, states=None, sliders=None,
                     script=True):
-        """exportEmbed("graph.json") writes the graph for embedding in your own
-        web page: the data as JSON and, next to it, guess-view.js (script=false
-        skips the script when you already have it). In the page:
+        """Writes the graph for embedding in your own web page: the data as JSON
+        and, next to it, guess-view.js. The element does everything
+        exportHTML's page does, and several can share a page.
+
+        Arguments:
+            filename  the JSON file's name
+            title     a title shown above the graph (default: none)
+            hidden    true includes hidden nodes and edges
+            fields    false leaves the data fields out (a smaller, more private
+                      page)
+            states    a list of states saved with saveState, e.g. [1999, 2000],
+                      or true for every saved state: adds a player that
+                      animates between them (positions, sizes, colors and
+                      which elements are visible)
+            sliders   a list of number fields, e.g. ["degree", "weight"]: adds
+                      a slider per field that hides nodes or edges below it
+            script    false skips writing guess-view.js, when you already have it
+
+        In the page:
             <script src="guess-view.js"></script>
             <guess-graph src="graph.json" style="height:500px"></guess-graph>
-        The element does everything exportHTML's page does (title=, states=,
-        sliders=, hidden=, fields= work the same way), and several can share a
-        page. From the page's own script: el.select("bob"), el.highlight(["bob",
+        From the page's own script: el.select("bob"), el.highlight(["bob",
         "alice"]) (null clears), el.zoomTo(["bob", "alice"]) (center and zoom on
         them), el.fit(), el.camera / el.setCamera({x, y, zoom}), el.showState(2);
         the element fires "nodeselect" and "nodehover" events (event.detail has
-        the node's name, label and fields, or is null)."""
+        the node's name, label and fields, or is null).
+
+        Example: exportEmbed("graph.json")"""
         filename = str(filename)
         _write_and_offer(session, filename, _blob(_data(title, hidden, fields, states, sliders)))
         if script:

@@ -77,12 +77,15 @@ def summary(session):
 
 def install(session):
     def connectAssistant(port=7777):
-        """connectAssistant() connects this page to an AI assistant through the
+        """Connect this page to an AI assistant through the
         GUESS MCP bridge (mcp/guess-mcp.mjs, which the assistant starts; see
         the manual). The assistant can then run Gython here, read a summary
         of the graph and the command help, and see the view. Everything it
         runs appears in the console marked "assistant" and can be undone.
-        disconnectAssistant() ends it. port= must match GUESS_MCP_PORT."""
+        disconnectAssistant() ends it.
+
+        Arguments:
+            port  the bridge's port; must match GUESS_MCP_PORT"""
         try:
             p = int(port)
         except (TypeError, ValueError):

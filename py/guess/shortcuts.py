@@ -43,20 +43,29 @@ def install(session):
 
     @cmd
     def edgeBetween(a, b):
-        """edgeBetween("Alice", "Bob") is the set of edges joining two nodes
-        (given by name or as nodes), in either direction; usually one edge,
-        empty when they aren't linked. edgeBetween(a, b).color = red styles it;
-        edgeBetween(a, b)[0] is the edge itself."""
+        """The set of edges joining two nodes, in either direction; usually one
+        edge, empty when they aren't linked. edgeBetween(a, b).color = red
+        styles it; edgeBetween(a, b)[0] is the edge itself.
+
+        Arguments:
+            a  one node, or its name
+            b  the other node, or its name
+
+        Example: edgeBetween("Alice", "Bob")"""
         a, b = node(a, "edgeBetween"), node(b, "edgeBetween")
         return GSet(joining(a, b), annotation=f"{a._name} - {b._name}")
 
     @cmd
     def pathEdges(path):
-        """pathEdges(path) is the set of edges along a path given as a list of
-        nodes (or names), e.g. pathEdges(["a", "b", "c"]).width = 4. For each
-        step a -> b: the edges that go that way (undirected ones, or directed
-        a -> b; parallel edges included), or, if there are none, any edge
-        joining the two. A step with no edge is skipped."""
+        """The set of edges along a path. For each step a -> b: the edges that go
+        that way (undirected ones, or directed a -> b; parallel edges included),
+        or, if there are none, any edge joining the two. A step with no edge is
+        skipped.
+
+        Arguments:
+            path  a list of nodes (or names), in order
+
+        Example: pathEdges(["a", "b", "c"]).width = 4"""
         nodes = [node(x, "pathEdges") for x in path if isinstance(x, (Node, str))]
         out = []
         for a, b in zip(nodes, nodes[1:]):

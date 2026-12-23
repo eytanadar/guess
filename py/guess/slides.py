@@ -26,8 +26,13 @@ def install(session):
 
     @cmd
     def addSlide(note="", camera=None, at=None):
-        """addSlide(note) saves the current graph (as a state) and view as a slide;
-        camera=[x, y, zoom] is filled in by the page; at=k inserts it at k."""
+        """Save the current graph (as a state) and view as a slide. Returns the
+        slide's index.
+
+        Arguments:
+            note    the slide's note
+            camera  the view as [x, y, zoom] (filled in by the page)
+            at      insert the slide at this index (default: at the end)"""
         from .states import Snapshot
         key = f"slide:{len(view.slides) + 1}:{id(object())}"
         g.states[key] = Snapshot(g)
@@ -42,7 +47,11 @@ def install(session):
 
     @cmd
     def showSlide(index, duration=1200):
-        """showSlide(index) morphs the graph to slide index's state and moves the camera."""
+        """Morph the graph to a slide's state and move the camera to its view.
+
+        Arguments:
+            index     the slide's index, from 0
+            duration  how long the morph takes, in milliseconds"""
         k = int(index)
         if not 0 <= k < len(view.slides):
             raise GuessError(f"no slide {k} (there are {len(view.slides)})")
@@ -60,7 +69,10 @@ def install(session):
 
     @cmd
     def removeSlide(index):
-        """removeSlide(index) deletes slide index."""
+        """Delete a slide.
+
+        Arguments:
+            index  the slide's index, from 0"""
         k = int(index)
         if not 0 <= k < len(view.slides):
             raise GuessError(f"no slide {k}")
@@ -71,7 +83,11 @@ def install(session):
 
     @cmd
     def moveSlide(index, to):
-        """moveSlide(index, to) moves slide index to position to."""
+        """Move a slide to another position.
+
+        Arguments:
+            index  the slide's index, from 0
+            to     its new index"""
         s = view.slides.pop(int(index))
         view.slides.insert(int(to), s)
         view.changed()
@@ -79,7 +95,11 @@ def install(session):
 
     @cmd
     def noteSlide(index, note):
-        """noteSlide(index, note) changes slide index's note."""
+        """Change a slide's note.
+
+        Arguments:
+            index  the slide's index, from 0
+            note   the new note"""
         view.slides[int(index)]["note"] = str(note)
         view.changed()
         announce(int(index))

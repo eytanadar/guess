@@ -104,16 +104,22 @@ def install(session):
 
     @cmd
     def harmonicScores(positive, negative, weight="weight", name="hscore"):
-        """harmonicScores(positive, negative) learns from a few labeled nodes
-        (Zhu, Ghahramani and Lafferty 2003): the positive nodes are held at 1,
-        the negative ones at 0, and every other node gets the weighted average
-        of its neighbors. A node's score is the chance that a random walk from
-        it reaches a positive node before a negative one, so it says how far
-        each node leans to each side; e.g. seed words "good" and "bad" in a
-        word network give every other word a sentiment. Directions are
-        ignored; weight= names the edge weights. Nodes in parts of the graph
-        with no seed get no score (None). Stored in hscore (name=...);
-        returns the field."""
+        """Learns from a few labeled nodes (Zhu, Ghahramani and Lafferty
+        2003): the positive nodes are held at 1, the negative ones at 0, and
+        every other node gets the weighted average of its neighbors. A node's
+        score is the chance that a random walk from it reaches a positive node
+        before a negative one, so it says how far each node leans to each
+        side; e.g. seed words "good" and "bad" in a word network give every
+        other word a sentiment. Directions are ignored. Nodes in parts of the
+        graph with no seed get no score (None). Returns the field.
+
+        Arguments:
+            positive  the seed node or nodes held at 1 (a node, list or set)
+            negative  the seed node or nodes held at 0; none may also be
+                      positive
+            weight    edge field used as the edge weights; edges with weight
+                      0 or less are left out (None: every edge counts 1)
+            name      node field the scores are stored in"""
         pos, neg = nodes_of(positive, "positive"), nodes_of(negative, "negative")
         if set(pos) & set(neg):
             raise GuessError("a node can't be both positive and negative")
@@ -131,18 +137,26 @@ def install(session):
 
     @cmd
     def walkDistance(source, method="commute", weight="weight", name=None):
-        """walkDistance(v) measures how far every node is from v for a random
+        """Measures how far every node is from the source for a random
         walker, counting every route rather than only the shortest (the
-        electrical view of random walks, Doyle and Snell 1984):
-          "commute"     the expected number of steps to walk from v to the node
-                        and back (the default)
-          "resistance"  the effective resistance between them, treating each
-                        edge as a resistor of 1/weight; commute time is this
-                        times the total weight x 2
-        Two nodes joined by many routes are close even when no single path is
-        short, which makes it a semantic distance in word networks. Directions
-        are ignored. Nodes the walker can't reach get None. Stored in a field
-        named after the method (name=...); returns the field."""
+        electrical view of random walks, Doyle and Snell 1984). Two nodes
+        joined by many routes are close even when no single path is short,
+        which makes it a semantic distance in word networks. Directions are
+        ignored. Nodes the walker can't reach get None. Returns the field.
+
+        Arguments:
+            source  the node to measure from (if given a set, its first node)
+            method  "commute" (the expected number of steps to walk from the
+                    source to the node and back) or "resistance" (the
+                    effective resistance between them, treating each edge as
+                    a resistor of 1/weight; commute time is this times twice
+                    the total weight)
+            weight  edge field used as the edge weights; edges with weight 0
+                    or less are left out (None: every edge counts 1)
+            name    node field the distances are stored in (default: named
+                    after the method)
+
+        Example: walkDistance(v, "resistance")"""
         if method not in ("commute", "resistance"):
             raise GuessError('method should be "commute" or "resistance"')
         src = nodes_of(source, "walkDistance")[0]

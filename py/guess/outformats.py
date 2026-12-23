@@ -1106,18 +1106,28 @@ def install(session):
         raise GuessError(f"setFormat: {target!r} is not a kind or a command (kinds: {', '.join(KINDS)})")
 
     def showAs(value, format="list"):
-        """showAs(value, format) prints value in an output format, as value >> format
-        does: showAs(louvainClusters(), table), showAs(sel, "summary"). Formats: list,
-        folded, table, summary, count, plain (see formats())."""
+        """Print a value in an output format, as value >> format does.
+
+        Arguments:
+            value   the value to show
+            format  the format: list, folded, table, summary, count or plain
+                    (see formats()), by name or as the format itself
+
+        Example: showAs(louvainClusters(), table); showAs(sel, "summary")"""
         session.display(Formatted(value, to_format(session, format)))
 
     def setFormat(target, format=None):
-        """setFormat(kind, format) shows every value of that kind in format from now
-        on: setFormat("groups", table), setFormat("set", summary). The kind can
-        instead be a command, for just its results: setFormat(louvainClusters, table).
-        Kinds: node, edge, set, groups, values, fieldvalue, dict, other. format can
-        be a function: it gets the value and returns what to show.
-        setFormat(kind) (or format None) goes back to the default."""
+        """Show every value of a kind in a format from now on.
+
+        Arguments:
+            target  the kind of value: node, edge, set, groups, values,
+                    fieldvalue, dict or other; or a command, for just its
+                    results: setFormat(louvainClusters, table)
+            format  the format (see formats()), or a function that gets the
+                    value and returns what to show. None goes back to the
+                    default
+
+        Example: setFormat("groups", table); setFormat("set", summary)"""
         name = target_name(target)
         if format is None or as_format(session, format) is session.out_formats["list"]:
             session.out_settings.pop(name, None)

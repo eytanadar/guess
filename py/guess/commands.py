@@ -30,33 +30,51 @@ def install(session):
 
     @cmd
     def makeFromGDF(filename):
-        """Replace the current graph with the contents of a GDF file."""
+        """Replace the current graph with the contents of a GDF file.
+
+        Arguments:
+            filename  path of the .gdf file to read"""
         _load(filename, gdf.read, "GDF")
 
     @cmd
     def makeFromVNA(filename):
-        """makeFromVNA("net.vna") replaces the current graph with a NetDraw VNA
+        """Replace the current graph with a NetDraw VNA
         file: node attributes become node fields, each relation column of the
         ties an edge field (ties are directed; a row with every relation 0 is no
         tie), and the node and tie properties (x, y, color, size, shortlabel,
-        active) set positions, colors, sizes, labels and what's visible."""
+        active) set positions, colors, sizes, labels and what's visible.
+
+        Arguments:
+            filename  path of the .vna file to read
+
+        Example: makeFromVNA("net.vna")"""
         _load(filename, formats.read_vna, "VNA")
 
     @cmd
     def makeFromTLP(filename):
-        """makeFromTLP("graph.tlp") replaces the current graph with a Tulip TLP
+        """Replace the current graph with a Tulip TLP
         file: its nodes and (directed) edges, labels, positions, colors and sizes
         (viewLabel, viewLayout, viewColor, viewSize), its other properties as
-        fields, and each node's subgraph (cluster) in the node field `subgraph`."""
+        fields, and each node's subgraph (cluster) in the node field `subgraph`.
+
+        Arguments:
+            filename  path of the .tlp file to read
+
+        Example: makeFromTLP("graph.tlp")"""
         _load(filename, formats.read_tlp, "Tulip")
 
     @cmd
     def makeFromGephi(filename):
-        """makeFromGephi("project.gephi") replaces the current graph with the
+        """Replace the current graph with the
         graph in a Gephi project: nodes and edges, their columns as fields,
         positions, colors and sizes, edge weights, edge types (the edge field
         `relation`) and time intervals (as ranges, see showTime). Columns that
-        change over time become text ("3 [1920, 1925]; 5 [1925, 1930]")."""
+        change over time become text ("3 [1920, 1925]; 5 [1925, 1930]").
+
+        Arguments:
+            filename  path of the .gephi project file to read
+
+        Example: makeFromGephi("project.gephi")"""
         from . import gephi
         with open(filename, "rb") as fh:
             data = fh.read()
@@ -67,17 +85,23 @@ def install(session):
 
     @cmd
     def makeFromPajek(filename, network=None):
-        """makeFromPajek("file.net") replaces the current graph with a Pajek
+        """Replace the current graph with a Pajek
         network; nodes are named pajek1, pajek2, ... with the file's labels.
         Arcs are directed, edges undirected, line values become `weight`.
         Relation numbers (*Arcs :2 "friend") go into the edge field `relation`;
         a two-mode network (*Vertices 30 10) gets a node field `kind` (1 for the
         first 10 vertices, 2 for the rest), ready for project(kind, 1); time
         intervals like [5-10,12-*] become ranges for showTime and rcontains.
-        A Pajek project (.paj) loads its first network (network=2 or
-        network="name" picks another) and each partition (INTEGER field),
-        vector (DOUBLE field), permutation (INTEGER field) and cluster (BOOLEAN
-        field) that fits its vertices."""
+        A Pajek project (.paj) loads one network and each partition (INTEGER
+        field), vector (DOUBLE field), permutation (INTEGER field) and cluster
+        (BOOLEAN field) that fits its vertices.
+
+        Arguments:
+            filename  path of the Pajek file (.net, or a .paj project)
+            network   for a .paj project, which network to load: its number
+                      (1, 2, ...) or its name (default: the first)
+
+        Example: makeFromPajek("file.net")"""
         _load(filename, lambda gr, text: formats.read_pajek(gr, text, network), "Pajek")
 
     def _pajek_fields(fields):
@@ -87,12 +111,21 @@ def install(session):
 
     @cmd
     def exportPajek(filename=None, partitions=None, vectors=None):
-        """exportPajek("graph.net") writes the graph for Pajek: vertices with
-        labels and positions, directed edges as *Arcs and undirected ones as
-        *Edges with their weights (and time ranges). partitions= and vectors=
-        take node fields (one, or a list) and write a Pajek project (.paj)
-        instead, e.g. exportPajek("g.paj", partitions=[cluster], vectors=pagerank).
-        A text field is numbered 1, 2, ... in sorted order. Offered as a download."""
+        """Write the graph for Pajek: vertices with labels and positions,
+        directed edges as *Arcs and undirected ones as *Edges with their
+        weights (and time ranges). Offered as a download.
+
+        Arguments:
+            filename    file to write (default: graph.net, or graph.paj when
+                        partitions or vectors are given)
+            partitions  node fields (one, or a list) to write as Pajek
+                        partitions; giving any makes a Pajek project (.paj).
+                        A text field is numbered 1, 2, ... in sorted order
+            vectors     number node fields (one, or a list) to write as Pajek
+                        vectors in the project
+
+        Example: exportPajek("graph.net")
+        Example: exportPajek("g.paj", partitions=[cluster], vectors=pagerank)"""
         parts, vecs = _pajek_fields(partitions), _pajek_fields(vectors)
         if filename is None:
             filename = "graph.paj" if parts or vecs else "graph.net"
@@ -114,30 +147,51 @@ def install(session):
 
     @cmd
     def readPartition(filename, name=None):
-        """readPartition("groups.clu") adds a Pajek partition as an INTEGER node
-        field, one value per vertex in Pajek order (pajek1, pajek2, ... for a
-        graph from makeFromPajek). name= names the field (default: the file's name)."""
+        """Add a Pajek partition as an INTEGER node field, one value per vertex
+        in Pajek order (pajek1, pajek2, ... for a graph from makeFromPajek).
+
+        Arguments:
+            filename  path of the .clu file to read
+            name      name of the new field (default: the file's name)
+
+        Example: readPartition("groups.clu")"""
         return _read_values(filename, name, "INTEGER")
 
     @cmd
     def readVector(filename, name=None):
-        """readVector("sizes.vec") adds a Pajek vector as a DOUBLE node field, one
-        value per vertex in Pajek order. name= names the field (default: the file's name)."""
+        """Add a Pajek vector as a DOUBLE node field, one value per vertex in
+        Pajek order.
+
+        Arguments:
+            filename  path of the .vec file to read
+            name      name of the new field (default: the file's name)
+
+        Example: readVector("sizes.vec")"""
         return _read_values(filename, name, "DOUBLE")
 
     @cmd
     def readPermutation(filename, name=None):
-        """readPermutation("order.per") adds a Pajek permutation as an INTEGER node
-        field: each vertex's place in an order (1 to n, each once), in Pajek vertex
-        order, e.g. for sortBy(order) or circleLayout(order). name= names the field
-        (default: the file's name)."""
+        """Add a Pajek permutation as an INTEGER node field: each vertex's place
+        in an order (1 to n, each once), in Pajek vertex order, e.g. for
+        sortBy(order) or circleLayout(order).
+
+        Arguments:
+            filename  path of the .per file to read
+            name      name of the new field (default: the file's name)
+
+        Example: readPermutation("order.per")"""
         return _read_values(filename, name, "INTEGER", order=True)
 
     @cmd
     def readCluster(filename, name=None):
-        """readCluster("core.cls") reads a Pajek cluster, a list of vertex numbers,
-        as a BOOLEAN node field (true for its vertices) and returns those nodes.
-        name= names the field (default: the file's name)."""
+        """Read a Pajek cluster, a list of vertex numbers, as a BOOLEAN node
+        field (true for its vertices) and return those nodes.
+
+        Arguments:
+            filename  path of the .cls file to read
+            name      name of the new field (default: the file's name)
+
+        Example: readCluster("core.cls")"""
         text = _read_text(filename)
         f, nodes = formats.read_pajek_cluster(g, text, name or os.path.splitext(os.path.basename(filename))[0])
         print(f"added node field {f.name} from {os.path.basename(filename)}: {len(nodes)} nodes")
@@ -145,16 +199,28 @@ def install(session):
 
     @cmd
     def exportPartition(field, filename=None):
-        """exportPartition(cluster) writes a node field as a Pajek partition
-        (cluster.clu), in the vertex order exportPajek uses. A text field is
-        numbered 1, 2, ... in sorted order; no value is 0. Offered as a download."""
+        """Write a node field as a Pajek partition, in the vertex order
+        exportPajek uses. A text field is numbered 1, 2, ... in sorted order;
+        no value is 0. Offered as a download.
+
+        Arguments:
+            field     the node field to write (a field or its name)
+            filename  file to write (default: the field's name + .clu)
+
+        Example: exportPartition(cluster)"""
         f = _field(field)
         _offer(filename or f"{f.name}.clu", formats.write_pajek_values(g, f, "partition"))
 
     @cmd
     def exportVector(field, filename=None):
-        """exportVector(pagerank) writes a number node field as a Pajek vector
-        (pagerank.vec), in the vertex order exportPajek uses. Offered as a download."""
+        """Write a number node field as a Pajek vector, in the vertex order
+        exportPajek uses. Offered as a download.
+
+        Arguments:
+            field     the number node field to write (a field or its name)
+            filename  file to write (default: the field's name + .vec)
+
+        Example: exportVector(pagerank)"""
         f = _field(field)
         _offer(filename or f"{f.name}.vec", formats.write_pajek_values(g, f, "vector"))
 
@@ -163,7 +229,10 @@ def install(session):
         """Replace the current graph with a GML file (Graph Modeling Language, as
         written by networkx, igraph, yEd and Cytoscape: labels, graphics x/y,
         fill color, size and shape, and every other attribute as a field). For
-        compatibility with GUESS 2006, a GraphML (XML) file works too."""
+        compatibility with GUESS 2006, a GraphML (XML) file works too.
+
+        Arguments:
+            filename  path of the .gml (or GraphML) file to read"""
         with open(filename, encoding="utf-8", errors="replace") as fh:
             xml = fh.read(4096).lstrip().startswith("<")
         if xml:
@@ -173,7 +242,10 @@ def install(session):
 
     @cmd
     def makeFromGraphML(filename):
-        """Replace the current graph with a GraphML file."""
+        """Replace the current graph with a GraphML file.
+
+        Arguments:
+            filename  path of the .graphml file to read"""
         _load(filename, formats.read_graphml, "GraphML")
 
     @cmd
@@ -181,18 +253,27 @@ def install(session):
         """Replace the current graph with a Graphviz DOT file (.dot, .gv): node
         and edge statements, subgraphs (cluster_* members get a `cluster` field),
         default attributes; pos, color/fillcolor, label, width/height, shape,
-        penwidth and weight map to GUESS, other attributes become fields."""
+        penwidth and weight map to GUESS, other attributes become fields.
+
+        Arguments:
+            filename  path of the .dot or .gv file to read"""
         from . import dot
         _load(filename, dot.read_dot, "DOT")
 
     @cmd
     def makeFromMermaid(filename, layout=True):
-        """makeFromMermaid("chart.mmd") replaces the current graph with a Mermaid
+        """Replace the current graph with a Mermaid
         flowchart (flowchart/graph TD, LR, ...): node shapes and labels, every link
         form (-->, ---, -.->, ==>, --o, <-->, with labels), chains and & groups,
         subgraphs (a `cluster` field, drawn as labeled hulls), style, classDef
-        and class colors. Mermaid has no positions, so the chart is laid out in
-        layers in its own direction (layout=false scatters the nodes instead)."""
+        and class colors.
+
+        Arguments:
+            filename  path of the Mermaid file (.mmd) to read
+            layout    true lays the chart out in layers in its own direction
+                      (Mermaid has no positions); false scatters the nodes
+
+        Example: makeFromMermaid("chart.mmd")"""
         from . import mermaid
         from .model import scatter_position
         with open(filename, encoding="utf-8", errors="replace") as fh:
@@ -216,38 +297,53 @@ def install(session):
 
     @cmd
     def makeFromDL(filename):
-        """Replace the current graph with a UCINET DL file (fullmatrix, edgelist1, nodelist1)."""
+        """Replace the current graph with a UCINET DL file (fullmatrix, edgelist1, nodelist1).
+
+        Arguments:
+            filename  path of the DL file to read"""
         _load(filename, formats.read_dl, "DL")
 
     @cmd
     def makeFromGEXF(filename):
         """Replace the current graph with a GEXF file (Gephi's format): attributes,
-        colors, positions, sizes, edge weights and thickness."""
+        colors, positions, sizes, edge weights and thickness.
+
+        Arguments:
+            filename  path of the .gexf file to read"""
         _load(filename, gexf.read_gexf, "GEXF")
 
     @cmd
     def makeFromCSV(filename, nodes=None, directed=False, source=None, target=None, interaction=None,
                     weight=None, header=True, id=None):  # noqa: A002
-        """makeFromCSV("edges.csv") replaces the graph with a spreadsheet table as
-        Gephi reads it: an edge table (Source, Target[, Type, Weight, Label, ...]),
-        an adjacency matrix or an adjacency list. makeFromCSV("edges.csv",
-        "nodes.csv") also reads a node table (Id[, Label, ...]). Opening just a node
-        table adds its columns to the current graph's nodes (matched by Id).
-        Other columns become fields. Edges are undirected by default (directed=false)
-        unless a Type column says otherwise; directed=true makes edges without a
-        Type directed.
+        """Replace the graph with a spreadsheet table as Gephi reads it: an
+        edge table (Source, Target[, Type, Weight, Label, ...]), an adjacency
+        matrix or an adjacency list. Opening just a node table adds its columns
+        to the current graph's nodes (matched by Id). Other columns become
+        fields. As in Cytoscape, any columns can hold the edges (source=,
+        target=). A node table needs an Id column (or id=); a name column
+        becomes the label when there is no Label column.
 
-        As in Cytoscape, any columns can hold the edges: source= and target=
-        name them (by header, or number from 0), interaction= the type of
-        interaction (stored in the edge field `interaction`) and weight= the
-        weight: makeFromCSV("ppi.tsv", source="gene_a", target="gene_b",
-        interaction="type"). header=false reads a table without a header row
-        (columns col1, col2, …; source=0, target=1 pick them).
-        A node table needs an Id column, or id= names the column that holds
-        the nodes' names (makeFromCSV("sites.csv", id="Site") adds a site
-        table to a network already open, matching "Tri-R Pueblo" to the node
-        Tri_R_Pueblo too). A name column becomes the label when there is no
-        Label column."""
+        Arguments:
+            filename     path of the CSV/TSV file (an .xlsx is passed to
+                         makeFromExcel)
+            nodes        path of a node table (Id[, Label, ...]) to read too
+            directed     true makes edges without a Type column directed;
+                         false (the default) leaves them undirected
+            source       column holding each edge's source, by header or
+                         number from 0
+            target       column holding each edge's target, as for source
+            interaction  column holding the type of interaction (stored in
+                         the edge field `interaction`)
+            weight       column holding the edge weight
+            header       false reads a table without a header row (columns
+                         col1, col2, ...; source=0, target=1 pick them)
+            id           in a node table, the column (header or number) that
+                         holds the nodes' names; "Tri-R Pueblo" also matches
+                         the node Tri_R_Pueblo
+
+        Example: makeFromCSV("edges.csv", "nodes.csv")
+        Example: makeFromCSV("ppi.tsv", source="gene_a", target="gene_b", interaction="type")
+        Example: makeFromCSV("sites.csv", id="Site")"""
         cols = dict(source=source, target=target, interaction=interaction, weight=weight)
         chosen = any(v is not None for v in cols.values()) or not header
         if str(filename).lower().endswith((".xlsx", ".xlsm")):
@@ -310,13 +406,22 @@ def install(session):
 
     @cmd
     def exportGEXF(filename="graph.gexf"):
-        """Write the graph as GEXF 1.3 for Gephi (offered as a download)."""
+        """Write the graph as GEXF 1.3 for Gephi (offered as a download).
+
+        Arguments:
+            filename  file to write"""
         _offer(filename, gexf.write_gexf(g))
 
     @cmd
     def exportCSV(filename="edges.csv", table="edges"):
-        """exportCSV("edges.csv") writes the edge table (Source, Target, Type, Weight,
-        Label and edge fields); exportCSV("nodes.csv", "nodes") the node table."""
+        """Write the edge table (Source, Target, Type, Weight, Label and edge
+        fields) or the node table as CSV. Offered as a download.
+
+        Arguments:
+            filename  file to write
+            table     "edges" or "nodes"
+
+        Example: exportCSV("nodes.csv", "nodes")"""
         if table not in ("edges", "nodes"):
             raise GuessError('table is "edges" or "nodes"')
         _offer(filename, gexf.write_csv(g, table))
@@ -324,7 +429,10 @@ def install(session):
     @cmd
     def exportGML(filename):
         """Write the graph as GML (networkx, igraph, yEd, Cytoscape and Gephi read
-        it): fields, positions, colors and sizes. Offered as a download."""
+        it): fields, positions, colors and sizes. Offered as a download.
+
+        Arguments:
+            filename  file to write"""
         text = formats.write_gml(g)
         with open(filename, "w", encoding="utf-8") as fh:
             fh.write(text)
@@ -332,12 +440,18 @@ def install(session):
 
     @cmd
     def exportDOT(filename="graph.dot", clusters="cluster", layout=True):
-        """exportDOT("graph.dot") writes the graph for Graphviz: positions (fixed
-        nodes pinned with !), sizes, shapes, colors, labels, hidden elements and
-        every user field; nodes are grouped into cluster subgraphs by the field
-        named by clusters= (default `cluster`, e.g. clusters="louvain_class").
-        layout=False leaves positions out so Graphviz lays the graph out itself.
-        makeFromDOT reads it back. Offered as a download."""
+        """Write the graph for Graphviz: positions (fixed nodes pinned with !),
+        sizes, shapes, colors, labels, hidden elements and every user field.
+        makeFromDOT reads it back. Offered as a download.
+
+        Arguments:
+            filename  file to write
+            clusters  name of the node field that groups nodes into cluster
+                      subgraphs, e.g. "louvain_class"
+            layout    false leaves positions out so Graphviz lays the graph
+                      out itself
+
+        Example: exportDOT("graph.dot", clusters="louvain_class")"""
         from . import dot
         text = dot.write_dot(g, clusters=clusters, layout=layout)
         with open(filename, "w", encoding="utf-8") as fh:
@@ -346,33 +460,47 @@ def install(session):
 
     @cmd
     def exportTikZ(filename="graph.tex", width=8):
-        """exportTikZ("fig.tex") writes the graph as a TikZ picture for LaTeX,
-        `width` cm wide, from the node and edge fields: positions, sizes, shapes,
+        """Write the graph as a TikZ picture for LaTeX, from the node and
+        edge fields: positions, sizes, shapes,
         colors, visible labels, line styles, arrows and arcs (hidden elements are
         left out). Include it with `\\input{fig.tex}` after `\\usepackage{tikz}` and
         `\\usetikzlibrary{shapes.geometric, arrows.meta, backgrounds, decorations.markings}`.
         Screen-only effects (bundled edges, hulls) and annotations (drawText and other
         drawings, legends) are not drawn; use the SVG export for those.
-        Offered as a download."""
+        Offered as a download.
+
+        Arguments:
+            filename  file to write
+            width     width of the picture in cm
+
+        Example: exportTikZ("fig.tex")"""
         from . import tikz
         _offer(filename, tikz.write_tikz(g, width=float(width), session=session))
 
     @cmd
     def exportMermaid(filename="graph.mmd", direction="LR", clusters="cluster"):
-        """exportMermaid("graph.mmd") writes the graph as a Mermaid flowchart, to
-        paste into Markdown (GitHub, GitLab, Notion, Obsidian) or the Mermaid
-        live editor: node labels and shapes, directed (-->) and undirected (---)
-        links with labels, dotted and thick lines, and colors as classDef
-        classes. direction= is TB, BT, LR or RL; nodes are grouped into
-        subgraphs by the field named by clusters= (default `cluster`). Mermaid
-        lays the chart out itself, so positions are not kept. Hidden elements
-        are left out. Offered as a download."""
+        """Write the graph as a Mermaid flowchart, to paste into Markdown
+        (GitHub, GitLab, Notion, Obsidian) or the Mermaid live editor: node
+        labels and shapes, directed (-->) and undirected (---) links with
+        labels, dotted and thick lines, and colors as classDef classes.
+        Mermaid lays the chart out itself, so positions are not kept. Hidden
+        elements are left out. Offered as a download.
+
+        Arguments:
+            filename   file to write
+            direction  flow direction: "TB", "BT", "LR" or "RL"
+            clusters   name of the node field that groups nodes into subgraphs
+
+        Example: exportMermaid("graph.mmd")"""
         from . import mermaid
         _offer(filename, mermaid.write_mermaid(g, direction=direction, clusters=clusters))
 
     @cmd
     def exportGraphML(filename):
-        """Write the graph as GraphML (offered as a download in the browser)."""
+        """Write the graph as GraphML (offered as a download in the browser).
+
+        Arguments:
+            filename  file to write"""
         text = formats.write_graphml(g)
         with open(filename, "w", encoding="utf-8") as fh:
             fh.write(text)
@@ -380,7 +508,10 @@ def install(session):
 
     @cmd
     def exportGDF(filename):
-        """Write the graph to a GDF file (offered as a download in the browser)."""
+        """Write the graph to a GDF file (offered as a download in the browser).
+
+        Arguments:
+            filename  file to write"""
         text = gdf.write(g)
         with open(filename, "w", encoding="utf-8") as fh:
             fh.write(text)
@@ -388,7 +519,11 @@ def install(session):
 
     @cmd
     def execfile(filename):
-        """Run a Gython script file in the current namespace."""
+        """Run a Gython script file in the current namespace. A GUESS extension
+        file is offered for installation instead.
+
+        Arguments:
+            filename  path of the script to run"""
         with open(filename, encoding="utf-8") as fh:
             src = fh.read()
         from . import compiler, extensions
@@ -407,8 +542,12 @@ def install(session):
     # ---- structure -----------------------------------------------------------
     @cmd
     def addNode(name, **attrs):
-        """Add a node (or return the existing one with that name). addNode(vx)
-        with a removed node puts it back, with its field values."""
+        """Add a node (or return the existing one with that name). Extra
+        keyword arguments set its fields, e.g. addNode("a", color=red).
+
+        Arguments:
+            name  the new node's name, or a removed node to put back with its
+                  field values"""
         if isinstance(name, Node):
             if g._nodes.get(name._name) is not name:
                 g.add([name])
@@ -419,27 +558,44 @@ def install(session):
 
     @cmd
     def addEdge(source, target, **attrs):
-        """addEdge(source, target) adds an undirected edge between two nodes (by
-        node or name); field values may follow, addEdge(v1, v2, weight=3)."""
+        """Add an undirected edge between two nodes. Extra keyword arguments
+        set its fields.
+
+        Arguments:
+            source  one end: a node or a node's name
+            target  the other end: a node or a node's name
+
+        Example: addEdge(v1, v2, weight=3)"""
         return g.addEdge(source, target, False, **attrs)
 
     @cmd
     def addUndirectedEdge(source, target, **attrs):
-        """addUndirectedEdge(source, target) adds an undirected edge between two
-        nodes (by node or name), as addEdge does."""
+        """Add an undirected edge between two nodes, as addEdge does. Extra
+        keyword arguments set its fields.
+
+        Arguments:
+            source  one end: a node or a node's name
+            target  the other end: a node or a node's name"""
         return g.addEdge(source, target, False, **attrs)
 
     @cmd
     def addDirectedEdge(source, target, **attrs):
-        """addDirectedEdge(source, target) adds a directed edge from source to
-        target (by node or name)."""
+        """Add a directed edge from source to target. Extra keyword arguments
+        set its fields.
+
+        Arguments:
+            source  the node the edge starts at (a node or its name)
+            target  the node the edge points to (a node or its name)"""
         return g.addEdge(source, target, True, **attrs)
 
     @cmd
     def remove(seq):
         """Remove nodes and/or edges (a node takes its edges). Undo with add(...).
         As in the original, a removed node's name still refers to it, so
-        add(name) or addNode(name) puts it back."""
+        add(name) or addNode(name) puts it back.
+
+        Arguments:
+            seq  a node, an edge, or a set or list of them"""
         g._keep_names = True
         try:
             return g.remove(seq)
@@ -448,18 +604,29 @@ def install(session):
 
     @cmd
     def removeComplete(seq):
-        """Remove nodes and/or edges permanently (they cannot be re-added)."""
+        """Remove nodes and/or edges permanently (they cannot be re-added).
+
+        Arguments:
+            seq  a node, an edge, or a set or list of them"""
         return g.remove(seq, keep=False)
 
     @cmd
     def add(seq):
-        """Re-add removed nodes/edges, e.g. add(g.deleted)."""
+        """Re-add removed nodes/edges.
+
+        Arguments:
+            seq  the removed node, edge, or set or list of them
+
+        Example: add(g.deleted)"""
         return g.add(seq)
 
     @cmd
     def removeNode(node):
         """Remove one node and its edges (undo with add(g.deleted) or undo()).
-        Its name still refers to it, so addNode(n) puts it back."""
+        Its name still refers to it, so addNode(n) puts it back.
+
+        Arguments:
+            node  the node to remove"""
         g._keep_names = True
         try:
             return g.removeNode(node)
@@ -468,21 +635,38 @@ def install(session):
 
     @cmd
     def removeEdge(e):
-        """Remove one edge."""
+        """Remove one edge.
+
+        Arguments:
+            e  the edge to remove"""
         return g.removeEdge(e)
 
     @cmd
     def addNodeField(name, type="VARCHAR", default=None):
-        """Create a node field, e.g. addNodeField("score", DOUBLE, 0)."""
+        """Create a node field (or return the one already there).
+
+        Arguments:
+            name     the field's name (a valid identifier)
+            type     VARCHAR (text), INTEGER, DOUBLE, BOOLEAN or LIST
+            default  value for nodes that have not set it
+
+        Example: addNodeField("score", DOUBLE, 0)"""
         return g.addNodeField(name, type, default)
 
     @cmd
     def labelCluster(nodes, value, field="cluster", relabel=True):
-        """labelCluster(nodes, value, field="cluster") puts `value` in `field` for
-        each of the nodes (a set, or a list of node names), making the field if
-        needed: INTEGER for a number, VARCHAR for text; nodes not labeled hold
-        None. relabel=False leaves nodes that already have a value alone. The
-        Cluster tool writes one of these per selection. Returns the nodes labeled."""
+        """Put a value in a node field for each of the given nodes, making the
+        field if needed: INTEGER for a whole number, DOUBLE for a decimal,
+        VARCHAR for text; nodes not labeled hold None. The Cluster tool writes
+        one of these per selection. Returns the nodes labeled.
+
+        Arguments:
+            nodes    a node, a set of nodes, or a list of nodes or node names
+            value    the cluster label to store (a number or text)
+            field    name of the node field to write
+            relabel  false leaves nodes that already have a value alone
+
+        Example: labelCluster(selected, 2)"""
         if not str(field).isidentifier():
             raise GuessError(f"invalid field name: {field!r}")
         members = []
@@ -509,7 +693,14 @@ def install(session):
 
     @cmd
     def addEdgeField(name, type="VARCHAR", default=None):
-        """Create an edge field, e.g. addEdgeField("kind", VARCHAR, "")."""
+        """Create an edge field (or return the one already there).
+
+        Arguments:
+            name     the field's name (a valid identifier)
+            type     VARCHAR (text), INTEGER, DOUBLE, BOOLEAN or LIST
+            default  value for edges that have not set it
+
+        Example: addEdgeField("kind", VARCHAR, "")"""
         return g.addEdgeField(name, type, default)
 
     @cmd
@@ -585,7 +776,10 @@ def install(session):
 
     @cmd
     def complement(seq):
-        """Everything (nodes if seq has nodes, edges if it has edges) not in seq."""
+        """Everything not in seq: nodes if seq has nodes, edges if it has edges.
+
+        Arguments:
+            seq  a node, an edge, or a set or list of them"""
         items = list(elements_of(seq))
         ids = {id(x) for x in items}
         out = GSet(annotation="complement")
@@ -597,28 +791,43 @@ def install(session):
 
     @cmd
     def ninverse(seq):
-        """All nodes not in seq."""
+        """All nodes not in seq.
+
+        Arguments:
+            seq  a node or a set or list of nodes"""
         ids = {id(x) for x in elements_of(seq)}
         return GSet((n for n in g._nodes_list() if id(n) not in ids), "node inverse")
 
     @cmd
     def einverse(seq):
-        """All edges not in seq."""
+        """All edges not in seq.
+
+        Arguments:
+            seq  an edge or a set or list of edges"""
         ids = {id(x) for x in elements_of(seq)}
         return GSet((e for e in g._edges_list() if id(e) not in ids), "edge inverse")
 
     @cmd
     def distance(source, target):
-        """distance(source, target): the straight-line distance between two
-        nodes' positions on screen."""
+        """The straight-line distance between two nodes' positions on screen.
+
+        Arguments:
+            source  the first node
+            target  the second node"""
         return math.hypot(source.x - target.x, source.y - target.y)
 
     @cmd
     def renameNode(node, name):
-        """renameNode(bob, "robert") gives a node another name: the variable bob
-        becomes robert, and a label that was the name follows it. Refused when
-        another node or a command already has that name. Undo puts it back.
-        In Edit mode, the name field in Properties runs it."""
+        """Give a node another name: the variable bob becomes robert, and a
+        label that was the name follows it. Refused when another node or a
+        command already has that name. Undo puts it back. In Edit mode, the
+        name field in Properties runs it.
+
+        Arguments:
+            node  the node to rename, or its current name
+            name  its new name
+
+        Example: renameNode(bob, "robert")"""
         n = g.getNodeByName(node) if isinstance(node, str) else node
         if not isinstance(n, Node):
             raise GuessError(f"renameNode: no node {node!r}")
@@ -634,9 +843,16 @@ def install(session):
 
     @cmd
     def reconnectEdge(edge, end, node):
-        """reconnectEdge(e, bob, jane) moves the end of edge e that is at bob over to
-        jane, keeping its direction and fields (it is a new edge; e is removed).
-        Returns the new edge. In Edit mode, dragging an edge's end runs it."""
+        """Move one end of an edge to another node, keeping its direction and
+        fields (it is a new edge; the old one is removed). Returns the new
+        edge. In Edit mode, dragging an edge's end runs it.
+
+        Arguments:
+            edge  the edge to change
+            end   the end to move: one of the edge's nodes (or its name)
+            node  the node to move it to (or its name)
+
+        Example: reconnectEdge(e, bob, jane)"""
         if not isinstance(edge, Edge):
             raise GuessError("reconnectEdge: the first argument is an edge, e.g. (bob - jane)")
         end = g.getNodeByName(end) if isinstance(end, str) else end
@@ -653,7 +869,12 @@ def install(session):
 
     @cmd
     def copyNode(template, name, **extra):
-        """Create node `name` with all field values copied from `template`."""
+        """Create a node with all field values copied from another. Extra
+        keyword arguments set fields on the new node.
+
+        Arguments:
+            template  the node to copy
+            name      the new node's name"""
         if not isinstance(template, Node):
             raise TypeError("first argument must be a template node")
         n = g.addNode(name)
@@ -666,11 +887,17 @@ def install(session):
 
     @cmd
     def duplicate(items, dx=20, dy=20):
-        """duplicate(items, dx=20, dy=20) copies the nodes in items, every field,
-        dx and dy to the right and down, with the edges among them; it returns the
-        copies. A copy of bob is bob_2 (or bob_3, ...); a label that was the name
-        becomes the new name, one set by hand is kept. Edges to nodes outside items
-        are not copied. Edit mode's Ctrl/Cmd+D runs it on the selection."""
+        """Copy nodes, every field, with the edges among them, and return the
+        copies. A copy of bob is bob_2 (or bob_3, ...); a label that was the
+        name becomes the new name, one set by hand is kept. Edges to nodes
+        outside items are not copied. Edit mode's Ctrl/Cmd+D runs it on the
+        selection.
+
+        Arguments:
+            items  the nodes to copy (a node, or a set or list; edges in it
+                   are ignored)
+            dx     how far to the right of each original its copy goes
+            dy     how far below each original its copy goes"""
         nodes = list(dict.fromkeys(x for x in elements_of(items) if isinstance(x, Node)))   # each once
         copy = {}
         for n in nodes:
@@ -696,14 +923,21 @@ def install(session):
 
     @cmd
     def averageEdgeColor(edges=None):
-        """Color edges the average of their endpoint colors (all edges by default)."""
+        """Color edges the average of their endpoint colors.
+
+        Arguments:
+            edges  the edges to color (default: all edges)"""
         for e in elements_of(g.edges if edges is None else edges):
             if isinstance(e, Edge):
                 e.color = colors.averageColor(e._n1.color, e._n2.color)
 
     @cmd
     def skitter(field):
-        """Nodes around a circle ordered by field; radius shrinks with outdegree."""
+        """Place nodes around a circle ordered by a field; nodes with more
+        outgoing edges sit nearer the middle.
+
+        Arguments:
+            field  the node field to order by (a field or its name)"""
         order = sort_by(g.nodes, _field(field))
         if not order:
             return
@@ -716,7 +950,12 @@ def install(session):
 
     @cmd
     def floatRange(a, b, inc):
-        """Like range() but for floats."""
+        """Like range() but for floats: a list from a up to (not including) b.
+
+        Arguments:
+            a    the first value
+            b    the end (not included)
+            inc  the step between values"""
         out = []
         x = float(a)
         while x < b:
@@ -767,8 +1006,13 @@ def install(session):
 
     @cmd
     def sortBy(*d, descending=False):
-        """sortBy(field) or sortBy(seq, field), smallest first;
-        descending=true for largest first."""
+        """Sort elements by a field, smallest first: sortBy(field) sorts all
+        nodes (or edges, for an edge field); sortBy(seq, field) sorts seq.
+
+        Arguments:
+            descending  true sorts largest first
+
+        Example: sortBy(degree, descending=true)"""
         seq, f = _seq_field(d, "sortBy")
         return sort_by(seq, _field(f), bool(descending))
 
@@ -781,38 +1025,62 @@ def install(session):
 
     @cmd
     def highest(field, count=10, seq=None):
-        """highest(degree) is the 10 nodes (or edges) with the largest degree,
-        largest first; highest(degree, 5), or highest(degree, 5, seq) within a
-        set. Elements without a value are left out."""
+        """The nodes (or edges, for an edge field) with the largest values of
+        a field, largest first. Elements without a value are left out.
+
+        Arguments:
+            field  the field to rank by (a field or its name)
+            count  how many to return
+            seq    the elements to choose from (default: all nodes, or all
+                   edges for an edge field)
+
+        Example: highest(degree, 5)"""
         return _extreme(field, count, seq, True)
 
     @cmd
     def lowest(field, count=10, seq=None):
-        """lowest(degree, 5): the 5 with the smallest degree, smallest first
-        (see highest)."""
+        """The nodes (or edges, for an edge field) with the smallest values of
+        a field, smallest first (see highest).
+
+        Arguments:
+            field  the field to rank by (a field or its name)
+            count  how many to return
+            seq    the elements to choose from (default: all nodes, or all
+                   edges for an edge field)
+
+        Example: lowest(degree, 5)"""
         return _extreme(field, count, seq, False)
 
     # ---- visual mapping ---------------------------------------------------------
     @cmd
     def colorize(field, *cs, palette=None, transform=None, order=None):
-        """colorize(field) picks colors to suit the field: each value its own
-        clearly different color for text, true/false and group ids (louvain_class
-        and the like; the largest group first, see distinctColors), a gradient
-        for numbers (viridis; diverging around 0 when the values cross it, and
-        a sqrt or log transform when they are skewed; transform= overrides it,
-        "linear", "log", "sqrt" or "rank"). colorize(field, start, end) or
-        colorize(field, start, middle, end) a gradient over the sorted values.
-        colorize(field, palette="Set2") uses a palette (see palettes;
-        colorize(field, "Set2") is the same): a categorical one ("Set2",
-        "tableau10") gives the largest group its first color; a sequential or
-        diverging one ("Blues", "viridis", "RdBu") runs over the sorted
-        values. palette="distinct" treats any field, numbers included, as
-        classes: each value its own clearly different color, as many as needed.
-        colorize(field, {"dept1": red, "dept2": blue}) colors the listed values
-        (as field >> color({...}) does); the rest keep their color. Classes
-        take colors in the field's order (dept.order = ["dept3", "dept1"],
-        "value", "text"; the largest group first when it has none); order=
-        overrides it for this call: colorize(dept, "pajek", order="value")."""
+        """Pick colors to suit a field: each value its own clearly different
+        color for text, true/false and group ids (louvain_class and the like;
+        the largest group first, see distinctColors), a gradient for numbers
+        (viridis; diverging around 0 when the values cross it, and a sqrt or
+        log transform when they are skewed). colorize(field, start, end) or
+        colorize(field, start, middle, end) makes a gradient over the sorted
+        values. colorize(field, {"dept1": red, "dept2": blue}) colors the
+        listed values (as field >> color({...}) does); the rest keep their
+        color. Classes take colors in the field's order (dept.order =
+        ["dept3", "dept1"], "value", "text"; the largest group first when it
+        has none).
+
+        Arguments:
+            field      the node or edge field to color by
+            palette    a palette name (see palettes): a categorical one
+                       ("Set2", "tableau10") gives the largest group its first
+                       color; a sequential or diverging one ("Blues",
+                       "viridis", "RdBu") runs over the sorted values;
+                       "distinct" treats any field, numbers included, as
+                       classes, each value its own color.
+                       colorize(field, "Set2") is the same
+            transform  for numbers: "linear", "log", "sqrt" or "rank"
+                       (default: chosen from the values)
+            order      the class order for this call, as for the field's
+                       order: a list of values, "value" or "text"
+
+        Example: colorize(dept, "pajek", order="value")"""
         field = _field(field)
         if order is not None:
             from .model import check_order
@@ -874,7 +1142,13 @@ def install(session):
 
     @cmd
     def resizeRandom(field, smallest, largest):
-        """Give each distinct value of field a random size (or edge width) between smallest and largest."""
+        """Give each distinct value of a field a random size (or edge width,
+        for an edge field).
+
+        Arguments:
+            field     the node or edge field whose values to size by
+            smallest  the smallest size a value can get
+            largest   the largest size a value can get"""
         field = _field(field)
         attr = "size" if field.kind == NODE else "width"
         for grp in group_by(field.elements(), field):
@@ -914,18 +1188,27 @@ def install(session):
 
     @cmd
     def resize(field, smallest=None, largest=None, transform=None, which=None):
-        """resize(field) sizes nodes (or edge widths, for an edge field) by a
-        field, choosing what suits it:
+        """Size nodes (or edge widths, for an edge field) by a field, choosing
+        what suits it:
           the scale      numbers in proportion to their value, with a sqrt or
                          log transform when they are skewed (degree, pagerank);
                          text, true/false and group ids evenly by rank
           the sizes      from the layout: nodes between about a fifth and two
                          thirds of the typical spacing between them, edges
                          from 0.5 to a few units wide
-        Override any of it: resize(degree, 5, 40), resize(pagerank,
-        transform="log"); transform is "linear", "log", "sqrt" or "rank"
-        (evenly spaced distinct values). which="width" or "height" sizes only
-        that side of the nodes (degree >> width)."""
+        Override any of it with the arguments.
+
+        Arguments:
+            field      the node or edge field to size by
+            smallest   the smallest size (default: from the layout)
+            largest    the largest size (default: from the layout)
+            transform  "linear", "log", "sqrt" or "rank" (evenly spaced distinct values)
+                       (default: chosen from the values)
+            which      "width" or "height" sizes only that side of the nodes
+                       (as degree >> width); default: both
+
+        Example: resize(degree, 5, 40)
+        Example: resize(pagerank, transform="log")"""
         field = _field(field)
         encoded(field, "size")
         kind, t = _infer(field, transform)
@@ -1004,9 +1287,16 @@ def install(session):
 
     @cmd
     def labelSizeBy(field, smallest=0.8, largest=2.0, transform="linear"):
-        """labelSizeBy(field, 0.8, 2) scales labels (of nodes, or of edges for an
-        edge field) in proportion to a numeric field: 1 is the normal size. Sets
-        the labelsize field; transform as in resize ("linear", "log", "sqrt", "rank")."""
+        """Scale labels (of nodes, or of edges for an edge field) in proportion
+        to a numeric field, setting the labelsize field (1 is the normal size).
+
+        Arguments:
+            field      the number field to scale by
+            smallest   label scale for the lowest value
+            largest    label scale for the highest value
+            transform  "linear", "log", "sqrt" or "rank" (evenly spaced distinct values)
+
+        Example: labelSizeBy(degree, 0.8, 2)"""
         field = _field(field)
         vals = _numeric(field)
         t = _scaler(vals, transform)
@@ -1018,12 +1308,20 @@ def install(session):
 
     @cmd
     def zoomLimitBy(field, start=4.0, end=0.0, limit="labelzoom", transform="linear"):
-        """zoomLimitBy(degree, 4, 0) sets each node's labelzoom from a numeric
-        field: the lowest value gets 4 (its label shows from 4x zoom in), the
-        highest 0 (always shown), the rest in between. limit= is "labelzoom",
-        "minzoom" or "maxzoom" (edges too, for an edge field); zoom is
-        relative to the whole graph in view. degree >> labelzoom(4, 0) is the
-        same. transform as in resize ("linear", "log", "sqrt", "rank")."""
+        """Set a zoom limit for each node (or edge, for an edge field) from a
+        numeric field: the lowest value gets start, the highest end, the rest
+        in between. Zoom is relative to the whole graph in view (1).
+        degree >> labelzoom(4, 0) is the same as zoomLimitBy(degree, 4, 0).
+
+        Arguments:
+            field      the number field to set limits by
+            start      zoom for the lowest value (with labelzoom 4: its label
+                       shows from 4x zoom in)
+            end        zoom for the highest value (0: always shown)
+            limit      which limit to set: "labelzoom", "minzoom" or "maxzoom"
+            transform  "linear", "log", "sqrt" or "rank" (evenly spaced distinct values)
+
+        Example: zoomLimitBy(degree, 4, 0)"""
         if limit not in ("labelzoom", "minzoom", "maxzoom"):
             raise GuessError('limit= is "labelzoom", "minzoom" or "maxzoom"')
         field = _field(field)
@@ -1037,11 +1335,15 @@ def install(session):
 
     @cmd
     def fitNodesToLabels(seq=None, padding=4):
-        """fitNodesToLabels() puts each node's label inside it (labelpos =
-        "inside") and resizes the node to fit the label, as in a flowchart or a
-        Graphviz drawing; fitNodesToLabels(dept == 'dept3') does some nodes.
-        padding is the space around the text. Labels with line breaks
-        (`\\n`) make taller nodes."""
+        """Put each node's label inside it (labelpos = "inside") and resize the
+        node to fit the label, as in a flowchart or a Graphviz drawing. Labels
+        with line breaks (`\\n`) make taller nodes.
+
+        Arguments:
+            seq      the nodes to fit (default: all nodes)
+            padding  the space around the text
+
+        Example: fitNodesToLabels(dept == 'dept3')"""
         from .textwidth import text_size
         nodes = [x for x in elements_of(seq if seq is not None else g.nodes) if isinstance(x, Node)]
         pad = float(padding)
@@ -1054,11 +1356,19 @@ def install(session):
 
     @cmd
     def colorByPhase(field, period=None, saturation=0.75, lightness=0.55):
-        """colorByPhase(phase) colors elements around a color wheel by a cyclic
-        value such as an oscillator's phase or an angle, so values a whole
-        period apart get the same color and nearby values similar ones (unlike
-        colorBy, whose ends differ). period= is the length of one cycle (default
-        2*pi; 360 for degrees, 24 for hours)."""
+        """Color elements around a color wheel by a cyclic value such as an
+        oscillator's phase or an angle, so values a whole period apart get the
+        same color and nearby values similar ones (unlike colorBy, whose ends
+        differ).
+
+        Arguments:
+            field       the number field holding the cyclic value
+            period      the length of one cycle (default: 2*pi; 360 for
+                        degrees, 24 for hours)
+            saturation  color saturation, 0 to 1
+            lightness   color lightness, 0 to 1
+
+        Example: colorByPhase(phase)"""
         import colorsys
         field = _field(field)
         encoded(field, "color")
@@ -1073,16 +1383,25 @@ def install(session):
 
     @cmd
     def colorBy(field, start=None, end=None, middle=None, palette=None, transform="linear", midpoint=None):
-        """colorBy(field, start, end) colors elements along a gradient in
-        proportion to a numeric field's value; colorBy(field, palette="viridis")
-        uses a palette instead (see palettes; colorBy(field, "viridis")
-        is the same; "RdBu" with midpoint=0 for diverging data). transform may
-        be "linear", "log", "sqrt" or "rank"; middle=color adds a midpoint
-        color. midpoint=value makes a diverging gradient: that value gets the
-        middle color (white unless given) and the ends are equally far from
-        it, so equal changes up and down look equally strong, e.g.
-        colorBy(lfc, blue, red, midpoint=0) for fold changes. Compare
-        colorize, which spaces distinct values evenly."""
+        """Color elements along a gradient in proportion to a numeric field's
+        value. Compare colorize, which spaces distinct values evenly.
+
+        Arguments:
+            field      the number field to color by
+            start      color for the lowest value, or a palette name (then
+                       leave end out): colorBy(field, "viridis")
+            end        color for the highest value
+            middle     a color for the middle of the gradient
+            palette    a palette name instead of start and end (see
+                       palettes), e.g. "viridis", or "RdBu" with midpoint=0
+                       for diverging data
+            transform  "linear", "log", "sqrt" or "rank" (evenly spaced distinct values)
+            midpoint   a value that gets the middle color (white unless
+                       given), with the ends equally far from it, so equal
+                       changes up and down look equally strong (linear
+                       transform only)
+
+        Example: colorBy(lfc, blue, red, midpoint=0)"""
         field = _field(field)
         encoded(field, "color")
         from . import scales
@@ -1128,13 +1447,15 @@ def install(session):
     # ---- view ---------------------------------------------------------------------
     @cmd
     def pauseDisplay(on=True):
-        """pauseDisplay() stops sending changes to the graph view while you work
-        on a large graph: layouts stop animating (they run faster and send
-        nothing until they finish), and coloring, sizing and filtering update
-        nothing on screen. The console works as usual. pauseDisplay(false), or
-        the Resume button over the view, sends everything that changed in one
-        go and fits the view if a layout asked to. View → Pause display
-        toggles it."""
+        """Stop sending changes to the graph view while you work on a large
+        graph: layouts stop animating (they run faster and send nothing until
+        they finish), and coloring, sizing and filtering update nothing on
+        screen. The console works as usual. View → Pause display toggles it.
+
+        Arguments:
+            on  true pauses; false (or the Resume button over the view) sends
+                everything that changed in one go and fits the view if a
+                layout asked to"""
         session.pause_display(bool(on))
 
     @cmd
@@ -1164,10 +1485,18 @@ def install(session):
     # ---- help -------------------------------------------------------------------
     @cmd
     def help(obj=None, console=False):
-        """help() opens the help browser (searchable commands and examples; also
-        F1 or Cmd/Ctrl+K for the command palette); help(command) shows that
-        command's documentation in it. console=true also prints it here.
-        Outside the app (a Python kernel), it's printed."""
+        """Open the help browser (searchable commands and examples; also F1 or
+        Cmd/Ctrl+K for the command palette). Outside the app (a Python
+        kernel), the documentation is printed.
+
+        Arguments:
+            obj      a command (its documentation is shown) or a field
+                     (its type and default are printed); default: open the
+                     help browser
+            console  true also prints a command's documentation in the
+                     console
+
+        Example: help(colorize)"""
         import sys
         if obj is None:
             session.emit({"type": "help", "topic": None})
@@ -1197,13 +1526,19 @@ def install(session):
 
     @cmd
     def showSource(obj, show=True):
-        """showSource(command) shows the Python code of a GUESS command, and
-        showSource(field) the code that computes a computed field such as
-        showSource(pagerank) or showSource(betweenness), with the file and line it
-        comes from, in a window with a Copy button (to start your own version).
-        A short wrapper is followed into the helpers it calls. Many measures
-        hand the work to igraph or networkx when they can: the code shows where,
-        and a note says which library ran. show=false prints the code instead."""
+        """Show the Python code of a GUESS command, or the code that computes a
+        computed field, with the file and line it comes from, in a window with
+        a Copy button (to start your own version). A short wrapper is followed
+        into the helpers it calls. Many measures hand the work to igraph or
+        networkx when they can: the code shows where, and a note says which
+        library ran.
+
+        Arguments:
+            obj   a command, a computed field (pagerank, betweenness), or
+                  either's name
+            show  false prints the code in the console instead of a window
+
+        Example: showSource(pagerank)"""
         target = obj.name if isinstance(obj, Field) else obj
         fn = None
         if isinstance(target, str):
@@ -1234,7 +1569,7 @@ def install(session):
                 continue
             code = inspect.cleandoc("".join(lines)) if lines[0][:1].isspace() else "".join(lines).rstrip()
             parts.append({"where": f"guess/{os.path.basename(path)}, line {start}", "code": code})
-            if len(lines) <= 6:      # a wrapper such as lambda g: _hits(g)[0]: show what it calls
+            if len(lines) - len((getattr(f, "__doc__", None) or "").split("\n")) <= 6:   # a wrapper such as lambda g: _hits(g)[0] (docstring not counted): show what it calls
                 mod = getattr(f, "__globals__", {})
                 todo += [mod[n] for n in f.__code__.co_names if n not in _PLUMBING
                          and inspect.isfunction(mod.get(n)) and mod[n].__module__ == f.__module__]
@@ -1259,12 +1594,16 @@ def install(session):
 
     @cmd
     def setTimeLimit(seconds=0):
-        """setTimeLimit(30) stops any console run that takes longer than 30
-        seconds, as if you had pressed Stop; setTimeLimit(0) (or no argument)
-        removes the limit. Layouts stop where they are and keep their
+        """Stop any console run that takes longer than a time limit, as if you
+        had pressed Stop. Layouts stop where they are and keep their
         positions. Calls into compiled code (igraph, numpy, Graphviz) only
         notice the stop when they return. For one command, use
-        `with timeLimit(10):` instead. This session only."""
+        `with timeLimit(10):` instead. This session only.
+
+        Arguments:
+            seconds  the limit in seconds; 0 removes it
+
+        Example: setTimeLimit(30)"""
         s = float(seconds or 0)
         if s < 0:
             raise GuessError("setTimeLimit: seconds can't be negative")
@@ -1293,23 +1632,30 @@ def install(session):
 
     @cmd
     def timeLimit(seconds):
-        """with timeLimit(10): forceLayout() runs the block for at most 10
-        seconds, then carries on after it: a layout keeps the positions it
-        reached, a simulation or an ERGM fit stops where it is. Works in
-        scripts too. Long-running commands notice the limit when they report
-        progress, so a single call into compiled code (igraph, numpy,
-        Graphviz) runs to its end first. setTimeLimit(s) limits every
-        console run instead."""
+        """Used with `with`, run a block for at most a given time, then carry
+        on after it: a layout keeps the positions it reached, a simulation or
+        an ERGM fit stops where it is. Works in scripts too. Long-running
+        commands notice the limit when they report progress, so a single call
+        into compiled code (igraph, numpy, Graphviz) runs to its end first.
+        setTimeLimit(s) limits every console run instead.
+
+        Arguments:
+            seconds  the most time the block may take, in seconds (more than 0)
+
+        Example: with timeLimit(10): forceLayout()"""
         if float(seconds) <= 0:
             raise GuessError("timeLimit: seconds should be more than 0")
         return _TimeLimit(seconds)
 
     @cmd
     def overviewMap(on=True):
-        """overviewMap() shows a small map of the whole graph in the bottom-right
-        corner, with a box around the part in view: click or drag in it to move
-        there, scroll over it to zoom. overviewMap(false) hides it. The browser
-        remembers the choice (also View → Overview map)."""
+        """Show a small map of the whole graph in the bottom-right corner, with
+        a box around the part in view: click or drag in it to move there,
+        scroll over it to zoom. The browser remembers the choice (also View →
+        Overview map).
+
+        Arguments:
+            on  true shows the map, false hides it"""
         session.emit({"type": "overviewMap", "on": bool(on)})
 
     # Java-style booleans used throughout the original GUESS scripts

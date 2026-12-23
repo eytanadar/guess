@@ -73,9 +73,9 @@ def install(session):
     view = session.view
 
     def multiEdges(style="fan", order=None, at=None, maxSpread=0.4, expand=None):
-        """multiEdges(style) sets how several edges between the same two
-        nodes are drawn; the edges themselves don't change (groupEdges()
-        merges them in the data). Styles:
+        """Sets how several edges between the same two nodes are drawn; the edges
+        themselves don't change (groupEdges() merges them in the data).
+        multiEdges() goes back to the default. Styles:
           "fan"      curves spreading out (the default), at most maxSpread of
                      the edge's length to each side; self-loops nest
           "lanes"    straight lines side by side, like rail tracks
@@ -84,12 +84,19 @@ def install(session):
           "stripes"  one band per pair made of each edge's color and width
                      (color by kind first to see the mix)
           "badge"    one edge with the number of edges in a bubble
-          "ticks"    one edge with a tick per member, placed along it by
-                     at= (a number or date field: earliest at the source end)
-        order=kind puts edges with the same value in the same lane on every
-        pair (fan, lanes, stripes). expand="click" (or "hover") opens a
-        merged pair into a fan on click (or while the pointer is on it).
-        multiEdges() goes back to the default."""
+          "ticks"    one edge with a tick per member, placed along it by at=
+
+        Arguments:
+            style      "fan", "lanes", "merge", "stripes", "badge" or "ticks"
+            order      edge field: edges with the same value go in the same lane
+                       on every pair (fan, lanes, stripes) (default: none)
+            at         for "ticks", a number or date edge field placing each tick
+                       along the edge, earliest at the source end
+            maxSpread  for "fan", how far the curves spread to each side, as a
+                       share of the edge's length (above 0, at most 1)
+            expand     for the merged styles, "click" opens a merged pair into a
+                       fan on click, "hover" while the pointer is on it (default:
+                       never)"""
         style = str(style).lower()
         if style not in STYLES:
             raise GuessError("multiEdges style should be " + ", ".join(f'"{s}"' for s in STYLES))

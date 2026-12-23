@@ -219,25 +219,32 @@ def install(session):
         return session.graph
 
     def motifClusters(motif="triangle", count=2, name="motif_class"):
-        """motifClusters("triangle") splits the network where it cuts the fewest
+        """Split the network where it cuts the fewest
         motifs rather than the fewest edges (Benson, Gleich & Leskovec,
         Science 2016). Each pair of nodes is weighted by the number of motif
         instances containing both; the Fiedler vector of that weighted graph's
         normalized Laplacian orders the nodes, and the prefix of lowest motif
         conductance (motifs cut / motifs touching the smaller side) is one
-        cluster. count > 2 bisects again, each time the cluster with the most
-        motif volume, so clusters come from recursive bisection, not k-means.
-        motif: "edge" (ordinary spectral clustering), "triangle" (direction
-        ignored), or the directed three-node motifs "M1".."M13" of the
-        paper (M1 the cycle a->b->c->a, M4 the all-reciprocal triangle,
-        M5 the feed-forward loop a->b, b->c, a->c; M8..M13 are open wedges)
-        and "bifan" (a->c, a->d, b->c, b->d). Arrows must match exactly
-        (an undirected edge counts as reciprocal). Nodes in no instance get
-        -1; if the motifs fall into separate pieces those are split first
-        (conductance 0). Writes the categorical field motif_class (0 = the
-        largest cluster; name= another), prints each cluster's size and motif
-        conductance and returns the clusters. Up to 5000 nodes in motifs
-        (a dense eigendecomposition)."""
+        cluster. Nodes in no instance get -1; if the motifs fall into separate
+        pieces those are split first (conductance 0). Writes a categorical
+        node field (0 = the largest cluster), prints each cluster's size and
+        motif conductance and returns the clusters. Up to 5000 nodes in
+        motifs (a dense eigendecomposition).
+
+        Arguments:
+            motif  "edge" (ordinary spectral clustering), "triangle"
+                   (direction ignored), or the directed three-node motifs
+                   "M1".."M13" of the paper (M1 the cycle a->b->c->a, M4 the
+                   all-reciprocal triangle, M5 the feed-forward loop a->b,
+                   b->c, a->c; M8..M13 are open wedges) and "bifan" (a->c,
+                   a->d, b->c, b->d). Arrows must match exactly (an
+                   undirected edge counts as reciprocal)
+            count  how many clusters: above 2 bisects again, each time the
+                   cluster with the most motif volume (recursive bisection,
+                   not k-means)
+            name   name of the node field for the cluster numbers
+
+        Example: motifClusters("triangle")"""
         motif = str(motif)
         key = {m.lower(): m for m in MOTIFS}.get(motif.lower())
         if key is None:
@@ -274,23 +281,29 @@ def install(session):
         return _result(ranked, "cluster")
 
     def ncpPlot(seeds=50, alpha=(0.1, 0.01, 0.002), maxSize=None, seed=0):
-        """ncpPlot() draws the network community profile (Leskovec, Lang,
+        """Draw the network community profile (Leskovec, Lang,
         Dasgupta & Mahoney 2009): for every group size k, the lowest
         conductance (edges leaving / edges touching the group; low = well
         separated) of any group of k nodes found, on log-log axes. Groups come
         from personalized PageRank sweeps (as localCommunity) started at
-        `seeds` random nodes with each `alpha` (smaller reaches further), so
-        it is an estimate from above. Reading it: a curve that falls with size
+        random nodes, so it is an estimate from above. Reading it: a curve that falls with size
         means ever larger, ever better communities (as in a grid or a
         well-clustered network, minimum near the cluster size); a dip at small
         sizes followed by a rise, typical of large social and information
         networks, means there are small well-separated communities (tens to
         a hundred nodes) but no large ones -- big groups are no better
-        separated than random ones. The minimum is marked. maxSize limits the
-        sizes (default half the nodes). Only the largest connected piece is
-        used (Leskovec et al. do the same). Prints the best groups at the five
-        lowest-conductance sizes (linked) and returns rows of size,
-        conductance and, for those five, the nodes. Direction is ignored."""
+        separated than random ones. The minimum is marked. Only the largest
+        connected piece is used (Leskovec et al. do the same). Prints the best
+        groups at the five lowest-conductance sizes (linked) and returns rows
+        of size, conductance and, for those five, the nodes. Direction is
+        ignored.
+
+        Arguments:
+            seeds    how many random nodes to start sweeps from
+            alpha    the jump-back chance for the sweeps, one value or a list
+                     (each between 0 and 1; smaller reaches further)
+            maxSize  the largest group size to plot (default: half the nodes)
+            seed     random seed for picking the start nodes"""
         gr = g()
         nodes, idx, adj = _simple(gr)
         if not any(adj):

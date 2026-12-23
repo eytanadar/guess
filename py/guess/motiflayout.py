@@ -559,25 +559,34 @@ def install(session):
 
     def motifLayout(spacing=None, minStar=3, minCycle=3, maxCycle=40, minChain=2, minParallel=2,
                     leavesAround=True, gap=2.0, iterations=300, outline=False, seed=0):
-        """motifLayout() is a structure-aware layout (a port of LUMINA, the
-        IntAct team's layout for protein networks). It finds four shapes and
-        gives each its own arrangement: cycles become circles, chains (paths
-        ending in a leaf) hang off their anchor as small rings, a node with
-        leaves becomes a star with the leaves in rings around it, and nodes
-        sharing exactly the same neighbors (parallel) line up in a grid
-        between them. Each shape is treated as one big node while the whole
-        is laid out by stress majorization, so the drawing keeps graph
-        distances; components are turned to fit and packed. Each node's shape
-        is stored in the field `motif` ("star 3", "cycle 1", …), so
-        colorize(motif) or groupBy(motif) work.
+        """A structure-aware layout (a port of LUMINA, the IntAct team's layout for
+        protein networks). It finds four shapes and gives each its own
+        arrangement: cycles become circles, chains (paths ending in a leaf) hang
+        off their anchor as small rings, a node with leaves becomes a star with
+        the leaves in rings around it, and nodes sharing exactly the same
+        neighbors (parallel) line up in a grid between them. Each shape is
+        treated as one big node while the whole is laid out by stress
+        majorization, so the drawing keeps graph distances; components are
+        turned to fit and packed. Each node's shape is stored in the field
+        `motif` ("star 3", "cycle 1", ...), so colorize(motif) or groupBy(motif)
+        work. Fixed nodes keep their positions.
 
-        spacing= the distance between neighboring nodes in a shape (default:
-        from node sizes); gap= the room between shapes, in spacings;
-        minStar= the leaves a node needs to be a star (leavesAround=false
-        leaves smaller groups of leaves to the layout); minCycle/maxCycle and
-        minChain set the sizes of rings and chains; outline=true draws an
-        ellipse or box around each shape (removeConvexHulls() clears them).
-        Fixed nodes keep their positions."""
+        Arguments:
+            spacing       the distance between neighboring nodes in a shape
+                          (default: from node sizes)
+            minStar       the leaves a node needs to be a star (default 3)
+            minCycle      the fewest nodes in a ring (at least 3)
+            maxCycle      the most nodes in a ring (default 40)
+            minChain      the fewest nodes in a chain (at least 2)
+            minParallel   the fewest neighbors a node needs to join a parallel
+                          group (default 2)
+            leavesAround  true puts smaller groups of leaves in rings around their
+                          node too; false leaves them to the layout
+            gap           the room between shapes, in spacings (default 2)
+            iterations    stress majorization steps (default 300)
+            outline       true draws an ellipse or box around each shape
+                          (removeConvexHulls() clears them)
+            seed          random seed"""
         s = lay.snap()
         if s.n == 0:
             return lay.finish()

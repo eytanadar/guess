@@ -469,20 +469,24 @@ def install(session):
                     f"{len(groups)} {what}")
 
     def bigclamClusters(count=None, seed=0, name="bigclam", minStrength=None):
-        """bigclamClusters() finds overlapping communities with BigCLAM (Yang
-        & Leskovec 2013, ported from SNAP): every node gets a strength of
-        membership in every community, and two nodes are likelier to be
-        linked the more communities they share strongly (P = 1 -
-        exp(-sum of products of strengths)). A node is in a community when
-        its strength there exceeds sqrt(-log(1 - density)) (minStrength=
-        another cut). count: how many communities to fit; None chooses it by
-        hiding some edges and keeping the count that predicts them best
-        (slower). Stores bigclam_classes ("0;2"), bigclam_count and the raw
-        strengths bigclam0, bigclam1, ... (0 = none; name= another prefix);
-        returns the communities, largest first (members strongest first).
-        showOverlaps(bigclam_classes) draws them; resize(bigclam0) shows
-        one community's core. Direction and weights are ignored. seed=None
-        varies the result."""
+        """Finds overlapping communities with BigCLAM (Yang & Leskovec 2013,
+        ported from SNAP): every node gets a strength of membership in every
+        community, and two nodes are likelier to be linked the more
+        communities they share strongly (P = 1 - exp(-sum of products of
+        strengths)). Stores bigclam_classes ("0;2"), bigclam_count and the raw
+        strengths bigclam0, bigclam1, ... (0 = none); returns the
+        communities, largest first (members strongest first).
+        showOverlaps(bigclam_classes) draws them; resize(bigclam0) shows one
+        community's core. Direction and weights are ignored.
+
+        Arguments:
+            count        how many communities to fit (default: chosen by hiding
+                         some edges and keeping the count that predicts them
+                         best, which is slower)
+            seed         random seed (None varies the result)
+            name         prefix for the stored fields
+            minStrength  strength a node needs to count as a member (default:
+                         sqrt(-log(1 - density)))"""
         t0 = time.time()
         g, net = prepare(False)
         rng = np.random.default_rng(seed)
@@ -497,20 +501,28 @@ def install(session):
         return result(net, groups, [f"community {i}" for i in range(len(groups))], "overlapping communities")
 
     def cesnaClusters(fields, count=None, alpha=0.5, seed=0, name="cesna", minStrength=None):
-        """cesnaClusters(fields) finds overlapping communities from the links
-        and from node attributes together, with CESNA (Yang, McAuley &
-        Leskovec 2013, ported from SNAP): like bigclamClusters, but each
-        community also predicts attributes (a logistic model per attribute),
-        so nodes that share attributes are drawn together and each community
-        is described by the attributes it raises. fields: node fields, e.g.
-        cesnaClusters([dept, jobfun]); text fields become one yes/no
-        attribute per value (dept=sales), true/false fields stay as they
-        are, numbers become "above the median". alpha (0-1, default 0.5):
-        the weight of the attributes against the links. Stores cesna_classes,
-        cesna_count and strengths cesna0, cesna1, ... (name= another prefix);
-        prints and labels each community with its most characteristic
-        attributes. count=None chooses the number of communities by
-        cross-validation (slower)."""
+        """Finds overlapping communities from the links and from node
+        attributes together, with CESNA (Yang, McAuley & Leskovec 2013,
+        ported from SNAP): like bigclamClusters, but each community also
+        predicts attributes (a logistic model per attribute), so nodes that
+        share attributes are drawn together and each community is described
+        by the attributes it raises. Stores cesna_classes, cesna_count and
+        strengths cesna0, cesna1, ...; prints and labels each community with
+        its most characteristic attributes.
+
+        Arguments:
+            fields       a node field or a list of them, e.g. [dept, jobfun];
+                         text fields become one yes/no attribute per value
+                         (dept=sales), true/false fields stay as they are,
+                         numbers become "above the median"
+            count        how many communities to fit (default: chosen by
+                         cross-validation, which is slower)
+            alpha        weight of the attributes against the links, from 0
+                         (links only) up to but not including 1
+            seed         random seed (None varies the result)
+            name         prefix for the stored fields
+            minStrength  strength a node needs to count as a member (default:
+                         sqrt(-log(1 - density)))"""
         t0 = time.time()
         if not 0.0 <= float(alpha) < 1.0:
             raise GuessError("alpha should be between 0 (links only) and 1 (exclusive)")
@@ -539,20 +551,24 @@ def install(session):
         return result(net, groups, labels, "overlapping communities")
 
     def codaClusters(count=None, seed=0, name="coda", minStrength=None):
-        """codaClusters() finds communities in a directed network with CoDA
-        (Yang, McAuley & Leskovec 2014, ported from SNAP): each node gets a
-        sending and a receiving strength for every community, and u -> v is
-        likelier the more u sends to communities v receives in. A community
-        can be cohesive (its senders are its receivers: a group that talks
-        among itself) or 2-mode (senders differ from receivers: fans and
-        stars, buyers and sellers). A node is a sender (receiver) of a
-        community when its strength exceeds sqrt(-log(1 - density));
-        minStrength= another cut. Stores coda_classes (communities a node
-        sends or receives in), coda_count, and strengths coda_out0,
-        coda_in0, ... (name= another prefix); prints each community's kind,
-        senders and receivers; returns the communities, largest first.
-        Undirected edges count both ways. count=None chooses the number by
-        cross-validation (slower)."""
+        """Finds communities in a directed network with CoDA (Yang, McAuley &
+        Leskovec 2014, ported from SNAP): each node gets a sending and a
+        receiving strength for every community, and u -> v is likelier the
+        more u sends to communities v receives in. A community can be
+        cohesive (its senders are its receivers: a group that talks among
+        itself) or 2-mode (senders differ from receivers: fans and stars,
+        buyers and sellers). Stores coda_classes (communities a node sends or
+        receives in), coda_count, and strengths coda_out0, coda_in0, ...;
+        prints each community's kind, senders and receivers; returns the
+        communities, largest first. Undirected edges count both ways.
+
+        Arguments:
+            count        how many communities to fit (default: chosen by
+                         cross-validation, which is slower)
+            seed         random seed (None varies the result)
+            name         prefix for the stored fields
+            minStrength  strength a node needs to count as a sender or
+                         receiver (default: sqrt(-log(1 - density)))"""
         t0 = time.time()
         g, net = prepare(True)
         rng = np.random.default_rng(seed)

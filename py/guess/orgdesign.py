@@ -361,7 +361,7 @@ def install(session):
 
     @cmd
     def congruence(agent="agent", task="task", knowledge="knowledge", resource="resource", relation=None):
-        """congruence() measures how well who-knows-what and who-has-what match
+        """Measures how well who-knows-what and who-has-what match
         what the tasks need, as ORA does on a meta-network (see metaNetwork):
           node fields, on agents and on tasks:
             knowledge_needs   share of the knowledge needed (by an agent's tasks;
@@ -379,8 +379,18 @@ def install(session):
         (1 = knowledge supplied to tasks exactly when needed), communication
         congruence and social technical congruence.
         Formulas from ORA's technical reports (CMU-ISRI-04-106, CMU-ISR-13-108,
-        CMU-ISR-20-110); class names and relation= as in blocks(); help in
-        the module orgdesign for each formula."""
+        CMU-ISR-20-110); help in the module orgdesign for each formula.
+
+        Arguments:
+            agent      the class name of agents (the value of the
+                       meta-network's class field)
+            task       the class name of tasks
+            knowledge  the class name of knowledge
+            resource   the class name of resources
+            relation   only ties with this relation value count, or a dict by
+                       block, e.g. {"AA": "advice"} (A agent, T task, K
+                       knowledge, R resource: only advice ties between agents,
+                       every tie in the other blocks); default: every tie"""
         b, N = _get(session, agent, task, knowledge, resource, relation, need=("A", "T"))
         nw = needs_waste(b)
         store(N["A"], nw["agent"])
@@ -396,7 +406,7 @@ def install(session):
 
     @cmd
     def workload(agent="agent", task="task", knowledge="knowledge", resource="resource", relation=None, count=10):
-        """workload() gives each agent of a meta-network (see metaNetwork) ORA's
+        """Gives each agent of a meta-network (see metaNetwork) ORA's
         load measures as node fields:
           actual_workload, knowledge_workload, resource_workload   the knowledge and
               resources its tasks use, / all the task requirements
@@ -408,8 +418,20 @@ def install(session):
               task dependencies)
           personnel_cost     ties from agents + its knowledge, resources and
               tasks, / the most it could have
-        Prints the top `count` agents by cognitive demand and returns the
-        cognitive_demand field."""
+        Prints the top agents by cognitive demand and returns the
+        cognitive_demand field.
+
+        Arguments:
+            agent      the class name of agents (the value of the
+                       meta-network's class field)
+            task       the class name of tasks
+            knowledge  the class name of knowledge
+            resource   the class name of resources
+            relation   only ties with this relation value count, or a dict by
+                       block, e.g. {"AA": "advice"} (A agent, T task, K
+                       knowledge, R resource: only advice ties between agents,
+                       every tie in the other blocks); default: every tie
+            count      how many agents to print"""
         b, N = _get(session, agent, task, knowledge, resource, relation)
         vals = {"cognitive_demand": cognitive_demand(b), **workloads(b)}
         store(N["A"], vals)
@@ -418,14 +440,26 @@ def install(session):
 
     @cmd
     def exclusivity(agent="agent", task="task", knowledge="knowledge", resource="resource", relation=None, count=10):
-        """exclusivity() finds single points of failure among the agents of a
+        """Finds single points of failure among the agents of a
         meta-network (see metaNetwork), as node fields:
           knowledge_exclusivity, resource_exclusivity, task_exclusivity
               sum over its items of exp(1 - how many agents have that item):
               1 for each item only it has, less the more others share it
           knowledge_access, resource_access   1 if it alone has some item and
               has a single contact, and for that contact (the access index)
-        Prints the top `count` agents and returns the knowledge_exclusivity field."""
+        Prints the top agents and returns the knowledge_exclusivity field.
+
+        Arguments:
+            agent      the class name of agents (the value of the
+                       meta-network's class field)
+            task       the class name of tasks
+            knowledge  the class name of knowledge
+            resource   the class name of resources
+            relation   only ties with this relation value count, or a dict by
+                       block, e.g. {"AA": "advice"} (A agent, T task, K
+                       knowledge, R resource: only advice ties between agents,
+                       every tie in the other blocks); default: every tie
+            count      how many agents to print"""
         b, N = _get(session, agent, task, knowledge, resource, relation)
         vals = exclusivities(b)
         store(N["A"], {k: v for k, v in vals.items() if k.endswith("exclusivity")})
@@ -435,7 +469,7 @@ def install(session):
 
     @cmd
     def taskCompletion(agent="agent", task="task", knowledge="knowledge", resource="resource", relation=None):
-        """taskCompletion() asks whether the agents on each task of a
+        """Asks whether the agents on each task of a
         meta-network (see metaNetwork) have what it needs. Returns and prints:
           knowledge (resource) task completion   share of tasks whose agents
               have all the knowledge (resources) they need
@@ -443,7 +477,18 @@ def install(session):
           knowledge (resource) negotiation   share of tasks that must borrow
               some (1 - completion)
           knowledge (resource) under supply   missing items per task
-        A version is left out when its networks have no ties."""
+        A version is left out when its networks have no ties.
+
+        Arguments:
+            agent      the class name of agents (the value of the
+                       meta-network's class field)
+            task       the class name of tasks
+            knowledge  the class name of knowledge
+            resource   the class name of resources
+            relation   only ties with this relation value count, or a dict by
+                       block, e.g. {"AA": "advice"} (A agent, T task, K
+                       knowledge, R resource: only advice ties between agents,
+                       every tie in the other blocks); default: every tie"""
         b, _ = _get(session, agent, task, knowledge, resource, relation, need=("A", "T"))
         out = completion(b)
         if not out:
@@ -454,15 +499,27 @@ def install(session):
     @cmd
     def situationAwareness(interaction=None, proximity=None, similarity=None, alpha=1.0, beta=1.0,
                            delta=1.0, gamma=1.0, mu=1.0, agent="agent", name="awareness"):
-        """situationAwareness() is ORA's shared situation awareness (Graham
-        2005): for each pair of agents
+        """ORA's shared situation awareness (Graham 2005): for each pair of agents
           SSA(i,j) = alpha e(i)e(j) + beta P(i,j) + delta S(i,j)/(gamma d(i,j)) + mu [i and j both ways linked]
-        e eigenvector centrality and d distance in the interaction network
-        (agent ties with relation == interaction, default all), P and S the
-        agent ties whose relation is proximity= and similarity= (none if
-        not given). The node field `awareness` is each agent's row sum / the
-        largest; returns {"network": mean awareness, "dyad": matrix, "agents": nodes}.
-        ORA does not publish default weights: they are 1."""
+        e eigenvector centrality and d distance in the interaction network, P
+        and S the proximity and similarity ties. Each agent's row sum / the
+        largest goes into a node field; returns {"network": mean awareness,
+        "dyad": matrix, "agents": nodes}. ORA does not publish default
+        weights: they are 1.
+
+        Arguments:
+            interaction  the relation value of the agent ties that make the
+                         interaction network (default: every agent tie)
+            proximity    the relation value of proximity ties (default: none)
+            similarity   the relation value of similarity ties (default: none)
+            alpha        weight of the eigenvector term
+            beta         weight of the proximity term
+            delta        weight of the similarity term
+            gamma        divisor on distance in the similarity term
+            mu           weight of the mutual-tie term
+            agent        the class name of agents (the value of the
+                         meta-network's class field)
+            name         the node field for each agent's awareness"""
         A, nodes, _ = block(session, agent, agent, interaction)
         A = _offdiag(A > 0)
         P = _offdiag(block(session, agent, agent, proximity)[0] > 0) if proximity is not None else 0 * A
@@ -474,13 +531,25 @@ def install(session):
 
     @cmd
     def potentialErrors(similarity=0.5, agent="agent", task="task", knowledge="knowledge", relation=None):
-        """potentialErrors() lists agent pairs of a meta-network (see
+        """Lists agent pairs of a meta-network (see
         metaNetwork) who would be expected to interact - they share a task,
-        or their knowledge overlaps (Jaccard similarity >= similarity) - but
+        or their knowledge overlaps enough - but
         have no tie, where coordination may fail. Each row shows the shared
         tasks, the knowledge similarity and the expertise each could get from
         the other (share of what one lacks that the other knows), the
-        measures ORA's Potential Errors report uses. Returns a list of dicts."""
+        measures ORA's Potential Errors report uses. Returns a list of dicts.
+
+        Arguments:
+            similarity  the smallest Jaccard similarity of two agents'
+                        knowledge that counts as overlapping
+            agent       the class name of agents (the value of the
+                        meta-network's class field)
+            task        the class name of tasks
+            knowledge   the class name of knowledge
+            relation    only ties with this relation value count, or a dict by
+                        block, e.g. {"AA": "advice"} (A agent, T task, K
+                        knowledge, R resource: only advice ties between agents,
+                        every tie in the other blocks); default: every tie"""
         b, N = _get(session, agent, task, knowledge, "resource", relation)
         A = N["A"]
         rows = similar_pairs(b, float(similarity))
@@ -494,9 +563,8 @@ def install(session):
     @cmd
     def keyEntities(count=5, compare=None, agent="agent", task="task", knowledge="knowledge",
                     resource="resource", relation=None):
-        """keyEntities() is ORA's Key Entities report for a meta-network (see
-        metaNetwork): for each class, the top `count` nodes by the measures
-        that matter for it -
+        """ORA's Key Entities report for a meta-network (see metaNetwork): for
+        each class, the top nodes by the measures that matter for it -
           agents      degree, betweenness, eigenvector (agent ties), cognitive
                       demand, workload, knowledge/resource/task exclusivity
           knowledge, resources   share of agents holding it, share of tasks
@@ -505,10 +573,22 @@ def install(session):
           tasks       share of agents on it, knowledge and resource needs,
                       precedence ties
           other classes   degree
-        A value more than 1 sd above its class's mean is marked "+".
-        compare= a saved state (saveState) recomputes everything there and
-        adds the value then and the change. Returns
-        {class: {measure: [{"node", "value", "high", "before", "change"}]}}."""
+        A value more than 1 sd above its class's mean is marked "+". Returns
+        {class: {measure: [{"node", "value", "high", "before", "change"}]}}.
+
+        Arguments:
+            count      how many top nodes per measure
+            compare    a saved state (saveState): recomputes everything
+                       there and adds the value then and the change
+            agent      the class name of agents (the value of the
+                       meta-network's class field)
+            task       the class name of tasks
+            knowledge  the class name of knowledge
+            resource   the class name of resources
+            relation   only ties with this relation value count, or a dict by
+                       block, e.g. {"AA": "advice"} (A agent, T task, K
+                       knowledge, R resource: only advice ties between agents,
+                       every tie in the other blocks); default: every tie"""
         args = (agent, task, knowledge, resource, relation)
         before = None
         if compare is not None:

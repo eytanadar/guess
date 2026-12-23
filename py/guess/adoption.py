@@ -13,9 +13,10 @@ Exposure is the share of a node's contacts (weighted by an edge field if given)
 who adopted strictly before it. Written from Valente, "Network Models of the
 Diffusion of Innovations" (1995) and "Social network thresholds in the
 diffusion of innovations" (Social Networks 1996); Myers, "Spatial interactions:
-a simple model of contagion" (2000), with the normalised susceptibility and
-infectiousness of Valente et al. (2015, Social Science & Medicine) and Vega Yon
-and Valente, "netdiffuseR" (2017); Bass, "A new product growth model" (1969);
+a simple model of contagion" (2000), with susceptibility and infectiousness adapted from
+Valente et al. (2015, Social Science & Medicine) and Vega Yon
+and Valente, "netdiffuseR" (2017; our shares are not normalised the way
+netdiffuseR's are); Bass, "A new product growth model" (1969);
 Allison, "Discrete-time methods for the analysis of event histories" (1982).
 """
 import math
@@ -83,19 +84,27 @@ def install(session):
 
     @cmd
     def adoptionCurve(time, weight=None, direction=None):
-        """adoptionCurve(adopted) follows an innovation through the network,
-        `adopted` being a node field with when each node took it up (a number
-        or a date; empty: never). Returns a table with a row per period (each
-        distinct adoption time): adopters, cumulative, share (of all nodes:
-        the S-shaped curve), atRisk (not yet adopted), hazard (adopters /
-        atRisk) and exposure (the mean share of contacts who had already
-        adopted, among those at risk). Contacts are a node's neighbours; on
-        directed ties, the nodes it points to (direction="in": those pointing
-        to it, "both"); weight= an edge field weighs them. Prints a Bass fit
+        """Follow an innovation through the network. Returns a table with a
+        row per period (each distinct adoption time): adopters, cumulative,
+        share (of all nodes: the S-shaped curve), atRisk (not yet adopted),
+        hazard (adopters / atRisk) and exposure (the mean share of contacts
+        who had already adopted, among those at risk). Prints a Bass fit
         (p: adopting on one's own, q: by imitation) and a discrete-time
         logistic regression of adopting in a period on exposure at its start,
         with a linear time trend, among those at risk: is exposure tied to
-        adopting beyond the general rise over time?"""
+        adopting beyond the general rise over time?
+
+        Arguments:
+            time       node field with when each node took the innovation up
+                       (a number or a date; empty: never)
+            weight     edge field that weighs each contact (default: all
+                       count the same)
+            direction  on directed ties, which nodes count as contacts:
+                       "out" (the nodes it points to, the default), "in"
+                       (those pointing to it) or "both"; on undirected ties,
+                       all neighbours
+
+        Example: adoptionCurve(adopted)"""
         nodes, at, nb, show = read(time, weight, direction)
         periods = sorted(set(at.values()))
         M = len(nodes)
@@ -128,18 +137,25 @@ def install(session):
 
     @cmd
     def adoptionThresholds(time, weight=None, direction=None):
-        """adoptionThresholds(adopted) stores in `threshold` each adopter's
-        exposure when it adopted (Valente 1996): the share of its contacts
-        (weighted by weight=, an edge field) who had adopted strictly before
-        it. Empty for those who never adopted or have no contacts. Each
+        """Store in `threshold` each adopter's exposure when it adopted
+        (Valente 1996): the share of its contacts who had adopted strictly
+        before it. Empty for those who never adopted or have no contacts. Each
         adopter's `adopter_type` crosses time with threshold: "early, low
         threshold", "early, high threshold", "late, low threshold" or "late,
         high threshold", early and low meaning below the adopters' mean.
         Early adopters with high thresholds held out against little;
         late ones with low thresholds held out though their contacts had
-        adopted. Contacts as in adoptionCurve. Returns the adopters in order
-        of adoption, e.g. adoptionThresholds(adopted) >> table(adopted,
-        threshold, adopter_type)."""
+        adopted. Returns the adopters in order of adoption.
+
+        Arguments:
+            time       node field with when each node adopted (a number or a
+                       date; empty: never)
+            weight     edge field that weighs each contact (default: all
+                       count the same)
+            direction  which nodes count as contacts, as in adoptionCurve:
+                       "out", "in" or "both"
+
+        Example: adoptionThresholds(adopted) >> table(adopted, threshold, adopter_type)"""
         nodes, at, nb, _ = read(time, weight, direction)
         gr = g()
         th = {n: exposure(n, t, at, nb) for n, t in at.items()}
@@ -162,19 +178,27 @@ def install(session):
 
     @cmd
     def adoptionInfluence(time, window=3, direction=None):
-        """adoptionInfluence(adopted, window=3) asks, for each adopter, how
-        closely its adoption follows its contacts' and leads theirs (Myers
-        2000; Valente et al. 2015), looking `window` periods back and ahead
-        (days, for dates) and counting an adoption k periods away as 1/k:
+        """Ask, for each adopter, how closely its adoption follows its
+        contacts' and leads theirs (Myers 2000; Valente et al. 2015), counting
+        an adoption k periods away as 1/k:
           susceptibility   of those who adopted 1..window periods before
                            it, the (1/k-weighted) share who were its contacts
           infectiousness   of those who adopted 1..window periods after it,
                            the share who count it as a contact
         Each runs 0..1; empty when nobody adopted in the window, or for
         non-adopters. A high infectiousness with many adopters in the
-        window is telling; with one or two it is noise. Contacts as in
-        adoptionCurve (unweighted). Returns the adopters, most infectious
-        first."""
+        window is telling; with one or two it is noise. Contacts are
+        unweighted. Returns the adopters, most infectious first.
+
+        Arguments:
+            time       node field with when each node adopted (a number or a
+                       date; empty: never)
+            window     how many periods back and ahead to look (days, for
+                       dates)
+            direction  which nodes count as contacts, as in adoptionCurve:
+                       "out", "in" or "both"
+
+        Example: adoptionInfluence(adopted, window=3)"""
         K = _num(window)
         if K is None or K <= 0:
             raise GuessError("window should be a number of periods above 0, e.g. window=3")

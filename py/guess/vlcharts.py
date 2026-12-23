@@ -218,11 +218,17 @@ def install(session):
         return d
 
     def showChart(chart, title=None, inline=False):
-        """showChart(chart, title=None) shows an Altair chart in the dock (a cell
-        whose value is a chart does this by itself). Hovering a mark highlights
-        its nodes, clicking selects them, right-click opens the element menu;
-        interval selections (brushes) select what they cover. inline=true
-        draws it in the console under the cell instead (as chart >> inline)."""
+        """Show an Altair chart in the dock (a cell whose value is a chart does
+        this by itself). Hovering a mark highlights its nodes, clicking
+        selects them, right-click opens the element menu; interval selections
+        (brushes) select what they cover.
+
+        Arguments:
+            chart   an Altair chart
+            title   the panel's title (default: the chart's own title, or one
+                    made from its fields)
+            inline  true draws it in the console under the cell instead (as
+                    chart >> inline)"""
         if not is_altair(chart):
             raise GuessError("showChart needs an Altair chart (alt.Chart(...))")
         import altair as alt
@@ -265,12 +271,17 @@ def install(session):
     session.vega_out = emit           # for formats that draw (x >> heatmap)
 
     def wordCloud(field, count=80, stopwords=None, minLength=3):
-        """wordCloud(field) shows the most frequent words in a text field as a
-        word cloud in the dock (as Gephi's Word Cloud plugin), sized by how
-        many times each occurs. Hovering a word lights up the nodes (or edges)
-        whose text contains it; clicking selects them. Common English words
-        are left out; stopwords=[...] adds more, count= sets how many words,
-        minLength= the shortest word kept."""
+        """Show the most frequent words in a text field as a word cloud in the
+        dock (as Gephi's Word Cloud plugin), sized by how many times each
+        occurs. Hovering a word lights up the nodes (or edges) whose text
+        contains it; clicking selects them. Common English words are left
+        out.
+
+        Arguments:
+            field      a node or edge text field
+            count      how many words to show
+            stopwords  more words to leave out, a list
+            minLength  the shortest word kept, in letters"""
         import re
         from .builders import STOPWORDS
         from .model import as_field
@@ -352,15 +363,21 @@ def install(session):
 
 
     def plotParallel(*fields, color=None, title=None):
-        """plotParallel(degree, pagerank, betweenness) draws parallel coordinates
-        in the dock: one line per node across an axis per numeric node field,
-        each axis scaled to its own min–max (labeled in real values). Lines
-        take their node's color, or color=field. Dragging along an axis draws a
-        box that selects the nodes in that range and grays the other lines;
-        drag the box to move it, and boxes on several axes must all hold
-        (double-click clears one). Pointing at a line highlights its node. With no
-        fields, the graph's numeric fields (up to 6). Draws at most 1000 nodes
-        (a random sample); a brush still selects every matching node."""
+        """Draw parallel coordinates in the dock: one line per node across an
+        axis per numeric node field given (default: the graph's numeric
+        fields, up to 6), each axis scaled to its own min–max (labeled in real
+        values). Dragging along an axis draws a box that selects the nodes in
+        that range and grays the other lines; drag the box to move it, and
+        boxes on several axes must all hold (double-click clears one).
+        Pointing at a line highlights its node. Draws at most 1000 nodes (a
+        random sample); a brush still selects every matching node.
+
+        Arguments:
+            color  a node field to color the lines by (default: each node's
+                   own color)
+            title  the chart's title
+
+        Example: plotParallel(degree, pagerank, betweenness)"""
         fs, rows, note = _node_table(fields, "plotParallel", 6, 1000)
         col = {"field": "_color", "type": "nominal", "scale": None, "legend": None}
         if color is not None:                # color by a field instead of the nodes' own colors
@@ -414,12 +431,17 @@ def install(session):
         emit(spec, title or "Parallel coordinates" + note)
 
     def plotScatterMatrix(*fields, title=None):
-        """plotScatterMatrix(degree, pagerank, betweenness) shows a scatter plot
-        for every pair of numeric node fields, one dot per node in its color.
-        Dragging a box in any cell selects the nodes in it and grays the others
-        in every cell (double-click clears). With no fields, the graph's numeric
-        fields (up to 4). Draws at most 8000 dots in all (a random sample of
-        nodes); a brush still selects every matching node."""
+        """Show a scatter plot for every pair of the numeric node fields given
+        (default: the graph's numeric fields, up to 4), one dot per node in
+        its color. Dragging a box in any cell selects the nodes in it and
+        grays the others in every cell (double-click clears). Draws at most
+        8000 dots in all (a random sample of nodes); a brush still selects
+        every matching node.
+
+        Arguments:
+            title  the chart's title
+
+        Example: plotScatterMatrix(degree, pagerank, betweenness)"""
         fs = fields or ()
         n = len(fs) if fs else 4
         fs, rows, note = _node_table(fs, "plotScatterMatrix", 4, max(100, 8000 // (n * n)))
@@ -436,16 +458,20 @@ def install(session):
         emit(spec, title or "Scatter matrix" + note)
 
     def plotUpset(*sets, max=40, title=None):
-        """plotUpset(fruit) draws an UpSet plot in the dock: how many nodes (or
-        edges) have each exact combination of sets. A set is an item of a
-        list field (plotUpset(fruit): one set per fruit), a field of overlapping
-        groups such as cpm_classes ("0;2": one set per group), a true/false field,
-        or a query or set of elements (plotUpset(fruit, degree > 5)). Bars on
-        top count each combination (largest first, at most max=); the dots
-        below show which sets make it up; bars beside count each set. Pointing
-        at a bar or a column of dots highlights its elements, clicking selects
-        them (shift-click adds), right-click gives the selection menu.
-        Elements in none of the sets aren't counted."""
+        """Draw an UpSet plot in the dock: how many nodes (or edges) have each
+        exact combination of sets. Each set given is an item of a list field
+        (plotUpset(fruit): one set per fruit), a field of overlapping groups
+        such as cpm_classes ("0;2": one set per group), a true/false field, or
+        a query or set of elements (plotUpset(fruit, degree > 5)). Bars on top
+        count each combination (largest first); the dots below show which
+        sets make it up; bars beside count each set. Pointing at a bar or a
+        column of dots highlights its elements, clicking selects them
+        (shift-click adds), right-click gives the selection menu. Elements in
+        none of the sets aren't counted.
+
+        Arguments:
+            max    the most combinations to show
+            title  the chart's title"""
         from .model import LIST, BOOL, GSet, as_field
         g = session.graph
         if not sets:

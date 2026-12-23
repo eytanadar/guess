@@ -715,13 +715,30 @@ def install(session):
     def ciseLayout(clusters, nodeSeparation=12.5, idealInterClusterEdgeLengthCoefficient=1.4,
                    allowNodesInsideCircle=False, maxRatioOfNodesInsideCircle=0.1, springCoeff=0.45,
                    nodeRepulsion=4500, gravity=0.25, gravityRange=3.8, seed=0):
-        """ciseLayout(clusters) draws each cluster's nodes on a circle and lays
-        the circles out with a spring embedder (CiSE, Dogrusoz, Belviranli &
-        Dilek, IEEE TVCG 2013; ported from the i-Vis group's (Bilkent)
-        cytoscape.js-cise). clusters is a node field or its name -- one
-        circle per value, nodes with no value (None) are placed freely, e.g.
-        ciseLayout(louvain_class) or ciseLayout("dept") -- or a list of node
-        groups such as groupBy(dept).
+        """Draw each cluster's nodes on a circle and lay the circles out with a
+        spring embedder (CiSE, Dogrusoz, Belviranli & Dilek, IEEE TVCG 2013;
+        ported from the i-Vis group's (Bilkent) cytoscape.js-cise).
+
+        Arguments:
+            clusters        a node field or its name (one circle per value;
+                            nodes with no value (None) are placed freely),
+                            e.g. louvain_class or "dept", or a list of node
+                            groups such as groupBy(dept)
+            nodeSeparation  the gap between nodes on a circle
+            idealInterClusterEdgeLengthCoefficient
+                            scales the 50 px ideal length of inter-cluster
+                            edges
+            allowNodesInsideCircle
+                            true lets nodes that only link to their circle
+                            neighbors move inside the circle
+            maxRatioOfNodesInsideCircle
+                            the largest share of a circle's nodes that may
+                            move inside it
+            springCoeff     spring strength in the spring embedder
+            nodeRepulsion   how hard nodes push apart in the spring embedder
+            gravity         pull toward the center in the spring embedder
+            gravityRange    how far out gravity starts to act
+            seed            random seed for the circles' starting placement
 
         Steps: AVSDF orders each circle to cut crossings; a CoSE spring embedder
         places the circles (as big nodes) and the free nodes; then springs on
@@ -729,13 +746,6 @@ def install(session):
         when that aligns them better with their neighbors, and neighboring
         nodes on a circle swap when that does not add crossings.
 
-        nodeSeparation (12.5) is the gap between nodes on a circle;
-        idealInterClusterEdgeLengthCoefficient (1.4) scales the 50 px ideal
-        length of inter-cluster edges; allowNodesInsideCircle=true lets up to
-        maxRatioOfNodesInsideCircle (0.1) of a circle's nodes that only link to
-        their circle neighbors move inside it; springCoeff (0.45),
-        nodeRepulsion (4500), gravity (0.25) and gravityRange (3.8) tune the
-        spring embedder; seed= the random start of the circle placement.
 
         Pinned (fixed) nodes stay put: CiSE itself has no pinning, so a pinned
         node is taken out of its cluster and treated as an immovable free node."""

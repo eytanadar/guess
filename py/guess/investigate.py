@@ -66,14 +66,21 @@ def install(session):
 
     @cmd
     def findDuplicates(field=None, threshold=0.85, among=None, count=50, show=True):
-        """findDuplicates(name) lists pairs of nodes whose values of a text
-        field look like the same entity: compared after normalizing (case,
-        accents, punctuation, word order, company suffixes and titles like
-        Ltd, Inc, Mr), scored 0..1 by string similarity, best first, at least
-        `threshold`. among=nodes restricts the search (e.g. one kind of
-        entity). Default field: label. Prints the first `count` pairs and
-        returns them all as (node, node, score) for review and mergeNodes; it
-        never merges anything itself."""
+        """Lists pairs of nodes whose values of a text field look like the same
+        entity: compared after normalizing (case, accents, punctuation, word
+        order, company suffixes and titles like Ltd, Inc, Mr), scored 0..1 by
+        string similarity, best first. Returns them all as (node, node, score)
+        for review and mergeNodes; it never merges anything itself.
+
+        Arguments:
+            field      the text field to compare (default: label)
+            threshold  the lowest similarity, 0 to 1, that counts as a pair
+            among      only these nodes are compared, e.g. one kind of entity
+                       (default: all nodes)
+            count      how many pairs to print
+            show       false prints nothing
+
+        Example: findDuplicates(name)"""
         gr = g()
         f = node_field(field, "findDuplicates") if field is not None else gr.node_schema["label"]
         nodes = [x for x in (elements_of(among) if among is not None else gr._nodes_list()) if isinstance(x, Node)]
@@ -113,13 +120,18 @@ def install(session):
 
     @cmd
     def mergeNodes(*nodes, name=None):
-        """mergeNodes(a, b, ...) merges nodes that are the same entity into
-        the first (or name=...): every edge of the others moves to it
+        """Merges nodes that are the same entity into the first: every edge of the others moves to it
         (parallel edges are combined, adding their weights; edges between the
         merged nodes disappear), empty fields of the kept node are filled
         from the others, `aliases` records the other names and labels, and
         `merged` counts the nodes it stands for. One undo step. Also takes a
-        set or a list of pairs from findDuplicates (each pair merged)."""
+        set or a list of pairs from findDuplicates (each pair merged).
+
+        Arguments:
+            name  the name of the node to keep (one of those merged),
+                  instead of the first
+
+        Example: mergeNodes(a, b)"""
         gr = g()
         if len(nodes) == 1 and isinstance(nodes[0], list) and nodes[0] and isinstance(nodes[0][0], tuple):
             groups = _pairs_to_groups(nodes[0])
@@ -149,17 +161,22 @@ def install(session):
 
     @cmd
     def groupEdges(by=None, count="count", **combine):
-        """groupEdges() turns the parallel edges between each pair of nodes
-        (same direction) into one edge; groupEdges(by=kind) keeps one per
-        pair and kind (by= a field or a list of them). Fields are combined
-        as you say, field="how": amount="sum", date="min" (earliest),
-        "mean", "max", "first", "last", "mode" (most common), "unique" (the
-        different values as text, e.g. "wire, cash"). weight is summed
-        unless you say otherwise; any other field keeps the first edge's
-        value. The edge field `count` (count= another name, or None) says
-        how many edges each stands for (grouping again adds them up).
-        Self-loops are grouped too. One undo step: undo() brings the
-        separate edges back. Returns the number of edges removed."""
+        """Turns the parallel edges between each pair of nodes (same direction)
+        into one edge. Other fields are combined as you say, field="how":
+        amount="sum", date="min" (earliest), "mean", "max", "first", "last",
+        "mode" (most common), "unique" (the different values as text, e.g.
+        "wire, cash"). weight is summed unless you say otherwise; any other
+        field keeps the first edge's value. Self-loops are grouped too. One
+        undo step: undo() brings the separate edges back. Returns the number
+        of edges removed.
+
+        Arguments:
+            by     an edge field, or a list of them: keeps one edge per pair
+                   and value (default: one edge per pair)
+            count  the edge field that says how many edges each stands for
+                   (grouping again adds them up); None leaves it out
+
+        Example: groupEdges(by=kind, amount="sum")"""
         gr = g()
         bys = [] if by is None else (list(by) if isinstance(by, (list, tuple)) else [by])
         by_fields = []
@@ -270,13 +287,19 @@ def install(session):
 
     @cmd
     def groupStats(field, count=12, show=True):
-        """groupStats(louvain_class) profiles each group of nodes sharing a
-        value of a field: size, internal edges, density (the share of its
+        """Profiles each group of nodes sharing a value of a field: size, internal edges, density (the share of its
         node pairs that are linked; parallel edges count once), boundary edges (to the rest), conductance (boundary
         / all edges touching the group: low = well separated), and the
-        group's most connected member. Prints the largest `count` groups and
-        returns a row per group, largest first; a dense, isolated group of
-        entities that should be unrelated is a classic red flag."""
+        group's most connected member. Returns a row per group, largest first;
+        a dense, isolated group of entities that should be unrelated is a
+        classic red flag.
+
+        Arguments:
+            field  the node field whose values define the groups
+            count  how many of the largest groups to print
+            show   false prints nothing
+
+        Example: groupStats(louvain_class)"""
         gr = g()
         f = node_field(field, "groupStats")
         groups = {}
@@ -324,11 +347,16 @@ def install(session):
 
     @cmd
     def findCycles(maxLength=5, among=None, limit=1000):
-        """findCycles(maxLength=5) finds directed cycles (A -> B -> ... -> A)
-        of up to maxLength nodes, e.g. money sent round a ring of accounts
-        back to where it started. among=nodes restricts the search. Each
-        cycle is a set of its nodes and edges (shortest first); at most
-        `limit` are returned. Undirected edges count both ways."""
+        """Finds directed cycles (A -> B -> ... -> A), e.g. money sent round a
+        ring of accounts back to where it started. Each cycle is a set of its
+        nodes and edges, shortest first. Undirected edges count both ways.
+
+        Arguments:
+            maxLength  the most nodes a cycle can have
+            among      only cycles through these nodes (default: all nodes)
+            limit      the most cycles to return
+
+        Example: findCycles(maxLength=5)"""
         from .algorithms import _nx
         nx = _nx()
         gr = g()

@@ -38,8 +38,12 @@ def install(session):
 
     @cmd
     def labelBy(field, show=True):
-        """labelBy(field) sets each node's (or edge's) label to its value of field
-        and shows the labels; labelBy(field, false) sets them without showing."""
+        """Sets each node's (or edge's) label to its value of a field.
+
+        Arguments:
+            field  the node or edge field whose values become the labels
+            show   true (default) also shows the labels; false sets them without
+                   showing"""
         f = field_arg(field, "labelBy")
         for x in f.elements():
             v = f.get(x)
@@ -49,24 +53,32 @@ def install(session):
 
     @cmd
     def shapeBy(field, levels=None, transform="linear", ordered=None, order=None):
-        """shapeBy(field) gives node shapes by a field. Categories (text, or a
-        field of group numbers such as louvain_class) get the most distinct
-        shapes first: circle, triangle, square, diamond, hexagon, rounded
-        square, octagon, then repeating, the most common value first; past
-        five, shapes get hard to tell apart, so color is the better choice.
-        Numbers get polygons with more sides for higher values: triangle,
-        square, pentagon, ... up to `levels` steps (default: one per value,
-        at most 6, i.e. up to an octagon), the values binned evenly after
-        transform= "linear", "log", "sqrt" or "rank" (equal counts).
-        ordered=true or false overrides the guess (e.g. shapeBy(kind,
-        ordered=false) for 1/2 codes). For categories, order= says which
-        value gets the first shape: the field's own order (dept.order = ...;
-        when it has none, "count": the most common first), "count", "value"
-        (dept2 before dept10), "text" (dept10 before dept2) or a list of values, e.g.
-        shapeBy(dept, order=['dept3', 'dept1']) (unlisted values follow, by
-        count). legendFor(field, encoding="shape") explains them, in the same
-        order with legendFor(..., order="value"). polygonBy(field) instead
-        reads a whole-number field as the number of sides itself."""
+        """Gives node shapes by a field. Categories (text, or a field of group
+        numbers such as louvain_class) get the most distinct shapes first:
+        circle, triangle, square, diamond, hexagon, rounded square, octagon,
+        then repeating; past five, shapes get hard to tell apart, so color is
+        the better choice. Numbers get polygons with more sides for higher
+        values: triangle, square, pentagon, and so on. legendFor(field,
+        encoding="shape") explains them, in the same order with legendFor(...,
+        order="value"). polygonBy(field) instead reads a whole-number field as
+        the number of sides itself.
+
+        Arguments:
+            field      the node field
+            levels     for numbers, how many shape steps, 2 to 10 (default: one
+                       per value, at most 6, i.e. up to an octagon)
+            transform  for numbers, how values are binned: "linear" (default),
+                       "log", "sqrt" or "rank" (equal counts)
+            ordered    true treats the values as numbers, false as categories
+                       (default: guessed from the field; e.g. ordered=false for
+                       1/2 codes)
+            order      for categories, which value gets the first shape: the
+                       field's own order (dept.order = ...; when it has none,
+                       "count": the most common first), "count", "value" (dept2
+                       before dept10), "text" (dept10 before dept2) or a list of
+                       values (unlisted values follow, by count)
+
+        Example: shapeBy(dept, order=['dept3', 'dept1'])"""
         f = field_arg(field, "shapeBy")
         encoded(f, "shape")
         if f.kind != NODE:
@@ -119,23 +131,30 @@ def install(session):
 
     @cmd
     def lineStyleBy(field):
-        """lineStyleBy(field) gives each value of an edge field its own line
-        style (solid, dashed, dotted, double, wave, taper, fuzzy, then
-        repeating), the most common value first. One edge: e.linestyle = "dashed";
-        the styles are solid, dashed, dotted, taper (narrows toward the
-        target), wave, double, fuzzy, gradient (source color to target color)
-        and flow (dashes moving toward the target)."""
+        """Gives each value of an edge field its own line style (solid, dashed,
+        dotted, double, wave, taper, fuzzy, then repeating), the most common
+        value first. One edge: e.linestyle = "dashed"; the styles are solid,
+        dashed, dotted, taper (narrows toward the target), wave, double, fuzzy,
+        gradient (source color to target color) and flow (dashes moving toward
+        the target).
+
+        Arguments:
+            field  the edge field"""
         per_value(field, "lineStyleBy", "linestyle", LINE_BY)
 
     @cmd
     def edgeMarkBy(field, marks=None):
-        """edgeMarkBy(kind) puts a mark on each edge saying its value of an
-        edge field: shapes (dot, square, diamond, triangle, circle, box, cross,
-        then repeating), the most common value first; numbers and bins get
-        tick, ticks2 and ticks3, low to high. marks=["dot", "tick"] gives the
-        marks in that order; marks={"bond": "slash2"} sets the listed values
-        only. One edge: e.edgemark = "dot", with markat (0 at the source to 1
-        at the target), marksize and markcolor. kind >> edgemark runs this."""
+        """Puts a mark on each edge saying its value of an edge field: shapes (dot,
+        square, diamond, triangle, circle, box, cross, then repeating), the most
+        common value first; numbers and bins get tick, ticks2 and ticks3, low to
+        high. One edge: e.edgemark = "dot", with markat (0 at the source to 1 at
+        the target), marksize and markcolor. kind >> edgemark runs this.
+
+        Arguments:
+            field  the edge field
+            marks  a list of marks to use in that order (e.g. ["dot", "tick"]),
+                   or a dict that sets the listed values only (e.g.
+                   {"bond": "slash2"}); default: the order above"""
         from .model import EDGE_MARKS
         f = field_arg(field, "edgeMarkBy")
         if f.kind != EDGE:
@@ -166,17 +185,24 @@ def install(session):
 
     @cmd
     def arrowheadBy(field):
-        """arrowheadBy(field) gives each value of an edge field its own
-        arrowhead (triangle, swept, open, diamond, circle, tee, then
-        repeating), the most common value first; heads show on directed edges.
-        One edge: e.arrowhead = "swept"; "none" leaves the head off."""
+        """Gives each value of an edge field its own arrowhead (triangle, swept,
+        open, diamond, circle, tee, then repeating), the most common value
+        first; heads show on directed edges. One edge: e.arrowhead = "swept";
+        "none" leaves the head off.
+
+        Arguments:
+            field  the edge field"""
         per_value(field, "arrowheadBy", "arrowhead", HEAD_BY)
 
     @cmd
     def polygon(sides):
-        """polygon(sides) is the node style for a regular polygon with that many
-        sides (3 to 64), a corner at the top: (dept == 'dept1').style = polygon(5).
-        polygonBy(field) sets one per node from a field."""
+        """The node style for a regular polygon, a corner at the top.
+        polygonBy(field) sets one per node from a field.
+
+        Arguments:
+            sides  number of sides, 3 to 64
+
+        Example: (dept == 'dept1').style = polygon(5)"""
         try:
             k = int(sides)
         except (TypeError, ValueError):
@@ -187,11 +213,15 @@ def install(session):
 
     @cmd
     def polygonBy(field, smallest=3, largest=12):
-        """polygonBy(field) draws each node as a regular polygon whose number of
-        sides comes from a node field (as Gephi's Polygon Shaped Nodes): a whole
-        number field gives the sides directly (kept within smallest..largest);
-        any other field gives each value its own polygon, 3, 4, 5, … sides, the
-        most common value first."""
+        """Draws each node as a regular polygon whose number of sides comes from a
+        node field (as Gephi's Polygon Shaped Nodes): a whole-number field gives
+        the sides directly; any other field gives each value its own polygon,
+        3, 4, 5, … sides, the most common value first.
+
+        Arguments:
+            field     the node field
+            smallest  fewest sides (default 3, at least 3)
+            largest   most sides (default 12, at most 64)"""
         f = field_arg(field, "polygonBy")
         if f.kind != NODE:
             raise GuessError("polygonBy needs a node field")
@@ -211,18 +241,25 @@ def install(session):
 
     @cmd
     def legendFor(field, title=None, encoding="auto", order="auto", reverse=False):
-        """legendFor(field) adds a legend explaining what the field shows on the
-        graph, as the last command that used it set it up: the colors after
-        colorize or colorBy (one entry per value, or a gradient for numbers),
-        the node sizes (edge widths) after resize, with each row its node at
-        that size, or the shapes after shapeBy. encoding="color", "size",
-        "width" or "shape" picks one instead (a field nothing has used: colors). The legend follows the graph: run
-        colorize, resize or the like again and it updates (until you add or
-        remove entries yourself).
-        order="value" lists the rows by value (text in natural order: dept2
-        before dept10), order="count" the largest group first; reverse=true
-        turns either around. By default sizes and color scales go by value and
-        one-color-per-category legends by count."""
+        """Adds a legend explaining what the field shows on the graph, as the last
+        command that used it set it up: the colors after colorize or colorBy
+        (one entry per value, or a gradient for numbers), the node sizes (edge
+        widths) after resize, with each row its node at that size, or the
+        shapes after shapeBy. The legend follows the graph: run colorize, resize
+        or the like again and it updates (until you add or remove entries
+        yourself).
+
+        Arguments:
+            field     the node or edge field
+            title     the legend's title (default: the field's name)
+            encoding  "auto" (default: whatever last used the field), or "color",
+                      "size", "width" or "shape" (a field nothing has used gets
+                      colors)
+            order     "auto" (default: sizes and color scales by value,
+                      one-color-per-category legends by count), "value" (text in
+                      natural order: dept2 before dept10) or "count" (largest
+                      group first)
+            reverse   true turns the order around"""
         return field_legend(field, title, "auto", "legendFor", encoding, order, reverse)
 
     def field_legend(field, title=None, mode="auto", what="legendFor", encoding="auto", order="auto", reverse=False):
@@ -260,8 +297,10 @@ def install(session):
 
     @cmd
     def removeLegend(legend):
-        """removeLegend(legend) or removeLegend(2) removes one legend (the number is the
-        one shown as <legend 2: …>; the × on a legend runs this)."""
+        """Removes one legend (the × on a legend runs this).
+
+        Arguments:
+            legend  the legend, or its number (the one shown as <legend 2: …>)"""
         lid = getattr(legend, "_id", legend)
         if lid not in view.legends:
             raise GuessError(f"no legend {lid} (legends: {', '.join(map(str, view.legends)) or 'none'})")
@@ -278,9 +317,13 @@ def install(session):
     # ---- named styles ----------------------------------------------------------
     @cmd
     def defineStyle(name, commands):
-        """defineStyle(name, [command, ...]) saves a named style: Gython lines that
-        set colors, sizes, labels, legends or display settings. Styles are saved
-        with the session; the style panel builds them for you."""
+        """Saves a named style: Gython lines that set colors, sizes, labels,
+        legends or display settings. Styles are saved with the session; the
+        style panel builds them for you.
+
+        Arguments:
+            name      the style's name
+            commands  a list of Gython lines (or one line as a string)"""
         if isinstance(commands, str):
             commands = [commands]
         lines = [str(c) for c in commands if str(c).strip()]
@@ -291,7 +334,10 @@ def install(session):
 
     @cmd
     def applyStyle(name):
-        """applyStyle(name) runs a style's commands (one undo step)."""
+        """Runs a style's commands (one undo step).
+
+        Arguments:
+            name  the saved style's name"""
         lines = view.styles.get(str(name))
         if lines is None:
             raise GuessError(f"no style {name!r} (styles: {', '.join(map(repr, view.styles)) or 'none'})")
@@ -310,7 +356,10 @@ def install(session):
 
     @cmd
     def removeStyle(name):
-        """removeStyle(name) deletes a saved style."""
+        """Deletes a saved style.
+
+        Arguments:
+            name  the saved style's name"""
         if view.styles.pop(str(name), None) is None:
             raise GuessError(f"no style {name!r}")
         view.changed()
@@ -318,15 +367,23 @@ def install(session):
     # ---- data table ---------------------------------------------------------------
     @cmd
     def table(seq=None, *more, sort=None, descending=None, docked=None, columns=None):
-        """table() opens the data table of all nodes; table(seq) shows just those
-        nodes or edges (e.g. table(sel), table(freq > 10), table(g.edges)), and
-        table(seq, sort=degree) in that order (largest first; descending=False
-        for smallest first). After >> it is an output format: x >> table prints
-        x as a table in the console, x >> table(degree, dept, sort=degree) with
-        those columns; rows of tuples, e.g. [(n, n.degree) for n in sel] >>
-        table(columns=["node", "degree"]), get those headers. x >>
-        table(docked=true) opens the data table with x instead (sort= and
-        descending= as above)."""
+        """Opens the data table, or, after >>, prints a table in the console.
+        table() opens the data table of all nodes; table(sel), table(freq > 10)
+        or table(g.edges) shows just those. After >> it is an output format:
+        x >> table prints x as a table in the console, x >> table(degree, dept,
+        sort=degree) with those columns; x >> table(docked=true) opens the data
+        table with x instead. Rows of tuples get headers from columns=.
+
+        Arguments:
+            seq         the nodes or edges to show (default: all nodes); after >>,
+                        the first column (a field)
+            sort        a field to order the rows by (largest first)
+            descending  false sorts smallest first
+            docked      true (after >>) opens the data table instead of printing
+            columns     headers for rows of tuples (with docked=true, the
+                        fields to show)
+
+        Example: [(n, n.degree) for n in sel] >> table(columns=["node", "degree"])"""
         if seq is None or isinstance(seq, (Field, str)):
             fields = [seq, *more] if seq is not None else list(more)
             opts = {"sort": sort} if sort is not None else {}

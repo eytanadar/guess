@@ -84,3 +84,31 @@ def test_indices_respect_inclusion(seed):
         v = [getattr(x, measure) or 0 for x in nodes]
         for u, w in zip(*np.nonzero(D)):
             assert v[u] <= v[w] + 1e-9, (measure, nodes[u]._name, nodes[w]._name)
+
+
+def test_expected_ranks_keep_ties_together():
+    # x, y share neighbours, so every index scores them alike: nothing ranks between
+    # them (netrankr's exact_rank_prob works on these classes too)
+    s = _graph([("h", "x"), ("h", "y"), ("h", "w"), ("w", "z"), ("z", "v"), ("v", "u")])
+    nodes, D = inclusion(s.graph)
+    S, eq = D & ~D.T, D & D.T
+    n = len(nodes)
+    total, count = np.zeros(n), 0
+    for p in itertools.permutations(range(n)):
+        pos = {k: r for r, k in enumerate(p)}
+        if any(S[p[i], p[j]] for i in range(n) for j in range(i + 1, n)):
+            continue
+        if any(eq[a, b] and abs(pos[a] - pos[b]) > 1 for a in range(n) for b in range(n)):   # classes of 2 here
+            continue
+        total += [pos[k] + 1 for k in range(n)]
+        count += 1
+    s.run("rankIntervals()")
+    got = [x.rank_expected for x in nodes]
+    assert got == pytest.approx(total / count, abs=0.006)
+    import guess.dominance as dm
+    old, dm.EXACT = dm.EXACT, 0                                   # force the sampler
+    try:
+        s.run("rankIntervals(samples=4000, seed=1)")
+    finally:
+        dm.EXACT = old
+    assert [x.rank_expected for x in nodes] == pytest.approx(total / count, abs=0.2)

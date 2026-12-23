@@ -13,7 +13,7 @@ from guess.analysis import LAZY  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "docs" / "API.md"
 
-from guess import helpdata  # noqa: E402
+from guess import docargs, helpdata  # noqa: E402
 
 SECTIONS = helpdata.GROUPS
 
@@ -43,6 +43,23 @@ def markdown(doc):
         pad = min(len(b) - len(b.lstrip()) for b in block)
         out += ["", "```", *(b[pad:] for b in block), "```"]
     return "\n".join(out).strip("\n")
+
+
+def arg_item(name, desc):
+    """One list item; nested tables (lines starting with a space) become code blocks."""
+    first, *rest = desc.split("\n")
+    out, code = [f"- `{name}`: {first}"], []
+    for l in rest + [""]:
+        if l.startswith(" "):
+            code.append(l[1:])
+            continue
+        if code:
+            pad = min(len(c) - len(c.lstrip()) for c in code)
+            out += ["", "  ```", *("  " + c[pad:] for c in code), "  ```"]
+            code = []
+        if l:
+            out += ["", "  " + l]
+    return out
 
 
 def main():
@@ -80,7 +97,15 @@ def main():
         for name, fn in groups[k]:
             doc = inspect.getdoc(fn) or ""
             lines += [f"### `{signature(name, fn)}`", ""]
-            lines += [markdown(doc) if doc else "_(no description)_", ""]
+            before, args, after = docargs.split(doc)
+            lines += [markdown(before) if before else "_(no description)_", ""]
+            if args:
+                lines += ["**Arguments**", ""]
+                for a, d in args:
+                    lines += arg_item(a, d)
+                lines.append("")
+            if after:
+                lines += [markdown(after), ""]
     lines += ["## Examples", "", "The same examples are searchable in the app's Help panel and command palette (Cmd/Ctrl+K).", ""]
     for group, items in helpdata.EXAMPLES:
         lines += [f"### {group}", ""]

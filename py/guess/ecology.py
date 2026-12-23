@@ -38,13 +38,19 @@ def install(session):
 
     @cmd
     def makeNicheModel(species=30, connectance=0.15, seed=0):
-        """makeNicheModel(species, connectance) builds a food web with the niche
+        """Build a food web with the niche
         model (Williams and Martinez 2000), which reproduces the structure of
         real food webs well: each species has a niche value (0..1) and eats
-        every species whose niche falls in a range below its own. connectance
-        (links / species^2) is typically 0.05-0.3. Edges run from food to
-        eater; nodes get `niche` and `range`. Species left without any link
-        are dropped. seed= gives a different web."""
+        every species whose niche falls in a range below its own. Edges run
+        from food to eater; nodes get `niche` and `range`. Species left
+        without any link are dropped.
+
+        Arguments:
+            species      how many species to start with
+            connectance  links / species^2, typically 0.05-0.3
+            seed         random seed; another value gives a different web
+
+        Example: makeNicheModel(30, 0.15)"""
         S, C = int(species), float(connectance)
         if S < 3 or not 0 < C < 0.5:
             raise GuessError("makeNicheModel needs species >= 3 and 0 < connectance < 0.5")
@@ -75,12 +81,15 @@ def install(session):
 
     @cmd
     def trophicLevels(name="trophic"):
-        """trophicLevels() computes each species' prey-averaged trophic level
-        (`trophic`, name= another field: 1 for species that eat nothing in the
-        web, otherwise 1 + the mean level of what it eats), `omnivory` (the
+        """Compute each species' prey-averaged trophic level (1 for species
+        that eat nothing in the web, otherwise 1 + the mean level of what it
+        eats), `omnivory` (the
         spread of its food's levels: 0 = eats on one level) and `role`
         (basal: eats nothing here; top: nothing eats it; else intermediate).
-        Prints a summary and returns the trophic field."""
+        Prints a summary and returns the trophic field.
+
+        Arguments:
+            name  name of the node field for the trophic level"""
         gr = g()
         nodes = gr._nodes_list()
         if not nodes:
@@ -116,16 +125,23 @@ def install(session):
 
     @cmd
     def extinctions(orders=("random", "degree"), trials=10, seed=0, show=True):
-        """extinctions() simulates species loss in a food web: species are
+        """Simulate species loss in a food web: species are
         removed one at a time ("primary" extinctions) and any species left
         with nothing to eat dies out too ("secondary" extinctions; species
-        that eat nothing in the web, the basal ones, never starve). orders:
-        "random" (averaged over `trials`), "degree" (most connected first),
-        "least" (least connected first), "basal" (producers first) or a node
-        field (highest first). Plots the share of species surviving against
-        the share removed, and prints R50, the share of primary removals
-        that brings total losses to half the species (higher = more robust).
-        The graph isn't changed. Returns {order: [(removed, surviving)...]}."""
+        that eat nothing in the web, the basal ones, never starve). Plots the
+        share of species surviving against the share removed, and prints R50,
+        the share of primary removals that brings total losses to half the
+        species (higher = more robust). The graph isn't changed. Returns
+        {order: [(removed, surviving)...]}.
+
+        Arguments:
+            orders  the removal orders to compare (one, or a list): "random",
+                    "degree" (most connected first), "least" (least
+                    connected first), "basal" (producers first) or a node
+                    field (highest first)
+            trials  how many random orders to average over for "random"
+            seed    random seed for the "random" order
+            show    false skips the plot and the printed R50 values"""
         gr = g()
         nodes = gr._nodes_list()
         S = len(nodes)
@@ -202,11 +218,9 @@ def install(session):
 
     @cmd
     def nestedness(field, rows=None, method="nodf", weight=None, nulls=0, seed=0, show=True):
-        """nestedness(kind) measures how nested a two-mode network is: in a
-        nested plant-pollinator network, the specialists interact with
-        subsets of the species the generalists interact with. kind is the
-        field saying which side each node is on; rows= names one side
-        (default: the first value). method:
+        """Measure how nested a two-mode network is: in a nested
+        plant-pollinator network, the specialists interact with subsets of the
+        species the generalists interact with. The methods:
           "nodf"         NODF (Almeida-Neto et al. 2008; 0 = not at all,
                          100 = perfectly). Returns (NODF, NODF of the rows,
                          NODF of the columns).
@@ -218,10 +232,23 @@ def install(session):
                          can differ a little from other software
           "spectral"     the largest eigenvalue of the network (Staniczenko
                          et al. 2013): higher is more nested
-        nulls=100 also compares with 100 random networks keeping every node's
-        number of partners (curveball swaps, seed=; weights shuffled over the
-        new links for wnodf) and returns {"value", "null", "z", "p"}: p is
-        the share of random networks at least as nested."""
+        With nulls, returns {"value", "null", "z", "p"}: p is the share of
+        random networks at least as nested.
+
+        Arguments:
+            field   node field saying which side each node is on
+            rows    the field's value for the side that makes the rows
+                    (default: the first value)
+            method  "nodf", "wnodf", "temperature" or "spectral" (above)
+            weight  edge field holding the weights, for "wnodf"
+            nulls   how many random networks to compare with, each keeping
+                    every node's number of partners (curveball swaps;
+                    weights shuffled over the new links for wnodf); 0 skips
+                    the comparison
+            seed    random seed for the random networks
+            show    false skips the printed summary
+
+        Example: nestedness(kind, nulls=100)"""
         from .twomode import curveball, temperature, two_mode, wnodf
         gr = g()
         R, Cn, W, f, side = two_mode(gr, field, rows, weight, "nestedness")
@@ -287,15 +314,22 @@ def install(session):
 
     @cmd
     def makeFromGloBI(taxa, interaction="eats", limit=500, server="https://api.globalbioticinteractions.org"):
-        """makeFromGloBI(["Vulpes vulpes", "Lynx lynx"]) opens observed species
-        interactions from the Global Biotic Interactions database (GloBI):
-        for each taxon, what it `interaction`s (eats, preysOn, pollinates,
-        parasiteOf, visitsFlowersOf, ...), up to `limit` records each.
-        Feeding links run from food to eater, other kinds from the taxon to
+        """Open observed species interactions from the Global Biotic
+        Interactions database (GloBI). Feeding links run from food to eater, other kinds from the taxon to
         its partner. Edges get `weight` (records) and `interaction`; nodes
         `taxon` (the full name) and `query` (true for the taxa you asked
         for). GloBI aggregates many studies with their own licenses: cite
-        GloBI and the sources you use."""
+        GloBI and the sources you use.
+
+        Arguments:
+            taxa         a taxon name, or a list of them
+            interaction  the kind of interaction to fetch for each taxon:
+                         "eats", "preysOn", "pollinates", "parasiteOf",
+                         "visitsFlowersOf", ...
+            limit        the most records to fetch for each taxon
+            server       address of the GloBI API
+
+        Example: makeFromGloBI(["Vulpes vulpes", "Lynx lynx"])"""
         from .connectors import http
         if isinstance(taxa, str):
             taxa = [taxa]

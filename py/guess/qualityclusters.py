@@ -225,15 +225,20 @@ def install(session):
 
     @cmd
     def significanceClusters(runs=3, initial=None, seed=0, name="significance_class"):
-        """significanceClusters() finds communities that maximize significance
-        (Traag, Krings & Van Dooren 2013): for each community, how unlikely its
-        density is in a random graph as dense as the whole one, summed. Unlike
-        modularity it has no resolution limit, so small dense groups are kept
-        apart in big networks, and it tends to find more, smaller communities.
-        Edge weights are ignored. It refines modularity's answer and `runs`
-        (3) runs from single nodes and keeps the best; initial=field also
-        refines an answer you have (initial=leiden_class). Stored in
-        significance_class (name= another).
+        """Finds communities that maximize significance (Traag, Krings & Van Dooren
+        2013): for each community, how unlikely its density is in a random graph
+        as dense as the whole one, summed. Unlike modularity it has no resolution
+        limit, so small dense groups are kept apart in big networks, and it tends
+        to find more, smaller communities. Edge weights are ignored. It refines
+        modularity's answer and some runs from single nodes, and keeps the best.
+
+        Arguments:
+            runs     how many runs from single nodes
+            initial  node field holding a partition to refine too, e.g.
+                     leiden_class (default: none)
+            seed     random seed
+            name     node field to store each node's community in
+
         Example: significanceClusters(initial=louvain_class)"""
         out, sizes, inner, n, m, q = run("significance", seed, runs, initial, name, "significanceClusters")
         s = significance(sizes, inner, m / pairs(n))
@@ -243,14 +248,21 @@ def install(session):
 
     @cmd
     def surpriseClusters(runs=3, initial=None, seed=0, name="surprise_class"):
-        """surpriseClusters() finds communities that maximize asymptotical
-        surprise (Traag, Aldecoa & Delvenne 2015): how much larger the share of
-        edges inside communities is than the share of node pairs inside them.
-        It also prints the exact surprise of the result (Aldecoa & Marin 2011:
-        -log10 of the chance that random edges put at least as many inside).
-        Like significance it has no resolution limit. Edge weights are ignored.
-        runs= and initial= as in significanceClusters. Stored in
-        surprise_class (name= another).
+        """Finds communities that maximize asymptotical surprise (Traag, Aldecoa &
+        Delvenne 2015): how much larger the share of edges inside communities is
+        than the share of node pairs inside them. It also prints the exact
+        surprise of the result (Aldecoa & Marin 2011: -log10 of the chance that
+        random edges put at least as many inside). Like significance it has no
+        resolution limit. Edge weights are ignored.
+
+        Arguments:
+            runs     how many runs from single nodes (it also refines
+                     modularity's answer and keeps the best)
+            initial  node field holding a partition to refine too, e.g.
+                     leiden_class (default: none)
+            seed     random seed
+            name     node field to store each node's community in
+
         Example: surpriseClusters(runs=10)"""
         out, sizes, inner, n, m, q = run("surprise", seed, runs, initial, name, "surpriseClusters")
         M_in, m_in = float(sum(pairs(s) for s in sizes)), int(inner.sum())

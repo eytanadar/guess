@@ -191,15 +191,18 @@ def install(session):
     session.stream = stream
 
     def streamFrom(url):
-        """streamFrom(url) follows a live graph stream in the Gephi streaming
-        format (Gephi's Graph Streaming plugin): an HTTP URL that sends one
-        JSON event per line, such as Gephi's own
-        "http://localhost:8080/workspace1?operation=getGraph", or a ws:// or
-        wss:// WebSocket sending one event per message. Nodes and edges are
-        added, changed and removed as events arrive (between commands, so a
-        long command delays them); new nodes appear next to a neighbor.
-        Streamed changes are not undo steps. stopStream() stops it. The
-        server must allow cross-origin requests (CORS) from this page."""
+        """Follows a live graph stream in the Gephi streaming format (Gephi's Graph
+        Streaming plugin). Nodes and edges are added, changed and removed as
+        events arrive (between commands, so a long command delays them); new
+        nodes appear next to a neighbor. Streamed changes are not undo steps.
+        stopStream() stops it. The server must allow cross-origin requests
+        (CORS) from this page.
+
+        Arguments:
+            url  an http:// or https:// URL that sends one JSON event per line,
+                 such as Gephi's own
+                 "http://localhost:8080/workspace1?operation=getGraph", or a ws://
+                 or wss:// WebSocket sending one event per message"""
         url = str(url).strip()
         if not url.startswith(("http://", "https://", "ws://", "wss://", "data:")):
             raise GuessError("streamFrom needs an http(s):// or ws(s):// URL")

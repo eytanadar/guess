@@ -69,28 +69,31 @@ def install(session):
 
     @cmd
     def socialRelations(weight=None, edges=None, covariates=None):
-        """socialRelations() fits Kenny's social relations model: every
-        directed value y_ij = mean + sender effect of i + receiver effect of j
-        + a relationship part. It says how much of the variation comes from
-        who is sending (some people name many others), who is receiving (some
-        are named by many) and the particular pair. Sender and receiver
-        effects are stored in srm_sender and srm_receiver. Prints the variance
-        of each part and its share of the total, the generalized reciprocity
-        correlation (do people who send much also receive much?) and the
-        dyadic reciprocity correlation (beyond that, is a pair's i->j value
-        matched by j->i?).
+        """Fits Kenny's social relations model: every directed value y_ij = mean +
+        sender effect of i + receiver effect of j + a relationship part. It says
+        how much of the variation comes from who is sending (some people name many
+        others), who is receiving (some are named by many) and the particular
+        pair. Sender and receiver effects are stored in srm_sender and
+        srm_receiver. Prints the variance of each part and its share of the total,
+        the generalized reciprocity correlation (do people who send much also
+        receive much?) and the dyadic reciprocity correlation (beyond that, is a
+        pair's i->j value matched by j->i?).
 
-        Without weight= a value is 1 if there is an edge i->j and 0 if not;
-        weight= an edge field uses its value (parallel edges add up). An
-        absent edge always counts as 0, never as missing. An undirected edge
-        counts in both directions. edges= uses only those edges, e.g.
-        edges=(relation == "advice"); every node still takes part.
-        covariates=[age, dept] first regresses the values on node fields (a
-        number gives a sender term, a receiver term and the absolute
-        difference; text gives "same value") and decomposes what is left.
-        Estimates are the ANOVA ones of Warner, Kenny and Stoto (1979) for a
-        single group; a variance estimate can come out negative, which means
-        "about zero".
+        An absent edge always counts as 0, never as missing. An undirected edge
+        counts in both directions. Estimates are the ANOVA ones of Warner, Kenny
+        and Stoto (1979) for a single group; a variance estimate can come out
+        negative, which means "about zero".
+
+        Arguments:
+            weight      edge field whose value is used, parallel edges adding up
+                        (default: 1 if there is an edge i->j, 0 if not)
+            edges       use only these edges, e.g. (relation == "advice"); every
+                        node still takes part (default: all edges)
+            covariates  node fields, e.g. [age, dept], to regress the values on
+                        first, decomposing what is left: a number gives a sender
+                        term, a receiver term and the absolute difference; text
+                        gives "same value" (default: none)
+
         Example: r = socialRelations(edges=(relation == "advice"))"""
         gr = session.graph
         nodes = gr._nodes_list()
@@ -103,10 +106,11 @@ def install(session):
             i, j = idx[e._n1], idx[e._n2]
             if i == j:
                 continue
-            w = 1.0 if wf is None else float(wf.get(e) or 0)
-            Y[i, j] += w
-            if not e._directed:
-                Y[j, i] += w
+            for x, y in ((i, j),) if e._directed else ((i, j), (j, i)):
+                if wf is None:
+                    Y[x, y] = 1.0                  # a tie is there or not; parallel edges don't make it 2
+                else:
+                    Y[x, y] += float(wf.get(e) or 0)
         if not Y.any():
             raise GuessError("socialRelations needs edges")
 

@@ -200,22 +200,30 @@ def install(session):
 
     @cmd
     def sharedItemGroups(field=None, members=None, items=None, minMembers=3, minItems=2, name="shared_group"):
-        """sharedItemGroups(kind, "person", ["phone", "address"]) finds groups
-        of at least minMembers nodes that ALL link to the same at least
-        minItems items: complete bipartite cores, such as three people
-        sharing the same two phones, or (on the web) pages that all link to
-        the same few sites. field splits nodes into kinds: members are the
-        nodes whose value is `members` (default: the first value when there
-        are two), items those of the value(s) `items` (default: every other
-        value). With no field, a directed graph's sources are members of the
-        nodes they point to (Kumar et al.'s trawling), and an undirected
-        graph's nodes are members of their neighbors. Only maximal groups
-        are kept: adding a member or an item breaks them. Marks the field
-        shared_group (0 = the biggest group, -1 = none; a node in several
-        keeps the biggest) and shared_group_role ("member" or "item"), and
-        returns a table, biggest first; pointing at a cell shows the group.
+        """Find groups of member nodes that ALL link to the same items:
+        complete bipartite cores, such as three people sharing the same two
+        phones, or (on the web) pages that all link to the same few sites.
+        Only maximal groups are kept: adding a member or an item breaks them.
+        Returns a table, biggest first; pointing at a cell shows the group.
         Apriori search (as SNAP's trawling): stops past 200,000 candidate
-        item sets, so very large cores need higher minimums."""
+        item sets, so very large cores need higher minimums.
+
+        Arguments:
+            field       a node field splitting nodes into kinds (default: a
+                        directed graph's sources are members of the nodes they
+                        point to, Kumar et al.'s trawling, and an undirected
+                        graph's nodes are members of their neighbors)
+            members     the field value of the member nodes (default: the
+                        first value when there are two)
+            items       the field value(s) of the item nodes (default: every
+                        other value)
+            minMembers  the fewest members a group may have
+            minItems    the fewest items they must all share
+            name        the node field that gets each node's group (0 = the
+                        biggest, -1 = none; a node in several keeps the
+                        biggest); name_role gets "member" or "item"
+
+        Example: sharedItemGroups(kind, "person", ["phone", "address"])"""
         gr = g()
         mm, mi = int(minMembers), int(minItems)
         if mm < 1 or mi < 1:
@@ -272,24 +280,31 @@ def install(session):
 
     @cmd
     def signedTriads(sign="sign", trials=0, seed=0, test="auto"):
-        """signedTriads() counts the triangles of a signed network (an edge
-        field of +1/-1 or "+"/"-") by their signs and says which are more or
-        less common than chance (Leskovec, Huttenlocher & Kleinberg 2010).
-        test="balance" (undirected graphs) counts +++, ++-, +-- and ---
-        triangles and compares each with the count expected if the same
-        share of positive edges were placed at random: surprise is that
-        difference in standard deviations (above 2 or below -2 is unlikely
-        by chance). Balance theory ("the enemy of my enemy is my friend")
-        predicts +++ and +-- above chance, ++- and --- below. trials=100
-        shuffles the signs that many times instead of using the formula.
-        test="status" (directed graphs) looks at each link A -> B in the
-        context of every X linked to both (16 kinds of context: direction
-        and sign of A-X and X-B). Status theory reads A +> X as "X is above
-        A" and A -> X negative as "X is below A"; it predicts the sign of
-        A -> B against A's usual share of positive links (generative
-        surprise) and B's usual share of positive links received (receptive
-        surprise). Each row says whether balance and status got that context
-        right. Pointing at a count shows the edges."""
+        """Count the triangles of a signed network by their signs and say which
+        are more or less common than chance (Leskovec, Huttenlocher &
+        Kleinberg 2010). Pointing at a count shows the edges.
+
+        Arguments:
+            sign    the edge field of signs: +1/-1 or "+"/"-"
+            trials  for test="balance", shuffle the signs this many times
+                    instead of using the formula (0: the formula)
+            seed    random seed for the shuffles
+            test    "balance", "status" or "auto" (status for directed
+                    graphs, balance otherwise); see below
+
+        test="balance" counts +++, ++-, +-- and --- triangles and compares
+        each with the count expected if the same share of positive edges were
+        placed at random: surprise is that difference in standard deviations
+        (above 2 or below -2 is unlikely by chance). Balance theory ("the
+        enemy of my enemy is my friend") predicts +++ and +-- above chance,
+        ++- and --- below.
+        test="status" looks at each link A -> B in the context of every X
+        linked to both (16 kinds of context: direction and sign of A-X and
+        X-B). Status theory reads A +> X as "X is above A" and A -> X
+        negative as "X is below A"; it predicts the sign of A -> B against
+        A's usual share of positive links (generative surprise) and B's usual
+        share of positive links received (receptive surprise). Each row says
+        whether balance and status got that context right."""
         gr = g()
         field = fname(sign)
         if field not in gr.edge_schema:

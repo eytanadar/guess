@@ -46,12 +46,18 @@ def inclusion(gr):
     return nodes, D
 
 
-def exact_ranks(S):
+def exact_ranks(S, size=None):
     """Mean position (1 = top) of each node over all linear extensions of the strict
-    order S, counted over the sets of nodes that can fill the top places: 2^n states."""
+    order S, counted over the sets of nodes that can fill the top places: 2^n states.
+    With size, node v stands for a block of size[v] tied nodes and the result is
+    the mean position of its block's first place."""
     n = len(S)
+    size = [1] * n if size is None else [int(x) for x in size]
     above = [sum(1 << w for w in np.nonzero(S[v])[0].tolist()) for v in range(n)]
     full = (1 << n) - 1
+    wt = [0] * (full + 1)                            # places the set m fills
+    for m in range(1, full + 1):
+        wt[m] = wt[m & (m - 1)] + size[(m & -m).bit_length() - 1]
     top = [0] * (full + 1)                           # ways to rank the set S in the top |S| places
     top[0] = 1
     for m in range(full + 1):
@@ -64,7 +70,7 @@ def exact_ranks(S):
     mean = [0] * n
     for m in range(full - 1, -1, -1):
         if top[m]:
-            k = bin(m).count("1") + 1
+            k = wt[m] + 1
             for v in range(n):
                 if not m >> v & 1 and above[v] & m == above[v]:
                     rest[m] += rest[m | 1 << v]
@@ -72,16 +78,16 @@ def exact_ranks(S):
     return np.array([x / rest[0] for x in mean])
 
 
-def sample_ranks(S, samples, seed, thin=10):
+def sample_ranks(S, samples, seed, thin=10, size=None):
     """Mean position (1 = top) of each node over linear extensions of the strict
     order S (S[u, v]: u below v), from a lazy adjacent-swap chain: one sample every
-    `thin` sweeps of n proposed swaps, after `samples` // 10 such rounds of burn-in."""
+    `thin` sweeps of n proposed swaps, after `samples` // 10 such rounds of burn-in.
+    size as in exact_ranks."""
     n = len(S)
+    size = np.ones(n) if size is None else np.asarray(size, float)
     rng = np.random.default_rng(seed)
     above = S.sum(1)
     order = list(np.lexsort((rng.random(n), above)))  # fewer nodes above first: a valid ranking
-    pos = np.empty(n, int)
-    pos[order] = np.arange(n)
     total = np.zeros(n)
     burn = max(1, samples // 10)
     for sweep in range(burn + samples):
@@ -89,9 +95,9 @@ def sample_ranks(S, samples, seed, thin=10):
             a, b = order[i], order[i + 1]
             if flip and not S[b, a]:                 # b may move above a unless it is below a
                 order[i], order[i + 1] = b, a
-                pos[a], pos[b] = i + 1, i
         if sweep >= burn:
-            total += pos
+            ahead = np.cumsum(size[order]) - size[order]     # places taken by the blocks above
+            total[order] += ahead
     return total / samples + 1
 
 
@@ -146,20 +152,28 @@ def install(session):
 
     @cmd
     def rankIntervals(expected=True, samples=1000, seed=0, count=10):
-        """rankIntervals() gives each node the best and worst rank (1 = most
-        central) it can have under any centrality index that respects
-        neighbourhood inclusion (see dominance()): rank_best is 1 + the
-        number of nodes that dominate it, rank_worst is the number of nodes
-        minus the number it dominates; tied nodes share an interval. With
-        expected=True it also stores rank_expected, the average rank over all
-        rankings consistent with the order: counted exactly up to 16 nodes,
-        estimated above that from `samples` draws of a random-swap Markov
-        chain (seed= for repeatable numbers). The estimate is rough: on a few
-        dozen nodes it is typically within half a rank, and on thousands of
-        nodes the chain mixes slowly, so read it as a coarse ordering. Prints
-        how many nodes have a fixed rank and returns a table of the `count`
-        nodes by expected rank (by best rank with expected=False).
-        Example: rankIntervals(samples=2000)."""
+        """Gives each node the best and worst rank (1 = most central) it can have
+        under any centrality index that respects neighbourhood inclusion (see
+        dominance()): rank_best is 1 + the number of nodes that dominate it,
+        rank_worst is the number of nodes minus the number it dominates; tied
+        nodes share an interval. Prints how many nodes have a fixed rank and
+        returns a table of nodes by expected rank (by best rank with
+        expected=False).
+
+        Arguments:
+            expected  True also stores rank_expected, the average rank over all
+                      rankings consistent with the order (tied nodes stay side by
+                      side and get the middle of their places): counted exactly up
+                      to 16 positions, estimated above that from a random-swap
+                      Markov chain. The estimate is rough: on a few dozen nodes it
+                      is typically within half a rank, and on thousands of nodes
+                      the chain mixes slowly, so read it as a coarse ordering
+            samples   how many draws of the Markov chain the estimate uses
+                      (default 1000)
+            seed      random seed, for repeatable numbers
+            count     how many nodes the returned table shows (default 10)
+
+        Example: rankIntervals(samples=2000)"""
         gr, nodes, D, S = relation()
         n = len(nodes)
         best, worst = 1 + S.sum(1), n - S.sum(0)
@@ -172,7 +186,16 @@ def install(session):
         if expected:
             if int(samples) < 1:
                 raise GuessError("samples should be at least 1")
-            mean = exact_ranks(S) if n <= EXACT else sample_ranks(S, int(samples), seed)
+            # tied nodes score alike under every such index: rank their classes, each a
+            # block of places, then give a member the middle of its block
+            eq = D & D.T
+            np.fill_diagonal(eq, True)
+            cls = np.argmax(eq, 1)                                   # first node of each class
+            reps, of, size = np.unique(cls, return_inverse=True, return_counts=True)
+            Sq = S[np.ix_(reps, reps)]
+            mq = (exact_ranks(Sq, size) if len(reps) <= EXACT
+                  else sample_ranks(Sq, int(samples), seed, size=size))
+            mean = mq[of] + (size[of] - 1) / 2
             fe = gr.addNodeField("rank_expected", DOUBLE, None)
             for k, x in enumerate(nodes):
                 fe.set(x, round(float(mean[k]), 2))

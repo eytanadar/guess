@@ -13,7 +13,8 @@ Statistics 2018):
                 two non-respondents drawn at the observed density
   preferential  i -> j at random, likelier the more j is named
                 (in-degree + 1), so each non-respondent gets about the
-                respondents' mean out-degree
+                respondents' mean out-degree (a simplification of Huisman's,
+                which draws an exact out-degree and weights by in-degree)
   model         a logistic model of tie presence fitted on the observed dyads
                 (reciprocity, the target's in-degree, optional same-value /
                 difference terms for node fields), then ties drawn by its
@@ -86,28 +87,35 @@ def install(session):
         """imputeTies() fills in the outgoing ties of non-respondents in a
         directed network: people who were named by others but never filled in
         the survey themselves. Leaving their ties out makes them look like
-        isolates who name nobody; imputing guesses them.
-
-        The non-respondents are missing= (a list of nodes) or, by default, the
-        nodes whose `respondent` field is false (respondent= another node
-        field). Any outgoing ties they already have are left alone and not
-        used. method= "reconstruct" (default) adds i -> j wherever j named i,
-        on the idea that ties are mostly mutual; ties between two
-        non-respondents are drawn at the observed density. "preferential"
-        draws ties to popular people: j is picked with chance proportional to
-        its in-degree + 1, about as many ties per person as the respondents
-        report. "model" fits a logistic model on the dyads that were observed,
-        tie ~ reciprocity + log(1 + target's in-degree) (+ covariates= node
-        fields: same value for text, absolute difference for numbers), prints
-        its coefficients and draws ties by its probabilities (Huisman 2009;
-        Krause, Huisman and Snijders 2018).
-
-        New edges get the edge field `imputed` (name= another) set to 1;
-        observed ones have 0, so colorize(imputed) shows them and
-        remove(imputed > 0) takes them out. imputations=5 draws five times and
-        keeps the ties drawn in at least half of them, with `imputed` the
-        share of draws that had the tie. seed= fixes the draws. Returns the
+        isolates who name nobody; imputing guesses them. Any outgoing ties
+        non-respondents already have are left alone and not used. Returns the
         new edges; one undo step.
+
+        Arguments:
+            missing      the non-respondents, a node or list of nodes
+                         (default: the nodes whose respondent field is false)
+            respondent   the node field that is true for people who answered
+            method       "reconstruct" adds i -> j wherever j named i, on the
+                         idea that ties are mostly mutual; ties between two
+                         non-respondents are drawn at the observed density.
+                         "preferential" draws ties to popular people: j is
+                         picked with chance proportional to its in-degree + 1,
+                         about as many ties per person as the respondents
+                         report. "model" fits a logistic model on the dyads
+                         that were observed, tie ~ reciprocity + log(1 +
+                         target's in-degree) (+ covariates), prints its
+                         coefficients and draws ties by its probabilities
+                         (Huisman 2009; Krause, Huisman and Snijders 2018)
+            covariates   for method="model", node fields to add to the model:
+                         same value for text, absolute difference for numbers
+            imputations  how many times to draw: with more than 1, keeps the
+                         ties drawn in at least half of them, with the name
+                         field the share of draws that had the tie
+            seed         random seed, to fix the draws
+            name         the edge field set to 1 on new edges and 0 on
+                         observed ones, so colorize(imputed) shows them and
+                         remove(imputed > 0) takes them out
+
         Example: imputeTies(method="model", covariates=[dept])"""
         gr = session.graph
         if method not in METHODS:

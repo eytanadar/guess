@@ -487,7 +487,7 @@ def install(session):
 
     @cmd
     def structures(k=10, method="greedy", panel=False, collapse=False, side="right", name="structure", show=True):
-        """structures() summarizes the network as a short list of familiar
+        """Summarizes the network as a short list of familiar
         shapes (VoG, Koutra et al. 2014): cliques and near cliques, stars,
         chains, and bipartite cores (full or near). Candidates come from
         repeatedly removing the biggest hubs (SlashBurn): each hub's
@@ -495,13 +495,24 @@ def install(session):
         shape that describes it in the fewest bits, and a shape is kept only
         if it makes the description of the whole network (shapes plus their
         missing and extra edges) shorter: minimum description length.
-        method="top" keeps the k best by their own saving instead. Returns
-        the first k shapes as rows (type, nodes, size, bits saved, and the
+        Returns the shapes as rows (type, nodes, size, bits saved, and the
         parts: hub and spokes, left and right sides of a core, or a chain's
-        order), largest saving first; each node's first shape goes in the field structure
-        (name= another; -1 for none). panel=true draws them in a gallery
-        (click one to select it); collapse=true folds each into one node.
-        Direction is ignored."""
+        order), largest saving first. Direction is ignored.
+
+        Arguments:
+            k         how many shapes to return (0: all of them)
+            method    "greedy" keeps a shape if the description gets shorter;
+                      "top" keeps the k best by their own saving instead
+            panel     true draws the shapes in a gallery (click one to select
+                      it)
+            collapse  true folds each shape into one node
+            side      where the gallery goes: "right", or "bottom" (a row
+                      under the graph)
+            name      the node field that gets each node's first shape number
+                      (-1 for none)
+            show      false skips the printed summary and table
+
+        Example: structures(k=5, panel=true)"""
         from .motifcounts import _simple
         if method not in ("greedy", "top"):
             raise GuessError('method= is "greedy" (keep a shape if the description gets shorter) or "top" (the k best)')
@@ -572,16 +583,23 @@ def install(session):
 
     @cmd
     def snapGroups(by=None, k=10, name="snap_class", show=True):
-        """snapGroups(dept, k) groups nodes by a field and then by how they
-        connect (k-SNAP, Tian et al. 2008): it starts from the groups of `by`
-        (a field or list of fields; None: one group) and repeatedly splits
-        the group whose members disagree most about linking to some other
-        group, into those with a tie there and those without, until there
-        are k groups or every member of a group links to the same groups.
-        Writes the group number to snap_class (name= another), prints each
-        group with its values and the groups it links to, and returns the
-        field. collapseBy(snap_class) then draws the summary. Direction is
-        ignored."""
+        """Groups nodes by a field and then by how they connect (k-SNAP, Tian et
+        al. 2008): it starts from the groups of `by` and repeatedly splits the
+        group whose members disagree most about linking to some other group,
+        into those with a tie there and those without, until there are k
+        groups or every member of a group links to the same groups. Returns
+        the field; collapseBy(snap_class) then draws the summary. Direction
+        is ignored.
+
+        Arguments:
+            by    a node field or a list of them to start from (default: one
+                  group of every node)
+            k     the most groups to end with (at least as many as `by` gives)
+            name  the node field that gets each node's group number
+            show  false skips printing each group with its values and the
+                  groups it links to
+
+        Example: snapGroups(dept, 10)"""
         from .motifcounts import _simple
         gr = g()
         nodes, nb = _simple(gr)
@@ -618,18 +636,25 @@ def install(session):
 
     @cmd
     def supergraph(lossless=True, name="supernode", collapse=False, seed=0, show=True):
-        """supergraph() compresses the network into supernodes (groups of
-        nodes), superedges (every pair across two supernodes, or inside one,
-        is linked) and corrections (edges to add or remove), merging nodes
-        two steps apart while the total shrinks (minimum description length;
-        Navlakha et al. 2008). With the corrections it rebuilds the network
-        exactly; lossless=false drops them and reports how many pairs the
-        summary gets wrong. Writes each node's supernode to supernode (name=
-        another), prints the sizes, and returns a dict: supernodes (sets of
-        two or more nodes), superedges (pairs of supernode numbers), add and
-        remove (pairs of nodes). collapse=true folds supernodes of two or
-        more nodes into meta-nodes (or collapseBy(supernode, smallest=2)).
-        Direction is ignored."""
+        """Compresses the network into supernodes (groups of nodes), superedges
+        (every pair across two supernodes, or inside one, is linked) and
+        corrections (edges to add or remove), merging nodes two steps apart
+        while the total shrinks (minimum description length; Navlakha et al.
+        2008). With the corrections it rebuilds the network exactly. Returns a
+        dict: supernodes (sets of two or more nodes), superedges (pairs of
+        supernode numbers), add and remove (pairs of nodes). Direction is
+        ignored.
+
+        Arguments:
+            lossless  false drops the corrections and reports how many pairs
+                      the summary gets wrong
+            name      the node field that gets each node's supernode number
+            collapse  true folds supernodes of two or more nodes into
+                      meta-nodes (as collapseBy(supernode, smallest=2))
+            seed      random seed for the order nodes are merged in
+            show      false skips printing the sizes
+
+        Example: supergraph()"""
         from .motifcounts import _simple
         gr = g()
         nodes, nb = _simple(gr)

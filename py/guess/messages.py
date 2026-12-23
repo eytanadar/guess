@@ -151,18 +151,25 @@ def install(session):
     reg = session.register_command
 
     def sendMessage(*path, at=0, duration=1, color=None, size=None):
-        """sendMessage(a, b) sends a message (a small dot) from node a to node
-        b along the edge between them, or along a shortest path if they
-        aren't neighbors. It also takes an edge (node1 to node2), several
-        nodes or edges in order, or a path: sendMessage(shortestPath(v1, v9)).
-        at= when it leaves (seconds), duration= the time per edge; color= and
-        size= (default: from the theme and the nodes). The page plays the
-        messages, with a bar to pause, scrub, change speed or loop; see also
-        playMessages, pauseMessages, messageTime and clearMessages. E.g. a
-        broadcast, one hop a second:
-            for n in v1.getNeighbors(): sendMessage(v1, n)
-        Returns the message (.start, .duration, .color, .size; .end is when
-        it arrives)."""
+        """Sends a message (a small dot) from one node to another along the edge
+        between them, or along a shortest path if they aren't neighbors. The
+        page plays the messages, with a bar to pause, scrub, change speed or
+        loop; see also playMessages, pauseMessages, messageTime and
+        clearMessages. Returns the message (.start, .duration, .color, .size;
+        .end is when it arrives).
+
+        The route is given as plain arguments: two nodes (sendMessage(a, b)), an
+        edge (node1 to node2), several nodes or edges in order, or a path
+        (sendMessage(shortestPath(v1, v9))).
+
+        Arguments:
+            at        when it leaves, in seconds (default 0)
+            duration  seconds per edge (default 1)
+            color     the dot's color (default: from the theme)
+            size      the dot's size (default: from the nodes)
+
+        Example: a broadcast, one hop a second:
+            for n in v1.getNeighbors(): sendMessage(v1, n)"""
         nodes, edges = route(session, path)
         m = Message(view, view.next_id(), nodes, edges, at, duration, color, size)
         view.messages[m._id] = m
@@ -198,9 +205,14 @@ def install(session):
         session.emit({"type": "messages", **kw})
 
     def playMessages(speed=None, loop=None, at=None):
-        """playMessages() plays the messages (from where the clock is; from
-        the start once they've all arrived). speed= 2 is twice as fast;
-        loop=true starts over at the end; at= jumps to a time first."""
+        """Plays the messages, from where the clock is (from the start once
+        they've all arrived).
+
+        Arguments:
+            speed  playback speed (2 is twice as fast; default: unchanged)
+            loop   true starts over at the end, false stops there (default:
+                   unchanged)
+            at     a time in seconds to jump to first"""
         _control(do="play", **({"speed": float(speed)} if speed is not None else {}),
                  **({"loop": bool(loop)} if loop is not None else {}), **({"t": float(at)} if at is not None else {}))
 
@@ -209,7 +221,10 @@ def install(session):
         _control(do="pause")
 
     def messageTime(t):
-        """messageTime(t) shows the messages as they are at time t (paused)."""
+        """Shows the messages as they are at a moment in time (paused).
+
+        Arguments:
+            t  the time, in seconds"""
         _control(do="seek", t=float(t))
 
     for f in (sendMessage, removeMessage, clearMessages, getMessages, playMessages, pauseMessages, messageTime):

@@ -244,23 +244,32 @@ def install(session):
     @cmd
     def networkDensity(events, bandwidth, kernel="quartic", method="equal", x="x", y="y", length=None,
                        name="kde", count=10):
-        """networkDensity(events, bandwidth) estimates how densely events
-        (crashes, crimes, shops) lie along a street network, measuring
-        distance along the streets rather than as the crow flies (network
-        kernel density). events is a list of (x, y) points, rows with x and y
-        columns, or a CSV file name; each is snapped to the nearest edge.
-        Node positions come from the x and y fields (x=lon, y=lat for map
-        data); an edge's length is the straight line between its ends, or a
-        field: length=km (see geoDistance). bandwidth is how far, along the
-        network, an event's influence reaches, in the same units.
-        method "equal" (default; Okabe et al. 2009) splits the kernel evenly
-        at every junction, so each event adds exactly one to the total
-        (except mass lost at dead ends); "simple" (Xie and Yan 2008) uses the
-        shortest network distance unsplit, which over-counts near junctions.
-        kernel: "quartic" (default), "epanechnikov", "triangle" or "uniform".
-        Stores events per unit length in the edge field kde (its mean
-        along the edge) and the node field kde (the value arriving at
-        the node), name= another; returns a table of the `count` densest edges.
+        """Estimates how densely events (crashes, crimes, shops) lie along a
+        street network, measuring distance along the streets rather than as
+        the crow flies (network kernel density). Each event is snapped to the
+        nearest edge. Stores events per unit length in an edge field (its mean
+        along the edge) and a node field of the same name (the value arriving
+        at the node); returns a table of the densest edges.
+
+        Arguments:
+            events     a list of (x, y) points, rows with x and y columns, or
+                       a CSV file name
+            bandwidth  how far, along the network, an event's influence
+                       reaches, in the same units as the positions
+            kernel     "quartic", "epanechnikov", "triangle" or "uniform"
+            method     "equal" (Okabe et al. 2009) splits the kernel evenly at
+                       every junction, so each event adds exactly one to the
+                       total (except mass lost at dead ends); "simple" (Xie
+                       and Yan 2008) uses the shortest network distance
+                       unsplit, which over-counts near junctions
+            x          the node field holding x positions (lon for map data)
+            y          the node field holding y positions (lat for map data)
+            length     an edge field holding each edge's length, e.g. km (see
+                       geoDistance); default: the straight line between its
+                       ends
+            name       the edge and node field to store the density in
+            count      how many of the densest edges to return
+
         Example: networkDensity("crashes.csv", 300) >> table"""
         gr = session.graph
         net = Net(gr, x, y, length)
@@ -282,17 +291,29 @@ def install(session):
 
     @cmd
     def networkK(events, distances=None, simulations=99, seed=0, x="x", y="y", length=None):
-        """networkK(events, distances) asks whether events cluster along a
-        network at each distance, by Okabe and Yamada's network K-function:
-        K(t) is the network length times the share of event pairs within
-        network distance t. It compares K with `simulations` (99) sets of
-        the same number of points spread at random along the network
-        (seed= for the same draw), whose lowest and highest K make the
-        envelope: K above it means clustered at that distance, below it
-        dispersed. distances: a list, or a number of steps (default 10) up to
-        half the largest distance between two events. events, x=, y= and
-        length= are as in networkDensity. Up to 3000 nodes. Returns a table of
-        distance, K, low, high and pattern ("clustered", "random" or "dispersed").
+        """Asks whether events cluster along a network at each distance, by
+        Okabe and Yamada's network K-function: K(t) is the network length
+        times the share of event pairs within network distance t. It compares
+        K with sets of the same number of points spread at random along the
+        network, whose lowest and highest K make the envelope: K above it
+        means clustered at that distance, below it dispersed. Up to 3000
+        nodes. Returns a table of distance, K, low, high and pattern
+        ("clustered", "random" or "dispersed").
+
+        Arguments:
+            events       the events, as in networkDensity
+            distances    a list of distances, or a number of evenly spaced
+                         steps up to half the largest distance between two
+                         events (default: 10 steps)
+            simulations  how many random sets of points make the envelope
+            seed         random seed for the random points
+            x            the node field holding x positions, as in
+                         networkDensity
+            y            the node field holding y positions, as in
+                         networkDensity
+            length       an edge field holding each edge's length, as in
+                         networkDensity
+
         Example: networkK("crashes.csv", [100, 200, 400, 800], simulations=199) >> table"""
         gr = session.graph
         net = Net(gr, x, y, length)

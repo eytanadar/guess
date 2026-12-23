@@ -126,16 +126,20 @@ def install(session):
 
     @cmd
     def strahler(root=None, name="strahler_number"):
-        """strahler() gives each node its Strahler number, how branched the part of
+        """Give each node its Strahler number, how branched the part of
         the graph hanging below it is (Horton 1945, Strahler 1952): a leaf is 1, a
         node takes its largest child's number, plus one when two children share
         that largest number. Big numbers mark the trunk, small ones twigs, so it
         is a good size or color for exploring big trees (Auber 2002). On a
         directed acyclic graph the children are a node's successors. Any other
         graph is read as a tree: a breadth-first spanning tree of each connected
-        part, rooted at root= (a node) or else at the middle of its longest
-        shortest path (the center, for a tree); edges outside that tree are
-        ignored. Stored in strahler_number (name=...); returns the field."""
+        part; edges outside that tree are ignored. Returns the field.
+
+        Arguments:
+            root  the node to root the spanning tree at (default: the middle
+                  of each part's longest shortest path, the center for a
+                  tree); not used on a directed acyclic graph
+            name  name of the node field to write"""
         gr = g()
         f = gr.addNodeField(fname(name), INT, None)
         dag = _topological(gr) if gr._edges_list() else None
@@ -172,12 +176,15 @@ def install(session):
 
     @cmd
     def dagLevel(name="dag_level"):
-        """dagLevel() gives each node of a directed acyclic graph its level: 0 for a
+        """Give each node of a directed acyclic graph its level: 0 for a
         source (no incoming edges), otherwise one more than the highest level
         among the nodes with an edge into it, i.e. the length of the longest path
         reaching it. Useful as a layer for hierarchical drawings. Raises an
-        error when an edge is undirected or the graph has a cycle. Stored in
-        dag_level (name=...); returns the field."""
+        error when an edge is undirected or the graph has a cycle. Returns
+        the field.
+
+        Arguments:
+            name  name of the node field to write"""
         gr = g()
         dag = _topological(gr)
         if dag is None:
@@ -196,7 +203,7 @@ def install(session):
 
     @cmd
     def secondOrderCentrality(weight="weight", name="second_order"):
-        """secondOrderCentrality() rates nodes by how regularly a random walker
+        """Rate nodes by how regularly a random walker
         comes back to them (Kermarrec, Le Merrer, Sericola and Tredan 2011): each
         node gets self-loops weighing (largest degree - its degree) so the walk
         visits every node equally often in the long run, and the score is the
@@ -205,8 +212,11 @@ def install(session):
         one in bursts. Computed exactly from the walk's fundamental matrix,
         separately for each connected part (scores compare only within a part;
         a lone node gets 0), up to MAX_DENSE nodes per part. Directions are
-        ignored; weight= names the edge weights. Stored in second_order
-        (name=...); returns the field."""
+        ignored. Returns the field.
+
+        Arguments:
+            weight  name of the edge field holding edge weights
+            name    name of the node field to write"""
         nodes, idx, I, J, W = _edges(g(), weight)
         comp = _components(len(nodes), I, J)
         big = np.bincount(comp).max() if len(nodes) else 0
@@ -243,13 +253,15 @@ def install(session):
 
     @cmd
     def edgeStrength(name="edge_strength"):
-        """edgeStrength() measures how embedded each edge is in its neighborhood
+        """Measure how embedded each edge is in its neighborhood
         (Auber, Chiricota, Jourdan and Melancon 2003): it counts the triangles
         and squares through the edge, relative to how many there could be. Edges
         inside dense groups score high; a bridge between groups scores 0, so
         hiding or cutting weak edges reveals the groups (see strengthClusters).
-        Directions are ignored. Stored in the edge field edge_strength
-        (name=...); returns the field."""
+        Directions are ignored. Returns the field.
+
+        Arguments:
+            name  name of the edge field to write"""
         nodes, idx, adj, pairs, s = pairs_and_strengths()
         at = dict(zip(pairs, s.tolist()))
         f = g().addEdgeField(fname(name), DOUBLE, None)
@@ -260,13 +272,16 @@ def install(session):
 
     @cmd
     def strengthClusters(name="strength_class"):
-        """strengthClusters() finds groups by cutting weak edges (Auber, Chiricota,
+        """Find groups by cutting weak edges (Auber, Chiricota,
         Jourdan and Melancon 2003): edges are ranked by edgeStrength, every edge
         weaker than a threshold is dropped, and the connected parts that remain
         are the clusters. The threshold is the one giving the highest
         modularity (the paper uses the MQ measure; modularity is the usual
-        score elsewhere in GUESS). Stores strength_class (0 = largest; name=
-        another field) and returns the clusters."""
+        score elsewhere in GUESS). Stores the cluster number (0 = largest) and
+        returns the clusters.
+
+        Arguments:
+            name  name of the node field to write"""
         nodes, idx, adj, pairs, s = pairs_and_strengths()
         n = len(nodes)
         if not n:
@@ -312,15 +327,20 @@ def install(session):
 
     @cmd
     def convolutionClusters(field, width=None, name="convolution_class"):
-        """convolutionClusters(field) splits nodes into classes by the values of a
-        numeric node field (Melancon and Sallaberry 2008): the values are
-        histogrammed, the histogram is smoothed with a Gaussian of standard
-        deviation width, and it is cut at the valleys (local minima) of the
-        smoothed curve; nodes between two cuts share a class. The default width
-        is Silverman's rule of thumb; a smaller width gives more classes. Try
+        """Split nodes into classes by the values of a numeric node field
+        (Melancon and Sallaberry 2008): the values are histogrammed, the
+        histogram is smoothed with a Gaussian, and it is cut at the valleys (local minima) of the
+        smoothed curve; nodes between two cuts share a class. Try
         plotHistogram(field) to see the valleys. Nodes without a number get -1.
-        Stores convolution_class (0 = largest; name= another field) and returns
-        the classes."""
+        Stores the class (0 = largest) and returns the classes.
+
+        Arguments:
+            field  the numeric node field to split by
+            width  the Gaussian's standard deviation (default: Silverman's
+                   rule of thumb); smaller gives more classes
+            name   name of the node field to write
+
+        Example: convolutionClusters(pagerank)"""
         f = as_field(g(), field, "convolutionClusters", (NODE,))
         nodes, x = [], []
         for nd in g()._nodes_list():

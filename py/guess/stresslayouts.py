@@ -321,14 +321,21 @@ def install(session):
         return None if group is None else node_values(s, group, "group=")[1]
 
     def focusLayout(node, group=None, shrink=10, length=50):
-        """focusLayout(node) puts node in the center and every other node on a
-        ring at its distance (in hops) from it, arranging each ring by stress
-        so the whole graph stays readable, not just a spanning tree (Brandes &
-        Pich 2011, graphlayouts' layout_with_focus). group= a node field keeps
-        each group in its own angular sector, shrink= degrees of gap between
-        sectors (10). length= the least pixels per hop; the rings are spread
-        further when needed so every ring has room for its nodes. Nodes not
-        connected to the focus stay where they are."""
+        """Puts a node in the center and every other node on a ring at its distance
+        (in hops) from it, arranging each ring by stress so the whole graph stays
+        readable, not just a spanning tree (Brandes & Pich 2011, graphlayouts'
+        layout_with_focus). The rings are spread further when needed so every
+        ring has room for its nodes. Nodes not connected to the focus stay where
+        they are.
+
+        Arguments:
+            node    the node at the center
+            group   a node field: each group keeps its own angular sector
+                    (default: no sectors)
+            shrink  degrees of gap between sectors (default 10)
+            length  the least pixels per hop (default 50)
+
+        Example: focusLayout(v1)"""
         s = lay.snap()
         v = s.index[_node_arg(g(), node)._id]
         D = distances(s)
@@ -364,15 +371,21 @@ def install(session):
         place(s, P)
 
     def centralityLayout(field="degree", group=None, shrink=10, length=50):
-        """centralityLayout(field) puts the node with the highest value of a
-        numeric field (degree, pagerank, betweenness, ...) in the center and
-        every other node at a distance that grows as its value falls, then
+        """Puts the node with the highest value of a numeric field in the center
+        and every other node at a distance that grows as its value falls, then
         arranges the angles by stress so linked nodes stay near each other
         (Brandes & Pich 2011, graphlayouts' layout_with_centrality). Unlike
-        concentricLayout, the radius follows the value exactly instead of a
-        few rings. group= a node field keeps each group in its own angular
-        sector, shrink= degrees of gap between sectors (10); length= pixels
-        per hop (sets the overall size)."""
+        concentricLayout, the radius follows the value exactly instead of a few
+        rings.
+
+        Arguments:
+            field   the numeric node field (degree, pagerank, betweenness, ...)
+            group   a node field: each group keeps its own angular sector
+                    (default: no sectors)
+            shrink  degrees of gap between sectors (default 10)
+            length  pixels per hop, which sets the overall size (default 50)
+
+        Example: centralityLayout(pagerank)"""
         s = lay.snap()
         if s.n < 2:
             return
@@ -394,12 +407,18 @@ def install(session):
         place(s, X * float(length))
 
     def constrainedStressLayout(x=None, y=None, length=50):
-        """constrainedStressLayout(x=year) puts every node at its value of a
-        numeric field along one axis (x= left to right, or y= upwards) and
+        """Puts every node at its value of a numeric field along one axis and
         arranges the other axis by stress, so it reads as a timeline or a
         ranking and still as a network (graphlayouts'
-        layout_with_constrained_stress). The field's range is spread over as
-        many hops as the graph is wide; length= pixels per hop."""
+        layout_with_constrained_stress). The field's range is spread over as many
+        hops as the graph is wide. Give one of x or y.
+
+        Arguments:
+            x       a numeric node field placed left to right
+            y       a numeric node field placed upwards
+            length  pixels per hop (default 50)
+
+        Example: constrainedStressLayout(x=year)"""
         if (x is None) == (y is None):
             raise GuessError("constrainedStressLayout needs one of x= or y= (a numeric node field)")
         s = lay.snap()
@@ -418,15 +437,18 @@ def install(session):
         place(s, X * float(length))
 
     def backboneLayout(keep=0.2, length=50):
-        """backboneLayout() lays the graph out by its backbone, the edges most
-        embedded in dense groups (quadrilateral Simmelian backbone, Nocaj,
-        Ortmann & Brandes 2015; graphlayouts' layout_as_backbone): edges are
-        weighted by the quadrangles they're in, re-weighted by how much their
-        ends' strongest neighbors overlap, and the strongest `keep` share
-        (0.2) plus every maximum spanning tree is laid out by stress. Hidden
-        groups in a hairball come apart. Every edge stays drawn; the edge
-        field backbone says which ones shaped the layout, e.g.
-        (backbone == false).color = '200,200,200,60'."""
+        """Lays the graph out by its backbone, the edges most embedded in dense
+        groups (quadrilateral Simmelian backbone, Nocaj, Ortmann & Brandes 2015;
+        graphlayouts' layout_as_backbone): edges are weighted by the quadrangles
+        they're in, re-weighted by how much their ends' strongest neighbors
+        overlap, and the strongest share plus every maximum spanning tree is laid
+        out by stress. Hidden groups in a hairball come apart. Every edge stays
+        drawn; the edge field backbone says which ones shaped the layout, e.g.
+        (backbone == false).color = '200,200,200,60'.
+
+        Arguments:
+            keep    the share of the strongest edges kept (default 0.2)
+            length  pixels per hop (default 50)"""
         s = lay.snap()
         if s.n < 2:
             return
@@ -451,15 +473,18 @@ def install(session):
         session.say(f"backboneLayout: {int(bone.sum())} of {len(pairs)} edges in the backbone (edge field backbone)")
 
     def ricciLayout(iterations=10, length=50):
-        """ricciLayout() lays the graph out by Ricci flow (Ni et al. 2019): each
-        round, every edge's length changes by its Ollivier-Ricci curvature
-        (see the ricci field), so bridges between groups stretch and edges
-        inside groups shrink; after `iterations` rounds the lengths are laid
-        out by stress. Communities come apart, joined by long ties. The final
-        lengths go in the edge field ricciflow (average 1), e.g.
-        (ricciflow > 2).color = red marks the stretched bridges. Direction
-        and weights are ignored; it solves one small transport problem per
-        edge per round, so it suits graphs up to a few thousand edges."""
+        """Lays the graph out by Ricci flow (Ni et al. 2019): each round, every
+        edge's length changes by its Ollivier-Ricci curvature (see the ricci
+        field), so bridges between groups stretch and edges inside groups shrink;
+        then the lengths are laid out by stress. Communities come apart, joined
+        by long ties. The final lengths go in the edge field ricciflow (average
+        1), e.g. (ricciflow > 2).color = red marks the stretched bridges.
+        Direction and weights are ignored; it solves one small transport problem
+        per edge per round, so it suits graphs up to a few thousand edges.
+
+        Arguments:
+            iterations  how many rounds of flow (default 10)
+            length      pixels per unit of length (default 50)"""
         from .netstats import ricci_flow
         s = lay.snap()
         if s.n < 2:

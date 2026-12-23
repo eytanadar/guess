@@ -44,13 +44,20 @@ def install(session):
         return name
 
     def collapse(seq, name=None, show=None, **options):
-        """collapse(seq) replaces those nodes with one meta-node (see module help);
-        collapse(seq, "name") names it. show= draws it another way:
-        show="pie", by=dept (a pie of the members' depts), show="thumbnail" (a
-        small drawing of them), show="nodetrix" (as matrixGroup); see
-        groupRepresentations(). Returns the meta-node. Also a pipe:
-        (dept == 'dept4') >> collapse is collapse(dept == 'dept4'), and a field,
-        dept >> collapse(show="pie", by=degree), is collapseBy(dept, ...)."""
+        """Replaces some nodes with one meta-node (see module help) and returns it.
+        Also a pipe: (dept == 'dept4') >> collapse is collapse(dept == 'dept4'),
+        and a field, dept >> collapse(show="pie", by=degree), is collapseBy(dept,
+        ...).
+
+        Arguments:
+            seq   the nodes to collapse (a field instead collapses each of its
+                  values, as collapseBy)
+            name  the meta-node's name (default: group1, group2, ...)
+            show  how to draw it: None or "node", a plain node; "nodetrix", an
+                  adjacency matrix (as matrixGroup); or any of
+                  groupRepresentations(), e.g. "pie" with by=dept (a pie of the
+                  members' depts), "thumbnail" (a small drawing of them), "hull".
+                  Extra keywords such as by= go to that representation"""
         if isinstance(seq, Field):
             if name is not None:
                 raise GuessError("a field collapses into one group per value, named after it: "
@@ -67,27 +74,34 @@ def install(session):
 
     @cmd
     def matrixGroup(seq, name=None):
-        """matrixGroup(seq) collapses those nodes into one node drawn as their
-        adjacency matrix (NodeTrix, Henry, Fekete and McGuffin 2007): a row
-        and a column per member, ordered so that dense blocks show, a filled
-        cell for each edge between two members. Edges to the rest of the
-        graph stay one per member, attached at that member's row (left or
-        right side) or column (top or bottom), whichever faces the other end;
-        between two matrices an edge runs from a row of one to a column of
-        the other. expand(it) or a double-click brings the nodes back.
-        nodeTrix() does this for every community. Returns the matrix node."""
+        """Collapses some nodes into one node drawn as their adjacency matrix
+        (NodeTrix, Henry, Fekete and McGuffin 2007): a row and a column per member,
+        ordered so that dense blocks show, a filled cell for each edge between two
+        members. Edges to the rest of the graph stay one per member, attached at
+        that member's row (left or right side) or column (top or bottom),
+        whichever faces the other end; between two matrices an edge runs from a
+        row of one to a column of the other. expand(it) or a double-click brings
+        the nodes back. nodeTrix() does this for every community. Returns the
+        matrix node.
+
+        Arguments:
+            seq   the nodes to collapse
+            name  the matrix node's name (default: group1, group2, ...)"""
         return _collapse(seq, name, True)
 
     @cmd
     def nodeTrix(field=None, smallest=3):
-        """nodeTrix(field) draws each group of nodes sharing a value of field
-        (with at least `smallest` members) as an adjacency matrix, keeping the
-        node-link drawing between them (matrixGroup). Dense communities read
-        better as matrices; the sparse links between them read better as
-        lines. With no field it finds communities first (louvainClusters()).
-        Nodes are then nudged apart (noverlapLayout) to leave room for the
-        members' names. expandAll() goes back. Returns the matrix nodes.
-        The same as collapseBy(field, show="nodetrix")."""
+        """Draws each group of nodes sharing a value of a field as an adjacency
+        matrix, keeping the node-link drawing between them (matrixGroup). Dense
+        communities read better as matrices; the sparse links between them read
+        better as lines. Nodes are then nudged apart (noverlapLayout) to leave room
+        for the members' names. expandAll() goes back. Returns the matrix nodes.
+        The same as collapseBy(field, show="nodetrix").
+
+        Arguments:
+            field     node field whose values define the groups (default: finds
+                      communities first with louvainClusters())
+            smallest  fewest members a group needs to become a matrix"""
         return _collapse_by(field, smallest, "nodetrix", {}, "nodeTrix")
 
     def _collapse_by(field, smallest, show, options, who):
@@ -134,20 +148,23 @@ def install(session):
 
     @cmd
     def groupLinks(mode=None, width=None):
-        """groupLinks(mode) chooses how links to and between collapsed groups
-        (meta-nodes and NodeTrix matrices) are drawn, now and for groups made
-        later; groupLinks() goes back to the defaults (one link per neighbor
-        for a meta-node, every link for a matrix):
+        """Chooses how links to and between collapsed groups (meta-nodes and NodeTrix
+        matrices) are drawn, now and for groups made later. The modes:
           "each"       every underlying link (a matrix's from its member's row
                        or column)
-          "merged"     the same, drawn thick (width=, default 6), so links
+          "merged"     the same, drawn thick (width 6 unless given), so links
                        leaving neighboring rows blend into bands
-          "bundled"    every link; between two matrices those leaving the
-                       same sides gather into one band (Henry, Fekete and
-                       McGuffin 2007); for meta-nodes, as "each"
+          "bundled"    every link; between two matrices those leaving the same
+                       sides gather into one band (Henry, Fekete and McGuffin
+                       2007); for meta-nodes, as "each"
           "aggregate"  one link per pair, as wide as the number of links it
                        stands for, labeled with that number
-        width= sets the links' width in any mode."""
+
+        Arguments:
+            mode   "each", "merged", "bundled" or "aggregate"; None goes back to
+                   the defaults (one link per neighbor for a meta-node, every link
+                   for a matrix)
+            width  the links' width, in any mode (default: the mode's own)"""
         m = None if mode is None else str(mode).lower()
         if m not in (None, "each", "merged", "bundled", "aggregate"):
             raise GuessError('mode should be "each", "merged", "bundled" or "aggregate" (or nothing, for the defaults)')
@@ -170,9 +187,13 @@ def install(session):
 
     @cmd
     def nodeTrixLinks(mode="each", width=None):
-        """nodeTrixLinks(mode) is groupLinks(mode): how links between NodeTrix
-        matrices (and to other nodes) are drawn ("each", "merged", "bundled"
-        or "aggregate", the options of Henry, Fekete and McGuffin 2007)."""
+        """The same as groupLinks(mode): how links between NodeTrix matrices (and to
+        other nodes) are drawn, with the options of Henry, Fekete and McGuffin
+        2007.
+
+        Arguments:
+            mode   "each", "merged", "bundled" or "aggregate" (see groupLinks)
+            width  the links' width (default: the mode's own)"""
         if not any(alive_meta(i) and is_matrix(g._node_ids[i]) for i in groups):
             raise GuessError("no NodeTrix links: make some matrices first (nodeTrix() or matrixGroup(...))")
         groupLinks(mode, width)
@@ -391,19 +412,27 @@ def install(session):
 
     @cmd
     def collapseBy(field=None, smallest=3, show=None, **options):
-        """collapseBy(field) collapses each group of nodes sharing a value of
-        field (with at least `smallest` members) into a meta-node named after
-        the value, then nudges nodes apart. With no field it finds communities
-        first (louvainClusters()). show= draws the groups another way, as in
-        collapse: collapseBy(louvain_class, show="pie", by=dept) shows what
-        each community is made of. expandAll() goes back."""
+        """Collapses each group of nodes sharing a value of a field into a meta-node
+        named after the value, then nudges nodes apart. expandAll() goes back.
+
+        Arguments:
+            field     node field whose values define the groups (default: finds
+                      communities first with louvainClusters())
+            smallest  fewest members a group needs to be collapsed
+            show      how to draw the groups, as in collapse; extra keywords such
+                      as by= go to that representation
+
+        Example: collapseBy(louvain_class, show="pie", by=dept) shows what each community is made of"""
         return _collapse_by(field, smallest, show, options, "collapseBy")
 
     @cmd
     def expand(node):
-        """expand(node) brings back the nodes a meta-node stands for (also:
-        double-click it). Returns them. expand(list) expands each group in it
-        (louvainClusters() >> collapse >> expand)."""
+        """Brings back the nodes a meta-node stands for (also: double-click it).
+        Returns them.
+
+        Arguments:
+            node  the meta-node, or a list of them to expand each
+                  (louvainClusters() >> collapse >> expand)"""
         if isinstance(node, (list, tuple, set, frozenset, GSet)):
             out = []
             for m in list(node):
@@ -486,8 +515,11 @@ def install(session):
 
     @cmd
     def ungroup(node):
-        """ungroup(group) expands a group and every group nested inside it, back to
-        the nodes it was made of (expand opens one level). Returns them."""
+        """Expands a group and every group nested inside it, back to the nodes it was
+        made of (expand opens one level). Returns them.
+
+        Arguments:
+            node  the group (meta-node) to take apart"""
         if isinstance(node, (list, tuple, set, frozenset, GSet)):
             out = []
             for m in list(node):
@@ -518,7 +550,10 @@ def install(session):
 
     @cmd
     def isGroup(node):
-        """True if node is a collapsed group (meta-node)."""
+        """True if node is a collapsed group (meta-node).
+
+        Arguments:
+            node  the node to check"""
         return isinstance(node, Node) and node._id in groups and alive(node)
 
 

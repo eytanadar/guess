@@ -334,18 +334,24 @@ def install(session):
 
     @cmd
     def routeEdges(method="curved", padding=4, edges=None, live=None, force=False):
-        """routeEdges() reroutes edges around the nodes in their way, leaving
-        the nodes where they are: "curved" (smooth curves, the default),
-        "ortho" (horizontal and vertical pieces with right-angle turns, as in
-        circuit and architecture diagrams) or "polyline" (straight pieces).
-        padding=8 keeps edges that far from nodes (default 4). edges= routes only some:
-        edges, or nodes (the edges among them); every node is still in the
-        way, and nodes must not overlap (prismLayout() moves them apart).
-        With live=true (the default under 300 edges) edges are routed
-        again when you drag a node; a layout, bundleEdges or straightenEdges
-        stops that. g.edges >> routeEdges("ortho") and (dept == 'dept1') >> routeEdges
-        do the same.
-        straightenEdges() makes them straight again."""
+        """Reroutes edges around the nodes in their way, leaving the nodes where they
+        are. Every node is still in the way, and nodes must not overlap
+        (prismLayout() moves them apart). A layout, bundleEdges or straightenEdges
+        stops live rerouting; straightenEdges() makes the edges straight again.
+        g.edges >> routeEdges("ortho") and (dept == 'dept1') >> routeEdges do the
+        same as passing edges=.
+
+        Arguments:
+            method   "curved" (smooth curves), "ortho" (horizontal and vertical
+                     pieces with right-angle turns, as in circuit and architecture
+                     diagrams) or "polyline" (straight pieces)
+            padding  how far edges keep from nodes (0 or more)
+            edges    route only some: edges, or nodes (the edges among them)
+                     (default: all edges)
+            live     true routes the edges again when you drag a node (default:
+                     true under 300 edges)
+            force    true routes even very many edges (over 1000, or 3000 for
+                     "ortho"), which may take a while"""
         import time
         from .model import Edge, GSet
         if not isinstance(method, str):       # g.edges >> routeEdges("ortho"): what's piped in comes first
@@ -393,12 +399,15 @@ def install(session):
 
     @cmd
     def graphvizLayout(engine="dot", **attrs):
-        """graphvizLayout("neato") lays the graph out with any Graphviz engine:
-        dot, neato, fdp, sfdp, circo, twopi, osage or patchwork. Keyword
-        arguments become Graphviz graph attributes, e.g.
-        graphvizLayout("neato", mode="sgd", overlap="prism") or
-        graphvizLayout("dot", rankdir="LR", ranksep=1). Pinned (fixed) nodes stay
-        put in neato and fdp."""
+        """Lays the graph out with any Graphviz engine. Other keyword arguments
+        become Graphviz graph attributes. Pinned (fixed) nodes stay put in neato
+        and fdp.
+
+        Arguments:
+            engine  "dot", "neato", "fdp", "sfdp", "circo", "twopi", "osage" or
+                    "patchwork"
+
+        Example: graphvizLayout("neato", mode="sgd", overlap="prism") or graphvizLayout("dot", rankdir="LR", ranksep=1)"""
         engine = str(engine).lower()
         if engine not in ("dot", "neato", "fdp", "sfdp", "circo", "twopi", "osage", "patchwork"):
             raise GuessError("engine should be dot, neato, fdp, sfdp, circo, twopi, osage or patchwork")
@@ -406,12 +415,19 @@ def install(session):
 
     @cmd
     def dotLayout(rankdir="TB", clusters=None, nodesep=0.25, ranksep=0.5, route=True):
-        """dotLayout() draws the graph in layers with Graphviz's dot: edges point
-        down (rankdir="LR": left to right; "BT", "RL"), crossings are minimized
-        and long edges are routed around nodes as smooth bends (route=False:
-        straight edges). clusters=dept keeps each value's nodes together in a
-        box. nodesep and ranksep are spacings in inches. Best for hierarchies,
-        dependency and citation graphs."""
+        """Draws the graph in layers with Graphviz's dot: edges point one way,
+        crossings are minimized and long edges are routed around nodes as smooth
+        bends. Best for hierarchies, dependency and citation graphs.
+
+        Arguments:
+            rankdir   which way edges point: "TB" (down), "LR" (left to right),
+                      "BT" or "RL"
+            clusters  node field whose values' nodes are kept together in a box,
+                      e.g. dept (default: none)
+            nodesep   space between nodes in a layer, in inches
+            ranksep   space between layers, in inches
+            route     true routes long edges as smooth bends; false draws them
+                      straight"""
         rd = str(rankdir).upper()
         if rd not in ("TB", "LR", "BT", "RL"):
             raise GuessError('rankdir should be "TB", "LR", "BT" or "RL"')
@@ -420,42 +436,69 @@ def install(session):
 
     @cmd
     def neatoLayout(mode="major", model="shortpath", field=None, overlap="prism"):
-        """neatoLayout() places nodes so their distances on screen follow their
-        distances in the graph (stress majorization: the best-quality layout up
-        to a few thousand nodes). mode: "major" (default), "sgd" (faster),
-        "KK" (Kamada-Kawai); model="circuit" uses resistance distance;
-        field=weight makes an edge field the preferred edge length;
-        overlap="prism" (default) then removes node overlaps (overlap="true"
-        leaves them)."""
+        """Places nodes so their distances on screen follow their distances in the
+        graph (stress majorization: the best-quality layout up to a few thousand
+        nodes).
+
+        Arguments:
+            mode     "major" (stress majorization), "sgd" (faster) or "KK"
+                     (Kamada-Kawai)
+            model    how graph distance is measured: "shortpath", or "circuit"
+                     for resistance distance
+            field    an edge field giving each edge's preferred length, e.g. weight
+                     (default: all the same)
+            overlap  a Graphviz overlap setting: "prism" removes node overlaps
+                      afterwards, "true" leaves them (also "false", "scale",
+                      "voronoi", "compress")"""
         lf = _field_of(field, ("edge",)) if field is not None else None
         run_layout("neato", {"mode": mode, "model": model, "overlap": overlap, "sep": "+4"}, len_field=lf)
 
     @cmd
     def sfdpLayout(overlap="prism", K=None):
-        """sfdpLayout() is Graphviz's multilevel force layout: fast on large graphs
-        (thousands to tens of thousands of nodes) with good global structure.
-        K is the ideal edge length in inches; overlap="prism" removes overlaps."""
+        """Graphviz's multilevel force layout: fast on large graphs (thousands to
+        tens of thousands of nodes) with good global structure.
+
+        Arguments:
+            overlap  a Graphviz overlap setting: "prism" removes node overlaps
+                      afterwards, "true" leaves them (also "false", "scale",
+                      "voronoi", "compress")
+            K        ideal edge length in inches (default: Graphviz's)"""
         run_layout("sfdp", {"overlap": overlap, "K": K, "sep": "+4"})
 
     @cmd
     def fdpLayout(clusters=None, overlap="prism"):
-        """fdpLayout() is a force layout that can keep clusters together:
-        fdpLayout(clusters=louvain_class) gives each community its own box."""
+        """A force layout that can keep clusters together.
+
+        Arguments:
+            clusters  node field whose values each get their own box, e.g.
+                      louvain_class (default: none)
+            overlap   a Graphviz overlap setting: "prism" removes node overlaps
+                       afterwards, "true" leaves them (also "false", "scale",
+                       "voronoi", "compress")
+
+        Example: fdpLayout(clusters=louvain_class)"""
         run_layout("fdp", {"overlap": overlap, "sep": "+4"}, clusters=cluster_arg(clusters))
 
     @cmd
     def circoLayout(mindist=0.5):
-        """circoLayout() puts the biconnected parts of the graph on circles,
-        chained together: shows rings and cycles (pathways, loops).
-        mindist= the space between neighbors on a circle, in inches (0.5:
-        edges about as long as frLayout's; Graphviz's own default, 1, spreads
-        the drawing about twice as wide)."""
+        """Puts the biconnected parts of the graph on circles, chained together:
+        shows rings and cycles (pathways, loops).
+
+        Arguments:
+            mindist  space between neighbors on a circle, in inches (0.5: edges
+                     about as long as frLayout's; Graphviz's own default, 1,
+                     spreads the drawing about twice as wide)"""
         run_layout("circo", {"overlap": "false", "mindist": float(mindist)})
 
     @cmd
     def twopiLayout(root=None):
-        """twopiLayout(v1) places nodes on rings by their distance from a root
-        (Graphviz's twopi; default root: chosen by Graphviz)."""
+        """Places nodes on rings by their distance from a root (Graphviz's twopi).
+
+        Arguments:
+            root  the center node, a node or its name (default: chosen by
+                  Graphviz)
+
+        Example: twopiLayout(v1)"""
         attrs = {"overlap": "false", "ranksep": 1}
         if root is not None:
             if not isinstance(root, Node):
@@ -467,16 +510,24 @@ def install(session):
 
     @cmd
     def osageLayout(clusters):
-        """osageLayout(dept) packs each value's nodes into a rectangle and packs
-        the rectangles together: a compact overview of the groups."""
+        """Packs each value's nodes into a rectangle and packs the rectangles
+        together: a compact overview of the groups.
+
+        Arguments:
+            clusters  node field whose values define the groups, e.g. dept
+
+        Example: osageLayout(dept)"""
         run_layout("osage", {"pack": "8"}, clusters=cluster_arg(clusters))
 
     @cmd
     def prismLayout(method="prism", sep=4):
-        """prismLayout() moves nodes apart until none overlap, keeping the shape
-        of the current layout (Graphviz's PRISM). Works after any layout. method:
-        "prism" (default), "voronoi", "scale" (spread evenly), "compress";
-        sep is the extra margin in points."""
+        """Moves nodes apart until none overlap, keeping the shape of the current
+        layout (Graphviz's PRISM). Works after any layout.
+
+        Arguments:
+            method  "prism", "voronoi", "scale" (spread evenly), "scalexy",
+                    "compress", "vpsc" or "ortho"
+            sep     extra margin around nodes, in points"""
         m = str(method).lower()
         if m not in ("prism", "voronoi", "scale", "scalexy", "compress", "vpsc", "ortho"):
             raise GuessError('method should be "prism", "voronoi", "scale", "compress", "vpsc" or "ortho"')

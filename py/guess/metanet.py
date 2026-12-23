@@ -154,15 +154,17 @@ def install(session):
 
     @cmd
     def metaNetwork(field="nodeclass"):
-        """metaNetwork() treats the graph as an ORA meta-network: the node field
-        `nodeclass` (or metaNetwork(field)) says each node's class, any
-        values, ORA's being agent, organization, knowledge, resource, task,
-        event, location and belief. A tie's type follows from its ends'
-        classes; an edge field `relation` tells apart several networks
-        between the same classes. Prints and returns the classes with their
-        node counts and each pair of classes (and relation) with its ties and
-        density; the field is remembered (and saved with the session) for
-        metaMatrix, composeNetworks, addTwoMode, metaStyle and metaLayout."""
+        """Treats the graph as an ORA meta-network: a node field says each node's
+        class (any values; ORA's are agent, organization, knowledge, resource,
+        task, event, location and belief). A tie's type follows from its ends'
+        classes; an edge field `relation` tells apart several networks between the
+        same classes. Prints and returns the classes with their node counts and
+        each pair of classes (and relation) with its ties and density; the field
+        is remembered (and saved with the session) for metaMatrix,
+        composeNetworks, addTwoMode, metaStyle and metaLayout.
+
+        Arguments:
+            field  node field holding each node's class"""
         name = str(getattr(field, "name", field))
         f = session.graph.node_schema.get(name)
         if f is None:
@@ -208,30 +210,44 @@ def install(session):
 
     @cmd
     def metaMatrix(rows, cols, relation=None, weight=None):
-        """metaMatrix("agent", "task") returns (matrix, row nodes, column nodes):
-        the ties between two classes of a meta-network (see metaNetwork) as a
-        numpy matrix, a row per agent and a column per task in graph order.
-        Undirected ties count both ways, directed ones from the row's node to
-        the column's; repeated ties add up, or weight= adds an edge field
-        instead. relation= keeps only ties with that `relation`; without it
-        every tie counts except the ones composeNetworks() derived.
-        E.g. M, agents, tasks = metaMatrix("agent", "task"); M.sum(axis=1)
-        is each agent's number of tasks."""
+        """Returns (matrix, row nodes, column nodes): the ties between two classes of
+        a meta-network (see metaNetwork) as a numpy matrix, a row per node of the
+        first class and a column per node of the second, in graph order.
+        Undirected ties count both ways, directed ones from the row's node to the
+        column's.
+
+        Arguments:
+            rows      the class whose nodes are the rows, e.g. "agent"
+            cols      the class whose nodes are the columns, e.g. "task"
+            relation  count only ties with this `relation` (default: every tie
+                      except the ones composeNetworks() derived)
+            weight    edge field whose values add up in each cell (default: each
+                      tie counts 1, so repeated ties add up)
+
+        Example: M, agents, tasks = metaMatrix("agent", "task"); M.sum(axis=1) is each agent's number of tasks"""
         return block(session, rows, cols, relation, weight)
 
     @cmd
     def composeNetworks(a, b, c, relation=None, weight="count", tab=False, name=None):
-        """composeNetworks("agent", "task", "knowledge") derives a-c ties through b, as
-        ORA's matrix algebra does: block agent x task times block task x
-        knowledge gives the knowledge each agent's tasks need. Each nonzero
-        product becomes an edge with relation "derived:agent-task-knowledge"
-        and weight = the product (how many tasks link them; weight="binary"
-        makes every weight 1). Running it again replaces that set; undo()
-        removes it. a == c (agent, task, agent: agents sharing tasks) gives
-        ties between different nodes only. relation= uses only ties with
-        that relation (see metaMatrix). tab=true puts just the a and c nodes
-        and the derived ties in a new graph instead (name= names it; use()
-        goes back)."""
+        """Derives a-c ties through b, as ORA's matrix algebra does: block agent x
+        task times block task x knowledge gives the knowledge each agent's tasks
+        need. Each nonzero product becomes an edge with relation
+        "derived:agent-task-knowledge" and a weight. Running it again replaces
+        that set; undo() removes it. a == c (agent, task, agent: agents sharing
+        tasks) gives ties between different nodes only.
+
+        Arguments:
+            a         the class the derived ties start from, e.g. "agent"
+            b         the class they go through, e.g. "task"
+            c         the class they end at, e.g. "knowledge"
+            relation  use only ties with this relation (see metaMatrix)
+            weight    "count": the product (how many b nodes link them);
+                      "binary": every weight 1
+            tab       true puts just the a and c nodes and the derived ties in a
+                      new graph instead (use() goes back)
+            name      name of that new graph (default: "a-c via b")
+
+        Example: composeNetworks("agent", "task", "knowledge")"""
         if weight not in ("count", "binary"):
             raise GuessError('weight should be "count" or "binary"')
         AB, A, _ = block(session, a, b, relation)
@@ -268,14 +284,21 @@ def install(session):
 
     @cmd
     def addTwoMode(filename, a, b, classes=("agent", "task"), weight=None, relation=None):
-        """addTwoMode("assignments.csv", "person", "task") adds a table of ties,
-        one row per pair, to the current graph as one block of a meta-network:
-        values in column a are nodes of class classes[0] (default "agent"),
-        column b of classes[1] ("task"). A value matches an existing node of
-        that class by label or name; others become new nodes with their class
-        set. weight= names a numeric column (repeated rows add up) and
-        relation= sets the edges' `relation`. Unlike makeFromTwoMode, which
-        replaces the graph, this adds to it."""
+        """Adds a table of ties, one row per pair, to the current graph as one block
+        of a meta-network. A value matches an existing node of its class by label
+        or name; others become new nodes with their class set. Unlike
+        makeFromTwoMode, which replaces the graph, this adds to it.
+
+        Arguments:
+            filename  the table (CSV) of ties
+            a         column whose values are nodes of the first class
+            b         column whose values are nodes of the second class
+            classes   the two classes, (class of a, class of b)
+            weight    a numeric column to use as the edge weight (repeated rows
+                      add up) (default: none)
+            relation  value for the edges' `relation` field (default: none)
+
+        Example: addTwoMode("assignments.csv", "person", "task")"""
         if len(classes) != 2:
             raise GuessError('classes should name two classes, e.g. classes=("agent", "task")')
         a, b, pairs = read_pairs(filename, a, b, weight)

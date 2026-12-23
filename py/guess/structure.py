@@ -410,12 +410,17 @@ def install(session):
 
     @cmd
     def spanningTree(maximum=False, weight="weight"):
-        """spanningTree() returns the edges of a minimum spanning tree (a forest if
-        the graph is in pieces) by edge weight: the cheapest backbone that keeps
-        everything connected. spanningTree(maximum=True) keeps the strongest ties
-        instead, a good backbone when weight means strength:
-        showOnly(spanningTree(maximum=True)). weight= another edge field to
-        use (weight=km); weight=None counts every edge the same."""
+        """Returns the edges of a minimum spanning tree (a forest if the graph is
+        in pieces) by edge weight: the cheapest backbone that keeps everything
+        connected.
+
+        Arguments:
+            maximum  true keeps the strongest ties instead, a good backbone when
+                     weight means strength
+            weight   the edge field to use (e.g. km); None counts every edge
+                     the same
+
+        Example: showOnly(spanningTree(maximum=True))"""
         nx = _nx()
         G = _undirected(g(), prefer="max" if maximum else "min")
         wname = None if weight is None else str(getattr(weight, "name", weight))
@@ -435,16 +440,22 @@ def install(session):
     # ---- directed structure --------------------------------------------------
     @cmd
     def ancestors(node):
-        """ancestors(node): every node with a directed path to node (upstream: what it
-        depends on or cites, transitively). Undirected edges count both ways."""
+        """Every node with a directed path to a node (upstream: what it depends
+        on or cites, transitively). Undirected edges count both ways.
+
+        Arguments:
+            node  the node to start from"""
         nx = _nx()
         node = _node_of(node)
         return GSet(sorted(nx.ancestors(_directed(g()), node), key=lambda m: m._id), f"ancestors of {node._name}")
 
     @cmd
     def descendants(node):
-        """descendants(node): every node reachable from node along directed edges
-        (downstream: what depends on it, or what it leads to)."""
+        """Every node reachable from a node along directed edges (downstream:
+        what depends on it, or what it leads to).
+
+        Arguments:
+            node  the node to start from"""
         nx = _nx()
         node = _node_of(node)
         return GSet(sorted(nx.descendants(_directed(g()), node), key=lambda m: m._id), f"descendants of {node._name}")
@@ -478,23 +489,31 @@ def install(session):
 
     @cmd
     def mainPath(name=None, weights="spc", method="local", routes=1):
-        """mainPath() finds the main path of a citation (or other flow)
-        network: the chain of directed edges that the most source-to-sink
-        paths run through (Hummon and Doreian's main path analysis; Batagelj
-        2003). Each directed edge gets its traversal weight in a field named
-        after weights= (name= another):
-          "spc"   search path count: source-to-sink paths through the edge, as a
-                  share of all of them (0..1; the default)
-          "splc"  search path link count: paths from any node to a sink
-          "spnp"  search path node pair: paths from any node to any node
-        (splc and spnp are scaled so the largest is 1). method="local" (the
-        default) starts at the strongest edge and extends both ways along the
-        strongest edge, to a source and a sink (the key-route path);
-        routes=k starts from the k strongest edges and joins their paths.
-        method="global" finds the source-to-sink path with the largest total
-        weight. Edges closing cycles (feedbackEdges()) are ignored. Returns
-        the path's nodes and edges. In a citation network with edges citing ->
-        cited, it runs from recent work back to the field's foundations."""
+        """Finds the main path of a citation (or other flow) network: the chain
+        of directed edges that the most source-to-sink paths run through
+        (Hummon and Doreian's main path analysis; Batagelj 2003). Each directed
+        edge gets its traversal weight in an edge field. Edges closing cycles
+        (feedbackEdges()) are ignored. Returns the path's nodes and edges. In a
+        citation network with edges citing -> cited, it runs from recent work
+        back to the field's foundations.
+
+        Arguments:
+            name     the edge field for the traversal weights (default: named
+                     after weights)
+            weights  how edges are weighted (splc and spnp are scaled so the
+                     largest is 1):
+                       "spc"   search path count: source-to-sink paths through
+                               the edge, as a share of all of them (0..1)
+                       "splc"  search path link count: paths from any node to
+                               a sink
+                       "spnp"  search path node pair: paths from any node to
+                               any node
+            method   "local" starts at the strongest edge and extends both ways
+                     along the strongest edge, to a source and a sink (the
+                     key-route path); "global" finds the source-to-sink path
+                     with the largest total weight
+            routes   with method="local", start from this many strongest edges
+                     and join their paths"""
         wt = str(weights).lower()
         how = str(method).lower()
         if wt not in ("spc", "splc", "spnp") or how not in ("local", "global"):
@@ -577,12 +596,14 @@ def install(session):
 
     @cmd
     def transitiveReduction(name="redundant"):
-        """transitiveReduction(): in a directed acyclic graph, the edges implied
-        by longer paths (a -> c when a -> b -> c exists, and repeated edges). They
-        are marked in the edge field `redundant` (name= another) and returned, so
-        transitiveReduction().visible = false shows the backbone of a citation or
-        dependency graph. Only directed edges count; cycles are an error (see
-        feedbackEdges)."""
+        """In a directed acyclic graph, finds the edges implied by longer paths
+        (a -> c when a -> b -> c exists, and repeated edges), marks them in an
+        edge field and returns them, so transitiveReduction().visible = false
+        shows the backbone of a citation or dependency graph. Only directed
+        edges count; cycles are an error (see feedbackEdges).
+
+        Arguments:
+            name  the true/false edge field that marks redundant edges"""
         nx = _nx()
         G = _directed(g(), only_directed=True)
         if not nx.is_directed_acyclic_graph(G):
@@ -603,14 +624,17 @@ def install(session):
     # ---- mixing --------------------------------------------------------------
     @cmd
     def assortativity(field=None, categorical=None):
-        """assortativity() is the degree assortativity of the graph: positive when
-        hubs link to hubs, negative when hubs link to small nodes.
-        assortativity(dept) measures homophily by a field: near 1 = ties stay
-        within the same value, 0 = random mixing, negative = ties cross values.
-        Numeric fields use the correlation of values across edges;
-        categorical=true treats a numeric field (a grade, a class number) as
-        categories instead, and categorical=false treats a text field's values
-        as numbers."""
+        """Degree assortativity of the graph (positive when hubs link to hubs,
+        negative when hubs link to small nodes), or homophily by a node field
+        (near 1 = ties stay within the same value, 0 = random mixing, negative =
+        ties cross values). Numeric fields use the correlation of values across
+        edges.
+
+        Arguments:
+            field        a node field (e.g. dept); default: measure by degree
+            categorical  true treats a numeric field (a grade, a class number)
+                         as categories; false treats a text field's values as
+                         numbers (default: decided by the field's type)"""
         nx = _nx()
         G = _undirected(g())
         if field is None:
@@ -640,12 +664,15 @@ def install(session):
 
     @cmd
     def mixingMatrix(field, show=True):
-        """mixingMatrix(dept) counts the edges between each pair of values of a
-        node field (dept1-dept1, dept1-dept2, ...), printed as a table and
-        returned as {value: {value: count}}. A directed edge counts once, in
-        its source's row and its target's column (advice up vs. down); an
-        undirected edge counts both ways. With many values only the 20 most
-        common are printed."""
+        """Counts the edges between each pair of values of a node field
+        (dept1-dept1, dept1-dept2, ...), returned as {value: {value: count}}. A
+        directed edge counts once, in its source's row and its target's column
+        (advice up vs. down); an undirected edge counts both ways.
+
+        Arguments:
+            field  the node field (e.g. dept)
+            show   true prints the counts as a table (with many values, only
+                   the 20 most common)"""
         f = _node_field(field)
         counts = defaultdict(Counter)
         between = defaultdict(list)                   # (a, b) -> the edges counted in that cell
@@ -685,27 +712,37 @@ def install(session):
 
     @cmd
     def triadCensus(show=True, method="batagelj", panel=False, side="right", trials=0, null="degree", seed=0):
-        """triadCensus() counts the 16 kinds of directed triads (Holland and
-        Leinhardt): how often three nodes form a cycle, a transitive triple, a
-        star and so on. Undirected edges count as mutual. Prints the types that
-        occur and returns {type: count}. method="batagelj" (default) is Batagelj
-        and Mrvar's algorithm (2001) in numpy: fast on large sparse graphs, slower
-        only when some nodes have very many neighbors; method="networkx" counts
-        with networkx's version of the same algorithm (a check). panel=true also
-        draws the 16 types in a gallery panel beside the network (side="bottom":
-        in a row under it), each with its count; clicking one selects the nodes
-        in triads of that type (003, 012 and 102 have none to select).
-        trials=20 compares each count with that many random graphs: z = (count -
-        random mean) / random sd, red in the panel when far commoner than chance,
-        blue when far rarer. null="degree" (default) keeps every node's in- and
-        out-degree (arc swaps, as motifCensus), so hubs alone don't make out- and
-        in-stars stand out; but it breaks mutual pairs, so in a graph with many
-        of them every type with one looks common. null="man" keeps the numbers
-        of mutual, one-way and empty pairs instead (U|MAN), but not degrees. With
-        trials, returns {type: {"count", "random", "sd", "z"}}. In a graph with no
-        directed edges only 003, 102 (one edge), 201 (open triad) and 300
-        (triangle) can occur: just those are shown and returned, edges are drawn
-        without arrows, and null="degree" swaps undirected edges."""
+        """Counts the 16 kinds of directed triads (Holland and Leinhardt): how
+        often three nodes form a cycle, a transitive triple, a star and so on.
+        Undirected edges count as mutual. Returns {type: count}, or with trials
+        {type: {"count", "random", "sd", "z"}}. In a graph with no directed
+        edges only 003, 102 (one edge), 201 (open triad) and 300 (triangle) can
+        occur: just those are shown and returned, edges are drawn without
+        arrows, and null="degree" swaps undirected edges.
+
+        Arguments:
+            show    true prints the types that occur
+            method  "batagelj" is Batagelj and Mrvar's algorithm (2001) in
+                    numpy: fast on large sparse graphs, slower only when some
+                    nodes have very many neighbors; "networkx" counts with
+                    networkx's version of the same algorithm (a check)
+            panel   true also draws the 16 types in a gallery panel beside the
+                    network, each with its count; clicking one selects the
+                    nodes in triads of that type (003, 012 and 102 have none to
+                    select)
+            side    where the panel goes: "right", or "bottom" (in a row under
+                    the network)
+            trials  0, or how many random graphs to compare each count with
+                    (at least 2): z = (count - random mean) / random sd, red in
+                    the panel when far commoner than chance, blue when far
+                    rarer
+            null    the random graphs: "degree" keeps every node's in- and
+                    out-degree (arc swaps, as motifCensus), so hubs alone don't
+                    make out- and in-stars stand out, but it breaks mutual
+                    pairs, so in a graph with many of them every type with one
+                    looks common; "man" keeps the numbers of mutual, one-way
+                    and empty pairs instead (U|MAN), but not degrees
+            seed    random seed for the random graphs"""
         method, null = str(method).lower(), str(null).lower()
         if method not in ("batagelj", "networkx"):
             raise GuessError('triadCensus: method should be "batagelj" or "networkx"')
@@ -796,28 +833,39 @@ def install(session):
 
     @cmd
     def percolation(order="random", bond=False, trials=10, seed=0, show=True, alpha=None, theory=False, core=None):
-        """percolation() gives the size of the largest connected piece for every
-        share of nodes present, in one pass (the Newman-Ziff algorithm, Newman,
+        """Gives the size of the largest connected piece for every share of
+        nodes present, in one pass (the Newman-Ziff algorithm, Newman,
         Networks, section 15.5): nodes are added back one at a time, in an
         order, and the pieces they join are merged with union-find. Returns
         [(phi, S)]: phi the share of nodes present (occupation probability),
-        S the largest piece as a share of all nodes. order: "random" (failures;
-        averaged over `trials` random orders), "degree" (the hubs are the last
-        to come back, i.e. the first removed by an attack), or a node field
-        (highest removed first). bond=true occupies edges instead of nodes:
-        phi is then the share of edges present. With bond=true, alpha= makes
-        edges between hubs fail first: an edge joining nodes of degrees k and
-        q stays with a chance proportional to (k q)^-alpha (Hooyberghs et al.
-        2010, studied on two-mode networks). order="product" with bond=true
-        is explosive percolation: of two random candidate edges, the one
-        joining the smaller pieces goes in first (Achlioptas et al. 2009); the
-        giant piece then appears late and suddenly. core=k measures the
-        k-core instead of the largest piece (k-core percolation, a sudden
-        collapse for k >= 3). theory=true (random order) adds the curve
-        message passing predicts (Karrer, Newman and Zdeborova 2014), dashed,
-        and prints the critical point two ways: Molloy-Reed <k>/(<k^2>-<k>)
-        and 1/lambda of the non-backtracking matrix (better on real networks).
-        Charts the curve. The graph isn't changed. Direction is ignored."""
+        S the largest piece as a share of all nodes. The graph isn't changed.
+        Direction is ignored.
+
+        Arguments:
+            order   "random" (failures; averaged over trials random orders),
+                    "degree" (the hubs are the last to come back, i.e. the
+                    first removed by an attack), a node field (highest removed
+                    first), or with bond=true "product": explosive percolation,
+                    where of two random candidate edges the one joining the
+                    smaller pieces goes in first (Achlioptas et al. 2009), so
+                    the giant piece appears late and suddenly
+            bond    true occupies edges instead of nodes: phi is then the share
+                    of edges present
+            trials  how many random orders to average over
+            seed    random seed for the orders
+            show    true charts the curve
+            alpha   with bond=true, makes edges between hubs fail first: an
+                    edge joining nodes of degrees k and q stays with a chance
+                    proportional to (k q)^-alpha (Hooyberghs et al. 2010,
+                    studied on two-mode networks); default: no preference
+            theory  true (random order only) adds the curve message passing
+                    predicts (Karrer, Newman and Zdeborova 2014), dashed, and
+                    prints the critical point two ways: Molloy-Reed
+                    <k>/(<k^2>-<k>) and 1/lambda of the non-backtracking matrix
+                    (better on real networks)
+            core    k measures the k-core instead of the largest piece (k-core
+                    percolation, a sudden collapse for k >= 3; not with
+                    bond=true); default: the largest piece"""
         from . import attacks
         import random as _random
         gr = g()
@@ -931,13 +979,18 @@ def install(session):
 
     @cmd
     def reciprocity(method="arc", by=None, name="reciprocated"):
-        """reciprocity(): the share of directed edges whose reverse edge also
-        exists (1 = every tie returned). Undirected edges are left out.
-        method="dyad" counts pairs instead: mutual pairs / pairs with any
-        tie (a -> b, b -> a is one mutual pair, where by edges it is two
-        returned edges). method="node" stores each node's share of its
-        partners with whom ties go both ways in the field reciprocated (name=
-        another). by=dept gives a dict of the reciprocity inside each group."""
+        """The share of directed edges whose reverse edge also exists (1 = every
+        tie returned). Undirected edges are left out.
+
+        Arguments:
+            method  "arc" counts edges; "dyad" counts pairs instead: mutual
+                    pairs / pairs with any tie (a -> b, b -> a is one mutual
+                    pair, where by edges it is two returned edges); "node"
+                    stores each node's share of its partners with whom ties go
+                    both ways in a node field
+            by      a node field (e.g. dept): returns a dict of the reciprocity
+                    inside each group (method "arc" or "dyad")
+            name    the node field method="node" writes"""
         if method != "arc" or by is not None:
             from .cohesion import reciprocity_by
             return reciprocity_by(g(), method, by, name)
@@ -949,11 +1002,14 @@ def install(session):
 
     @cmd
     def transitivity(directed=False):
-        """transitivity(): the share of connected triples that close into
-        triangles (global clustering coefficient; direction ignored).
-        transitivity(directed=true): the share of two-step paths i -> j -> k
-        (i and k different) with a direct i -> k as well; undirected edges
-        count both ways (cyclicity() is the share closed by k -> i)."""
+        """The share of connected triples that close into triangles (global
+        clustering coefficient; direction ignored).
+
+        Arguments:
+            directed  true gives the share of two-step paths i -> j -> k (i and
+                      k different) with a direct i -> k as well; undirected
+                      edges count both ways (cyclicity() is the share closed
+                      by k -> i)"""
         if directed:
             from .cohesion import two_paths
             total, trans, _c = two_paths(g())
@@ -965,19 +1021,21 @@ def install(session):
 
     @cmd
     def blockModelClusters(count=4, show=True, name="blockmodel_class"):
-        """blockModelClusters(count) groups the nodes into count positions of structurally
-        equivalent nodes: nodes tied to the same others (in the same
+        """Groups the nodes into positions of structurally equivalent nodes: nodes tied to the same others (in the same
         directions), whether or not they're tied to each other, which is a
         role (teacher, broker, follower), not a community. Profiles are
         compared by correlation and merged by average-linkage clustering.
-        Stores each node's position in blockmodel_class (0 = largest; name=
-        another field), prints the image matrix (the density of ties from
-        each position to each other; a dense diagonal means cohesive
-        positions, dense off-diagonals mean roles that serve each other) and
-        returns the positions, with the matrix in .image. Try
+        Stores each node's position in a node field (0 = largest) and returns
+        the positions, with the image matrix (the density of ties from each
+        position to each other; a dense diagonal means cohesive positions,
+        dense off-diagonals mean roles that serve each other) in .image. Try
         colorize(blockmodel_class), then collapseBy(blockmodel_class) for the
-        reduced graph.
-        Fine up to a couple of thousand nodes."""
+        reduced graph. Fine up to a couple of thousand nodes.
+
+        Arguments:
+            count  how many positions
+            show   true prints the image matrix
+            name   the node field for each node's position"""
         gr = g()
         nodes = gr._nodes_list()
         n = len(nodes)
@@ -1068,26 +1126,39 @@ def install(session):
 
     @cmd
     def compareClusters(field1, field2=None, method="nmi", map=True):  # noqa: A002 - map is the user's word
-        """compareClusters(louvain_class, dept) says how well two partitions of
-        the nodes agree, over the nodes that have both values. method:
-          "nmi"    normalized mutual information (0..1); rises with the number of
-                   groups even by chance
-          "ami"    adjusted mutual information: NMI corrected for chance (0 =
-                   chance, 1 = identical; Vinh et al. 2009), better when groups
-                   are small or many
-          "ari"    adjusted Rand (0 = chance, 1 = identical); "rand" unadjusted
-          "vi"     variation of information (0 = identical; a true distance,
-                   Meila 2007); "nvi" divided by log(n), so 0..1
-          "zrand"  z-Rand (Traud et al. 2011): standard deviations above chance
-                   of the pairs grouped together in both; best for a partition
-                   against node attributes, or very different partitions
-        Overlapping communities (bigclam_classes, cpm_classes, ...; a
-        partition field works too): "onmi" (overlapping NMI, McDaid et al.
-        2011) or "omega" (the omega index, an adjusted Rand for overlaps).
-        compareClusters([louvain_class, leiden_class, infomap_class]) compares
-        every pair, as a table, and (map=true, 3 or more) plots a map where
-        results that agree sit close together (classical MDS of the
-        distances). Two fields work for edge fields too."""
+        """Says how well two partitions of the nodes agree, over the nodes that
+        have both values, or compares every pair in a list of them, as a table.
+        Two fields work for edge fields too.
+
+        Arguments:
+            field1  a field (e.g. louvain_class), or a list of fields to compare
+                    every pair of
+            field2  the field to compare field1 with (leave out when field1 is
+                    a list)
+            method  how to score agreement:
+                      "nmi"    normalized mutual information (0..1); rises with
+                               the number of groups even by chance
+                      "ami"    adjusted mutual information: NMI corrected for
+                               chance (0 = chance, 1 = identical; Vinh et al.
+                               2009), better when groups are small or many
+                      "ari"    adjusted Rand (0 = chance, 1 = identical);
+                               "rand" unadjusted
+                      "vi"     variation of information (0 = identical; a true
+                               distance, Meila 2007); "nvi" divided by log(n),
+                               so 0..1
+                      "zrand"  z-Rand (Traud et al. 2011): standard deviations
+                               above chance of the pairs grouped together in
+                               both; best for a partition against node
+                               attributes, or very different partitions
+                    and for overlapping communities (bigclam_classes,
+                    cpm_classes, ...; a partition field works too): "onmi"
+                    (overlapping NMI, McDaid et al. 2011) or "omega" (the omega
+                    index, an adjusted Rand for overlaps)
+            map     with a list of 3 or more, true plots a map where results
+                    that agree sit close together (classical MDS of the
+                    distances; not with "zrand")
+
+        Example: compareClusters(louvain_class, dept)"""
         from .clustercompare import classical_mds, cover_matrix, omega, onmi
         m = str(method).lower()
         if m not in PARTITION_METHODS + ("onmi", "omega"):

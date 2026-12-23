@@ -102,16 +102,25 @@ def install(session):
     lay = getattr(session, "_layouts", None) or _Layouts(session)
 
     def bigAngleLayout(length=80, iterations=300, cosine=1.0, sine=1.0, seed=0):
-        """bigAngleLayout() runs BIGANGLE (Huang, Eades, Hong and Lin, 2013) from
-        the current positions: a spring layout with two more forces, one that
-        opens edge crossings toward right angles and one that spreads each
-        node's edges evenly around it. In the authors' study it gave fewer
-        crossings, wider crossing angles and more even edges than the plain
-        spring layout, and people read its drawings faster and more accurately.
-        length= the natural edge length; iterations= steps; cosine= and sine=
-        scale the two extra forces (0 turns one off: both 0 is the plain
-        spring layout). It suits small graphs (the paper drew 10-50 nodes);
-        crossings are checked between every pair of edges."""
+        """Runs BIGANGLE (Huang, Eades, Hong and Lin, 2013) from the current
+        positions: a spring layout with two more forces, one that opens edge
+        crossings toward right angles and one that spreads each node's edges
+        evenly around it. In the authors' study it gave fewer crossings, wider
+        crossing angles and more even edges than the plain spring layout, and
+        people read its drawings faster and more accurately. It suits small
+        graphs (the paper drew 10-50 nodes); crossings are checked between
+        every pair of edges.
+
+        Arguments:
+            length      natural edge length (above 0)
+            iterations  how many steps to run (1 or more)
+            cosine      strength of the force that opens crossings toward
+                        right angles (0 turns it off)
+            sine        strength of the force that spreads each node's edges
+                        evenly around it (0 turns it off; both 0 is the plain
+                        spring layout)
+            seed        random seed for nudging apart nodes that sit on the
+                        same spot"""
         if length <= 0 or iterations < 1:
             raise ValueError("bigAngleLayout needs length > 0 and iterations >= 1")
         s = lay.snap()

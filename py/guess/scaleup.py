@@ -118,25 +118,38 @@ def install(session):
     @cmd
     def scaleUp(filename=None, known=None, hidden=None, N=None, method="ratio", visibility=1.0,
                 samples=1000, seed=None, id=None, name="netsize"):  # noqa: A002
-        """scaleUp("survey.csv", known={"michael": 4000, "teachers": 9000},
-        hidden="drug_users", N=1000000) estimates hidden population sizes by
-        the network scale-up method, from answers to "how many X do you
-        know?". Each row of the table is a respondent (first column, or id=,
-        is the name) and becomes a node with its answers as fields; with no
-        filename the current graph's nodes and fields are used. known maps
-        answer columns to the true size of those groups, N is the whole
-        population, hidden is one column or a list. Each respondent gets
-        `netsize` (name=...), their estimated number of acquaintances:
-        N * (their known answers) / (sum of known sizes). A hidden group's
-        size is N * (its answers) / (all netsizes) with method="ratio"
-        (default, Killworth's estimate) or the average of each respondent's
-        own ratio with method="mean". visibility=0.7 (a number, or a dict per
-        hidden group) corrects for respondents not knowing that 30% of the
-        group's members are in it. Returns a table: one row per group, with
-        95% intervals from resampling respondents samples=1000 times (seed=
-        for repeatable ones); known groups are estimated from the others as a
-        check, and `overdispersion` near 1 means answers vary as much as
-        chance allows, well above 1 that the group is clustered.
+        """Estimate hidden population sizes by the network scale-up method,
+        from answers to "how many X do you know?". Each row of the table is a
+        respondent and becomes a node with its answers as fields. Each
+        respondent gets their estimated number of acquaintances:
+        N * (their known answers) / (sum of known sizes). Returns a table:
+        one row per group, with 95% intervals from resampling respondents;
+        known groups are estimated from the others as a check, and
+        `overdispersion` near 1 means answers vary as much as chance allows,
+        well above 1 that the group is clustered.
+
+        Arguments:
+            filename    the survey table to read (default: use the current
+                        graph's nodes and fields)
+            known       a dict from answer columns to the true size of those
+                        groups
+            hidden      the answer column for a group of unknown size, or a
+                        list of them
+            N           the size of the whole population
+            method      "ratio" (Killworth's estimate: N * (its answers) /
+                        (all netsizes)) or "mean" (the average of each
+                        respondent's own ratio)
+            visibility  share of a hidden group's members whose membership
+                        respondents know of, e.g. 0.7 (a number, or a dict
+                        per hidden group)
+            samples     how many times to resample respondents for the
+                        intervals
+            seed        random seed, for repeatable intervals
+            id          the column holding respondents' names (default: the
+                        first column)
+            name        node field for each respondent's estimated number of
+                        acquaintances
+
         Example: scaleUp("cookbooks/data/scaleup-SIMULATED.csv", known={"michael": 4800, "nurses": 9500, "postal_workers": 2200}, hidden="injects_drugs", N=1000000, seed=1)"""
         from .builders import _ident
         if not known or N is None or not hidden:

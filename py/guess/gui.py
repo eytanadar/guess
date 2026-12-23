@@ -425,12 +425,19 @@ class MenuItem(Widget):
 
 
 class Action:
-    """Action(name): one of GUESS's own commands for a menu or toolbar: "open",
-    "save", "png", "svg", "sample", "share-link", "share-viewer", "table",
-    "style", "filter", "variables", "help", "history", "search", "stop",
-    "tour", "manual", "fit", the tools "tool:select", "tool:lens",
-    "tool:path", "tool:heat", "tool:paint", "tool:cluster", "tools"
-    (the whole tool strip, for a toolbar) and "source" (an app's code)."""
+    """One of GUESS's own commands, for a menu or toolbar.
+
+    Arguments:
+        name   which command: "open", "save", "png", "svg", "sample",
+               "share-link", "share-viewer", "table", "style", "filter",
+               "variables", "help", "history", "search", "stop", "tour",
+               "manual", "fit", the tools "tool:select", "tool:lens",
+               "tool:path", "tool:heat", "tool:paint", "tool:cluster", "tools"
+               (the whole tool strip, for a toolbar) or "source" (an app's
+               code)
+        label  the text shown (default: the command's own)
+
+    Example: Action("save")"""
     NAMES = ("open", "save", "png", "svg", "sample", "share-link", "share-viewer", "table", "style", "filter",
              "variables", "help", "history", "search", "stop", "tour", "manual", "fit", "tools", "source",
              "tool:select", "tool:lens", "tool:path", "tool:heat", "tool:paint", "tool:cluster")
@@ -459,8 +466,12 @@ class Separator:
 
 
 class Menu:
-    """Menu(title, *items): a menu for ui.menubar; items are MenuItem, Action,
-    Separator (or "-")."""
+    """A menu for ui.menubar.
+
+    Arguments:
+        title  the menu's name in the menu bar
+
+    After the title come the items: MenuItem, Action, Separator (or "-")."""
 
     def __init__(self, title, *items):
         self.title = str(title)
@@ -908,36 +919,64 @@ def install(session):
         return timer
 
     def every(seconds, fn, name=None):
-        """Call fn() every `seconds` seconds; returns a timer with .stop().
-        name="sim" replaces (stops) an earlier timer of that name, and
-        stopTimers("sim") stops it."""
+        """Calls fn() every `seconds` seconds; returns a timer with .stop().
+
+        Arguments:
+            seconds  the time between calls
+            fn       the function to call, with no arguments
+            name     a name for the timer: it replaces (stops) an earlier timer of
+                     that name, and stopTimers(name) or getTimer(name) find it"""
         return named(name, gui.add_timer(fn, seconds, True))
 
     def after(seconds, fn, name=None):
-        """Call fn() once after `seconds` seconds; returns a timer with .stop().
-        name= as for every()."""
+        """Calls fn() once after `seconds` seconds; returns a timer with .stop().
+
+        Arguments:
+            seconds  how long to wait
+            fn       the function to call, with no arguments
+            name     a name for the timer, as for every()"""
         return named(name, gui.add_timer(fn, seconds, False))
 
     def everyPaced(fn, steps=None, slow=0.9, fast=0.15, ramp=3, name=None):
-        """everyPaced(fn) calls fn() again and again, slow-fast-slow, so a
-        process can be followed on screen: `slow` seconds apart for the first
-        `ramp` calls, speeding up to `fast`, and slowing down again over the
-        last `ramp` calls. Give steps= when the number of calls is known, or
-        let fn() return how many calls are left (an int); returning False
-        stops. Returns a timer with .stop()."""
+        """Calls fn() again and again, slow-fast-slow, so a process can be followed
+        on screen: `slow` seconds apart for the first `ramp` calls, speeding up
+        to `fast`, and slowing down again over the last `ramp` calls. Returns a
+        timer with .stop().
+
+        Arguments:
+            fn     the function to call, with no arguments; when steps isn't
+                   given it returns how many calls are left (an int), and
+                   returning False stops
+            steps  how many calls, when that is known (default: as fn() says)
+            slow   seconds between calls at the start and end (default 0.9)
+            fast   seconds between calls in the middle (default 0.15)
+            ramp   how many calls the speeding up and slowing down take
+                   (default 3)
+            name   a name for the timer, as for every()
+
+        Example: everyPaced(step)"""
         if not callable(fn):
             raise GuessError("everyPaced needs a function to call")
         return named(name, PacedTimer(gui, fn, None if steps is None else int(steps), slow, fast, ramp))
 
     def getTimer(name):
-        """getTimer("sim"): the running timer started with name="sim" (every,
-        after, everyPaced), or None if there is none or it has stopped."""
+        """The running timer started with this name (every, after, everyPaced), or
+        None if there is none or it has stopped.
+
+        Arguments:
+            name  the name the timer was started with
+
+        Example: getTimer("sim")"""
         t = gui.named_timers.get(str(name))
         return t if t is not None and t.running else None
 
     def stopTimers(name=None):
-        """stopTimers() stops all timers; stopTimers("sim") only the one
-        started with name="sim" (every, after, everyPaced)."""
+        """Stops timers started with every, after or everyPaced.
+
+        Arguments:
+            name  only the timer started with this name (default: all timers)
+
+        Example: stopTimers("sim")"""
         if name is not None:
             t = gui.named_timers.pop(str(name), None)
             if t is not None:
@@ -950,7 +989,10 @@ def install(session):
             t.stop()
 
     def openURL(url):
-        """Open a web page in a new browser tab."""
+        """Opens a web page in a new browser tab.
+
+        Arguments:
+            url  the page's address"""
         session.emit({"type": "ui", "op": "open", "url": str(url)})
 
     for cls in (Action, Separator, Menu):
@@ -961,12 +1003,15 @@ def install(session):
     session._bind("getTimer", getTimer, kind="command")
 
     def linkTo(element, text=None):
-        """linkTo(element) is Markdown for a small chip naming a node (or edge):
-        in a Markdown panel, pointing at the chip highlights the element in the
-        graph and clicking selects it. Good for listing a queue, a path or
-        search results beside the graph:
+        """Markdown for a small chip naming a node (or edge): in a Markdown panel,
+        pointing at the chip highlights the element in the graph and clicking
+        selects it. Good for listing a queue, a path or search results beside the
+        graph:
             Markdown(lambda: "Queue: " + " ".join(linkTo(n) for n in queue))
-        text= replaces the shown name (e.g. "v3 (d=2)")."""
+
+        Arguments:
+            element  the node or edge
+            text     the text shown instead of its name (e.g. "v3 (d=2)")"""
         from .model import Edge, GuessError, Node
         if isinstance(element, Node):
             k, label = "n", element._name

@@ -456,30 +456,41 @@ def _resolve(g, probability):
 def install(session):
     def netHOPs(probability=None, samples=100, alpha=0.5, speed=0.5, seed=0, communities=True, hulls=None, length=60,
                 tween=0.4):
-        """netHOPs(probability) animates network hypothetical outcome plots
-        (Zhang, Adar & Hullman 2021): when each edge exists only with some
-        probability, it samples `samples` realizations (each edge kept
-        independently with its probability) and shows them one after another,
-        so you judge uncertainty by how often things appear: an edge, a path,
-        an isolate, a community. probability= an edge field (or its name), a
-        number, or a function of an edge; by default a field named
-        probability, prob or p, or weight if it lies between 0 and 1.
-        alpha= anchors the layout: each realization's stress layout is blended
-        with a reference layout of the average distances, (1 - alpha) *
-        own + alpha * reference (0: each on its own, 1: nodes never move).
-        speed= seconds per realization. tween= the share of each realization's
-        time spent changing to it (0.4): vanishing edges fade out, nodes
-        glide, new edges fade in, so it's clearer what changed; 0 jumps, as
-        the authors' prototype did. communities=true colors Louvain
-        communities matched across realizations, so the same community keeps
-        its color (Tableau 10); hulls="hull", "blob" or "bubble" also draws a
-        shape around each. Stores hops_stability (0..1: how many
-        realizations a node stays linked to and in a community with its most
-        constant partner) and hops_frequency (the share of realizations an
-        edge is in). Follows the authors' R code and graphlayouts'
-        layout_as_dynamic. Returns the animation: .play(), .pause(),
-        .show(k), .stop() (puts the graph back), .alpha, .speed, and
-        .values(f) for a statistic's distribution, e.g. h.values(nx.density)."""
+        """Animates network hypothetical outcome plots (Zhang, Adar & Hullman
+        2021): when each edge exists only with some probability, it samples
+        realizations (each edge kept independently with its probability) and
+        shows them one after another, so you judge uncertainty by how often
+        things appear: an edge, a path, an isolate, a community. Stores
+        hops_stability (0..1: how many realizations a node stays linked to and
+        in a community with its most constant partner) and hops_frequency (the
+        share of realizations an edge is in). Follows the authors' R code and
+        graphlayouts' layout_as_dynamic. Returns the animation: .play(),
+        .pause(), .show(k), .stop() (puts the graph back), .alpha, .speed, and
+        .values(f) for a statistic's distribution, e.g. h.values(nx.density).
+
+        Arguments:
+            probability  each edge's probability: an edge field (or its name), a
+                         number, or a function of an edge (default: a field named
+                         probability, prob or p, or weight if it lies between 0
+                         and 1)
+            samples      how many realizations to draw (default 100)
+            alpha        anchors the layout: each realization's stress layout is
+                         blended with a reference layout of the average
+                         distances, (1 - alpha) * own + alpha * reference (0: each
+                         on its own, 1: nodes never move; default 0.5)
+            speed        seconds per realization (default 0.5)
+            seed         seed for the sampling (default 0)
+            communities  true (default) colors Louvain communities matched across
+                         realizations, so the same community keeps its color
+                         (Tableau 10)
+            hulls        "hull", "blob" or "bubble" also draws that shape around
+                         each community (default: none)
+            length       scale of the layout: pixels per unit of average distance
+                         (default 60)
+            tween        the share of each realization's time spent changing to it
+                         (default 0.4): vanishing edges fade out, nodes glide, new
+                         edges fade in, so it's clearer what changed; 0 jumps, as
+                         the authors' prototype did"""
         g = session.graph
         prob = _resolve(g, probability)
         old = getattr(session, "_nethops", None)

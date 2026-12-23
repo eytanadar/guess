@@ -103,12 +103,19 @@ def install(session):
     session.chart_histogram = _list_histogram     # for x >> histogram
 
     def plotHistogram(field, bins=10, log=False, title=None, horizontal=False):
-        """Histogram of a numeric field's values in `bins` equal-width bins.
-        log=true uses bins of equal width on a log scale (for heavy-tailed
-        values such as degree; values <= 0 are left out) and a log count axis.
-        A list of numbers works too (eigenvalues, delivery times):
-        plotHistogram([...], 20, title="Eigenvalues"). horizontal=true draws
-        the bars across, one row per bin."""
+        """Histogram of a numeric field's values in equal-width bins.
+
+        Arguments:
+            field       a numeric field, or a list of numbers (eigenvalues,
+                        delivery times)
+            bins        how many bins
+            log         true uses bins of equal width on a log scale (for
+                        heavy-tailed values such as degree; values <= 0 are
+                        left out) and a log count axis
+            title       the chart's title (default: from the field)
+            horizontal  true draws the bars across, one row per bin
+
+        Example: plotHistogram([...], 20, title="Eigenvalues")"""
         if isinstance(field, (list, tuple)) or (hasattr(field, "tolist") and not isinstance(field, Field)):
             return _list_histogram(list(field.tolist() if hasattr(field, "tolist") else field), bins, log, title, horizontal)
         f = need_field(field)
@@ -153,15 +160,24 @@ def install(session):
         return out
 
     def plotFrequency(field, log=False, cumulative=False, fit=False, kmin=None, shift=0):
-        """plotFrequency(degree) plots, for each value of a numeric field, the
-        fraction of nodes (or edges) with that value: the degree distribution
-        p(k). log=true draws both axes on log scales (a power law is then a
-        straight line; zeros are left out). cumulative=true plots the fraction
-        with that value or more (the complementary cumulative distribution,
-        smoother for heavy tails). Pointing at the chart highlights the
-        elements with that value. fit=true adds a power law fitted by maximum
-        likelihood (fitPowerLaw; kmin= fixes where it starts, shift= fits k + shift)
-        as a dashed line."""
+        """Plot, for each value of a numeric field, the fraction of nodes (or
+        edges) with that value: the degree distribution p(k). Pointing at the
+        chart highlights the elements with that value.
+
+        Arguments:
+            field       a numeric node or edge field
+            log         true draws both axes on log scales (a power law is
+                        then a straight line; zeros are left out)
+            cumulative  true plots the fraction with that value or more (the
+                        complementary cumulative distribution, smoother for
+                        heavy tails)
+            fit         true adds a power law fitted by maximum likelihood
+                        (fitPowerLaw) as a dashed line
+            kmin        where the fitted power law starts (default: chosen
+                        as fitPowerLaw does)
+            shift       fit a power law in k + shift rather than k
+
+        Example: plotFrequency(degree)"""
         f = need_field(field)
         elems = _numeric(f)
         from collections import Counter
@@ -200,22 +216,36 @@ def install(session):
 
     def plotLine(data, title="Chart", xlabel="x", ylabel="y", log=False, logX=None, logY=None, dots=False,
                  xrange=None, yrange=None, dashed=None, highlight=None, palette=None, links=None):
-        """plotLine(data) draws a line chart of [(x, y), ...] pairs;
-        plotLine({"infected": pts1, "recovered": pts2}) draws one line per
-        series. log=true makes both axes logarithmic (or logX=/logY= one of
-        them; points <= 0 are left out). dots=true marks each point. A chart
-        with the same title replaces the last one, so calling it in a loop
-        updates it. yrange=(lo, hi) fixes the y axis (e.g. (0.8, 1) for values
-        near 1), xrange= the x axis. dashed=["fit", ...] draws those series
-        dashed and without dots (for theory curves and fits), and
-        highlight=["this network"] draws those series' points large, so a single
-        point stands out among simulated ones. palette={"infected": red,
-        "infected (theory)": red} sets series colors, e.g. to give a theory
-        curve its data's color; a list goes in series order, and a color
-        scale's name (palette="Set2") takes its colors in turn.
-        links={name: elements} ties a line to nodes or edges: pointing at it
-        highlights them, clicking selects them, and pointing at them in the
-        graph thickens the line."""
+        """Draw a line chart. A chart with the same title replaces the last
+        one, so calling it in a loop updates it.
+
+        Arguments:
+            data       [(x, y), ...] pairs, or {"infected": pts1, "recovered":
+                       pts2} for one line per series
+            title      the chart's title
+            xlabel     the x axis label
+            ylabel     the y axis label
+            log        true makes both axes logarithmic (points <= 0 are left
+                       out)
+            logX       true or false: whether the x axis is logarithmic
+                       (default: as log)
+            logY       true or false: whether the y axis is logarithmic
+                       (default: as log)
+            dots       true marks each point
+            xrange     (lo, hi) fixes the x axis
+            yrange     (lo, hi) fixes the y axis, e.g. (0.8, 1) for values
+                       near 1
+            dashed     series names drawn dashed and without dots (for theory
+                       curves and fits), e.g. ["fit"]
+            highlight  series names whose points are drawn large, so a single
+                       point stands out among simulated ones, e.g. ["this
+                       network"]
+            palette    series colors: {"infected": red, "infected (theory)":
+                       red}, a list in series order, or a color scale's name
+                       ("Set2") whose colors are taken in turn
+            links      {series name: elements} ties a line to nodes or edges:
+                       pointing at it highlights them, clicking selects them,
+                       and pointing at them in the graph thickens the line"""
         default = [0x4E79A7, 0xE15759, 0x59A14F, 0xF28E2B, 0x76B7B2, 0xB07AA1, 0xEDC948]
         if isinstance(data, dict):
             named = list(data.items())
@@ -253,18 +283,35 @@ def install(session):
 
     def plotScatter(x, y=None, log=False, logX=None, logY=None, ends=False, title=None, xlabel=None, ylabel=None,
                     line=None, xrange=None, yrange=None, elements=None):
-        """plotScatter(degree, betweenness) plots one dot per node (or edge) at
-        (x, y), in its own color; pointing at a dot highlights its element and
-        clicking selects it. plotScatter(age, ends=true) plots, for every edge,
-        the value of a node field at one end against the other (both ways round
-        for undirected edges), which shows assortative mixing. Data works too:
-        plotScatter([(x, y), ...]) or plotScatter({"name": points, ...}).
-        log=true uses log scales on both axes (logX=/logY= for one; values <= 0
-        are left out). line=[(x0, y0), (x1, y1), ...] adds a reference line,
-        e.g. y = x. xrange=/yrange=(lo, hi) fix the axes. elements= plots just
-        those nodes or edges. Dragging a box around dots selects them; the box
-        stays, drag it to move it, right-click it for the menu, double-click it
-        to clear it. A chart with the same title replaces the last one."""
+        """Plot one dot per node (or edge) at (x, y), in its own color;
+        pointing at a dot highlights its element and clicking selects it.
+        Dragging a box around dots selects them; the box stays, drag it to
+        move it, right-click it for the menu, double-click it to clear it. A
+        chart with the same title replaces the last one.
+
+        Arguments:
+            x         a numeric field for the x axis; or data:
+                      [(x, y), ...] or {"name": points, ...}
+            y         a numeric field for the y axis (not needed for data or
+                      with ends)
+            log       true uses log scales on both axes (values <= 0 are left
+                      out)
+            logX      true or false: whether the x axis is logarithmic
+                      (default: as log)
+            logY      true or false: whether the y axis is logarithmic
+                      (default: as log)
+            ends      true plots, for every edge, the value of the node field
+                      x at one end against the other (both ways round for
+                      undirected edges), which shows assortative mixing
+            title     the chart's title (default: from the fields)
+            xlabel    the x axis label (default: from the field)
+            ylabel    the y axis label (default: from the field)
+            line      a reference line, [(x0, y0), (x1, y1), ...], e.g. y = x
+            xrange    (lo, hi) fixes the x axis
+            yrange    (lo, hi) fixes the y axis
+            elements  plot just these nodes or edges (default: all)
+
+        Example: plotScatter(degree, betweenness); plotScatter(age, ends=true)"""
         palette = [0x4E79A7, 0xE15759, 0x59A14F, 0xF28E2B, 0x76B7B2, 0xB07AA1, 0xEDC948]
         lx = bool(log) if logX is None else bool(logX)
         ly = bool(log) if logY is None else bool(logY)
@@ -323,14 +370,22 @@ def install(session):
                     scatter=True, **_ranges(xrange, yrange))
 
     def showDendrogram(merges=None, nodes=None, heights=None, cut=None, field=None, title=None, paint=False):
-        """showDendrogram() draws the tree of the last walktrapClusters() or
-        fastGreedyClusters(); showDendrogram(merges, nodes) draws any
-        hierarchy: merges is a list of pairs in merge order, where 0..n-1 are
-        the nodes (leaves) and merge i makes cluster n + i (igraph's and
-        scipy's convention). heights= gives each merge's height (default: its
-        step). cut=k colors the k groups left when the last merges are undone,
-        and field="name" also stores each node's group (0 = largest) in a node
-        field. Pointing at a branch highlights its nodes; clicking selects them."""
+        """Draw a hierarchy as a tree: by default the last one found
+        (walktrapClusters(), fastGreedyClusters(), hierarchicalClusters()...).
+        Pointing at a branch highlights its nodes; clicking selects them.
+
+        Arguments:
+            merges   a list of pairs in merge order, where 0..n-1 are the
+                     nodes (leaves) and merge i makes cluster n + i (igraph's
+                     and scipy's convention). Default: the last hierarchy
+            nodes    the leaves, in order (default: every node)
+            heights  each merge's height (default: its step)
+            cut      k: color the k groups left in the chart when the last
+                     merges are undone
+            field    with cut, also store each node's group (0 = largest) in
+                     this node field
+            title    the chart's title
+            paint    with cut, true also colors the nodes by their group"""
         if merges is None:
             last = getattr(session, "last_dendrogram", None)
             if not last:
@@ -428,13 +483,21 @@ def install(session):
                 for grp in groups]
 
     def plotSizes(field, horizontal=False):
-        """Bar chart of how many elements share each value of field (largest first).
-        horizontal=true draws a row per value, which leaves room for long names."""
+        """Bar chart of how many elements share each value of a field (largest
+        first).
+
+        Arguments:
+            field       a node or edge field
+            horizontal  true draws a row per value, which leaves room for long
+                        names"""
         f = need_field(field)
         return emit("bar", f"{f.name} group sizes", f.name, f"number of {what(f)}", _sizes(f), horizontal=bool(horizontal))
 
     def plotSizesPie(field):
-        """Pie chart of how many elements share each value of field."""
+        """Pie chart of how many elements share each value of a field.
+
+        Arguments:
+            field  a node or edge field"""
         f = need_field(field)
         return emit("pie", f"{f.name} group sizes", f.name, f"number of {what(f)}", _sizes(f))
 
@@ -444,13 +507,17 @@ def install(session):
         ribbon the links between two groups (its width at each end the flow out
         of that end; a ribbon back into the same arc is the links inside a
         group). Directed edges count from source to target; undirected ones
-        both ways. weight= (an edge field) sums it instead of counting edges.
-        Click an arc to select its nodes, a ribbon to select its edges.
-        Chord diagrams read best with about ten groups (Wang et al.,
-        CHORDination, 2024): beyond count (12) the smallest groups are merged
-        into "(other)"; count=0 shows them all. With directed edges each
-        ribbon fades from its main source to its target, as that study's
-        experts preferred."""
+        both ways. Click an arc to select its nodes, a ribbon to select its
+        edges. With directed edges each ribbon fades from its main source to
+        its target, as the CHORDination study's experts preferred.
+
+        Arguments:
+            field   the node field whose values are the groups
+            weight  an edge field to sum instead of counting edges
+            count   the most groups shown; beyond it the smallest are merged
+                    into "(other)" (0 shows them all). Chord diagrams read
+                    best with about ten groups (Wang et al., CHORDination,
+                    2024)"""
         f = need_field(field)
         if f.kind != NODE:
             raise GuessError("plotChord(field) needs a node field, e.g. plotChord(dept)")
@@ -490,11 +557,15 @@ def install(session):
         return emit("chord", f"{f.name} chord diagram", f.name, unit, items, chords=chords, directed=directed)
 
     def plotDistrib(field, sortField=None, log=False, horizontal=False):
-        """Each element's value of field, in rank order (or ordered by sortField).
-        log=true draws the values on a log axis; horizontal=true draws a row
-        per element, largest at the top. Dragging across bars selects them; the
-        range stays, drag it to move it, right-click it for the menu,
-        double-click it to clear it."""
+        """Each element's value of a field, in rank order. Dragging across bars
+        selects them; the range stays, drag it to move it, right-click it for
+        the menu, double-click it to clear it.
+
+        Arguments:
+            field       a numeric node or edge field
+            sortField   another field to order the elements by (default: field)
+            log         true draws the values on a log axis
+            horizontal  true draws a row per element, largest at the top"""
         f = need_field(field)
         order = sort_by(f.elements(), need_field(sortField) if sortField is not None else f, descending=True)
         items = [{"label": repr(e), "value": f.get(e) if isinstance(f.get(e), (int, float)) else 0,
@@ -504,27 +575,35 @@ def install(session):
 
 
     def showMatrix(order=None, weight=None, nodes=None, title=None, numbers=False, rows=None, cols=None, matrix=None):
-        """showMatrix() draws the adjacency matrix: a row and a column per
-        node, and a dark cell where an edge joins them (darker for a bigger
-        `weight` field value, when given). order=field sorts the rows and
-        columns by that field (a community, a group, a degree), with lines
-        between groups, so blocks and nested patterns show; nodes= limits it
-        to some nodes. Rows run from the sending node to the receiving one
-        for directed edges. Parallel edges add up; an undirected self-edge
-        counts 2 on the diagonal (1 if directed), as in the usual definition.
-        order="rcm" (reverse Cuthill-McKee) or order="seriation" (spectral, by
-        the Fiedler vector) reorder rows and columns so that ties gather near
-        the diagonal and blocks show without a field; order="dendrogram"
-        uses the leaf order of the last hierarchy (hierarchicalClusters,
-        walktrapClusters, ...).
-        numbers=true writes each cell's value, zeros included (for small
-        matrices). rows= and cols= give two sets of nodes for a rectangular
-        matrix, e.g. the incidence matrix of a two-mode network:
-        showMatrix(rows=(kind == 'group'), cols=(kind == 'person'), numbers=true).
-        Hovering a cell highlights its edge and two nodes; clicking selects
-        them. Up to 600 rows and columns. matrix= draws a matrix of values
-        for every pair instead of the edges (communication(...),
-        readMatrix(...); m.show() does the same)."""
+        """Draw the adjacency matrix: a row and a column per node, and a dark
+        cell where an edge joins them. Rows run from the sending node to the
+        receiving one for directed edges. Parallel edges add up; an
+        undirected self-edge counts 2 on the diagonal (1 if directed), as in
+        the usual definition. Hovering a cell highlights its edge and two
+        nodes; clicking selects them. Up to 600 rows and columns.
+
+        Arguments:
+            order    a field to sort the rows and columns by (a community, a
+                     group, a degree), with lines between groups, so blocks
+                     and nested patterns show; or "rcm" (reverse
+                     Cuthill-McKee) or "seriation" (spectral, by the Fiedler
+                     vector), which gather ties near the diagonal so blocks
+                     show without a field; or "dendrogram", the leaf order of
+                     the last hierarchy (hierarchicalClusters,
+                     walktrapClusters, ...)
+            weight   an edge field: darker cells for bigger values
+            nodes    limit the matrix to these nodes (default: all)
+            title    the chart's title
+            numbers  true writes each cell's value, zeros included (for small
+                     matrices)
+            rows     with cols, two sets of nodes for a rectangular matrix,
+                     e.g. the incidence matrix of a two-mode network
+            cols     the column nodes, with rows
+            matrix   a matrix of values for every pair, drawn instead of the
+                     edges (communication(...), readMatrix(...); m.show() does
+                     the same)
+
+        Example: showMatrix(rows=(kind == 'group'), cols=(kind == 'person'), numbers=true)"""
         g = session.graph
         perm = str(order).lower() if isinstance(order, str) and str(order).lower() in ("rcm", "seriation", "dendrogram") else None
         f = need_field(order) if order is not None and perm is None else None
@@ -618,10 +697,12 @@ def install(session):
                     cells=cells, groups=groups, weighted=w is not None or matrix is not None, numbers=bool(numbers), **extra)
 
     def liveCharts(on=True):
-        """liveCharts() makes every chart live, now and from now on: each is
-        recomputed after any command that changes the graph or the display.
-        liveCharts(False) turns that off. (The Live button on a chart does it
-        for one chart.)"""
+        """Make every chart live, now and from now on: each is recomputed after
+        any command that changes the graph or the display. (The Live button on
+        a chart does it for one chart.)
+
+        Arguments:
+            on  false turns live charts off again"""
         session.all_live = bool(on)
         if on:
             session.live_charts.update(session.chart_recipes)
@@ -632,18 +713,23 @@ def install(session):
             session.live_charts.clear()
 
     def exportChart(chart=None, filename="chart.png"):
-        """exportChart(chart, "name.pdf") saves a chart as an image: .svg
-        (vector, colors and fonts written in), .png (three times screen
-        resolution), .pdf (vector) or .json (a Vega-Lite spec with the data
-        in it, for the Vega editor or Altair). chart is what a chart command returned
-        (c = plotHistogram(degree)), a chart's title, or None for the newest
-        chart. Like exportPNG, the file is downloaded, or added to the zip
-        after startImages(), so a loop can save one per step:
+        """Save a chart as an image. The same as the save button in the
+        chart's title bar.
+
+        Arguments:
+            chart     what a chart command returned (c = plotHistogram(degree)),
+                      a chart's title, or None for the newest chart
+            filename  the file to write; its ending picks the format: .svg
+                      (vector, colors and fonts written in), .png (three times
+                      screen resolution), .pdf (vector) or .json (a Vega-Lite
+                      spec with the data in it, for the Vega editor or Altair)
+
+        Like exportPNG, the file is downloaded, or added to the zip after
+        startImages(), so a loop can save one per step:
             startImages("charts.zip")
             for f in [degree, pagerank, betweenness]:
                 plotHistogram(f).save(f.name + ".svg")
-            stopImages()
-        The same as the save button in the chart's title bar."""
+            stopImages()"""
         import os
         shown = session.__dict__.get("shown_charts", {})
         if chart is None:

@@ -359,11 +359,10 @@ def install(session):
 
     @cmd
     def installExtension(filename, confirm=False):
-        """installExtension("brokerage.gy") shows what an extension would add (its
-        commands, any GUESS commands it takes over, its code) and a link that
-        installs it; installExtension("brokerage.gy", confirm=true) installs it
-        at once. Installed extensions load every time GUESS starts (in the browser
-        they're kept by this browser; in the desktop app in ~/.guess/extensions).
+        """Shows what an extension would add (its commands, any GUESS commands
+        it takes over, its code) and a link that installs it. Installed
+        extensions load every time GUESS starts (in the browser they're kept by
+        this browser; in the desktop app in ~/.guess/extensions).
 
         A file is an extension only if it starts with a docstring holding the
         lines `extension: <name>` and `version: <number>` (also, optionally,
@@ -371,7 +370,13 @@ def install(session):
         function a command, @command(replaces="name") takes over GUESS's command
         of that name, and export(value) makes a value visible in the console;
         everything else stays inside the extension. Installing a newer version
-        replaces the old one. See extensions(), disableExtension(), removeExtension()."""
+        replaces the old one. See extensions(), disableExtension(), removeExtension().
+
+        Arguments:
+            filename  the extension's file (.gy or .py)
+            confirm   true installs it at once, without showing it first
+
+        Example: installExtension("brokerage.gy")"""
         src = _read(filename)
         meta = parse(src, filename)
         name = meta["extension"]
@@ -413,9 +418,13 @@ def install(session):
 
     @cmd
     def loadExtension(filename):
-        """loadExtension("draft.gy") loads an extension for this session only,
-        without installing it: for trying one out while writing it (run it again
-        after each edit)."""
+        """Loads an extension for this session only, without installing it: for
+        trying one out while writing it (run it again after each edit).
+
+        Arguments:
+            filename  the extension's file (.gy or .py)
+
+        Example: loadExtension("draft.gy")"""
         rec = {"filename": os.path.basename(filename), "source": _read(filename),
                "enabled": True, "session_only": True}
         ext = m.add(rec)
@@ -431,9 +440,13 @@ def install(session):
 
     @cmd
     def disableExtension(name):
-        """disableExtension("brokerage") turns an extension off: its commands go
-        away now and it doesn't load at start-up, but it stays installed
-        (enableExtension brings it back)."""
+        """Turns an extension off: its commands go away now and it doesn't load
+        at start-up, but it stays installed (enableExtension brings it back).
+
+        Arguments:
+            name  the extension's name, as extensions() lists it
+
+        Example: disableExtension("brokerage")"""
         ext = m.get(name)
         gone = ext.commands
         m.unload(ext)
@@ -443,7 +456,12 @@ def install(session):
 
     @cmd
     def enableExtension(name):
-        """enableExtension("brokerage") turns an extension back on and loads it."""
+        """Turns an extension back on and loads it.
+
+        Arguments:
+            name  the extension's name, as extensions() lists it
+
+        Example: enableExtension("brokerage")"""
         ext = m.get(name)
         ext.rec["enabled"] = True
         if not ext.loaded:
@@ -458,9 +476,14 @@ def install(session):
 
     @cmd
     def removeExtension(name, confirm=False):
-        """removeExtension("brokerage") offers to uninstall an extension (a link
-        that does it); removeExtension("brokerage", confirm=true) does it at once.
-        Its commands go away and its code is deleted from this browser or folder."""
+        """Offers to uninstall an extension (a link that does it). Its commands
+        go away and its code is deleted from this browser or folder.
+
+        Arguments:
+            name     the extension's name, as extensions() lists it
+            confirm  true uninstalls it at once, without asking
+
+        Example: removeExtension("brokerage")"""
         ext = m.get(name)
         if not confirm:
             from .outformats import run_link

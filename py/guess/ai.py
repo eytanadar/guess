@@ -32,13 +32,19 @@ def install(session):
         session.emit({"type": "llm", **kw})
 
     def setApiKey(key=None, provider=None, remember=False):
-        """setApiKey("…") sets the key for the language model GUESS uses to
-        help write code; provider= switches provider too ("anthropic",
-        "openai", "ollama", "lmstudio" or "custom"). The key stays in this
-        page (remember=true keeps it in this browser) and is blanked out
-        wherever the code is shown or kept. With no key, it opens Edit →
-        Settings to type it there instead. On the dev server, a key in .env
-        (ANTHROPIC_API_KEY, OPENAI_API_KEY) is used without setting one."""
+        """Set the key for the language model GUESS uses to help write code.
+        The key stays in this page and is blanked out wherever the code is
+        shown or kept. On the dev server, a key in .env (ANTHROPIC_API_KEY,
+        OPENAI_API_KEY) is used without setting one.
+
+        Arguments:
+            key       the API key (default: open Edit → Settings to type it
+                      there instead)
+            provider  switch provider too: "anthropic", "openai", "ollama",
+                      "lmstudio" or "custom"
+            remember  true keeps the key in this browser, not just this page
+
+        Example: setApiKey("…")"""
         if key is None:
             emit(do="open")
             return
@@ -47,11 +53,17 @@ def install(session):
         emit(do="key", key=key.strip(), remember=bool(remember), **({"provider": _provider(provider)} if provider else {}))
 
     def useModel(provider, model=None, url=None):
-        """useModel(provider, model) picks the language model: provider is
-        "anthropic", "openai", "ollama", "lmstudio" or "custom" (any
-        OpenAI-compatible server, with url= its address, e.g.
-        "http://localhost:8080/v1"). Without a model, the provider's first
-        one (if it has one we can name). E.g. useModel("ollama", "llama3.2")."""
+        """Pick the language model GUESS uses to help write code.
+
+        Arguments:
+            provider  "anthropic", "openai", "ollama", "lmstudio" or "custom"
+                      (any OpenAI-compatible server)
+            model     the model's name (default: the provider's first one,
+                      if it has one we can name)
+            url       the server's address, for "custom", e.g.
+                      "http://localhost:8080/v1"
+
+        Example: useModel("ollama", "llama3.2")"""
         emit(do="model", provider=_provider(provider), **({"model": str(model)} if model else {}),
              **({"url": str(url)} if url else {}))
 

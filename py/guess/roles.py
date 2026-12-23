@@ -101,15 +101,18 @@ def install(session):
         return session.graph
 
     def roleEmbed(dims=8, name="role"):
-        """roleEmbed(dims=8) gives every node coordinates that describe its
-        position in the graph's structure rather than where it is: nodes
-        playing the same part (the hubs of different clusters, bridges,
-        leaves on the periphery) get close coordinates even when they are far
-        apart. GraphWave (Donnat et al. 2018): how heat placed on a node
-        spreads over the graph, summarized and reduced to `dims` principal
-        components, stored in fields role0, role1, ... (name= another prefix).
-        embed() instead puts nodes that are near each other close together.
-        Up to 2000 nodes; direction and weights are ignored."""
+        """Gives every node coordinates that describe its position in the graph's
+        structure rather than where it is: nodes playing the same part (the hubs
+        of different clusters, bridges, leaves on the periphery) get close
+        coordinates even when they are far apart. GraphWave (Donnat et al.
+        2018): how heat placed on a node spreads over the graph, summarized and
+        reduced to principal components. embed() instead puts nodes that are
+        near each other close together. Up to 2000 nodes; direction and weights
+        are ignored. Returns the fields.
+
+        Arguments:
+            dims  how many coordinates (principal components) to keep (default 8)
+            name  prefix for the fields: role0, role1, ... (default "role")"""
         gr = g()
         nodes = gr._nodes_list()
         if len(nodes) < 3:
@@ -129,13 +132,19 @@ def install(session):
         return fields
 
     def roleClusters(count=4, seed=0, name="role_class"):
-        """roleClusters(count=4) groups nodes by the part they play in the
-        graph's structure (GraphWave signatures, as roleEmbed, grouped by
-        k-means): hubs with hubs, bridges with bridges, peripheral nodes with
-        each other, wherever they are. Unlike communities, a role's nodes
-        need not be connected. Stores role_class (0 = the largest role) and
-        returns the roles, largest first; colorize(role_class) shows them.
-        similarTo(v, method="role") ranks the nodes most like one node."""
+        """Groups nodes by the part they play in the graph's structure (GraphWave
+        signatures, as roleEmbed, grouped by k-means): hubs with hubs, bridges
+        with bridges, peripheral nodes with each other, wherever they are.
+        Unlike communities, a role's nodes need not be connected. Returns the
+        roles, largest first; colorize(role_class) shows them.
+        similarTo(v, method="role") ranks the nodes most like one node.
+
+        Arguments:
+            count  how many roles (default 4; at least 2, at most the number of
+                   nodes)
+            seed   seed for k-means (default 0)
+            name   node field to store each node's role in, 0 = the largest
+                   (default "role_class")"""
         from .moreclusters import _ranked, _result
         gr = g()
         nodes = gr._nodes_list()
@@ -155,17 +164,21 @@ def install(session):
         return _result(ranked, "role")
 
     def compareGraphs(*states, models=True, seed=0):
-        """compareGraphs() says how alike whole graphs are, by NetLSD
-        (Tsitsulin et al. 2018): how heat spreads over each graph at 250 time
-        scales, from within a neighborhood to the whole graph, compared as a
-        distance (0 = indistinguishable; only the order and relative size of
-        distances mean anything). It compares the current graph with saved
-        states (saveState; name some, or all are used) and, with
-        models=true, with random graphs of the same size: "random" (same
-        nodes and edges), "same degrees" (edges rewired, degrees kept),
-        "scale-free" (Barabasi-Albert) and "small-world" (Watts-Strogatz).
-        The nearest model hints at what kind of network this is. Returns a
-        table, nearest first. Up to 2000 nodes; direction is ignored."""
+        """Says how alike whole graphs are, by NetLSD (Tsitsulin et al. 2018): how
+        heat spreads over each graph at 250 time scales, from within a
+        neighborhood to the whole graph, compared as a distance (0 =
+        indistinguishable; only the order and relative size of distances mean
+        anything). It compares the current graph with saved states (saveState):
+        name some as the first arguments, or all are used. The nearest model
+        hints at what kind of network this is. Returns a table, nearest first.
+        Up to 2000 nodes; direction is ignored.
+
+        Arguments:
+            models  true (default) also compares with random graphs of the same
+                    size: "random" (same nodes and edges), "same degrees" (edges
+                    rewired, degrees kept), "scale-free" (Barabasi-Albert) and
+                    "small-world" (Watts-Strogatz); false compares states only
+            seed    seed for the random graphs (default 0)"""
         gr = g()
         nodes = gr._nodes_list()
         n, m = len(nodes), sum(1 for e in gr._edges_list() if e._n1 is not e._n2)

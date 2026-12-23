@@ -81,12 +81,20 @@ def install(session):
 
     @cmd
     def pieChart(fields, palette=None, labels=None):
-        """pieChart([f1, f2, ...]) draws each node as a pie whose slices are the
-        node's values of those numeric fields. pieChart(f) with one text field
-        reads each node's own list of values from it: v1.f = [12, 21, 12] gives
-        v1 three slices (slice k has the same color on every node).
-        palette=[colors] sets slice colors, or a color scale's name (palette="Set2",
-        see palettes); labels=[...] names the slices in the legend."""
+        """Draw each node as a pie whose slices are its values of some fields.
+
+        Arguments:
+            fields   a list of numeric fields, one slice each; or one text
+                     field holding each node's own list of values: v1.f =
+                     [12, 21, 12] gives v1 three slices (slice k has the same
+                     color on every node)
+            palette  the slice colors: a list of colors, or a color scale's
+                     name such as "Set2" (see palettes). Default: distinct
+                     colors
+            labels   names for the slices in the legend (default: the field
+                     names)
+
+        Example: pieChart([f1, f2, f3])"""
         from . import scales
         if isinstance(palette, (str, scales.ColorScale)):
             k = len(fields) if isinstance(fields, (list, tuple)) else 12
@@ -121,8 +129,11 @@ def install(session):
 
     @cmd
     def pieNeighbors(field):
-        """pieNeighbors(field) draws each node as a pie of its neighbors' values of
-        a categorical field (the most common values; the rest as "other")."""
+        """Draw each node as a pie of its neighbors' values of a categorical
+        field (the most common values; the rest as "other").
+
+        Arguments:
+            field  the categorical node field, e.g. dept"""
         f = _field_arg(field, "pieNeighbors")
         common = [v for v, _ in Counter(f.get(n) for n in g._nodes_list()).most_common()]
         keep = common[:MAX_SLICES - 1] if len(common) > MAX_SLICES else common
@@ -139,9 +150,12 @@ def install(session):
 
     @cmd
     def borderBy(field, width=2.5):
-        """borderBy(field) gives node borders a distinct color per value of a
-        field (as colorize does for fills) and widens them (a display-wide
-        border width). Nodes with no value keep their border."""
+        """Give node borders a distinct color per value of a field (as colorize
+        does for fills) and widen them. Nodes with no value keep their border.
+
+        Arguments:
+            field  the node field to color borders by
+            width  the border width (one width for the whole display)"""
         f = _field_arg(field, "borderBy")
         grps = sorted((g_ for g_ in group_by(f.elements(), f) if f.get(next(iter(g_))) not in (None, "")),
                       key=len, reverse=True)
@@ -153,19 +167,28 @@ def install(session):
     @cmd
     def bundleEdges(field=None, strength=0.85, method=None, neighbors=10, angleStrength=1.2,
                     stiffness=0.1, compatibility=0.6, cycles=6):
-        """bundleEdges() bundles edges that run alike, so the main flows stand
-        out of a hairball. Three methods:
+        """Bundle edges that run alike, so the main flows stand out of a
+        hairball. Layouts and removeBundles() straighten them again. Three
+        methods:
           bundleEdges()                 MINGLE (multilevel, saves "ink"): fast,
                                         tree-like bundles; good for large graphs
           bundleEdges(method="fdeb")    force-directed edge bundling: smooth,
                                         organic curves; up to a few thousand edges
-          bundleEdges(louvain_class) through the centers of the groups of a
+          bundleEdges(louvain_class)    through the centers of the groups of a
                                         node field
-        strength 0..1 blends toward straight lines (0 = straight). MINGLE:
-        neighbors (edges compared with each), angleStrength (higher allows
-        sharper turns). FDEB: stiffness (of each edge), compatibility (0..1, how
-        alike edges must be to attract), cycles. Layouts and removeBundles()
-        straighten them again."""
+
+        Arguments:
+            field          a node field: bundle edges through the centers of
+                           its groups (default: a geometric method)
+            strength       0 to 1: how far to pull toward the bundles (0 =
+                           straight lines)
+            method         "mingle" or "fdeb" (default: "mingle" when no field
+                           is given)
+            neighbors      MINGLE: how many edges each is compared with
+            angleStrength  MINGLE: higher allows sharper turns
+            stiffness      FDEB: the stiffness of each edge
+            compatibility  FDEB: 0 to 1, how alike edges must be to attract
+            cycles         FDEB: how many rounds of refinement"""
         session.view.routing = None           # bundles replace routeEdges' routes
         beta = min(max(float(strength), 0.0), 1.0)
         if field is None or method is not None:

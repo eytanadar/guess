@@ -187,22 +187,29 @@ def install(session):
 
     @cmd
     def localCommunity(seeds, alpha=0.15, motif=None, name="local"):
-        """localCommunity(v1) finds the best-separated group of nodes around one
-        or more seed nodes (a node, a list or a set): a random walk that keeps
+        """Find the best-separated group of nodes around one or more seed
+        nodes: a random walk that keeps
         jumping back to the seeds (approximate personalized PageRank,
         Andersen, Chung & Lang 2006) ranks the nearby nodes, then the group
         is grown one node at a time in that order and the size with the lowest
         conductance (edges leaving the group / edges touching it; low = well
         separated) is kept, as in Leskovec et al.'s network community
-        profile (2009). alpha is the chance of jumping back at each step:
-        larger keeps the community smaller and tighter. motif="triangle"
-        weights each edge by the triangles it is in and minimizes triangle
-        conductance instead (MAPPR, Yin, Benson, Leskovec & Gleich 2017), so
-        the group cuts as few triangles as possible; the seeds must then be in
-        a triangle. Marks the members in the field local (name= another),
-        charts conductance against group size, and returns the members.
-        Direction is ignored. Seeds in different parts of the network give
-        one combined group."""
+        profile (2009). Marks the members in a node field, charts conductance
+        against group size, and returns the members. Direction is ignored.
+        Seeds in different parts of the network give one combined group.
+
+        Arguments:
+            seeds  a node, a list or a set of nodes to grow the group from
+            alpha  the chance of jumping back to the seeds at each step:
+                   larger keeps the community smaller and tighter
+            motif  "triangle" weights each edge by the triangles it is in and
+                   minimizes triangle conductance instead (MAPPR, Yin,
+                   Benson, Leskovec & Gleich 2017), so the group cuts as few
+                   triangles as possible; the seeds must then be in a
+                   triangle (default: plain edges)
+            name   name of the node field marking the members
+
+        Example: localCommunity(v1)"""
         if motif not in (None, "edge", "triangle"):
             raise GuessError('motif should be None or "triangle"')
         alpha = float(alpha)
@@ -274,18 +281,24 @@ def install(session):
 
     @cmd
     def motifCensus(size=3, trials=20, seed=0, directed=None):
-        """motifCensus() counts every connected pattern of 3 nodes (size=4: of
-        4 nodes; up to 6 in undirected networks) in the network, as induced
-        subgraphs, and compares each count with `trials` randomized copies that
+        """Count every connected pattern of a few nodes in the network, as
+        induced subgraphs, and compare each count with randomized copies that
         keep every node's degree (edge swaps): z = (count - random mean) /
         random sd. A large positive z marks a motif, a pattern far more common
         than chance (Milo et al. 2002). Counting by igraph's RAND-ESU. Motif
         ids are igraph's isomorphism classes; undirected patterns are named
         (open triad, triangle; for 4 nodes star, path, tailed triangle, cycle,
-        diamond, clique). directed=None follows the graph. showMotifs() draws
-        every pattern with its count. Pointing at a count shows the nodes
-        taking part in that pattern when there are at most 200,000 patterns.
-        Returns a row per pattern."""
+        diamond, clique). showMotifs() draws every pattern with its count.
+        Pointing at a count shows the nodes taking part in that pattern when
+        there are at most 200,000 patterns. Returns a row per pattern.
+
+        Arguments:
+            size      nodes per pattern: 3 or 4 (up to 6 in undirected
+                      networks)
+            trials    how many randomized copies to compare with
+            seed      random seed for the randomized copies
+            directed  true or false counts directed or undirected patterns
+                      (default: follows the graph)"""
         I, _ig, size, rows = census(size, trials, seed, directed, "motifCensus")
         # which nodes take part in each class (only if enumerating them is cheap)
         part = None
@@ -315,20 +328,32 @@ def install(session):
 
     @cmd
     def showMotifs(size=3, trials=0, seed=0, directed=None, name=None, panel=False, side="right"):
-        """showMotifs(4) draws every connected pattern of 4 nodes (3 to 6
-        undirected, 3 or 4 directed) as a small graph in a grid, in a new tab,
-        each labeled with how often it occurs in the network as an induced
-        subgraph (igraph's RAND-ESU), and its name when it has one. trials=20
-        adds each count's z-score against that many degree-keeping rewirings
-        (as motifCensus does), and colors the patterns by it: red far more
-        common than chance, blue far rarer. Patterns are in igraph's
+        """Draw every connected pattern of a few nodes as a small graph in a
+        grid, in a new tab, each labeled with how often it occurs in the
+        network as an induced subgraph (igraph's RAND-ESU), and its name when
+        it has one. With trials, the patterns are colored by z-score: red far
+        more common than chance, blue far rarer. Patterns are in igraph's
         isomorphism-class order, so grids of different networks line up. The
         nodes of each pattern carry `motif` (its id), `count` and `z`. use()
         goes back. Returns the rows, as motifCensus does, each with the
         drawn pattern in "pattern": showMotifs(4) >> table lists them, and
         pointing at a row highlights its pattern (clicking shows it).
-        panel=true shows the patterns in a gallery panel instead, beside the
-        network, which stays as it is (side="bottom": in a row under it)."""
+
+        Arguments:
+            size      nodes per pattern: 3 to 6 undirected, 3 or 4 directed
+            trials    how many degree-keeping rewirings to compute z-scores
+                      against (as motifCensus does); 0 skips them
+            seed      random seed for the rewirings
+            directed  true or false draws directed or undirected patterns
+                      (default: follows the graph)
+            name      name of the new tab (default: "<size>-node motifs of
+                      <graph>")
+            panel     true shows the patterns in a gallery panel beside the
+                      network, which stays as it is, instead of a new tab
+            side      for the panel: "right" or "bottom" (in a row under the
+                      network)
+
+        Example: showMotifs(4, trials=20)"""
         I, ig, size, rows = census(size, trials, seed, directed, "showMotifs")
         if panel:
             from .clusterview import emit_tiles, z_color as tint
@@ -379,22 +404,28 @@ def install(session):
 
     @cmd
     def keyPlayers(k, goal="reach", name="key"):
-        """keyPlayers(5) picks a set of k nodes that together matter most
+        """Pick a set of nodes that together matter most
         (Borgatti's key player problem, 2006), greedily one at a time as SNAP's
         MaxCPGreedyBetter does: each pick is the node that improves the set's
-        score most. goal="reach" (default): reach the most nodes in one step
-        (the set plus its neighbors: group degree, e.g. who to tell so news
-        spreads). goal="fragment": break the network apart the most when the
-        set is removed, scored by the share of the remaining node pairs that
-        can no longer reach each other (Borgatti's F; 1 = all cut off). goal=
-        "closeness": be close to everyone, scored by the average of
-        1/distance from the set to each other node (0 if unreachable), and
-        reports the average distance. Marks the set in the field key (name=
-        another) and returns its nodes in the order chosen. Direction is
-        ignored. reach and fragment handle tens of thousands of nodes (fragment
+        score most. Marks the set in a node field and returns its nodes in
+        the order chosen. Direction is ignored. reach and fragment handle tens of thousands of nodes (fragment
         recomputes the cut points for each pick: about k x a second per
         100,000 edges); closeness needs a full distance table and stops at
-        5,000 nodes."""
+        5,000 nodes.
+
+        Arguments:
+            k     how many nodes to pick
+            goal  "reach": reach the most nodes in one step (the set plus its
+                  neighbors: group degree, e.g. who to tell so news spreads).
+                  "fragment": break the network apart the most when the set
+                  is removed, scored by the share of the remaining node pairs
+                  that can no longer reach each other (Borgatti's F; 1 = all
+                  cut off). "closeness": be close to everyone, scored by the
+                  average of 1/distance from the set to each other node (0 if
+                  unreachable); also reports the average distance
+            name  name of the node field marking the set
+
+        Example: keyPlayers(5)"""
         goal = str(goal).lower()
         if goal not in ("reach", "fragment", "closeness"):
             raise GuessError('goal should be "reach", "fragment" or "closeness"')

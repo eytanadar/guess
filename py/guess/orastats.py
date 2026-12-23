@@ -170,22 +170,31 @@ def install(session):
 
     @cmd
     def opinionInfluence(opinion, susceptibility=0.5, mode="in", weight=None, steps=None, name=None, show=True):
-        """opinionInfluence(opinion) settles opinions by Friedkin & Johnsen's
-        (1999) model, as ORA's belief propagation: each round every node
-        takes a mix of its neighbors' current opinions and its own starting
-        one, x = A W x + (1 - A) x0. W averages the neighbors (row-normalized,
-        by weight= an edge field if given); A is the susceptibility, a number
-        from 0 (never moves: keeps x0) to 1 (only listens: plain averaging,
-        DeGroot), or a node field of such numbers. mode="in": a node listens
-        to those with ties to it (undirected ties count both ways); "out": to
-        those it points to; "both". Nodes with no one to listen to keep
-        their opinion.
+        """Settles opinions by Friedkin & Johnsen's (1999) model, as ORA's belief
+        propagation: each round every node takes a mix of its neighbors' current
+        opinions and its own starting one, x = A W x + (1 - A) x0. W averages the
+        neighbors (row-normalized, by weight if given); A is the susceptibility.
+        Nodes with no one to listen to keep their opinion. Runs to convergence,
+        or exactly `steps` rounds (then .trajectory has each round's values).
+        Returns the settled opinions, with .rounds and .converged.
             opinionInfluence(score, 0.8)
             opinionInfluence(score, stubborn, mode="both")
             opinionInfluence(score, 0.9, steps=10)     # ten rounds, plotted
-        Runs to convergence, or exactly `steps` rounds (then .trajectory has
-        each round's values, plotted for up to 30 nodes). Stored in
-        name + "_settled" (or name=) and returned, with .rounds and .converged."""
+
+        Arguments:
+            opinion         the numeric node field of starting opinions
+            susceptibility  a number from 0 (never moves: keeps x0) to 1 (only
+                            listens: plain averaging, DeGroot), or a node field of
+                            such numbers (default 0.5)
+            mode            whom a node listens to: "in", those with ties to it
+                            (undirected ties count both ways); "out", those it
+                            points to; "both"
+            weight          an edge field weighting the neighbors (default: equal)
+            steps           run exactly this many rounds (default: until the
+                            opinions settle)
+            name            the node field for the result (default: the opinion
+                            field's name + "_settled")
+            show            with steps, true plots each round for up to 30 nodes"""
         gr = g()
         nodes = gr._nodes_list()
         if not nodes:
@@ -242,23 +251,32 @@ def install(session):
 
     @cmd
     def changePoints(series, column=None, baseline=None, k=0.5, h=None, method="cusum", show=True):
-        """changePoints(series) finds when a measure over time changed, as
-        ORA's change detection does: it takes the mean and standard deviation
-        of the first `baseline` values (a third of them, at least 3), and
-          method="cusum"     (Page 1954) adds up standardized deviations
-                             beyond k (0.5) in each direction and flags a
-                             point when either sum passes h (4): small
-                             lasting shifts show up
-          method="shewhart"  flags a single value more than h (3) standard
-                             deviations from the mean: sudden jumps
-        series: a list of numbers, of (x, y) pairs, or a table such as
-        statsOverTime's with column= the measure:
+        """Finds when a measure over time changed, as ORA's change detection does:
+        it takes the mean and standard deviation of the first `baseline` values
+        and flags the points that stray from them. Plots the series with the
+        flagged points marked and returns {"change": x of the first flagged point
+        (None: no change), "index", "flags": every flagged x, "mean", "sd"}.
             changePoints([5, 6, 5, 5, 6, 5, 9, 9, 10])
             changePoints(statsOverTime(year, show=false), "density")
             changePoints(values, method="shewhart", baseline=10)
-        Plots the series with the flagged points marked and returns
-        {"change": x of the first flagged point (None: no change), "index",
-        "flags": every flagged x, "mean", "sd"}."""
+
+        Arguments:
+            series    a list of numbers, of (x, y) pairs, or a table such as
+                      statsOverTime's
+            column    for a table: the column to watch
+            baseline  how many of the first values set the mean and standard
+                      deviation (default: a third of them, at least 3)
+            k         for "cusum": the standardized deviation ignored as noise
+                      (default 0.5)
+            h         the threshold: for "cusum" the sum that flags a point
+                      (default 4), for "shewhart" the standard deviations from the
+                      mean (default 3)
+            method    "cusum" (Page 1954) adds up standardized deviations beyond
+                      k in each direction and flags a point when either sum
+                      passes h: small lasting shifts show up; "shewhart" flags a
+                      single value more than h standard deviations from the mean:
+                      sudden jumps
+            show      true plots the series"""
         rows = getattr(series, "value", series)
         rows = list(rows)
         if rows and isinstance(rows[0], dict):
@@ -311,18 +329,23 @@ def install(session):
 
     @cmd
     def correspondenceAnalysis(field, rows=None, weight=None, name="ca", layout=False):
-        """correspondenceAnalysis(kind) places both sides of a two-mode
-        network on the same map (Greenacre 1984; ORA's Correspondence
-        Analysis): rows (nodes whose kind is `rows`, by default its first
-        value) and columns (the other side) that share ties sit close
-        together, and the first axis is the strongest pattern in who goes
-        with what. It is the SVD of the standardized residuals of the row x
-        column table; weight= an edge field counts ties by weight.
+        """Places both sides of a two-mode network on the same map (Greenacre 1984;
+        ORA's Correspondence Analysis): rows and columns (the other side) that
+        share ties sit close together, and the first axis is the strongest
+        pattern in who goes with what. It is the SVD of the standardized
+        residuals of the row x column table. Coordinates go in <name>1 and
+        <name>2 (nodes with no ties get none). Prints each axis's share of the
+        inertia (how much of the pattern it shows) and returns the two fields.
             correspondenceAnalysis(kind)
             correspondenceAnalysis(kind, layout=true)    # also draw it
-        Coordinates go in ca1 and ca2 (name= another prefix; nodes with no
-        ties get none). Prints each axis's share of the inertia (how much of
-        the pattern it shows) and returns the two fields."""
+
+        Arguments:
+            field   the node field saying which side each node is on
+            rows    the value of field that marks the row side (default: its
+                    first value)
+            weight  an edge field that counts ties by weight (default: each tie 1)
+            name    the prefix of the coordinate fields (default ca: ca1, ca2)
+            layout  true also places the nodes at their coordinates"""
         gr = g()
         R, C, M, f, side = two_mode(gr, field, rows, weight, "correspondenceAnalysis")
         rk, ck = M.sum(1) > 0, M.sum(0) > 0
@@ -355,15 +378,19 @@ def install(session):
 
     @cmd
     def kCloseness(k=2, mode="out", name="kcloseness"):
-        """kCloseness(k) is closeness counting only the nodes within k steps
-        (radius-limited closeness): with r of the n - 1 other nodes within k
-        steps at total distance s, it is (r / (n - 1)) x (r / s), so a node
-        close to many nodes nearby scores high, and the graph beyond k steps
-        does not matter. mode="out" follows directed edges forwards, "in"
-        backwards, "both" either way (as reachCentrality).
+        """Closeness counting only the nodes within k steps (radius-limited
+        closeness): with r of the n - 1 other nodes within k steps at total
+        distance s, it is (r / (n - 1)) x (r / s), so a node close to many nodes
+        nearby scores high, and the graph beyond k steps does not matter. Stored
+        and returned.
             kCloseness(2)
             highest(kcloseness, 5)
-        Stored in kcloseness (name= another) and returned."""
+
+        Arguments:
+            k     how many steps out to count (default 2)
+            mode  "out" follows directed edges forwards, "in" backwards, "both"
+                  either way (as reachCentrality)
+            name  the node field to store it in (default kcloseness)"""
         k = int(k)
         if k < 1:
             raise GuessError("k should be at least 1")
@@ -377,20 +404,25 @@ def install(session):
 
     @cmd
     def immediateImpact(nodes, trials=20, seed=0, perNode=False):
-        """immediateImpact(nodes) measures the whole network with and without
-        the given nodes (ORA's immediate impact: what is lost if they leave),
-        on a copy; the graph is not changed. Measures: nodes, edges, density,
-        components, largest share (of the nodes left), average distance
-        (between connected pairs), diameter, clustering, and Freeman's
-        degree and betweenness centralization. Direction is ignored.
+        """Measures the whole network with and without the given nodes (ORA's
+        immediate impact: what is lost if they leave), on a copy; the graph is
+        not changed. Measures: nodes, edges, density, components, largest share
+        (of the nodes left), average distance (between connected pairs),
+        diameter, clustering, and Freeman's degree and betweenness
+        centralization. Direction is ignored. Returns a table: measure, before,
+        after, change.
             immediateImpact([v1])
             immediateImpact(dept == "IT")
             immediateImpact(3, trials=50)      # 3 random nodes, averaged over 50 draws
-        A number removes that many random nodes `trials` times (seed=) and
-        gives the mean after and its spread (sd), to compare a chosen set
-        with chance. perNode=true also stores, per remaining node, the change
-        in degree and betweenness in impact_degree and impact_betweenness.
-        Returns a table: measure, before, after, change."""
+
+        Arguments:
+            nodes    the nodes to remove, or a number to remove that many random
+                     nodes, giving the mean after and its spread (sd), to compare
+                     a chosen set with chance
+            trials   for a number: how many random draws (default 20)
+            seed     for a number: random seed
+            perNode  true also stores, per remaining node, the change in degree
+                     and betweenness in impact_degree and impact_betweenness"""
         nx = _nx()
         G = _undirected(g())
         before = _net(G)
@@ -427,19 +459,21 @@ def install(session):
 
     @cmd
     def fitDistribution(field="degree", xmin=None):
-        """fitDistribution(degree) fits a power law, a lognormal and an
-        exponential to the values of a numeric node field (or a list of
-        numbers) from xmin up, by maximum likelihood, and compares each pair
-        by Vuong's log-likelihood ratio test, as Clauset, Shalizi & Newman
-        (2009) recommend: R > 0 favors the first, and p says whether the
-        difference could be chance (p > 0.1: the data can't tell them apart).
-        With xmin left out it is chosen as fitPowerLaw does. Whole numbers
+        """Fits a power law, a lognormal and an exponential to some values from xmin
+        up, by maximum likelihood, and compares each pair by Vuong's
+        log-likelihood ratio test, as Clauset, Shalizi & Newman (2009)
+        recommend: R > 0 favors the first, and p says whether the difference
+        could be chance (p > 0.1: the data can't tell them apart). Whole numbers
         are fitted as continuous values from xmin - 1/2 (their approximation).
+        Returns {"xmin", "n", "powerlaw": {"alpha", "loglik"}, "lognormal":
+        {"mu", "sigma", "loglik"}, "exponential": {"rate", "loglik"}, "compare":
+        [{"pair", "R", "p", "favors"}, ...]}.
             fitDistribution(degree)
             fitDistribution(strength, xmin=2)
-        Returns {"xmin", "n", "powerlaw": {"alpha", "loglik"}, "lognormal":
-        {"mu", "sigma", "loglik"}, "exponential": {"rate", "loglik"},
-        "compare": [{"pair", "R", "p", "favors"}, ...]}."""
+
+        Arguments:
+            field  a numeric node field, or a list of numbers (default degree)
+            xmin   the smallest value fitted (default: chosen as fitPowerLaw does)"""
         if isinstance(field, (list, tuple)):
             raw, fname = list(field), "values"
         else:
@@ -478,18 +512,21 @@ def install(session):
 
     @cmd
     def ksTest(field, other, nodes=None):
-        """ksTest(degree, other) asks whether a node field has the same
-        distribution in two samples, by the two-sample Kolmogorov-Smirnov
-        test: D is the largest gap between their cumulative distributions,
-        p (asymptotic) how often two samples from one distribution differ that
-        much. other: the name of another graph of the session (same field
-        there; degree, indegree and outdegree are counted from its edges), a
-        set of nodes, or a list of numbers. nodes= limits the first sample to
-        some nodes, so two groups can be compared:
+        """Asks whether a node field has the same distribution in two samples, by
+        the two-sample Kolmogorov-Smirnov test: D is the largest gap between
+        their cumulative distributions, p (asymptotic) how often two samples from
+        one distribution differ that much. Returns {"D", "p", "n1", "n2"}.
             ksTest(degree, "other graph")
             ksTest(degree, dept == "B", nodes=dept == "A")
             ksTest([1, 2, 3, 4], [2, 3, 4, 5])
-        Returns {"D", "p", "n1", "n2"}."""
+
+        Arguments:
+            field  the node field (or a list of numbers) for the first sample
+            other  the second sample: the name of another graph of the session
+                   (same field there; degree, indegree and outdegree are counted
+                   from its edges), a set of nodes, or a list of numbers
+            nodes  limits the first sample to these nodes, so two groups can be
+                   compared (default: all nodes)"""
         gr = g()
         if isinstance(field, (list, tuple)) and all(isinstance(v, (int, float)) for v in field):
             a, fname = list(field), None
@@ -530,16 +567,19 @@ def install(session):
 
     @cmd
     def modularityVitality(field, weight=None, name="vitality"):
-        """modularityVitality(group) is how much each node adds to the
-        modularity of a grouping (Magelinski, Bartulovic & Carley 2021, ORA's
-        hub and bridge modularity vitality): modularity with the node minus
-        modularity without it (and its ties), the grouping unchanged.
-        Positive: a hub that holds its group together; negative: a bridge
-        whose ties cross groups (removing it makes the groups clearer).
+        """How much each node adds to the modularity of a grouping (Magelinski,
+        Bartulovic & Carley 2021, ORA's hub and bridge modularity vitality):
+        modularity with the node minus modularity without it (and its ties), the
+        grouping unchanged. Positive: a hub that holds its group together;
+        negative: a bridge whose ties cross groups (removing it makes the groups
+        clearer). Direction is ignored. Stored and returned, with .modularity.
             modularityVitality(dept)
             lowest(vitality, 5)        # the strongest bridges
-        Direction is ignored; weight= an edge field. Stored in vitality
-        (name= another) and returned, with .modularity."""
+
+        Arguments:
+            field   the node field of groups
+            weight  an edge field of tie weights (default: each tie 1)
+            name    the node field to store it in (default vitality)"""
         gr = g()
         f = as_field(gr, field, "modularityVitality", (NODE,))
         w = weight_of(gr, weight)
@@ -585,13 +625,16 @@ def install(session):
 
     @cmd
     def boundarySpanners(field, name="spanner"):
-        """boundarySpanners(group) finds ORA's boundary spanners: nodes that
-        are their group's only tie to some other group, so the two groups
-        lose touch without them. Stores in spanner the number of groups each
-        node alone connects its group to (0 for most nodes) and returns the
-        spanners. Direction is ignored.
+        """Finds ORA's boundary spanners: nodes that are their group's only tie to
+        some other group, so the two groups lose touch without them. Stores the
+        number of groups each node alone connects its group to (0 for most
+        nodes) and returns the spanners. Direction is ignored.
             boundarySpanners(dept)
-            spanner >> color"""
+            spanner >> color
+
+        Arguments:
+            field  the node field of groups
+            name   the node field to store the count in (default spanner)"""
         gr = g()
         f = as_field(gr, field, "boundarySpanners", (NODE,))
         links = {}                               # (own group, other group) -> members of own group with such a tie
@@ -609,13 +652,16 @@ def install(session):
 
     @cmd
     def superFriends(min=1, weight=None, name="superfriends"):
-        """superFriends(min) counts each node's super friends (ORA): others
-        it has strong ties with in both directions, each way weighing at least
-        `min` (by weight= an edge field, else the number of edges; an
-        undirected edge counts both ways).
+        """Counts each node's super friends (ORA): others it has strong ties with in
+        both directions. An undirected edge counts both ways. Stored and
+        returned.
             superFriends()                 # reciprocated ties
             superFriends(5, weight=freq)   # at least 5 messages each way
-        Stored in superfriends (name= another) and returned."""
+
+        Arguments:
+            min     how much each way must weigh (default 1)
+            weight  an edge field of tie strengths (default: the number of edges)
+            name    the node field to store the count in (default superfriends)"""
         gr = g()
         w = weight_of(gr, weight)
         tie = {}
@@ -635,9 +681,9 @@ def install(session):
 
     @cmd
     def oraStats(level=None):
-        """oraStats() gives ORA's measures of organizational architecture
-        (Carley 2002, as defined in the ORA User's Guide). Ties are read as a
-        binary matrix: an undirected edge is a tie each way.
+        """Gives ORA's measures of organizational architecture (Carley 2002, as
+        defined in the ORA User's Guide). Ties are read as a binary matrix: an
+        undirected edge is a tie each way.
           span of control   mean out-degree of the nodes with out-ties
           average speed     mean over ordered pairs of 1 / distance (0 if unreachable)
           network levels    the longest shortest path; minimum speed = 1 / it
@@ -647,12 +693,15 @@ def install(session):
           skip links        share of ties (i, j) where j stays reachable from i
                             without that tie: the shortcuts in a chain of command
           interlockers, radials   nodes with many / few triangles (fields is_interlocker, is_radial)
-        With level= a numeric node field (dagLevel() makes one) or a root
-        node (levels = distance from it), also gives lateral links: the share
-        of ties between two nodes on the same level.
+        Distances follow directed edges. Returns a dict.
             oraStats()
             oraStats(dag_level)
-        Distances follow directed edges. Returns a dict."""
+
+        Arguments:
+            level  a numeric node field (dagLevel() makes one) or a root node
+                   (levels = distance from it): also gives lateral links, the
+                   share of ties between two nodes on the same level (default:
+                   none)"""
         gr = g()
         nb = _adj(gr, "out")
         n = len(nb)

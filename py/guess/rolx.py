@@ -222,22 +222,28 @@ def rolx(graph, count=None, iterations=3, seed=0):
 
 def install(session):
     def rolxRoles(count=None, iterations=3, seed=0, name="rolx"):
-        """rolxRoles() finds structural roles that explain themselves (RolX,
-        Henderson et al. 2012, as in SNAP): every node is described by
-        ReFeX features (degree, edges inside and leaving its ego network,
-        and the totals and means of its neighbors' features, recursively
-        for up to `iterations` rounds, dropping near-duplicates), and those
+        """Finds structural roles that explain themselves (RolX, Henderson et al.
+        2012, as in SNAP): every node is described by ReFeX features (degree,
+        edges inside and leaving its ego network, and the totals and means of its
+        neighbors' features, recursively, dropping near-duplicates), and those
         are split by non-negative matrix factorization into roles. Each node
-        belongs to every role in some share: its main role is in field rolx
-        (0 = the largest role) and its shares in rolx0, rolx1, ... (0..1,
-        summing to 1), so pieChart([rolx0, rolx1, rolx2]) draws them.
-        count=None picks the number of roles (2..8) by minimum description
-        length; or give it. Each role is explained by the features where its
-        members are well above or below the graph's average, with a tag
-        (hub, clique member, peripheral, bridge) when clear. Returns the roles,
-        largest first (.explain, .memberships, .features); colorize(rolx).
-        Unlike roleClusters (GraphWave, hard clusters), roles are soft and
-        described. Direction counts only for in/out degree."""
+        belongs to every role in some share: its main role is in a field (0 =
+        the largest role) and its shares in <name>0, <name>1, ... (0..1, summing
+        to 1), so pieChart([rolx0, rolx1, rolx2]) draws them. Each role is
+        explained by the features where its members are well above or below the
+        graph's average, with a tag (hub, clique member, peripheral, bridge) when
+        clear. Returns the roles, largest first (.explain, .memberships,
+        .features); colorize(rolx). Unlike roleClusters (GraphWave, hard
+        clusters), roles are soft and described. Direction counts only for
+        in/out degree.
+
+        Arguments:
+            count       how many roles (default: picked from 2 to 8 by minimum
+                        description length)
+            iterations  how many rounds of recursive neighbor features (default 3)
+            seed        random seed for the factorization
+            name        the node field for the main role, and the prefix of the
+                        share fields (default rolx)"""
         from .model import GSet
         gr = session.graph
         nodes, memb, names, X, clust = rolx(gr, count, iterations, seed)

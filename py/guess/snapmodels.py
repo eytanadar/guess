@@ -531,19 +531,25 @@ def install(session):
             raise GuessError(f"makeKronecker: {n1}^{k} nodes; up to {MAX_GEN_NODES} here")
 
     def kronFit(size=2, iterations=50, samples=20, warmup=None, seed=0):
-        """kronFit() fits a stochastic Kronecker graph to the graph (KronFit,
-        Leskovec et al. 2010): a small size x size initiator matrix whose
-        k-th Kronecker power gives every pair of the size^k nodes its
-        probability of an edge (the graph is padded with isolated nodes up
-        to the next power of size, as SNAP does). The fit climbs the
-        log-likelihood by gradient steps, averaging over ways of matching the
-        graph's nodes to the model's (sampled by Metropolis node swaps);
-        samples= batches of swaps averaged per step, warmup= batches before
-        each (default: about 10 tries per node).
+        """Fit a stochastic Kronecker graph to the graph (KronFit, Leskovec et
+        al. 2010): a small size x size initiator matrix whose k-th Kronecker
+        power gives every pair of the size^k nodes its probability of an edge
+        (the graph is padded with isolated nodes up to the next power of size,
+        as SNAP does). The fit climbs the log-likelihood by gradient steps,
+        averaging over ways of matching the graph's nodes to the model's
+        (sampled by Metropolis node swaps).
         A cell 0 near 1 with small others means a core-periphery hierarchy.
         Returns the fit (fit.initiator, fit.loglik) and shows the graph
         against one generated from it; makeKronecker(fit) generates more.
-        Undirected edges count both ways. Ported from SNAP (BSD, Leskovec)."""
+        Undirected edges count both ways. Ported from SNAP (BSD, Leskovec).
+
+        Arguments:
+            size        the initiator's size (2 or more)
+            iterations  how many gradient steps
+            samples     batches of node swaps averaged per step
+            warmup      batches of swaps before each step (default: about 10
+                        tries per node)
+            seed        random seed"""
         import time
         t0 = time.time()
         n1 = int(size)
@@ -560,17 +566,27 @@ def install(session):
         return KroneckerFit(theta, k, n, m, directed, ll, hist, rows, time.time() - t0)
 
     def makeKronecker(initiator, k=None, seed=0, directed=None, isolates=True, layout=True):
-        """makeKronecker([[0.9, 0.5], [0.5, 0.1]], 8) replaces the graph with a
-        stochastic Kronecker graph of 2^8 nodes: the initiator's 8th Kronecker
-        power gives each pair of nodes its edge probability. Edges are placed
-        one at a time as in SNAP's KronGen: about sum(initiator)^k of them
-        (half that many when undirected), each found by descending k levels,
-        choosing a cell of the initiator in proportion to its value; repeats
-        and self-loops are drawn again. initiator can be a kronFit(...)
-        result, which also gives k and the direction by default. directed
-        defaults to true for a matrix. isolates=false leaves out the nodes no
-        edge reached (a fitted graph was padded with isolated nodes up to a
-        power of the initiator's size, so this is closer to compare)."""
+        """Replace the graph with a stochastic Kronecker graph: the initiator's
+        k-th Kronecker power gives each pair of nodes its edge probability.
+        Edges are placed one at a time as in SNAP's KronGen: about
+        sum(initiator)^k of them (half that many when undirected), each found
+        by descending k levels, choosing a cell of the initiator in
+        proportion to its value; repeats and self-loops are drawn again.
+
+        Arguments:
+            initiator  a square matrix of probabilities, or a kronFit(...)
+                       result
+            k          the Kronecker power: size^k nodes (default: a fit's k;
+                       needed for a matrix)
+            seed       random seed
+            directed   true for directed edges (default: a fit's direction;
+                       true for a matrix)
+            isolates   false leaves out the nodes no edge reached (a fitted
+                       graph was padded with isolated nodes up to a power of
+                       the initiator's size, so this is closer to compare)
+            layout     false skips laying out the new network
+
+        Example: makeKronecker([[0.9, 0.5], [0.5, 0.1]], 8) (2^8 nodes)"""
         if isinstance(initiator, KroneckerFit):
             theta = initiator.theta
             k = initiator.k if k is None else k
@@ -596,9 +612,9 @@ def install(session):
         _build(N, s, d, directed, {}, "makeKronecker", layout)
 
     def magFit(attributes=4, iterations=20, estep=3, seed=0):
-        """magFit(attributes=4) fits a Multiplicative Attribute Graph model (Kim
-        & Leskovec 2012): every node has `attributes` hidden yes/no
-        attributes, attribute l being 1 with probability mu_l, and a node
+        """Fit a Multiplicative Attribute Graph model (Kim & Leskovec 2012):
+        every node has hidden yes/no attributes, attribute l being 1 with
+        probability mu_l, and a node
         links to another with probability the product over attributes of
         theta_l[its value][the other's value], so each attribute can make
         like link to like (large diagonal) or form a core and periphery.
@@ -606,7 +622,13 @@ def install(session):
         mean-field version; see the manual). Returns the fit (fit.mu,
         fit.thetas, fit.loglik, a lower bound on the log-likelihood) and
         shows the graph against one generated from it; makeMAG(fit)
-        generates more. Undirected edges count both ways."""
+        generates more. Undirected edges count both ways.
+
+        Arguments:
+            attributes  how many hidden attributes
+            iterations  rounds of EM
+            estep       inner passes over the attributes in each E-step
+            seed        random seed"""
         import time
         t0 = time.time()
         L = int(attributes)
@@ -625,15 +647,26 @@ def install(session):
         return MAGFit(mu, T, phi, n, m, directed, ll, hist, rows, time.time() - t0)
 
     def makeMAG(n, mu=None, thetas=None, seed=0, directed=None, layout=True):
-        """makeMAG(500, [0.5, 0.3], [[[0.9, 0.4], [0.4, 0.1]], [[0.8, 0.2], [0.2, 0.8]]])
-        replaces the graph with a Multiplicative Attribute Graph: each of n
-        nodes gets binary attributes (attribute l is 1 with probability
-        mu[l]) and each pair is linked with probability the product over l
-        of thetas[l][a][b], a and b being the two nodes' values. The
-        attributes are kept as node fields mag0, mag1, ... (colorize(mag0)).
-        makeMAG(fit) or makeMAG(fit, n) generates from a magFit(...) result
-        (n defaults to the fitted graph's size). Sampled exactly, pattern by
-        pattern. directed defaults to the fit's direction, else false."""
+        """Replace the graph with a Multiplicative Attribute Graph: each node
+        gets binary attributes and each pair is linked with probability the
+        product over attributes l of thetas[l][a][b], a and b being the two
+        nodes' values. The attributes are kept as node fields mag0, mag1, ...
+        (colorize(mag0)). Sampled exactly, pattern by pattern.
+
+        Arguments:
+            n         how many nodes; or a magFit(...) result, which gives mu
+                      and thetas: makeMAG(fit) or makeMAG(fit, n)
+            mu        for each attribute, the probability it is 1, a list
+                      (with a fit as the first argument, this is n; default:
+                      the fitted graph's size)
+            thetas    for each attribute, a 2 x 2 matrix of link
+                      probabilities by the two nodes' values
+            seed      random seed
+            directed  true for directed edges (default: the fit's direction,
+                      else false)
+            layout    false skips laying out the new network
+
+        Example: makeMAG(500, [0.5, 0.3], [[[0.9, 0.4], [0.4, 0.1]], [[0.8, 0.2], [0.2, 0.8]]])"""
         if isinstance(n, MAGFit):
             fit, n = n, mu
             mu, thetas = fit.mu, fit.thetas

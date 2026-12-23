@@ -3538,10 +3538,18 @@ Leskovec et al.; BSD license), ported to Python:
 - `temporalReach(source, time)`: whom a node can reach through contacts in
   time order (a meets b, then b meets c later), with each node's earliest
   `arrival` and `reached_by`; `start=`, `end=` (a time, or a length such as
-  `"1d"`) and `direction=`. `temporalPath(a, b, time)` gives the edges of
-  the earliest journey. `temporalCentrality(time)` stores every node's
-  `temporal_reach`, `temporal_closeness` and `temporal_betweenness`, and
-  compares the reach with static paths over the same contacts.
+  `"1d"`) and `direction=`. `maxWait=` lets something wait at most that
+  long at each node before moving on (for dates a number of days or a length
+  such as `"6h"`): a rumour that goes stale, an infection that clears (Pan
+  and Saramäki's delta-constrained paths). `temporalPath(a, b, time)` gives
+  the edges of one journey, with when it leaves and arrives, how long it
+  takes and its hops: by default the earliest-arriving ("foremost") one,
+  `kind="fastest"` the one that takes least time even if it leaves later,
+  `kind="shortest"` the one with fewest contacts (Wu et al. 2014).
+  `temporalCentrality(time)` stores every node's `temporal_reach`,
+  `temporal_closeness` and `temporal_betweenness`, and compares the reach
+  with static paths over the same contacts; `kind=` and `maxWait=` work as
+  for `temporalPath`.
 - `makeForestFire(n)`: the forest fire model of growing networks;
   `sampleGraph(n, method=)` opens a sample of a large graph in a new tab
   (forest fire, random walk, nodes, edges, and the survey schemes
@@ -3679,8 +3687,29 @@ from a table of numbers, not a list of ties:
   module: hubs are near 1). `eigengenes()` returns each module's pattern,
   and `eigengenes({"trait": [...]})` correlates each module with sample
   traits.
+- `makeFromTimeSeries(file, day="day", beep="beep")`: networks from
+  experience sampling, where people answer the same short questions several
+  times a day (one row per measurement, in time order). It opens up to three
+  graphs, each node in the same place in every graph. The *temporal* graph
+  is directed: a → b means a at one beep predicts b at the next, with every
+  item's previous value held fixed (`beta`, in standard deviations; nodes
+  get `autoregression`). The *contemporaneous* graph links items that move
+  together within a beep, beyond what the last beep predicted (`pcor`).
+  Lags never cross a night, or a missed beep when `beep=` is given. The
+  default `method="graphicalVAR"` is for one person: lasso penalties on both
+  networks chosen by the extended BIC (`gamma=0.5`), as in Epskamp,
+  Waldorp, Mõttus and Borsboom (2018); it matches R's graphicalVAR to about
+  0.001. `method="mlVAR", id="id"` is for many people: each person is
+  centred on their own means and the people are pooled in node-wise
+  regressions (Bringmann et al. 2013). Temporal edges are kept with
+  p < `alpha` (standard errors clustered by person), and a *between* graph
+  gives the partial correlations of people's average answers (lasso, so
+  smaller than mlVAR's unpenalized values). It estimates the average
+  effects only, not how much they vary from person to person.
 
 ```{.python .norun}
+makeFromTimeSeries("esm.csv", id="id", day="day", beep="beep", method="mlVAR")
+use("between")
 makeFromPartialCorrelations("phq9.csv", correlation="spearman")
 networkStability()                        # edge intervals and CS coefficients
 differenceTest(depressed, failure)        # is one really more central?

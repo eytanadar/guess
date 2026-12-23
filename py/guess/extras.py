@@ -51,8 +51,43 @@ def install(session):
     @cmd
     def spread(seeds, model="SIR", beta=0.3, gamma=0.1, threshold=0.5, steps=100, seed=0, show=True,
                immune=None, weight=None, waning=0.05, sigma=0.5, duration=None):
-        """spread([v1, v2], model="SIR") simulates something spreading from
-        the seed nodes, one step at a time:
+        """Simulates something spreading from the seed nodes, one step at a
+        time. Directed edges are followed in their direction. Stores
+        `infected_at` (the step a node was reached; -1 = never), `state`
+        (S, E, I, R or V at the end), `infected_steps` (steps spent
+        infected, e.g. for SIS prevalence by degree) and `infected_by` (the
+        name of the node that first passed it on; "" for seeds and the
+        threshold model), plots how many are in each state at each step, and
+        returns those counts. outbreaks() repeats it many times.
+
+        Arguments:
+            seeds      the node or nodes it starts from
+            model      "SI", "SIR", "SIS", "SIRS", "SEIR", "cascade" or
+                       "threshold" (see the table below)
+            beta       the chance per step that an infected node infects each
+                       susceptible neighbor (per unit of weight with weight=)
+            gamma      the chance per step that an infected node recovers
+                       (SIR, SIS, SIRS, SEIR)
+            threshold  for "threshold": the fraction of a node's neighbors that
+                       must be active before it becomes active
+            steps      the most steps to run (it stops early once nothing more
+                       can change)
+            seed       random seed
+            show       false skips the summary line and the chart
+            immune     nodes that can't be infected (vaccinated, say: state V)
+            weight     an edge field that makes long contacts riskier: an edge
+                       of weight w transmits with chance 1 - (1 - beta)**w per
+                       step (default: every edge has chance beta)
+            waning     for "SIRS": the chance per step that a recovered node
+                       becomes susceptible again
+            sigma      for "SEIR": the chance per step that an exposed node
+                       becomes infectious
+            duration   every infection lasts exactly this many steps instead of
+                       recovering with chance gamma; SIR is then exactly bond
+                       percolation with transmissibility T = 1 - (1 - beta)**k
+                       for duration k (default: recover with chance gamma)
+
+        Models:
           "SI"         each step, every infected node infects each susceptible
                        neighbor with probability beta
           "SIR"        the same, and each infected node recovers (and can't be
@@ -67,23 +102,13 @@ def install(session):
                        (probability beta) to activate each neighbor
           "threshold"  a node becomes active when at least `threshold` of its
                        neighbors are (complex contagion: ideas, adoption)
-        duration=k makes every infection last exactly k steps (instead of
-        recovering with probability gamma); SIR is then exactly bond percolation
-        with transmissibility T = 1 - (1 - beta)**k.
-        Directed edges are followed in their direction. immune=nodes can't be
-        infected (vaccinated, say: state V). weight=field makes long contacts
-        riskier: beta is then the chance per unit of weight, so an edge of
-        weight w transmits with chance 1 - (1 - beta)**w per step. Stores
-        `infected_at` (the step a node was reached; -1 = never), `state`
-        (S, E, I, R or V at the end), `infected_steps` (steps spent
-        infected, e.g. for SIS prevalence by degree) and `infected_by` (the
-        name of the node that first passed it on; "" for seeds and the
-        threshold model), plots how many are in each state at each step, and
-        returns those counts. Replay it with showTime(t, infected_at), or
-        watch it pass from node to node:
+
+        Replay it with showTime(t, infected_at), or watch it pass from node to
+        node:
             for n in infected_by != "":
                 sendMessage(g.getNodeByName(n.infected_by), n, at=n.infected_at - 1)
-        outbreaks() repeats it many times."""
+
+        Example: spread([v1, v2], model="SIR")"""
         from . import epidemic
         gr = g()
         start = nodes_of(seeds, "spread")
@@ -163,15 +188,21 @@ def install(session):
 
     @cmd
     def findMotifs(kind="fan", smallest=3, show=True):
-        """findMotifs("fan") finds NodeXL-style motifs, the small repeated
-        shapes that clutter big drawings:
-          "fan"        several leaves (nodes with one neighbor) on the same node
-          "connector"  several nodes linked to exactly the same 2-4 others and
-                       nothing else (e.g. people who all know the same two)
-          "clique"     groups where everyone is linked to everyone (each node
-                       in at most one, largest first)
-        with at least `smallest` members. Returns the groups (members only);
-        collapseMotifs(kind) replaces each with one meta-node."""
+        """Finds NodeXL-style motifs, the small repeated shapes that clutter big
+        drawings. Returns the groups (members only); collapseMotifs(kind)
+        replaces each with one meta-node.
+
+        Arguments:
+            kind      "fan" (several leaves, nodes with one neighbor, on the
+                      same node), "connector" (several nodes linked to exactly
+                      the same 2-4 others and nothing else, e.g. people who all
+                      know the same two) or "clique" (groups where everyone is
+                      linked to everyone; each node in at most one, largest
+                      first)
+            smallest  the fewest members a motif can have
+            show      false skips the summary line
+
+        Example: findMotifs("fan")"""
         groups = motifs(kind, int(smallest))
         if show:
             session.say((f"{len(groups)} {kind} motifs", [x for _a, m in groups for x in m]),
@@ -181,10 +212,16 @@ def install(session):
 
     @cmd
     def collapseMotifs(kind="fan", smallest=3):
-        """collapseMotifs("fan") collapses every motif found by findMotifs into
-        one meta-node (labeled with the kind and its size), which simplifies
-        the drawing without losing anything: expand(node) or expandAll() bring
-        the members back. Returns the meta-nodes."""
+        """Collapses every motif found by findMotifs into one meta-node (labeled
+        with the kind and its size), which simplifies the drawing without
+        losing anything: expand(node) or expandAll() bring the members back.
+        Returns the meta-nodes.
+
+        Arguments:
+            kind      "fan", "connector" or "clique", as in findMotifs
+            smallest  the fewest members a motif can have
+
+        Example: collapseMotifs("fan")"""
         groups = motifs(kind, int(smallest))
         collapse = session.ns["collapse"]
         metas = []
@@ -203,13 +240,19 @@ def install(session):
     # ---- report ----------------------------------------------------------------
     @cmd
     def report(filename=None, count=5):
-        """report() writes a one-page summary of the graph: size, density,
-        components, degree distribution, path lengths, clustering,
-        assortativity, the `count` nodes by degree, betweenness and PageRank,
-        and the communities if any have been found (louvain_class,
-        leiden_class, infomap_class). report("summary.html") saves it as a web
-        page (offered as a download in the browser) and report("summary.md")
-        as Markdown; with no name it's printed. Returns the Markdown."""
+        """Writes a one-page summary of the graph: size, density, components,
+        degree distribution, path lengths, clustering, assortativity, the top
+        nodes by degree, betweenness and PageRank, and the communities if any
+        have been found (louvain_class, leiden_class, infomap_class). Returns
+        the Markdown.
+
+        Arguments:
+            filename  a .html file saves it as a web page (offered as a
+                      download in the browser), any other name as Markdown;
+                      default: printed
+            count     how many top nodes to list for each measure
+
+        Example: report("summary.html")"""
         gr = g()
         ns = session.ns
         nodes, edges = gr._nodes_list(), gr._edges_list()
@@ -286,13 +329,21 @@ def install(session):
     # ---- rich club -------------------------------------------------------------
     @cmd
     def richClub(normalized=True, trials=5, seed=0, show=True):
-        """richClub() asks whether the well-connected nodes are densely linked
-        to each other: for each degree k, the rich-club coefficient is the
-        density of the links among nodes with degree > k. normalized=True
-        divides it by the same coefficient in degree-preserving random
-        networks (averaged over `trials`): above 1 = a rich club (hubs prefer
-        each other, as in airline or scientific elites), below 1 = hubs avoid
-        each other. Prints a table and returns {k: value}."""
+        """Asks whether the well-connected nodes are densely linked to each
+        other: for each degree k, the rich-club coefficient is the density of
+        the links among nodes with degree > k. Normalized, above 1 = a rich
+        club (hubs prefer each other, as in airline or scientific elites),
+        below 1 = hubs avoid each other. Prints a table and returns
+        {k: value}.
+
+        Arguments:
+            normalized  true divides each coefficient by the same coefficient
+                        in degree-preserving random networks
+            trials      how many random networks to average over
+            seed        random seed for the random networks
+            show        false skips the table
+
+        Example: richClub()"""
         from .algorithms import _nx
         nx = _nx()
         gr = g()
@@ -326,13 +377,21 @@ def install(session):
     # ---- routing ---------------------------------------------------------------
     @cmd
     def minCostFlow(source, target, amount, capacity="capacity", cost="weight", name="flow"):
-        """minCostFlow(source, target, 100) finds the cheapest way to send
-        `amount` units from source to target: each edge can carry up to its
-        `capacity` field (missing or empty = unlimited) at its `cost` field
-        per unit (default: weight; missing = 1). Direction is followed for
-        directed edges; an undirected edge can carry flow either way. Stores
-        each edge's flow in flow (name= another field) and returns the total
-        cost (an error if the amount can't get through)."""
+        """Finds the cheapest way to send an amount from source to target.
+        Direction is followed for directed edges; an undirected edge can carry
+        flow either way. Returns the total cost (an error if the amount can't
+        get through).
+
+        Arguments:
+            source    the node the flow starts at
+            target    the node it goes to
+            amount    how many units to send
+            capacity  the edge field holding how much each edge can carry
+                      (missing or empty = unlimited)
+            cost      the edge field holding the cost per unit (missing = 1)
+            name      the edge field to store each edge's flow in
+
+        Example: minCostFlow(source, target, 100)"""
         from .algorithms import _nx
         nx = _nx()
         gr = g()
@@ -380,14 +439,18 @@ def install(session):
 
     @cmd
     def travelingSalesman(stops=None, weight="weight", cycle=True):
-        """travelingSalesman(stops) finds a short route that visits every node
-        in `stops` (default: all) and returns to the start (cycle=False: an
-        open path), traveling along the graph's edges with `weight` as the
-        length (missing = 1); a stop can be passed through more than once.
-        It's an approximation (Christofides' algorithm on undirected graphs,
+        """Finds a short route that visits every stop, traveling along the
+        graph's edges; a stop can be passed through more than once. It's an approximation (Christofides' algorithm on undirected graphs,
         a greedy method otherwise), fine for planning, not a proof of
-        optimality. Returns the route's nodes and edges in order; .length
-        holds its total length."""
+        optimality. Returns the route's nodes and edges in order, starting at
+        the first stop; .length holds its total length.
+
+        Arguments:
+            stops   the nodes to visit (default: all)
+            weight  the edge field used as length (missing = 1)
+            cycle   true returns to the start; false gives an open path
+
+        Example: travelingSalesman(stops)"""
         from .algorithms import _nx
         nx = _nx()
         gr = g()
@@ -439,14 +502,27 @@ def install(session):
     # ---- embeddings ------------------------------------------------------------
     @cmd
     def embed(dims=8, walks=10, length=40, window=5, p=1.0, q=1.0, seed=0, name="emb"):
-        """embed(dims=8) gives every node coordinates in `dims` dimensions such
-        that nodes in similar network positions are close (node2vec, Grover
-        and Leskovec 2016): random walks from every node (`walks` of `length`
-        steps; p and q bias them toward returning or exploring), then a
-        factorization of how often nodes co-occur within `window` steps. The
-        coordinates are stored in fields emb0, emb1, ... (name=...), ready for
+        """Gives every node coordinates such that nodes in similar network
+        positions are close (node2vec, Grover and Leskovec 2016): random walks
+        from every node, then a factorization of how often nodes co-occur
+        within a few steps of each other. The coordinates are ready for
         scatterLayout(emb0, emb1), similarity searches or a classifier
-        (toNetworkX(), or export the table). Fine up to a few thousand nodes."""
+        (toNetworkX(), or export the table). Fine up to a few thousand nodes.
+
+        Arguments:
+            dims    how many dimensions (coordinates per node)
+            walks   how many random walks start from each node
+            length  how many nodes long each walk is
+            window  how many steps apart two nodes can be and still count as
+                    co-occurring
+            p       return bias: below 1 the walks tend to step back to where
+                    they came from
+            q       explore bias: below 1 the walks tend to move away to new
+                    nodes
+            seed    random seed for the walks
+            name    the fields' prefix: emb gives emb0, emb1, ...
+
+        Example: embed(dims=8)"""
         gr = g()
         nodes = gr._nodes_list()
         n = len(nodes)

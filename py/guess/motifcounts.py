@@ -104,15 +104,19 @@ def install(session):
 
     @cmd
     def cliqueCensus(maxSize=None, perNode=False, limit=50_000_000):
-        """cliqueCensus() counts the cliques of every size from 3 up (groups where
-        everyone is linked to everyone; a triangle is a 3-clique), every clique,
-        not just the largest ones, which largestCliques() gives. maxSize=5 stops
-        at 5. perNode=true also stores in each node how many cliques of each
-        size it is in, in fields cliques3, cliques4, ... Each clique is found
-        once, grown only toward later nodes of a degeneracy order (kClist,
-        Danisch et al. 2018): quick on sparse graphs, but dense ones can have
-        very many cliques; it stops with an error after `limit` of them.
-        Direction is ignored. Returns {size: count}."""
+        """Counts the cliques of every size from 3 up (groups where everyone is
+        linked to everyone; a triangle is a 3-clique), every clique, not just the
+        largest ones, which largestCliques() gives. Each clique is found once,
+        grown only toward later nodes of a degeneracy order (kClist, Danisch et
+        al. 2018): quick on sparse graphs, but dense ones can have very many
+        cliques. Direction is ignored. Returns {size: count}.
+
+        Arguments:
+            maxSize  the largest clique size to count, e.g. 5 (default: no limit)
+            perNode  true also stores in each node how many cliques of each size
+                     it is in, in fields cliques3, cliques4, ...
+            limit    stop with an error after this many cliques (default 50
+                     million)"""
         if maxSize is not None and int(maxSize) < 3:
             raise GuessError("cliqueCensus: maxSize should be at least 3")
         nodes, nb = _simple(g())
@@ -130,23 +134,33 @@ def install(session):
 
     @cmd
     def typedMotifs(field, trials=20, seed=0, panel=False, side="right", show=True):
-        """typedMotifs(dept) counts triangles and open paths (two links sharing a
-        node, the third pair unlinked) by the values of a node field on their
-        nodes (typed motifs, Rossi et al. 2019): how many triangles have all
-        three nodes in one department, how many paths run A-B-A (B in the
-        middle) or A-A-B, and so on. trials=20 compares each count with the
-        field's values shuffled among the nodes that many times, keeping the
-        network as it is: z = (count - shuffled mean) / shuffled sd (taken as at
-        least 1, so a mix shuffling almost never makes needs more than a few
-        cases to stand out), so a large z
-        marks a mix of types far commoner than the types alone would give
-        (homophily at the level of triangles and paths); trials=0 just counts.
-        Nodes without a value are left out. panel=true draws the patterns in a
-        gallery beside the network (side="bottom": in a row under it), nodes
-        colored by type; clicking one selects the nodes in that pattern.
-        The table lists the 40 most unusual (all are returned), the panel 30.
-        Direction is ignored. Returns a row per pattern: {"motif", "types",
-        "count", "random", "sd", "z"}, most unusual first."""
+        """Counts triangles and open paths (two links sharing a node, the third pair
+        unlinked) by the values of a node field on their nodes (typed motifs,
+        Rossi et al. 2019): how many triangles have all three nodes in one
+        department, how many paths run A-B-A (B in the middle) or A-A-B, and so
+        on. Nodes without a value are left out. The table lists the 40 most
+        unusual (all are returned), the panel 30. Direction is ignored. Returns a
+        row per pattern: {"motif", "types", "count", "random", "sd", "z"}, most
+        unusual first.
+
+        Arguments:
+            field   the node field of types
+            trials  how many times to compare each count with the field's values
+                    shuffled among the nodes, keeping the network as it is: z =
+                    (count - shuffled mean) / shuffled sd (sd taken as at least 1,
+                    so a mix shuffling almost never makes needs more than a few
+                    cases to stand out), so a large z marks a mix of types far
+                    commoner than the types alone would give (homophily at the
+                    level of triangles and paths); 0 just counts (default 20)
+            seed    random seed for the shuffles
+            panel   true draws the patterns in a gallery beside the network,
+                    nodes colored by type; clicking one selects the nodes in that
+                    pattern
+            side    where the gallery goes: "right", or "bottom" for a row under
+                    the network
+            show    true prints the table
+
+        Example: typedMotifs(dept)"""
         f = field if isinstance(field, Field) else g().node_schema.get(str(getattr(field, "name", field)))
         if f is None or f.kind != NODE:
             raise GuessError("typedMotifs needs a node field, e.g. typedMotifs(dept)")

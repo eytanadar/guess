@@ -74,32 +74,40 @@ def install(session):
     @cmd
     def proximityGraph(method="gabriel", k=3, distance=None, beta=1.5, lat=None, lon=None, x=None, y=None,
                        name="length"):
-        """proximityGraph("gabriel") replaces the edges with a proximity graph of
-        the nodes' locations: who is near whom, the usual null model for
-        spatial interaction (Brughmans and Peeples, Archaeological Network
-        Science, section 7.6). Methods, from sparsest to densest:
-          "mst"       minimum spanning tree: the shortest edges that connect
-                      everything
-          "relative"  relative neighborhood graph: i and j are linked unless
-                      some k is nearer to both of them than they are to each
-                      other (Toussaint 1980)
-          "beta"      beta skeleton, beta >= 1 (beta=): an empty region
-                      between i and j, the bigger beta the sparser (beta=1 is
-                      the Gabriel graph, beta=2 the relative neighborhood
-                      graph; Kirkpatrick and Radke 1985)
-          "gabriel"   i and j are linked when the circle with them at the
-                      ends of its diameter holds no other node (Gabriel and
-                      Sokal 1969)
-          "delaunay"  the Delaunay triangulation: neighbors across the
-                      edges of their Voronoi (Thiessen) cells
-          "knn"       each node to its k nearest (k=3); a link either way
-          "distance"  every pair within distance= of each other
-        Locations come from latitude/longitude fields (as geoLayout finds
-        them; distances in km), or x= and y= fields of projected coordinates
-        (UTM eastings and northings, in their units), or the drawing. Each
-        edge gets its length in the field `length` (name= another). Hidden
-        nodes are left out. Undo brings the old edges back. Returns the number
-        of edges."""
+        """Replaces the edges with a proximity graph of the nodes' locations: who
+        is near whom, the usual null model for spatial interaction (Brughmans and
+        Peeples, Archaeological Network Science, section 7.6). Locations come
+        from latitude/longitude fields (as geoLayout finds them; distances in
+        km), or x= and y= fields of projected coordinates (UTM eastings and
+        northings, in their units), or the drawing. Hidden nodes are left out.
+        Undo brings the old edges back. Returns the number of edges.
+
+        Arguments:
+            method    from sparsest to densest:
+                      "mst": minimum spanning tree, the shortest edges that
+                      connect everything; "relative": relative neighborhood
+                      graph, i and j are linked unless some k is nearer to both
+                      of them than they are to each other (Toussaint 1980);
+                      "beta": beta skeleton, an empty region between i and j,
+                      the bigger beta the sparser (Kirkpatrick and Radke 1985);
+                      "gabriel": i and j are linked when the circle with them at
+                      the ends of its diameter holds no other node (Gabriel and
+                      Sokal 1969); "delaunay": the Delaunay triangulation,
+                      neighbors across the edges of their Voronoi (Thiessen)
+                      cells; "knn": each node to its k nearest, a link either way;
+                      "distance": every pair within `distance` of each other
+            k         for "knn": how many nearest neighbors (default 3)
+            distance  for "distance": the largest distance linked, in km for
+                      latitude/longitude, else in the coordinates' units
+            beta      for "beta": 1 or more (1 is the Gabriel graph, 2 the
+                      relative neighborhood graph; default 1.5)
+            lat       the latitude field (default: found as geoLayout does)
+            lon       the longitude field (default: found as geoLayout does)
+            x         a field of projected x coordinates (eastings)
+            y         a field of projected y coordinates (northings)
+            name      the edge field for each edge's length (default length)
+
+        Example: proximityGraph("gabriel")"""
         m = str(method).lower()
         if m not in METHODS:
             raise GuessError(f"proximityGraph: method should be one of {', '.join(METHODS)}")
@@ -140,32 +148,47 @@ def install(session):
     @cmd
     def interactionModel(model="retail", size=None, alpha=1.05, beta=0.1, gamma=None, edges="largest",
                          lat=None, lon=None, x=None, y=None, iterations=10000):
-        """interactionModel("retail") estimates how much flows between places
-        from where they are (and, for some models, how big they are), as in
-        Brughmans and Peeples, Archaeological Network Science, chapter 8.
-        Distances d come from the nodes' locations, as in proximityGraph (km
-        from latitude/longitude, or x= and y= fields).
-          "gravity"   T_ij = v_i v_j f(d_ij), with v = size= (a node field;
-                      default 1) and deterrence f(d) = exp(-beta d), or
-                      1 / (1 + beta d)^gamma when gamma= is given
-          "retail"    Rihll and Wilson (1987): every place sends out the same
-                      flow, shared among destinations by attractiveness W^alpha
-                      exp(-beta d); W then grows where more arrives
-                      (dW = 0.01 (inflow - W)) until it settles. Places that
-                      take in more than their own largest outflow are
-                      "terminals", the centers the model finds without being
-                      told any sizes
-          "radiation" Simini et al. (2012): T_ij = m_i n_j / ((m_i + s_ij)
-                      (m_i + n_j + s_ij)), s_ij the size of everything nearer
-                      to i than j is; size= the population (default 1)
-        Stores each node's total inflow in `inflow` (and, for retail, its
-        final attractiveness in `W` and `terminal` true or false), and replaces
-        the edges with flows (field `flow`): edges="largest" (default) draws
-        each place's largest flow to another place; a number such as 0.1
-        keeps that share of the strongest flows. Returns the flows as a
-        matrix (m.row(v), m.show()). alpha: returns to scale (above 1, big
-        places pull more than their share); beta: how fast flow falls off
-        with distance (per km for latitude/longitude)."""
+        """Estimates how much flows between places from where they are (and, for
+        some models, how big they are), as in Brughmans and Peeples,
+        Archaeological Network Science, chapter 8. Distances d come from the
+        nodes' locations, as in proximityGraph (km from latitude/longitude, or x=
+        and y= fields). Stores each node's total inflow in `inflow` (and, for
+        retail, its final attractiveness in `W` and `terminal` true or false),
+        and replaces the edges with flows (field `flow`). Returns the flows as a
+        matrix (m.row(v), m.show()).
+
+        Arguments:
+            model       "gravity": T_ij = v_i v_j f(d_ij), with v the size and
+                        deterrence f(d) = exp(-beta d), or 1 / (1 + beta d)^gamma
+                        when gamma is given; "retail": Rihll and Wilson (1987),
+                        every place sends out the same flow, shared among
+                        destinations by attractiveness W^alpha exp(-beta d); W
+                        then grows where more arrives (dW = 0.01 (inflow - W))
+                        until it settles. Places that take in more than their own
+                        largest outflow are "terminals", the centers the model
+                        finds without being told any sizes; "radiation": Simini
+                        et al. (2012), T_ij = m_i n_j / ((m_i + s_ij) (m_i + n_j
+                        + s_ij)), s_ij the size of everything nearer to i than j
+                        is
+            size        a node field of sizes (populations), for "gravity" and
+                        "radiation" (default: every node 1)
+            alpha       for "retail": returns to scale (above 1, big places pull
+                        more than their share; default 1.05)
+            beta        how fast flow falls off with distance (per km for
+                        latitude/longitude; default 0.1)
+            gamma       for "gravity": use the power deterrence with this
+                        exponent (default: the exponential one)
+            edges       which flows become edges: "largest" draws each place's
+                        largest flow to another place; a number such as 0.1
+                        keeps that share of the strongest flows
+            lat         the latitude field (default: found as geoLayout does)
+            lon         the longitude field (default: found as geoLayout does)
+            x           a field of projected x coordinates
+            y           a field of projected y coordinates
+            iterations  for "retail": the most rounds of growing W (default 10000;
+                        it stops sooner once W settles)
+
+        Example: interactionModel("retail")"""
         mname = str(model).lower()
         if mname not in MODELS:
             raise GuessError(f"interactionModel: model should be one of {', '.join(MODELS)}")

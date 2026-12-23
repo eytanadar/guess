@@ -189,12 +189,16 @@ def install(session):
 
     @cmd
     def download(url, filename=None):
-        """download(url) saves a text file (CSV, a matrix, a node table, …) from
-        the web into the working folder and returns its name, so any command
-        that reads files can use it: makeFromCSV(download(edges_url),
-        download(nodes_url)). filename= the name to save as (default: the last
-        part of the URL). In the browser the server must allow cross-origin
-        requests (GitHub's raw.githubusercontent.com does)."""
+        """Saves a text file (CSV, a matrix, a node table, ...) from the web into the
+        working folder and returns its name, so any command that reads files can
+        use it. In the browser the server must allow cross-origin requests
+        (GitHub's raw.githubusercontent.com does).
+
+        Arguments:
+            url       web address of the file
+            filename  name to save it as (default: the last part of the URL)
+
+        Example: makeFromCSV(download(edges_url), download(nodes_url))"""
         import os
         name = filename or os.path.basename(urllib.parse.urlparse(str(url)).path) or "download.txt"
         text = http(str(url))
@@ -205,10 +209,16 @@ def install(session):
 
     @cmd
     def makeFromURL(url, format=None):
-        """makeFromURL(url) downloads a graph (GDF, GEXF, GraphML, GML, DOT, Pajek, DL, CSV,
-        RDF (Turtle, N-Triples, RDF/XML), Cytoscape's SIF, NNF, Cytoscape.js JSON, CX/CX2 and XGMML, PSI-MI TAB or XML, SBML, BioPAX, KEGG KGML, WikiPathways GPML, a .guess
-        session or a .py script) and opens it; format=".gexf" etc. when the URL doesn't end in the extension (the
-        biological formats are also recognized by their content)."""
+        """Downloads a graph (GDF, GEXF, GraphML, GML, DOT, Pajek, DL, CSV, RDF
+        (Turtle, N-Triples, RDF/XML), Cytoscape's SIF, NNF, Cytoscape.js JSON,
+        CX/CX2 and XGMML, PSI-MI TAB or XML, SBML, BioPAX, KEGG KGML, WikiPathways
+        GPML, a .guess session or a .py script) and opens it.
+
+        Arguments:
+            url     web address of the file
+            format  the file's extension, e.g. ".gexf", when the URL doesn't end
+                    in it (default: from the URL; the biological formats are also
+                    recognized by their content)"""
         text = http(url)
         path = urllib.parse.urlparse(url).path
         ext = (format or os.path.splitext(path)[1] or "").lower()
@@ -224,16 +234,21 @@ def install(session):
 
     @cmd
     def makeFromFile(filename, member=None):
-        """makeFromFile(filename) opens a graph file in any format GUESS reads,
-        choosing the reader from the file's extension or, when the extension
-        doesn't say (.xml, .txt, .json, …), from its content: GraphML, XGMML,
-        SBML, PSI-MI, KGML or GPML in .xml; PSI-MI TAB, SIF or CSV in .txt;
-        Cytoscape.js JSON or CX in .json. A Pajek .clu, .vec, .per or .cls adds
-        a field to the current graph instead (readPartition, ...). Compressed
-        files (.gz, .bz2, .xz, .zip) are unpacked first; for a zip holding
-        several graph files, name one: makeFromFile("data.zip", "edges.csv").
-        A zip with an __init__.gy is a project: openProject runs it.
-        Opening a file in the page (File → Open, or dropping it) does this."""
+        """Opens a graph file in any format GUESS reads, choosing the reader from the
+        file's extension or, when the extension doesn't say (.xml, .txt, .json,
+        ...), from its content: GraphML, XGMML, SBML, PSI-MI, KGML or GPML in .xml;
+        PSI-MI TAB, SIF or CSV in .txt; Cytoscape.js JSON or CX in .json. A Pajek
+        .clu, .vec, .per or .cls adds a field to the current graph instead
+        (readPartition, ...). Compressed files (.gz, .bz2, .xz, .zip) are unpacked
+        first. A zip with an __init__.gy is a project: openProject runs it.
+        Opening a file in the page (File -> Open, or dropping it) does this.
+
+        Arguments:
+            filename  the file to open
+            member    for a zip holding several graph files, the one to open
+                      (default: the only one)
+
+        Example: makeFromFile("data.zip", "edges.csv")"""
         name = str(filename)
         if member is None and name.lower().endswith(".zip"):
             from .project import is_project
@@ -263,19 +278,27 @@ def install(session):
 
     @cmd
     def sparql(query, endpoint=WIKIDATA):
-        """sparql(query[, endpoint]) runs a SPARQL query (Wikidata by default) and
-        returns the rows as a list of {variable: value} dicts."""
+        """Runs a SPARQL query and returns the rows as a list of {variable: value}
+        dicts.
+
+        Arguments:
+            query     the SPARQL query text
+            endpoint  URL of the SPARQL service (default: Wikidata's)"""
         url = f"{endpoint}?{urllib.parse.urlencode({'query': query, 'format': 'json'})}"
         data = json.loads(http(url, headers={"Accept": "application/sparql-results+json"}))
         return [{k: _term(v) for k, v in row.items()} for row in data["results"]["bindings"]]
 
     @cmd
     def makeFromSPARQL(query, endpoint=WIKIDATA, directed=True):
-        """makeFromSPARQL(query) builds a graph from a SPARQL query whose rows bind
-        ?source and ?target (optionally ?sourceLabel / ?targetLabel, used as
-        labels; any other variables become edge fields). E.g. a Wikidata query
-        for "influenced by" links. Edges run from ?source to ?target
-        (directed=true, the default); directed=false makes them undirected."""
+        """Builds a graph from a SPARQL query whose rows bind ?source and ?target
+        (optionally ?sourceLabel / ?targetLabel, used as labels; any other
+        variables become edge fields). E.g. a Wikidata query for "influenced by"
+        links.
+
+        Arguments:
+            query     the SPARQL query text
+            endpoint  URL of the SPARQL service (default: Wikidata's)
+            directed  true: edges run from ?source to ?target; false: undirected"""
         rows = sparql(query, endpoint)
         if rows and not {"source", "target"} <= set(rows[0]):
             raise GuessError("the query must bind ?source and ?target")
@@ -297,8 +320,12 @@ def install(session):
     # ---- NDEx -----------------------------------------------------------------
     @cmd
     def makeFromNDEx(uuid, server="https://www.ndexbio.org"):
-        """makeFromNDEx(uuid) opens a public network from the NDEx repository
-        (Cytoscape's network commons), with its attributes and layout."""
+        """Opens a public network from the NDEx repository (Cytoscape's network
+        commons), with its attributes and layout.
+
+        Arguments:
+            uuid    the network's NDEx id
+            server  URL of the NDEx server"""
         from . import cyformats
         cx = json.loads(http(f"{server}/v3/networks/{uuid}"))
         net, title = cyformats.cx_net(cx, names="id", directed=True)
@@ -311,17 +338,25 @@ def install(session):
 
     @cmd
     def makeFromSTRING(genes, species=9606, score=0.7, add=0, server="https://string-db.org"):
-        """makeFromSTRING(["TP53", "MDM2", "ATM"]) opens the protein interactions
-        among those genes from the STRING database (string-db.org): species is
-        an NCBI taxon (9606 human, 10090 mouse, 4932 yeast, 7227 fly, 6239
-        worm, 3702 Arabidopsis, 511145 E. coli), score the minimum combined
-        confidence (0.4 medium, 0.7 high, 0.9 highest), add=n also brings in
-        the n proteins that interact most with the query. Genes may be a list
-        or one string separated by spaces/commas. Nodes get `description`,
-        `stringId` and `query` (true for the genes you asked for); edges get
-        `score` (also `weight`) and the evidence behind it: `experiments`,
-        `databases`, `textmining`, `coexpression`, `neighborhood`, `fusion`,
-        `cooccurrence` (each 0..1). STRING data are CC BY 4.0: cite it."""
+        """Opens the protein interactions among some genes from the STRING database
+        (string-db.org). Nodes get `description`, `stringId` and `query` (true for
+        the genes you asked for); edges get `score` (also `weight`) and the
+        evidence behind it: `experiments`, `databases`, `textmining`,
+        `coexpression`, `neighborhood`, `fusion`, `cooccurrence` (each 0..1).
+        STRING data are CC BY 4.0: cite it.
+
+        Arguments:
+            genes    gene names, a list or one string separated by spaces or
+                     commas
+            species  NCBI taxon id (9606 human, 10090 mouse, 4932 yeast, 7227 fly,
+                     6239 worm, 3702 Arabidopsis, 511145 E. coli)
+            score    minimum combined confidence, 0 to 1 (0.4 medium, 0.7 high,
+                     0.9 highest)
+            add      also bring in this many proteins that interact most with the
+                     query
+            server   URL of the STRING server
+
+        Example: makeFromSTRING(["TP53", "MDM2", "ATM"])"""
         if isinstance(genes, str):
             genes = [x for x in genes.replace(",", " ").split() if x]
         genes = [str(x) for x in genes]
@@ -383,15 +418,19 @@ def install(session):
 
     @cmd
     def makeFromWikipedia(title, limit=150, lang="en"):
-        """makeFromWikipedia("Graph drawing") opens a page's link network: the
-        page, up to `limit` articles it links to, and every link among them
-        (directed: linking page -> linked page). Node `hop` is 0 for the start
-        page and 1 for the others; `indegree` then shows which linked
-        articles the neighborhood itself points to most (identifier pages
-        such as "Doi (identifier)", linked by citation templates, are left
-        out). lang= picks the
-        language edition ("de", "fr", ...). Wikipedia text is CC BY-SA; the
-        link structure is what's loaded here."""
+        """Opens a page's link network: the page, the articles it links to, and every
+        link among them (directed: linking page -> linked page). Node `hop` is 0
+        for the start page and 1 for the others; `indegree` then shows which
+        linked articles the neighborhood itself points to most (identifier pages
+        such as "Doi (identifier)", linked by citation templates, are left out).
+        Wikipedia text is CC BY-SA; the link structure is what's loaded here.
+
+        Arguments:
+            title  title of the start page
+            limit  most linked articles to include
+            lang   language edition, e.g. "en", "de", "fr"
+
+        Example: makeFromWikipedia("Graph drawing")"""
         api = f"https://{lang}.wikipedia.org/w/api.php"
 
         def links(titles):
@@ -444,14 +483,20 @@ def install(session):
 
     @cmd
     def makeFromOpenAlex(search, limit=200, mode="citations"):
-        """makeFromOpenAlex("graph drawing") searches OpenAlex (the open
-        catalog of scholarly works, CC0) for works with those words in the
-        title, takes the `limit` most cited, and opens their citation network
-        (citing -> cited) with `title`, `year`, `cites` (citations from
-        anywhere), `venue` and `firstauthor`. mode="authors" opens a two-mode
-        paper-author network instead (kind = paper or author), ready for
-        project(kind, "author"). Ready for mainPath(), leidenClusters() and
-        the Text cookbook's recipes."""
+        """Searches OpenAlex (the open catalog of scholarly works, CC0) for works
+        with some words in the title, takes the most cited, and opens their
+        citation network (citing -> cited) with `title`, `year`, `cites`
+        (citations from anywhere), `venue` and `firstauthor`. Ready for
+        mainPath(), leidenClusters() and the Text cookbook's recipes.
+
+        Arguments:
+            search  words to look for in titles
+            limit   how many works to take, most cited first (1 to 1000)
+            mode    "citations": the citation network; "authors": a two-mode
+                    paper-author network instead (kind = paper or author), ready
+                    for project(kind, "author")
+
+        Example: makeFromOpenAlex("graph drawing")"""
         want = max(1, min(int(limit), 1000))
         sel = "id,title,publication_year,cited_by_count,referenced_works,authorships,primary_location"
         works, page = [], 1
@@ -507,9 +552,15 @@ def install(session):
     # ---- Neo4j ------------------------------------------------------------------
     @cmd
     def makeFromCypher(query, url="http://localhost:7474", user=None, password=None, database="neo4j"):
-        """makeFromCypher(query, url, user, password) runs a Cypher query on a
-        Neo4j server's HTTP API and builds the graph from the nodes and
-        relationships it returns (properties become fields)."""
+        """Runs a Cypher query on a Neo4j server's HTTP API and builds the graph from
+        the nodes and relationships it returns (properties become fields).
+
+        Arguments:
+            query     the Cypher query text
+            url       address of the Neo4j server
+            user      user name (default: none, no login)
+            password  password for user
+            database  name of the database to query"""
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         if user is not None:
             headers["Authorization"] = "Basic " + base64.b64encode(f"{user}:{password or ''}".encode()).decode()
@@ -549,8 +600,14 @@ def install(session):
 
     @cmd
     def graphql(query, endpoint, token=None, headers=None, variables=None):
-        """graphql(query, endpoint[, token]) runs a GraphQL query and returns its
-        data as Python dicts and lists. token is sent as a Bearer token."""
+        """Runs a GraphQL query and returns its data as Python dicts and lists.
+
+        Arguments:
+            query      the GraphQL query text
+            endpoint   URL of the GraphQL service
+            token      sent as a Bearer token (default: none)
+            headers    a dict of extra HTTP headers
+            variables  a dict of values for the query's variables"""
         h = {"Content-Type": "application/json", "Accept": "application/json", **(headers or {})}
         if token:
             h["Authorization"] = f"Bearer {token}"
@@ -561,13 +618,19 @@ def install(session):
 
     @cmd
     def makeFromGraphQL(query, endpoint, token=None, headers=None, variables=None):
-        """makeFromGraphQL(query, endpoint[, token]) builds a graph from a GraphQL
-        answer: every object with an id is a node, its plain values are fields,
-        and an object or list inside it is an edge (field: the GraphQL field's name).
-        Ask for id (and __typename, which becomes kind) on everything you want as
-        a node. An object without an id adds its values to the node above it,
-        unless it wraps one object with an id (edges { role node }): then its
-        values go on that edge."""
+        """Builds a graph from a GraphQL answer: every object with an id is a node,
+        its plain values are fields, and an object or list inside it is an edge
+        (field: the GraphQL field's name). Ask for id (and __typename, which
+        becomes kind) on everything you want as a node. An object without an id
+        adds its values to the node above it, unless it wraps one object with an
+        id (edges { role node }): then its values go on that edge.
+
+        Arguments:
+            query      the GraphQL query text
+            endpoint   URL of the GraphQL service
+            token      sent as a Bearer token (default: none)
+            headers    a dict of extra HTTP headers
+            variables  a dict of values for the query's variables"""
         data = graphql(query, endpoint, token, headers, variables)
         g.clear()
         made, seen = {}, {}
@@ -643,10 +706,15 @@ def install(session):
 
     @cmd
     def makeFromGraphQLSchema(endpoint, token=None, headers=None):
-        """makeFromGraphQLSchema(endpoint[, token]) maps a GraphQL service: each
-        object, interface, union, enum or input type is a node, and each field
-        whose type is another of them is an edge (field: the field's name; many:
-        whether it holds many). A guide to what makeFromGraphQL can ask for."""
+        """Maps a GraphQL service: each object, interface, union, enum or input type
+        is a node, and each field whose type is another of them is an edge (field:
+        the field's name; many: whether it holds many). A guide to what
+        makeFromGraphQL can ask for.
+
+        Arguments:
+            endpoint  URL of the GraphQL service
+            token     sent as a Bearer token (default: none)
+            headers   a dict of extra HTTP headers"""
         ref = "name kind ofType { name kind ofType { name kind ofType { name kind ofType { name kind } } } }"
         full = ("{ __schema { types { name kind description fields { name type { %s } } "
                 "inputFields { name type { %s } } possibleTypes { name } } } }" % (ref, ref))
@@ -688,9 +756,12 @@ def install(session):
     # ---- extra packages ------------------------------------------------------
     @cmd
     def installPackage(name):
-        """installPackage("name") installs a Python package into this session
-        (pure-Python wheels from PyPI, or Pyodide's own packages such as scipy),
-        in the background; a note appears when it's ready to import."""
+        """Installs a Python package into this session (pure-Python wheels from PyPI,
+        or Pyodide's own packages such as scipy), in the background; a note
+        appears when it's ready to import.
+
+        Arguments:
+            name  the package's name, e.g. scipy"""
         session.emit({"type": "install", "name": str(name)})
         print(f"installing {name}…")
 

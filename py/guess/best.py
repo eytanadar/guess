@@ -601,34 +601,47 @@ def install(session):
 
     @cmd
     def paramGrid(command, **params):
-        """paramGrid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1]) lists the calls
-        for every combination of the values, as console code:
+        """List the calls for every combination of parameter values, as console
+        code: paramGrid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1]) gives
         ["bigAngleLayout(cosine=0, sine=0)", "bigAngleLayout(cosine=0, sine=1)",
-        ...], ready for bestLayout, bestClusters or a for loop:
-        bestLayout(paramGrid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3])).
-        A single value is kept fixed (iterations=500); command can be code
-        with arguments already: paramGrid("forceAtlas2Layout(linLog=true)",
-        scaling=[1, 2, 5]). Join grids with +. The best* tables get a column
-        for each parameter that varies."""
+        ...], ready for bestLayout, bestClusters or a for loop. Each keyword
+        is a parameter: a list of values to try, or a single value kept fixed
+        (iterations=500). Join grids with +. The best* tables get a column
+        for each parameter that varies.
+
+        Arguments:
+            command  the command to call, or code with arguments already:
+                     paramGrid("forceAtlas2Layout(linLog=true)", scaling=[1, 2, 5])
+
+        Example: bestLayout(paramGrid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3]))"""
         return globals()["paramGrid"](command, **params)
 
     @cmd
     def stateGallery(states=None, captions=None, title="Saved states", side="bottom", columns=None, images=False,
                      pictures=False, changes=True):
-        """stateGallery() shows the saved states as a film strip: a small
-        drawing of each, as saved (positions, colors), in one long row under
-        the graph. Pointing at a node in a frame picks out the same node in
-        every frame and in the graph, so you can follow it through time;
-        clicking a frame morphs to that state. states= the names (all saved
-        states by default, in the order saved); captions= a line under each
-        frame, a list or {state: text}. side="right" puts the frames in a
-        grid down the right instead (columns=1: one per row); images=true
-        draws them as pictures (lighter for big graphs, but nodes in them
-        can't be pointed at). changes=true (the default) marks in each frame
-        what is new since the frame before (ringed in green) and leaves faint
-        red ghosts where nodes left; the caption counts them (+5 −2 nodes). pictures=true opens the older gallery of
-        full-size pictures drawn by the display itself (what
-        bestLayout(gallery=true) shows)."""
+        """Show the saved states as a film strip: a small drawing of each, as
+        saved (positions, colors), in one long row under the graph. Pointing at
+        a node in a frame picks out the same node in every frame and in the
+        graph, so you can follow it through time; clicking a frame morphs to
+        that state.
+
+        Arguments:
+            states    the names of the states to show (default: all saved
+                      states, in the order saved)
+            captions  a line under each frame: a list, or {state: text}
+            title     the gallery's title
+            side      "bottom" (one long row under the graph) or "right" (a
+                      grid down the right)
+            columns   frames per row in the grid (columns=1: one per row;
+                      default: fitted to the space)
+            images    true draws the frames as pictures (lighter for big
+                      graphs, but nodes in them can't be pointed at)
+            pictures  true opens the older gallery of full-size pictures
+                      drawn by the display itself (what bestLayout(gallery=true)
+                      shows)
+            changes   true marks in each frame what is new since the frame
+                      before (ringed in green) and leaves faint red ghosts
+                      where nodes left; the caption counts them (+5 −2 nodes)"""
         import sys
         from .clusterview import emit_tiles, state_tile
         gr = g()
@@ -659,14 +672,35 @@ def install(session):
     @cmd
     def bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name="best_class",
                      consensus=False):
-        """bestClusters() runs several community-detection methods and ranks
-        their partitions, returning a table best first (score 1 = best on
-        every measure, 0 = worst). By default it tries louvainClusters,
-        leidenClusters, infomapClusters, walktrapClusters,
-        fastGreedyClusters, labelPropagationClusters and
-        eigenvectorClusters.
-        methods= your own list, as commands:
-        bestClusters(["louvainClusters(resolution=2)", "sbmClusters(count=4)"]).
+        """Run several community-detection methods and rank their partitions,
+        returning a table best first (score 1 = best on every measure, 0 =
+        worst). Each method keeps its own field (louvain_class, ...); click a
+        method's name in the table to color by it.
+
+        Arguments:
+            methods    the methods to try, as commands:
+                       ["louvainClusters(resolution=2)", "sbmClusters(count=4)"]
+                       (default: louvainClusters, leidenClusters,
+                       infomapClusters, walktrapClusters, fastGreedyClusters,
+                       labelPropagationClusters and eigenvectorClusters)
+            weights    how much each measure counts, as in bestLayout:
+                       {"modularity": 2, "agreement": 0}, or a measure's name
+                       to rank by that alone (default: balanced as below)
+            apply      true copies the winner into the field name
+            truth      a node field of known groups; scores the truth measure
+                       (and only it, unless you give weights)
+            seeds      runs per method for stability (1 skips it)
+            each       stop a method after this many seconds (only methods
+                       that report progress notice it; default: no limit)
+            name       the node field the winner is copied into
+            consensus  true also ranks a "consensus" row: the methods'
+                       partitions combined as consensusClusters(fields=...)
+                       does (each method counts once), stored in
+                       consensus_class. Its stability comes from combining
+                       each seed's reruns. It sits in the middle of the
+                       methods, so it tends to win on agreement;
+                       weights={"agreement": 0} drops that edge
+
         Measures (undirected, with edge weights):
           modularity   edges inside clusters beyond chance (higher)
           conductance  share of each cluster's edges that leave it, mean over
@@ -679,21 +713,7 @@ def install(session):
           agreement    how alike it is to the other methods (mean NMI; higher)
           truth        NMI with known groups, with truth=field (higher)
         Modularity favors methods that maximize modularity, so the default
-        balances it against conductance, singletons, stability and agreement.
-        With truth=, only truth is scored unless you give weights.
-        weights= as in bestLayout: {"modularity": 2, "agreement": 0}, or a
-        measure's name to rank by that alone.
-        seeds= runs per method for stability (1 skips it). each= stops a
-        method after that many seconds (only methods that report progress
-        notice it).
-        consensus=true also ranks a "consensus" row: the methods' partitions
-        combined as consensusClusters(fields=...) does (each method counts
-        once), stored in consensus_class. Its stability comes from combining
-        each seed's reruns. It sits in the middle of the methods, so it
-        tends to win on agreement; weights={"agreement": 0} drops that edge.
-        Each method keeps its own field (louvain_class, ...); click a
-        method's name in the table to color by it. apply=true also copies
-        the winner into best_class (name= another)."""
+        balances it against conductance, singletons, stability and agreement."""
         cands = DEFAULT_CLUSTERS if methods is None else [methods] if isinstance(methods, str) else list(methods)
         if not cands:
             raise GuessError("bestClusters needs at least one method")
@@ -794,21 +814,32 @@ def install(session):
 
     @cmd
     def bestLinks(methods=None, hide=0.1, folds=3, weights=None, count=20, add=False, seed=0):
-        """bestLinks() compares link-prediction methods: for each of `folds`
-        rounds it hides a share of the edges (hide=0.1), scores the unlinked
-        pairs from what's left with every method, and measures how well the
-        hidden edges come out on top, as evaluateLinks does:
+        """Compare link-prediction methods: for each of several rounds it hides
+        a share of the edges, scores the unlinked pairs from what's left with
+        every method, and measures how well the hidden edges come out on top,
+        as evaluateLinks does. Returns a table, best first; it then lists the
+        winner's top predictions (predictLinks). Click a method's name to list
+        its predictions. The graph isn't changed unless add=true.
+
+        Arguments:
+            methods  a list of predictLinks methods (default: "adamic_adar",
+                     "jaccard", "common", "resource")
+            hide     the share of edges hidden in each round (0 to 1)
+            folds    how many rounds to run
+            weights  how much each measure counts, as in bestLayout, or a
+                     measure's name to rank by that alone
+            count    how many of the winner's predictions to list
+            add      true adds the winner's listed predictions as edges
+            seed     random seed for which edges are hidden (round i uses
+                     seed + i)
+
+        Measures:
           auc        how often a hidden edge outscores a pair that was never
                      linked (0.5 is chance; higher)
           precision  of the top-scored pairs, as many as were hidden, the
                      share that are hidden edges (higher)
         Both are means over the folds (aucSpread and precisionSpread give
-        their standard deviation). methods= a list of predictLinks methods
-        (default: "adamic_adar", "jaccard", "common", "resource"). weights=
-        as in bestLayout. Returns a table, best first; it then lists the
-        winner's top `count` predictions (predictLinks); add=true adds
-        them as edges. Click a method's name to list its predictions. The
-        graph isn't changed unless add=true."""
+        their standard deviation)."""
         from .measures import METHODS, holdout
         ms = list(METHODS) if methods is None else [methods] if isinstance(methods, str) else list(methods)
         ms = [str(m).lower() for m in ms]
@@ -841,9 +872,23 @@ def install(session):
 
     @cmd
     def bestModel(models=None, samples=5, weights=None, seed=0, each=None):
-        """bestModel() fits several random-graph models to the graph,
-        draws `samples` graphs from each and ranks the models by how well
-        their graphs match this one (direction ignored; up to 2000 nodes):
+        """Fit several random-graph models to the graph, draw sample graphs
+        from each and rank the models by how well their graphs match this one
+        (direction ignored; up to 2000 nodes). Returns a table, best first;
+        click a model's name to draw one of its graphs in a new tab (the
+        degree-corrected model has no generator).
+
+        Arguments:
+            models   the models to try: names from the list below, and/or
+                     generator calls (see below) (default: all built-in models)
+            samples  graphs drawn from each model (or runs of each call)
+            weights  how much each measure counts, as in bestLayout, or a
+                     measure's name to rank by that alone
+            seed     random seed for the sampled graphs
+            each     stop one generator call after this many seconds
+                     (default: no limit)
+
+        Models:
           random         every pair joined with the same probability (Erdos-Renyi)
           same degrees   expected degrees as in the graph (Chung-Lu)
           blocks         stochastic block model, blocks from Louvain
@@ -864,16 +909,13 @@ def install(session):
                          models without one rank last on it)
         The block models' blocks are found, not counted as parameters, which
         flatters their aic.
-        models= can also hold generator calls, to fit a model's parameters
+        models can also hold generator calls, to fit a model's parameters
         by trying them: bestModel(paramGrid(makeWattsStrogatz, n=34, k=[2, 4, 6],
         p=[0.01, 0.1, 0.3])) runs each call `samples` times (with seed=0,
         1, ... when it takes a seed, and without a layout) on a scratch graph,
         so yours isn't touched, and ranks them with the built-in models
         you list; the table has a column per parameter that varies. This is a
-        search by simulation, not a likelihood fit. each= stops one call
-        after that many seconds. weights= as in bestLayout. Returns a table, best
-        first; click a model's name to draw one of its graphs in a new tab
-        (the degree-corrected model has no generator)."""
+        search by simulation, not a likelihood fit."""
         which = MODELS if models is None else [models] if isinstance(models, str) else list(models)
         built_in = [x for x in which if x in MODELS]
         calls = [x for x in which if x not in MODELS]
@@ -935,9 +977,24 @@ def install(session):
 
     @cmd
     def bestBackbone(methods=None, keep=0.2, weight="weight", weights=None, apply=True, name="backbone"):
-        """bestBackbone() extracts several backbones (the edges that matter
-        most) and ranks them by what they preserve. Direction is ignored and
-        parallel edges are added up. Methods:
+        """Extract several backbones (the edges that matter most) and rank them
+        by what they preserve. Direction is ignored and parallel edges are
+        added up. Each backbone is kept as the edge field backbone_<method>
+        (click a method's name to show only it).
+
+        Arguments:
+            methods  the methods to try, from the list below (default: all
+                     that suit the graph)
+            keep     the share of edges the ranked methods keep (0 to 1), so
+                     they're compared at the same size
+            weight   the edge field holding the weights
+            weights  how much each measure counts, as in bestLayout, or a
+                     measure's name to rank by that alone
+            apply    true copies the winner into the edge field name and shows
+                     only its edges (showAll() brings the rest back)
+            name     the edge field the winner is copied into
+
+        Methods:
           disparity      edges carrying an unusual share of a node's strength
                          (Serrano et al. 2009)
           noise          weight beyond what the ends' strengths predict, in
@@ -950,8 +1007,7 @@ def install(session):
           spanning       a maximum spanning tree (its own size)
           pathfinder     PFNET(r=inf), the union of maximum spanning trees
                          (its own size, as pathfinder)
-        The ranked methods keep the top keep= share of the edges (0.2), so
-        they're compared at the same size. Measures (higher is better):
+        Measures (higher is better):
           edges        share of edges kept (lower: a backbone should be small)
           weight       share of the total weight kept
           nodes        share of linked nodes still linked
@@ -959,10 +1015,7 @@ def install(session):
           strength     how well node strengths keep their order (Spearman)
           communities  how alike Louvain communities are before and after (NMI)
         When the edges' weights are all the same, threshold is left out and
-        weight isn't scored. weights= as in bestLayout. Each backbone is kept as the edge
-        field backbone_<method> (click a method's name to show only it);
-        apply=true copies the winner into backbone (name= another) and shows
-        only its edges (showAll() brings the rest back)."""
+        weight isn't scored."""
         from .model import BOOL as BOOLEAN
         gr = g()
         wname = None if weight is None else str(getattr(weight, "name", weight))

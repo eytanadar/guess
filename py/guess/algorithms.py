@@ -80,10 +80,14 @@ def install(session):
     g = session.graph   # computed fields (betweenness, pagerank, ...) live in analysis.py
 
     def edgeBetweennessClusters(count, name="edgebetweenness_class"):
-        """edgeBetweennessClusters(count) splits the graph into `count`
-        communities with Girvan-Newman (removing the edges of highest
-        betweenness), stores each node's community in edgebetweenness_class
-        (0 = largest; name= another field) and returns the communities."""
+        """Splits the graph into communities with Girvan-Newman (removing the
+        edges of highest betweenness), stores each node's community in a field
+        (0 = largest) and returns the communities.
+
+        Arguments:
+            count  how many communities to split into (it stops at the first
+                   split with at least this many)
+            name   node field to store each node's community in"""
         nx = _nx()
         G = to_networkx(g, directed=False)
         comps = None
@@ -95,18 +99,22 @@ def install(session):
         return store_partition(g, comps, name, "community")
 
     def weakComponentClusters(name="weakcomponent_class"):
-        """weakComponentClusters(): the connected components (ignoring edge
-        direction), largest first; each node's component is stored in
-        weakcomponent_class (0 = largest; name= another field)."""
+        """The connected components (ignoring edge direction), largest first;
+        each node's component number is stored in a field (0 = largest).
+
+        Arguments:
+            name  node field to store each node's component in"""
         nx = _nx()
         comps = nx.connected_components(to_networkx(g, directed=False))
         return store_partition(g, comps, name, "component")
 
     def biComponentClusters(name="bicomponent_class"):
-        """biComponentClusters(): the biconnected components (ignoring edge
-        direction), largest first. A cut node belongs to several; the field
-        bicomponent_class (name= another) holds the largest one it is in, and
-        -1 for nodes in none (isolated nodes)."""
+        """The biconnected components (ignoring edge direction), largest first.
+        A cut node belongs to several; its field holds the largest one it is
+        in, and -1 for nodes in none (isolated nodes).
+
+        Arguments:
+            name  node field to store each node's component in"""
         nx = _nx()
         comps = nx.biconnected_components(to_networkx(g, directed=False))
         return store_partition(g, comps, name, "bicomponent")
@@ -164,7 +172,8 @@ def install(session):
                     random.setstate(state)
             make_from(G, name)
         fn.__name__ = name
-        fn.__doc__ = doc + " seed= picks the random graph (the same seed gives the same graph; seed=None, a new one each time)."
+        fn.__doc__ = (doc + "\n\nArguments:\n    seed  picks the random graph: the same seed gives the same"
+                      "\n          graph; None gives a new one each time")
         session.register_command(name, fn)
 
     gen("makeSimpleRandom", "makeSimpleRandom(nodes, edges): uniform random undirected graph.",

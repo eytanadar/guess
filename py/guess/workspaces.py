@@ -71,14 +71,21 @@ def install(session):
 
     @cmd
     def subgraph(seq=None, name=None, induced=False):
-        """subgraph(seq) makes a new graph of exactly what seq selects, keeping
-        fields, positions and look, and switches to it: a set of nodes gives
-        those nodes and the edges among them (subgraph(dept == "dept3")); a
-        set with edges gives just those edges and their endpoints, plus any
-        nodes listed (subgraph(freq > 100) is the heavy-tie network;
-        subgraph(shortestPath(a, b)) is the path). induced=true keeps every
-        edge among the selected nodes instead. subgraph(seq, "name") names
-        the new graph; use(name) goes back. As showOnly does for the display."""
+        """Makes a new graph of exactly what a set selects, keeping fields,
+        positions and look, and switches to it: a set of nodes gives those nodes
+        and the edges among them (subgraph(dept == "dept3")); a set with edges
+        gives just those edges and their endpoints, plus any nodes listed
+        (subgraph(freq > 100) is the heavy-tie network;
+        subgraph(shortestPath(a, b)) is the path). use(name) goes back. As
+        showOnly does for the display.
+
+        Arguments:
+            seq      the nodes and/or edges to keep (default: the current
+                     selection)
+            name     the new graph's name (default: the current graph's name plus
+                     "part")
+            induced  true keeps every edge among the selected nodes, even when
+                     seq lists edges"""
         items = list(elements_of(seq)) if seq is not None else list(session.ns.get("sel") or [])
         ids, eids = set(), set()
         for x in items:
@@ -96,39 +103,55 @@ def install(session):
 
     @cmd
     def project(field, keep, method="count", name=None, backbone=None, alpha=0.05, samples=200, seed=0):
-        """project(kind, "woman") turns a two-mode network (people and the
-        events, groups or papers they belong to) into a one-mode network of
-        just the nodes whose `kind` is "woman": two are linked when they share
-        a neighbor of the other kind. It opens as a new graph (the two-mode
-        one stays; use(name) goes back), keeping fields and positions. Each edge
-        gets `shared` (how many neighbors in common) and `weight`, by method:
-          "count"    the number shared (default)
-          "jaccard"  shared / neighbors of either (0..1; removes the size
-                     effect of very active nodes)
-          "newman"   each shared neighbor adds 1/(its degree - 1), so a
-                     small event counts more than a crowded one (fractional
-                     counting, as for co-authorship)
-          "sri"      the simple ratio index of animal behaviour: groups seen
-                     together / groups either was seen in (= "jaccard")
-          "hwi"      the half-weight index: together / the mean of the two
-                     animals' numbers of groups (2x / (a + b)), which allows
-                     for animals missed when present (Cairns and Schwager 1987)
-        Each kept node also gets `affiliations`: its number of other-kind
-        neighbors. E.g. project(kind, "event") gives the event network.
-        backbone= keeps only the links whose number of shared neighbors is
-        higher than chance (one-sided p < alpha, no correction for testing
-        many pairs), and stores p in each edge's field p:
-          "hypergeometric"  given the two nodes' numbers of neighbors
-                            (Tumminello et al. 2011)
-          "fdsm"            against `samples` random networks keeping every
-                            node's number of neighbors exactly (curveball
-                            swaps, seed=; Zweig and Kaufmann 2011)
-          "sdsm"            against the bipartite configuration model, which
-                            keeps them on average (Neal 2014)
-        For sightings of animals in groups, backbone="fdsm" is the
-        data-stream permutation test of preferred associations (Bejder et al.
-        1998): who is seen together more than their numbers of sightings
-        explain."""
+        """Turns a two-mode network (people and the events, groups or papers they
+        belong to) into a one-mode network of just the nodes of one kind: two
+        are linked when they share a neighbor of the other kind. It opens as a
+        new graph (the two-mode one stays; use(name) goes back), keeping fields
+        and positions. Each edge gets `shared` (how many neighbors in common)
+        and `weight` (set by method); each kept node gets `affiliations`, its
+        number of other-kind neighbors.
+
+        Arguments:
+            field     the node field that says which kind each node is
+            keep      the value of field for the nodes to keep
+            method    how `weight` is computed:
+                        "count"    the number shared (default)
+                        "jaccard"  shared / neighbors of either (0..1; removes
+                                   the size effect of very active nodes)
+                        "newman"   each shared neighbor adds 1/(its degree - 1),
+                                   so a small event counts more than a crowded
+                                   one (fractional counting, as for co-authorship)
+                        "sri"      the simple ratio index of animal behaviour:
+                                   groups seen together / groups either was seen
+                                   in (= "jaccard")
+                        "hwi"      the half-weight index: together / the mean of
+                                   the two animals' numbers of groups (2x / (a +
+                                   b)), which allows for animals missed when
+                                   present (Cairns and Schwager 1987)
+            name      the new graph's name (default: keep + " projection")
+            backbone  keep only the links whose number of shared neighbors is
+                      higher than chance (one-sided p < alpha, no correction for
+                      testing many pairs), storing p in each edge's field p:
+                        "hypergeometric"  given the two nodes' numbers of
+                                          neighbors (Tumminello et al. 2011)
+                        "fdsm"            against `samples` random networks
+                                          keeping every node's number of
+                                          neighbors exactly (curveball swaps;
+                                          Zweig and Kaufmann 2011)
+                        "sdsm"            against the bipartite configuration
+                                          model, which keeps them on average
+                                          (Neal 2014)
+                      Default: keep every link
+            alpha     the p-value cut-off for backbone (default 0.05)
+            samples   how many random networks backbone="fdsm" draws (default 200)
+            seed      seed for backbone="fdsm" (default 0)
+
+        For sightings of animals in groups, backbone="fdsm" is the data-stream
+        permutation test of preferred associations (Bejder et al. 1998): who is
+        seen together more than their numbers of sightings explain.
+
+        Example: project(kind, "woman"); project(kind, "event") gives the event
+        network"""
         from .model import Field
         gr = session.graph
         f = field if isinstance(field, Field) else gr.node_schema.get(str(field))
@@ -262,36 +285,51 @@ def install(session):
 
     @cmd
     def cocitation(method="count", name=None):
-        """cocitation() turns a citation network (citing paper -> cited
-        paper) into a new graph where two papers are linked when later
-        papers cite them together (Small 1973): `shared` counts those papers.
-        Papers often cited together are usually about the same thing.
-        method="salton" divides by the square root of the product of the two
-        papers' citation counts, so two famous papers aren't linked just for
-        being famous. It opens as a new graph with the same nodes, fields and
-        positions (use(name) goes back)."""
+        """Turns a citation network (citing paper -> cited paper) into a new graph
+        where two papers are linked when later papers cite them together (Small
+        1973): `shared` counts those papers. Papers often cited together are
+        usually about the same thing. It opens as a new graph with the same
+        nodes, fields and positions (use(name) goes back).
+
+        Arguments:
+            method  "count" (default): weight is the number of papers citing both;
+                    "salton" divides that by the square root of the product of the
+                    two papers' citation counts, so two famous papers aren't linked
+                    just for being famous
+            name    the new graph's name (default: "co-citation")"""
         citation_pairs(True, method, name)
 
     @cmd
     def bibliographicCoupling(method="count", name=None):
-        """bibliographicCoupling() turns a citation network (citing paper ->
-        cited paper) into a new graph where two papers are linked when they
-        cite the same earlier work (Kessler 1963): `shared` counts their
-        references in common. Unlike co-citation it is fixed once the papers
-        are published, so it suits new papers that nobody cites yet.
-        method="salton" divides by the square root of the product of their
-        numbers of references. Opens as a new graph like cocitation()."""
+        """Turns a citation network (citing paper -> cited paper) into a new graph
+        where two papers are linked when they cite the same earlier work
+        (Kessler 1963): `shared` counts their references in common. Unlike
+        co-citation it is fixed once the papers are published, so it suits new
+        papers that nobody cites yet. Opens as a new graph like cocitation().
+
+        Arguments:
+            method  "count" (default): weight is the number of shared references;
+                    "salton" divides that by the square root of the product of
+                    their numbers of references
+            name    the new graph's name (default: "coupling")"""
         citation_pairs(False, method, name)
 
     @cmd
     def newGraph(name="untitled"):
-        """newGraph(name) starts an empty graph and switches to it."""
+        """Starts an empty graph and switches to it.
+
+        Arguments:
+            name  the new graph's name (default "untitled"; a number is added if
+                  it is taken)"""
         empty = {"format": "guess-session", "version": persist.VERSION, "nodes": [], "edges": []}
         switch_to(fresh_name(str(name)), empty)
 
     @cmd
     def use(name):
-        """use(name) switches to another graph of this session (see graphNames())."""
+        """Switches to another graph of this session (see graphNames()).
+
+        Arguments:
+            name  the graph's name"""
         name = str(name)
         if name == ws["current"]:
             return
@@ -306,7 +344,10 @@ def install(session):
 
     @cmd
     def closeGraph(name):
-        """closeGraph(name) discards a graph that isn't the current one."""
+        """Discards a graph that isn't the current one.
+
+        Arguments:
+            name  the graph's name"""
         name = str(name)
         if name == ws["current"]:
             raise GuessError("can't close the current graph; use() another one first")
@@ -316,7 +357,10 @@ def install(session):
 
     @cmd
     def renameGraph(name):
-        """renameGraph(name) renames the current graph."""
+        """Renames the current graph.
+
+        Arguments:
+            name  the new name (must not be taken)"""
         name = str(name)
         if name in ws["stored"]:
             raise GuessError(f"there is already a graph {name!r}")

@@ -302,57 +302,78 @@ def install(session):
 
     @cmd
     def exportTGF(filename="graph.tgf"):
-        """exportTGF("graph.tgf") writes the graph as Trivial Graph Format (yEd):
-        node names and labels, then edges with their labels. makeFromTGF reads it
-        back (as directed edges). Offered as a download."""
+        """Writes the graph as Trivial Graph Format (yEd): node names and labels,
+        then edges with their labels. makeFromTGF reads it back (as directed
+        edges). Offered as a download.
+
+        Arguments:
+            filename  the name to save under (default "graph.tgf")"""
         text(filename, write_tgf(session.graph))
 
     @cmd
     def exportSIF(filename="graph.sif"):
-        """exportSIF("graph.sif") writes the graph as Cytoscape's SIF: one line per
-        edge (source, interaction, target; the interaction from the edge field
-        `interaction`, `relation` or `predicate`, or the label) and each
-        unconnected node on its own. Names only: no fields or positions. Offered
-        as a download."""
+        """Writes the graph as Cytoscape's SIF: one line per edge (source,
+        interaction, target; the interaction from the edge field `interaction`,
+        `relation` or `predicate`, or the label) and each unconnected node on
+        its own. Names only: no fields or positions. Offered as a download.
+
+        Arguments:
+            filename  the name to save under (default "graph.sif")"""
         text(filename, write_sif(session.graph))
 
     @cmd
     def exportNNF(filename="graph.nnf", network="graph"):
-        """exportNNF("graph.nnf") writes the graph as Cytoscape's nested network
-        format: each edge in its network (the edge field `network`, or
-        network=) with its interaction. Offered as a download."""
+        """Writes the graph as Cytoscape's nested network format: each edge in its
+        network with its interaction. Offered as a download.
+
+        Arguments:
+            filename  the name to save under (default "graph.nnf")
+            network   the network name for unconnected nodes and for edges with
+                      no `network` field value (default "graph")"""
         text(filename, write_nnf(session.graph, network))
 
     @cmd
     def exportXGMML(filename="graph.xgmml"):
-        """exportXGMML("graph.xgmml") writes the graph as XGMML (Cytoscape): names,
-        labels, every user field, positions, sizes, shapes, colors and edge
-        widths. makeFromXGMML reads it back. Offered as a download."""
+        """Writes the graph as XGMML (Cytoscape): names, labels, every user field,
+        positions, sizes, shapes, colors and edge widths. makeFromXGMML reads it
+        back. Offered as a download.
+
+        Arguments:
+            filename  the name to save under (default "graph.xgmml"); its stem
+                      also becomes the graph's title"""
         title = os.path.splitext(os.path.basename(filename))[0]
         text(filename, write_xgmml(session.graph, title))
 
     @cmd
     def exportDL(filename="graph.dl"):
-        """exportDL("graph.dl") writes the graph as UCINET DL (an edge list with
-        weights). UCINET ties are directed, so an undirected edge is written both
-        ways. Offered as a download."""
+        """Writes the graph as UCINET DL (an edge list with weights). UCINET ties
+        are directed, so an undirected edge is written both ways. Offered as a
+        download.
+
+        Arguments:
+            filename  the name to save under (default "graph.dl")"""
         text(filename, write_dl(session.graph))
 
     @cmd
     def exportVNA(filename="graph.vna"):
-        """exportVNA("graph.vna") writes the graph as NetDraw VNA: node fields,
-        positions, colors, sizes, labels and hidden nodes, and ties with their
-        weight and text fields (number edge fields are left out: VNA reads a
-        tie's only number as its weight). Ties are directed, so an undirected
-        edge is written both ways. Offered as a download."""
+        """Writes the graph as NetDraw VNA: node fields, positions, colors, sizes,
+        labels and hidden nodes, and ties with their weight and text fields
+        (number edge fields are left out: VNA reads a tie's only number as its
+        weight). Ties are directed, so an undirected edge is written both ways.
+        Offered as a download.
+
+        Arguments:
+            filename  the name to save under (default "graph.vna")"""
         text(filename, write_vna(session.graph))
 
     @cmd
     def exportTLP(filename="graph.tlp"):
-        """exportTLP("graph.tlp") writes the graph as a Tulip TLP file: labels,
-        positions, colors, sizes and every user field as properties. Tulip edges
-        are directed, so an undirected edge is written both ways. Offered as a
-        download."""
+        """Writes the graph as a Tulip TLP file: labels, positions, colors, sizes
+        and every user field as properties. Tulip edges are directed, so an
+        undirected edge is written both ways. Offered as a download.
+
+        Arguments:
+            filename  the name to save under (default "graph.tlp")"""
         text(filename, write_tlp(session.graph))
 
     def node_field(field):
@@ -364,19 +385,31 @@ def install(session):
 
     @cmd
     def exportPermutation(field, filename=None):
-        """exportPermutation(degree) writes a Pajek permutation (degree.per): each
-        vertex's place, 1 to n, when the nodes are sorted by the field (smallest
-        first), in the vertex order exportPajek uses. readPermutation reads it
-        back. Offered as a download."""
+        """Writes a Pajek permutation: each vertex's place, 1 to n, when the nodes
+        are sorted by a field (smallest first), in the vertex order exportPajek
+        uses. readPermutation reads it back. Offered as a download.
+
+        Arguments:
+            field     the node field to sort by
+            filename  the name to save under (default: the field's name plus
+                      ".per", e.g. degree.per)
+
+        Example: exportPermutation(degree)"""
         f = node_field(field)
         text(filename or f"{f.name}.per", write_permutation(session.graph, f))
 
     @cmd
     def exportCluster(nodes, filename="cluster.cls"):
-        """exportCluster(degree > 3) writes a Pajek cluster (.cls): the vertex
-        numbers of some nodes (a set, a list, or a BOOLEAN node field: its true
-        nodes), in the vertex order exportPajek uses. readCluster reads it back.
-        Offered as a download."""
+        """Writes a Pajek cluster (.cls): the vertex numbers of some nodes, in the
+        vertex order exportPajek uses. readCluster reads it back. Offered as a
+        download.
+
+        Arguments:
+            nodes     the nodes: a set, a list, or a true/false node field (its
+                      true nodes)
+            filename  the name to save under (default "cluster.cls")
+
+        Example: exportCluster(degree > 3)"""
         g = session.graph
         if isinstance(nodes, str) and nodes in g.node_schema:
             nodes = g.node_schema[nodes]
@@ -390,15 +423,22 @@ def install(session):
 
     @cmd
     def exportPajekZip(filename="graph.zip", partitions=None, vectors=None, clusters=None, permutations=None):
-        """exportPajekZip("graph.zip") writes a zip of Pajek files: the network
-        (graph.net), a project with everything in it (graph.paj, which Pajek
-        opens in one go), and a file per node field: a partition (.clu) for
-        whole numbers and for text that groups nodes (fewer distinct values
-        than half the nodes), a vector (.vec) for decimals, a cluster (.cls)
-        for true/false fields. partitions=, vectors=, clusters= and
-        permutations= (.per) choose the fields instead, e.g.
-        exportPajekZip("g.zip", partitions=[dept], vectors=pagerank). Offered
-        as a download."""
+        """Writes a zip of Pajek files: the network (graph.net), a project with
+        everything in it (graph.paj, which Pajek opens in one go), and a file
+        per node field. By default every field is written: a partition (.clu)
+        for whole numbers and for text that groups nodes (fewer distinct values
+        than half the nodes), a vector (.vec) for decimals, a cluster (.cls) for
+        true/false fields. Giving any of the field arguments writes just those
+        instead. Offered as a download.
+
+        Arguments:
+            filename      the name to save under (default "graph.zip")
+            partitions    node field(s) to write as partitions (.clu)
+            vectors       node field(s) to write as vectors (.vec)
+            clusters      true/false node field(s) to write as clusters (.cls)
+            permutations  node field(s) to write as permutations (.per)
+
+        Example: exportPajekZip("g.zip", partitions=[dept], vectors=pagerank)"""
         g = session.graph
 
         def pick(v):
@@ -434,20 +474,26 @@ def install(session):
 
     @cmd
     def exportExcel(filename="graph.xlsx"):
-        """exportExcel("graph.xlsx") writes an Excel workbook with an Edges sheet
-        (Source, Target, Type, Weight, Label, edge fields) and a Nodes sheet (Id,
-        Label, node fields), as exportCSV writes them; makeFromExcel reads it
-        back. Offered as a download."""
+        """Writes an Excel workbook with an Edges sheet (Source, Target, Type,
+        Weight, Label, edge fields) and a Nodes sheet (Id, Label, node fields),
+        as exportCSV writes them; makeFromExcel reads it back. Offered as a
+        download.
+
+        Arguments:
+            filename  the name to save under (default "graph.xlsx")"""
         _offer_bytes(session, filename, write_xlsx(excel_sheets(session.graph)))
         print(f"wrote {os.path.basename(filename)}")
 
     @cmd
     def exportRDF(filename="graph.nt"):
-        """exportRDF("graph.nt") writes the graph as RDF N-Triples (also valid
-        Turtle, so "graph.ttl" works): each node is a resource (its `uri` field,
-        or urn:guess:node:<name>) with an rdfs:label and its fields as typed
-        values; each edge a triple whose property is the edge's `predicate` (or
-        its label). Edge fields aren't written. makeFromRDF reads it back.
-        Offered as a download."""
+        """Writes the graph as RDF N-Triples (also valid Turtle): each node is a
+        resource (its `uri` field, or urn:guess:node:<name>) with an rdfs:label
+        and its fields as typed values; each edge a triple whose property is the
+        edge's `predicate` (or its label). Edge fields aren't written.
+        makeFromRDF reads it back. Offered as a download.
+
+        Arguments:
+            filename  the name to save under (default "graph.nt"; "graph.ttl"
+                      works too)"""
         text(filename, write_rdf(session.graph))
 

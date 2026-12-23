@@ -230,22 +230,26 @@ def install(session):
 
     @cmd
     def match(pattern, without=None, limit=10000, distinct=True, **conditions):
-        """match(pattern, name=condition, ...) finds every place a pattern
-        occurs, as in Cypher's MATCH. The pattern is ASCII art: nodes in
-        parentheses, (a) or (), joined by - (any direction), -> or <-, with
-        a name in brackets for an edge you want to refer to: -[r]-, -[r]->.
-        Commas join chains, "(a)-(b), (a)-(c)"; a name used twice is the same
-        node. Each name can take a condition, a set (dept == 'dept4', freq >
-        100, v1) or a function of the element:
+        """Finds every place a pattern occurs, as in Cypher's MATCH. Each name in
+        the pattern can take a condition, given as name=condition after the other
+        arguments: a set (dept == 'dept4', freq > 100, v1) or a function of the
+        element. Different names are different nodes. Returns the matches (each
+        a set of its nodes and edges, with the names as attributes: m[0].a); m.a
+        is everything bound to a, so m.a.color = red.
           match("(a)-[r]-(b)", a=dept == 'dept4', b=dept == 'dept9', r=freq > 100)
           match("(a)-(b)-(c)-(a)")                       triangles
           match("(a)-(b)-(c)", without="(a)-(c)")        open triads
-        without= is a pattern over the same names that must not also occur.
-        Different names are different nodes. Returns the matches (each a set
-        of its nodes and edges, with the names as attributes: m[0].a); m.a
-        is everything bound to a, so m.a.color = red. The same nodes and
-        edges matched in another order count once (distinct=false keeps
-        both); at most `limit` matches."""
+
+        Arguments:
+            pattern   ASCII art: nodes in parentheses, (a) or (), joined by -
+                      (any direction), -> or <-, with a name in brackets for an
+                      edge you want to refer to: -[r]-, -[r]->. Commas join
+                      chains, "(a)-(b), (a)-(c)"; a name used twice is the same
+                      node
+            without   a pattern over the same names that must not also occur
+            limit     the most matches to return (default 10000)
+            distinct  true counts the same nodes and edges matched in another
+                      order once; false keeps both"""
         names, rels, roles, rows, full = search(pattern, without, conditions, int(limit), distinct)
         out = []
         for bind, found in rows:
@@ -266,13 +270,18 @@ def install(session):
 
     @cmd
     def countPattern(pattern, at=None, name="pattern_count", without=None, **conditions):
-        """countPattern(pattern, name=condition, ...) counts, for every node,
-        the matches of a pattern it takes part in as `at` (default: the
-        pattern's first named node), and stores the count in a field
-        (pattern_count; name= another), as Cypher's COUNT { } does:
+        """Counts, for every node, the matches of a pattern it takes part in, and
+        stores the count in a field, as Cypher's COUNT { } does. Conditions are
+        given as name=condition, as in match(). Returns the field.
           countPattern("(n)-(m)", m=dept == 'dept9', name="dept9_ties")
           countPattern("(n)-(a)-(b)-(n)", name="triangles")
-        Conditions and without= as in match(). Returns the field."""
+
+        Arguments:
+            pattern  the pattern, as in match()
+            at       the name in the pattern whose node gets the count (default:
+                     the pattern's first named node)
+            name     the node field for the count (default pattern_count)
+            without  a pattern that must not also occur, as in match()"""
         names, rels = parse(pattern)
         named = [n for n in names if not n.startswith("_")]
         anchor = at if at is not None else (named[0] if named else None)
@@ -298,21 +307,32 @@ def install(session):
     @cmd
     def paths(source, target=None, length=None, via=None, avoid=None, direction="both", k=None,
               weight=None, limit=1000):
-        """paths(source, target) finds paths between nodes or sets of nodes, as
-        Cypher's variable-length patterns and Gremlin's repeat() do:
+        """Finds paths between nodes or sets of nodes, as Cypher's variable-length
+        patterns and Gremlin's repeat() do. Between two sets, the shortest are
+        the shortest between any pair. Returns the paths, each a set of its nodes
+        and edges in order with .length (edges) and .cost; so paths(v1,
+        v40).color = red, p.shortest(), p.where(lambda p: ...), p.length.
           paths(v1, v40)                          all shortest paths
           paths(v1, dept == 'dept9', length=(2, 4))   every simple path of 2 to 4 edges
           paths(v1, length=3)                     every path of 3 edges from v1
           paths(v1, v40, k=5)                     the 5 shortest (k shortest paths)
-        via= only uses those edges (freq > 50, or a function of the edge);
-        avoid= keeps those nodes off the path's inside (dept == 'dept1');
-        direction="out" follows directed edges forward (undirected edges
-        always count); weight= an edge field read as each edge's length
-        (for the shortest and k shortest). Between two sets, the shortest
-        are the shortest between any pair. Returns the paths, each a set of
-        its nodes and edges in order with .length (edges) and .cost; so
-        paths(v1, v40).color = red, p.shortest(), p.where(lambda p: ...),
-        p.length. At most `limit` paths."""
+
+        Arguments:
+            source     the node or set of nodes paths start from
+            target     the node or set of nodes they end at (default: anywhere,
+                       which needs length)
+            length     a number of edges, or (shortest, longest), e.g. (2, 4):
+                       every simple path of that length (default: the shortest
+                       paths)
+            via        only use these edges: a set (freq > 50) or a function of
+                       the edge
+            avoid      keep these nodes off the path's inside (dept == 'dept1')
+            direction  "both", or "out" to follow directed edges forward only
+                       (undirected edges always count)
+            k          return the k shortest paths
+            weight     an edge field read as each edge's length, for the shortest
+                       and k shortest (default: each edge 1)
+            limit      the most paths to return (default 1000)"""
         if direction not in ("both", "out"):
             raise GuessError('direction should be "both" or "out"')
         S = nodes_of(source, "source")

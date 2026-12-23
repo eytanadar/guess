@@ -221,11 +221,16 @@ def install(session):
 
     @cmd
     def toNetworkX(directed=None, visibleOnly=False):
-        """toNetworkX() returns the graph as a networkx graph, to use any networkx
-        algorithm: node keys are node names, and every field (dept, color, x, y,
-        pagerank once used, ...) is an attribute; positions are also `pos`.
-        directed=True/False forces the type (a mixed graph becomes directed, with
-        undirected edges both ways); visibleOnly=True leaves out hidden elements.
+        """Return the graph as a networkx graph, to use any networkx algorithm:
+        node keys are node names, and every field (dept, color, x, y, pagerank
+        once used, ...) is an attribute; positions are also `pos`.
+
+        Arguments:
+            directed     true or false forces the type (a mixed graph becomes
+                         directed, with undirected edges both ways); default:
+                         from the edges
+            visibleOnly  true leaves out hidden elements
+
         Bring results back with setField:
             import networkx as nx
             setField(nx.katz_centrality(toNetworkX()), "katz")"""
@@ -233,12 +238,17 @@ def install(session):
 
     @cmd
     def fromNetworkX(G, name=None):
-        """fromNetworkX(G) replaces the graph with networkx graph G: its node and
-        edge attributes become fields (types from the values), `pos` or x/y give
-        positions (otherwise a spring layout), and direction is kept. String keys
-        become node names; other keys become n0, n1, ... with the original in
-        `nxkey`. fromNetworkX(G, "name") opens it in a new tab instead and
-        switches to it (use("main") goes back)."""
+        """Replace the graph with a networkx graph: its node and edge attributes
+        become fields (types from the values), `pos` or x/y give positions
+        (otherwise a spring layout), and direction is kept. String keys become
+        node names; other keys become n0, n1, ... with the original in `nxkey`.
+
+        Arguments:
+            G     the networkx graph
+            name  open it in a new tab with this name instead and switch to
+                  it (use("main") goes back)
+
+        Example: fromNetworkX(G)"""
         if not hasattr(G, "nodes") or not hasattr(G, "is_directed"):
             raise GuessError("fromNetworkX needs a networkx graph")
         if name is not None:
@@ -251,11 +261,21 @@ def install(session):
 
     @cmd
     def setField(values, name, kind=None):
-        """setField(values, "name") stores a result as a field: a dict from nodes
-        (or node names) to values, as networkx centralities return; a dict from
-        node pairs (a, b) to values gives an edge field; a list of node sets (as
-        community algorithms return) gives each node its set's index, largest
-        first. The type is taken from the values. Returns the field.
+        """Store a result as a field. The type is taken from the values.
+        Returns the field.
+
+        Arguments:
+            values  a dict from nodes (or node names) to values, as networkx
+                    centralities return; a dict from node pairs (a, b) or
+                    edges to values gives an edge field; a list of node sets
+                    (as community algorithms return) gives each node its
+                    set's index, largest first
+            name    the field's name
+            kind    "edge" makes an edge field from pair keys (default: an
+                    edge field when every key is a pair or an edge, else a
+                    node field)
+
+        Examples:
             setField(nx.core_number(toNetworkX()), "core")
             setField(nx.community.greedy_modularity_communities(toNetworkX()), "greedy")"""
         gr = g()
@@ -323,10 +343,14 @@ def install(session):
 
     @cmd
     def makeSample(name=None):
-        """makeSample("karate") loads a classic network: karate, lesmis,
-        florentine, davis, petersen, kite, tutte, dodecahedron, caveman, org.
-        makeSample() lists them. They come with their attributes (karate's
-        `club`, lesmis' `weight`, davis' `bipartite`) and a spring layout."""
+        """Load a classic network. They come with their attributes (karate's
+        `club`, lesmis' `weight`, davis' `bipartite`) and a spring layout.
+
+        Arguments:
+            name  karate, lesmis, florentine, davis, petersen, kite, tutte,
+                  dodecahedron, caveman or org (default: list them)
+
+        Example: makeSample("karate")"""
         samples = _samples()
         if name is None:
             for k, (_b, desc) in samples.items():

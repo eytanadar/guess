@@ -200,19 +200,26 @@ def install(session):
     # ---- forest fire -------------------------------------------------------------
     @cmd
     def makeForestFire(n, forward=0.37, backward=0.32, seed=0, directed=True, layout=True):
-        """makeForestFire(n) grows a network by the forest fire model
-        (Leskovec, Kleinberg & Faloutsos 2005; ported from SNAP): each new node
-        picks a random existing node as its ambassador and links to it, then
-        "burns" outwards: from every node reached it follows a random number of
-        that node's out-links (geometric, mean forward / (1 - forward)) and
-        in-links (mean backward / (1 - backward)) to nodes not yet reached,
-        and links to every node the fire reaches. Like real networks it gets
-        heavy-tailed degrees, communities and densification (edges grow faster
-        than nodes, so the mean degree rises) with a shrinking diameter.
-        forward=0.37, backward=0.32 are the paper's values; higher values give
-        much denser graphs. Edges point from the new node to the old one
-        (directed=false makes them undirected). The field `born` gives every
-        node's and edge's arrival step, so revealUpTo(step) replays the growth."""
+        """Grows a network by the forest fire model (Leskovec, Kleinberg & Faloutsos
+        2005; ported from SNAP): each new node picks a random existing node as its
+        ambassador and links to it, then "burns" outwards: from every node reached
+        it follows a random number of that node's out-links (geometric, mean
+        forward / (1 - forward)) and in-links (mean backward / (1 - backward)) to
+        nodes not yet reached, and links to every node the fire reaches. Like real
+        networks it gets heavy-tailed degrees, communities and densification
+        (edges grow faster than nodes, so the mean degree rises) with a shrinking
+        diameter. The field `born` gives every node's and edge's arrival step, so
+        revealUpTo(step) replays the growth.
+
+        Arguments:
+            n         how many nodes
+            forward   forward burning probability (0.37 is the paper's value;
+                      higher values give much denser graphs)
+            backward  backward burning probability (0.32 is the paper's value)
+            seed      random seed (the same seed gives the same graph)
+            directed  true: edges point from the new node to the old one; false:
+                      undirected
+            layout    true lays the new graph out (frLayout up to 3000 nodes)"""
         n, forward, backward = int(n), float(forward), float(backward)
         if n < 2:
             raise GuessError("makeForestFire: n should be at least 2")
@@ -250,16 +257,15 @@ def install(session):
 
     @cmd
     def sampleGraph(n, method="forestfire", seed=0, name=None, seeds=None):
-        """sampleGraph(100) opens a sample of about 100 nodes of the current
-        graph in a new tab (keeping fields, positions and look; use() goes
-        back) and shows how it compares with the whole: nodes, edges, mean
-        degree, clustering and components. Methods (Leskovec & Faloutsos 2006):
-          "forestfire"  (default) burn outwards from a random node, following
-                        a geometric number of each reached node's links
-                        (mean 2.3, ignoring direction), restarting elsewhere
-                        when the fire dies; the sample keeps the edges among
-                        the burned nodes. Best at keeping degree and
-                        clustering shapes
+        """Opens a sample of the current graph in a new tab (keeping fields,
+        positions and look; use() goes back) and shows how it compares with the
+        whole: nodes, edges, mean degree, clustering and components. Methods
+        (Leskovec & Faloutsos 2006):
+          "forestfire"  burn outwards from a random node, following a geometric
+                        number of each reached node's links (mean 2.3, ignoring
+                        direction), restarting elsewhere when the fire dies; the
+                        sample keeps the edges among the burned nodes. Best at
+                        keeping degree and clustering shapes
           "randomwalk"  walk from a random node, flying back to it with
                         probability 0.15 a step (jumping to a new start if
                         stuck); edges among the visited nodes
@@ -268,18 +274,26 @@ def install(session):
           "edges"       random edges and their ends, until about n nodes
                         (keeps only the chosen edges; favors hubs)
         and the schemes of survey and measurement studies (Crane 2018, ch. 3):
-          "snowball"    from `seeds` random people, ask each for their
-                        contacts, then ask those, wave by wave, until about
-                        n nodes; the last wave isn't asked, so ties among
-                        its members are missing
-          "ego"         random egos, each with their contacts and the ties
-                        among those (the ego networks a survey collects)
+          "snowball"    from `seeds` random people, ask each for their contacts,
+                        then ask those, wave by wave, until about n nodes; the
+                        last wave isn't asked, so ties among its members are
+                        missing
+          "ego"         random egos, each with their contacts and the ties among
+                        those (the ego networks a survey collects)
           "traceroute"  shortest paths from `seeds` random sources to random
-                        targets (as traceroute maps the Internet), keeping
-                        only the edges on the paths; it makes even a random
-                        graph's degrees look heavy-tailed
-        seeds: the number of starting points for snowball and traceroute
-        (default 1 and 3)."""
+                        targets (as traceroute maps the Internet), keeping only
+                        the edges on the paths; it makes even a random graph's
+                        degrees look heavy-tailed
+
+        Arguments:
+            n       about how many nodes to sample
+            method  one of the methods above
+            seed    random seed (the same seed gives the same sample)
+            name    name of the new tab (default: the graph's name + " sample")
+            seeds   number of starting points for "snowball" and "traceroute"
+                    (default: 1 and 3)
+
+        Example: sampleGraph(100)"""
         gr = session.graph
         nodes = gr._nodes_list()
         n = int(n)
@@ -408,16 +422,20 @@ def install(session):
 
     @cmd
     def densification(time, steps=20, show=True):
-        """densification(year) asks whether a growing network gets denser: as
-        it grows, edges e(t) ~ nodes(t)^a (Leskovec, Kleinberg & Faloutsos
-        2005). `time` is an edge field (a number or date); the network at time t
-        is the edges up to t and the nodes they touch, measured at `steps` times;
-        repeated ties between the same two nodes count once.
-        a = 1: mean degree stays the same as it grows (sparse, as most models
-        assume); a > 1: it densifies (1.1-1.7 in citation, patent and
-        collaboration networks); a = 2: a fixed share of all pairs (dense, as
-        graphon models imply). Returns {"a", "points"} and, when show, draws
-        the log-log line with its fit."""
+        """Asks whether a growing network gets denser: as it grows, edges e(t) ~
+        nodes(t)^a (Leskovec, Kleinberg & Faloutsos 2005). The network at time t
+        is the edges up to t and the nodes they touch; repeated ties between the
+        same two nodes count once. a = 1: mean degree stays the same as it grows
+        (sparse, as most models assume); a > 1: it densifies (1.1-1.7 in citation,
+        patent and collaboration networks); a = 2: a fixed share of all pairs
+        (dense, as graphon models imply). Returns {"a", "points"}.
+
+        Arguments:
+            time   edge field (a number or date) saying when each edge appeared
+            steps  at how many times to measure the network
+            show   true draws the log-log line with its fit
+
+        Example: densification(year)"""
         import numpy as np
         f = as_field(session.graph, time, "densification's time", (EDGE,))
         timed = sorted(((f.get(e), e) for e in session.graph._edges_list() if f.get(e) not in (None, "")),
@@ -501,13 +519,12 @@ def install(session):
     @cmd
     def inferNetwork(time, model="netinf", edges=None, alpha=1.0, delay="exponential",
                      horizon=None, name="inferred"):
-        """inferNetwork(cascades) guesses who infected whom (or who copied
-        whom) from nothing but when each node was infected, in many
-        cascades (outbreaks, rumors, adoptions, citations of one idea). It
-        opens a new tab, `name` ("inferred"), with the current graph's nodes
+        """Guesses who infected whom (or who copied whom) from nothing but when each
+        node was infected, in many cascades (outbreaks, rumors, adoptions,
+        citations of one idea). It opens a new tab with the current graph's nodes
         (and any new names in the data) and the inferred directed edges, from
-        likely infector to infected, with `weight` (see below) and `rank`
-        (1 = strongest). Cascades can be:
+        likely infector to infected, with `weight` (see model) and `rank` (1 =
+        strongest). Cascades can be:
           a node field             one cascade: infected_at from spread()
                                    (missing or negative = never infected)
           [field1, field2, ...]    one cascade per field
@@ -515,26 +532,34 @@ def install(session):
           [(c, node, time), ...]   events; c names the cascade
           "events.csv"             rows cascade,node,time (or node,time: one cascade)
         A node can be in many cascades; only the earliest time in each counts.
-        Models:
-          "netinf"   (default) NetInf (Gomez-Rodriguez, Leskovec & Krause
-                     2010): greedily adds the edges that best explain every
-                     cascade as a tree, each infection blamed on its likeliest
-                     earlier infector. edges= how many (default: as many as
-                     nodes seen in the cascades). weight = the edge's gain in
-                     log-likelihood when it was added
-          "netrate"  NetRate (Gomez-Rodriguez, Balduzzi & Schoelkopf 2011):
-                     a transmission rate for every pair, the convex maximum
-                     likelihood that also uses who was NOT infected (until the
-                     cascade's last infection, or its first + horizon: give
-                     the observation window when you know it, it helps).
-                     weight = the rate (expected transmissions per unit of
-                     time); keeps the edges= highest rates (same default)
-        delay: how long transmission takes, "exponential" (default; alpha is
-        the rate, 1 / the mean delay), "powerlaw" (alpha > 1 the exponent) or
-        "rayleigh". Only infections strictly later than the infector count.
-        If the graph you came from has edges, says how many inferred edges
-        it contains (precision) and how many of its edges were found (recall).
-        A few hundred nodes and cascades take seconds."""
+        Only infections strictly later than the infector count. If the graph you
+        came from has edges, says how many inferred edges it contains (precision)
+        and how many of its edges were found (recall). A few hundred nodes and
+        cascades take seconds.
+
+        Arguments:
+            time     the cascades, in any of the forms above
+            model    "netinf": NetInf (Gomez-Rodriguez, Leskovec & Krause 2010)
+                     greedily adds the edges that best explain every cascade as a
+                     tree, each infection blamed on its likeliest earlier infector;
+                     weight = the edge's gain in log-likelihood when it was added.
+                     "netrate": NetRate (Gomez-Rodriguez, Balduzzi & Schoelkopf
+                     2011) finds a transmission rate for every pair, the convex
+                     maximum likelihood that also uses who was NOT infected; weight
+                     = the rate (expected transmissions per unit of time)
+            edges    how many edges to keep (default: as many as nodes seen in the
+                     cascades)
+            alpha    the delay's parameter: for "exponential" the rate (1 / the
+                     mean delay), for "powerlaw" the exponent (above 1), for
+                     "rayleigh" its rate; used by netinf only
+            delay    how long transmission takes: "exponential", "powerlaw" or
+                     "rayleigh"
+            horizon  for netrate, the observation window: a cascade is watched
+                     until its first infection + horizon (default: until its last
+                     infection); give it when you know it, it helps
+            name     name of the new tab
+
+        Example: inferNetwork(infected_at)"""
         model = str(model).lower()
         if model not in ("netinf", "netrate"):
             raise GuessError('inferNetwork: model should be "netinf" or "netrate"')

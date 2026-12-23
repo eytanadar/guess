@@ -598,12 +598,16 @@ def install(session):
 
     @cmd
     def collectiveInfluence(l=2, name="ci"):  # noqa: E741 - the paper's name
-        """collectiveInfluence() stores each node's collective influence (Morone
-        and Makse 2015) in the field ci: (k - 1) times the sum of (k - 1) over
-        the nodes exactly l steps away (l=2). High CI marks the nodes whose
-        removal breaks the network apart soonest, including ones that are
-        not hubs but sit next to many; dismantle("ci") removes them one at a
-        time, recomputing as it goes. Returns the field."""
+        """Stores each node's collective influence (Morone and Makse 2015): (k - 1)
+        times the sum of (k - 1) over the nodes exactly l steps away, where k is
+        degree. High CI marks the nodes whose removal breaks the network apart
+        soonest, including ones that are not hubs but sit next to many;
+        dismantle("ci") removes them one at a time, recomputing as it goes.
+        Returns the field.
+
+        Arguments:
+            l     how many steps out to look (default 2)
+            name  the node field to store the scores in (default ci)"""
         nodes, adj = adjacency(g())
         c = ci_scores(len(nodes), adj, [True] * len(nodes), int(l))
         f = g().addNodeField(str(getattr(name, "name", name)), "DOUBLE", 0.0)
@@ -613,31 +617,36 @@ def install(session):
 
     @cmd
     def dismantle(method="ci", target=0.1, reinsert=False, l=2, seed=0, name="attack_order", show=True):  # noqa: E741
-        """dismantle() removes nodes, as an attacker would, until the largest
-        connected piece holds at most target= of the nodes (0.1), and says
-        how many it took. The graph isn't changed. method= the attack:
-          "degree", "betweenness", "pagerank"   highest first, ranked once
-          "adaptive degree", "adaptive betweenness", "adaptive pagerank"
-                         ranked again as nodes go (betweenness and PageRank
-                         every 1% of the nodes)
-          "ci"           collective influence (Morone and Makse 2015), l=2
-                         steps out, recomputed as nodes go
-          "corehd"       the highest degree in the 2-core until there is no
-                         core, then trees cut at their centers (Zdeborova
-                         et al. 2016); fast and among the best
-          "random"       failures, for comparison
-          or a node field (highest first).
-        reinsert=true then puts back the removed nodes the attack didn't
-        need, those that join the smallest pieces first (Braunstein et al.
-        2016): it lowers the count for every method.
-        Stores the order of removal in the node field attack_order (1 =
-        first; attack_order >> color shows it; name= another), charts the
-        largest piece against the share removed, and returns {"nodes":
-        removed nodes in order, "removed": how many, "share": as a share of
-        all nodes, "auc": area under the curve up to the target (lower
-        means a faster break-up; the measure in Artime et al. 2024),
-        "curve": [(share removed, largest piece share)]}. Direction is
-        ignored. bestAttack() compares the methods."""
+        """Removes nodes, as an attacker would, until the largest connected piece
+        holds at most `target` of the nodes, and says how many it took. The graph
+        isn't changed. Stores the order of removal in a node field (1 = first;
+        attack_order >> color shows it), charts the largest piece against the
+        share removed, and returns {"nodes": removed nodes in order, "removed":
+        how many, "share": as a share of all nodes, "auc": area under the curve
+        up to the target (lower means a faster break-up; the measure in Artime
+        et al. 2024), "curve": [(share removed, largest piece share)]}. Direction
+        is ignored. bestAttack() compares the methods.
+
+        Arguments:
+            method    the attack, or a node field (highest first):
+                      "degree", "betweenness", "pagerank": highest first, ranked
+                      once; "adaptive degree", "adaptive betweenness", "adaptive
+                      pagerank": ranked again as nodes go (betweenness and
+                      PageRank every 1% of the nodes); "ci": collective influence
+                      (Morone and Makse 2015), recomputed as nodes go; "corehd":
+                      the highest degree in the 2-core until there is no core,
+                      then trees cut at their centers (Zdeborova et al. 2016),
+                      fast and among the best; "random": failures, for comparison
+            target    stop when the largest piece holds at most this share of the
+                      nodes, between 0 and 1 (default 0.1)
+            reinsert  true puts back the removed nodes the attack didn't need,
+                      those that join the smallest pieces first (Braunstein et
+                      al. 2016); it lowers the count for every method
+            l         for "ci": how many steps out to look (default 2)
+            seed      random seed, for "random" and tie-breaking
+            name      the node field for the order of removal (default
+                      attack_order)
+            show      true prints the result and draws the chart"""
         nodes, adj = adjacency(g())
         n = len(nodes)
         if n < 2:
@@ -675,16 +684,23 @@ def install(session):
 
     @cmd
     def bestAttack(methods=None, target=0.1, reinsert=False, weights=None):
-        """bestAttack() runs several dismantling attacks (dismantle) and ranks
-        them by how fast they break the network: auc (area under the
-        largest-piece curve up to the target; lower) and removed (the share
-        of nodes it took; lower). By default: degree, adaptive degree,
-        betweenness, adaptive betweenness, collective influence (l=1 and 2),
-        CoreHD and random failures. methods= your own list, as dismantle
-        calls (paramGrid(dismantle, method=["ci", "corehd"], reinsert=[false,
-        true])). Each attack's order is kept in the field attack_1,
-        attack_2, ...; click a method's name to color by it. weights= as
-        in bestLayout. The graph isn't changed."""
+        """Runs several dismantling attacks (dismantle) and ranks them by how fast
+        they break the network: auc (area under the largest-piece curve up to the
+        target; lower) and removed (the share of nodes it took; lower). Each
+        attack's order is kept in the field attack_1, attack_2, ...; click a
+        method's name to color by it. The graph isn't changed.
+
+        Arguments:
+            methods   your own list of dismantle calls as strings, e.g.
+                      paramGrid(dismantle, method=["ci", "corehd"],
+                      reinsert=[false, true]) (default: degree, adaptive degree,
+                      betweenness, adaptive betweenness, collective influence
+                      with l=1 and 2, CoreHD and random failures)
+            target    passed to each attack that doesn't set its own (default 0.1)
+            reinsert  true passes reinsert=true to each attack that doesn't set it
+            weights   how much each measure counts in the ranking, as in
+                      bestLayout: a dict such as {"auc": 2, "removed": 1}, or one
+                      measure's name to rank by it alone"""
         from .best import label_of, quiet, rank, run, table, weights_for, _with_arg
         cands = (ATTACKS if methods is None else [methods] if isinstance(methods, str) else list(methods))
         wts = weights_for("bestAttack", weights, ATTACK_MEASURES)
@@ -712,18 +728,25 @@ def install(session):
 
     @cmd
     def missingData(measure="degree", kind="nodes", shares=None, trials=100, seed=0, show=True):
-        """missingData(betweenness) asks how much a measure can be trusted when
-        some of the network is missing, as archaeological networks always are
-        (Brughmans and Peeples, Archaeological Network Science, chapter 5;
-        Borgatti et al. 2006): it removes a random share of the nodes (or,
-        kind="edges", of the edges), computes the measure again, and compares
-        the surviving nodes' values with the full network's by rank
-        correlation (Spearman's rho: 1 = the same order, 0 = none of it).
-        shares= the shares removed (default 0.1, 0.2, ... 0.9), each
-        `trials` times (100). measure= a node field (betweenness, pagerank,
-        coreness, ...) or "degree". Returns a table (missing, mean rho and the
-        5th and 95th percentiles) and, with show=true, plots it. The graph
-        isn't changed."""
+        """Asks how much a measure can be trusted when some of the network is
+        missing, as archaeological networks always are (Brughmans and Peeples,
+        Archaeological Network Science, chapter 5; Borgatti et al. 2006): it
+        removes a random share of the nodes or edges, computes the measure again,
+        and compares the surviving nodes' values with the full network's by rank
+        correlation (Spearman's rho: 1 = the same order, 0 = none of it). Returns
+        a table (missing, mean rho and the 5th and 95th percentiles). The graph
+        isn't changed.
+
+        Arguments:
+            measure  a node field (betweenness, pagerank, coreness, ...) or
+                     "degree"
+            kind     what goes missing: "nodes" or "edges"
+            shares   the shares removed, a list (default 0.1, 0.2, ... 0.9)
+            trials   how many random removals at each share (default 100)
+            seed     random seed
+            show     true plots the table
+
+        Example: missingData(betweenness)"""
         import numpy as np
         from .communication import spearman
         gr = g()
@@ -774,26 +797,37 @@ def install(session):
     @cmd
     def robustness(orders=("random", "degree"), trials=5, seed=0, show=True, target=0.5, edges=False,
                    measure="largest", second=False):
-        """robustness() asks how the network falls apart as nodes fail: for
-        each way of removing nodes it gives the share of nodes still in the
-        largest connected piece after removing each share of them, and plots
-        the curves. orders: "random" (failures; averaged over `trials`
-        random orders), "degree", "betweenness" or "pagerank" (attacks,
-        ranked once at the start), "adaptive" or "adaptive degree", "adaptive
-        betweenness", "adaptive pagerank" (ranked again as nodes go), "ci",
-        "corehd" (as in dismantle), or a node field (highest first). The
-        graph isn't changed. Returns {order: [(removed share, largest-piece
-        share), ...]} and prints, for each order, the robustness R (the
-        mean largest-piece share over all removals, Schneider et al. 2011;
-        0.5 at best, lower is more fragile) and the share removed at which
-        the largest piece drops below target= (half). Many real networks
-        shrug off random failures but break quickly under attack.
-        second=true also charts the second-largest piece, dashed: it peaks
-        where the network breaks apart. measure="efficiency" charts global
-        efficiency (mean 1/distance over pairs, as a share of its starting
-        value) instead of the largest piece, at 40 points. edges=true attacks links instead: orders
-        "random", "betweenness", "adaptive betweenness" (edge betweenness)
-        or an edge field, against the share of links removed."""
+        """Asks how the network falls apart as nodes fail: for each way of removing
+        nodes it gives the share of nodes still in the largest connected piece
+        after removing each share of them, and plots the curves. The graph isn't
+        changed. Returns {order: [(removed share, largest-piece share), ...]}
+        and prints, for each order, the robustness R (the mean largest-piece
+        share over all removals, Schneider et al. 2011; 0.5 at best, lower is
+        more fragile) and the share removed at which the largest piece drops
+        below `target`. Many real networks shrug off random failures but break
+        quickly under attack.
+
+        Arguments:
+            orders   a list of ways to remove nodes (or one): "random"
+                     (failures), "degree", "betweenness" or "pagerank" (attacks,
+                     ranked once at the start), "adaptive" or "adaptive degree",
+                     "adaptive betweenness", "adaptive pagerank" (ranked again as
+                     nodes go), "ci", "corehd" (as in dismantle), or a node field
+                     (highest first). With edges=true: "random", "betweenness",
+                     "adaptive betweenness" (edge betweenness) or an edge field
+                     (default "random" and "degree")
+            trials   how many random orders "random" averages over (default 5)
+            seed     random seed
+            show     true prints R for each order and draws the chart
+            target   the largest-piece share whose crossing is reported
+                     (default 0.5, half)
+            edges    true attacks links instead of nodes, against the share of
+                     links removed
+            measure  what is charted: "largest" (the largest piece) or
+                     "efficiency" (global efficiency, mean 1/distance over pairs,
+                     as a share of its starting value, at 40 points)
+            second   true also charts the second-largest piece, dashed: it peaks
+                     where the network breaks apart"""
         gr = g()
         nodes, adj = adjacency(gr)
         n = len(nodes)
@@ -879,18 +913,23 @@ def install(session):
 
     @cmd
     def overloadCascade(seeds=1, alpha=0.2, name="failed", show=True):
-        """overloadCascade(seeds, alpha) runs a Motter-Lai cascade (2002), the
-        model of blackouts in power grids: each node's load is its
-        betweenness (how many shortest paths pass through it) and it can carry
-        (1 + alpha) times its starting load. The seed nodes fail; loads are
-        recomputed on what's left, and every node now over its capacity fails
-        too, until none is. seeds: nodes, or a number to fail that many of
-        the most loaded. Stores the step at which each node failed in the
-        field failed (0 = the seeds; name= another), prints each step and
-        returns {"failed": count, "share": of all nodes, "steps": , "largest":
-        largest piece share left, "history": [(step, failed so far, largest
-        share)]}. The graph isn't changed. Recomputing betweenness each step
-        costs about n x m: up to a few thousand nodes."""
+        """Runs a Motter-Lai cascade (2002), the model of blackouts in power grids:
+        each node's load is its betweenness (how many shortest paths pass through
+        it) and it can carry (1 + alpha) times its starting load. The seed nodes
+        fail; loads are recomputed on what's left, and every node now over its
+        capacity fails too, until none is. Returns {"failed": count, "share": of
+        all nodes, "steps": , "largest": largest piece share left, "history":
+        [(step, failed so far, largest share)]}. The graph isn't changed.
+        Recomputing betweenness each step costs about n x m: up to a few thousand
+        nodes.
+
+        Arguments:
+            seeds  the nodes that fail first, or a number to fail that many of
+                   the most loaded (default 1)
+            alpha  spare capacity, 0 or more (default 0.2)
+            name   the node field for the step at which each node failed (0 =
+                   the seeds; default failed)
+            show   true prints each step and the outcome"""
         nodes, adj = adjacency(g())
         n = len(nodes)
         if n < 2:
@@ -936,13 +975,18 @@ def install(session):
 
     @cmd
     def bootstrapPercolation(k=2, trials=10, seed=0, show=True):
-        """bootstrapPercolation(k) asks how much of the network ends up active
-        when a random share f of the nodes starts active and any node with
-        at least k active neighbors becomes active too, until nothing
-        changes. Returns [(f, final active share)] for f from 0 to 1 and
-        charts it: for k >= 2 the jump to (nearly) everything is sudden, a
-        discontinuous transition (Artime et al. 2024, Fig. 1d). Averaged
-        over trials. The graph isn't changed."""
+        """Asks how much of the network ends up active when a random share f of the
+        nodes starts active and any node with at least k active neighbors
+        becomes active too, until nothing changes. Returns [(f, final active
+        share)] for f from 0 to 1 in 40 steps: for k >= 2 the jump to (nearly)
+        everything is sudden, a discontinuous transition (Artime et al. 2024,
+        Fig. 1d). The graph isn't changed.
+
+        Arguments:
+            k       how many active neighbors make a node active (default 2)
+            trials  how many random starts to average at each f (default 10)
+            seed    random seed
+            show    true charts the result"""
         nodes, adj = adjacency(g())
         n = len(nodes)
         if n == 0:
@@ -975,15 +1019,18 @@ def install(session):
 
     @cmd
     def harden(swaps=1000, seed=0, show=True):
-        """harden() rewires the network to survive attacks on its hubs better,
-        keeping every node's degree (Schneider et al. 2011): it picks two
-        edges a-b and c-d at random, tries a-d and c-b instead, and keeps
-        the swap if the robustness R against a degree attack goes up. Tries
-        `swaps` swaps; the result tends toward an "onion": hubs linked to
-        each other, rings of lower degree around them. Prints R before and
-        after and returns {"before", "after", "accepted"}. Changes the
-        graph's edges (undo() takes it back); swapped edges lose their field
-        values. Direction is ignored."""
+        """Rewires the network to survive attacks on its hubs better, keeping every
+        node's degree (Schneider et al. 2011): it picks two edges a-b and c-d at
+        random, tries a-d and c-b instead, and keeps the swap if the robustness R
+        against a degree attack goes up. The result tends toward an "onion": hubs
+        linked to each other, rings of lower degree around them. Returns
+        {"before", "after", "accepted"}. Changes the graph's edges (undo() takes
+        it back); swapped edges lose their field values. Direction is ignored.
+
+        Arguments:
+            swaps  how many swaps to try (default 1000)
+            seed   random seed
+            show   true prints R before and after"""
         gr = g()
         nodes, adj = adjacency(gr)
         n = len(nodes)

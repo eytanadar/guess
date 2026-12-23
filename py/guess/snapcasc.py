@@ -280,30 +280,39 @@ def install(session):
 
     @cmd
     def cascadesFromEvents(events, window, name="cascade", minSize=2, show=True):
-        """cascadesFromEvents(events, window) finds cascades in a log of
-        events (posts, purchases, calls, infections): an event at node v
-        follows an event at a neighbor u (an edge u - v, or u -> v when
-        directed) that happened before it, at most `window` earlier
-        (0 < t_v - t_u <= window); chains of such events form a cascade
-        (SNAP's CascGraph / CascFind; Leskovec et al. 2007). Events can be:
-          a node field              one event per node (blank or negative: none)
-          [(node, time), ...]       several events per node allowed
-          [(item, node, time), ...] item = what spread (a meme, a product, a
-                                    URL): only events of the same item chain
-          [(item, node, time, src)] src = the node it replied to / reshared
-                                    from: follows src's event instead of
-                                    the graph (no edge needed; None = graph)
-          "events.csv"              rows node,time or item,node,time[,source]
-        Nodes are nodes or names. Cascades with fewer than minSize (2)
-        events are left out. Stores `cascade` on nodes (0 = largest; -1 =
-        none; a node in several takes the largest) and `cascade_edge` on
-        the edges events traveled along. Prints a table (size = nodes,
-        events, depth = longest chain of hops, duration, start node; point at
-        a row to see the cascade), charts the size distribution, and returns
-        the cascades, largest first, each a set of its nodes and the edges
-        it traveled (c.edges is every edge touching its nodes, as for any set);
+        """Finds cascades in a log of events (posts, purchases, calls,
+        infections): an event at node v follows an event at a neighbor u (an
+        edge u - v, or u -> v when directed) that happened before it, at most
+        `window` earlier (0 < t_v - t_u <= window); chains of such events form a
+        cascade (SNAP's CascGraph / CascFind; Leskovec et al. 2007). Returns the
+        cascades, largest first, each a set of its nodes and the edges it
+        traveled (c.edges is every edge touching its nodes, as for any set);
         .times is [{node: time}, ...] for inferNetwork(c.times) to guess who
-        passed it to whom without the graph. Time grows with events x degree."""
+        passed it to whom without the graph. Time grows with events x degree.
+
+        Arguments:
+            events   the events, one of (nodes are nodes or names):
+                       a node field              one event per node (blank or
+                                                 negative: none)
+                       [(node, time), ...]       several events per node allowed
+                       [(item, node, time), ...] item = what spread (a meme, a
+                                                 product, a URL): only events of
+                                                 the same item chain
+                       [(item, node, time, src)] src = the node it replied to /
+                                                 reshared from: follows src's
+                                                 event instead of the graph (no
+                                                 edge needed; None = graph)
+                       "events.csv"              rows node,time or
+                                                 item,node,time[,source]
+            window   the longest gap between an event and the one it follows,
+                     above 0
+            name     node field for each node's cascade, 0 = largest, -1 = none;
+                     a node in several takes the largest (default "cascade"). The
+                     edges events traveled along get <name>_edge
+            minSize  cascades with fewer events than this are left out (default 2)
+            show     true (default) prints a table (size = nodes, events, depth =
+                     longest chain of hops, duration, start node; point at a row
+                     to see the cascade) and charts the size distribution"""
         w = num(window, "cascadesFromEvents")
         if w <= 0:
             raise GuessError("cascadesFromEvents: window should be above 0")
@@ -432,27 +441,34 @@ def install(session):
 
     @cmd
     def fitEpidemic(cases=None, model="SIR", population=None, kind="incidence", show=True, seed=0):
-        """fitEpidemic(cases) fits a compartmental epidemic model to an
-        outbreak's curve by least squares, assuming a well-mixed population
-        (everyone equally likely to meet everyone: compare with spread() and
-        outbreaks() on the contact network, where clusters and hubs bend the
-        curve). Cases can be:
-          [3, 5, 9, ...]       counts per day (day 0 first)
-          {day: count}         missing days count 0
-          a node field         onset days, counted per day (e.g. onset, or
-                               infected_at after spread(); negative = never)
-          nothing              infected_at from the last spread()
-        kind="incidence" (default): new cases per day; "prevalence": number
-        currently infected each day. model="SIR" (beta = transmission rate,
-        gamma = recovery rate per day) or "SEIR" (+ sigma = 1 / mean latent
-        period; cases counted when infected). population: N, by default the
-        number of nodes for a node field; for counts, estimated too (poorly
-        determined until the curve has turned). The fit starts at the first
-        case, with I0 (fitted) infected. Prints the parameters and
-        R0 = beta / gamma, plots observed vs fitted, and returns them
-        (.beta .gamma .sigma .R0 .I0 .N .rmse .fitted). Note the rates are
-        per day of a continuous model, not spread()'s chances per contact
-        per step. A few seconds for a few hundred days (SNAP's sir.cpp)."""
+        """Fits a compartmental epidemic model to an outbreak's curve by least
+        squares, assuming a well-mixed population (everyone equally likely to
+        meet everyone: compare with spread() and outbreaks() on the contact
+        network, where clusters and hubs bend the curve). The fit starts at the
+        first case, with I0 (fitted) infected. Returns the parameters and R0
+        = beta / gamma (.beta .gamma .sigma .R0 .I0 .N .rmse .fitted). Note the rates are per day of a continuous model, not
+        spread()'s chances per contact per step. A few seconds for a few hundred
+        days (SNAP's sir.cpp).
+
+        Arguments:
+            cases       the outbreak, one of:
+                          [3, 5, 9, ...]  counts per day (day 0 first)
+                          {day: count}    missing days count 0
+                          a node field    onset days, counted per day (e.g. onset,
+                                          or infected_at after spread(); negative
+                                          = never)
+                        Default: infected_at from the last spread()
+            model       "SIR" (default; beta = transmission rate, gamma = recovery
+                        rate per day) or "SEIR" (+ sigma = 1 / mean latent period;
+                        cases counted when infected)
+            population  N (default: the number of nodes for a node field; for
+                        counts, estimated too, poorly determined until the curve
+                        has turned)
+            kind        "incidence" (default): the cases are new cases per day;
+                        "prevalence": the number currently infected each day
+            show        true (default) prints the parameters and plots observed
+                        vs fitted
+            seed        seed for the fit's random starting points (default 0)"""
         m = str(model).lower()
         if m not in ("sir", "seir"):
             raise GuessError('fitEpidemic: model should be "SIR" or "SEIR"')

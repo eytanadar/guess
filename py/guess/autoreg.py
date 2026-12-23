@@ -136,24 +136,32 @@ def install(session):
 
     @cmd
     def networkRegression(y, predictors, model="lag", weight=None, normalize=True):
-        """networkRegression(y, [x1, x2, ...]) regresses the node field y on
-        other numeric node fields while letting nodes influence their
-        neighbours (a network autocorrelation model), e.g.
-        networkRegression(wealth, [degree], model="lag").
-        model="lag" (network effects): y = rho W y + X b + e, where W y is
-        the average of a node's neighbours' y; rho > 0 means nodes resemble
-        those they are tied to beyond what the predictors explain.
-        model="error" (network disturbances): the errors are correlated
-        through the ties instead (lambda). model="both" fits both terms,
-        which are hard to tell apart with one W, so treat it with care.
+        """Regress a node field on other numeric node fields while letting
+        nodes influence their neighbours (a network autocorrelation model).
         W[i, j] is the tie from i to j: on directed graphs a node is
-        influenced by those it points to. weight= an edge field to use as
-        tie strengths; normalize=false keeps raw sums instead of averages
-        (rows of nodes with no ties stay zero). Nodes missing a value are
-        left out, with their ties. Fitted by maximum likelihood; prints and
-        returns coefficients with standard errors, z and p, rho/lambda,
-        sigma², log-likelihood, AIC and a likelihood-ratio test against
-        ordinary regression."""
+        influenced by those it points to. Nodes missing a value are left out,
+        with their ties. Fitted by maximum likelihood; prints and returns
+        coefficients with standard errors, z and p, rho/lambda, sigma²,
+        log-likelihood, AIC and a likelihood-ratio test against ordinary
+        regression.
+
+        Arguments:
+            y           the numeric node field to explain
+            predictors  a list of numeric node fields to explain it with
+            model       "lag" (network effects): y = rho W y + X b + e, where
+                        W y is the average of a node's neighbours' y; rho > 0
+                        means nodes resemble those they are tied to beyond
+                        what the predictors explain. "error" (network
+                        disturbances): the errors are correlated through the
+                        ties instead (lambda). "both" fits both terms, which
+                        are hard to tell apart with one W, so treat it with
+                        care
+            weight      edge field to use as tie strengths (default: every
+                        tie 1)
+            normalize   false keeps raw sums of neighbours instead of
+                        averages (rows of nodes with no ties stay zero)
+
+        Example: networkRegression(wealth, [degree], model="lag")"""
         if model not in MODELS:
             raise GuessError('model should be "lag", "error" or "both"')
         gr = session.graph

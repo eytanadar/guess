@@ -145,20 +145,27 @@ def install(session):
 
     @cmd
     def makeHollywood(edges, alpha=0.5, theta=1.0, seed=0, layout=True):
-        """makeHollywood(500, alpha=0.5, theta=1) replaces the graph with a
-        network grown one edge (one interaction: a call, an email, a film) at a
-        time by the Hollywood process (Crane & Dempsey 2018; Crane 2018,
-        section 9.7). Each end of a new edge, sender then receiver, is an
-        existing node i with probability proportional to degree_i - alpha, or a
-        new node with probability proportional to theta + alpha * (nodes so
-        far). Edges point from sender to receiver; repeated pairs stay as
-        parallel edges and a node may meet itself. alpha (0 <= alpha < 1) sets
-        the power-law degree tail, exponent 1 + alpha (sparse when alpha >
-        1/2); theta (> -alpha) makes new nodes more common early on. The edge
-        field `arrival` (1, 2, ...) is each edge's place in the sequence, so it can
-        be replayed. fitHollywood() estimates alpha and theta back. (The
-        book's finite-population regime, alpha < 0, isn't supported.)
-        layout=false skips the layout."""
+        """Replaces the graph with a network grown one edge (one interaction: a
+        call, an email, a film) at a time by the Hollywood process (Crane &
+        Dempsey 2018; Crane 2018, section 9.7). Each end of a new edge, sender
+        then receiver, is an existing node i with probability proportional to
+        degree_i - alpha, or a new node with probability proportional to theta +
+        alpha * (nodes so far). Edges point from sender to receiver; repeated
+        pairs stay as parallel edges and a node may meet itself. The edge field
+        `arrival` (1, 2, ...) is each edge's place in the sequence, so it can be
+        replayed. fitHollywood() estimates alpha and theta back. (The book's
+        finite-population regime, alpha < 0, isn't supported.)
+
+        Arguments:
+            edges   how many edges (interactions) to generate, at least 1
+            alpha   0 <= alpha < 1 (default 0.5): sets the power-law degree tail,
+                    exponent 1 + alpha (sparse when alpha > 1/2)
+            theta   more than -alpha (default 1): larger makes new nodes more
+                    common early on
+            seed    seed for the random generator (default 0)
+            layout  true (default) lays out the new graph; false skips it
+
+        Example: makeHollywood(500, alpha=0.5, theta=1)"""
         alpha, theta = _check_hollywood(alpha, theta)
         if int(edges) < 1:
             raise GuessError("makeHollywood: edges should be at least 1")
@@ -169,16 +176,20 @@ def install(session):
 
     @cmd
     def fitHollywood(edges=None):
-        """fitHollywood() estimates the Hollywood model's alpha and theta by
-        maximum likelihood (Crane 2018, eq. 9.13), treating the graph's edges
-        as a sequence of interactions: every edge counts once, parallel edges
-        included, a self-loop adds 2 to its node's degree, and only nodes with
-        an edge count. The likelihood depends only on the number of nodes, of
-        edges and of nodes of each degree. Returns a result with alpha, theta,
-        loglik, vertices, edges and exponent (1 + alpha, the implied power-law
-        degree exponent); fit.predictNew(m) gives the expected number of new
-        nodes in the next m edges. edges= fits only those edges, e.g.
-        fitHollywood(arrival <= 100)."""
+        """Estimates the Hollywood model's alpha and theta by maximum likelihood
+        (Crane 2018, eq. 9.13), treating the graph's edges as a sequence of
+        interactions: every edge counts once, parallel edges included, a
+        self-loop adds 2 to its node's degree, and only nodes with an edge
+        count. The likelihood depends only on the number of nodes, of edges and
+        of nodes of each degree. Returns a result with alpha, theta, loglik,
+        vertices, edges and exponent (1 + alpha, the implied power-law degree
+        exponent); fit.predictNew(m) gives the expected number of new nodes in
+        the next m edges.
+
+        Arguments:
+            edges  fit only these edges (default: all edges)
+
+        Example: fitHollywood(arrival <= 100)"""
         es = session.graph._edges_list() if edges is None else [e for e in edges if isinstance(e, Edge)]
         deg = {}
         for e in es:
@@ -197,14 +208,21 @@ def install(session):
 
     @cmd
     def makeGraphon(n, W, seed=0, layout=True):
-        """makeGraphon(200, W) replaces the graph with a W-random graph (Crane
-        2018, chapter 6): each node i gets a latent u_i drawn uniformly from
-        (0, 1), kept in the node field `latent_u`, and each pair i < j is
-        joined with probability W(u_i, u_j). W is a function of two numbers,
-        e.g. lambda x, y: x * y; a k x k matrix of probabilities, a step
-        function on k equal blocks of (0, 1); or "ranked" (W = u v). Undirected,
-        no self-loops. Graphon models give dense graphs (edges grow like n^2).
-        estimateGraphon() estimates W back. layout=false skips the layout."""
+        """Replaces the graph with a W-random graph (Crane 2018, chapter 6): each
+        node i gets a latent u_i drawn uniformly from (0, 1), kept in the node
+        field `latent_u`, and each pair i < j is joined with probability W(u_i,
+        u_j). Undirected, no self-loops. Graphon models give dense graphs (edges
+        grow like n^2). estimateGraphon() estimates W back.
+
+        Arguments:
+            n       number of nodes, at least 1
+            W       the graphon: a function of two numbers (e.g. lambda x, y:
+                    x * y); a k x k matrix of probabilities, a step function on k
+                    equal blocks of (0, 1); or "ranked" (W = u v)
+            seed    seed for the random generator (default 0)
+            layout  true (default) lays out the new graph; false skips it
+
+        Example: makeGraphon(200, lambda x, y: x * y)"""
         n = int(n)
         if n < 1:
             raise GuessError("makeGraphon: n should be at least 1")
@@ -233,18 +251,21 @@ def install(session):
 
     @cmd
     def estimateGraphon(k=None, show=True):
-        """estimateGraphon() estimates the graphon behind the graph by a
-        simplified sort-and-smooth (Chan & Airoldi 2014): the nodes are put in
-        order of degree (lowest first), the ordered adjacency matrix is cut
-        into k x k equal blocks (k defaults to sqrt(n)/2, at least 2), and each
-        block's density estimates W there. That works when nodes with
-        different u have different expected degrees (W's row averages
-        differ), the method's assumption. Returns the k x k matrix and stores
-        each node's block in the node field `graphon_block`; show=true draws
-        it as a matrix chart. As Crane (2018, chapter 6) stresses, graphon
-        models imply dense graphs (a positive share of all pairs tied), which
-        real large networks rarely are: use it for dense networks or for
-        teaching. Edge direction, weights and repeats are ignored."""
+        """Estimates the graphon behind the graph by a simplified sort-and-smooth
+        (Chan & Airoldi 2014): the nodes are put in order of degree (lowest
+        first), the ordered adjacency matrix is cut into k x k equal blocks, and
+        each block's density estimates W there. That works when nodes with
+        different u have different expected degrees (W's row averages differ),
+        the method's assumption. Returns the k x k matrix and stores each node's
+        block in the node field `graphon_block`. As Crane (2018, chapter 6)
+        stresses, graphon models imply dense graphs (a positive share of all
+        pairs tied), which real large networks rarely are: use it for dense
+        networks or for teaching. Edge direction, weights and repeats are
+        ignored.
+
+        Arguments:
+            k     number of blocks per side (default: sqrt(n)/2, at least 2)
+            show  true (default) draws the estimate as a matrix chart"""
         g = session.graph
         nodes = g._nodes_list()
         n = len(nodes)

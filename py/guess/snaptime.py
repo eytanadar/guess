@@ -484,22 +484,32 @@ def install(session):
         session.ns["plotLine"](data, title=title, xlabel=xlabel, ylabel=ylabel, **kw)
 
     def statsOverTime(time=None, steps=10, measures=MEASURES, states=None, show=True):
-        """statsOverTime(year) measures the graph as it grows: at `steps`
-        times from the first to the last value of a numeric or date field
-        (an edge field: an edge counts from its time, a node from its first
-        edge; a node field: a node counts from its time, an edge once both
-        ends are there), it takes everything up to then and measures nodes,
-        edges, density, giant (share of nodes in the largest connected
-        piece), diameter (effective diameter: hops within which 90% of
-        connected pairs lie; from 200 sampled nodes on snapshots over 400
-        nodes) and clustering (average local clustering). With no field it
-        uses existence ranges (addRange; a range's start is when an element
-        appears), or saved states: statsOverTime(states=true) measures every
-        saved state (or name some: states=[1999, 2000]). Plots the measures
-        and, when nodes and edges are both measured, prints the
+        """Measure the graph as it grows: at several times from the first to
+        the last, take everything up to then and measure it. Plots the
+        measures and, when nodes and edges are both measured, prints the
         densification exponent a in edges ~ nodes^a (Leskovec et al. 2005:
         a > 1, average degree grows as graphs grow, and the effective
-        diameter often shrinks). Direction is ignored. Returns the rows."""
+        diameter often shrinks). Direction is ignored. Returns the rows.
+
+        Arguments:
+            time      a numeric or date field: an edge field (an edge counts
+                      from its time, a node from its first edge) or a node
+                      field (a node counts from its time, an edge once both
+                      ends are there). Default: existence ranges (addRange; a
+                      range's start is when an element appears), or else the
+                      saved states
+            steps     how many times to measure at
+            measures  the measures, a list or one name: "nodes", "edges",
+                      "density", "giant" (share of nodes in the largest
+                      connected piece), "diameter" (effective diameter: hops
+                      within which 90% of connected pairs lie; from 200
+                      sampled nodes on snapshots over 400 nodes) and
+                      "clustering" (average local clustering)
+            states    measure saved states instead: true for every saved
+                      state, or a list of names such as [1999, 2000]
+            show      false prints and plots nothing (just returns the rows)
+
+        Example: statsOverTime(year)"""
         gr = g()
         if isinstance(measures, str):
             measures = [measures]
@@ -614,13 +624,17 @@ def install(session):
         return len(nodes), _simple((idx[e._n1], idx[e._n2]) for e in gr._edges_list())
 
     def hopPlot(samples=None, show=True):
-        """hopPlot() plots, for each number of hops h, the share of (node,
-        node) pairs that are within h hops of each other (each node counts
-        itself at h = 0, as in SNAP), from a breadth-first search from every
-        node, or from `samples` random nodes (by default 1000 when there are
-        over 2000 nodes). The curve flattens at the share of pairs that are
-        connected at all; the effective diameter (printed) is where it reaches
-        90% of that. Direction is ignored. Returns [(h, share), ...]."""
+        """Plot, for each number of hops h, the share of (node, node) pairs
+        that are within h hops of each other (each node counts itself at h =
+        0, as in SNAP), from a breadth-first search from every node or from a
+        sample. The curve flattens at the share of pairs that are connected
+        at all; the effective diameter (printed) is where it reaches 90% of
+        that. Direction is ignored. Returns [(h, share), ...].
+
+        Arguments:
+            samples  search from this many random nodes (default: every node,
+                     or 1000 when there are over 2000 nodes)
+            show     false prints and plots nothing (just returns the points)"""
         n, pairs = _graph_pairs(g())
         if n == 0:
             raise GuessError("the graph has no nodes")
@@ -636,12 +650,15 @@ def install(session):
         return pts
 
     def effectiveDiameter(q=0.9, samples=None):
-        """effectiveDiameter() is the number of hops within which 90% (q=0.9)
-        of the connected pairs of nodes lie, interpolated between whole hops
-        (Leskovec, Kleinberg, Faloutsos 2005; SNAP's definition). Less
-        sensitive to a few long paths than the diameter. From every node, or
-        `samples` random ones (by default 1000 when there are over 2000
-        nodes). Direction is ignored."""
+        """The number of hops within which most of the connected pairs of
+        nodes lie, interpolated between whole hops (Leskovec, Kleinberg,
+        Faloutsos 2005; SNAP's definition). Less sensitive to a few long
+        paths than the diameter. Direction is ignored.
+
+        Arguments:
+            q        the share of connected pairs (0 to 1)
+            samples  search from this many random nodes (default: every node,
+                     or 1000 when there are over 2000 nodes)"""
         if not 0 < float(q) <= 1:
             raise GuessError("q should be between 0 and 1")
         n, pairs = _graph_pairs(g())
@@ -650,13 +667,18 @@ def install(session):
         return round(eff_diameter(_dist_counts(n, pairs, _sources(n, samples, 1000)), float(q)), 4)
 
     def temporalMotifs(time, delta, show=True):
-        """temporalMotifs(time, delta) counts the 36 kinds of three-event
-        motifs in a temporal network (Paranjape, Benson, Leskovec 2017): three
-        edges, in time order, on two or three nodes, all within `delta` of the
-        first. `time` is a numeric or date edge field (for dates delta is in
-        days, or "12h", "30min", "2w"); each edge is one timestamped event, so
-        use parallel edges for repeated contacts. Prints the paper's 6 x 6
-        grid: M5,1 M5,2 M6,1 M6,2 are two-node motifs (e.g. M5,1 = a->b,
+        """Count the 36 kinds of three-event motifs in a temporal network
+        (Paranjape, Benson, Leskovec 2017): three edges, in time order, on two
+        or three nodes, all within delta of the first. Each edge is one
+        timestamped event, so use parallel edges for repeated contacts.
+
+        Arguments:
+            time   a numeric or date edge field
+            delta  the longest time from the first event to the third (for
+                   dates in days, or "12h", "30min", "2w")
+            show   false prints nothing (just returns the grid)
+
+        Prints the paper's 6 x 6 grid: M5,1 M5,2 M6,1 M6,2 are two-node motifs (e.g. M5,1 = a->b,
         b->a, a->b ping-pong), M1,3 M1,4 M2,3 M2,4 M3,5 M3,6 M4,5 M4,6 are
         triangles, the other 24 are stars. Undirected edges count as node1 ->
         node2; self-loops and edges without a time are skipped; events at the
@@ -691,21 +713,31 @@ def install(session):
         return grid
 
     def trackCommunities(field, states=None, threshold=0.3, name="community_track", show=True):
-        """trackCommunities(community) follows the groups of a node field
-        (communities, clusters) through saved states (saveState; all of them
-        in order, or states=[...]). Groups of consecutive states are matched
-        when their Jaccard similarity (shared nodes / all their nodes) is at
-        least `threshold` (Greene et al. 2010). Each matched group gets an
+        """Follow the groups of a node field (communities, clusters) through
+        saved states. Groups of consecutive states are matched when their
+        Jaccard similarity (shared nodes / all their nodes) is at least
+        threshold (Greene et al. 2010). Each matched group gets an
         event: continue, growth or shrink (one to one), merge (several
         groups become one), split (one becomes several); unmatched groups
         are a birth or, in the earlier state, a death. Each community keeps a
         stable id across states: the closest match inherits it, the rest get
-        new ones. The ids are stored in the node field `name` (community_track)
-        in every state (community_track[2000], and loadState/morph show them)
-        and, for the latest state, on the graph now: colorize(community_track)
-        colors a community the same in every state. Prints the events
-        (pointing at a community shows its nodes), plots community sizes
-        across states and returns the events."""
+        new ones. colorize(community_track) colors a community the same in
+        every state. Prints the events (pointing at a community shows its
+        nodes), plots community sizes across states and returns the events.
+
+        Arguments:
+            field      the node field of groups, e.g. louvain_class
+            states     the saved states to follow, in order (default: all
+                       of them)
+            threshold  the least Jaccard similarity (0 to 1) for two groups
+                       to match
+            name       the node field that gets the stable ids, in every
+                       state (community_track[2000]; loadState/morph show
+                       them) and, for the latest state, on the graph now
+            show       false prints and plots nothing (just returns the
+                       events)
+
+        Example: trackCommunities(louvain_class)"""
         gr = g()
         fname = str(getattr(field, "name", field))
         f = gr.node_schema.get(fname)
@@ -758,19 +790,27 @@ def install(session):
         return [{k: v for k, v in r.items() if not k.startswith("_") and k != "step"} for r in rows]
 
     def makeSnapshots(time, step=None, steps=10, window=None):
-        """makeSnapshots(year) turns timestamped data into saved states, one
-        per step of time, ready for layoutStates, stateGallery, morph and
-        trackCommunities. time: an edge field (each edge happens at its time;
-        a node is there from its first edge) or a node field (an edge once
-        both its ends are). step= the time between states (a number, or for
-        dates a number of days or "12h", "2w", "3mo", "1y"); without it,
-        steps= even steps from the first time to the last. window= how long
-        an edge stays after its time (same units as step): window=step gives
-        disjoint slices, window=None (the default) keeps everything so far
-        (a growing network); a node shows while it has an edge in the window
-        (or, for a node field, its time is in it). Each state is saved under
-        its time and shows only what is there then (the rest hidden); the
-        graph is left showing the last one. Returns the state names."""
+        """Turn timestamped data into saved states, one per step of time, ready
+        for layoutStates, stateGallery, morph and trackCommunities. Each state
+        is saved under its time and shows only what is there then (the rest
+        hidden); the graph is left showing the last one. Returns the state
+        names.
+
+        Arguments:
+            time    an edge field (each edge happens at its time; a node is
+                    there from its first edge) or a node field (an edge once
+                    both its ends are)
+            step    the time between states (a number, or for dates a number
+                    of days or "12h", "2w", "3mo", "1y"). Default: even steps
+                    from the first time to the last
+            steps   how many even steps, when step isn't given
+            window  how long an edge stays after its time (same units as
+                    step): window=step gives disjoint slices; None keeps
+                    everything so far (a growing network). A node shows
+                    while it has an edge in the window (or, for a node field,
+                    its time is in it)
+
+        Example: makeSnapshots(year)"""
         import math
         gr = g()
         f = _field(gr, time, "makeSnapshots")
@@ -822,20 +862,31 @@ def install(session):
         return names
 
     def plotFlow(field, states=None, count=12, title=None, side="bottom"):
-        """plotFlow(community_track) draws how the groups of a node field
-        (communities, departments) change across saved states, as an
-        alluvial chart: a column per state with a bar per group, and bands for
+        """Draw how the groups of a node field (communities, departments)
+        change across saved states, as an alluvial chart: a column per state
+        with a bar per group, and bands for
         the nodes that go from a group in one state to a group in the next,
         so splits, merges and nodes changing sides show as bands dividing and
         joining. Best after trackCommunities(field), whose ids stay the same
-        across states. Only shown nodes count; beyond count groups (12) the
-        smallest in each state are put together as "(other)". Pointing at a
-        bar or band highlights its nodes. It opens under the graph, below
-        the film strip (side="right": with the other charts).
-        plotFlow([louvain_class, infomap_class, sbm_class]) compares community
-        results instead: a column per field, in the graph as it is now, so the
-        bands show which communities the methods agree on and which one
-        splits or merges another's."""
+        across states. Only shown nodes count. Pointing at a bar or band
+        highlights its nodes.
+
+        Arguments:
+            field   the node field of groups; or a list of fields, e.g.
+                    [louvain_class, infomap_class, sbm_class], to compare
+                    community results instead: a column per field, in the
+                    graph as it is now, so the bands show which communities
+                    the methods agree on and which one splits or merges
+                    another's
+            states  the saved states, in order (default: all of them; not
+                    with a list of fields)
+            count   the most groups per column; the smallest beyond that are
+                    put together as "(other)"
+            title   the chart's title (default: from the field)
+            side    "bottom" opens it under the graph, below the film strip;
+                    "right" with the other charts
+
+        Example: plotFlow(community_track)"""
         from .charts import Chart, _color, _label
         gr = g()
         alive = lambda xs: [["n", v._id] for v in xs if gr._nodes.get(v._name) is v]      # noqa: E731
@@ -930,12 +981,18 @@ def install(session):
         return Chart(session, cid, title)
 
     def plotTrajectory(nodes, measure="degree", states=None, count=12):
-        """plotTrajectory(v1) charts how a node changes across saved states:
-        a line per node through the states, of measure: "degree" (its shown
-        edges in each state) or any numeric node field as it was saved
-        (pagerank, if you ran it before each saveState). nodes: a node, a
-        list or a query (the first count, 12). A node not shown in a state
-        has no point there."""
+        """Chart how nodes change across saved states: a line per node through
+        the states. A node not shown in a state has no point there.
+
+        Arguments:
+            nodes    a node, a list or a query
+            measure  "degree" (its shown edges in each state) or any numeric
+                     node field as it was saved (pagerank, if you ran it
+                     before each saveState)
+            states   the saved states, in order (default: all of them)
+            count    the most nodes to chart (the first ones)
+
+        Example: plotTrajectory(v1)"""
         from .model import Node, elements_of
         gr = g()
         names = _state_names(gr, states)
@@ -969,13 +1026,19 @@ def install(session):
                                       links={v._name: [v] for v in vs})
 
     def clusterStates(states=None, resolution=1.0, smooth=True, seed=0, name="leiden_class"):
-        """clusterStates() finds communities (Leiden) in every saved state and
-        saves them into each state's `name` field (leiden_class). smooth=true
-        (the default) starts each state from the communities of the one
-        before, so groups only change where the graph does, instead of
-        reshuffling at every step; then trackCommunities(leiden_class) and
-        plotFlow follow them. Returns a row per state: its groups and how
-        much they agree with the state before (NMI: 1 the same, 0 unrelated)."""
+        """Find communities (Leiden) in every saved state; then
+        trackCommunities(leiden_class) and plotFlow follow them. Returns a row
+        per state: its groups and how much they agree with the state before
+        (NMI: 1 the same, 0 unrelated).
+
+        Arguments:
+            states      the saved states, in order (default: all of them)
+            resolution  above 1 gives more, smaller communities
+            smooth      true starts each state from the communities of the one
+                        before, so groups only change where the graph does,
+                        instead of reshuffling at every step
+            seed        random seed
+            name        the node field each state's communities are saved into"""
         import igraph as ig
         from .outformats import Formatted, to_format
         gr = g()

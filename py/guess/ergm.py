@@ -736,25 +736,38 @@ def install(session):
 
     @cmd
     def ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0):
-        """ergm("edges + nodematch(dept) + gwesp(0.5)") fits an exponential random
-        graph model to the graph: how likely each tie is given the rest of the
-        network and the nodes' fields. A positive estimate means networks with
-        more of that statistic are more likely (homophily for nodematch,
-        closure for gwesp). Terms: edges, mutual, sender, receiver, triangle, ttriple, ctriple,
-        kstar(k), istar(k), ostar(k), gwesp(decay), gwdegree(decay),
-        gwidegree(decay), gwodegree(decay), degree(k), isolates,
-        nodematch(field), nodecov(field), nodeicov(field), nodeocov(field),
-        absdiff(field), nodefactor(field), named as in statnet's ergm.
-        sender and receiver give each node (but the first) its own out-tie
-        and in-tie effect, so "edges + sender + receiver + mutual" is Holland
-        & Leinhardt's p1 model (directed networks, up to 200 nodes).
-        estimate="MPLE" (pseudo-likelihood, fast; the exact MLE when no term
-        depends on other ties) or "MLE" (MCMC, the default when one does).
-        samples, interval and burnin tune the MCMC. The network is directed
+        """Fits an exponential random graph model to the graph: how likely each
+        tie is given the rest of the network and the nodes' fields. A positive
+        estimate means networks with more of that statistic are more likely
+        (homophily for nodematch, closure for gwesp). The network is directed
         if any edge is. Returns the fit (fit.coef, fit.se, fit.table);
         ergmGOF(fit) checks it and simulateERGM(fit) draws a network from it.
         Written from the published methods (Hunter & Handcock 2006 and
-        others; see the manual), up to 3000 nodes."""
+        others; see the manual), up to 3000 nodes.
+
+        Arguments:
+            formula    the model's terms joined by +, named as in statnet's
+                       ergm: edges, mutual, sender, receiver, triangle,
+                       ttriple, ctriple, kstar(k), istar(k), ostar(k),
+                       gwesp(decay), gwdegree(decay), gwidegree(decay),
+                       gwodegree(decay), degree(k), isolates,
+                       nodematch(field), nodecov(field), nodeicov(field),
+                       nodeocov(field), absdiff(field), nodefactor(field).
+                       sender and receiver give each node (but the first) its
+                       own out-tie and in-tie effect, so "edges + sender +
+                       receiver + mutual" is Holland & Leinhardt's p1 model
+                       (directed networks, up to 200 nodes)
+            estimate   "MPLE" (pseudo-likelihood, fast; the exact MLE when no
+                       term depends on other ties) or "MLE" (by MCMC); default:
+                       "MLE" when a term depends on other ties, else "MPLE"
+            samples    how many simulated networks each MCMC step uses
+            interval   how many tie toggles between simulated networks
+                       (default: from the number of node pairs)
+            burnin     how many toggles before the first simulated network
+                       (default: from the number of node pairs)
+            seed       random seed for the MCMC
+
+        Example: ergm("edges + nodematch(dept) + gwesp(0.5)")"""
         g, nodes, A, directed = network()
         terms = parse(formula, g, nodes, directed)
         prob = Problem(A, np.ones_like(A, bool), terms, directed)
@@ -769,15 +782,28 @@ def install(session):
 
     @cmd
     def tergm(formation, persistence, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0):
-        """tergm("edges + nodematch(dept)", "edges", ["s1", "s2", "s3"]) fits a
-        separable temporal ERGM (Krivitsky & Handcock 2014) to a network saved
-        at several moments (saveState): one model for which ties form between
-        one moment and the next (Form~ terms, fitted on the dyads that were
-        not tied) and one for which ties persist (Persist~ terms, on the dyads
-        that were). Each transition counts; node fields are read at the start
-        of each. states: the saved states in time order (default: all, in the
-        order saved). Terms and estimate= as in ergm. Returns the fit;
-        simulateERGM(fit) draws the next step from the current graph."""
+        """Fits a separable temporal ERGM (Krivitsky & Handcock 2014) to a
+        network saved at several moments (saveState): one model for which ties
+        form between one moment and the next (Form~ terms, fitted on the dyads
+        that were not tied) and one for which ties persist (Persist~ terms, on
+        the dyads that were). Each transition counts; node fields are read at
+        the start of each. Returns the fit; simulateERGM(fit) draws the next
+        step from the current graph.
+
+        Arguments:
+            formation    the terms for ties forming, as in ergm's formula
+            persistence  the terms for ties persisting, as in ergm's formula
+            states       the saved states' names in time order, at least two
+                         (default: all, in the order saved)
+            estimate     "MPLE" or "MLE", as in ergm
+            samples      how many simulated networks each MCMC step uses
+            interval     how many tie toggles between simulated networks
+                         (default: from the number of node pairs)
+            burnin       how many toggles before the first simulated network
+                         (default: from the number of node pairs)
+            seed         random seed for the MCMC
+
+        Example: tergm("edges + nodematch(dept)", "edges", ["s1", "s2", "s3"])"""
         g = session.graph
         names_ = list(states) if states is not None else list(g.states)
         if len(names_) < 2:
@@ -829,13 +855,20 @@ def install(session):
 
     @cmd
     def ergmGOF(fit, samples=50, seed=0):
-        """ergmGOF(fit) checks an ERGM fit (Hunter, Goodreau & Handcock 2008):
-        it simulates `samples` networks from the fitted model and compares them
-        with the observed one on the degree distribution, edgewise shared
-        partners (ESP) and geodesic distances, statistics the model wasn't
-        fitted to. Each row gives the observed count, the simulated mean and
-        middle 95%, and a p-value: small p (and observed outside the range)
-        marks where the model misses. Returns the table."""
+        """Checks an ERGM fit (Hunter, Goodreau & Handcock 2008): it simulates
+        networks from the fitted model and compares them with the observed one
+        on the degree distribution, edgewise shared partners (ESP) and geodesic
+        distances, statistics the model wasn't fitted to. Each row gives the
+        observed count, the simulated mean and middle 95%, and a p-value: small
+        p (and observed outside the range) marks where the model misses.
+        Returns the table.
+
+        Arguments:
+            fit      the result of ergm(...) (not tergm)
+            samples  how many networks to simulate
+            seed     random seed for the simulation
+
+        Example: ergmGOF(fit)"""
         _check_fit(fit)
         if fit.parts[0][0] != "ergm":
             raise GuessError("ergmGOF checks ergm(...) fits")
@@ -874,11 +907,17 @@ def install(session):
 
     @cmd
     def simulateERGM(fit, seed=0):
-        """simulateERGM(fit) replaces the graph's edges with a network drawn from
-        the fitted model, keeping the nodes and their positions, so you can
-        see what the model thinks networks like this look like; undo() brings
-        the real edges back. For a tergm(...) fit it draws the next step from
-        the current graph: ties form and persist by the fitted models."""
+        """Replaces the graph's edges with a network drawn from the fitted
+        model, keeping the nodes and their positions, so you can see what the
+        model thinks networks like this look like; undo() brings the real
+        edges back. For a tergm(...) fit it draws the next step from the
+        current graph: ties form and persist by the fitted models.
+
+        Arguments:
+            fit   the result of ergm(...) or tergm(...)
+            seed  random seed for the simulation
+
+        Example: simulateERGM(fit)"""
         _check_fit(fit)
         g = session.graph
         rng = np.random.default_rng(seed)

@@ -270,35 +270,45 @@ class Blockmodel:
 
 def install(session):
     def blockmodel(count=None, model="structural", restarts=10, seed=0, name="block", density=0.5):
-        """blockmodel(3, model="structural") finds a generalized blockmodel
-        (Doreian, Batagelj & Ferligoj, Generalized Blockmodeling, 2005; Pajek's
-        Operations > Blockmodeling): it splits the nodes into count clusters
-        (default 3) so that the ties between every pair of clusters (a block) fit an ideal
-        block type as closely as possible, and reports the error: how many ties
-        would have to be added or removed for a perfect fit.
-        model="structural": every block is null (no ties) or complete (all
-        ties), i.e. structural equivalence. model="regular": null or regular
-        (every node in the row cluster sends a tie into the column cluster and
-        every node there receives one), i.e. regular equivalence: same kind of
-        ties to the same kinds of others (bosses each have some workers).
-        Or prespecify the model, as in Pajek's MDL files: a count x count list
-        of rows, each cell a block type or a list of allowed types, e.g.
-        [["com", "com"], ["com", "nul"]] for core-periphery (cluster 0 the core).
+        """Find a generalized blockmodel (Doreian, Batagelj & Ferligoj,
+        Generalized Blockmodeling, 2005; Pajek's Operations > Blockmodeling):
+        split the nodes into clusters so that the ties between every pair of
+        clusters (a block) fit an ideal block type as closely as possible, and
+        report the error: how many ties would have to be added or removed for
+        a perfect fit. Returns the result (print it, or .error, .image,
+        .clusters, .sizes).
+
+        Arguments:
+            count     how many clusters (default: 3, or the size of a
+                      prespecified model)
+            model     "structural": every block is null (no ties) or complete
+                      (all ties), i.e. structural equivalence. "regular": null
+                      or regular (every node in the row cluster sends a tie
+                      into the column cluster and every node there receives
+                      one), i.e. regular equivalence: same kind of ties to the
+                      same kinds of others (bosses each have some workers).
+                      Or a prespecified model, as in Pajek's MDL files: a
+                      count x count list of rows, each cell a block type or a
+                      list of allowed types, e.g. [["com", "com"], ["com",
+                      "nul"]] for core-periphery (cluster 0 the core)
+            restarts  how many random starting partitions to try
+            seed      random seed, for repeatable results
+            name      the node field that gets each node's cluster: with
+                      "structural"/"regular" 0 is the largest cluster; with
+                      your own model, cluster i is row i of it
+            density   the least density a "den" block needs (0 to 1)
+
         Block types: "nul" null, "com" complete, "reg" regular, "rre"
         row-regular (every row has a tie), "cre" column-regular, "rdo"
         row-dominant (one row node tied to every column node), "cdo"
-        column-dominant, "den" density at least density= (default 0.5),
-        "dnc" don't care. Self-ties are ignored, so a
-        complete diagonal block needs every tie except to itself.
+        column-dominant, "den" density at least density=, "dnc" don't care.
+        Self-ties are ignored, so a complete diagonal block needs every tie
+        except to itself.
         The error is minimized by relocation (moving a node to another cluster
-        or swapping two, keeping improvements) from restarts= random partitions
-        (default 10; seed= makes it repeatable), stopping early at error 0.
-        It is a local search: more restarts can find a lower error, and
-        regular models especially have many near-optimal partitions.
-        Undirected graphs count each tie once. Writes each node's cluster to
-        the field name= (default block): with "structural"/"regular" 0 is
-        the largest cluster; with your own model, cluster i is row i of it.
-        Returns the result (print it, or .error, .image, .clusters, .sizes).
+        or swapping two, keeping improvements) from each random partition,
+        stopping early at error 0. It is a local search: more restarts can
+        find a lower error, and regular models especially have many
+        near-optimal partitions. Undirected graphs count each tie once.
         Unlike blockModelClusters (structural equivalence only, by
         correlating tie profiles and clustering them: fast, but no error and
         no choice of model), this fits the model you choose and reports how

@@ -234,24 +234,35 @@ def install(session):
 
     @cmd
     def influenceMax(k, model="cascade", beta=0.1, weight=None, samples=20000, seed=0, name="influencer"):
-        """influenceMax(5) picks the 5 seed nodes that together reach the most
-        nodes, on average, when something spreads from them (Kempe, Kleinberg
-        and Tardos 2003): who to give free samples, or whom to brief first.
-        model="cascade" (independent cascade, as spread(model="cascade")):
-        each newly reached node gets one chance, beta, to pass it to each
-        neighbor (weight=field: 1 - (1 - beta)**w for an edge of weight w).
-        model="linear" (linear threshold): each node has a random threshold
-        and is reached when the reached share of its neighbors (by weight)
-        passes it. Picks are greedy, each adding the most expected reach,
-        which is within 63% of the best possible set; reach is estimated from
-        `samples` reverse-reachable sets (Borgs et al. 2014): random nodes and
-        everyone who could have reached each. Directed edges are followed in
-        their direction. Stores `influence` (a node's own expected reach,
-        itself included) and `name` (1 for the first pick, 2 for the next;
-        0 for the rest), prints the expected reach as seeds are added
-        (estimated again on fresh samples, since the picks look best on the
-        samples they were chosen with), and returns the seeds in the order
-        chosen."""
+        """Picks the k seed nodes that together reach the most nodes, on average,
+        when something spreads from them (Kempe, Kleinberg and Tardos 2003): who
+        to give free samples, or whom to brief first. Picks are greedy, each
+        adding the most expected reach, which is within 63% of the best possible
+        set; reach is estimated from reverse-reachable sets (Borgs et al. 2014):
+        random nodes and everyone who could have reached each. Directed edges are
+        followed in their direction. Stores `influence` (a node's own expected
+        reach, itself included) and the pick order, prints the expected reach as
+        seeds are added (estimated again on fresh samples, since the picks look
+        best on the samples they were chosen with), and returns the seeds in the
+        order chosen.
+
+        Arguments:
+            k        how many seed nodes to pick
+            model    "cascade" (independent cascade, as spread(model="cascade")):
+                     each newly reached node gets one chance, beta, to pass it to
+                     each neighbor; "linear" (linear threshold): each node has a
+                     random threshold and is reached when the reached share of
+                     its neighbors (by weight) passes it
+            beta     the chance of passing it along an edge, for "cascade"
+                     (default 0.1)
+            weight   an edge field of contact weights: an edge of weight w passes
+                     it with chance 1 - (1 - beta)**w (default: every edge 1)
+            samples  how many reverse-reachable sets estimate reach (default 20000)
+            seed     random seed
+            name     the node field for the pick order (1 for the first pick, 2
+                     for the next; 0 for the rest; default influencer)
+
+        Example: influenceMax(5)"""
         k = int(k)
         if model not in ("cascade", "linear"):
             raise GuessError('model should be "cascade" or "linear"')
@@ -349,15 +360,38 @@ def install(session):
     def outbreaks(runs=200, seeds=1, model="SIR", beta=0.3, gamma=0.1, threshold=0.5, immune=None,
                   weight=None, steps=1000, large=0.1, seed=0, name="risk", show=True, waning=0.05, sigma=0.5,
                   duration=None):
-        """outbreaks(runs) repeats spread() many times, because one simulated
-        outbreak is an anecdote. Each run starts from `seeds` random nodes (a
-        number) or from the given nodes. immune=nodes (vaccinated, isolated)
-        can't be infected or start an outbreak; weight=field makes long
-        contacts riskier (see spread). Stores each node's share of runs it was
-        reached in `risk` (name=...), charts the final sizes (hover a bar to see
-        where those outbreaks started), and returns them
-        (.mean, .median, .large = share of runs reaching more than `large` of
-        the nodes)."""
+        """Repeats spread() many times, because one simulated outbreak is an
+        anecdote. Charts the final sizes (hover a bar to see where those
+        outbreaks started), and returns them (.mean, .median, .large = share of
+        runs reaching more than `large` of the nodes).
+
+        Arguments:
+            runs       how many outbreaks to simulate (default 200)
+            seeds      where each run starts: a number of random nodes, or the
+                       given nodes
+            model      "SI", "SIR", "SIS", "SIRS", "SEIR", "cascade" or
+                       "threshold", as in spread
+            beta       the chance per step of infecting a neighbor, as in spread
+            gamma      the chance per step of recovering, as in spread
+            threshold  for "threshold": the share of neighbors that must be
+                       active, as in spread
+            immune     nodes (vaccinated, isolated) that can't be infected or
+                       start an outbreak
+            weight     an edge field that makes long contacts riskier (see spread)
+            steps      the most steps a run may take (default 1000)
+            large      the share of the nodes an outbreak must pass to count as
+                       large (default 0.1)
+            seed       random seed
+            name       the node field for each node's share of runs it was
+                       reached in (default risk)
+            show       true charts the final sizes
+            waning     for "SIRS": the chance per step that immunity wears off
+            sigma      for "SEIR": the chance per step that an exposed node
+                       becomes infectious
+            duration   make every infection last exactly this many steps instead
+                       of recovering with chance gamma (default: use gamma)
+
+        Example: outbreaks(500)"""
         gr = g()
         m = str(model).lower()
         if m not in MODELS:
@@ -406,15 +440,18 @@ def install(session):
 
     @cmd
     def offspring(cases=None, show=True, name="offspring"):
-        """offspring() reads a transmission tree (directed edges from infector
-        to infected) and counts how many each case infected (its outdegree).
-        Returns them with R (the mean), the dispersion k of a negative
-        binomial fitted to them (small k, below 1: a few superspreaders cause
-        most transmission), the share who infected no one, and the share of
-        transmissions caused by the top 20% of cases. offspring(cases) uses
-        only those cases, e.g. offspring(onset < 28); their infections count
-        wherever they lead. Stores the count in the field `offspring` (name=
-        another)."""
+        """Reads a transmission tree (directed edges from infector to infected) and
+        counts how many each case infected (its outdegree). Returns them with R
+        (the mean), the dispersion k of a negative binomial fitted to them (small
+        k, below 1: a few superspreaders cause most transmission), the share who
+        infected no one, and the share of transmissions caused by the top 20% of
+        cases.
+
+        Arguments:
+            cases  only these cases, e.g. offspring(onset < 28); their infections
+                   count wherever they lead (default: all nodes)
+            show   true prints the numbers and charts the counts
+            name   the node field for each node's count (default offspring)"""
         gr = g()
         if not any(e._directed for e in gr._edges_list()):
             raise GuessError("offspring() needs a directed transmission tree (infector -> infected)")
@@ -445,15 +482,19 @@ def install(session):
 
     @cmd
     def effectiveDistance(node, weight="weight", name="eff_distance"):
-        """effectiveDistance(node) measures how 'close' every node is to
-        node through a travel network, as an epidemic would see it
-        (Brockmann and Helbing, Science 2013). From node m, the share of m's
-        traffic (weight) that goes to n is P; the step m -> n costs
-        1 - ln P, so busy routes are short and a route among many is long.
-        Stores the shortest total in `eff_distance` (name=...; unreachable
-        nodes get None) and marks the edges of the shortest-path tree in the
-        edge field `eff_tree`. Arrival times of real epidemics grow almost
-        linearly with it. Returns the field."""
+        """Measures how 'close' every node is to the given one through a travel
+        network, as an epidemic would see it (Brockmann and Helbing, Science
+        2013). From node m, the share of m's traffic (weight) that goes to n is
+        P; the step m -> n costs 1 - ln P, so busy routes are short and a route
+        among many is long. Marks the edges of the shortest-path tree in the edge
+        field `eff_tree`. Arrival times of real epidemics grow almost linearly
+        with it. Returns the field.
+
+        Arguments:
+            node    where the epidemic starts
+            weight  the edge field of traffic (None: every edge 1)
+            name    the node field for the shortest total (unreachable nodes get
+                    None; default eff_distance)"""
         gr = g()
         src = node_list(node, "effectiveDistance")[0]
         wf = weight_field(weight) if weight is not None else None

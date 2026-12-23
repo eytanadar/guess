@@ -56,13 +56,17 @@ def install(session):
 
     @cmd
     def openProject(filename):
-        """openProject("work.zip") opens a project: a zip of data files and
-        Python or Gython scripts whose __init__.gy is the main script. Every
-        file is unpacked into a folder named after the zip ("work/"), then
-        __init__.gy runs with that folder as the working folder, so it reads
-        its files by their names in the zip (makeFromGDF("data.gdf"),
-        execfile("helpers.gy"), import helpers for .py modules). Other
-        scripts run only if __init__.gy runs them. Opening such a zip in the page does this.
+        """Open a project: a zip of data files and Python or Gython scripts
+        whose __init__.gy is the main script. Every file is unpacked into a
+        folder named after the zip ("work/"), then __init__.gy runs with that
+        folder as the working folder, so it reads its files by their names in
+        the zip (makeFromGDF("data.gdf"), execfile("helpers.gy"), import
+        helpers for .py modules). Other scripts run only if __init__.gy runs
+        them. Opening such a zip in the page does this.
+
+        Arguments:
+            filename  the project's .zip file
+
         Example: openProject("work.zip")"""
         path = str(filename)
         if not os.path.exists(path):
@@ -98,14 +102,20 @@ def install(session):
 
     @cmd
     def exportProject(filename="project.zip", files=None, script=None):
-        """exportProject("work.zip") saves a project (openProject reopens it):
-        a zip of data files and scripts with __init__.gy as the main script.
-        files=[...] names the files to include (data, other scripts); without
-        it, the files the open graphs were loaded from. script= is the main
-        script, as source text or the name of a .py file; without it, every
-        command run this session (as saveHistory writes them). Files given by
-        a full path are stored by their name alone, and the script is changed
-        to match. Offered as a download.
+        """Save a project (openProject reopens it): a zip of data files and
+        scripts with __init__.gy as the main script. Files given by a full
+        path are stored by their name alone, and the script is changed to
+        match. Offered as a download.
+
+        Arguments:
+            filename  the .zip file to write
+            files     the files to include (data, other scripts), a list or
+                      one name (default: the files the open graphs were
+                      loaded from)
+            script    the main script, as source text or the name of a file
+                      (default: every command run this session, as
+                      saveHistory writes them)
+
         Example: exportProject("study.zip", files=["edges.csv", "helpers.py"])"""
         if files is None:
             files = []

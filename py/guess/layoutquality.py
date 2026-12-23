@@ -374,25 +374,33 @@ def install(session):
         return layout_stats(session)
 
     def bestLayout(layouts=None, weights=None, apply=True, tries=1, gallery=False, cache=True):
-        """bestLayout() tries several layouts from the current positions, measures
-        each with layoutStats(), and keeps the best one, returning a table of
-        every layout's statistics and score (1 = best on every measure, 0 =
-        worst). By default it tries one quick layout from each family:
-        forceAtlas2Layout(linLog=true) (energy), frLayout (spring),
-        kkLayout (stress), lglLayout (multilevel) and motifLayout
-        (structure first).
-        layouts= your own list, as commands: bestLayout(["kkLayout()",
-        "forceAtlas2Layout(linLog=true)", "circleLayout(dept)"]).
-        weights= how much each measure counts (1 by default, 0 for
-        edgeOrthogonality):
-        weights={"crossings": 3, "overlaps": 0} (the others keep their
-        defaults), or a measure's name to
-        rank by that alone: weights="stress".
-        apply=false only compares: the graph stays as it was. Every layout
-        tried is kept as a saved state named after it, so morph("kkLayout()")
-        (or clicking its name in the table) goes back to it.
-        tries= runs each layout that many times, the first from the current
-        positions and the others from random ones, and keeps its best run.
+        """Tries several layouts from the current positions, measures each with
+        layoutStats(), and keeps the best one, returning a table of every
+        layout's statistics and score (1 = best on every measure, 0 = worst).
+        Every layout tried is kept as a saved state named after it, so
+        morph("kkLayout()") (or clicking its name in the table) goes back to
+        it. The whole search is one undo step.
+
+        Arguments:
+            layouts  a list of layouts to try, as commands, e.g.
+                     ["kkLayout()", "forceAtlas2Layout(linLog=true)",
+                     "circleLayout(dept)"]; default: one quick layout from
+                     each family: forceAtlas2Layout(linLog=true) (energy),
+                     frLayout (spring), kkLayout (stress), lglLayout
+                     (multilevel) and motifLayout (structure first)
+            weights  how much each measure counts, e.g. {"crossings": 3,
+                     "overlaps": 0} (the others keep their defaults: 1, and 0
+                     for edgeOrthogonality), or a measure's name to rank by
+                     that alone, e.g. "stress"
+            apply    false only compares: the graph stays as it was
+            tries    runs each layout that many times, the first from the
+                     current positions and the others from random ones, and
+                     keeps its best run
+            gallery  true opens pictures of every layout tried, side by side,
+                     best first (stateGallery); click one to go back to it
+            cache    false runs everything again instead of reusing
+                     remembered runs (for a layout with seed=None, say)
+
         When labels are showing, labelClutter (labels sitting on a node,
         edge or another label) is scored too, with every layout scaled to
         the size of the drawing you started from, so spreading nodes far
@@ -409,14 +417,12 @@ def install(session):
         (colors don't count), reuses the result, so changing weights= or
         adding layouts to the list only runs what's new. Running bestLayout
         again on the drawing the last search left starts from where that
-        search started, so the layouts are compared from the same place. cache=false runs
-        everything again (for a layout with seed=None, say).
-        gallery=true opens pictures of every layout tried, side by side, best
-        first (stateGallery); click one to go back to it.
+        search started, so the layouts are compared from the same place.
         To compare settings, give a grid: bestLayout(paramGrid(bigAngleLayout,
         cosine=[0, 1, 3], sine=[0, 1, 3])); the table gets a column per
         setting.
-        The whole search is one undo step."""
+
+        Example: bestLayout(weights={"crossings": 3})"""
         cands = DEFAULT_LAYOUTS if layouts is None else [layouts] if isinstance(layouts, str) else list(layouts)
         if not cands:
             raise GuessError("bestLayout needs at least one layout")

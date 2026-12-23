@@ -320,13 +320,16 @@ def install(session):
     # ---- bridging ------------------------------------------------------------------
     @cmd
     def weightedBridging(weight="weight", name="wbridging"):
-        """weightedBridging() is bridging centrality for weighted networks: a
-        strong tie (big weight) counts as a short one (distance 1/weight), so
-        shortest paths prefer strong ties. Stores weighted betweenness (raw,
-        direction ignored) x bridging_coef in `wbridging` (or name=...). Edges
-        with weight 0 or less are left out. The weighted betweenness on its
+        """Bridging centrality for weighted networks: a strong tie (big weight) counts
+        as a short one (distance 1/weight), so shortest paths prefer strong ties.
+        Stores weighted betweenness (raw, direction ignored) x bridging_coef.
+        Edges with weight 0 or less are left out. The weighted betweenness on its
         own is the computed field `wbetweenness` (normalized, following
-        direction)."""
+        direction).
+
+        Arguments:
+            weight  edge field holding the tie strengths
+            name    node field to store the result in"""
         nx = _nx()
         g = gr()
         wf = None if weight == "weight" else field_of(weight, (EDGE,), "weightedBridging")
@@ -358,10 +361,13 @@ def install(session):
     # ---- cliques -------------------------------------------------------------------
     @cmd
     def cliques(smallest=3, limit=1000):
-        """cliques(smallest=3) finds every maximal clique (a group where everyone
-        is linked to everyone, that no other node could join) with at least
-        smallest nodes, ignoring edge direction; largest first, up to `limit`.
-        largestCliques() gives just the biggest ones."""
+        """Finds every maximal clique (a group where everyone is linked to everyone,
+        that no other node could join), ignoring edge direction; largest first.
+        largestCliques() gives just the biggest ones.
+
+        Arguments:
+            smallest  fewest nodes a clique needs to be listed
+            limit     most cliques to return"""
         nx = _nx()
         G = nx.Graph(to_networkx(gr(), directed=False))
         G.remove_edges_from(nx.selfloop_edges(G))
@@ -378,13 +384,17 @@ def install(session):
     # ---- MDS -----------------------------------------------------------------------
     @cmd
     def mds(dims=2, weight=None, name="mds"):
-        """mds(dims=2) places the nodes in `dims` dimensions by classical
-        multidimensional scaling of their shortest-path distances (hops; with
-        weight=... an edge field read as a distance), storing the coordinates
-        in fields mds1, mds2, ... (or name=...) and returning them as a list.
-        Unreachable pairs count as one more than the longest distance.
-        scatterLayout(mds1, mds2) draws them. (mdsLayout() is different: it
-        scales edge weights, with every other pair at distance 1.)"""
+        """Places the nodes by classical multidimensional scaling of their
+        shortest-path distances, storing the coordinates in fields mds1, mds2, ...
+        and returning them as a list. Unreachable pairs count as one more than the
+        longest distance. scatterLayout(mds1, mds2) draws them. (mdsLayout() is
+        different: it scales edge weights, with every other pair at distance 1.)
+
+        Arguments:
+            dims    how many dimensions (coordinates per node)
+            weight  edge field read as a distance (default: none, distances in
+                    hops)
+            name    prefix for the coordinate fields: name1, name2, ..."""
         g = gr()
         dims = int(dims)
         if dims < 1 or dims > 10:
@@ -434,13 +444,20 @@ def install(session):
     # ---- geography -----------------------------------------------------------------
     @cmd
     def geoVectors(edges=None, lat=None, lon=None):
-        """geoVectors() stores each edge's compass bearing (degrees from north,
-        from node1 to node2) in `bearing` and its great-circle length in `km`,
-        and summarizes the edges (all, or the given ones): their mean length and
-        its standard deviation, and the resultant vector (the edges added up
-        as arrows, as east and north kilometres) with its size and bearing.
-        Latitude and longitude fields are found as geoLayout finds them, or
-        named: geoVectors(lat=y, lon=x). Returns the summary as a dict."""
+        """Stores each edge's compass bearing (degrees from north, from node1 to
+        node2) in `bearing` and its great-circle length in `km`, and summarizes
+        the edges: their mean length and its standard deviation, and the resultant
+        vector (the edges added up as arrows, as east and north kilometres) with
+        its size and bearing. Returns the summary as a dict.
+
+        Arguments:
+            edges  the edges to summarize (default: all)
+            lat    node field holding latitude (default: found as geoLayout finds
+                   it)
+            lon    node field holding longitude (default: found as geoLayout finds
+                   it)
+
+        Example: geoVectors(lat=y, lon=x)"""
         from .geo import LAT_NAMES, LON_NAMES, find_coord
         g = gr()
 
@@ -500,11 +517,16 @@ def install(session):
     # ---- k-brace -------------------------------------------------------------------
     @cmd
     def kBrace(k=2):
-        """kBrace(k) is the k-brace: what's left after repeatedly removing every
-        edge whose two ends have fewer than k neighbors in common (an edge's
-        embeddedness), ignoring direction. Weakly embedded ties go; the dense
-        core stays. showOnly(kBrace(2)) shows it. (It equals the (k+2)-truss:
-        each remaining edge lies in at least k triangles.) Returns the edges."""
+        """The k-brace: what's left after repeatedly removing every edge whose two
+        ends have fewer than k neighbors in common (an edge's embeddedness),
+        ignoring direction. Weakly embedded ties go; the dense core stays. (It
+        equals the (k+2)-truss: each remaining edge lies in at least k triangles.)
+        Returns the edges.
+
+        Arguments:
+            k  neighbors in common each remaining edge's ends need
+
+        Example: showOnly(kBrace(2))"""
         k = int(k)
         if k < 0:
             raise GuessError("kBrace needs k >= 0")
@@ -542,10 +564,15 @@ def install(session):
     # ---- field tools ---------------------------------------------------------------
     @cmd
     def castField(field, type):  # noqa: A002
-        """castField(field, INTEGER) changes a field's type (INTEGER, DOUBLE,
-        BOOLEAN or VARCHAR) and converts its values: "12" becomes 12, 3.7
-        becomes 3, "yes" becomes true. Values that can't be converted are
-        counted and left empty. One undo step."""
+        """Changes a field's type and converts its values: "12" becomes 12, 3.7
+        becomes 3, "yes" becomes true. Values that can't be converted are counted
+        and left empty. One undo step.
+
+        Arguments:
+            field  the node or edge field to change
+            type   the new type: INTEGER, DOUBLE, BOOLEAN or VARCHAR
+
+        Example: castField(age, INTEGER)"""
         g = gr()
         f = field_of(field, what="castField")
         if f.builtin or f.compute is not None or f.readonly:
@@ -631,10 +658,14 @@ def install(session):
 
     @cmd
     def readNames(filename, field="name"):
-        """readNames("keep.txt") is the nodes whose name (or field=...) appears
-        in a text file: one per line, or separated by commas, semicolons, tabs
-        or spaces. showOnly(readNames("keep.txt")) keeps just them (Gephi's
-        FilterFromFile). Says how many listed names matched no node."""
+        """The nodes whose name (or other field) appears in a text file: one per
+        line, or separated by commas, semicolons, tabs or spaces. Says how many
+        listed names matched no node. showOnly(readNames("keep.txt")) keeps just
+        them (Gephi's FilterFromFile).
+
+        Arguments:
+            filename  the text file of names
+            field     node field to match the names against"""
         g = gr()
         f = field_of(field, (NODE,), "readNames")
         try:
@@ -670,10 +701,15 @@ def install(session):
 
     @cmd
     def copyColors(fromGraph, field="name"):
-        """copyColors("other") gives each node the color of the node with the
-        same name (or the same value of field=...) in another graph of this
+        """Gives each node the color of the matching node in another graph of this
         session, so the same people look the same in both (Gephi's Node Color
-        Manager). Nodes with no match keep their color. One undo step."""
+        Manager). Nodes with no match keep their color. One undo step.
+
+        Arguments:
+            fromGraph  name of the other graph to take colors from
+            field      node field that must match between the two graphs
+
+        Example: copyColors("other")"""
         ws = getattr(session, "workspaces", None)
         src = str(fromGraph)
         if ws is None or src not in ws["stored"]:
@@ -741,10 +777,16 @@ def install(session):
 
     @cmd
     def makeWattsStrogatz(n, k, p, seed=0):
-        """makeWattsStrogatz(n, k, p) replaces the graph with a Watts-Strogatz
-        small world: n nodes on a ring, each linked to its k nearest
-        neighbors, then each edge rewired with probability p (0 keeps the
-        ring lattice; 1 is close to random). Nodes are drawn on the ring."""
+        """Replaces the graph with a Watts-Strogatz small world: nodes on a ring, each
+        linked to its nearest neighbors, then each edge rewired at random. Nodes
+        are drawn on the ring.
+
+        Arguments:
+            n     how many nodes
+            k     how many nearest neighbors each node is linked to
+            p     chance each edge is rewired (0 keeps the ring lattice; 1 is
+                  close to random)
+            seed  random seed (the same seed gives the same graph)"""
         nx = _nx()
         n, k, p = int(n), int(k), float(p)
         positive("makeWattsStrogatz", n=n, k=k)
@@ -757,13 +799,18 @@ def install(session):
 
     @cmd
     def makeBarabasiAlbertAging(n, m, aging=1.0, seed=0):
-        """makeBarabasiAlbertAging(n, m, aging=1) grows a preferential-attachment
-        network in which old nodes lose their appeal: each new node links to m
-        existing ones, chosen with probability proportional to degree x
-        age^-aging (age in steps since the node arrived). aging=0 is plain
-        Barabási-Albert; larger values favor recent nodes (Dorogovtsev and
-        Mendes' model). The field `born` records the step each node and edge
-        arrived (0 for the starting clique), for revealUpTo."""
+        """Grows a preferential-attachment network in which old nodes lose their
+        appeal: each new node links to existing ones chosen with probability
+        proportional to degree x age^-aging (age in steps since the node arrived;
+        Dorogovtsev and Mendes' model). The field `born` records the step each
+        node and edge arrived (0 for the starting clique), for revealUpTo.
+
+        Arguments:
+            n      how many nodes
+            m      how many edges each new node brings
+            aging  how fast appeal fades: 0 is plain Barabasi-Albert; larger
+                   values favor recent nodes
+            seed   random seed (the same seed gives the same graph)"""
         nx = _nx()
         n, m, aging = int(n), int(m), float(aging)
         positive("makeBarabasiAlbertAging", n=n, m=m)
@@ -790,9 +837,14 @@ def install(session):
 
     @cmd
     def makeGeometricRandom(n, radius, seed=0):
-        """makeGeometricRandom(n, radius) scatters n nodes in the unit square
-        and links every two closer than radius (a random geometric graph:
-        sensor and contact networks). Nodes are drawn where they fell."""
+        """Scatters nodes in the unit square and links every two closer than a radius
+        (a random geometric graph: sensor and contact networks). Nodes are drawn
+        where they fell.
+
+        Arguments:
+            n       how many nodes
+            radius  link distance, as a share of the square's side
+            seed    random seed (the same seed gives the same graph)"""
         nx = _nx()
         n, radius = int(n), float(radius)
         positive("makeGeometricRandom", n=n)
@@ -803,9 +855,15 @@ def install(session):
 
     @cmd
     def makePowerlawCluster(n, m, p, seed=0):
-        """makePowerlawCluster(n, m, p) grows a scale-free network with
-        clustering (Holme and Kim): preferential attachment with m edges per
-        new node, each followed with probability p by a triangle-closing edge."""
+        """Grows a scale-free network with clustering (Holme and Kim): preferential
+        attachment, with triangle-closing edges mixed in.
+
+        Arguments:
+            n     how many nodes
+            m     how many edges each new node brings
+            p     chance each preferential edge is followed by a triangle-closing
+                  one
+            seed  random seed (the same seed gives the same graph)"""
         nx = _nx()
         n, m, p = int(n), int(m), float(p)
         positive("makePowerlawCluster", n=n, m=m)
@@ -818,14 +876,23 @@ def install(session):
     # ---- link prediction evaluation --------------------------------------------------
     @cmd
     def evaluateLinks(method="adamic_adar", hide=0.1, seed=0, show=True, fields=None):
-        """evaluateLinks() tests how well predictLinks would have done: it hides
-        a share of the edges (hide=0.1), scores the unlinked pairs from what's
-        left, and reports precision (of the top-scored pairs, as many as were
-        hidden, how many are hidden edges) and AUC (how often a hidden edge
-        outscores a pair that was never linked; 0.5 is chance). The graph
-        isn't changed. method as in predictLinks, or "all" to compare them;
-        fields as in predictLinks, e.g. evaluateLinks(fields=[dept]) to see
-        whether the attributes help."""
+        """Tests how well predictLinks would have done: it hides a share of the
+        edges, scores the unlinked pairs from what's left, and reports precision
+        (of the top-scored pairs, as many as were hidden, how many are hidden
+        edges) and AUC (how often a hidden edge outscores a pair that was never
+        linked; 0.5 is chance). The graph isn't changed. Returns {"precision",
+        "auc"}, or one such dict per method for "all".
+
+        Arguments:
+            method  as in predictLinks: "adamic_adar", "jaccard", "common" or
+                    "resource"; "all" compares them
+            hide    share of the edges to hide, 0 to 1
+            seed    random seed for choosing the hidden edges
+            show    true prints the results
+            fields  as in predictLinks: node fields whose shared values count as
+                    shared neighbors
+
+        Example: evaluateLinks(fields=[dept]) shows whether the attributes help"""
         methods = METHODS if str(method).lower() == "all" else (str(method).lower(),)
         results, k, total = holdout(gr(), methods, hide, seed, fields)
         results = {m: {"precision": r["precision"], "auc": r["auc"]} for m, r in results.items()}

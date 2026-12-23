@@ -546,6 +546,22 @@ static paths). Each node gets `arrival`, the earliest time it could have
 heard, and `reached_by`. The last, `gentle_buoy` at 23:55, is four hops
 away, and each hop is a reply later than the one before it.
 
+News goes stale. `maxWait=` lets it wait at most so long with each
+account before being passed on, and `kind=` asks for a journey other than
+the earliest:
+
+```python
+temporalReach(brisk_pier, created_at, start="2026-03-15", end="1d", direction="in", maxWait="6h")
+temporalPath(brisk_pier, gentle_buoy, created_at, start="2026-03-15", end="1d", direction="in", kind="fastest") >> table(created_at)
+```
+
+If no one holds the news for more than six hours, `brisk_pier` reaches 124
+accounts instead of 153 (42 with two hours, 152 with twelve).
+`gentle_buoy` is still reached at 23:55, but by a nine-hop route that
+leaves at 07:12. The earliest route left at 02:17 and took 21.6 hours; the
+fastest leaves at 09:25 and takes 14.5, in the same four hops.
+`kind="shortest"` counts hops instead.
+
 **Pitfalls.**
 
 - **The window matters.** Over a whole month nearly everyone can reach

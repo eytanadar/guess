@@ -318,15 +318,21 @@ def install(session):
 
     @cmd
     def matchClusters(field1, field2, contingency=False):
-        """matchClusters(louvain_class, infomap_class) pairs each community of
-        the first result with its best match in the second: the group sharing
-        the most members by Jaccard (shared / either), the share of the
-        community it holds, and how many groups of the second it is spread
-        over (1 = kept whole). Low Jaccard marks communities the two results
-        disagree on; a community over many pieces was split. contingency=true
-        gives the cross table instead: a row per group of the first, a column
-        per group of the second, counting nodes in both. Works with a field
-        of known groups (dept) too."""
+        """Pairs each community of the first result with its best match in the
+        second: the group sharing the most members by Jaccard (shared / either),
+        the share of the community it holds, and how many groups of the second
+        it is spread over (1 = kept whole). Low Jaccard marks communities the
+        two results disagree on; a community over many pieces was split. Works
+        with a field of known groups (dept) too.
+
+        Arguments:
+            field1       the first node field of groups
+            field2       the second node field of groups
+            contingency  true gives the cross table instead: a row per group of
+                         the first, a column per group of the second, counting
+                         nodes in both
+
+        Example: matchClusters(louvain_class, infomap_class)"""
         f1, f2 = node_field(field1, "matchClusters"), node_field(field2, "matchClusters")
         nodes = g()._nodes_list()
         a, b = [f1.get(x) for x in nodes], [f2.get(x) for x in nodes]
@@ -357,12 +363,17 @@ def install(session):
 
     @cmd
     def clusterAgreement(fields, name="agreement"):
-        """clusterAgreement([louvain_class, leiden_class, infomap_class]) gives
-        every node an agreement (0-1, in the field agreement; name= another):
-        across each pair of results, the share of the nodes grouped with it
-        in one that are grouped with it in the other too. 1 = the results
-        agree where it belongs; low values are boundary nodes the methods
-        dispute (agreement >> color shows them). Returns the mean."""
+        """Gives every node an agreement (0-1): across each pair of results, the
+        share of the nodes grouped with it in one that are grouped with it in
+        the other too. 1 = the results agree where it belongs; low values are
+        boundary nodes the methods dispute (agreement >> color shows them).
+        Returns the mean.
+
+        Arguments:
+            fields  a list of node fields of groups (community results)
+            name    node field to store the agreement in (default "agreement")
+
+        Example: clusterAgreement([louvain_class, leiden_class, infomap_class])"""
         fs = fields_of(fields, "clusterAgreement")
         nodes = g()._nodes_list()
         if not nodes:
@@ -377,18 +388,27 @@ def install(session):
 
     @cmd
     def consensusClusters(fields=None, runs=10, threshold=0.5, resolution=1.0, seed=0, name="consensus_class"):
-        """consensusClusters() combines many community detections into one
-        (Lancichinetti & Fortunato 2012): it runs Louvain `runs` times (10)
-        with different seeds, counts for every pair of nodes the share of
-        runs that group them together, keeps the pairs at or above
-        threshold (0.5) as a weighted network and clusters that, repeating
-        until every run agrees. The result is steadier than any single run.
-        fields=[louvain_class, infomap_class, ...] starts from results you
-        already have instead (each method then counts once; nodes the
-        methods split are settled by Louvain on the shared network).
-        resolution as in louvainClusters. Stores consensus_class (name=
-        another) and agreement (as clusterAgreement, for the starting
-        results)."""
+        """Combines many community detections into one (Lancichinetti & Fortunato
+        2012): it counts for every pair of nodes the share of results that group
+        them together, keeps the pairs at or above a threshold as a weighted
+        network and clusters that, repeating until every run agrees. The result
+        is steadier than any single run. Also stores agreement (as
+        clusterAgreement, for the starting results). Returns the communities.
+
+        Arguments:
+            fields      community results you already have, e.g.
+                        [louvain_class, infomap_class] (each method then counts
+                        once; nodes the methods split are settled by Louvain on
+                        the shared network). Default: run Louvain `runs` times
+                        with different seeds
+            runs        how many Louvain runs per round (default 10)
+            threshold   the share of runs a pair must be grouped together in to
+                        be kept, above 0 up to 1 (default 0.5)
+            resolution  Louvain's resolution, as in louvainClusters (default 1)
+            seed        seed for the first run; later runs add 1, 2, ...
+                        (default 0)
+            name        node field to store the community in (default
+                        "consensus_class")"""
         gr = g()
         nodes, pairs, w, _ = _undirected(gr)
         n = len(nodes)
@@ -435,18 +455,28 @@ def install(session):
     @cmd
     def edgeBoostClusters(method="louvain", link="common", runs=50, share=None, threshold=None, seed=0,
                           name="edgeboost_class"):
-        """edgeBoostClusters() finds communities that survive missing ties
-        (EdgeBoost: Burgess, Adar & Cafarella 2016). It adds a random batch of
-        likely-but-absent ties to the network, scored by link prediction
-        (link="common" neighbours, "jaccard", "adamic_adar" or "local_path"),
-        clusters it (method="louvain", "leiden", "infomap", "walktrap" or
-        "labelpropagation"), and repeats `runs` times (50). Nodes grouped
-        together in many runs form the communities: the cutoff is the number
-        of runs that best separates steady groups (threshold=0.8 fixes it at
-        80% of runs), and nodes in no steady group of three or more join the
-        group they share most runs with. share=0.1 adds ties equal to 10% of
-        the edges each run instead of a random number. Helps most on sparse
-        or partly observed networks. Stores edgeboost_class (name= another).
+        """Finds communities that survive missing ties (EdgeBoost: Burgess, Adar &
+        Cafarella 2016). It adds a random batch of likely-but-absent ties to the
+        network, scored by link prediction, clusters it, and repeats. Nodes
+        grouped together in many runs form the communities; nodes in no steady
+        group of three or more join the group they share most runs with. Helps
+        most on sparse or partly observed networks. Returns the communities.
+
+        Arguments:
+            method     the clustering: "louvain" (default), "leiden", "infomap",
+                       "walktrap" or "labelpropagation"
+            link       the link prediction score: "common" neighbours (default),
+                       "jaccard", "adamic_adar" or "local_path"
+            runs       how many runs (default 50, at least 3)
+            share      add ties equal to this share of the edges each run (e.g.
+                       0.1 for 10%; default: a random number each run)
+            threshold  the share of runs a pair must be grouped together in
+                       (e.g. 0.8; default: the cutoff that best separates steady
+                       groups)
+            seed       seed for the random choices (default 0)
+            name       node field to store the community in (default
+                       "edgeboost_class")
+
         Example: edgeBoostClusters(method="infomap", link="jaccard")"""
         gr = g()
         nodes, pairs, w, _ = _undirected(gr)
@@ -489,13 +519,17 @@ def install(session):
 
     @cmd
     def clusterSignificance(samples=20, resolution=1.0, seed=0):
-        """clusterSignificance() asks whether the communities are more than
-        chance: modularity is high even in random networks (Guimera et al.
-        2004), so it compares the modularity Louvain finds here with what it
-        finds in `samples` (20) random networks with the same degrees
-        (edge-end swaps). Reports both, the z-score and an empirical p-value
-        (the null isn't normal, so trust p over z). Edge weights and
-        direction are ignored."""
+        """Asks whether the communities are more than chance: modularity is high
+        even in random networks (Guimera et al. 2004), so it compares the
+        modularity Louvain finds here with what it finds in random networks with
+        the same degrees (edge-end swaps). Reports both, the z-score and an
+        empirical p-value (the null isn't normal, so trust p over z). Edge
+        weights and direction are ignored.
+
+        Arguments:
+            samples     how many random networks (default 20)
+            resolution  Louvain's resolution, as in louvainClusters (default 1)
+            seed        seed for Louvain and the random networks (default 0)"""
         from .algorithms import _nx
         nx = _nx()
         gr = g()
@@ -527,15 +561,22 @@ def install(session):
 
     @cmd
     def resolutionSweep(resolutions=None, runs=5, seed=0, chart=True):
-        """resolutionSweep() runs Louvain at a range of resolutions (0.25 to
-        4) to show communities at every scale, past modularity's resolution
-        limit: for each, the number of communities, the modularity (at
-        resolution 1), the stability (mean NMI between `runs` runs with
-        different seeds; 1 = every run agrees) and the change from the
-        previous resolution (1 - NMI; 0 = the same communities). Resolutions where stability is high and
-        the change small are robust scales; louvainClusters(resolution=r)
-        then keeps one. resolutions= your own list. chart=true also plots
-        stability and communities against resolution."""
+        """Runs Louvain at a range of resolutions to show communities at every
+        scale, past modularity's resolution limit: for each, the number of
+        communities, the modularity (at resolution 1), the stability (mean NMI
+        between runs with different seeds; 1 = every run agrees) and the change
+        from the previous resolution (1 - NMI; 0 = the same communities).
+        Resolutions where stability is high and the change small are robust
+        scales; louvainClusters(resolution=r) then keeps one.
+
+        Arguments:
+            resolutions  a list of resolutions to try (default: 9 from 0.25 to 4,
+                         evenly spaced on a log scale)
+            runs         Louvain runs at each resolution (default 5)
+            seed         seed for the first run; later runs add 1, 2, ...
+                         (default 0)
+            chart        true (default) also plots stability and communities
+                         against resolution"""
         from .structure import compare_partitions
         gr = g()
         nodes, pairs, w, _ = _undirected(gr)

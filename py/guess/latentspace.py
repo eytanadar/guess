@@ -196,22 +196,28 @@ def install(session):
 
     @cmd
     def latentSpace(dims=2, covariates=None, groups=None, layout=True, seed=0):
-        """latentSpace() fits Hoff, Raftery and Handcock's latent space model:
-        every node gets a position in an unseen "social space", and the chance
-        of a tie falls with distance, logit P(tie) = alpha - |z_i - z_j|.
-        Positions are stored in latent0, latent1 (one field per dimension) and
-        the nodes are moved there (layout=false leaves them). Prints alpha,
-        the log-likelihood, AIC/BIC and the AUC (how well the fitted
-        probabilities separate ties from non-ties), and the absent ties the
-        model finds most likely.
+        """Fits Hoff, Raftery and Handcock's latent space model: every node gets a
+        position in an unseen "social space", and the chance of a tie falls with
+        distance, logit P(tie) = alpha - |z_i - z_j|. Positions are stored in
+        latent0, latent1 (one field per dimension). Prints alpha, the
+        log-likelihood, AIC/BIC and the AUC (how well the fitted probabilities
+        separate ties from non-ties), and the absent ties the model finds most
+        likely. Positions are identified only up to rotation, reflection and
+        shift; they are centred at 0.
 
-        covariates=[office, seniority] adds a term per node field: for text,
-        1 when the two share a value ("same.office"); for numbers, the
-        absolute difference ("absdiff.seniority"). Their beta says how much
-        the field matters beyond position. groups=3 then clusters the positions
-        into 3 Gaussian groups, stored in latent_group (a two-stage stand-in
-        for Handcock et al.'s clustered model). Positions are identified only
-        up to rotation, reflection and shift; they are centred at 0.
+        Arguments:
+            dims        number of dimensions of the social space (default 2)
+            covariates  node fields to add a term for (default: none): for text,
+                        1 when the two share a value ("same.office"); for numbers,
+                        the absolute difference ("absdiff.seniority"). Their beta
+                        says how much the field matters beyond position
+            groups      cluster the positions into this many Gaussian groups,
+                        stored in latent_group (a two-stage stand-in for Handcock
+                        et al.'s clustered model; default: none)
+            layout      true (default) moves the nodes to their positions; false
+                        leaves them
+            seed        seed for the fitting (default 0)
+
         Example: r = latentSpace(covariates=[gender], groups=2)"""
         gr = session.graph
         nodes = gr._nodes_list()

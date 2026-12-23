@@ -48,16 +48,23 @@ def install(session):
 
     @cmd
     def densityMap(weight=None, radius=None, levels=4, palette="Blues", heat=True, lines=True, opacity=0.6):
-        """densityMap() shades the space under the graph by how crowded it is
-        with nodes (a heatmap) and draws contour lines around the dense areas.
-        densityMap(sales) weights each node by a numeric field instead of
-        counting it once (missing or negative values count 0).
-        radius= is how far each node spreads, in graph units (default: from
-        the spacing of the nodes); levels= is the number of contour lines, or
-        a list of levels as fractions of the peak, e.g. [0.25, 0.5, 0.75];
-        palette= any palette (palettes()); heat=false draws only the
-        lines, lines=false only the heat; opacity= the heat's strongest
-        opacity. It follows layouts and hidden nodes. removeDensityMap()."""
+        """Shades the space under the graph by how crowded it is with nodes (a
+        heatmap) and draws contour lines around the dense areas. It follows
+        layouts and hidden nodes. removeDensityMap() takes it away.
+
+        Arguments:
+            weight   a numeric node field to weight each node by (missing or
+                     negative values count 0); default: each node counts once
+            radius   how far each node spreads, in graph units (default: from
+                     the spacing of the nodes)
+            levels   the number of contour lines (0 to 20), or a list of
+                     levels as fractions of the peak, e.g. [0.25, 0.5, 0.75]
+            palette  any palette name (see palettes())
+            heat     false draws only the contour lines
+            lines    false draws only the heat
+            opacity  the heat's strongest opacity, 0 to 1
+
+        Example: densityMap(sales)"""
         fname = None
         if weight is not None:
             f = as_field(session.graph, weight, "densityMap's weight", (NODE,))

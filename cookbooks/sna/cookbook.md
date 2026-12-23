@@ -322,9 +322,10 @@ Lamberteschi, Ginori, Pazzi and Peruzzi can never be first. "The Medici
 are central by any measure" says more than the structure alone guarantees.
 
 **Variations.** On `karate.gdf`, 107 of 561 pairs (19%) are ordered. m1
-dominates 9 members and m33 dominates 8. The average ranks put m1 (5.21)
-and m34 (6.04) on top, but their intervals run from 1 to 25 and from 1 to
-27. Above 16 nodes the averages are sampled, so they move by a few tenths
+dominates 9 members and m33 dominates 8. The average ranks put m1 (4.64),
+m14 (7.02) and m34 (7.17) on top, but their intervals run from 1 to 25 and
+from 1 to 27. Nodes with identical neighbourhoods stay side by side and
+share the middle of their places. Above 16 nodes the averages are sampled, so they move by a few tenths
 with `seed=`; raise `samples=` to steady them.
 
 **Pitfalls.** Undirected networks only. Inclusion is strict: one extra tie

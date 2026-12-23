@@ -325,9 +325,13 @@ def install(session):
 
     @cmd
     def useIgraph(on=True):
-        """useIgraph(on=false) makes the statistics use networkx / numpy instead of
-        igraph (to compare results or work around a problem); useIgraph() turns
-        igraph back on. Prints which engine is active."""
+        """Switches the statistics between igraph and networkx / numpy (to compare
+        results or work around a problem). Prints which engine is active.
+
+        Arguments:
+            on  true uses igraph, false uses networkx / numpy instead
+
+        Example: useIgraph(false)"""
         ENABLED[0] = bool(on)
         try:
             import igraph
@@ -369,15 +373,26 @@ def install(session):
     @cmd
     def leidenClusters(resolution=1.0, objective="modularity", iterations=-1, seed=0, name="leiden_class",
                        initial=None):
-        """leidenClusters() finds communities with the Leiden algorithm (better
-        than Louvain: every community is internally connected) and stores them
-        in leiden_class (0 = largest). resolution > 1 gives more, smaller
-        communities. objective="CPM" (constant Potts model) avoids modularity's
-        resolution limit; its resolution is a density, typically 0.001-0.1.
-        iterations=-1 runs until stable; seed=None varies the result.
-        initial=field starts from the groups of a node field (an earlier
-        clustering), so a small change to the graph gives a similar result
-        (clusterStates does this through a sequence of states)."""
+        """Finds communities with the Leiden algorithm (better than Louvain: every
+        community is internally connected) and stores them in a node field
+        (0 = largest community); returns the communities.
+
+        Arguments:
+            resolution  above 1 gives more, smaller communities; with "CPM" it is
+                        a density, typically 0.001-0.1
+            objective   "modularity" or "CPM" (constant Potts model, which avoids
+                        modularity's resolution limit: it can find small
+                        communities in a big graph)
+            iterations  how many passes to make; -1 runs until nothing changes
+            seed        any number repeats the result; None varies it
+            name        node field the communities are stored in
+            initial     a node field to start from (e.g. an earlier clustering), so
+                        a small change to the graph gives a similar result
+                        (clusterStates does this through a sequence of states);
+                        nodes with no value start alone (default: start from
+                        scratch)
+
+        Example: leidenClusters(objective="CPM", resolution=0.01)"""
         need("leidenClusters")
         I = undirected()
         obj = "modularity" if str(objective).lower() == "modularity" else "CPM"
@@ -396,10 +411,14 @@ def install(session):
 
     @cmd
     def infomapClusters(trials=10, seed=0, name="infomap_class"):
-        """infomapClusters() finds communities by Infomap (how a random walker's
-        flow stays inside groups), following edge direction and weights; a good
-        choice for directed networks such as citations or web links. Stored in
-        infomap_class."""
+        """Finds communities by Infomap (how a random walker's flow stays inside
+        groups), following edge direction and weights; a good choice for directed
+        networks such as citations or web links. Returns the communities.
+
+        Arguments:
+            trials  how many times to run it, keeping the best result
+            seed    any number repeats the result; None varies it
+            name    node field the communities are stored in"""
         need("infomapClusters")
         I = IG(g(), directed=None)
         with _Seeded(seed):
@@ -427,10 +446,18 @@ def install(session):
 
     @cmd
     def walktrapClusters(count=None, steps=4, name="walktrap_class"):
-        """walktrapClusters() groups nodes that short random walks (steps long)
-        tend to stay among, building a hierarchy; count=None cuts it where
-        modularity is highest, walktrapClusters(8) gives 8 communities.
-        Stored in walktrap_class; cutDendrogram(count) re-cuts it."""
+        """Groups nodes that short random walks tend to stay among, building a
+        hierarchy, and cuts it into communities; cutDendrogram(count) re-cuts it.
+        Returns the communities.
+
+        Arguments:
+            count  how many communities to cut the hierarchy into (default: where
+                   modularity is highest); a graph in pieces gets at least one per
+                   piece
+            steps  how long the random walks are
+            name   node field the communities are stored in
+
+        Example: walktrapClusters(8)"""
         need("walktrapClusters")
         I = undirected()
         return dendro(I.G.community_walktrap(weights=I.positive_weights(), steps=int(steps)),
@@ -438,9 +465,15 @@ def install(session):
 
     @cmd
     def fastGreedyClusters(count=None, name="fastgreedy_class"):
-        """fastGreedyClusters() merges communities greedily by modularity
-        (Clauset-Newman-Moore), building a hierarchy; count as in
-        walktrapClusters. Stored in fastgreedy_class; cutDendrogram(count) re-cuts."""
+        """Merges communities greedily by modularity (Clauset-Newman-Moore),
+        building a hierarchy, and cuts it into communities; cutDendrogram(count)
+        re-cuts it. Returns the communities.
+
+        Arguments:
+            count  how many communities to cut the hierarchy into (default: where
+                   modularity is highest); a graph in pieces gets at least one per
+                   piece
+            name   node field the communities are stored in"""
         need("fastGreedyClusters")
         I = undirected()
         return dendro(I.G.community_fastgreedy(weights=I.positive_weights()),
@@ -448,9 +481,15 @@ def install(session):
 
     @cmd
     def cutDendrogram(count):
-        """cutDendrogram(count) re-cuts the hierarchy of the last walktrapClusters or
-        fastGreedyClusters into count communities (same field), e.g. driven by a
-        Slider to explore coarser and finer groupings."""
+        """Re-cuts the hierarchy of the last walktrapClusters or
+        fastGreedyClusters into a different number of communities, in the same
+        field, e.g. driven by a Slider to explore coarser and finer groupings.
+
+        Arguments:
+            count  how many communities (a graph in pieces gets at least one per
+                   piece)
+
+        Example: cutDendrogram(5)"""
         if state["dendrogram"] is None:
             raise GuessError("run walktrapClusters() or fastGreedyClusters() first")
         dendrogram, I, fieldname, label = state["dendrogram"]
@@ -460,11 +499,16 @@ def install(session):
 
     @cmd
     def labelPropagationClusters(field=None, seed=0, name="lpa_class"):
-        """labelPropagationClusters() finds communities very fast (linear time) by
-        letting each node adopt its neighbors' most common label; good for very
-        large graphs, rougher than Leiden. labelPropagationClusters(field)
-        starts from the values of a field and keeps those nodes fixed, filling in
-        the rest (semi-supervised). Stored in lpa_class."""
+        """Finds communities very fast (linear time) by letting each node adopt its
+        neighbors' most common label; good for very large graphs, rougher than
+        Leiden. Returns the communities.
+
+        Arguments:
+            field  a node field to start from: nodes with a value keep it and the
+                   rest are filled in (semi-supervised) (default: every node starts
+                   with its own label)
+            seed   any number repeats the result; None varies it
+            name   node field the communities are stored in"""
         need("labelPropagationClusters")
         I = undirected()
         initial = fixed = None
@@ -484,9 +528,13 @@ def install(session):
 
     @cmd
     def eigenvectorClusters(count=None, name="eigen_class"):
-        """eigenvectorClusters() splits the graph by the leading eigenvector of
-        the modularity matrix (Newman), repeatedly; count limits the number of
-        communities. Stored in eigen_class."""
+        """Splits the graph repeatedly by the leading eigenvector of the
+        modularity matrix (Newman). Returns the communities.
+
+        Arguments:
+            count  the most communities to make (default: split until modularity
+                   stops improving)
+            name   node field the communities are stored in"""
         need("eigenvectorClusters")
         I = undirected()
         last = None
@@ -504,9 +552,16 @@ def install(session):
 
     @cmd
     def fluidClusters(count, seed=0, name="fluid_class"):
-        """fluidClusters(count) splits a connected graph into exactly count communities
-        (fluid communities). On a graph in pieces run it on one part, e.g. in
-        subgraph(giantComponent()). Stored in fluid_class."""
+        """Splits a connected graph into an exact number of communities (fluid
+        communities); edge weights are ignored. On a graph in pieces run it on one
+        part, e.g. in subgraph(giantComponent()). Returns the communities.
+
+        Arguments:
+            count  how many communities
+            seed   any number repeats the result; None varies it
+            name   node field the communities are stored in
+
+        Example: fluidClusters(4)"""
         need("fluidClusters")
         I = undirected()
         if not I.G.is_connected():
@@ -519,10 +574,12 @@ def install(session):
 
     @cmd
     def voronoiClusters(name="voronoi_class"):
-        """voronoiClusters() picks central "generator" nodes automatically and
-        gives every other node to its nearest one (by weighted distance); the
-        communities are stored in voronoi_class (name= another field) and
-        returned, with the generator nodes in their .seeds."""
+        """Picks central "generator" nodes automatically and gives every other
+        node to its nearest one (by weighted distance). Returns the communities,
+        with the generator nodes in their .seeds.
+
+        Arguments:
+            name  node field the communities are stored in"""
         need("voronoiClusters")
         I = undirected()
         w = I.positive_weights()
@@ -536,11 +593,16 @@ def install(session):
 
     @cmd
     def spinglassClusters(spins=25, gamma=1.0, seed=0, name="spinglass_class"):
-        """spinglassClusters() finds communities by simulated annealing of a spin
-        model (Reichardt-Bornholdt); handles negative edge weights (signed
-        networks). Slow: for graphs up to about 2,000 nodes. spins is the most
-        communities allowed, gamma > 1 favors smaller ones. Stored in
-        spinglass_class. Needs a connected graph."""
+        """Finds communities by simulated annealing of a spin model
+        (Reichardt-Bornholdt); handles negative edge weights (signed networks).
+        Slow: for graphs up to about 2,000 nodes (refuses above 5,000). Needs a
+        connected graph. Returns the communities.
+
+        Arguments:
+            spins  the most communities allowed
+            gamma  above 1 favors smaller communities
+            seed   any number repeats the result; None varies it
+            name   node field the communities are stored in"""
         need("spinglassClusters")
         I = undirected()
         if len(I.nodes) > 5000:
@@ -555,10 +617,12 @@ def install(session):
 
     @cmd
     def optimalClusters(name="optimal_class"):
-        """optimalClusters() finds the partition with the highest possible
-        modularity (exact, by integer programming): only for small graphs (up
-        to about 100 nodes), as a baseline for the other methods. Stored in
-        optimal_class."""
+        """Finds the partition with the highest possible modularity (exact, by
+        integer programming): only for small graphs (up to about 150 nodes), as a
+        baseline for the other methods. Returns the communities.
+
+        Arguments:
+            name  node field the communities are stored in"""
         need("optimalClusters")
         I = undirected()
         if len(I.nodes) > 150:
@@ -571,12 +635,14 @@ def install(session):
 
     @cmd
     def cohesiveBlocks(name="cohesion"):
-        """cohesiveBlocks() finds nested groups that stay connected after removing
-        any k-1 nodes (Moody and White's cohesive blocking): a structural view
-        that k-cores miss. Each node's highest cohesion is stored in `cohesion`
-        (name= another field);
-        the blocks are returned, most cohesive last. Slow beyond a few thousand
-        nodes."""
+        """Finds nested groups that stay connected after removing any k-1 nodes
+        (Moody and White's cohesive blocking): a structural view that k-cores
+        miss. Returns the blocks, most cohesive last. Slow beyond a few thousand
+        nodes (refuses above 5,000).
+
+        Arguments:
+            name  node field that gets each node's highest cohesion (the k of the
+                  most cohesive block it is in)"""
         need("cohesiveBlocks")
         I = undirected()
         if len(I.nodes) > 5000:
@@ -611,10 +677,15 @@ def install(session):
 
     @cmd
     def drlLayout(preset="default", seed=0):
-        """drlLayout() is a force-directed layout for large graphs (DrL /
-        OpenOrd): tens of thousands of nodes in seconds, with clusters pulled
-        well apart. preset: "default", "coarsen" (more separated clusters),
-        "coarsest", "refine" (polish an existing layout) or "final"."""
+        """A force-directed layout for large graphs (DrL / OpenOrd): tens of
+        thousands of nodes in seconds, with clusters pulled well apart.
+
+        Arguments:
+            preset  "default", "coarsen" (more separated clusters), "coarsest",
+                    "refine" (polish the current layout) or "final"
+            seed    any number repeats the layout; None varies it
+
+        Example: drlLayout("coarsen")"""
         need("drlLayout")
         s, I = layout_graph()
         options = {"default": "default", "coarsen": "coarsen", "coarsest": "coarsest",
@@ -628,9 +699,15 @@ def install(session):
 
     @cmd
     def lglLayout(root=None, seed=0):
-        """lglLayout() is the Large Graph Layout: grows the drawing outward from
-        a root node (default: a random one, or lglLayout(v1)), suited to big,
-        tree-like networks."""
+        """The Large Graph Layout: grows the drawing outward from a root node,
+        suited to big, tree-like networks. A graph in pieces gets its pieces drawn
+        on top of each other; binPackLayout() afterward separates them.
+
+        Arguments:
+            root  the node to grow from (default: a random one)
+            seed  any number repeats the layout; None varies it
+
+        Example: lglLayout(v1)"""
         need("lglLayout")
         s, I = layout_graph()
         r = I.vid(node(root)) if root is not None else None
@@ -645,10 +722,13 @@ def install(session):
 
     @cmd
     def umapLayout(minDist=0.01, epochs=500, seed=0):
-        """umapLayout() places nodes by UMAP on the graph's connections: tight,
-        well-separated islands for clusters. Edge weights count as similarity.
-        minDist (0..1) is how tightly points may pack; more epochs, more
-        polish."""
+        """Places nodes by UMAP on the graph's connections: tight, well-separated
+        islands for clusters. Edge weights count as similarity.
+
+        Arguments:
+            minDist  how tightly points may pack, from 0 to 1
+            epochs   how many rounds of optimization (more is more polished)
+            seed     any number repeats the layout; None varies it"""
         need("umapLayout")
         s, I = layout_graph()
         w = I.G.es["weight"]
@@ -660,9 +740,12 @@ def install(session):
 
     @cmd
     def dhLayout(seed=0):
-        """dhLayout() is the Davidson-Harel layout: simulated annealing that
-        spreads nodes evenly and avoids edge crossings and nodes on edges. Slow
-        but tidy: for figures of up to a few hundred nodes."""
+        """The Davidson-Harel layout: simulated annealing that spreads nodes evenly
+        and avoids edge crossings and nodes on edges. Slow but tidy: for figures
+        of up to a few hundred nodes (refuses above 2,000).
+
+        Arguments:
+            seed  any number repeats the layout; None varies it"""
         need("dhLayout")
         s, I = layout_graph()
         if len(I.nodes) > 2000:
@@ -673,10 +756,19 @@ def install(session):
 
     @cmd
     def bipartiteLayout(field, hgap=1, vgap=1):
-        """bipartiteLayout(field) draws a two-mode network in two rows (by a field
-        with two values, e.g. bipartite in makeSample("davis")), ordering each
-        row to reduce edge crossings. Without igraph (still loading, or
-        turned off) the rows are ordered by the barycenter heuristic instead."""
+        """Draws a two-mode network in two rows, ordering each row to reduce edge
+        crossings. Without igraph (still loading, or turned off) the rows are
+        ordered by the barycenter heuristic instead.
+
+        Arguments:
+            field  a node field with exactly two values, saying which row each node
+                   goes in (e.g. bipartite in makeSample("davis"))
+            hgap   least horizontal gap between nodes in a row, passed to igraph
+                   (the drawing is then stretched to fit, so it rarely shows)
+            vgap   gap between the rows, passed to igraph (the rows are then placed
+                   at fixed heights, so it has no visible effect)
+
+        Example: bipartiteLayout(bipartite)"""
         f = field_arg(field, "bipartiteLayout")
         if module() is None:
             return _bipartite_barycenter(f)
@@ -730,17 +822,25 @@ def install(session):
     # ---- similarity and link prediction --------------------------------------
     @cmd
     def similarTo(node, method="jaccard", count=10, alpha=0.9, name="similarity"):
-        """similarTo(v1) scores every node by how much its neighborhood overlaps
-        v1's, stores the score in the field similarity (name= another) and
-        returns the `count` most similar nodes. method: "jaccard" (shared neighbors / all
-        neighbors of either), "dice" (2 x shared / sum of degrees), or
-        "adamic_adar" (shared neighbors, rare ones counting more), or
-        "regular": regular equivalence (Leicht, Holme and Newman), where nodes
-        are similar if their neighbors are similar, so nodes with the same
-        role score high even with no neighbors in common; alpha (below 1)
-        weighs longer paths, or "role": GraphWave signatures (as roleEmbed),
-        so nodes in the same kind of position match wherever they are, scored
-        1 / (1 + distance) (up to 2000 nodes). Direction is ignored."""
+        """Scores every node by how similar it is to a given node, stores the
+        score in a node field and returns the most similar nodes. Direction is
+        ignored.
+
+        Arguments:
+            node    the node to compare against
+            method  "jaccard" (shared neighbors / all neighbors of either), "dice"
+                    (2 x shared / sum of degrees), "adamic_adar" (shared neighbors,
+                    rare ones counting more), "regular" (regular equivalence,
+                    Leicht, Holme and Newman: nodes are similar if their neighbors
+                    are similar, so nodes with the same role score high even with
+                    no neighbors in common) or "role" (GraphWave signatures, as
+                    roleEmbed, so nodes in the same kind of position match wherever
+                    they are, scored 1 / (1 + distance); up to 2000 nodes)
+            count   how many of the most similar nodes to return
+            alpha   for "regular": how much longer paths count (below 1)
+            name    node field the scores are stored in
+
+        Example: similarTo(v1, "regular")"""
         gr = g()
         me = _node_of(node)
         if str(method).lower() == "role":
@@ -793,35 +893,43 @@ def install(session):
     @cmd
     def predictLinks(count=20, method="adamic_adar", show=True, add=False, name="predicted", twoMode=None,
                      fields=None, threshold=None):
-        """predictLinks() lists likely missing edges: pairs of nodes that aren't
-        linked but share neighbors, scored by "adamic_adar" (shared neighbors,
-        rare ones counting more), "jaccard", "common" (count of shared
-        neighbors) or "resource" (resource allocation). A node's neighbors
-        never include itself, so self-loops are ignored (networkx and igraph
-        count a loop as 2 in degree, and differ unless loops are dropped).
-        Returns the `count` pairs as (node, node, score), best first;
-        threshold=0.5 keeps only pairs scoring at least 0.5 (count=None: all
-        of them). Scores are on each method's own scale (jaccard 0-1, the
-        others grow with shared neighbours), so a threshold suits one method.
-        add=true also adds them as edges with their score in the edge field
-        predicted (name= another), so remove(predicted < 0.5) drops weak ones,
-        showOnly(predicted != None) shows them all, colorize(predicted) draws
-        their strength, and undo() takes them away. Edges added by an earlier
-        add=true count as real ties: remove(predicted != None) first for a
-        fresh prediction (it warns when there are some).
-        In a two-mode network the two ends of a missing link share no
-        neighbors, so give the side field: predictLinks(twoMode=kind) scores
-        only pairs across the sides, by "l3" (paths of length 3, each counted
-        1/sqrt(degrees of its middle nodes); Kovacs et al. 2019; the default)
-        or "sinh" (the odd part of the exponential of the normalized network,
-        Kunegis et al. 2010).
-        fields=[dept, office] also counts shared attribute values as shared
-        items, as in Adamic & Adar's original Friends and Neighbors (2003):
-        nodes with the same value of a field share that value, and with
-        adamic_adar each shared value adds 1/log(how many nodes have it), so a
-        rare value counts more, the same as a rare neighbor. Pairs then need
-        a shared neighbor or a shared value.
-        evaluateLinks() tests how well a method would have predicted."""
+        """Lists likely missing edges: pairs of nodes that aren't linked but share
+        neighbors. Returns the pairs as (node, node, score), best first. A node's
+        neighbors never include itself, so self-loops are ignored (networkx and
+        igraph count a loop as 2 in degree, and differ unless loops are dropped).
+        Scores are on each method's own scale (jaccard 0-1, the others grow with
+        shared neighbours), so a threshold suits one method. Edges added by an
+        earlier add=true count as real ties: remove(predicted != None) first for a
+        fresh prediction (it warns when there are some). evaluateLinks() tests how
+        well a method would have predicted.
+
+        Arguments:
+            count      how many pairs to return (None: all that pass threshold)
+            method     "adamic_adar" (shared neighbors, rare ones counting more),
+                       "jaccard", "common" (count of shared neighbors) or
+                       "resource" (resource allocation); with twoMode, "l3" (paths
+                       of length 3, each counted 1/sqrt(degrees of its middle
+                       nodes); Kovacs et al. 2019; used when method is left at its
+                       default) or "sinh" (the odd part of the exponential of the
+                       normalized network, Kunegis et al. 2010)
+            show       true prints the pairs
+            add        true also adds them as edges with their score in an edge
+                       field, so remove(predicted < 0.5) drops weak ones,
+                       showOnly(predicted != None) shows them all, colorize(predicted)
+                       draws their strength, and undo() takes them away
+            name       edge field the scores of added edges go in
+            twoMode    in a two-mode network, the node field that says which side
+                       each node is on: only pairs across the sides are scored
+                       (the two ends of a missing link share no neighbors there)
+            fields     node field or list of fields whose shared values count as
+                       shared items, as in Adamic & Adar's original Friends and
+                       Neighbors (2003): with adamic_adar each shared value adds
+                       1/log(how many nodes have it), so a rare value counts more;
+                       pairs then need a shared neighbor or a shared value. Can't
+                       be given with twoMode
+            threshold  keep only pairs scoring at least this (default: no limit)
+
+        Example: predictLinks(threshold=0.5, count=None, add=true)"""
         if twoMode is not None and fields is not None:
             raise GuessError("predictLinks: give twoMode= or fields=, not both")
         if add:
@@ -920,14 +1028,18 @@ def install(session):
 
     @cmd
     def findPattern(pattern, induced=False, limit=100):
-        """findPattern(pattern) finds every place where a small pattern occurs in
-        the graph (subgraph isomorphism, LAD algorithm). The pattern is a list of
-        pairs, e.g. findPattern([("a","b"), ("b","c"), ("c","a")]) for
-        triangles, or a networkx graph (after import networkx as nx:
-        nx.cycle_graph(4), nx.star_graph(3)).
-        induced=True requires no extra edges among the matched nodes. Returns
-        up to `limit` matches, each a set of nodes; the same nodes matched in
-        another order count once."""
+        """Finds every place where a small pattern occurs in the graph (subgraph
+        isomorphism, LAD algorithm). Returns the matches, each a set of nodes; the
+        same nodes matched in another order count once.
+
+        Arguments:
+            pattern  a list of pairs, e.g. [("a","b"), ("b","c"), ("c","a")] for
+                     triangles, or a networkx graph (after import networkx as nx:
+                     nx.cycle_graph(4), nx.star_graph(3))
+            induced  true requires no extra edges among the matched nodes
+            limit    the most matches to return
+
+        Example: findPattern([("a","b"), ("b","c"), ("c","a")])"""
         need("findPattern")
         P = pattern_graph(pattern)
         I = IG(g(), directed=bool(P.is_directed()))
@@ -949,10 +1061,16 @@ def install(session):
 
     @cmd
     def minCut(source, target, capacity=None):
-        """minCut(source, target) returns the fewest edges whose removal
-        separates source from target (direction ignored); capacity= an edge
-        field, minCut(v1, v9, capacity=weight), gives the cut of least total
-        capacity. Prints the cut's size."""
+        """Returns the fewest edges whose removal separates two nodes (direction
+        ignored). Prints the cut's size.
+
+        Arguments:
+            source    the node on one side
+            target    the node on the other side (a different node)
+            capacity  an edge field: find the cut of least total capacity instead
+                      (default: every edge counts 1)
+
+        Example: minCut(v1, v9, capacity=weight)"""
         need("minCut")
         I = undirected()
         va, vb = I.vid(node(source)), I.vid(node(target))
@@ -971,12 +1089,18 @@ def install(session):
 
     @cmd
     def maxFlow(source, target, capacity=None, name="flow"):
-        """maxFlow(source, target) computes the maximum flow from source to
-        target, following edge direction when the graph has directed edges.
-        Every edge carries 1 (so the flow counts edge-disjoint routes);
-        capacity= an edge field gives each edge's capacity, e.g.
-        maxFlow(v1, v9, capacity=weight). Each edge's flow is stored in the
-        edge field flow (name= another); returns the total."""
+        """Computes the maximum flow from source to target, following edge
+        direction when the graph has directed edges. Each edge's flow is stored in
+        an edge field; returns the total.
+
+        Arguments:
+            source    the node the flow starts at
+            target    the node the flow ends at
+            capacity  an edge field giving each edge's capacity (default: every
+                      edge carries 1, so the flow counts edge-disjoint routes)
+            name      edge field each edge's flow is stored in
+
+        Example: maxFlow(v1, v9, capacity=weight)"""
         need("maxFlow")
         I = IG(g(), directed=None)
         va, vb = I.vid(node(source)), I.vid(node(target))
@@ -999,10 +1123,15 @@ def install(session):
 
     @cmd
     def personalizedPagerank(seq, damping=0.85, name="ppr"):
-        """personalizedPagerank(seq) ranks every node by how easily a random walk
-        restarting at the given nodes reaches it: relevance to a chosen set
-        (e.g. personalizedPagerank(sel) or personalizedPagerank(v1)). Stored in
-        the field ppr (name= another), which is returned."""
+        """Ranks every node by how easily a random walk restarting at the given
+        nodes reaches it: relevance to a chosen set. Returns the field.
+
+        Arguments:
+            seq      the node or nodes the walk restarts at (e.g. sel or v1)
+            damping  chance the walk takes another step rather than restarting
+            name     node field the scores are stored in
+
+        Example: personalizedPagerank(sel)"""
         need("personalizedPagerank")
         I = IG(g(), directed=None)
         seeds = [I.vid(x) for x in elements_of(seq) if isinstance(x, Node)]
@@ -1017,11 +1146,16 @@ def install(session):
 
     @cmd
     def dominatorTree(root, name="idom"):
-        """dominatorTree(root) follows directed edges from root and finds, for
-        every node it reaches, its immediate dominator: the last node every path
-        from root must pass through (who controls access to whom). Stored in
-        idom (a node name; name= another field); returns the nodes root
-        reaches."""
+        """Follows directed edges from a root and finds, for every node it reaches,
+        its immediate dominator: the last node every path from the root must pass
+        through (who controls access to whom). Returns the nodes the root reaches.
+
+        Arguments:
+            root  the node to start from
+            name  node field each node's immediate dominator (a node name) is
+                  stored in; None for the root and nodes it can't reach
+
+        Example: dominatorTree(v1)"""
         need("dominatorTree")
         I = IG(g(), directed=True)
         r = I.vid(node(root))
@@ -1053,9 +1187,13 @@ def install(session):
 
     @cmd
     def maxMatching(field=None):
-        """maxMatching() returns a largest set of edges with no node in two of
-        them (pairs everyone it can); maxMatching(field) matches across the two
-        values of a field in a two-mode network, using weights."""
+        """Returns a largest set of edges with no node in two of them (pairs
+        everyone it can).
+
+        Arguments:
+            field  in a two-mode network, a node field with two values: matches
+                   only across them, using edge weights (default: any pairs,
+                   ignoring weights)"""
         need("maxMatching")
         I = undirected()
         if field is None:
@@ -1086,10 +1224,15 @@ def install(session):
     # ---- graph surgery (no igraph needed) -----------------------------------------
     @cmd
     def simplify(combine="sum", loops=True):
-        """simplify() merges parallel edges between the same two nodes (and the
-        same direction) into one, whose weight combines theirs: combine="sum"
-        (default), "max", "min", "mean" or "first"; loops=True also removes
-        self-loops. One undo step."""
+        """Merges parallel edges between the same two nodes (and the same
+        direction) into one, whose weight combines theirs. One undo step.
+
+        Arguments:
+            combine  how the weights combine: "sum", "max", "min", "mean" or
+                     "first"
+            loops    true also removes self-loops
+
+        Example: simplify("max")"""
         how = {"sum": sum, "max": max, "min": min, "mean": lambda xs: sum(xs) / len(xs),
                "first": lambda xs: xs[0]}.get(str(combine).lower())
         if how is None:
@@ -1115,14 +1258,21 @@ def install(session):
 
     @cmd
     def rewire(times=None, name=None, seed=0, keep=None):
-        """rewire() makes a randomized copy of the graph in a new tab keeping
-        every node's degree (repeated swaps of edge ends, 10 x edges by
-        default): the null model for "is this structure more than chance?".
-        Compare e.g. transitivity() or modularity here and there. Edge weights
-        travel with the swapped ends. keep=field only swaps ends that share
-        that field's value, so the edges between each pair of values stay
-        the same in number: rewire(keep=kind) keeps a two-mode network
-        two-mode (plants still only link to pollinators)."""
+        """Makes a randomized copy of the graph in a new tab keeping every node's
+        degree (repeated swaps of edge ends): the null model for "is this
+        structure more than chance?". Compare e.g. transitivity() or modularity
+        here and there. Edge weights travel with the swapped ends.
+
+        Arguments:
+            times  how many swaps (default: 10 x the number of edges)
+            name   name of the new tab (default: "rewired")
+            seed   any number repeats the result; None varies it
+            keep   a node field: only swap ends that share its value, so the edges
+                   between each pair of values stay the same in number (default:
+                   any swap)
+
+        Example: rewire(keep=kind) keeps a two-mode network two-mode (plants still
+        only link to pollinators)"""
         gr = g()
         keep_name = None if keep is None else (keep.name if hasattr(keep, "name") else str(keep))
         if keep_name is not None and keep_name not in gr.node_schema:

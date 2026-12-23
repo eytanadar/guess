@@ -238,10 +238,13 @@ def install(session):
 
     @cmd
     def pivotMDSLayout(pivots=50):
-        """pivotMDSLayout() places nodes by PivotMDS (Brandes and Pich 2006):
-        classical scaling of the hop distances to 50 well-spread pivot nodes, fast
-        on large graphs; pivots= uses more or fewer. Each connected component is
-        laid out on its own and the components are packed side by side."""
+        """Places nodes by PivotMDS (Brandes and Pich 2006): classical scaling of
+        the hop distances to a set of well-spread pivot nodes, fast on large
+        graphs. Each connected component is laid out on its own and the
+        components are packed side by side.
+
+        Arguments:
+            pivots  how many pivot nodes to use (default 50, at least 2)"""
         try:
             k = int(pivots)
         except (TypeError, ValueError):
@@ -253,14 +256,16 @@ def install(session):
 
     @cmd
     def tutteLayout(outer=None):
-        """tutteLayout() draws each connected component as a Tutte barycentric
-        embedding: an outer cycle is pinned evenly on a circle and every other
-        node sits at the average of its neighbors (planar, 3-connected graphs
-        come out with no crossings). The cycle is the largest face of a planar
-        embedding when the component is planar, else a long cycle found by
-        depth-first search from the best-connected node;
-        tutteLayout(outer=[a, b, c, ...]) pins those nodes, in that order, instead.
-        Components without a cycle (trees) keep their layout."""
+        """Draws each connected component as a Tutte barycentric embedding: an
+        outer cycle is pinned evenly on a circle and every other node sits at
+        the average of its neighbors (planar, 3-connected graphs come out with
+        no crossings). Components without a cycle (trees) keep their layout.
+
+        Arguments:
+            outer  nodes to pin on the circle, in that order (at least 3).
+                   Default: the largest face of a planar embedding when the
+                   component is planar, else a long cycle found by depth-first
+                   search from the best-connected node"""
         s = lay.snap()
         cyc = None
         if outer is not None:
@@ -271,11 +276,16 @@ def install(session):
 
     @cmd
     def alignNodes(side="left", nodes=None):
-        """alignNodes("left") lines up the selected nodes (all nodes if none are
-        selected) on the leftmost left edge; side is left, right or center (the
-        same x) or top, bottom or middle (the same y); center and middle use the
-        middle of the nodes' bounding box. alignNodes(side, nodes) aligns those
-        nodes instead."""
+        """Lines up nodes along one side, like the align buttons of a drawing
+        program.
+
+        Arguments:
+            side   "left" (default), "right" or "center" give them the same x;
+                   "top", "bottom" or "middle" the same y. left lines them up on
+                   the leftmost left edge (and so on); center and middle use the
+                   middle of the nodes' bounding box
+            nodes  the nodes to align (default: the selected nodes, or all nodes
+                   if none are selected)"""
         if side not in _SIDES:
             raise GuessError(f"side must be one of {', '.join(_SIDES)}, got {side!r}")
         k, f, pick = _SIDES[side]
@@ -294,10 +304,13 @@ def install(session):
 
     @cmd
     def distributeNodes(axis="x", nodes=None):
-        """distributeNodes("x") spreads the selected nodes (all nodes if none are
-        selected) so their centers are evenly spaced along x between the two
-        outermost ones, keeping their order; distributeNodes("y") does the same
-        vertically. distributeNodes(axis, nodes) spreads those nodes instead."""
+        """Spreads nodes so their centers are evenly spaced between the two
+        outermost ones, keeping their order.
+
+        Arguments:
+            axis   "x" (default) spreads them horizontally, "y" vertically
+            nodes  the nodes to spread (default: the selected nodes, or all nodes
+                   if none are selected)"""
         if axis not in ("x", "y"):
             raise GuessError(f"axis must be 'x' or 'y', got {axis!r}")
         k = 0 if axis == "x" else 1
@@ -312,13 +325,15 @@ def install(session):
 
     @cmd
     def polyominoLayout(spacing=None):
-        """polyominoLayout() packs the connected components tightly around the
-        largest (Freivalds et al. 2001): each component's nodes and edges are
-        drawn onto a grid of cells and, biggest first, it goes to the place
-        nearest the center where its cells meet no others, so small components
-        fill the gaps of larger ones. Components keep their own layout and are
-        only moved. spacing= sets the least gap between components (default: the
-        typical node size)."""
+        """Packs the connected components tightly around the largest (Freivalds et
+        al. 2001): each component's nodes and edges are drawn onto a grid of
+        cells and, biggest first, it goes to the place nearest the center where
+        its cells meet no others, so small components fill the gaps of larger
+        ones. Components keep their own layout and are only moved.
+
+        Arguments:
+            spacing  the least gap between components (default: the typical node
+                     size)"""
         s = lay.snap()
         if spacing is None:
             gap = float(np.median(s.size.max(1))) if s.n else 0.0

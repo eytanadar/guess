@@ -72,18 +72,23 @@ def install(session):
 
     @cmd
     def makeFromImports(target, external=False, tests=False, level=None):
-        """makeFromImports("networkx") builds the import graph of a Python
-        package (an installed package's name, or a folder or file of
-        source): a node per module, an edge from each module to each module
-        of the package it imports (importer -> imported). Nodes get `module`
-        (the dotted name), `package` (its parent package), `depth`, `lines`,
-        `functions` and `classes`; edges get `weight` (import statements) and
-        `toplevel` (false when every import between the two happens inside a
-        function: a deferred import, often used to dodge an import cycle).
-        external=true also adds the outside packages imported (`external`
-        true). level=k merges modules below depth k into their parent (e.g.
-        level=2 gives one node per subpackage). Test modules are skipped
-        unless tests=true. The code is parsed, never run."""
+        """Builds the import graph of a Python package: a node per module, an edge
+        from each module to each module of the package it imports (importer ->
+        imported). Nodes get `module` (the dotted name), `package` (its parent
+        package), `depth`, `lines`, `functions` and `classes`; edges get
+        `weight` (import statements) and `toplevel` (false when every import
+        between the two happens inside a function: a deferred import, often used
+        to dodge an import cycle). The code is parsed, never run.
+
+        Arguments:
+            target    an installed package's name, or a folder or file of source
+            external  true also adds the outside packages imported (node field
+                      `external` true)
+            tests     true includes test modules (skipped by default)
+            level     merge modules below this depth into their parent (e.g. 2
+                      gives one node per subpackage; default: keep every module)
+
+        Example: makeFromImports("networkx")"""
         files, root = package_files(str(target), tests)
         if not files:
             raise GuessError(f"no Python files in {target!r}")
@@ -193,14 +198,16 @@ def install(session):
 
     @cmd
     def makeFromCalls(target):
-        """makeFromCalls("package.module") builds a call graph of a module (a
-        module name or a .py file): a node per function and method, an edge
-        from each to the functions it calls. Calls are matched by name
+        """Builds a call graph of a module: a node per function and method, an
+        edge from each to the functions it calls. Calls are matched by name
         (f(), self.f(), cls.f(), Class.f()), so it's an approximation: calls
-        through variables, other modules or dynamic dispatch are missed.
-        Nodes get `function` (Class.name or name), `cls`, `lines`, `params`
-        and `public` (no leading underscore); edges get `weight`, the number
-        of call sites."""
+        through variables, other modules or dynamic dispatch are missed. Nodes
+        get `function` (Class.name or name), `cls`, `lines`, `params` and
+        `public` (no leading underscore); edges get `weight`, the number of call
+        sites.
+
+        Arguments:
+            target  a module name (e.g. "package.module") or a .py file"""
         if os.path.exists(str(target)):
             path = str(target)
         else:

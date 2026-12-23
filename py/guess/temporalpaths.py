@@ -3,13 +3,18 @@ event at a time), something can pass from a to c through b only if a meets b
 before b meets c. Static paths overstate who can reach whom.
 
     temporalReach(source, time)       who the source can reach, and when (earliest arrival)
-    temporalPath(source, target, time) the edges of the earliest-arriving journey
+    temporalPath(source, target, time) the edges of the foremost, fastest or shortest journey
     temporalCentrality(time)          temporal reach, closeness and betweenness of every node
 
 A journey steps along contacts at strictly increasing times; the source can use
-a contact at the start time itself. Written from Holme and Saramäki, "Temporal
-networks" (Physics Reports 2012) and Pan and Saramäki (2011).
+a contact at the start time itself. maxWait= bounds the wait at each node in
+between (Pan and Saramäki's delta-constrained paths). Written from Holme and
+Saramäki, "Temporal networks" (Physics Reports 2012), Pan and Saramäki (2011)
+and Wu et al., "Path problems in temporal graphs" (PVLDB 2014).
 """
+from collections import deque
+from itertools import groupby
+
 from .model import DOUBLE, EDGE, INT, GSet, GuessError, Node
 from .timeline import _num, duration, fmt_time, is_dates, to_time
 
@@ -60,6 +65,63 @@ def foremost(ev, s, t0, t1=None):
             arr[v] = t
             pred[v] = (u, e)
     return arr, pred
+
+
+# label: (arrival, departure, hops, node, edge, previous label)
+KEEP = {"foremost": lambda l: -l[0], "fastest": lambda l: (l[1], -l[2]), "shortest": lambda l: (-l[2], l[1])}
+RANK = {"foremost": lambda l: (l[0], l[0] - l[1], l[2]), "fastest": lambda l: (l[0] - l[1], l[0], l[2]),
+        "shortest": lambda l: (l[2], l[0], l[0] - l[1])}
+
+
+def journeys(ev, s, t0, t1=None, wait=None, kind="foremost"):
+    """The best journey from s to every node it reaches, as {node: label}: the
+    earliest arrival (foremost), the least time from leaving s to arriving
+    (fastest) or the fewest contacts (shortest), waiting at most `wait` at each
+    node in between. One pass over the contacts in time order (Wu et al. 2014):
+    each node keeps its journeys in, by arrival, and the best of those still
+    within the wait in a monotonic queue."""
+    keep, rank = KEEP[kind], RANK[kind]
+    q, best = {}, {}
+    for t, grp in groupby(ev, key=lambda x: x[0]):
+        if t < t0:
+            continue
+        if t1 is not None and t > t1:
+            break
+        new = {}                          # contacts at the same moment don't chain
+        for _t, u, v, e in grp:
+            if v == s:
+                continue
+            if u == s:                    # the source may leave whenever it likes
+                lab = (t, t, 1, v, e, None)
+            else:
+                dq = q.get(u)
+                if wait is not None:
+                    while dq and dq[0][0] < t - wait:
+                        dq.popleft()
+                if not dq:
+                    continue
+                p = dq[0]
+                lab = (t, p[1], p[2] + 1, v, e, p)
+            o = new.get(v)
+            if o is None or keep(lab) > keep(o):
+                new[v] = lab
+        for v, lab in new.items():
+            dq = q.setdefault(v, deque())
+            while dq and keep(dq[-1]) <= keep(lab):
+                dq.pop()
+            dq.append(lab)
+            if v not in best or rank(lab) < rank(best[v]):
+                best[v] = lab
+    return best
+
+
+def chain(lab):
+    """The labels of a journey, first contact first."""
+    out = []
+    while lab is not None:
+        out.append(lab)
+        lab = lab[5]
+    return out[::-1]
 
 
 def static_reach(ev, s, t0=None, t1=None):
@@ -118,23 +180,61 @@ def install(session):
     def show(t, dates, with_time):
         return fmt_time(t, with_time) if dates else t
 
+    def wait_of(maxWait, dates):
+        """maxWait: for dates a number of days or a length ("12h", "30min"); else in the times' units."""
+        if maxWait is None:
+            return None
+        w = duration(maxWait) if dates else _num(maxWait)
+        if w is None or w < 0:
+            raise GuessError('maxWait should be a length of time of at least 0, e.g. 2 or "12h" for dates')
+        return w
+
+    def kind_of(kind):
+        if kind not in KEEP:
+            raise GuessError('kind should be "foremost", "fastest" or "shortest"')
+        return kind
+
+    def span_text(sec, dates):
+        if not dates:
+            return f"{sec:g}"
+        for unit, name in ((86400, "d"), (3600, "h"), (60, "min")):
+            if sec >= unit:
+                return f"{round(sec / unit, 1):g}{name}"
+        return f"{sec:g}s"
+
     def with_clock(ev):
         return any(t % 86400 for t, *_ in ev)
 
     @cmd
-    def temporalReach(source, time, start=None, end=None, direction=None):
-        """temporalReach(v1, time) asks whom v1 could reach through contacts
-        that happen in time order (each edge an event at its `time`, a
-        number or a date): v1 meets b, then b meets c later, and so on.
-        Starts at `start` (default: the first event) and stops at `end`
-        (default: the last; for dates also a length, end="1d"). Stores, for every node
-        reached, `arrival` (the earliest time it could have it) and
+    def temporalReach(source, time, start=None, end=None, direction=None, maxWait=None):
+        """Asks whom a node could reach through contacts that happen in time
+        order: v1 meets b, then b meets c later, and so on. Stores, for every
+        node reached, `arrival` (the earliest time it could have it) and
         `reached_by` (the node it got it from; blank for the source and the
-        unreached), prints how many it reaches against how many a static
-        path reaches, and returns the nodes reached, earliest first.
-        Directed edges pass things in their direction; direction="in"
-        reverses them (a reply edge author -> parent passes news from the
-        parent), "both" ignores it."""
+        unreached), prints how many it reaches against how many a static path
+        reaches, and returns the nodes reached, earliest first. maxWait models
+        a rumour that goes stale or an infection that clears; the source
+        itself may wait as long as it likes. direction="in" suits reply edges
+        author -> parent, which pass news from the parent.
+
+        Arguments:
+            source     the node it starts from
+            time       the edge field of times (numbers or dates): each edge is
+                       an event at its time
+            start      when to start, a time like the edges' (default: the
+                       first event)
+            end        when to stop, a time like the edges', or for dates also
+                       a length after the start such as "1d" (default: the
+                       last event)
+            direction  "out" passes things along each edge from its first node
+                       to its second, "in" the other way, "both" either way;
+                       default: directed edges one way, undirected both
+            maxWait    the longest anything can wait at a node in between
+                       before it moves on (for dates a number of days or a
+                       length such as "12h"; otherwise in the times' own
+                       units); default: no limit
+
+        Example: temporalReach(v1, time, end="1d", maxWait="2h")"""
         gr = g()
         s = node_of(source, "source")
         ev, dates = events_of(gr, time, direction)
@@ -142,7 +242,13 @@ def install(session):
         i = nodes.index(s)
         t0 = start_of(start, ev, dates)
         t1 = end_of(end, t0, dates)
-        arr, pred = foremost(ev, i, t0, t1)
+        w = wait_of(maxWait, dates)
+        if w is None:
+            arr, pred = foremost(ev, i, t0, t1)
+        else:
+            best = journeys(ev, i, t0, t1, w)
+            arr = {i: t0, **{k: lab[0] for k, lab in best.items()}}
+            pred = {k: ((lab[5][3] if lab[5] else i), lab[4]) for k, lab in best.items()}
         clock = with_clock(ev)
         fa = gr.addNodeField("arrival", "VARCHAR" if dates else DOUBLE, None)
         fr = gr.addNodeField("reached_by", "VARCHAR", "")
@@ -150,37 +256,89 @@ def install(session):
             fa.set(x, show(arr[k], dates, clock) if k in arr else None)
             fr.set(x, nodes[pred[k][0]]._name if k in pred else "")
         reached = sorted((k for k in arr if k != i), key=lambda k: arr[k])
-        print(f"{s._name} reaches {len(reached)} of {len(nodes) - 1} nodes in time order "
+        waiting = f", waiting at most {span_text(w, dates)} at each" if w is not None else ""
+        print(f"{s._name} reaches {len(reached)} of {len(nodes) - 1} nodes in time order{waiting} "
               f"(by static paths over the same contacts: {static_reach(ev, i, t0, t1)}); last at {show(arr[reached[-1]], dates, clock) if reached else '-'}")
         return GSet([nodes[k] for k in reached], f"reached from {s._name} in time order")
 
     @cmd
-    def temporalPath(source, target, time, start=None, end=None, direction=None):
-        """temporalPath(a, b, time) is the earliest-arriving journey from a to b
-        through contacts in time order (see temporalReach): its edges, in
-        order, or an empty list when b can't be reached. Each edge's time is
-        later than the one before."""
+    def temporalPath(source, target, time, start=None, end=None, direction=None, kind="foremost", maxWait=None):
+        """A journey from source to target through contacts in time order (see
+        temporalReach): its edges, in order, or an empty list when the target
+        can't be reached. Each edge's time is later than the one before. The
+        list's label gives when the journey leaves and arrives, how long it
+        takes and its hops.
+
+        Arguments:
+            source     the node it starts from
+            target     the node it ends at
+            time       the edge field of times (numbers or dates): each edge is
+                       an event at its time
+            start      when to start, a time like the edges' (default: the
+                       first event)
+            end        when to stop, a time like the edges', or for dates also
+                       a length after the start such as "1d" (default: the
+                       last event)
+            direction  "out" passes things along each edge from its first node
+                       to its second, "in" the other way, "both" either way;
+                       default: directed edges one way, undirected both
+            kind       "foremost" arrives earliest; "fastest" takes the least
+                       time from its first contact to its last, even if it
+                       leaves later; "shortest" uses the fewest contacts
+            maxWait    the longest anything can wait at a node in between
+                       before it moves on (for dates a number of days or a
+                       length such as "12h"; otherwise in the times' own
+                       units); default: no limit
+
+        Example: temporalPath(v1, v5, time, kind="fastest", maxWait=2)"""
         gr = g()
         s, t = node_of(source, "source"), node_of(target, "target")
         ev, dates = events_of(gr, time, direction)
+        kind = kind_of(kind)
         nodes = gr._nodes_list()
         idx = {x: k for k, x in enumerate(nodes)}
         t0 = start_of(start, ev, dates)
-        arr, pred = foremost(ev, idx[s], t0, end_of(end, t0, dates))
-        k, path = idx[t], []
-        if k not in arr:
-            print(f"{t._name} can't be reached from {s._name} in time order")
+        w = wait_of(maxWait, dates)
+        best = journeys(ev, idx[s], t0, end_of(end, t0, dates), w, kind)
+        lab = best.get(idx[t])
+        if lab is None:
+            waiting = f", waiting at most {span_text(w, dates)} at each node" if w is not None else ""
+            print(f"{t._name} can't be reached from {s._name} in time order{waiting}")
             return GSet([], "no journey")
-        while k in pred:
-            k, e = pred[k]
-            path.append(e)
-        return GSet(path[::-1], f"journey {s._name} -> {t._name}, arriving {show(arr[idx[t]], dates, with_clock(ev))}")
+        clock = with_clock(ev)
+        a, d, h = lab[0], lab[1], lab[2]
+        return GSet([x[4] for x in chain(lab)],
+                    f"{kind} journey {s._name} -> {t._name}: leaves {show(d, dates, clock)}, "
+                    f"arrives {show(a, dates, clock)}, takes {span_text(a - d, dates)}, {h} hop{'s' * (h != 1)}")
 
     @cmd
-    def temporalCentrality(time, start=None, end=None, direction=None):
-        """temporalCentrality(time) measures every node by time-respecting
-        journeys that start at `start` (default: the first event) and end by
-        `end` (default: the last; for dates also a length, end="1d"):
+    def temporalCentrality(time, start=None, end=None, direction=None, kind="foremost", maxWait=None):
+        """Measures every node by time-respecting journeys, stored in three
+        fields. Prints the mean temporal and static reach. A node met late in
+        the data has little time left, so its numbers are low: compare nodes
+        that were active over the same period, or set start.
+
+        Arguments:
+            time       the edge field of times (numbers or dates): each edge is
+                       an event at its time
+            start      when to start, a time like the edges' (default: the
+                       first event)
+            end        when to stop, a time like the edges', or for dates also
+                       a length after the start such as "1d" (default: the
+                       last event)
+            direction  "out" passes things along each edge from its first node
+                       to its second, "in" the other way, "both" either way;
+                       default: directed edges one way, undirected both
+            kind       which journeys count: "foremost" (earliest arrival);
+                       "fastest" (closeness becomes 1 - (arrival - departure)
+                       / (end - start)); "shortest" (fewest contacts;
+                       closeness becomes the mean of 1 / hops)
+            maxWait    the longest anything can wait at a node in between
+                       before it moves on (for dates a number of days or a
+                       length such as "12h"; otherwise in the times' own
+                       units); default: no limit
+
+        Fields:
           temporal_reach        how many nodes it can reach in time order
           temporal_closeness    how soon, on average over the other nodes:
                                 1 - (arrival - start) / (end - start)
@@ -189,9 +347,8 @@ def install(session):
           temporal_betweenness  how many (source, target) earliest-arrival
                                 journeys pass through it (one journey per
                                 pair; ties go to the earlier edge)
-        Prints the mean temporal and static reach. A node met late in the
-        data has little time left, so its numbers are low: compare nodes
-        that were active over the same period, or set start=."""
+
+        Example: temporalCentrality(time, end="1d", kind="fastest")"""
         gr = g()
         ev, dates = events_of(gr, time, direction)
         nodes = gr._nodes_list()
@@ -199,8 +356,20 @@ def install(session):
         t0 = start_of(start, ev, dates)
         t1 = end_of(end, t0, dates)
         span = (t1 if t1 is not None else ev[-1][0]) - t0
+        kind, w = kind_of(kind), wait_of(maxWait, dates)
         reach, close, betw = [0] * n, [0.0] * n, [0] * n
         for s in range(n):
+            if kind != "foremost" or w is not None:
+                best = journeys(ev, s, t0, t1, w, kind)
+                reach[s] = len(best)
+                score = {"foremost": lambda lab: 1 - (lab[0] - t0) / span if span > 0 else 1.0,
+                         "fastest": lambda lab: 1 - (lab[0] - lab[1]) / span if span > 0 else 1.0,
+                         "shortest": lambda lab: 1 / lab[2]}[kind]
+                close[s] = sum(score(lab) for lab in best.values()) / max(n - 1, 1)
+                for lab in best.values():
+                    for k in {x[3] for x in chain(lab)[:-1]} - {lab[3]}:
+                        betw[k] += 1
+                continue
             arr, pred = foremost(ev, s, t0, t1)
             reach[s] = len(arr) - 1
             close[s] = sum(1 - (t - t0) / span if span > 0 else 1.0 for k, t in arr.items() if k != s) / max(n - 1, 1)

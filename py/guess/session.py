@@ -177,6 +177,8 @@ class Session:
         from . import qualityclusters, project          # significance and surprise communities; project zips
         qualityclusters.install(self)
         project.install(self)
+        from . import tsnets                             # graphicalVAR / mlVAR time-series networks
+        tsnets.install(self)
         from . import ai
         ai.install(self)
         from . import nethops
@@ -301,9 +303,14 @@ class Session:
             self.history()
 
         def saveHistory(filename="history.py"):
-            """saveHistory("work.py") downloads every command run this session as a
-            script. Each cell starts with a `# %%` line: opening the file in GUESS runs
-            it as those cells again (execfile runs it as one script)."""
+            """Download every command run this session as a script. Each cell
+            starts with a `# %%` line: opening the file in GUESS runs it as those
+            cells again (execfile runs it as one script).
+
+            Arguments:
+                filename  name of the script file
+
+            Example: saveHistory("work.py")"""
             import os
             text = "# GUESS history: each '# %%' line starts a cell\n" + "".join(
                 f"\n# %%\n{src.rstrip()}\n" for src in self.executed)
@@ -317,7 +324,10 @@ class Session:
         self._baseline = {k: id(v) for k, v in self.ns.items()}
 
         def log(filename="session.py"):
-            """Start recording every successful command (save with stopLog())."""
+            """Start recording every successful command (save with stopLog()).
+
+            Arguments:
+                filename  name of the file stopLog() saves the log to"""
             self.log_lines = []
             self._log_file = filename
 

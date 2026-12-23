@@ -202,13 +202,20 @@ class ConvexHull:
 
 
 class Legend:
-    """A legend box on the display. ``l = Legend(); l.add(bob, "managers")``.
-    Legend(field[, title]) explains a field, exactly as legendFor does, with the
-    same encoding= ("color", "size", "width", "shape"), order= and reverse=:
-    Legend(dept, encoding="shape", order="value").
+    """A legend box on the display: l = Legend(); l.add(bob, "managers").
+    Entries snapshot the look of the node, edge or hull at the time they are
+    added. Given a field, it explains it exactly as legendFor does.
 
-    Entries snapshot the look of the node, edge or hull at the time they are added.
-    """
+    Arguments:
+        field     a field to explain (default: an empty legend to fill with
+                  .add)
+        title     the legend's title (default: the field's name)
+        encoding  with a field: "color", "size", "width" or "shape" (default:
+                  chosen from the field)
+        order     with a field: the order of its entries, as in legendFor
+        reverse   with a field: true reverses that order
+
+    Example: Legend(dept, encoding="shape", order="value")"""
 
     def __init__(self, view, lid):
         self._view = view
@@ -303,13 +310,20 @@ class Legend:
 
 
 class GradientLegend(Legend):
-    """A color ramp legend: GradientLegend(start, end, lo, hi[, ticks]) shows
-    the ramp from color start at value lo to color end at value hi, with a
-    tick mark every `ticks` units; GradientLegend(palette="viridis", lo=0,
-    hi=10) shows a palette (see palettes; GradientLegend("viridis",
-    0, 10) is the same). GradientLegend(field[, title]) shows a numeric
-    field's current colors from its lowest to its highest value (after
-    colorBy), and follows them."""
+    """A color ramp legend. GradientLegend(start, end, lo, hi) shows the ramp
+    from color start at value lo to color end at value hi;
+    GradientLegend(palette="viridis", lo=0, hi=10) shows a palette (see
+    palettes; GradientLegend("viridis", 0, 10) is the same).
+    GradientLegend(field, title) shows a numeric field's current colors from
+    its lowest to its highest value (after colorBy), and follows them.
+
+    Arguments:
+        start    the color at lo, or a numeric field, or a palette's name
+        end      the color at hi (with a field: the title)
+        lo       the value at the start (default 0)
+        hi       the value at the end (default 1)
+        ticks    a tick mark every this many units (default: none)
+        palette  a palette's name, instead of start and end"""
 
     def __init__(self, view, lid, start, end, lo=0, hi=1, ticks=None):
         super().__init__(view, lid)
@@ -667,30 +681,33 @@ def install(session):
     _NEW = {"shape": "ellipse", "rotate": True, "padding": 10}
 
     def encircle(seq, shape=None, color=None, **look):
-        """encircle(seq) draws a shaded ellipse around a group of nodes (edges
-        contribute their endpoints), turned to fit it; encircle(seq, "box") a
-        box, encircle(seq, "roundbox") one with rounded corners, encircle(seq, "hull") the convex hull, encircle(seq, "blob") a soft
-        outline hugging the nodes (metaballs), in one piece with connect=true
-        (bridged along the shortest links between members), encircle(seq,
-        "bubble") a Bubble Set (Collins et al. 2009): one outline that winds
-        around the nodes not in the group, so it doesn't take them in. Also as a set's
-        method: (dept == 'dept3').encircle("blob").
-        Settings: rotate=false keeps a box or ellipse upright; padding= is the
-        room left around the nodes; strokecolor= (default a darker fill) and
-        strokewidth= (0: none) style the outline; visible=false hides it.
-        label="Core" names it, shown just outside the shape in an empty spot
-        (toward the outer edge of the graph, clear of other shapes); labelpos=,
-        labelsize=, labelcolor=, labelshape= ("pill", "box") and
-        labeloutline= style the label as for node labels.
-        Without a color, each group gets its own (light) color.
-        A query as a string, encircle("dept == 'dept3'", "blob"), makes a live
-        shape: its nodes are whatever the query matches as the graph changes.
-        Encircling the same nodes (or the same query) again changes that shape
-        instead of adding another: only the settings given change.
-        Returns the shape: .color, .strokecolor, .strokewidth, .shape,
-        .rotate, .padding, .connect and .visible change it;
-        removeConvexHull(hull) removes it and removeConvexHulls() removes
-        them all."""
+        """Draws a shaded shape around a group of nodes (edges contribute their
+        endpoints). Also as a set's method: (dept == 'dept3').encircle("blob").
+        Settings, given as name=value after the color: rotate=false keeps a box
+        or ellipse upright; padding= is the room left around the nodes;
+        connect=true keeps a blob in one piece (bridged along the shortest links
+        between members); strokecolor= (default a darker fill) and strokewidth=
+        (0: none) style the outline; visible=false hides it. label="Core" names
+        it, shown just outside the shape in an empty spot (toward the outer edge
+        of the graph, clear of other shapes); labelpos=, labelsize=,
+        labelcolor=, labelshape= ("pill", "box") and labeloutline= style the
+        label as for node labels. Encircling the same nodes (or the same query)
+        again changes that shape instead of adding another: only the settings
+        given change. Returns the shape: .color, .strokecolor, .strokewidth,
+        .shape, .rotate, .padding, .connect and .visible change it;
+        removeConvexHull(hull) removes it and removeConvexHulls() removes them
+        all.
+
+        Arguments:
+            seq    the nodes (or edges), or a query as a string, encircle("dept
+                   == 'dept3'", "blob"), for a live shape: its nodes are whatever
+                   the query matches as the graph changes
+            shape  "ellipse" (the default), turned to fit; "box"; "roundbox", a
+                   box with rounded corners; "hull", the convex hull; "blob", a
+                   soft outline hugging the nodes (metaballs); "bubble", a Bubble
+                   Set (Collins et al. 2009): one outline that winds around the
+                   nodes not in the group, so it doesn't take them in
+            color  the fill color (default: each group gets its own light color)"""
         return _encircle(seq, shape, color, False, **look)
 
     def _encircle(seq, shape, color, auto, **look):
@@ -730,18 +747,22 @@ def install(session):
         return h
 
     def encircleBy(field, shape="ellipse", smallest=2, **look):
-        """encircleBy(field) draws one shape around each group of nodes that
-        share a value of a node field (with at least `smallest` members), each
-        in its own color: encircleBy(louvain_class), encircleBy(dept, "box"),
-        encircleBy(dept, "blob", connect=true). label=true names each shape
-        after its group's value (label="Group {}" puts the value in a text).
-        The other settings (rotate, padding, connect, strokecolor,
-        strokewidth, visible, labelpos, labelsize, labelshape, ...) are as in
-        encircle. The shapes are live: when the field changes (say after
-        clustering again) they follow, a new value gets a shape and a value
-        that has gone loses its one. Returns the shapes (set a setting on all
-        of them at once: shapes.labelsize = 1.5); removeConvexHulls() removes
-        them."""
+        """Draws one shape around each group of nodes that share a value of a node
+        field, each in its own color: encircleBy(louvain_class), encircleBy(dept,
+        "box"), encircleBy(dept, "blob", connect=true). Settings, given as
+        name=value: label=true names each shape after its group's value
+        (label="Group {}" puts the value in a text); the others (rotate,
+        padding, connect, strokecolor, strokewidth, visible, labelpos,
+        labelsize, labelshape, ...) are as in encircle. The shapes are live:
+        when the field changes (say after clustering again) they follow, a new
+        value gets a shape and a value that has gone loses its one. Returns the
+        shapes (set a setting on all of them at once: shapes.labelsize = 1.5);
+        removeConvexHulls() removes them.
+
+        Arguments:
+            field     the node field whose values make the groups
+            shape     as in encircle (default "ellipse")
+            smallest  the fewest members a group needs to get a shape (default 2)"""
         from .model import NODE, as_field
         f = as_field(session.graph, field, "encircleBy")
         if f.kind != NODE:
@@ -815,16 +836,21 @@ def install(session):
     session._refresh_hull_groups = _refresh_hull_groups
 
     def getConvexHull(number):
-        """getConvexHull(7): the shape numbered 7 (the number printed as
-        <ellipse 7 ...>), to change it: getConvexHull(7).label = "Core"."""
+        """The shape with this number, to change it: getConvexHull(7).label =
+        "Core".
+
+        Arguments:
+            number  the shape's number, as printed: <ellipse 7 ...>"""
         h = view.hulls.get(getattr(number, "_id", number))
         if h is None:
             raise GuessError(f"no shape {number} (shapes: {', '.join(map(str, view.hulls)) or 'none'})")
         return h
 
     def removeConvexHull(hull):
-        """removeConvexHull(hull) removes one shape drawn by encircle;
-        removeConvexHull(7) the one numbered 7 (as printed: <ellipse 7 ...>)."""
+        """Removes one shape drawn by encircle.
+
+        Arguments:
+            hull  the shape, or its number (as printed: <ellipse 7 ...>)"""
         h = getConvexHull(hull)
         view.hulls.pop(h._id, None)
         for spec in view.hull_groups:               # an encircleBy shape stays gone
@@ -833,8 +859,10 @@ def install(session):
         view.changed()
 
     def removeConvexHulls(seq=None):
-        """removeConvexHulls() removes every shape drawn by encircle and
-        encircleBy; removeConvexHulls(shapes) removes the given ones."""
+        """Removes shapes drawn by encircle and encircleBy.
+
+        Arguments:
+            seq  the shapes to remove (default: all of them)"""
         if seq is None:
             view.hulls.clear()
             view.hull_groups.clear()
@@ -915,10 +943,13 @@ def install(session):
     make_gradient.__doc__ = GradientLegend.__doc__
 
     def setDisplayBackground(color):
-        """Set the display's background color. Only the graph changes: labels
-        and default colors switch to suit a light or dark background, while
-        the console and toolbar keep the app's theme. setDisplayBackground(None)
-        goes back to the theme's (white, or dark in dark mode)."""
+        """Sets the display's background color. Only the graph changes: labels and
+        default colors switch to suit a light or dark background, while the
+        console and toolbar keep the app's theme.
+
+        Arguments:
+            color  the color, or None to go back to the theme's (white, or dark in
+                   dark mode)"""
         view.background = None if color is None else colors.normalize(color)
         view.changed()
 
@@ -927,8 +958,12 @@ def install(session):
         return view.background
 
     def setBackgroundImage(source, x=0, y=0):
-        """Show an image (a file you opened, or a URL) behind the graph with its
-        top-left corner at (x, y) in graph coordinates."""
+        """Shows an image behind the graph.
+
+        Arguments:
+            source  a file you opened, or a URL
+            x       where its left edge goes, in graph coordinates (default 0)
+            y       where its top edge goes, in graph coordinates (default 0)"""
         url = source
         if os.path.exists(source):
             url = _data_url(source)
@@ -941,25 +976,33 @@ def install(session):
         view.changed()
 
     def overrideArrowLength(length):
-        """Fix the arrowhead length (graph units) for all directed edges; None resets."""
+        """Fixes the arrowhead length for all directed edges.
+
+        Arguments:
+            length  the length in graph units, or None to go back to the default"""
         view.arrow["length"] = None if length is None else float(length)
         view.changed()
 
     def overrideArrowWidth(width):
-        """Fix the arrowhead width (graph units) for all directed edges; None resets."""
+        """Fixes the arrowhead width for all directed edges.
+
+        Arguments:
+            width  the width in graph units, or None to go back to the default"""
         view.arrow["width"] = None if width is None else float(width)
         view.changed()
 
     def curvedEdges(on=True):
-        """curvedEdges() draws every edge as a circular arc. Directed edges run
-        clockwise from source to target, as in Gephi's preview, so a->b and b->a
-        separate and direction reads without arrows. Undirected edges have no
-        direction to show: up to 150 edges, each bows to whichever side crosses
-        fewer edges and nodes; on bigger graphs they all bow the same way on
-        screen (drawn left to right), so a hub's edges mirror rather than spin.
-        curvedEdges(false) goes back to straight
-        lines; curvedEdges(k) sets the curvature: the arc radius is edge length / k
-        (default 1.2, as in Gephi; 2 gives semicircles)."""
+        """Draws every edge as a circular arc. Directed edges run clockwise from
+        source to target, as in Gephi's preview, so a->b and b->a separate and
+        direction reads without arrows. Undirected edges have no direction to
+        show: up to 150 edges, each bows to whichever side crosses fewer edges
+        and nodes; on bigger graphs they all bow the same way on screen (drawn
+        left to right), so a hub's edges mirror rather than spin.
+
+        Arguments:
+            on  true for arcs, false for straight lines, or the curvature k from
+                0 to 2: the arc radius is edge length / k (default 1.2, as in
+                Gephi; 2 gives semicircles)"""
         if isinstance(on, bool) or on is None:
             view.curvature = DEFAULT_CURVATURE if on else 0.0
         else:
@@ -970,9 +1013,14 @@ def install(session):
         view.changed()
 
     def setEdgeColorMode(mode="original"):
-        """setEdgeColorMode("mixed") draws each edge in the blend of its endpoints'
-        colors; "source" / "target" use one endpoint's color; "original" (the
-        default) uses the edge's own color field. As in Gephi's preview."""
+        """Sets which color each edge is drawn in, as in Gephi's preview.
+
+        Arguments:
+            mode  "original" (the default): the edge's own color field; "mixed":
+                  the blend of its endpoints' colors; "source" or "target": that
+                  endpoint's color
+
+        Example: setEdgeColorMode("mixed")"""
         mode = str(mode).lower()
         if mode not in ("original", "source", "target", "mixed"):
             raise GuessError('edge color mode is "original", "source", "target" or "mixed"')
@@ -980,15 +1028,18 @@ def install(session):
         view.changed()
 
     def directedEdges(style="taper"):
-        """directedEdges(style) sets how directed edges show which way they go.
-        "taper" (the default): wide at the source, narrowing to a point at the
-        target, with no arrowhead. "fade": dark at the source, light at the
-        target. "arrow": a line with an arrowhead at the target. Holten and van
-        Wijk's user study (CHI 2009) found tapered edges were read fastest and most
+        """Sets how directed edges show which way they go. Holten and van Wijk's
+        user study (CHI 2009) found tapered edges were read fastest and most
         accurately, dark-to-light next, and standard arrows among the worst, and
         that adding a second cue did not help, so the default uses the taper
         alone. An edge's own arrowhead or linestyle still applies: dashed, dotted
-        and similar styles keep an arrowhead, since they cannot show direction."""
+        and similar styles keep an arrowhead, since they cannot show direction.
+
+        Arguments:
+            style  "taper" (the default): wide at the source, narrowing to a point
+                   at the target, with no arrowhead; "fade": dark at the source,
+                   light at the target; "arrow": a line with an arrowhead at the
+                   target"""
         s = str(style).lower()
         s = {"tapered": "taper", "arrows": "arrow", "arrowhead": "arrow", "arrowheads": "arrow",
              "intensity": "fade", "dark-to-light": "fade"}.get(s, s)
@@ -998,18 +1049,25 @@ def install(session):
         view.changed()
 
     def labelOutlines(on=True):
-        """labelOutlines() draws a halo in the background color around labels so
-        they stay readable over edges; labelOutlines(false) turns it off."""
+        """Draws a halo in the background color around labels so they stay readable
+        over edges.
+
+        Arguments:
+            on  true draws the halo, false turns it off"""
         view.labels["outline"] = bool(on)
         view.changed()
 
     def labelFont(family=None, weight=None):
-        """labelFont("Georgia") draws labels (and drawText) in another font:
-        a font installed on this computer or loaded by the page, with
-        fallbacks after commas ("Avenir, Helvetica, sans-serif"); generic
-        names serif, sans-serif and monospace always work. weight= is
-        "normal", "bold" or a number 100..900. labelFont() goes back to the
-        default (Helvetica)."""
+        """Draws labels (and drawText) in another font. labelFont() goes back to the
+        default (Helvetica).
+
+        Arguments:
+            family  a font installed on this computer or loaded by the page, with
+                    fallbacks after commas ("Avenir, Helvetica, sans-serif");
+                    generic names serif, sans-serif and monospace always work
+            weight  "normal", "bold" or a number from 100 to 900
+
+        Example: labelFont("Georgia")"""
         if family is not None:
             family = str(family).strip()
             if not family or any(ch in family for ch in ';{}<>"\\'):
@@ -1033,21 +1091,29 @@ def install(session):
         return available_fonts([str(n) for n in names] or None)
 
     def raiseChanged(on=True):
-        """raiseChanged() (the default) draws a node or edge on top of the others
-        once its appearance changes (color, size, shape, label, visibility),
-        so what you just changed isn't hidden under its neighbors; edges stay
-        under nodes. raiseChanged(false) keeps the drawing order fixed."""
+        """Draws a node or edge on top of the others once its appearance changes
+        (color, size, shape, label, visibility), so what you just changed isn't
+        hidden under its neighbors; edges stay under nodes. On by default.
+
+        Arguments:
+            on  true raises changed elements, false keeps the drawing order fixed"""
         view.raise_changed = bool(on)
         view.changed()
 
     def hoverFields(*fields, nodes=None, edges=None):
-        """hoverFields(dept, degree) sets the fields the tooltip shows as soon as
-        the pointer is on a node or edge; by default it shows only the label.
-        Waiting a moment shows every field. Node fields go to nodes' tooltips
-        and edge fields to edges'; a kind you don't mention keeps its fields.
-        hoverFields(nodes=["dept"], edges=["weight"]) names them by kind (for a
-        field both have, such as color); hoverFields() goes back to labels
-        only. View → Labels and tooltips → Hover fields… picks them from a list."""
+        """Sets the fields the tooltip shows as soon as the pointer is on a node or
+        edge; by default it shows only the label. Waiting a moment shows every
+        field. hoverFields() goes back to labels only. View → Labels and
+        tooltips → Hover fields… picks them from a list.
+
+        Arguments:
+            nodes  a list of node fields for nodes' tooltips (for a field both
+                   kinds have, such as color)
+            edges  a list of edge fields for edges' tooltips
+
+        Fields named first, as in hoverFields(dept, degree), go to nodes'
+        tooltips if they are node fields and to edges' if edge fields; a kind
+        you don't mention keeps its fields."""
         from .model import EDGE, NODE, as_field
         g = session.graph
         new = {}
@@ -1066,22 +1132,29 @@ def install(session):
         view.changed()
 
     def edgeLabelsAlong(on=True):
-        """edgeLabelsAlong() turns edge labels to run along their edges (kept
-        upright, so they read left to right); edgeLabelsAlong(false) keeps them
-        horizontal (the default)."""
+        """Turns edge labels to run along their edges (kept upright, so they read
+        left to right).
+
+        Arguments:
+            on  true runs them along their edges, false keeps them horizontal (the
+                default)"""
         view.labels["along"] = bool(on)
         view.changed()
 
     def excentricLens(on=True, radius=None, autoSize=None, maxLabels=None):
-        """excentricLens() turns on the lens tool (the toolbar's Lens): a circle
-        that follows the pointer and lists the labels of the nodes under it
-        beside it, each joined to its node by a line (excentric labeling).
-        The wheel resizes it, Shift+wheel scrolls long lists; a click pins it,
-        and then clicking a label selects its node (Shift: add or remove),
-        "Select" takes everything under the lens, and the color bars filter
-        the list. radius in pixels; autoSize=true sizes the lens to the
-        density under it; maxLabels per side. excentricLens(false) turns it
-        off."""
+        """Turns on the lens tool (the toolbar's Lens): a circle that follows the
+        pointer and lists the labels of the nodes under it beside it, each joined
+        to its node by a line (excentric labeling). The wheel resizes it,
+        Shift+wheel scrolls long lists; a click pins it, and then clicking a
+        label selects its node (Shift: add or remove), "Select" takes everything
+        under the lens, and the color bars filter the list. Settings not given
+        keep their values.
+
+        Arguments:
+            on         true turns it on, false off
+            radius     the lens radius, in pixels
+            autoSize   true sizes the lens to the density under it
+            maxLabels  the most labels listed on each side"""
         msg = {"type": "lens", "on": bool(on)}
         if radius is not None:
             msg["radius"] = float(radius)
@@ -1092,17 +1165,22 @@ def install(session):
         session.emit(msg)
 
     def fisheyeLens(on=True, distortion=None, radius=None, mode=None, sizes=None, focus=None):
-        """fisheyeLens() turns on a graphical fisheye (Sarkar & Brown 1992, as in
-        Pajek's FishEye): nodes near the pointer spread apart, those farther
-        away crowd together, edges and labels following them. Each node's
-        distance from the focus, normalized by the radius, becomes
-        (d+1)x/(dx+1) for distortion d (default 3). mode="polar" (default)
-        distorts radially, "cartesian" along x and y separately. radius in
-        pixels (default 250); 0 distorts the whole view. sizes=true grows
-        nodes by the local magnification. focus=a node or (x, y) fixes the
-        focus there; otherwise it follows the pointer. Display only: x and y,
-        layouts and the selection don't change (a node dragged under the lens
-        lands where it is dropped). fisheyeLens(false) turns it off."""
+        """Turns on a graphical fisheye (Sarkar & Brown 1992, as in Pajek's
+        FishEye): nodes near the pointer spread apart, those farther away crowd
+        together, edges and labels following them. Each node's distance from the
+        focus, normalized by the radius, becomes (d+1)x/(dx+1) for distortion d.
+        Display only: x and y, layouts and the selection don't change (a node
+        dragged under the lens lands where it is dropped).
+
+        Arguments:
+            on          true turns it on, false off
+            distortion  d, 0 or more (default 3)
+            radius      in pixels (default 250); 0 distorts the whole view
+            mode        "polar" (the default) distorts radially, "cartesian" along
+                        x and y separately
+            sizes       true grows nodes by the local magnification
+            focus       a node or (x, y) to fix the focus there (default: it
+                        follows the pointer)"""
         msg = {"type": "fisheye", "on": bool(on)}
         if distortion is not None:
             if float(distortion) < 0:
@@ -1133,13 +1211,16 @@ def install(session):
         session.emit(msg)
 
     def labelPlacement(method="candidates"):
-        """labelPlacement("candidates") or labelPlacement("particles") chooses how
-        labels with labelpos "outside" (and edge labels, which slide along their
-        edge) find room. "candidates" (default) tries 16 positions around each
-        node, biggest nodes first, then re-places labels that still collide;
-        "particles" also searches further out, ring by ring, and draws a leader
-        line to labels it places away from their node. Both avoid other labels,
-        nodes and edges."""
+        """Chooses how labels with labelpos "outside" (and edge labels, which slide
+        along their edge) find room. Both methods avoid other labels, nodes and
+        edges.
+
+        Arguments:
+            method  "candidates" (the default) tries 16 positions around each
+                    node, biggest nodes first, then re-places labels that still
+                    collide; "particles" also searches further out, ring by ring,
+                    and draws a leader line to labels it places away from their
+                    node"""
         m = str(method).lower()
         if m not in ("candidates", "particles"):
             raise GuessError('method should be "candidates" or "particles"')
@@ -1147,12 +1228,15 @@ def install(session):
         view.changed()
 
     def constantLabelSize(on=True, size=None):
-        """constantLabelSize() keeps labels the same size on screen as you zoom
-        (they grow with the graph otherwise); each label appears once there is
-        room for it and stays as you zoom further in, so zooming in reveals more
-        labels. size= sets that size in pixels (default 10; a node's labelsize
-        still scales its own label). Labels inside nodes keep fitting their
-        nodes. constantLabelSize(false) turns it off."""
+        """Keeps labels the same size on screen as you zoom (they grow with the
+        graph otherwise); each label appears once there is room for it and stays
+        as you zoom further in, so zooming in reveals more labels. Labels inside
+        nodes keep fitting their nodes.
+
+        Arguments:
+            on    true keeps them constant, false turns it off
+            size  the size in pixels (default 10; a node's labelsize still scales
+                  its own label)"""
         view.labels["screen"] = bool(on)
         if size is not None:
             if float(size) <= 0:
@@ -1161,13 +1245,16 @@ def install(session):
         view.changed()
 
     def optimizeLabels(seconds=2):
-        """optimizeLabels() moves node labels off edges, nodes and other labels
-        where there is room nearby (right of the node is still preferred), by
-        simulated annealing for a few seconds; edge labels slide along their
-        edge. Labels at the default labelpos "right" become "outside" so they
-        can move; other positions (left, above...) stay put. The result stays
-        until the graph is replaced, labelPlacement changes or you run it
-        again. Good before exporting a figure."""
+        """Moves node labels off edges, nodes and other labels where there is room
+        nearby (right of the node is still preferred), by simulated annealing;
+        edge labels slide along their edge. Labels at the default labelpos
+        "right" become "outside" so they can move; other positions (left,
+        above...) stay put. The result stays until the graph is replaced,
+        labelPlacement changes or you run it again. Good before exporting a
+        figure.
+
+        Arguments:
+            seconds  how long to search (default 2)"""
         g = session.graph
         if "labelpos" in g.node_schema:
             for n in g._nodes_list():
@@ -1176,11 +1263,14 @@ def install(session):
         session.emit({"type": "labels", "op": "optimize", "ms": int(float(seconds) * 1000)})
 
     def hideOverlappingLabels(on=True, by=None, padding=0):
-        """hideOverlappingLabels() hides labels that would overlap a label of a
-        bigger node, rechecked as you zoom; hideOverlappingLabels(false) shows all.
-        by=field lets the nodes with the highest values keep their labels
-        instead (e.g. by=pagerank; the values when you run it); padding= keeps
-        that many pixels free around each label."""
+        """Hides labels that would overlap another label, rechecked as you zoom.
+
+        Arguments:
+            on       true hides them, false shows all
+            by       a node field: the nodes with the highest values keep their
+                     labels, e.g. by=pagerank (the values when you run it;
+                     default: bigger nodes win)
+            padding  pixels kept free around each label (default 0)"""
         from .model import as_field
         pri = None
         if by is not None:
@@ -1198,11 +1288,15 @@ def install(session):
         view.changed()
 
     def select(seq=None, edges=False):
-        """select(seq) selects these nodes on the display (edges select their
-        endpoints) and binds them to `sel`, as a box, lasso or shift-click does;
-        select() clears the selection. edges=True keeps edges selected as edges,
-        as Edit mode does. On the display: shift-drag draws a box, alt-drag a
-        lasso, shift-click adds or removes one node."""
+        """Selects nodes on the display and binds them to `sel`, as a box, lasso or
+        shift-click does; select() clears the selection. On the display:
+        shift-drag draws a box, alt-drag a lasso, shift-click adds or removes one
+        node.
+
+        Arguments:
+            seq    the nodes to select (edges select their endpoints; default:
+                   none, clearing the selection)
+            edges  true keeps edges selected as edges, as Edit mode does"""
         ids, eids, seen = [], [], set()
         for x in (elements_of(seq) if seq is not None else ()):
             if edges and isinstance(x, Edge):
@@ -1239,26 +1333,35 @@ def install(session):
         return st
 
     def selectionStyle(color=None, width=None, dim=None, hideLabels=None):
-        """selectionStyle() sets how the selection shows (display only: no
-        node or edge changes). color= and width= (pixels) for the outline
-        round selected nodes; dim= the opacity, 0-1, of everything not
-        selected while something is (dim=true: 0.15; edges stay bright when
-        both ends are selected); hideLabels=true hides the labels of nodes
-        not selected. Settings not given keep their values; selectionStyle()
-        with none goes back to the default (a blue outline, nothing faded).
-        For anything else, onSelect() runs your own code."""
+        """Sets how the selection shows (display only: no node or edge changes).
+        Settings not given keep their values; selectionStyle() with none goes
+        back to the default (a blue outline, nothing faded). For anything else,
+        onSelect() runs your own code.
+
+        Arguments:
+            color       the outline color round selected nodes
+            width       the outline width, in pixels
+            dim         the opacity, 0-1, of everything not selected while
+                        something is (true: 0.15); edges stay bright when both
+                        ends are selected
+            hideLabels  true hides the labels of nodes not selected"""
         view.sel_style = _look(view.sel_style, color, width, dim, "hideLabels", hideLabels)
         view.changed()
 
     def hoverStyle(color=None, width=None, dim=None, neighbors=None):
-        """hoverStyle() sets how the highlight shows when you point at a node
-        or edge (in the graph, or in the console, a table or a chart):
-        color= and width= (pixels) for its outline; dim= the opacity, 0-1, of
-        everything else while something is highlighted (dim=true: 0.15);
-        neighbors=false fades a node's own edges and neighbors too (they
-        stay bright by default). Settings not given keep their values;
-        hoverStyle() with none goes back to the default. Display only.
-        vf.defaultNodeHighlights(false) turns the graph's hover highlight off."""
+        """Sets how the highlight shows when you point at a node or edge (in the
+        graph, or in the console, a table or a chart). Settings not given keep
+        their values; hoverStyle() with none goes back to the default. Display
+        only. vf.defaultNodeHighlights(false) turns the graph's hover highlight
+        off.
+
+        Arguments:
+            color      the outline color of what you point at
+            width      the outline width, in pixels
+            dim        the opacity, 0-1, of everything else while something is
+                       highlighted (true: 0.15)
+            neighbors  false fades a node's own edges and neighbors too (they stay
+                       bright by default)"""
         view.hover_style = _look(view.hover_style, color, width, dim, "neighbors", neighbors)
         view.changed()
 
@@ -1302,18 +1405,20 @@ def install(session):
         session.flush()
 
     def onSelect(fn=None):
-        """onSelect(fn) runs fn(sel, rest) each time the selection changes:
-        sel the selected nodes, rest the others. Whatever it changes (colors,
-        sizes, labels, visibility...) is put back before the next run and when
-        the selection is cleared, so it reads as a highlight:
+        """Runs a function each time the selection changes. Whatever it changes
+        (colors, sizes, labels, visibility...) is put back before the next run
+        and when the selection is cleared, so it reads as a highlight:
             def look(sel, rest):
                 sel.color = red
                 rest.labelvisible = false
             onSelect(look)
-        A value something else changed meanwhile is left alone. onSelect() (or
-        onSelect(None)) stops it and puts things back. The changes aren't undo
-        steps, but a session saved while something is selected keeps them.
-        For outline colors and fading, selectionStyle() is faster."""
+        A value something else changed meanwhile is left alone. The changes
+        aren't undo steps, but a session saved while something is selected keeps
+        them. For outline colors and fading, selectionStyle() is faster.
+
+        Arguments:
+            fn  called as fn(sel, rest): sel the selected nodes, rest the others;
+                None (or nothing) stops it and puts things back"""
         if fn is not None and not callable(fn):
             raise GuessError("onSelect takes a function of (sel, rest), e.g. def look(sel, rest): sel.color = red")
         hook["fn"] = fn
@@ -1339,12 +1444,19 @@ def install(session):
                 msg["legends"] = legends
             session.emit(msg)
         fn.__name__ = f"export{fmt.upper()}"
-        fn.__doc__ = (f"Save the display as {fmt.upper()} (downloaded by the browser, or added to "
-                      "the zip after startImages())."
-                      + (" Vector: the whole graph, not just the visible area." if fmt in ("svg", "pdf") else "")
-                      + f' export{fmt.upper()}("fig.{fmt}", legends="right") adds the legends beside the graph'
-                      ' ("left", "top" and "bottom" too) so they never cover it, or legends="inside" over'
-                      " its top-right corner, as on screen.")
+        if fmt in ("gif", "ps", "eps"):
+            intro = ("(downloaded by the browser): an image of the current view inside the file. "
+                     "For vector output use exportSVG or exportPDF.")
+        else:
+            intro = ("(downloaded by the browser, or added to the zip after startImages())."
+                     + (" Vector: the whole graph, not just the visible area." if fmt in ("svg", "pdf") else ""))
+        fn.__doc__ = (f"Saves the display as {fmt.upper()} {intro}\n\n"
+                      "Arguments:\n"
+                      f"    filename  the file to save (default guess.{fmt})\n"
+                      '    legends   where the legends go: "right", "left", "top" or "bottom" puts\n'
+                      "              them beside the graph so they never cover it, \"inside\" over\n"
+                      "              its top-right corner, as on screen (default: left out)\n\n"
+                      f'Example: export{fmt.upper()}("fig.{fmt}", legends="right")')
         return fn
 
     FIGURE_FORMATS = {"pdf": "pdf", "svg": "svg", "png": "png", "jpg": "jpg", "jpeg": "jpg"}
@@ -1382,18 +1494,28 @@ def install(session):
 
     def figure(filename="figure.pdf", width=None, height=None, units="in", dpi=300, legends=None,
                fontsize=None, background=None):
-        """figure("fig.pdf", width=3.5) saves the whole graph as a figure for a paper:
-        PDF or SVG (vector) or PNG or JPEG (at dpi dots per inch), by the file's ending.
-        width and height are the printed size in units ("in", "cm", "mm", "pt" or "px");
-        with both, the figure fits inside them, keeping its shape; with neither, one
-        point per unit of the graph. legends="right" ("left", "top", "bottom") puts
-        the legends beside the graph, "inside" over its top-right corner; fontsize is
-        their text size in points (8 when a size is given). background="white",
-        "black" (any color), or "none" for transparent PNG and SVG, replaces the
-        display's; labels and legends take colors that suit it.
+        """Saves the whole graph as a figure for a paper: PDF or SVG (vector) or PNG
+        or JPEG, by the file's ending. Labels and legends take colors that suit
+        the background. File → Export → Figure… sets all of this in a dialog.
             figure("fig1.pdf", width=8.5, units="cm", legends="right")
             figure("fig1.png", width=3.5, dpi=600, legends="bottom", background="white")
-        File → Export → Figure… sets all of this in a dialog."""
+
+        Arguments:
+            filename    the file to save; its ending (.pdf, .svg, .png, .jpg) sets
+                        the format
+            width       the printed width, in units; with height too, the figure
+                        fits inside both, keeping its shape (default: one point per
+                        unit of the graph)
+            height      the printed height, in units
+            units       "in", "cm", "mm", "pt" or "px"
+            dpi         dots per inch for PNG and JPEG (default 300)
+            legends     "right", "left", "top" or "bottom" puts the legends beside
+                        the graph, "inside" over its top-right corner (default:
+                        left out)
+            fontsize    the legends' text size in points (default 8 when a size is
+                        given)
+            background  "white", "black" (any color), or "none" for transparent
+                        PNG and SVG (default: the display's)"""
         name = os.path.basename(str(filename))
         fmt = FIGURE_FORMATS.get(os.path.splitext(name)[1].lower().lstrip("."))
         if fmt is None:
@@ -1405,17 +1527,22 @@ def install(session):
         session.emit({"type": "export", "format": fmt, "name": name, "figure": {**opts, "dpi": dpi}})
 
     def printFigure(legends="inside", background=None):
-        """printFigure() prints the whole graph (File → Print…, ⌘P), its legends where
-        they are on screen; the system's print dialog picks the printer and paper, and
-        the graph is scaled to fit the page. legends="right" ("left", "top", "bottom")
-        puts them beside it, None leaves them out; background="white" saves ink on a
-        dark display (setDisplayBackground(white) also switches label colors to suit)."""
+        """Prints the whole graph (File → Print…, ⌘P); the system's print
+        dialog picks the printer and paper, and the graph is scaled to fit the
+        page.
+
+        Arguments:
+            legends     "inside" where they are on screen, "right", "left", "top"
+                        or "bottom" beside the graph, or None to leave them out
+            background  a color for the paper, e.g. "white" to save ink on a dark
+                        display (setDisplayBackground(white) also switches label
+                        colors to suit; default: the display's)"""
         opts = _figure("printFigure", None, None, "in", legends, None, background)
         session.flush()
         session.emit({"type": "export", "format": "print", "name": "print", "figure": opts})
 
     def startImages(filename="images.zip"):
-        """Collect the images that exportPNG() and the other exports save into one
+        """Collects the images that exportPNG() and the other exports save into one
         zip file, downloaded by stopImages(), instead of downloading each:
             startImages('frames.zip')
             for t in range(1990, 2001):
@@ -1423,7 +1550,10 @@ def install(session):
                 exportPNG('year_%d.png' % t)
             stopImages()
         Each export shows the display as it is at that point in the script.
-        Repeated names get -2, -3, ... added."""
+        Repeated names get -2, -3, ... added.
+
+        Arguments:
+            filename  the zip file's name (default images.zip)"""
         if collecting["name"]:
             raise GuessError(f"already collecting images for {collecting['name']} (call stopImages() first)")
         name = os.path.basename(str(filename)) or "images.zip"
@@ -1443,8 +1573,12 @@ def install(session):
     recording = {"on": False}
 
     def startMovie(fps=30, filename="guess.webm"):
-        """Record the display (graph canvas) as a WebM video until stopMovie().
-        Everything shown — layouts, morphs, edits, panning — is captured."""
+        """Records the display (graph canvas) as a WebM video until stopMovie().
+        Everything shown (layouts, morphs, edits, panning) is captured.
+
+        Arguments:
+            fps       frames per second (default 30)
+            filename  the video's name, ending in .webm (default guess.webm)"""
         name = os.path.basename(str(filename))
         if not name.lower().endswith(".webm"):
             name = os.path.splitext(name)[0] + ".webm"
@@ -1489,24 +1623,44 @@ def install(session):
         return Drawing(view, rec["i"])
 
     def drawLine(x1, y1, x2, y2, color=None, width=1.5, style="solid", arrow=False, on=None):
-        """drawLine(x1, y1, x2, y2) draws a line on the display, under the
-        graph, in graph coordinates (the same as node x and y; a node's
-        center is n.x + n.width/2, n.y + n.height/2). color= (default: the
-        theme's text color), width=, style="dashed" or "dotted", arrow=true
-        puts an arrowhead at (x2, y2). on=node (or a shape) measures the
-        points from its middle, and the line moves with it. Returns the
-        drawing (.remove(), .move(dx, dy), .color = ...)."""
+        """Draws a line on the display, under the graph, in graph coordinates (the
+        same as node x and y; a node's center is n.x + n.width/2, n.y +
+        n.height/2). Returns the drawing (.remove(), .move(dx, dy), .color =
+        ...).
+
+        Arguments:
+            x1        where the line starts: x
+            y1        where the line starts: y
+            x2        where it ends (the arrowhead's end): x
+            y2        where it ends: y
+            color     the line's color (default: the theme's text color)
+            width     its width (default 1.5)
+            style     "solid", "dashed" or "dotted"
+            arrow     true puts an arrowhead at (x2, y2)
+            on        a node (or a shape) to measure the points from its middle;
+                      the drawing then moves with it
+
+        Example: drawLine(0, 0, 100, 50, arrow=true)"""
         c, a = _ink(color)
         return _add_drawing({"k": "line", "x1": float(x1), "y1": float(y1), "x2": float(x2), "y2": float(y2),
                              "c": c, "a": a, "w": float(width), "st": _line_style(style), "ar": bool(arrow)}, on)
 
     def drawText(x, y=None, text=None, color=None, size=14, anchor="middle", on=None):
-        """drawText(x, y, "text") writes text on the display at (x, y) in graph
-        coordinates, above the graph. size= is in graph units (it zooms with
-        the graph); anchor= "start", "middle" or "end" (horizontal).
-        drawText(node, "text") pins a note just above a node (or the middle of
-        an edge, or a shape from encircle) that moves with it; on=node
-        measures (x, y) from its middle."""
+        """Writes text on the display in graph coordinates, above the graph. Given
+        a node (or an edge, or a shape from encircle) instead of x and y, it pins
+        a note just above the node (the middle of the edge) that moves with it.
+
+        Arguments:
+            x       the text's x, or the node, edge or shape to pin it to
+            y       the text's y (graph coordinates), or the text when x is a node
+            text    the text
+            color   its color (default: the theme's text color)
+            size    its size in graph units: it zooms with the graph (default 14)
+            anchor  which part of the text sits at x: "start", "middle" or "end"
+            on      a node (or a shape) to measure (x, y) from its middle; the
+                    text then moves with it
+
+        Example: drawText(0, -40, "Before"), drawText(v1, "hub")"""
         if anchor not in ("start", "middle", "end"):
             raise GuessError('anchor is "start", "middle" or "end"')
         if text is None and _anchorable(x):
@@ -1531,21 +1685,45 @@ def install(session):
                              "w": float(lineWidth), "st": _line_style(style)}, on)
 
     def drawRect(x, y, w, h, color=None, fill=None, lineWidth=1.5, style="solid", on=None):
-        """drawRect(x, y, w, h) draws a box with its top-left corner at (x, y)
-        (graph coordinates), under the graph. fill= a color fills it
-        (e.g. "255,200,0,60" for a translucent one); color= is the outline
-        (default: the theme's text color) and lineWidth=0 leaves it out."""
+        """Draws a box with its top-left corner at (x, y) (graph coordinates),
+        under the graph. Returns the drawing.
+
+        Arguments:
+            x          the top-left corner's x
+            y          the top-left corner's y
+            w          the width
+            h          the height
+            color      the outline color (default: the theme's text color)
+            fill       a color to fill it, e.g. "255,200,0,60" for a translucent
+                       one (default: not filled)
+            lineWidth  the outline's width; 0 leaves it out (default 1.5)
+            style      "solid", "dashed" or "dotted"
+            on         a node (or a shape) to measure the points from its middle;
+                       the drawing then moves with it"""
         return _shape("rect", {"x": float(x), "y": float(y), "ww": float(w), "hh": float(h)},
                       color, fill, lineWidth, style, on)
 
     def drawCircle(x, y, r, color=None, fill=None, lineWidth=1.5, style="solid", on=None):
-        """drawCircle(x, y, r) draws a circle centered at (x, y) with radius r
-        (graph coordinates), under the graph. fill=, lineWidth= and style= as
-        for drawRect; on= as for drawLine."""
+        """Draws a circle (graph coordinates), under the graph. Returns the
+        drawing.
+
+        Arguments:
+            x          the center's x
+            y          the center's y
+            r          the radius
+            color      the outline color (default: the theme's text color)
+            fill       a color to fill it (default: not filled)
+            lineWidth  the outline's width; 0 leaves it out (default 1.5)
+            style      "solid", "dashed" or "dotted"
+            on         a node (or a shape) to measure the points from its middle;
+                       the drawing then moves with it"""
         return _shape("circle", {"x": float(x), "y": float(y), "r": float(r)}, color, fill, lineWidth, style, on)
 
     def removeDrawing(d):
-        """Remove one drawing (from drawLine, drawText, drawRect or drawCircle)."""
+        """Removes one drawing (from drawLine, drawText, drawRect or drawCircle).
+
+        Arguments:
+            d  the drawing, or its number"""
         i = d._id if isinstance(d, Drawing) else int(d)
         view.drawings = [x for x in view.drawings if x["i"] != i]
         view.changed()
@@ -1561,8 +1739,10 @@ def install(session):
         return [Drawing(view, d["i"]) for d in view.drawings]
 
     def getDrawing(number):
-        """getDrawing(7): the drawing numbered 7 (as printed: <drawing 7: ...>),
-        to change it: getDrawing(7).text = "hub"."""
+        """The drawing with this number, to change it: getDrawing(7).text = "hub".
+
+        Arguments:
+            number  the drawing's number, as printed: <drawing 7: ...>"""
         if not any(d["i"] == number for d in view.drawings):
             raise GuessError(f"no drawing {number} (drawings: {', '.join(str(d['i']) for d in view.drawings) or 'none'})")
         return Drawing(view, number)
@@ -1579,10 +1759,6 @@ def install(session):
 
     for fmt in ("png", "jpg", "svg", "gif", "pdf", "ps", "eps"):
         f = _export(fmt)
-        if fmt in ("gif", "ps", "eps"):
-            f.__doc__ = (f"Save the display as {fmt.upper()} (downloaded by the browser): an image "
-                         "of the current view inside the file. For vector output use exportSVG or exportPDF."
-                         + f.__doc__[f.__doc__.index(" export"):])
         reg(f.__name__, f)
 
     for fn in (encircle, encircleBy, removeConvexHull, removeConvexHulls, getConvexHulls, getConvexHull,

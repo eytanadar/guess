@@ -498,12 +498,14 @@ def install(session):
 
     @cmd
     def twoColor(name="side"):
-        """twoColor() splits a two-mode network into its two sides: each node
-        gets 1 or 2 in the field side (name= another), so every edge joins a
-        1 to a 2. Each connected piece is split on its own, its larger side
-        getting 1. For bipartiteLayout(side), project(side, 1),
-        twoModeStats(side) and the rest. Fails, showing an odd cycle, if the
-        graph isn't two-mode (see bipartize())."""
+        """Splits a two-mode network into its two sides: each node gets 1 or 2, so
+        every edge joins a 1 to a 2. Each connected piece is split on its own, its
+        larger side getting 1. For bipartiteLayout(side), project(side, 1),
+        twoModeStats(side) and the rest. Fails, showing an odd cycle, if the graph
+        isn't two-mode (see bipartize()).
+
+        Arguments:
+            name  node field to store each node's side in"""
         nodes, _i, nb = simple()
         col, cyc = coloring(nodes, nb)
         if cyc is not None:
@@ -578,17 +580,21 @@ def install(session):
 
     @cmd
     def bipartivity(method="spectral", seed=0, name="bipartivity"):
-        """bipartivity() measures how close the network is to two-mode (1 = it
-        is; ignoring direction, weights and loops):
-          "spectral"     Estrada and Rodriguez-Velazquez's beta (2005): the
-                         share of closed walks of even length. Also stores each
-                         node's own beta in the field bipartivity (name= another).
+        """Measures how close the network is to two-mode (1 = it is; ignoring
+        direction, weights and loops). Returns the value. Methods:
+          "spectral"     Estrada and Rodriguez-Velazquez's beta (2005): the share
+                         of closed walks of even length; also stores each node's
+                         own beta
           "frustration"  Holme et al. (2003): 1 - the share of edges inside a
-                         side, for the best split found (annealing, seed=).
+                         side, for the best split found by annealing
           "szeged"       Pisanski and Randic's Sz/Sz* (2008), from the Szeged
-                         index and its revised form, within each connected
-                         piece (all-pairs distances; up to about 3,000 nodes).
-        Returns the value."""
+                         index and its revised form, within each connected piece
+                         (all-pairs distances; up to about 3,000 nodes)
+
+        Arguments:
+            method  "spectral", "frustration" or "szeged"
+            seed    random seed for "frustration"'s annealing
+            name    node field for each node's beta ("spectral" only)"""
         nodes, _i, nb = simple()
         n = len(nodes)
         if n == 0 or not any(nb):
@@ -638,13 +644,17 @@ def install(session):
 
     @cmd
     def bipartize(edges=False, seed=0):
-        """bipartize() finds nodes whose removal leaves a two-mode network (the
-        odd cycle transversal problem); bipartize(edges=true) finds edges
-        instead (edge bipartization). Both are NP-complete, so these are
-        heuristics: for edges, those inside a side of the best two-way split
-        found by annealing (seed=); for nodes, the best-connected node of
-        each odd cycle, keeping only those still needed. Returns the set;
-        e.g. bipartize().color = red, or remove(bipartize(true))."""
+        """Finds nodes whose removal leaves a two-mode network (the odd cycle
+        transversal problem), or edges (edge bipartization). Both are
+        NP-complete, so these are heuristics: for edges, those inside a side of
+        the best two-way split found by annealing; for nodes, the best-connected
+        node of each odd cycle, keeping only those still needed. Returns the set.
+
+        Arguments:
+            edges  false finds nodes; true finds edges instead
+            seed   random seed for the annealing (edges only)
+
+        Example: bipartize().color = red, or remove(bipartize(true))"""
         nodes, _i, nb = simple()
         if edges:
             _col, bad = frustrated(nodes, nb, seed)
@@ -680,10 +690,8 @@ def install(session):
 
     @cmd
     def twoModeStats(field, rows=None, weight=None):
-        """twoModeStats(kind) prints and returns the standard measures of a
-        two-mode network (Dormann et al. 2009), rows= naming the side counted
-        as U (default the field's first value), weight= an edge field for
-        the weighted ones:
+        """Prints and returns the standard measures of a two-mode network (Dormann et
+        al. 2009):
           connectance          links / (|U| |V|)
           linkDensity          links / (|U| + |V|)
           generality           links / |U| (mean partners of a U node)
@@ -694,8 +702,17 @@ def install(session):
           nodf                 nestedness (see nestedness())
           spectralRadius       largest eigenvalue, also a nestedness measure
           nicheOverlapU/V      mean Horn overlap of partners within a side
-        and, with weight=, interactionDiversity (Shannon H of the links),
-        interactionEvenness (H / ln(|U| |V|)) and H2' (specialization, 0..1)."""
+        and, with weight, interactionDiversity (Shannon H of the links),
+        interactionEvenness (H / ln(|U| |V|)) and H2' (specialization, 0..1).
+
+        Arguments:
+            field   node field with two values saying which side each node is on,
+                    e.g. kind
+            rows    the value of field whose side is counted as U (default: the
+                    field's first value)
+            weight  edge field for the weighted measures (default: none)
+
+        Example: twoModeStats(kind)"""
         R, C, W, f, side = two_mode(g(), field, rows, weight, "twoModeStats")
         M = W > 0
         L, u, v = int(M.sum()), len(R), len(C)
@@ -724,13 +741,21 @@ def install(session):
 
     @cmd
     def twoModeCentrality(field, measure="degree", mode="dot", name=None):
-        """twoModeCentrality(kind, measure) stores a centrality normalized for a
-        two-mode network, where a node can only reach the other side directly
-        (Borgatti and Everett 1997): "degree" (partners / size of the other
-        side), "closeness", "betweenness", or "clustering" (Latapy et al.
-        2008: how much a node's partners are shared with nodes like it;
-        mode "dot", "min" or "max"). The field is named bi_<measure> (name=
-        another) and returned."""
+        """Stores a centrality normalized for a two-mode network, where a node can
+        only reach the other side directly (Borgatti and Everett 1997), and
+        returns the field.
+
+        Arguments:
+            field    node field with two values saying which side each node is on,
+                     e.g. kind
+            measure  "degree" (partners / size of the other side), "closeness",
+                     "betweenness", or "clustering" (Latapy et al. 2008: how much
+                     a node's partners are shared with nodes like it)
+            mode     for "clustering", how two nodes' overlap is measured: "dot",
+                     "min" or "max"
+            name     node field to store it in (default: bi_<measure>)
+
+        Example: twoModeCentrality(kind, "closeness")"""
         R, C, M, f, _side = two_mode(g(), field, None, None, "twoModeCentrality")
         nx, G = nx_two_mode(R, C, M)
         ms = str(measure).lower()
@@ -754,13 +779,21 @@ def install(session):
     # ---- communities -------------------------------------------------------
     @cmd
     def twoModeClusters(field, method="lpawb", weight=None, seed=0, name="twomode_class"):
-        """twoModeClusters(kind) finds communities in a two-mode network by
-        Barber's bipartite modularity Q_B (2007), which only expects links
-        across the two sides: method "lpawb" (LPAwb+, Beckett 2016: label
-        propagation, then merging modules while Q_B rises; the default) or
-        "brim" (Barber's BRIM from random starts, seed=). weight= an edge
-        field. Each module holds nodes of both sides. Stores the module in
-        twomode_class (name= another), prints Q_B and returns the modules."""
+        """Finds communities in a two-mode network by Barber's bipartite modularity
+        Q_B (2007), which only expects links across the two sides. Each module
+        holds nodes of both sides. Prints Q_B and returns the modules.
+
+        Arguments:
+            field   node field with two values saying which side each node is on,
+                    e.g. kind
+            method  "lpawb" (LPAwb+, Beckett 2016: label propagation, then merging
+                    modules while Q_B rises) or "brim" (Barber's BRIM from random
+                    starts)
+            weight  edge field of link weights (default: none, all 1)
+            seed    random seed for "brim"
+            name    node field to store each node's module in
+
+        Example: twoModeClusters(kind)"""
         R, C, M, _f, _side = two_mode(g(), field, None, weight, "twoModeClusters")
         if M.sum() == 0:
             raise GuessError("twoModeClusters needs links between the two sides")
@@ -779,12 +812,20 @@ def install(session):
 
     @cmd
     def bicluster(field, k=2, weight=None, seed=0, name="bicluster_class"):
-        """bicluster(kind, k) groups both sides at once into k blocks whose
-        rows and columns link mostly to each other (spectral co-clustering,
-        Dhillon 2001), as biclustering does for genes and conditions.
-        weight= an edge field. Nodes without links get -1. Stores the block
-        in bicluster_class (name= another) and returns the blocks;
-        showMatrix(order=bicluster_class) shows them."""
+        """Groups both sides at once into blocks whose rows and columns link mostly
+        to each other (spectral co-clustering, Dhillon 2001), as biclustering does
+        for genes and conditions. Nodes without links get -1. Returns the blocks;
+        showMatrix(order=bicluster_class) shows them.
+
+        Arguments:
+            field   node field with two values saying which side each node is on,
+                    e.g. kind
+            k       how many blocks
+            weight  edge field of link weights (default: none, all 1)
+            seed    random seed
+            name    node field to store each node's block in
+
+        Example: bicluster(kind, 3)"""
         R, C, M, _f, _side = two_mode(g(), field, None, weight, "bicluster")
         k = int(k)
         r, c = M.sum(1), M.sum(0)
@@ -808,14 +849,21 @@ def install(session):
     # ---- projections ---------------------------------------------------------
     @cmd
     def internalLinks(field, side, name="internal"):
-        """internalLinks(kind, side) marks the links that the projection onto
-        `side` doesn't need (Allali, Magnien and Latapy 2013): removing an
-        internal link leaves project(kind, side) unchanged, because every pair
-        it joins also shares another partner. Sets the edge field internal
-        (true/false; name= another) and each side node's internal_degree,
-        prints how many links are internal and how many absent links are
-        internal pairs (adding one wouldn't change the projection either), and
-        returns the internal links."""
+        """Marks the links that the projection onto one side doesn't need (Allali,
+        Magnien and Latapy 2013): removing an internal link leaves project(kind,
+        side) unchanged, because every pair it joins also shares another partner.
+        Sets the edge field (true/false) and each side node's internal_degree,
+        prints how many links are internal and how many absent links are internal
+        pairs (adding one wouldn't change the projection either), and returns the
+        internal links.
+
+        Arguments:
+            field  node field with two values saying which side each node is on,
+                   e.g. kind
+            side   the value of field whose projection to keep unchanged
+            name   edge field marking internal links
+
+        Example: internalLinks(kind, "person")"""
         R, C, M, f, _s = two_mode(g(), field, side, None, "internalLinks")
         A = (M > 0).astype(int)
         S = A @ A.T                              # shared partners between side nodes
@@ -848,14 +896,23 @@ def install(session):
     # ---- matching, control, bicliques -------------------------------------------
     @cmd
     def stableMatching(field, prefer="weight", preferBack=None, proposers=None, highest=True):
-        """stableMatching(kind) pairs the two sides so that no two nodes would
-        both rather be with each other than with their partners (Gale and
-        Shapley 1962; the stable marriage problem). Each node ranks its
-        partners in the network by the edge field prefer= (higher first;
-        highest=false for ranks, lower first); preferBack= gives the other
-        side its own ranking field. proposers= names the side that proposes
-        (default the field's first value); the result is the best stable
-        matching for that side. Returns the matched edges."""
+        """Pairs the two sides so that no two nodes would both rather be with each
+        other than with their partners (Gale and Shapley 1962; the stable marriage
+        problem). Each node ranks its partners in the network by an edge field.
+        The result is the best stable matching for the proposing side. Returns the
+        matched edges.
+
+        Arguments:
+            field       node field with two values saying which side each node is on,
+                        e.g. kind
+            prefer      edge field each node ranks its partners by
+            preferBack  edge field the other side ranks by (default: prefer)
+            proposers   the value of field whose side proposes (default: the
+                        field's first value)
+            highest     true: higher values are preferred; false: lower first
+                        (for ranks)
+
+        Example: stableMatching(kind)"""
         gr = g()
         f, vals = side_field(gr, field, "stableMatching")
         pside = vals[0] if proposers is None else proposers
@@ -905,13 +962,15 @@ def install(session):
 
     @cmd
     def driverNodes(name="driver"):
-        """driverNodes() finds a smallest set of nodes from which a linear
-        dynamic system on the network can be steered to any state (structural
-        controllability, Liu, Slotine and Barabasi 2011): the nodes left
-        unmatched by a maximum matching of the edges' heads to their tails.
-        Edges should be directed (an undirected edge counts both ways). Marks
-        them in the field driver (name= another), prints their share n_D and
-        returns them."""
+        """Finds a smallest set of nodes from which a linear dynamic system on the
+        network can be steered to any state (structural controllability, Liu,
+        Slotine and Barabasi 2011): the nodes left unmatched by a maximum matching
+        of the edges' heads to their tails. Edges should be directed (an
+        undirected edge counts both ways). Marks them, prints their share n_D and
+        returns them.
+
+        Arguments:
+            name  node field marking the driver nodes"""
         from .algorithms import _nx
         nx = _nx()
         nodes = g()._nodes_list()
@@ -935,12 +994,19 @@ def install(session):
 
     @cmd
     def maxBiclique(field, by="nodes"):
-        """maxBiclique(kind) finds a largest biclique: nodes from each side such
-        that every one is linked to every one on the other side (both sides
-        non-empty). by="nodes" maximizes the number of nodes, exactly (König's
-        theorem, one matching per edge); by="edges" maximizes the number of
-        links, by a heuristic over the common partners of pairs of nodes (the
-        exact problem is NP-complete). Returns its nodes and edges."""
+        """Finds a largest biclique: nodes from each side such that every one is
+        linked to every one on the other side (both sides non-empty). Returns its
+        nodes and edges.
+
+        Arguments:
+            field  node field with two values saying which side each node is on,
+                   e.g. kind
+            by     "nodes" maximizes the number of nodes, exactly (Konig's
+                   theorem, one matching per edge); "edges" maximizes the number
+                   of links, by a heuristic over the common partners of pairs of
+                   nodes (the exact problem is NP-complete)
+
+        Example: maxBiclique(kind)"""
         R, C, M, _f, _s = two_mode(g(), field, None, None, "maxBiclique")
         A = M > 0
         rn = [set(np.flatnonzero(r).tolist()) for r in A]
@@ -985,16 +1051,20 @@ def install(session):
 
     @cmd
     def powerGraph(minEdges=4, show=True, name="powernode"):
-        """powerGraph() compresses the network into power nodes (sets of nodes)
-        and power edges (Royer et al. 2008): a power edge between two power
-        nodes stands for all the links between them (a biclique, or a star
-        when one side is a single node), and a power node joined to itself for
-        a clique. Candidates are each node's neighbors and the common
-        neighbors of pairs; the power edge covering most links not yet covered
-        is taken, while it covers at least minEdges. Prints the edge
-        reduction, numbers the power nodes in the field powernode (name=
-        another; a node keeps its first), draws them (show=false skips) and
-        returns one set per power edge: its nodes and the links it covers."""
+        """Compresses the network into power nodes (sets of nodes) and power edges
+        (Royer et al. 2008): a power edge between two power nodes stands for all
+        the links between them (a biclique, or a star when one side is a single
+        node), and a power node joined to itself for a clique. Candidates are each
+        node's neighbors and the common neighbors of pairs; the power edge
+        covering most links not yet covered is taken, while it covers enough.
+        Prints the edge reduction, numbers the power nodes (a node keeps its
+        first) and returns one set per power edge: its nodes and the links it
+        covers.
+
+        Arguments:
+            minEdges  fewest links a power edge must cover to be taken
+            show      true draws the power nodes
+            name      node field to number each node's power node in"""
         nodes, _i, nb = simple()
         cands = {frozenset(s) for s in nb if len(s) >= 2}
         for a in range(len(nodes)):
@@ -1114,15 +1184,18 @@ def install(session):
 
     @cmd
     def butterflies(field=None, name="butterfly_count"):
-        """butterflies() counts the butterflies of a two-mode network: two nodes
-        on one side both linked to the same two on the other (a 2x2 biclique, the
-        smallest cycle a two-mode network can have; Robins-Alexander clustering
-        is built on them). Each node and edge gets the number of butterflies it
-        is in, in the field butterfly_count (name= another). The sides come from
-        the two-valued node field given (butterflies(kind)), or from
-        two-coloring the graph. Counted through wedges, from whichever side has
-        fewer (Sanei-Mehri et al. 2018): fast on large sparse networks. Returns
-        the total."""
+        """Counts the butterflies of a two-mode network: two nodes on one side both
+        linked to the same two on the other (a 2x2 biclique, the smallest cycle a
+        two-mode network can have; Robins-Alexander clustering is built on them).
+        Each node and edge gets the number of butterflies it is in. Counted
+        through wedges, from whichever side has fewer (Sanei-Mehri et al. 2018):
+        fast on large sparse networks. Returns the total.
+
+        Arguments:
+            field  node field with two values saying which side each node is on,
+                   e.g. kind (default: found by two-coloring the
+                   graph)
+            name   node and edge field to store the counts in"""
         nodes, nb, sides = two_sides(field, "butterflies")
         total, per_node, per_edge = butterfly_counts(nb, sides)
         f = node_field(name, INT, 0)
@@ -1138,12 +1211,15 @@ def install(session):
 
     @cmd
     def bitriangles(field=None):
-        """bitriangles() counts the bitriangles of a two-mode network: cycles of
-        six, three nodes from each side (Opsahl 2013's two-mode analog of a
-        triangle). The sides come from the two-valued node field given
-        (bitriangles(kind)), or from two-coloring the graph. Counted from the
-        triangles of one side's projection, with the nodes each pair shares
-        (inclusion-exclusion; no exhaustive search, unlike cycleCounts(6))."""
+        """Counts the bitriangles of a two-mode network: cycles of six, three nodes
+        from each side (Opsahl 2013's two-mode analog of a triangle). Counted from
+        the triangles of one side's projection, with the nodes each pair shares
+        (inclusion-exclusion; no exhaustive search, unlike cycleCounts(6)).
+
+        Arguments:
+            field  node field with two values saying which side each node is on,
+                   e.g. kind (default: found by two-coloring the
+                   graph)"""
         _nodes, nb, sides = two_sides(field, "bitriangles")
         total = bitriangle_count(nb, sides)
         print(f"{total:,} bitriangles (6-cycles across the two sides)")
@@ -1151,10 +1227,14 @@ def install(session):
 
     @cmd
     def cycleCounts(maxLength=6, limit=5_000_000):
-        """cycleCounts(maxLength) counts the simple cycles of each length from 3
-        to maxLength (default 6), ignoring direction: {length: count}. In a
-        two-mode network only even lengths occur. The search is exhaustive;
-        it stops with an error after `limit` steps (try a smaller maxLength)."""
+        """Counts the simple cycles of each length from 3 up, ignoring direction:
+        {length: count}. In a two-mode network only even lengths occur. The search
+        is exhaustive.
+
+        Arguments:
+            maxLength  longest cycle to count
+            limit      most search steps before it stops with an error (then try
+                       a smaller maxLength)"""
         nodes, _i, nb = simple()
         K = int(maxLength)
         counts = {k: 0 for k in range(3, K + 1)}
@@ -1176,16 +1256,20 @@ def install(session):
     # ---- ranking -----------------------------------------------------------------
     @cmd
     def rankFromPreferences(prefs, smooth=1.0, weight=None, name="rank"):
-        """rankFromPreferences(prefs) scores every node so that preferred nodes
-        score higher, and nodes linked in the network score alike (ranking on
-        graph data, Agarwal 2006): it minimizes the squared misses
-        sum w (f(a) - f(b) - 1)^2 over the preferences plus smooth x
-        sum over edges of weight x (f(u) - f(v))^2. prefs: a set of directed
-        edges (each from the preferred node; edges of another graph work by
-        name) or a list of (better, worse) or (better, worse, weight) pairs
-        of nodes or names. Nodes without preferences get scores from their
-        neighbors. Stores the score in rank (name= another), prints how many
-        preferences it keeps, and returns the field."""
+        """Scores every node so that preferred nodes score higher, and nodes linked
+        in the network score alike (ranking on graph data, Agarwal 2006): it
+        minimizes the squared misses sum w (f(a) - f(b) - 1)^2 over the
+        preferences plus smooth x sum over edges of weight x (f(u) - f(v))^2.
+        Nodes without preferences get scores from their neighbors. Prints how many
+        preferences it keeps, and returns the field.
+
+        Arguments:
+            prefs   a set of directed edges (each from the preferred node; edges
+                    of another graph work by name) or a list of (better, worse) or
+                    (better, worse, weight) pairs of nodes or names
+            smooth  how strongly linked nodes are pulled to score alike
+            weight  edge field of network edge weights (default: none, all 1)
+            name    node field to store the score in"""
         gr = g()
         nodes = gr._nodes_list()
         idx = {n: i for i, n in enumerate(nodes)}

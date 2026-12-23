@@ -297,32 +297,48 @@ def install(session):
 
     @cmd
     def nCliques(n=2, smallest=3, limit=1000):
-        """nCliques(n=2) finds the n-cliques (Alba 1973): the largest groups
-        whose members are all within n steps of each other, counting paths
-        through nodes outside the group too; n=1 gives ordinary cliques.
-        smallest= leaves out smaller groups; largest first, up to `limit`.
-        A path a-b-c-d has the 2-cliques {a,b,c} and {b,c,d}. Direction is
-        ignored. nClans(n) keeps only those that are close on their own."""
+        """Find the n-cliques (Alba 1973): the largest groups whose members are
+        all within n steps of each other, counting paths through nodes outside
+        the group too. Returned largest first. A path a-b-c-d has the
+        2-cliques {a,b,c} and {b,c,d}. Direction is ignored. nClans(n) keeps
+        only those that are close on their own.
+
+        Arguments:
+            n         the most steps apart members may be (1 gives ordinary
+                      cliques)
+            smallest  leave out groups with fewer members than this
+            limit     the most groups to return"""
         return _n_cliques(n, smallest, limit, False)
 
     @cmd
     def nClans(n=2, smallest=3, limit=1000):
-        """nClans(n=2) finds the n-clans (Mokken 1979): n-cliques whose members
-        are still within n steps of each other using only paths inside the
-        group, so the group doesn't lean on outsiders to be close. Largest
-        first; smallest= and limit= as in nCliques. Direction is ignored."""
+        """Find the n-clans (Mokken 1979): n-cliques whose members are still
+        within n steps of each other using only paths inside the group, so the
+        group doesn't lean on outsiders to be close. Returned largest first.
+        Direction is ignored.
+
+        Arguments:
+            n         the most steps apart members may be
+            smallest  leave out groups with fewer members than this
+            limit     the most groups to return"""
         return _n_cliques(n, smallest, limit, True)
 
     @cmd
     def kPlexes(k=2, smallest=None, limit=1000):
-        """kPlexes(k=2) finds the k-plexes (Seidman and Foster 1978): the largest
-        groups in which every member is tied to all but at most k-1 of the
-        others (k=1: cliques), so one or two missing ties don't break a group
-        up. smallest= is the least size kept (default 2k-1 and at least 3, so
-        every pair in a group is at most two steps apart); largest first, up
-        to `limit`. Direction is ignored. The search grows quickly with k and
-        with dense graphs: raise smallest= if it says it stopped early.
-            kPlexes(2, smallest=4)"""
+        """Find the k-plexes (Seidman and Foster 1978): the largest groups in
+        which every member is tied to all but at most k-1 of the others, so
+        one or two missing ties don't break a group up. Returned largest
+        first. Direction is ignored. The search grows quickly with k and with
+        dense graphs: raise smallest if it says it stopped early.
+
+        Arguments:
+            k         each member may miss ties to at most k-1 others (k=1:
+                      cliques)
+            smallest  the least group size kept (default: 2k-1 and at least
+                      3, so every pair in a group is at most two steps apart)
+            limit     the most groups to return
+
+        Example: kPlexes(2, smallest=4)"""
         nx = _nx()
         k = int(k)
         if k < 1:
@@ -376,13 +392,16 @@ def install(session):
 
     @cmd
     def lambdaSets(k=2, name="lambda_class"):
-        """lambdaSets(k=2) finds the lambda sets at level k (Borgatti, Everett and
-        Shirey 1990): groups of nodes that no cut of fewer than k edges
-        (anywhere in the graph) can separate, so ties between members are
-        hard to break even if the group has few ties inside. Stores each
-        node's set in lambda_class (name= another; -1 for none) and returns
-        the sets, largest first. Direction is ignored and parallel edges
-        count once. Uses networkx's k_edge_components."""
+        """Find the lambda sets (Borgatti, Everett and Shirey 1990): groups of
+        nodes that no cut of fewer than k edges (anywhere in the graph) can
+        separate, so ties between members are hard to break even if the group
+        has few ties inside. Returns the sets, largest first. Direction is
+        ignored and parallel edges count once. Uses networkx's
+        k_edge_components.
+
+        Arguments:
+            k     the level: the fewest edges a cut needs to separate members
+            name  the node field that gets each node's set (-1 for none)"""
         nx = _nx()
         if int(k) < 1:
             raise GuessError("k is at least 1")
@@ -392,13 +411,16 @@ def install(session):
 
     @cmd
     def simmelianTies(name="simmelian"):
-        """simmelianTies() marks the Simmelian ties (Krackhardt 1999): ties that
-        are returned both ways and whose two ends also share a third person
-        with whom both have returned ties, i.e. ties inside a reciprocated
-        triangle, which are held to be the strongest and most stable.
-        Undirected edges count as returned. Sets the edge field simmelian
-        (name= another) and returns those edges:
-            simmelianTies().color = red"""
+        """Mark the Simmelian ties (Krackhardt 1999): ties that are returned
+        both ways and whose two ends also share a third person with whom both
+        have returned ties, i.e. ties inside a reciprocated triangle, which
+        are held to be the strongest and most stable. Undirected edges count
+        as returned. Returns those edges.
+
+        Arguments:
+            name  the edge field set true on Simmelian ties
+
+        Example: simmelianTies().color = red"""
         gr = g()
         out = _out(gr)
         mutual = {v: {u for u in out[v] if v in out[u]} for v in out}
@@ -414,14 +436,17 @@ def install(session):
 
     @cmd
     def localBridges(k=3, name="bridge_span"):
-        """localBridges(k=3) returns the local bridges of degree k or more
-        (Granovetter 1973): ties whose two ends have no other path between
-        them shorter than k steps, the weak ties that carry news between
-        circles (bridges(), which have no other path at all, are among them).
-        Every edge gets its span in bridge_span (name= another): the length of
-        the shortest other path between its ends (2 when the ends share a
-        neighbor, 1 for a parallel edge, -1 when there is none). Direction is
-        ignored."""
+        """Return the local bridges (Granovetter 1973): ties whose two ends
+        have no other path between them shorter than k steps, the weak ties
+        that carry news between circles (bridges(), which have no other path
+        at all, are among them). Direction is ignored.
+
+        Arguments:
+            k     the least span a tie needs to count as a local bridge
+            name  the edge field that gets every edge's span: the length of
+                  the shortest other path between its ends (2 when the ends
+                  share a neighbor, 1 for a parallel edge, -1 when there is
+                  none)"""
         gr = g()
         G = _undirected(gr)
         span = {frozenset(e): s for e, s in local_bridge_spans(G).items()}
@@ -504,14 +529,19 @@ def install(session):
 
     @cmd
     def concor(splits=1, iterations=50, name="concor_class"):
-        """concor() splits the nodes into positions by CONCOR (Breiger, Boorman
-        and Arabie 1975): correlate the nodes' tie profiles (whom each sends
-        to and receives from), then correlate the correlations again and
-        again until every entry is +1 or -1, which splits the nodes in two.
-        splits=2 splits each half again (4 positions), and so on. Stores each
-        node's position in concor_class (0 = largest; name= another) and
-        returns the positions; showMatrix(order=concor_class) shows the blocks.
-        Nodes with identical profiles always end up together."""
+        """Split the nodes into positions by CONCOR (Breiger, Boorman and
+        Arabie 1975): correlate the nodes' tie profiles (whom each sends to
+        and receives from), then correlate the correlations again and again
+        until every entry is +1 or -1, which splits the nodes in two. Returns
+        the positions; showMatrix(order=concor_class) shows the blocks. Nodes
+        with identical profiles always end up together.
+
+        Arguments:
+            splits      how many times to split: 1 gives 2 positions, 2 splits
+                        each half again (4 positions), and so on
+            iterations  the most rounds of correlating per split
+            name        the node field that gets each node's position (0 =
+                        largest)"""
         gr = g()
         nodes = gr._nodes_list()
         if len(nodes) < 2:
@@ -541,16 +571,20 @@ def install(session):
 
     @cmd
     def rege(node=None, iterations=3, name="rege"):
-        """rege() scores how regularly equivalent each pair of nodes is (REGE,
-        White and Reitz 1983): two nodes are alike when they have ties of the
-        same kinds (in, out, of the same value) to nodes that are themselves
-        alike, e.g. two managers with different staff. Iterates
-        `iterations` times (3, as is usual) from all pairs alike; parallel
-        edges add to a tie's value, undirected edges count both ways.
-        rege() returns the matrix of scores (0..1) in the order of g.nodes;
-        rege(v1) stores each node's score with v1 in the field rege (name=
-        another) and returns the nodes most like v1.
-        hierarchicalClusters("rege") groups the nodes by it. Up to 300 nodes."""
+        """Score how regularly equivalent each pair of nodes is (REGE, White
+        and Reitz 1983): two nodes are alike when they have ties of the same
+        kinds (in, out, of the same value) to nodes that are themselves
+        alike, e.g. two managers with different staff. Parallel edges add to
+        a tie's value, undirected edges count both ways.
+        hierarchicalClusters("rege") groups the nodes by it. Up to 300 nodes.
+
+        Arguments:
+            node        a node to compare with: rege(v1) stores each node's
+                        score with v1 in a field and returns the nodes most
+                        like v1. Default: return the matrix of scores (0..1)
+                        in the order of g.nodes
+            iterations  rounds of refinement from all pairs alike (3 is usual)
+            name        the node field that gets the scores when node is given"""
         gr = g()
         nodes = gr._nodes_list()
         if len(nodes) > 300:
@@ -570,18 +604,25 @@ def install(session):
 
     @cmd
     def hierarchicalClusters(similarity="structural", linkage="average", count=4, name="hclust_class"):
-        """hierarchicalClusters() groups nodes by agglomerative clustering:
-        start with each node alone and keep merging the two most similar
-        groups. similarity: "structural" (correlation of tie profiles),
-        "rege" (regular equivalence, as rege()), "hops" (fewer steps apart
-        is more similar), or any square matrix of similarities in the order
-        of g.nodes (for distances, pass their negatives). linkage: "average"
-        (mean similarity between the groups), "single" (most similar pair:
-        long chains) or "complete" (least similar pair: tight groups).
-        Stores the `count` groups in hclust_class (0 = largest; name=
-        another) and returns them; showDendrogram() then draws the tree
-        and showMatrix(order="dendrogram") the matrix in its leaf order.
-            hierarchicalClusters("rege", "complete", 3)"""
+        """Group nodes by agglomerative clustering: start with each node alone
+        and keep merging the two most similar groups. Returns the groups;
+        showDendrogram() then draws the tree and showMatrix(order="dendrogram")
+        the matrix in its leaf order.
+
+        Arguments:
+            similarity  "structural" (correlation of tie profiles), "rege"
+                        (regular equivalence, as rege()), "hops" (fewer steps
+                        apart is more similar), or any square matrix of
+                        similarities in the order of g.nodes (for distances,
+                        pass their negatives)
+            linkage     "average" (mean similarity between the groups),
+                        "single" (most similar pair: long chains) or
+                        "complete" (least similar pair: tight groups)
+            count       how many groups to cut the tree into
+            name        the node field that gets each node's group (0 =
+                        largest)
+
+        Example: hierarchicalClusters("rege", "complete", 3)"""
         gr = g()
         nodes = gr._nodes_list()
         n = len(nodes)
@@ -627,12 +668,14 @@ def install(session):
 
     @cmd
     def lineGraph(name=None):
-        """lineGraph() opens the line graph in a new tab: a node for each edge,
-        linked when the two edges share an end (in a directed graph, when
-        one edge ends where the other starts). Edge fields become node
-        fields and each node sits midway along its edge, so
-        betweenness() there ranks the edges. Parallel edges merge. use()
-        goes back. Uses networkx's line_graph."""
+        """Open the line graph in a new tab: a node for each edge, linked when
+        the two edges share an end (in a directed graph, when one edge ends
+        where the other starts). Edge fields become node fields and each node
+        sits midway along its edge, so betweenness() there ranks the edges.
+        Parallel edges merge. use() goes back. Uses networkx's line_graph.
+
+        Arguments:
+            name  the new tab's name (default: "line graph")"""
         nx = _nx()
         from .ai import _VISUAL
         gr = g()
@@ -657,12 +700,14 @@ def install(session):
 
     @cmd
     def transitiveClosure(name=None):
-        """transitiveClosure() opens a copy of the graph in a new tab with an
-        edge added from every node to every node it can reach (in an
-        undirected graph, between every pair in the same piece), marked
-        implied = true; the original edges stay. use(name) goes back (the
-        message names the original). Uses
-        networkx's transitive_closure."""
+        """Open a copy of the graph in a new tab with an edge added from every
+        node to every node it can reach (in an undirected graph, between every
+        pair in the same piece), marked implied = true; the original edges
+        stay. use(name) goes back (the message names the original). Uses
+        networkx's transitive_closure.
+
+        Arguments:
+            name  the new tab's name (default: "closure")"""
         nx = _nx()
         gr = g()
         directed = any(e._directed for e in gr._edges_list())
@@ -707,16 +752,27 @@ def install(session):
 
     @cmd
     def slidingWindow(time=None, width=1, start=None, step=None, name=None):
-        """slidingWindow(year, 5, start=1990) opens a new graph (all the nodes,
-        same places) of the ties whose edge field `year` falls in the window
-        1990 <= year < 1995: parallel ties merge into one edge whose weight
-        is the sum of theirs (their number, unweighted). With no start it
-        slides the window from the first time to the last, `step` apart
-        (default: width), and returns each window's edges as a set:
+        """Look at the ties in a window of time. With start, open a new graph
+        (all the nodes, same places) of the ties in the window: slidingWindow(year,
+        5, start=1990) keeps ties with 1990 <= year < 1995, and parallel ties
+        merge into one edge whose weight is the sum of theirs (their number,
+        unweighted). With no start, slide the window from the first time to
+        the last and return each window's edges as a set.
+
+        Arguments:
+            time   an edge field of times (numbers or dates). Default: the
+                   existence ranges (addRange): a tie is in a window it
+                   overlaps
+            width  the window's length: a number, or for dates days or a
+                   duration such as "2w", "3mo", "1y"
+            start  where the one window starts (default: slide over all times)
+            step   how far apart the sliding windows start (default: width)
+            name   the new graph's name when start is given (default:
+                   "window <start>")
+
+        Example:
             w = slidingWindow(year, 5)
-            showOnly(w[2])
-        Dates work too (width in days, or "2w", "3mo", "1y"). With no field it
-        reads existence ranges (addRange): a tie is in a window it overlaps."""
+            showOnly(w[2])"""
         from .timeline import duration, fmt_time, to_time
         gr = g()
         when, dates = _timing(time, "slidingWindow")
@@ -762,14 +818,21 @@ def install(session):
 
     @cmd
     def tieChange(before, after, time=None, width=None):
-        """tieChange(1999, 2000) compares the ties at two moments and returns
-        {"formed": ..., "dissolved": ..., "kept": ...}, each a set of edges
-        (a tie is a pair of nodes, ordered for directed edges). The moments
-        are saved states (saveState) when both names are states, else times:
-        with no field, what exists then (ranges, addRange); with an edge field
-        of times, tieChange(1999, 2000, year) takes ties up to each time and
-        width=w only those in [t, t + w). Dissolved edges may be from a
+        """Compare the ties at two moments and return {"formed": ...,
+        "dissolved": ..., "kept": ...}, each a set of edges (a tie is a pair
+        of nodes, ordered for directed edges). Dissolved edges may be from a
         saved state and no longer in the graph.
+
+        Arguments:
+            before  the first moment: a saved state's name (when both moments
+                    are states and time is not given) or a time
+            after   the second moment, as before
+            time    an edge field of times: takes the ties up to each time.
+                    Default: what exists at each time (ranges, addRange)
+            width   take only ties in [t, t + width) at each moment (a
+                    number, or a duration such as "1y" for dates)
+
+        Example:
             ch = tieChange(1999, 2000)
             ch["formed"].color = green"""
         from .timeline import _inside, duration, to_time

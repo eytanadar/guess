@@ -173,14 +173,20 @@ def install(session):
 
     @cmd
     def graphletSimilar(node, count=10):
-        """graphletSimilar(v1) finds the nodes whose graphlet orbit counts
-        (their graphlet degree signature) are most like v1's, by Milenkovic and
-        Przulj's (2008) signature similarity: 1 means the same counts in every
-        orbit; orbits that other orbits don't already imply weigh more, and
-        counts are compared on a log scale so hubs aren't all alike. Stores
-        gdv_similarity on every node and returns the count most similar (not v1
-        itself). Nodes in the same position in the wiring tend to score high
-        even when far apart. Example: graphletSimilar(v1, count=5)"""
+        """Finds the nodes whose graphlet orbit counts (their graphlet degree
+        signature) are most like the given node's, by Milenkovic and Przulj's
+        (2008) signature similarity: 1 means the same counts in every orbit;
+        orbits that other orbits don't already imply weigh more, and counts are
+        compared on a log scale so hubs aren't all alike. Stores gdv_similarity
+        on every node and returns the most similar (not the node itself). Nodes
+        in the same position in the wiring tend to score high even when far
+        apart.
+
+        Arguments:
+            node   the node to compare with
+            count  how many similar nodes to return (default 10)
+
+        Example: graphletSimilar(v1, count=5)"""
         from .outformats import Formatted, to_format
         gr, nodes, o = counts()
         if not isinstance(node, Node) or node not in nodes:
@@ -196,16 +202,19 @@ def install(session):
 
     @cmd
     def graphletAgreement(other):
-        """graphletAgreement("other") compares this graph with another open
-        graph (see graphNames()) by graphlet degree distribution agreement
-        (Przulj 2007): for each of the 15 orbits, how alike the two
-        distributions of "how many nodes touch the orbit k times" are (1 =
-        identical, 0 = nothing in common), then their arithmetic and geometric
-        means. Networks of the same kind (two protein networks, say) agree more
-        than a network and a random graph of the same size. An orbit no node
-        touches in either graph counts as agreeing fully. Returns {"arithmetic",
-        "geometric", "orbits": the 15 agreements}. Example:
-        graphletAgreement("main")"""
+        """Compares this graph with another open graph by graphlet degree
+        distribution agreement (Przulj 2007): for each of the 15 orbits, how
+        alike the two distributions of "how many nodes touch the orbit k times"
+        are (1 = identical, 0 = nothing in common), then their arithmetic and
+        geometric means. Networks of the same kind (two protein networks, say)
+        agree more than a network and a random graph of the same size. An orbit
+        no node touches in either graph counts as agreeing fully. Returns
+        {"arithmetic", "geometric", "orbits": the 15 agreements}.
+
+        Arguments:
+            other  the other graph's name (see graphNames())
+
+        Example: graphletAgreement("main")"""
         ws = getattr(session, "workspaces", None) or {"current": None, "stored": {}}
         other = str(other)
         if other not in ws["stored"]:

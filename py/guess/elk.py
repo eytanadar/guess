@@ -103,15 +103,23 @@ def install(session):
 
     @cmd
     def elkLayout(algorithm="layered", direction=None, spacing=None, route=True, options=None):
-        """elkLayout() runs an ELK (Eclipse Layout Kernel) layout; the default,
-        "layered", is a Sugiyama-style layered drawing with its edges routed
-        around the nodes. Other algorithms: "mrtree", "radial", "stress",
-        "force", "disco", "box", "rectpacking", "random". direction= "DOWN"
-        (default for layered), "RIGHT", "LEFT" or "UP"; spacing= the space
-        between nodes; route=false keeps edges straight; options= any other ELK
-        options, e.g. options={"layered.spacing.nodeNodeBetweenLayers": 80}
-        (the "elk." prefix is added). Pinned nodes keep their positions where
-        the algorithm supports it."""
+        """Runs an ELK (Eclipse Layout Kernel) layout. Pinned nodes keep their
+        positions where the algorithm supports it.
+
+        Arguments:
+            algorithm  "layered" (a Sugiyama-style layered drawing with its
+                       edges routed around the nodes), "mrtree", "radial",
+                       "stress", "force", "disco", "box", "rectpacking" or
+                       "random"
+            direction  "DOWN", "RIGHT", "LEFT" or "UP" (default: "DOWN" for
+                       layered, the algorithm's own choice otherwise)
+            spacing    the space between nodes (default: ELK's)
+            route      false keeps edges straight (only layered routes them)
+            options    a dict of any other ELK options, e.g.
+                       {"layered.spacing.nodeNodeBetweenLayers": 80} (the
+                       "elk." prefix is added)
+
+        Example: elkLayout("layered", direction="RIGHT")"""
         if algorithm not in ALGORITHMS:
             raise GuessError(f"elkLayout: unknown algorithm {algorithm!r}; one of {', '.join(ALGORITHMS)}")
         opts = dict(options or {})

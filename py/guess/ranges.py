@@ -138,21 +138,35 @@ def install(session):
     g.ranges = {}
 
     def addRange(obj, spec):
-        """Attach an existence range like "1,5-10,20" to nodes/edges (adds to any existing range)."""
+        """Attaches an existence range to nodes or edges, adding to any range
+        they already have.
+
+        Arguments:
+            obj   a node, an edge, or a set or list of them
+            spec  the range: a string like "1,5-10,20" (time 1, the period
+                  5..10 inclusive, and 20), a number, a (low, high) pair, or
+                  a list of these"""
         iv = parse(spec)
         for e in elements_of(obj):
             if isinstance(e, (Node, Edge)):
                 g.ranges[e] = _merge(g.ranges.get(e, []) + iv)
 
     def getRange(obj):
-        """The range of a node or edge as a string."""
+        """The range of a node or edge as a string, e.g. "1,5-10,20".
+
+        Arguments:
+            obj  the node or edge"""
         return fmt(g.ranges.get(obj, []))
 
     def mk(op, name, doc):
         def fn(spec):
             return query(g, op, spec)
         fn.__name__ = name
-        fn.__doc__ = doc
+        fn.__doc__ = doc + """
+
+        Arguments:
+            spec  the range to compare with: a string like "1,5-10,20", a
+                  number, a (low, high) pair, or a list of these"""
         session.register_command(name, fn)
 
     session.register_command("addRange", addRange)

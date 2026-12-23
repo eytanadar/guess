@@ -268,18 +268,24 @@ def install(session):
 
     @cmd
     def makeFromBibTeX(filename, mode="coauthor"):
-        """makeFromBibTeX("refs.bib") builds a co-authorship network from a
-        BibTeX file: a node per author, linked when they wrote a paper
-        together; the edge weight is the number of papers they share. Nodes
-        get `papers` (how many papers) and `first_year` and `last_year` (from
-        the entries' years). "Last, First" and "First Last" are the same
-        person, and LaTeX accents ({\\"u}, \\'e) are turned into letters, so
-        Müller, M{\\"u}ller and M\\"uller match. mode="papers" makes a two-mode
-        network instead: papers and authors, each paper linked to its authors,
-        with `kind` ("paper" or "author"), ready for bipartiteLayout(kind) or
-        project(kind, "author"); papers get `title`, `year` and `type`
-        (article, inproceedings, ...). @string abbreviations are applied;
-        @comment and @preamble are ignored."""
+        """Builds a network from a BibTeX file, replacing the current graph.
+        By default it is a co-authorship network: a node per author, linked
+        when they wrote a paper together; the edge weight is the number of
+        papers they share. Nodes get `papers` (how many papers) and
+        `first_year` and `last_year` (from the entries' years). "Last, First"
+        and "First Last" are the same person, and LaTeX accents ({\\"u}, \\'e)
+        are turned into letters, so Müller, M{\\"u}ller and M\\"uller match. The
+        two-mode version links papers and authors, with `kind` ("paper" or
+        "author"), ready for bipartiteLayout(kind) or project(kind, "author");
+        papers get `title`, `year` and `type` (article, inproceedings, ...).
+        @string abbreviations are applied; @comment and @preamble are ignored.
+
+        Arguments:
+            filename  the .bib file to read
+            mode      "coauthor" (authors linked to each other) or "papers"
+                      (a two-mode network of papers and their authors)
+
+        Example: makeFromBibTeX("refs.bib")"""
         if mode not in ("coauthor", "papers"):
             raise GuessError('mode should be "coauthor" or "papers"')
         entries = [e for e in parse_bibtex(read(filename)) if e[2].get("author") or e[2].get("editor")]
@@ -339,10 +345,15 @@ def install(session):
 
     @cmd
     def makeFromTGF(filename):
-        """makeFromTGF("graph.tgf") reads a Trivial Graph Format file (yEd
-        writes it): one node per line ("id label"), a line with just #, then
-        one edge per line ("source target label"). Edges are directed, as
-        yEd reads them; the labels become node and edge labels."""
+        """Reads a Trivial Graph Format file (yEd writes it), replacing the
+        current graph: one node per line ("id label"), a line with just #,
+        then one edge per line ("source target label"). Edges are directed,
+        as yEd reads them; the labels become node and edge labels.
+
+        Arguments:
+            filename  the .tgf file to read
+
+        Example: makeFromTGF("graph.tgf")"""
         gr = fresh()
         ids, edges, in_edges = {}, 0, False
 
@@ -378,13 +389,20 @@ def install(session):
 
     @cmd
     def makeFromFolder(path=".", bundled=False):
-        """makeFromFolder() draws the current folder as a tree: a node per
-        file and folder, each linked from the folder that holds it. In the
-        browser the current folder holds the files you uploaded (File →
-        Files…); bundled=true also shows the datasets that come with GUESS.
-        Nodes get `kind` ("file" or "folder"), `ext` (".csv", ...) and `size`
-        in bytes (a folder's is the total of everything in it). Stops after
-        5,000 entries; symbolic links are not followed."""
+        """Draws a folder as a tree, replacing the current graph: a node per
+        file and folder, each linked from the folder that holds it. Nodes get
+        `kind` ("file" or "folder"), `ext` (".csv", ...) and `size` in bytes
+        (a folder's is the total of everything in it). Stops after 5,000
+        entries; symbolic links are not followed.
+
+        Arguments:
+            path     the folder to draw (default: the current folder, which
+                     in the browser holds the files you uploaded with
+                     File → Files…)
+            bundled  true also shows the datasets that come with GUESS (in
+                     the browser; they are hidden otherwise)
+
+        Example: makeFromFolder()"""
         root = os.path.abspath(str(path))
         if not os.path.isdir(root):
             raise GuessError(f"no folder named {path!r}")
@@ -438,14 +456,22 @@ def install(session):
 
     @cmd
     def makeFromMatrix(filename, directed=None, threshold=0):
-        """makeFromMatrix("matrix.csv") reads a square table of numbers (comma,
-        tab or space separated) as an adjacency matrix: the number in row i,
-        column j is the weight of the edge from node i to node j. A first row
-        and/or first column of names labels the nodes (otherwise n1, n2, ...).
-        Cells not above threshold (0) make no edge; the diagonal is ignored.
-        A symmetric matrix gives undirected edges unless directed=true.
-        (makeFromCSV also reads a matrix whose top-left cell is empty and
-        whose first row and column hold the names.)"""
+        """Reads a square table of numbers (comma, tab or space separated) as
+        an adjacency matrix, replacing the current graph: the number in row
+        i, column j is the weight of the edge from node i to node j. A first
+        row and/or first column of names labels the nodes (otherwise n1, n2,
+        ...). The diagonal is ignored. (makeFromCSV also reads a matrix whose
+        top-left cell is empty and whose first row and column hold the
+        names.)
+
+        Arguments:
+            filename   the matrix file to read
+            directed   true makes directed edges, false undirected ones
+                       (default: undirected if the matrix is symmetric,
+                       directed if not)
+            threshold  cells not above this number make no edge
+
+        Example: makeFromMatrix("matrix.csv")"""
         text = read(filename)
         delim = "\t" if "\t" in text else "," if "," in text else None
         if delim:
@@ -496,10 +522,16 @@ def install(session):
 
     @cmd
     def makeCompleteTree(depth=3, children=2):
-        """makeCompleteTree(3, 2) makes a complete (balanced) tree: a root
-        with `children` children, each with `children` of its own, down to
-        `depth` levels below the root; makeCompleteTree(3, 2) has 15 nodes.
-        Nodes are nd0 (the root), nd1, ... level by level; drawn with treeLayout."""
+        """Makes a complete (balanced) tree, replacing the current graph:
+        every node down to the last level has the same number of children.
+        Nodes are nd0 (the root), nd1, ... level by level; drawn with
+        treeLayout. At most 100,000 nodes.
+
+        Arguments:
+            depth     how many levels below the root (0 or more)
+            children  how many children each node has (1 or more)
+
+        Example: makeCompleteTree(3, 2) has 15 nodes"""
         depth, k = count("makeCompleteTree: depth", depth, 0), count("makeCompleteTree: children", children, 1)
         n = sum(k ** d for d in range(depth + 1))
         if n > 100000:
@@ -508,23 +540,38 @@ def install(session):
 
     @cmd
     def makeRandomTree(n=50, seed=None):
-        """makeRandomTree(50) makes a random tree on n nodes, every one of the
+        """Makes a random tree, replacing the current graph, every one of the
         n^(n-2) labeled trees equally likely (decoded from a random Prüfer
-        sequence). Such trees are long and thin: their height grows like
-        the square root of n. seed= repeats a tree. Drawn with treeLayout
-        from nd0."""
+        sequence). Such trees are long and thin: their height grows like the
+        square root of n. Drawn with treeLayout from nd0.
+
+        Arguments:
+            n     how many nodes (1 or more)
+            seed  any number, to get the same tree again (default: a
+                  different tree each time)
+
+        Example: makeRandomTree(50)"""
         n = count("makeRandomTree: n", n, 1)
         build("random tree", n, prufer_tree(n, random.Random(seed)))
 
     @cmd
     def makeRandomPlanar(n=50, seed=None, drop=0.0):
-        """makeRandomPlanar(50) makes a random planar network: start from a
-        triangle and repeatedly put a new node inside a randomly chosen
-        triangle, joined to its three corners (a random Apollonian network).
-        Every face is a triangle, so it has 3n - 6 edges, the most a planar
-        network can have; degrees are very uneven (early nodes become hubs).
-        It is drawn with no edges crossing. drop=0.3 then removes about 30%
-        of the edges at random, keeping it connected. seed= repeats it."""
+        """Makes a random planar network, replacing the current graph: start
+        from a triangle and repeatedly put a new node inside a randomly
+        chosen triangle, joined to its three corners (a random Apollonian
+        network). Every face is a triangle, so it has 3n - 6 edges, the most
+        a planar network can have; degrees are very uneven (early nodes
+        become hubs). It is drawn with no edges crossing.
+
+        Arguments:
+            n     how many nodes (3 or more)
+            seed  any number, to get the same network again (default: a
+                  different one each time)
+            drop  fraction of edges to remove at random, between 0 and 1,
+                  always keeping the network connected (0.3 removes about
+                  30% of them)
+
+        Example: makeRandomPlanar(50, drop=0.3)"""
         n = count("makeRandomPlanar: n", n, 3)
         drop = float(drop)
         if not 0 <= drop <= 1:

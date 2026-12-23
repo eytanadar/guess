@@ -1173,95 +1173,131 @@ def install(session):
         return read
 
     def makeFromMITAB(filename, merge=True):
-        """makeFromMITAB("interactions.txt") opens molecular interactions in
-        PSI-MI TAB (MITAB 2.5, 2.6 or 2.7), as IntAct, BioGRID, MINT and the
-        IMEx databases export them. Each interactor becomes a node named by
-        its gene name when the file gives one (else its short label or
-        identifier), with `ident`, `taxid`, `species`, `kind` and `aliases`.
-        Each pair becomes an edge with the detection `method`, `kind`
-        (interaction type), `pubmed`, `author`, `sourcedb`, `interaction` ids
-        and IntAct's `miscore`; repeated evidence for a pair is merged into
-        one edge with an `evidence` count (merge=false keeps one edge per
-        line). An interactor paired with itself is a self-loop."""
+        """Opens molecular interactions in PSI-MI TAB (MITAB 2.5, 2.6 or 2.7), as
+        IntAct, BioGRID, MINT and the IMEx databases export them. Each interactor
+        becomes a node named by its gene name when the file gives one (else its
+        short label or identifier), with `ident`, `taxid`, `species`, `kind` and
+        `aliases`. Each pair becomes an edge with the detection `method`, `kind`
+        (interaction type), `pubmed`, `author`, `sourcedb`, `interaction` ids and
+        IntAct's `miscore`. An interactor paired with itself is a self-loop.
+
+        Arguments:
+            filename  the MITAB file to read
+            merge     true merges repeated evidence for a pair into one edge with
+                      an `evidence` count; false keeps one edge per line
+
+        Example: makeFromMITAB("interactions.txt")"""
         load(filename, mi(read_mitab), "PSI-MI TAB", merge=bool(merge))
 
     def makeFromPSIMI(filename, merge=True):
-        """makeFromPSIMI("interactions.xml") opens molecular interactions in
-        PSI-MI XML (2.5 or 3.0), with the same nodes and fields as
-        makeFromMITAB. An interaction with more than two participants is
-        expanded into pairs: from the bait to each prey when a bait is named
-        (spoke expansion), otherwise between every pair (matrix expansion);
-        the edge field `expansion` says which."""
+        """Opens molecular interactions in PSI-MI XML (2.5 or 3.0), with the same
+        nodes and fields as makeFromMITAB. An interaction with more than two
+        participants is expanded into pairs: from the bait to each prey when a
+        bait is named (spoke expansion), otherwise between every pair (matrix
+        expansion); the edge field `expansion` says which.
+
+        Arguments:
+            filename  the PSI-MI XML file to read
+            merge     true merges repeated evidence for a pair into one edge with
+                      an `evidence` count; false keeps one edge per interaction
+
+        Example: makeFromPSIMI("interactions.xml")"""
         load(filename, mi(read_psimi), "PSI-MI XML", merge=bool(merge))
 
     def makeFromSBML(filename, reactions="nodes"):
-        """makeFromSBML("model.xml") opens a systems biology model (SBML level
-        2 or 3). Species become nodes (`compartment`, `initial` amount or
-        concentration, `sbo`); each reaction becomes a small gray node, with
-        directed edges from its reactants and modifiers and to its products
-        (`role`, `stoichiometry`). reactions="edges" draws each reaction as
-        edges from reactants (and modifiers) to products instead. A species
-        name used in two compartments gets the compartment added, as
-        "ATP [cytosol]". Positions from the SBML layout package are kept."""
+        """Opens a systems biology model (SBML level 2 or 3). Species become nodes
+        (`compartment`, `initial` amount or concentration, `sbo`). A species name
+        used in two compartments gets the compartment added, as "ATP [cytosol]".
+        Positions from the SBML layout package are kept.
+
+        Arguments:
+            filename   the SBML file to read
+            reactions  "nodes": each reaction becomes a small gray node, with
+                       directed edges from its reactants and modifiers and to its
+                       products (`role`, `stoichiometry`); "edges": each reaction
+                       becomes edges from reactants (and modifiers) to products
+
+        Example: makeFromSBML("model.xml")"""
         r = str(reactions).lower()
         if r not in ("nodes", "edges"):
             raise GuessError('makeFromSBML reactions= is "nodes" or "edges"')
         load(filename, read_sbml, "SBML", reactions=r)
 
     def makeFromBioPAX(filename, mode="sif"):
-        """makeFromBioPAX("pathway.owl") opens a BioPAX level 3 pathway (as
-        Reactome, Pathway Commons and WikiPathways export them) as a simple
-        network of molecules, after Pathway Commons' SIF rules: a reaction
-        links what it uses to what it produces ("used-to-produce"); the
-        controller of a reaction (a catalysis or other control) links to what
-        it changes ("controls-state-change-of", or "controls-production-of"
-        for small molecules) with the `sign` (activation, inhibition); the
-        regulator of a gene's expression links to its product
-        ("controls-expression-of"); molecular interactions link their
-        participants ("interacts-with"); and each complex is a node linked
-        to its components ("in-complex-with"). Forms of the same protein
-        (states, places) are one node. mode="reactions" keeps the reactions
-        as small nodes instead, with left, right, controller and participant
-        edges."""
+        """Opens a BioPAX level 3 pathway, as Reactome, Pathway Commons and
+        WikiPathways export them.
+
+        Arguments:
+            filename  the BioPAX (.owl) file to read
+            mode      "sif": a simple network of molecules, after Pathway
+                      Commons' SIF rules: a reaction links what it uses to what
+                      it produces ("used-to-produce"); the controller of a
+                      reaction (a catalysis or other control) links to what it
+                      changes ("controls-state-change-of", or
+                      "controls-production-of" for small molecules) with the
+                      `sign` (activation, inhibition); the regulator of a gene's
+                      expression links to its product ("controls-expression-of");
+                      molecular interactions link their participants
+                      ("interacts-with"); and each complex is a node linked to its
+                      components ("in-complex-with"). Forms of the same protein
+                      (states, places) are one node. "reactions": keeps the
+                      reactions as small nodes instead, with left, right,
+                      controller and participant edges
+
+        Example: makeFromBioPAX("pathway.owl")"""
         m = str(mode).lower()
         if m not in ("sif", "reactions"):
             raise GuessError('makeFromBioPAX mode= is "sif" or "reactions"')
         load(filename, read_biopax, "BioPAX", mode=m)
 
     def makeFromKGML(filename):
-        """makeFromKGML("hsa04115.xml") opens a KEGG pathway map (KGML), drawn
-        as on KEGG: genes, compounds and linked maps at their positions, in
-        their colors and shapes, labeled with the first name. Relations
-        become directed edges with `kind` (PPrel, GErel, ECrel, PCrel) and
-        `subtype` (activation, inhibition, phosphorylation, …); reactions
-        become edges from substrates to products with the `enzyme`. Entries
-        in a group (a complex) have the group in `group`."""
+        """Opens a KEGG pathway map (KGML), drawn as on KEGG: genes, compounds and
+        linked maps at their positions, in their colors and shapes, labeled with
+        the first name. Relations become directed edges with `kind` (PPrel,
+        GErel, ECrel, PCrel) and `subtype` (activation, inhibition,
+        phosphorylation, ...); reactions become edges from substrates to products
+        with the `enzyme`. Entries in a group (a complex) have the group in
+        `group`.
+
+        Arguments:
+            filename  the KGML file to read
+
+        Example: makeFromKGML("hsa04115.xml")"""
         load(filename, read_kgml, "KGML")
 
     def makeFromGPML(filename):
-        """makeFromGPML("WP707.gpml") opens a WikiPathways pathway (GPML 2013a
-        or 2021), drawn as on WikiPathways: data nodes at their positions,
-        with their colors, shapes and database references (`xref_db`,
-        `xref_id`). Interactions become edges with their `arrow`
-        (mim-conversion, mim-catalysis, mim-inhibition, Arrow, TBar, …). An
-        interaction that ends on another one (a catalysis on a conversion)
-        meets it at a small anchor node; groups that interactions point at
-        become nodes, and members have the group in `group`."""
+        """Opens a WikiPathways pathway (GPML 2013a or 2021), drawn as on
+        WikiPathways: data nodes at their positions, with their colors, shapes
+        and database references (`xref_db`, `xref_id`). Interactions become edges
+        with their `arrow` (mim-conversion, mim-catalysis, mim-inhibition, Arrow,
+        TBar, ...). An interaction that ends on another one (a catalysis on a
+        conversion) meets it at a small anchor node; groups that interactions
+        point at become nodes, and members have the group in `group`.
+
+        Arguments:
+            filename  the GPML file to read
+
+        Example: makeFromGPML("WP707.gpml")"""
         load(filename, read_gpml, "GPML")
 
     def makeFromPDB(source, cutoff=8.0, chain=None):
-        """makeFromPDB("1ubq") or makeFromPDB("protein.pdb") turns a protein
-        structure into a residue contact network: one node per amino acid
-        (named like LYS48, with `residue`, `aa` (one letter), `seq`, `chain`,
-        `structure` = helix, strand or coil from the file's HELIX/SHEET
-        records, and its alpha-carbon's 3D position `x3`, `y3`, `z3`). Edges
-        join residues next to each other along the chain (kind "chain") and
-        residues whose alpha carbons are closer than `cutoff` angstroms
-        (kind "contact", with `distance`). A four-character PDB id is
-        downloaded from RCSB (files.rcsb.org); .pdb and .cif (mmCIF) files
-        are read. chain="A" keeps one chain. Nodes are placed by the
-        structure's two main directions, so the picture looks like the
-        folded protein seen from its widest side."""
+        """Turns a protein structure into a residue contact network: one node per
+        amino acid (named like LYS48, with `residue`, `aa` (one letter), `seq`,
+        `chain`, `structure` = helix, strand or coil from the file's HELIX/SHEET
+        records, and its alpha-carbon's 3D position `x3`, `y3`, `z3`). Edges join
+        residues next to each other along the chain (kind "chain") and residues
+        whose alpha carbons are close (kind "contact", with `distance`). Nodes
+        are placed by the structure's two main directions, so the picture looks
+        like the folded protein seen from its widest side.
+
+        Arguments:
+            source  a four-character PDB id, downloaded from RCSB
+                    (files.rcsb.org), or a .pdb or .cif (mmCIF) file
+            cutoff  the largest alpha-carbon distance, in angstroms, that counts
+                    as a contact (default 8)
+            chain   keep only this chain, e.g. "A" (default: all chains)
+
+        Example: makeFromPDB("1ubq") or makeFromPDB("protein.pdb")"""
         src = str(source)
         if os.path.exists(src):
             with open(src, encoding="utf-8", errors="replace") as fh:

@@ -36,16 +36,20 @@ def install(session):
 
     @cmd
     def flowCentrality(chain, outcome=None, success=True, name="flow"):
-        """flowCentrality(chain) stores in flow each node's share of the chains
-        (edges grouped by the edge field chain, e.g. possession) it takes part
-        in as passer or receiver (Duch, Waitzman & Amaral 2010), and returns
-        the field. outcome= an edge field counts only the chains in which some
-        edge's outcome matches success: true (default) means any true-ish
-        value, a list any of its values, anything else that value.
+        """Stores each node's share of the chains (edges grouped by an edge field,
+        e.g. possession) it takes part in as passer or receiver (Duch, Waitzman &
+        Amaral 2010), and returns the field.
             flowCentrality(possession)
             flowCentrality(possession, outcome=shot)              # chains ending in a shot
             flowCentrality(possession, outcome=result, success=["goal", "saved"])
-        name= another field."""
+
+        Arguments:
+            chain    edge field whose values group edges into chains
+            outcome  edge field: count only the chains in which some edge's
+                     outcome matches success (default: all chains)
+            success  the outcome that counts: true means any true-ish value, a
+                     list any of its values, anything else that value
+            name     node field to store the result in"""
         chains = list(_chains(g, chain).values())
         if outcome is not None:
             of = as_field(g, outcome, "outcome", (EDGE,))
@@ -68,17 +72,22 @@ def install(session):
 
     @cmd
     def passMotifs(chain, order, length=3, show=True):
-        """passMotifs(chain, order) counts the patterns of `length` consecutive
-        edges (3 by default) inside each chain: the edges of a chain (grouped
-        by the edge field chain, e.g. possession) are put in order of the edge
-        field order (e.g. seq), and every run of length edges is labeled by
-        who appears first: A passes to B, then for three passes B -> A -> B is
-        ABAB, B -> A -> C ABAC, B -> C -> A ABCA, B -> C -> B ABCB and
-        B -> C -> D ABCD (Gyarmati, Kwak & Rodriguez 2014). An edge whose
-        source is not the previous edge's target breaks the run (the ball was
-        lost or the log has a gap), so no pattern spans it. Prints the counts
-        and shares (show=false: quietly) and returns {pattern: count}.
-            passMotifs(possession, seq)"""
+        """Counts the patterns of consecutive edges inside each chain: the edges of a
+        chain are put in order, and every run is labeled by who appears first: A
+        passes to B, then for three passes B -> A -> B is ABAB, B -> A -> C ABAC,
+        B -> C -> A ABCA, B -> C -> B ABCB and B -> C -> D ABCD (Gyarmati, Kwak &
+        Rodriguez 2014). An edge whose source is not the previous edge's target
+        breaks the run (the ball was lost or the log has a gap), so no pattern
+        spans it. Returns {pattern: count}.
+
+        Arguments:
+            chain   edge field whose values group edges into chains, e.g.
+                    possession
+            order   edge field that puts a chain's edges in order, e.g. seq
+            length  how many consecutive edges make a pattern
+            show    true prints the counts and shares
+
+        Example: passMotifs(possession, seq)"""
         k = int(length)
         if k < 1:
             raise GuessError("length should be at least 1")

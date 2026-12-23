@@ -260,16 +260,22 @@ def install(session):
     # ---- QAP -----------------------------------------------------------------
     @cmd
     def qapCorrelation(x, y, permutations=1000, seed=0):
-        """qapCorrelation(x, y) is the correlation between two relations over
-        all pairs of nodes, e.g. qapCorrelation(freq, (dept, "same")): do
-        frequent ties join people of the same department? A relation is
-        "edges", an edge field, another graph's name, a matrix
-        (communication(...), readMatrix(...)), or a node field made
-        dyadic: (field, "same"), (field, "difference"), (field, "sender") or
-        (field, "receiver"). The p-value comes from relabeling the nodes of
-        y at random (QAP, Krackhardt 1988), which keeps each relation's
-        structure intact; permutations= how many, seed= for repeatable
-        results. Returns {"r", "nullMean", "range95", "p", "permutations"}."""
+        """The correlation between two relations over all pairs of nodes, e.g.
+        qapCorrelation(freq, (dept, "same")): do frequent ties join people of
+        the same department? The p-value comes from relabeling the nodes of y
+        at random (QAP, Krackhardt 1988), which keeps each relation's
+        structure intact. Returns {"r", "nullMean", "range95", "p",
+        "permutations"}.
+
+        Arguments:
+            x             a relation: "edges", an edge field, another graph's
+                          name, a matrix (communication(...),
+                          readMatrix(...)), or a node field made dyadic:
+                          (field, "same"), (field, "difference"), (field,
+                          "sender") or (field, "receiver")
+            y             the other relation, in the same forms
+            permutations  how many random relabelings for the p-value
+            seed          random seed, for repeatable results"""
         k = count(permutations)
         (X, Y), (lx, ly), ii, jj, _d = relations([x, y], "qapCorrelation")
         a = X[ii, jj]
@@ -284,18 +290,25 @@ def install(session):
 
     @cmd
     def qapRegression(y, predictors, permutations=1000, seed=0, method="dsp", logistic=False):
-        """qapRegression(y, [x1, x2, ...]) regresses one relation on others
-        over all pairs of nodes (MR-QAP), e.g.
-        qapRegression("edges", [freq, (dept, "same")]). Relations are given as
-        in qapCorrelation. p-values come from node permutations:
-        method="dsp" (the default) permutes each predictor's part that the
-        others don't explain (double semi-partialling, Dekker, Krackhardt and
-        Snijders 2007), which stays reliable when predictors are correlated;
-        method="y" permutes y (Krackhardt 1988). logistic=true fits a
-        logistic regression, for 0/1 ties (y counts as 1 where it is above
-        0). Prints and returns the coefficients, standardized coefficients
-        (odds ratios when logistic), p-values and R² (McFadden's when
-        logistic)."""
+        """Regress one relation on others over all pairs of nodes (MR-QAP),
+        with p-values from node permutations. Prints and returns the
+        coefficients, standardized coefficients (odds ratios when logistic),
+        p-values and R² (McFadden's when logistic).
+
+        Arguments:
+            y             the relation to explain, given as in qapCorrelation
+            predictors    a list of relations, given as in qapCorrelation
+            permutations  how many node permutations for the p-values
+            seed          random seed, for repeatable results
+            method        "dsp" permutes each predictor's part that the others
+                          don't explain (double semi-partialling, Dekker,
+                          Krackhardt and Snijders 2007), which stays reliable
+                          when predictors are correlated; "y" permutes y
+                          (Krackhardt 1988)
+            logistic      true fits a logistic regression, for 0/1 ties (y
+                          counts as 1 where it is above 0)
+
+        Example: qapRegression("edges", [freq, (dept, "same")])"""
         k = count(permutations)
         method = str(method).lower()
         if method not in ("dsp", "y"):
@@ -345,22 +358,30 @@ def install(session):
     # ---- permutation tests of existing measures -------------------------------------
     @cmd
     def cugTest(measure, models=("density", "degrees"), field=None, samples=200, seed=0):
-        """cugTest("transitivity") is a conditional uniform graph (CUG) test:
-        is a statistic of this network unusual for random networks that share
-        some of its features? Each model draws `samples` random networks on
-        the same nodes:
-          "density"  the same number of edges, placed at random (G(n, m))
-          "degrees"  every node keeps its degree, edges rewired by swaps
-        measure= "transitivity", "clustering" (average local), "reciprocity",
-        "degreeAssortativity", "averagePathLength" and "diameter" (over pairs
-        that can reach each other), "components", "centralization" (Freeman's,
-        of degree), or with field=: "eiIndex" and "assortativity" (the nodes
-        keep their values, the edges move). A function works too: it gets a
-        networkx graph and returns a number. Returns a table, a row per
-        model: observed, nullMean, range95 (middle 95% of the random
-        networks), pGreater and pLess (shares at least / at most as extreme,
-        counting the observed network). Direction is kept; parallel edges
-        count once."""
+        """A conditional uniform graph (CUG) test: is a statistic of this
+        network unusual for random networks that share some of its features?
+        Returns a table, a row per model: observed, nullMean, range95 (middle
+        95% of the random networks), pGreater and pLess (shares at least / at
+        most as extreme, counting the observed network). Direction is kept;
+        parallel edges count once.
+
+        Arguments:
+            measure  "transitivity", "clustering" (average local),
+                     "reciprocity", "degreeAssortativity", "averagePathLength"
+                     and "diameter" (over pairs that can reach each other),
+                     "components", "centralization" (Freeman's, of degree), or
+                     with field: "eiIndex" and "assortativity" (the nodes keep
+                     their values, the edges move). A function works too: it
+                     gets a networkx graph and returns a number
+            models   which random networks to compare with, each on the same
+                     nodes: "density" (the same number of edges, placed at
+                     random, G(n, m)) and/or "degrees" (every node keeps its
+                     degree, edges rewired by swaps)
+            field    the node field for "eiIndex" and "assortativity"
+            samples  random networks drawn per model
+            seed     random seed, for repeatable results
+
+        Example: cugTest("transitivity")"""
         nx = __import__("networkx")
         k = count(samples)
         gr = g()
@@ -416,13 +437,19 @@ def install(session):
 
     @cmd
     def permutationTest(measure, field, permutations=1000, seed=0):
-        """permutationTest(measure, field) compares eiIndex(field),
-        assortativity(field) or modularity(field) (measure= "eiIndex",
-        "assortativity" or "modularity") with its values when the field's
-        values are shuffled among the nodes, the ties staying where they are:
-        is the grouping really tied to the network? e.g.
-        permutationTest("eiIndex", dept). Returns {"observed", "nullMean",
-        "range95", "p", "permutations"}."""
+        """Compare a grouping measure with its values when the field's values
+        are shuffled among the nodes, the ties staying where they are: is the
+        grouping really tied to the network? Returns {"observed", "nullMean",
+        "range95", "p", "permutations"}.
+
+        Arguments:
+            measure       "eiIndex", "assortativity" or "modularity" (as the
+                          commands of those names)
+            field         the node field the measure is taken over
+            permutations  how many shuffles for the p-value
+            seed          random seed, for repeatable results
+
+        Example: permutationTest("eiIndex", dept)"""
         k = count(permutations)
         m = str(measure)
         if m not in ("eiIndex", "assortativity", "modularity"):
@@ -512,12 +539,19 @@ def install(session):
 
     @cmd
     def nodeTTest(y, group, permutations=1000, seed=0):
-        """nodeTTest(y, group) compares the mean of the node field y between
-        the two values of group, e.g. nodeTTest(degree, gender). Nodes in a
-        network aren't independent, so the p-value comes from shuffling y
-        among the nodes (as UCINET's node-level t-test). Returns the two
+        """Compare the mean of a numeric node field between two groups. Nodes
+        in a network aren't independent, so the p-value comes from shuffling
+        y among the nodes (as UCINET's node-level t-test). Returns the two
         means and {"difference" (first minus second), "nullMean", "range95",
-        "p", "permutations"}."""
+        "p", "permutations"}.
+
+        Arguments:
+            y             the numeric node field to compare
+            group         a node field with exactly two values
+            permutations  how many shuffles for the p-value
+            seed          random seed, for repeatable results
+
+        Example: nodeTTest(degree, gender)"""
         k = count(permutations)
         fs, yv, keys, lab = groups_of(y, group, "nodeTTest")
         if len(keys) != 2:
@@ -533,13 +567,19 @@ def install(session):
 
     @cmd
     def nodeAnova(y, group, permutations=1000, seed=0):
-        """nodeAnova(y, group) asks whether the node field y differs between
-        the groups of a field (one-way analysis of variance), e.g.
-        nodeAnova(betweenness, dept). The F statistic's p-value comes from
-        shuffling y among the nodes. Returns the group means, the share of
-        variance the groups explain (r2, also as eta2, the name in
-        sport and psychology papers) and {"F", "nullMean", "range95",
-        "p", "permutations"}."""
+        """Ask whether a numeric node field differs between groups (one-way
+        analysis of variance). The F statistic's p-value comes from shuffling
+        y among the nodes. Returns the group means, the share of variance the
+        groups explain (r2, also as eta2, the name in sport and psychology
+        papers) and {"F", "nullMean", "range95", "p", "permutations"}.
+
+        Arguments:
+            y             the numeric node field to compare
+            group         the node field whose values are the groups
+            permutations  how many shuffles for the p-value
+            seed          random seed, for repeatable results
+
+        Example: nodeAnova(betweenness, dept)"""
         k = count(permutations)
         fs, yv, keys, lab = groups_of(y, group, "nodeAnova")
         G, n = len(keys), len(yv)
@@ -563,12 +603,19 @@ def install(session):
 
     @cmd
     def nodeRegression(y, predictors, permutations=1000, seed=0):
-        """nodeRegression(y, [x1, x2, ...]) regresses the node field y on
-        other numeric node fields (ordinary least squares), e.g.
-        nodeRegression(betweenness, [degree, age]). p-values come from
-        shuffling y among the nodes, as UCINET's node-level regression does.
-        Nodes missing a value are left out. Prints and returns the
-        coefficients, standardized coefficients, p-values and R²."""
+        """Regress a numeric node field on others (ordinary least squares).
+        p-values come from shuffling y among the nodes, as UCINET's
+        node-level regression does. Nodes missing a value are left out.
+        Prints and returns the coefficients, standardized coefficients,
+        p-values and R².
+
+        Arguments:
+            y             the numeric node field to explain
+            predictors    a list of numeric node fields
+            permutations  how many shuffles for the p-values
+            seed          random seed, for repeatable results
+
+        Example: nodeRegression(betweenness, [degree, age])"""
         k = count(permutations)
         preds = [predictors] if isinstance(predictors, (Field, str)) else list(predictors)
         fs, nodes = node_data([y] + preds, "nodeRegression")
@@ -612,13 +659,18 @@ def install(session):
 
     @cmd
     def autocorrelation(field, permutations=1000, seed=0):
-        """autocorrelation(field) measures whether tied nodes have similar
-        values of a numeric node field: Moran's I (like a correlation across
-        the ties: above its expected value -1/(n-1) when neighbors are
-        alike) and Geary's C (from squared differences across the ties: below
-        1 when neighbors are alike). p-values from shuffling the values
-        among the nodes. Returns {"moran": {...}, "geary": {...}}, each with
-        observed, expected, nullMean, range95 and p."""
+        """Measure whether tied nodes have similar values of a numeric node
+        field: Moran's I (like a correlation across the ties: above its
+        expected value -1/(n-1) when neighbors are alike) and Geary's C (from
+        squared differences across the ties: below 1 when neighbors are
+        alike). p-values from shuffling the values among the nodes. Returns
+        {"moran": {...}, "geary": {...}}, each with observed, expected,
+        nullMean, range95 and p.
+
+        Arguments:
+            field         the numeric node field
+            permutations  how many shuffles for the p-values
+            seed          random seed, for repeatable results"""
         k = count(permutations)
         f, nodes, W, _d = ties_by(field, "autocorrelation")
         x = _numeric(f, nodes)
@@ -654,13 +706,17 @@ def install(session):
 
     @cmd
     def joinCounts(field, permutations=1000, seed=0):
-        """joinCounts(field) counts the ties between each pair of values of a
-        node field (join counts, Cliff and Ord 1981) next to the count
-        expected if the values were spread at random over the nodes, their
-        ratio (above 1: more ties than chance) and a p-value from shuffling
-        the values among the nodes. It is mixingMatrix(field) with expected
-        counts. Direction counts when the ties are directed. Returns the
-        table."""
+        """Count the ties between each pair of values of a node field (join
+        counts, Cliff and Ord 1981) next to the count expected if the values
+        were spread at random over the nodes, their ratio (above 1: more ties
+        than chance) and a p-value from shuffling the values among the nodes.
+        It is mixingMatrix(field) with expected counts. Direction counts when
+        the ties are directed. Returns the table.
+
+        Arguments:
+            field         the categorical node field
+            permutations  how many shuffles for the p-values
+            seed          random seed, for repeatable results"""
         k = count(permutations)
         f, nodes, W, d = ties_by(field, "joinCounts")
         keys, lab = onehot(f, nodes)
@@ -688,14 +744,19 @@ def install(session):
 
     @cmd
     def blockDensity(field, permutations=1000, seed=0):
-        """blockDensity(field) prints the density of ties within and between
-        the groups of a node field (the share of possible ties present; the
-        diagonal is within each group) with the expected density, that of the
-        whole network. It tests whether ties stay within groups: the
-        difference between the density within groups and between them,
-        against shuffling the field's values among the nodes. Returns
-        {"density": {value: {value: d}}, "expected", "within", "between",
-        "difference", "nullMean", "range95", "p", "permutations"}."""
+        """Print the density of ties within and between the groups of a node
+        field (the share of possible ties present; the diagonal is within each
+        group) with the expected density, that of the whole network. It tests
+        whether ties stay within groups: the difference between the density
+        within groups and between them, against shuffling the field's values
+        among the nodes. Returns {"density": {value: {value: d}}, "expected",
+        "within", "between", "difference", "nullMean", "range95", "p",
+        "permutations"}.
+
+        Arguments:
+            field         the node field whose values are the groups
+            permutations  how many shuffles for the p-value
+            seed          random seed, for repeatable results"""
         k = count(permutations)
         f, nodes, W, d = ties_by(field, "blockDensity")
         keys, lab = onehot(f, nodes)

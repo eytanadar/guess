@@ -150,14 +150,22 @@ def install(session):
     g = session.graph
 
     def showTime(t, field=None, window=None):
-        """showTime(t) shows only the nodes and edges whose ranges contain time t
-        (elements without ranges stay visible); showTime(t, field) shows those
-        whose numeric field is <= t (window=w: only within the last w).
-        A field of dates works the same way: showTime("2021-03-04", date,
-        window=7) shows the week up to 4 March (window in days, or "12h",
-        "30min", "2w", "3mo", "1y"); t may also be "2021-03-04 18:00".
-        Edges are shown only when both ends are; with an edge field (when
-        each reply was posted), the nodes shown are those with an edge shown."""
+        """Show only what exists at a time. Edges are shown only when both ends
+        are; with an edge field (when each reply was posted), the nodes shown
+        are those with an edge shown.
+
+        Arguments:
+            t       the time: a number, or for a date field a date such as
+                    "2021-03-04" or "2021-03-04 18:00"
+            field   a numeric or date field (or its name): show the elements
+                    whose value is <= t. Default: the elements whose ranges
+                    contain t (elements without ranges stay visible)
+            window  with a field, show only values within the last window
+                    before t (for dates in days, or "12h", "30min", "2w",
+                    "3mo", "1y"; default: everything up to t)
+
+        Example: showTime("2021-03-04", date, window=7) shows the week up to
+        4 March"""
         if isinstance(field, str):            # showTime(1995, "year") as well as showTime(1995, year)
             field = session.ns.get(field, field)
         if field is not None and not isinstance(field, Field):

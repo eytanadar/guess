@@ -156,18 +156,30 @@ def install(session):
     @cmd
     def makeFromText(filename, terms=None, by="paragraph", window=None, minCount=3, maxTerms=60,
                      caseSensitive=False, stopwords=None):
-        """makeFromText("story.txt", terms) builds a co-occurrence network: one
-        node per term, linked when two terms occur in the same paragraph
-        (by="sentence" or "line" for smaller units; window=k for within k
-        words of each other, in the same paragraph). terms is a list of names, or a dict from each
-        node's name to its aliases, e.g. {"Holmes": ["Holmes", "Sherlock"],
-        "Adler": ["Irene Adler", "Miss Adler", "the woman"]} (matching ignores
-        case unless caseSensitive=true). Without terms, the maxTerms most
-        frequent words (at least minCount times, minus common words and
-        stopwords=[...]) are used. Nodes get `count` (occurrences), `units`
-        (paragraphs etc. containing them) and `first` (the first unit, for
-        story order); edges get `weight`, the number of shared units (or
-        windows)."""
+        """Builds a co-occurrence network from a text: one node per term, linked
+        when two terms occur in the same unit of text. Nodes get `count`
+        (occurrences), `units` (paragraphs etc. containing them) and `first`
+        (the first unit, for story order); edges get `weight`, the number of
+        shared units (or windows).
+
+        Arguments:
+            filename       the text file to read
+            terms          a list of names, or a dict from each node's name to its
+                           aliases (default: the most frequent words, minus
+                           common words and stopwords)
+            by             the unit two terms must share: "paragraph" (default),
+                           "sentence" or "line"
+            window         link terms within this many words of each other (in
+                           the same unit) instead of anywhere in it
+            minCount       without terms, the fewest times a word must occur
+                           (default 3)
+            maxTerms       without terms, how many words to keep (default 60)
+            caseSensitive  true makes term matching respect case (default false;
+                           only used when terms are given)
+            stopwords      extra words to leave out when picking words
+
+        Example: makeFromText("story.txt", {"Holmes": ["Holmes", "Sherlock"],
+        "Adler": ["Irene Adler", "Miss Adler", "the woman"]})"""
         with open(filename, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         if window is not None:
@@ -261,19 +273,29 @@ def install(session):
 
     @cmd
     def makeFromSentences(filename, method="textrank", threshold=0.1, by="sentence", stopwords=None):
-        """makeFromSentences("article.txt") builds a sentence network, as
-        TextRank (Mihalcea and Tarau 2004) and LexRank (Erkan and Radev 2004) do
-        for summaries: one node per sentence (by="paragraph" or "line" for
-        other units), linked when they share words (common words and
-        stopwords=[...] left out). The weight is
-          "textrank"  the number of shared words / (log length + log length),
-                      the default; long, content-rich sentences come out on top
-          "lexrank"   the cosine of their tf-idf word vectors (0 to 1); short
-                      sentences can score high, e.g. lines of dialogue
-        Pairs less similar than threshold (0.1) are not linked. Nodes get
-        `text`, `position` (0 for the first sentence) and `words`. The
-        sentences with the highest pagerank are a summary; personalizedPagerank
-        of the sentences about a topic gives a summary focused on it."""
+        """Builds a sentence network, as TextRank (Mihalcea and Tarau 2004) and
+        LexRank (Erkan and Radev 2004) do for summaries: one node per sentence,
+        linked when they share words (common words and stopwords left out).
+        Nodes get `text`, `position` (0 for the first sentence) and `words`.
+        The sentences with the highest pagerank are a summary;
+        personalizedPagerank of the sentences about a topic gives a summary
+        focused on it.
+
+        Arguments:
+            filename   the text file to read
+            method     how the edge weight is computed:
+                         "textrank"  the number of shared words / (log length +
+                                     log length), the default; long, content-rich
+                                     sentences come out on top
+                         "lexrank"   the cosine of their tf-idf word vectors (0
+                                     to 1); short sentences can score high, e.g.
+                                     lines of dialogue
+            threshold  pairs less similar than this are not linked (default 0.1)
+            by         the unit for each node: "sentence" (default), "paragraph"
+                       or "line"
+            stopwords  extra words to leave out
+
+        Example: makeFromSentences("article.txt")"""
         with open(filename, encoding="utf-8", errors="replace") as fh:
             units = split_units(fh.read(), by)
         if not units:
@@ -327,16 +349,24 @@ def install(session):
 
     @cmd
     def makeFromGenealogy(table, person="person", father="father", mother="mother", spouse=None, label=None):
-        """makeFromGenealogy("people.csv") builds a P-graph (White and Jorion):
-        a node for each couple, and an edge for each person, from their
-        parents' couple to their own (a single person when no spouse is
-        known). The table has a row per person (or per person and spouse)
-        with columns person, father and mother; spouse= and label= name
-        optional columns. table may also be a list of dicts, such as the rows
-        sparql() returns. Cycles in a P-graph are marriages between relatives
-        or children of the same ancestors through two lines: the largest
-        bicomponent, its "kinship core", is in node field core, and the
-        printout gives the share of couples in it (structural endogamy)."""
+        """Builds a P-graph (White and Jorion): a node for each couple, and an edge
+        for each person, from their parents' couple to their own (a single
+        person when no spouse is known). Cycles in a P-graph are marriages
+        between relatives or children of the same ancestors through two lines:
+        the largest bicomponent, its "kinship core", is in node field core, and
+        the printout gives the share of couples in it (structural endogamy).
+
+        Arguments:
+            table   a CSV or tab-separated file with a row per person (or per
+                    person and spouse), or a list of dicts, such as the rows
+                    sparql() returns
+            person  the column naming the person (default "person")
+            father  the column naming the father (default "father")
+            mother  the column naming the mother (default "mother")
+            spouse  the column naming a spouse (default: none)
+            label   the column to use as each person's label (default: none)
+
+        Example: makeFromGenealogy("people.csv")"""
         import networkx as nx
         if isinstance(table, str):
             with open(table, encoding="utf-8", errors="replace", newline="") as fh:
@@ -420,14 +450,20 @@ def install(session):
 
     @cmd
     def makeFromTwoMode(filename, a=None, b=None, weight=None):
-        """makeFromTwoMode("paper-authors.csv", "paper", "author") reads a table
-        with one row per pair (a paper and one of its authors, a gene and one
-        of its terms, a person and an event) as a two-mode network: a node
-        for every value of each column, an edge for every row, and `kind` set
-        to the column's name, ready for bipartiteLayout(kind) or
-        project(kind, "author"). a= and b= name the columns (default: the
-        first two); weight= names a numeric column to use as edge weight.
-        Repeated rows add to the weight."""
+        """Reads a table with one row per pair (a paper and one of its authors, a
+        gene and one of its terms, a person and an event) as a two-mode network:
+        a node for every value of each column, an edge for every row, and `kind`
+        set to the column's name, ready for bipartiteLayout(kind) or
+        project(kind, "author"). Repeated rows add to the weight.
+
+        Arguments:
+            filename  the table to read (CSV or tab-separated)
+            a         the column for the first kind of node (default: the first
+                      column)
+            b         the column for the second kind (default: the second column)
+            weight    a numeric column to use as edge weight (default: 1 per row)
+
+        Example: makeFromTwoMode("paper-authors.csv", "paper", "author")"""
         a, b, pairs = read_pairs(filename, a, b, weight)
         gr = g()
         gr.clear()
@@ -460,22 +496,33 @@ def install(session):
     @cmd
     def makeFromSimilarity(filename, count=5, threshold=None, method="cosine", id=None, columns=None,  # noqa: A002
                            features=None, values=None, mutual=False):
-        """makeFromSimilarity("profiles.csv") links each row of a feature table
-        to the `count` rows most similar to it (count=5), or, with threshold=t, every
-        pair at least t similar. The table is wide (an id column, here the
-        first or id=..., then numeric columns; columns=[...] picks them, and
-        text columns become node fields) or long, one row per (id, feature,
-        value): features="keyword", values="score" (values default to 1).
-        method: "cosine" (default; profiles pointing the same way),
-        "correlation" (same ups and downs), "jaccard" (shared nonzero
-        features), "euclidean" (close values; 1/(1+distance)) or
-        "brainerd-robinson" (archaeology's measure for assemblages: counts
-        become proportions and similarity is 1 - half the summed differences,
-        0 = nothing in common, 1 = the same mix; multiply by 200 for the
-        classic 0-200 scale). mutual=true
-        keeps only pairs that are in each other's top count. Edges get `weight`
-        = similarity. Typical uses: co-expression networks, documents by
-        term profile, people by votes or answers."""
+        """Links each row of a feature table to the rows most similar to it. The
+        table is wide (an id column, then numeric columns; text columns become
+        node fields) or long, one row per (id, feature, value). Edges get
+        `weight` = similarity. Typical uses: co-expression networks, documents
+        by term profile, people by votes or answers.
+
+        Arguments:
+            filename   the table to read (CSV or tab-separated)
+            count      link each row to this many most similar rows (default 5)
+            threshold  instead of count, link every pair at least this similar
+            method     "cosine" (default; profiles pointing the same way),
+                       "correlation" (same ups and downs), "jaccard" (shared
+                       nonzero features), "euclidean" (close values;
+                       1/(1+distance)) or "brainerd-robinson" (archaeology's
+                       measure for assemblages: counts become proportions and
+                       similarity is 1 - half the summed differences, 0 = nothing
+                       in common, 1 = the same mix; multiply by 200 for the
+                       classic 0-200 scale)
+            id         the id column (default: the first)
+            columns    the numeric columns to use (default: all numeric columns)
+            features   for a long table, the column naming the feature (e.g.
+                       "keyword")
+            values     for a long table, the column with the value (e.g. "score";
+                       default: every value is 1)
+            mutual     true keeps only pairs that are in each other's top count
+
+        Example: makeFromSimilarity("profiles.csv")"""
         with open(filename, encoding="utf-8", errors="replace", newline="") as fh:
             sample = fh.read(4096)
             fh.seek(0)

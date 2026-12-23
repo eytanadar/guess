@@ -138,29 +138,38 @@ def install(session):
 
     @cmd
     def relationalEvents(events, stats=None, covariates=None, controls=None, seed=0):
-        """relationalEvents(time) fits a relational event model (Butts 2008):
-        why the next event (an email, call or message) went from this sender
-        to this receiver rather than any other pair. Events are the edges
-        (sender -> receiver) at their edge field `time` (numbers or dates),
-        a list of (sender, receiver, time), or a CSV file of
-        sender,receiver,time rows. Every ordered pair of nodes that takes
-        part in some event could have been next; each term below raises or
-        lowers a pair's chance, counted over the events strictly before:
+        """Fits a relational event model (Butts 2008): why the next event (an
+        email, call or message) went from this sender to this receiver rather
+        than any other pair. Every ordered pair of nodes that takes part in
+        some event could have been next; each term below raises or lowers a
+        pair's chance, counted over the events strictly before. Prints and
+        returns coefficients, standard errors, z, p and exp(coef), the factor
+        by which one unit of the term multiplies a pair's rate.
+
+        Arguments:
+            events      an edge field of times (numbers or dates): the edges
+                        are the events, sender -> receiver; or a list of
+                        (sender, receiver, time); or a CSV file of
+                        sender,receiver,time rows
+            stats       a term name or a list of them, from the table below
+                        (default: all)
+            covariates  node fields: a numeric field adds "sender x" and
+                        "receiver x" terms, any other adds "same x" (1 when
+                        both ends share the value)
+            controls    compare each event with this many pairs drawn at
+                        random instead of all n(n-1) (case-control sampling:
+                        the same coefficients with wider errors); default:
+                        all pairs, or sampling chosen for you on big data
+            seed        random seed for the sampled pairs
+
+        Terms:
           inertia       i has sent to j before (habit)
           reciprocity   j has sent to i before (returning the favour)
           senderOut     i has sent many events (busy senders)
           receiverIn    j has received many (popular receivers)
           transitivity  how many k with i -> k -> j (a friend's contact)
-        Counts enter as log(1 + count). stats= picks some of these (a
-        name or a list). covariates= node fields: a numeric field adds
-        "sender x" and "receiver x" terms, any other adds "same x" (1 when
-        both ends share the value). The full risk set has n(n-1) pairs per
-        event; on big data (or with controls=k) each event is compared with
-        k pairs drawn at random instead (case-control sampling; seed= fixes
-        the draw), which estimates the same coefficients with wider
-        errors. Prints and returns coefficients, standard errors, z, p and
-        exp(coef), the factor by which one unit of the term multiplies a
-        pair's rate.
+        Counts enter as log(1 + count).
+
         Example: relationalEvents(time, covariates=["dept"])"""
         gr = session.graph
         if stats is None:

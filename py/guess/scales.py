@@ -180,24 +180,35 @@ def install(session):
 
     @cmd
     def palette(name):
-        """palette("viridis") is that palette: .colors() lists its colors, .at(0.3) is the color 30%
-        of the way along, .colors(5) five colors from it, .reversed() runs the
-        other way. Anywhere a palette is taken, its name works too:
+        """A palette by name: .colors() lists its colors, .at(0.3) is the color
+        30% of the way along, .colors(5) five colors from it, .reversed() runs
+        the other way. Anywhere a palette is taken, its name works too:
         colorBy(degree, "viridis"), colorize(dept, "Set2"),
         generateColors("RdBu", 7), GradientLegend("magma", 0, 10). Add "_r" to
-        a name to reverse it ("viridis_r"). palettes() lists them all."""
+        a name to reverse it ("viridis_r").
+
+        Arguments:
+            name  the palette's name; palettes() lists them all
+
+        Example: palette("viridis")"""
         return get(name)
 
     @cmd
     def addPalette(name, colors, kind="categorical"):
-        """addPalette("100distinct", distinctColors(100)) adds a palette of
-        your own, usable by name anywhere a palette is: dept >> color(palette=
-        "100distinct"), colorize(dept, "100distinct"). colors is a list of colors
-        (names, "#hex" or "r,g,b"); kind is "categorical" (each value takes the
-        next color, the largest group first) or "sequential" / "diverging"
-        (colors spread over the sorted values). A list also works directly:
+        """Add a palette of your own, usable by name anywhere a palette is:
+        dept >> color(palette="100distinct"), colorize(dept, "100distinct").
+        A list also works directly:
         dept >> color(palette=[red, blue, green]). Palettes you add last until the
-        page is reloaded (add them again then, or keep the line in a script)."""
+        page is reloaded (add them again then, or keep the line in a script).
+
+        Arguments:
+            name    the palette's name
+            colors  a list of colors (names, "#hex" or "r,g,b")
+            kind    "categorical" (each value takes the next color, the
+                    largest group first), "sequential" or "diverging"
+                    (colors spread over the sorted values)
+
+        Example: addPalette("100distinct", distinctColors(100))"""
         if kind not in KIND_ORDER:
             raise GuessError(f"addPalette(name, colors, kind): kind is one of {', '.join(KIND_ORDER)}")
         sc = _palette(str(name), list(colors), kind)
@@ -214,10 +225,16 @@ def install(session):
 
     @cmd
     def palettes(kind=None):
-        """palettes() lists the built-in palettes with a preview of each:
-        sequential (Blues, viridis, magma, turbo, …), diverging (RdBu, Spectral,
-        …), cyclical (rainbow, sinebow) and categorical (Set2, tableau10, …).
-        palettes("diverging") lists one kind. From ColorBrewer, d3 and Vega."""
+        """List the built-in palettes with a preview of each: sequential
+        (Blues, viridis, magma, turbo, …), diverging (RdBu, Spectral, …),
+        cyclical (rainbow, sinebow) and categorical (Set2, tableau10, …).
+        From ColorBrewer, d3 and Vega.
+
+        Arguments:
+            kind  list only one kind: "sequential", "diverging", "cyclical"
+                  or "categorical" (default: all)
+
+        Example: palettes("diverging")"""
         if kind is not None and kind not in KIND_ORDER:
             raise GuessError(f"palettes(kind): kind is one of {', '.join(KIND_ORDER)}")
         from .session import _color_seg

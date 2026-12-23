@@ -122,14 +122,20 @@ def install(session):
     g.state_lookup = lookup
 
     def saveState(state):
-        """saveState(state) saves the current graph (which nodes and edges exist,
-        and all field values) as a state named `state`, for loadState, morph and
-        field[name]."""
+        """Saves the current graph (which nodes and edges exist, and all field
+        values) as a named state, for loadState, morph and field[name].
+
+        Arguments:
+            state  the state's name: a string or number (a field stands for its
+                   name); saving under an existing name replaces that state"""
         states[state_name(state)] = Snapshot(g)
 
     def loadState(state):
-        """loadState(state) loads a state saved with saveState: restores which
-        nodes and edges exist and all their values."""
+        """Loads a state saved with saveState: restores which nodes and edges
+        exist and all their values.
+
+        Arguments:
+            state  the name of a saved state"""
         _restore(lookup(state))
 
     def _restore(snap):
@@ -152,22 +158,30 @@ def install(session):
                 g._mark(e)
 
     def morph(state, duration=1000, align=False, staged=True, path="straight", center=None, follow=True):
-        """morph(state) animates from the current display to a saved state over
-        `duration` ms. align=true first turns (and if it helps, mirrors) and
-        shifts the state's layout to sit as close as it can to the current one,
-        so nodes don't travel only because a layout came out rotated (states
-        laid out separately); the graph then ends up turned, not exactly as
-        saved, so it's off by default and wrong where orientation means
-        something (a map, axes).
-        staged=true animates in steps: what goes fades out (in red), then the
-        nodes move, then what comes fades in (in green); staged=false does it
-        all at once (timed by setNodeAppearAfter and the like).
-        path="polar" moves nodes along arcs around center (a node: from
-        where it is to where it goes; by default the middle of the graph)
-        instead of in straight lines: easier to follow when a radial or
-        circular layout turns or changes its center (recenter does this).
-        follow=true (the default) moves the view with the nodes to fit where
-        they end up; follow=false leaves the camera where it is."""
+        """Animates from the current display to a saved state.
+
+        Arguments:
+            state     the name of a saved state
+            duration  how long the animation takes, in milliseconds
+            align     true first turns (and if it helps, mirrors) and shifts the
+                      state's layout to sit as close as it can to the current
+                      one, so nodes don't travel only because a layout came out
+                      rotated (states laid out separately); the graph then ends
+                      up turned, not exactly as saved, so it's off by default
+                      and wrong where orientation means something (a map, axes)
+            staged    true animates in steps: what goes fades out (in red), then
+                      the nodes move, then what comes fades in (in green); false
+                      does it all at once (timed by setNodeAppearAfter and the
+                      like)
+            path      "straight" (straight lines) or "polar" (arcs around
+                      center): polar is easier to follow when a radial or
+                      circular layout turns or changes its center (recenter
+                      does this)
+            center    for path="polar", the node the arcs go around, moving
+                      from where it is to where it goes (default: the middle
+                      of the graph)
+            follow    true moves the view with the nodes to fit where they end
+                      up; false leaves the camera where it is"""
         if path not in ("straight", "polar"):
             raise GuessError(f'morph path= is "straight" or "polar", not {path!r}')
         snap = lookup(state)
@@ -197,14 +211,18 @@ def install(session):
         return [sum(p[0] for p in pts) / max(len(pts), 1), sum(p[1] for p in pts) / max(len(pts), 1)]
 
     def recenter(node, duration=1000):
-        """recenter(node) lays the graph out as a radial tree around node
-        (radialLayout) and animates there along arcs, so the move reads as the
+        """Lays the graph out as a radial tree around a node (radialLayout) and
+        animates there along arcs, so the move reads as the
         tree turning about its center rather than everything flying across
         (Yee, Fisher, Dhamija and Hearst, Animated exploration of dynamic
         graphs with radial layout, 2001). The new center takes the old one's
         place on screen, and the old center stays in the same direction from
         it, so a series of recenter() calls walks through the graph
-        without losing your bearings."""
+        without losing your bearings.
+
+        Arguments:
+            node      the node to put at the center
+            duration  how long the animation takes, in milliseconds"""
         import math
         from .layouts import _node_arg
         session.flush()
@@ -252,26 +270,32 @@ def install(session):
             n.x, n.y = float(x), float(y)
 
     def layoutStates(states=None, stability=0.5, online=False, groups=None, seed=0):
-        """layoutStates() lays out every saved state again so that a sequence
-        reads well: the states as a whole are laid out once, then each state
-        on its own, pulled toward that shared layout by stability (0..1).
-        stability=1: a node is in the same place in every state (only what
-        changes moves: easy to follow, but each state is drawn less well);
-        0: each state is laid out for itself (then turned to line up with the
-        others). In between trades one for the other (Foresighted Layout
-        with Tolerance, Diehl and Goerg). states= the names, in order (all
-        saved states by default). Keeps the graph's scale; changes only the
-        saved positions, so morph(state) or stateGallery() shows them.
-        online=true lays out the states one after another instead, each
-        starting where the one before left off and pulled toward it, the
-        harder the longer a node has been there (a new node starts among its
-        neighbors): for long sequences or ones still growing, and graphs
-        too big to lay out all at once. groups=community_track (a node
-        field, best one from trackCommunities) gives each group one place
-        for the whole sequence and pulls members toward it, so a group
-        stays put and a node that changes group visibly moves to its new
-        one (not with online=true). Returns a row per state: its nodes and
-        how far they moved, on average, from the state before."""
+        """Lays out every saved state again so that a sequence reads well: the
+        states as a whole are laid out once, then each state on its own, pulled
+        toward that shared layout (Foresighted Layout with Tolerance, Diehl and
+        Goerg). Keeps the graph's scale; changes only the saved positions, so
+        morph(state) or stateGallery() shows them. Returns a row per state: its
+        nodes and how far they moved, on average, from the state before.
+
+        Arguments:
+            states     the state names, in order (default: all saved states)
+            stability  0..1: 1 puts a node in the same place in every state
+                       (only what changes moves: easy to follow, but each state
+                       is drawn less well); 0 lays each state out for itself
+                       (then turned to line up with the others); in between
+                       trades one for the other
+            online     true lays out the states one after another instead, each
+                       starting where the one before left off and pulled toward
+                       it, the harder the longer a node has been there (a new
+                       node starts among its neighbors): for long sequences or
+                       ones still growing, and graphs too big to lay out all at
+                       once
+            groups     a node field naming each node's group (best one from
+                       trackCommunities, e.g. community_track): each group gets
+                       one place for the whole sequence and pulls its members
+                       toward it, so a node that changes group visibly moves
+                       (not with online=true)
+            seed       random seed, for a repeatable layout"""
         import numpy as np
         from .layouts import _bfs_hops, _pmds_embed, _stress_fast_gen
         from .outformats import Formatted, to_format
@@ -415,7 +439,8 @@ def install(session):
             return timing[key]
         cap = key[0].upper() + key[1:]
         setter.__name__, getter.__name__ = f"set{cap}", f"get{cap}"
-        setter.__doc__ = f"Fraction (0..1) of a morph by which {key} takes effect."
+        setter.__doc__ = (f"Sets the fraction of a morph by which {key} takes effect.\n\n"
+                          f"Arguments:\n    v  a fraction from 0 to 1 (values outside are clamped)")
         getter.__doc__ = f"The current {key} fraction (see set{cap})."
         return setter, getter
 
@@ -474,14 +499,18 @@ def install(session):
         return _ShownOnly()
 
     def analyzeStates(analysis, states=None):
-        """analyzeStates(pagerank) runs an analysis in every saved state,
-        counting only what each state shows (shownOnly), and saves the fields
-        it sets into that state: then pagerank[2000] reads a node's score in
-        2000, and plotTrajectory(v1, measure=pagerank) charts it across the
-        states. analysis: a command (pagerank, betweenness, louvainClusters)
-        or any function of no arguments (lambda: pagerank(damping=0.9)).
-        states= the names (all saved states by default). The graph goes back
-        to how it was afterward."""
+        """Runs an analysis in every saved state, counting only what each state
+        shows (shownOnly), and saves the fields it sets into that state: after
+        analyzeStates(pagerank), pagerank[2000] reads a node's score in 2000,
+        and plotTrajectory(v1, measure=pagerank) charts it across the states.
+        The graph goes back to how it was afterward.
+
+        Arguments:
+            analysis  a command or computed field (pagerank, betweenness,
+                      louvainClusters) or any function of no arguments
+                      (lambda: pagerank(damping=0.9))
+            states    a state name or list of names (default: all saved states
+                      except slides)"""
         if isinstance(analysis, Field):                  # a computed field (pagerank): read it, so it is recomputed
             f = analysis
             run = lambda: [f.get(x) for x in (g._nodes_list() if f.kind == "node" else g._edges_list())]  # noqa: E731
@@ -514,16 +543,21 @@ def install(session):
         return _Scratch()
 
     def sideBySide(right=None, left=None):
-        """sideBySide("before") splits the display in two: the live graph on the
-        left, the saved state "before" on the right, each drawn as it was saved
-        (positions, colors, sizes, which nodes and edges exist). Pointing at a
-        node or edge on one side highlights the same one on the other; clicking
-        one on the right selects it in the live graph. sideBySide("a", "b")
-        shows state "b" on the left instead of the live graph. sideBySide()
-        compares with the latest saved state; sideBySide(false) closes the
-        split. Each side's menu switches it to another state. The right side
-        marks what differs from the left: nodes only on the right get a green
-        border, nodes only on the left show as faint red ghosts."""
+        """Splits the display in two, a saved state beside the live graph (or
+        another state), each drawn as it was saved (positions, colors, sizes,
+        which nodes and edges exist). Pointing at a node or edge on one side
+        highlights the same one on the other; clicking one on the right selects
+        it in the live graph. Each side's menu switches it to another state.
+        The right side marks what differs from the left: nodes only on the
+        right get a green border, nodes only on the left show as faint red
+        ghosts.
+
+        Arguments:
+            right  the state shown on the right (default: the latest saved
+                   state); false closes the split
+            left   the state shown on the left (default: the live graph)
+
+        Example: sideBySide("before"); sideBySide("a", "b")"""
         if right is False:
             session.emit({"type": "split", "right": None})
             return

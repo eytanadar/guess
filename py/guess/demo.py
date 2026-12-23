@@ -156,13 +156,18 @@ def install(session):
     from .states import Snapshot
 
     def demo(step=None):
-        """demo() starts a guided tour of GUESS for newcomers, from selecting
-        nodes to communities, what-if analysis, Altair charts, a contagion model
-        and a small app. Each step explains an idea and runs its code as a
-        normal console cell. demo() picks up where you left the tour; demo(1)
-        starts it again, demo(9) at step 9, demo("advanced") at the first step
-        of that level (basic, intermediate, advanced). If you have a graph of
-        your own, the tour opens the sample in a new graph tab and leaves yours alone."""
+        """Starts a guided tour of GUESS for newcomers, from selecting nodes to
+        communities, what-if analysis, Altair charts, a contagion model and a
+        small app. Each step explains an idea and runs its code as a normal
+        console cell. If you have a graph of your own, the tour opens the sample
+        in a new graph tab and leaves yours alone.
+
+        Arguments:
+            step  where to start: a step number (1 starts again, 9 at step 9) or
+                  a level, "basic", "intermediate" or "advanced", for its first
+                  step (default: where you left the tour)
+
+        Example: demo(), demo(1), demo("advanced")"""
         if step is None:
             at = None
         elif isinstance(step, str):

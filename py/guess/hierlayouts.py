@@ -194,10 +194,12 @@ def install(session):
         """forbidLayout() removes node overlaps while keeping the layout's shape
         (FORBID, Giovannangeli et al. 2022): it finds the smallest enlargement of
         the layout from which a stress minimization can separate the nodes,
-        moving overlapping pairs just apart (margin between them) and keeping
-        the distances of the others. Nodes are treated as discs; fixed nodes
-        stay put. Compared with noverlapLayout(), neighborhoods and relative
-        positions change less."""
+        moving overlapping pairs just apart and keeping the distances of the
+        others. Nodes are treated as discs; fixed nodes stay put. Compared with
+        noverlapLayout(), neighborhoods and relative positions change less.
+
+        Arguments:
+            margin  the gap left between nodes that overlapped"""
         s = lay.snap()
         if s.n < 2:
             return lay.finish()
@@ -209,13 +211,17 @@ def install(session):
 
     @cmd
     def treemapLayout(size=None, root=None):
-        """treemapLayout() draws the graph as a squarified treemap (Bruls et al.
-        2000) of its breadth-first spanning tree (from the best-connected node
-        of each component, or from root): every node becomes a rectangle, each
-        leaf a cell with an area set by the node field size (default 1 each)
-        and each inner node a header bar across the top of the box holding its
-        subtree. Node widths, heights and shapes are changed; edges are left
-        as they are (hide them for a plain treemap)."""
+        """Draw the graph as a squarified treemap (Bruls et al. 2000) of its
+        breadth-first spanning tree: every node becomes a rectangle, each leaf
+        a cell and each inner node a header bar across the top of the box
+        holding its subtree. Node widths, heights and shapes are changed;
+        edges are left as they are (hide them for a plain treemap).
+
+        Arguments:
+            size  a numeric node field setting each leaf's area (default: 1
+                  each)
+            root  the node (or a list, one per component) the tree grows from
+                  (default: the best-connected node of each component)"""
         g = session.graph
         fld = _field_arg(g, size) if size is not None else None
         s = lay.snap()
@@ -259,13 +265,16 @@ def install(session):
 
     @cmd
     def bubbleTreeLayout(root=None):
-        """bubbleTreeLayout() draws each component as a Bubble Tree (Grivet et
-        al. 2006) of its breadth-first spanning tree (from the best-connected
-        node, or from root): every node sits at the center of a circle (its
-        bubble) holding its subtree, with its children's bubbles on a ring
-        around it, leaving an opening toward its parent, so edges stay short
-        and subtrees never overlap. The bubbles are outlined; any later layout
-        removes them."""
+        """Draw each component as a Bubble Tree (Grivet et al. 2006) of its
+        breadth-first spanning tree: every node sits at the center of a circle
+        (its bubble) holding its subtree, with its children's bubbles on a
+        ring around it, leaving an opening toward its parent, so edges stay
+        short and subtrees never overlap. The bubbles are outlined; any later
+        layout removes them.
+
+        Arguments:
+            root  the node (or a list, one per component) the tree grows from
+                  (default: the best-connected node of each component)"""
         s = lay.snap()
         if s.n == 0:
             return lay.finish()

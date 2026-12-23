@@ -68,7 +68,7 @@ def install(session):
 
     @cmd
     def brokerage(field, name="brokerage"):
-        """brokerage(field) counts, for every node, the five brokerage roles of
+        """Counts, for every node, the five brokerage roles of
         Gould and Fernandez (1989): each time it is the middle of a path a -> b -> c
         with no direct tie a -> c, the groups (values of field) of a, b and c
         say which role b plays:
@@ -78,8 +78,12 @@ def install(session):
           gatekeeper      b and c in one group, a in another (b lets outsiders in)
           liaison         all three in different groups
         Undirected edges count both ways. Each role goes into a node field
-        brokerage_coordinator, ... (name= another prefix), with the total in
-        brokerage_total. Returns a table of the nodes with any brokerage, most first."""
+        brokerage_coordinator, ..., with the total in brokerage_total. Returns a
+        table of the nodes with any brokerage, most first.
+
+        Arguments:
+            field  the node field giving each node's group
+            name   the prefix of the fields the roles are stored in"""
         f = node_field(field, "brokerage")
         gr = g()
         nodes = gr._nodes_list()
@@ -124,12 +128,14 @@ def install(session):
 
     @cmd
     def eiIndex(field):
-        """eiIndex(field) is Krackhardt and Stern's E-I index: (external ties -
-        internal ties) / all ties, where internal ties join two nodes with the
-        same value of field. -1: every tie stays inside its group; +1: every tie
+        """Krackhardt and Stern's E-I index: (external ties - internal ties) /
+        all ties, where internal ties join two nodes in the same group. -1: every tie stays inside its group; +1: every tie
         crosses groups. Returns {"overall": ..., "groups": {value: index}} (a
         group's index counts the ties of its members) and stores each node's own
-        index in the node field ei."""
+        index in the node field ei.
+
+        Arguments:
+            field  the node field giving each node's group"""
         f = node_field(field, "eiIndex")
         gr = g()
         inside = outside = 0
@@ -158,8 +164,7 @@ def install(session):
 
     @cmd
     def segregationIndex(field, name="ssi"):
-        """segregationIndex(field) measures how far ties stay inside the groups
-        given by field, three ways:
+        """Measures how far ties stay inside groups, three ways:
           Freeman (1978)   one number for the network: 1 - (share of ties
                            across groups) / (the share expected if ties
                            ignored groups, given their sizes). 0: no
@@ -174,12 +179,16 @@ def install(session):
                            segregated; the leading eigenvalue of the
                            within-group tie matrix, rows divided by each
                            node's degree, shared over the component as its
-                           eigenvector. Stored in the node field `name`;
-                           0 for nodes without ties inside their group
+                           eigenvector. Stored in a node field; 0 for
+                           nodes without ties inside their group
         Directed ties count from their sender; nodes without a value are left
         out. Prints Freeman's index and returns a table per group: nodes,
         within (share of ties inside), expected, coleman and ssi (the group's
-        mean spectral index)."""
+        mean spectral index).
+
+        Arguments:
+            field  the node field giving each node's group
+            name   the node field for each node's spectral index"""
         f = node_field(field, "segregationIndex")
         gr = g()
         nodes = [x for x in gr._nodes_list() if f.get(x) is not None]
@@ -253,15 +262,22 @@ def install(session):
 
     @cmd
     def islands(weight="weight", smallest=2, largest=None, name="island"):
-        """islands(weight) finds the islands of a valued network (Zaversnik and
-        Batagelj 2004), Pajek's way to find the cohesive parts of a big weighted
+        """Finds the islands of a valued network (Zaversnik and Batagelj 2004), Pajek's way to find the cohesive parts of a big weighted
         network: an island is a connected group whose internal ties (a spanning
         tree of them) are all stronger than any tie leaving it. With an edge
         field they are line islands; with a node field, vertex islands (every
         member's value above that of any neighbor outside). Islands nest; this
-        keeps the largest ones with between `smallest` and `largest` members
-        (default: up to a third of the nodes), so each node is in at most one.
-        Stores island (0 = the largest, -1 = in none) and returns the islands."""
+        keeps the largest ones within the size limits, so each node is in at
+        most one. Stores each node's island in a node field (0 = the largest,
+        -1 = in none) and returns the islands.
+
+        Arguments:
+            weight    an edge field (line islands) or node field (vertex
+                      islands)
+            smallest  the fewest members an island may have
+            largest   the most members an island may have (default: a third of
+                      the nodes)
+            name      the node field for each node's island"""
         from .model import EDGE, NODE, as_field
         gr = g()
         f = as_field(gr, weight, "islands", (EDGE, NODE))
@@ -355,17 +371,24 @@ def install(session):
 
     @cmd
     def pathfinder(weight="weight", r=math.inf, q=None, distances=False, name="pathfinder"):
-        """pathfinder(weight) finds the Pathfinder network (PFNET(r, q),
-        Schvaneveldt 1990), the backbone used to map co-citation and co-word
-        networks: an edge is kept only if no path of at most q edges joins its
-        ends more closely. Weights are similarities (stronger = closer, taken as
-        distance 1/w; 0 = no tie, never kept) unless distances=true. r sets how a path's length adds up:
-        infinity (default) = its longest step, 1 = the sum, 2 = Euclidean; q
-        (default: any number of steps) limits the paths compared. Each edge gets
-        the boolean field pathfinder (name= another); showOnly(pathfinder)
-        shows the backbone. Returns the kept edges. The default (r = infinity,
-        any number of steps, undirected) is fast on any size; other settings
-        compare all paths and handle up to 1000 nodes."""
+        """Finds the Pathfinder network (PFNET(r, q), Schvaneveldt 1990), the
+        backbone used to map co-citation and co-word networks: an edge is kept
+        only if no path of at most q edges joins its ends more closely. Each
+        edge gets a true/false field; showOnly(pathfinder) shows the backbone.
+        Returns the kept edges. The default (r = infinity, any number of steps,
+        undirected) is fast on any size; other settings compare all paths and
+        handle up to 1000 nodes.
+
+        Arguments:
+            weight     the edge field to use
+            r          how a path's length adds up: infinity = its longest
+                       step, 1 = the sum, 2 = Euclidean
+            q          the most steps in the paths compared (default: any
+                       number)
+            distances  false treats weights as similarities (stronger = closer,
+                       taken as distance 1/w; 0 = no tie, never kept); true
+                       treats them as distances
+            name       the true/false edge field marking kept edges"""
         gr = g()
         wname = str(getattr(weight, "name", weight))
         nodes = gr._nodes_list()
@@ -457,14 +480,20 @@ def install(session):
 
     @cmd
     def generalizedCore(method="degree", mode="all", weight="weight", name="gcore"):
-        """generalizedCore() gives each node its generalized core number
-        (Batagelj and Zaversnik 2002): the largest t such that the node is in
-        a group where every member scores at least t on the group's internal
-        ties. method: "degree" (the usual k-core), "sum" (sum of the weights of
-        ties inside: a weighted core) or "max" (strongest tie inside). mode:
-        "all", "in" or "out" (which ties count, for directed networks).
-        Stores the core number in gcore (name= another); showOnly(gcore >= t)
-        shows the t-core. coreness is the undirected degree version."""
+        """Gives each node its generalized core number (Batagelj and Zaversnik
+        2002): the largest t such that the node is in a group where every
+        member scores at least t on the group's internal ties.
+        showOnly(gcore >= t) shows the t-core. coreness is the undirected
+        degree version.
+
+        Arguments:
+            method  "degree" (the usual k-core), "sum" (sum of the weights of
+                    ties inside: a weighted core) or "max" (strongest tie
+                    inside)
+            mode    which ties count, for directed networks: "all", "in" or
+                    "out"
+            weight  the edge field for "sum" and "max"
+            name    the node field for the core number"""
         m = str(method).lower()
         md = str(mode).lower()
         if m not in ("degree", "sum", "max") or md not in ("all", "in", "out"):
@@ -518,12 +547,18 @@ def install(session):
 
     @cmd
     def twoModeCore(field, k1, k2, name="twomode_core"):
-        """twoModeCore(kind, k1, k2) finds the (k1, k2)-core of a two-mode network
-        (Ahmed, Batagelj et al. 2007): the largest part in which every node of the
-        first kind (the first value of field, in sorted order) has at least k1
-        neighbors and every node of the second at least k2. Ties within a kind
-        are ignored. Marks members with the boolean field twomode_core and
-        returns them; showOnly(twomode_core) shows the core."""
+        """Finds the (k1, k2)-core of a two-mode network (Ahmed, Batagelj et al.
+        2007): the largest part in which every node of the first kind has at
+        least k1 neighbors and every node of the second at least k2. Ties
+        within a kind are ignored. Marks members with a true/false field and
+        returns them; showOnly(twomode_core) shows the core.
+
+        Arguments:
+            field  the node field giving each node's kind; the first kind is
+                   its first value in sorted order
+            k1     the fewest neighbors for a node of the first kind
+            k2     the fewest neighbors for a node of the second kind
+            name   the true/false node field marking members"""
         f = node_field(field, "twoModeCore")
         gr = g()
         kinds = sorted({f.get(x) for x in gr._nodes_list() if f.get(x) is not None}, key=str)
@@ -553,19 +588,25 @@ def install(session):
 
     @cmd
     def combineGraphs(other, how="union", name=None):
-        """combineGraphs(other, how) combines this graph with another graph of the
-        session (a tab; see graphNames()) into a new one, matching nodes by name,
-        as Pajek's Networks menu does:
-          "union"         nodes and edges of both; weights of matching edges add up
-          "intersection"  edges in both (weight: the smaller)
-          "difference"    edges of this graph that the other lacks
-          "multiply"      the matrix product: an edge a -> c weighted by the sum
-                          over b of weight(a, b) x weight(b, c), e.g. authors x
-                          papers times papers x papers gives authors x papers
-                          cited; undirected inputs give undirected edges when
-                          the product is symmetric
-        Edges are matched with their direction (undirected ones either way).
-        The result opens in a new tab; use(name) goes back."""
+        """Combines this graph with another graph of the session into a new one,
+        matching nodes by name, as Pajek's Networks menu does. Edges are
+        matched with their direction (undirected ones either way). The result
+        opens in a new tab; use(name) goes back.
+
+        Arguments:
+            other  the name of the other graph (a tab; see graphNames())
+            how    how to combine them:
+                     "union"         nodes and edges of both; weights of
+                                     matching edges add up
+                     "intersection"  edges in both (weight: the smaller)
+                     "difference"    edges of this graph that the other lacks
+                     "multiply"      the matrix product: an edge a -> c weighted
+                                     by the sum over b of weight(a, b) x
+                                     weight(b, c), e.g. authors x papers times
+                                     papers x papers gives authors x papers
+                                     cited; undirected inputs give undirected
+                                     edges when the product is symmetric
+            name   the new graph's name (default: "<this> <how> <other>")"""
         ws = getattr(session, "workspaces", None)
         how = str(how).lower()
         if how not in ("union", "intersection", "difference", "multiply"):
@@ -656,9 +697,12 @@ def install(session):
 
     @cmd
     def reverseEdges(seq=None):
-        """reverseEdges() turns every directed edge around (Pajek's Transpose);
-        reverseEdges(seq) only those edges. Fields are kept; undirected edges
-        stay as they are. Returns the new edges; undo() turns them back."""
+        """Turns directed edges around (Pajek's Transpose). Fields are kept;
+        undirected edges stay as they are. Returns the new edges; undo() turns
+        them back.
+
+        Arguments:
+            seq  the edges to turn (default: every edge)"""
         gr = g()
         es = [e for e in (gr._edges_list() if seq is None else elements_of(seq)) if not isinstance(e, Node)
               and e._directed and gr._alive(e)]
@@ -669,10 +713,13 @@ def install(session):
 
     @cmd
     def setDirected(seq, directed=True):
-        """setDirected(edges) makes these edges directed, from their first node
-        to their second; setDirected(edges, false) makes them undirected.
-        Fields are kept. Returns the new edges; undo() turns them back.
-        (toDirected and toUndirected change every edge, merging pairs.)"""
+        """Makes edges directed, from their first node to their second, or
+        undirected. Fields are kept. Returns the new edges; undo() turns them
+        back. (toDirected and toUndirected change every edge, merging pairs.)
+
+        Arguments:
+            seq       the edges to change
+            directed  true makes them directed; false undirected"""
         gr = g()
         want = bool(directed)
         es = [e for e in elements_of(seq) if not isinstance(e, Node) and e._directed != want and gr._alive(e)]
@@ -683,10 +730,14 @@ def install(session):
 
     @cmd
     def toUndirected(combine="sum", weight="weight"):
-        """toUndirected() makes every directed edge undirected, merging a -> b
-        and b -> a (and parallel edges) into one edge whose weight is the
-        "sum" (default), "max", "min" or "mean" of theirs (Pajek's Arcs to
-        Edges). Other fields come from the first edge. undo() goes back."""
+        """Makes every directed edge undirected, merging a -> b and b -> a (and
+        parallel edges) into one edge (Pajek's Arcs to Edges). Other fields
+        come from the first edge. undo() goes back.
+
+        Arguments:
+            combine  the merged edge's weight from theirs: "sum", "max", "min"
+                     or "mean"
+            weight   the edge field to combine"""
         how = str(combine).lower()
         if how not in ("sum", "max", "min", "mean"):
             raise GuessError('combine should be "sum", "max", "min" or "mean"')
@@ -725,10 +776,14 @@ def install(session):
 
     @cmd
     def keepStrongest(k=3, weight="weight"):
-        """keepStrongest(k) removes every edge that is not among the k strongest
-        (by weight) of at least one of its two nodes, Pajek's "all lines except
+        """Removes every edge that is not among the k strongest of at least one
+        of its two nodes, Pajek's "all lines except
         k highest per vertex": a quick backbone for dense similarity networks.
-        Ties at the k-th weight are kept. undo() brings the edges back."""
+        Ties at the k-th weight are kept. undo() brings the edges back.
+
+        Arguments:
+            k       how many strongest edges each node keeps
+            weight  the edge field that measures strength"""
         k = int(k)
         if k < 1:
             raise GuessError("k should be 1 or more")
@@ -804,14 +859,23 @@ def install(session):
 
     @cmd
     def signedClusters(count=2, sign="sign", alpha=0.5, restarts=20, seed=0, name="signed_class"):
-        """signedClusters(count) divides a signed network (an edge field `sign`,
-        positive for friendly ties and negative for hostile ones) into `count`
-        groups as balanced as possible (Doreian and Mrvar 1996): it minimizes
-        alpha x (negative ties inside groups) + (1 - alpha) x (positive ties
-        between groups), weighted by |sign|, by moving nodes between groups from
-        `restarts` random starts. 0 error: a perfectly balanced (count-clusterable)
-        network. structuralBalance() is the two-camp test. Stores signed_class
-        and returns the groups; the error is printed and kept as .error."""
+        """Divides a signed network into groups as balanced as possible (Doreian
+        and Mrvar 1996): it minimizes alpha x (negative ties inside groups) +
+        (1 - alpha) x (positive ties between groups), weighted by |sign|, by
+        moving nodes between groups from several random starts. 0 error: a
+        perfectly balanced (count-clusterable) network. structuralBalance() is
+        the two-camp test. Stores each node's group and returns the groups; the
+        error is printed and kept as .error.
+
+        Arguments:
+            count     how many groups
+            sign      the edge field holding each tie's sign: positive for
+                      friendly ties, negative for hostile ones
+            alpha     0..1: the weight of negative ties inside groups against
+                      positive ties between them
+            restarts  how many random starts to try
+            seed      random seed, for repeatable results
+            name      the node field for each node's group"""
         k = int(count)
         a = float(alpha)
         if k < 1 or not 0 <= a <= 1:

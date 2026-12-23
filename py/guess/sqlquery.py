@@ -14,6 +14,9 @@ SELECTs whose only column is `name` (nodes) or `__edgeid` (edges) return graph
 elements, so they combine with the rest of Gython; other queries return rows.
 UPDATEs are written back through the normal field setters (the display
 updates). Inserting or deleting rows is not supported — use addNode/remove.
+
+Arguments:
+    query  the SQL statement, as a string (SQLite dialect)
 """
 import sqlite3
 

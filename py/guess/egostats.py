@@ -152,22 +152,26 @@ def install(session):
 
     @cmd
     def centralization(field="degree"):
-        """centralization(field) is Freeman's (1979) centralization of the whole
-        graph: how far the most central node stands above all the others,
-        sum(max - value) over the nodes, divided by the largest that sum can be
-        on any graph of this size (reached by a star). 1: a star, everything
-        through one node; 0: every node equally central (a cycle).
+        """Freeman's (1979) centralization of the whole graph: how far the most
+        central node stands above all the others, sum(max - value) over the nodes,
+        divided by the largest that sum can be on any graph of this size (reached
+        by a star). 1: a star, everything through one node; 0: every node equally
+        central (a cycle).
             centralization(degree)
             centralization(betweenness)
             centralization(closeness)
             centralization(eigenvector)
-        indegree and outdegree use the directed maximum (n-1)^2. Weighted
-        degree is measured against the same total weight T on a star:
-        instrength and outstrength against (n-1) x T (one node receives, or
-        sends, everything; (n-2) x T as for strength when no edge is
-        directed), strength against (n-2) x T. For any other
-        numeric field there is no known maximum, so it divides by
-        (n - 1) x (max - min), the observed range (says so when it does)."""
+        indegree and outdegree use the directed maximum (n-1)^2. Weighted degree is
+        measured against the same total weight T on a star: instrength and
+        outstrength against (n-1) x T (one node receives, or sends, everything;
+        (n-2) x T as for strength when no edge is directed), strength against
+        (n-2) x T. For any other numeric field there is no known maximum, so it
+        divides by (n - 1) x (max - min), the observed range (says so when it
+        does).
+
+        Arguments:
+            field  the numeric node field to measure, e.g. degree, betweenness,
+                   closeness, eigenvector, indegree, strength"""
         gr = g()
         f = as_field(gr, field, "centralization", (NODE,))
         nodes = gr._nodes_list()
@@ -198,15 +202,20 @@ def install(session):
 
     @cmd
     def reachCentrality(k=2, mode="out", name="reach"):
-        """reachCentrality(k) stores in reach each node's share of the other
-        nodes it reaches within k steps (Borgatti 2006: who spreads something
-        furthest in a few steps), and in dwreach the distance-weighted reach,
-        the mean over the other nodes of 1/distance (0 for unreachable), so a
-        node 1 step away counts 1, 2 steps 1/2, ... mode="out" follows directed
-        edges forwards (spreading), "in" backwards, "both" either way.
+        """Stores each node's share of the other nodes it reaches within k steps
+        (Borgatti 2006: who spreads something furthest in a few steps), and in
+        "dw" + name the distance-weighted reach, the mean over the other nodes of
+        1/distance (0 for unreachable), so a node 1 step away counts 1, 2 steps
+        1/2, ... Returns the reach field.
             reachCentrality(2)
             highest(reach, 5)
-        Returns the reach field (name= another; dwreach is then "dw" + name)."""
+
+        Arguments:
+            k     most steps away a node can be and still count (1 or more)
+            mode  "out" follows directed edges forwards (spreading), "in"
+                  backwards, "both" either way
+            name  node field for the reach (the distance-weighted reach goes in
+                  "dw" + name)"""
         gr = g()
         k = int(k)
         if k < 1:
@@ -224,15 +233,18 @@ def install(session):
 
     @cmd
     def kBetweenness(k=2, name="kbetweenness"):
-        """kBetweenness(k) is betweenness counting only shortest paths of at
-        most k steps (Borgatti & Everett 2006: brokerage that matters locally,
-        since long chains rarely carry anything). Like betweenness it counts
-        each pair once in an undirected graph; directed edges are followed
-        forwards. With k as large as the diameter it equals betweenness.
-        Written as Brandes' algorithm with the search cut off at k steps.
+        """Betweenness counting only shortest paths of at most k steps (Borgatti &
+        Everett 2006: brokerage that matters locally, since long chains rarely
+        carry anything). Like betweenness it counts each pair once in an
+        undirected graph; directed edges are followed forwards. With k as large as
+        the diameter it equals betweenness. Written as Brandes' algorithm with the
+        search cut off at k steps. Stored and returned.
             kBetweenness(2)
             sortBy(kbetweenness)[-5:]
-        Stored in kbetweenness (name= another) and returned."""
+
+        Arguments:
+            k     longest path, in steps, that counts (1 or more)
+            name  node field to store it in"""
         gr = g()
         k = int(k)
         if k < 1:
@@ -267,17 +279,20 @@ def install(session):
 
     @cmd
     def powerCentrality(beta, name="power"):
-        """powerCentrality(beta) is Bonacich's (1987) power centrality,
-        c = alpha (I - beta A)^-1 A 1, scaled (alpha) so the squares of the
-        values add up to the number of nodes. beta > 0: being tied to
-        well-connected nodes makes you central (like eigenvector centrality as
-        beta nears 1/lambda); beta < 0: being tied to nodes with few other
-        options gives you power (exchange networks); beta = 0: degree.
+        """Bonacich's (1987) power centrality, c = alpha (I - beta A)^-1 A 1, scaled
+        (alpha) so the squares of the values add up to the number of nodes.
+        Directed edges count for the sender. Stored and returned, with .beta and
+        .limit.
             powerCentrality(0.1)
             powerCentrality(-0.2)
-        |beta| must be below 1/lambda (the adjacency matrix's largest
-        eigenvalue; returned as .limit). Directed edges count for the sender.
-        Stored in power (name= another) and returned, with .beta and .limit."""
+
+        Arguments:
+            beta  above 0: being tied to well-connected nodes makes you central
+                  (like eigenvector centrality as beta nears 1/lambda); below 0:
+                  being tied to nodes with few other options gives you power
+                  (exchange networks); 0: degree. |beta| must be below 1/lambda,
+                  the adjacency matrix's largest eigenvalue (returned as .limit)
+            name  node field to store it in"""
         gr = g()
         nodes = gr._nodes_list()
         n = len(nodes)
@@ -304,16 +319,20 @@ def install(session):
 
     @cmd
     def groupCentrality(nodes):
-        """groupCentrality(nodes) measures how central a set of nodes is as a
-        group (Everett & Borgatti 1999), e.g. a team or the nodes keyPlayers picks:
+        """How central a set of nodes is as a group (Everett & Borgatti 1999), e.g. a
+        team or the nodes keyPlayers picks:
           degree       share of the nodes outside the group tied to a member
           closeness    nodes outside / total distance from the group (nearest member)
           betweenness  share of pairs outside the group whose shortest paths go
                        through a member (counted fractionally)
+        Direction and weights are ignored. Uses networkx's group_* functions.
+        Returns {"degree": ..., "closeness": ..., "betweenness": ...}.
             groupCentrality([v1, v2, v3])
             groupCentrality(dept == "Sales")
-        Direction and weights are ignored. Uses networkx's group_* functions.
-        Returns {"degree": ..., "closeness": ..., "betweenness": ...}."""
+
+        Arguments:
+            nodes  the group: a list or set of nodes (it must leave some nodes
+                   outside)"""
         nx = _nx()
         S = node_list(nodes, "groupCentrality")
         G = _undirected(g())
@@ -329,9 +348,9 @@ def install(session):
 
     @cmd
     def egoStats(field=None, nodes=None, mode="both", write=False, name="ego"):
-        """egoStats() describes every node's ego network (the node, its alters =
-        neighbors, and the ties among them), one row per ego, as UCINET's Ego
-        Networks does (Burt 1984; Marsden 1987):
+        """Describes every node's ego network (the node, its alters = neighbors, and
+        the ties among them), one row per ego, as UCINET's Ego Networks does (Burt
+        1984; Marsden 1987):
           size        number of alters
           ties        pairs of alters tied to each other (either direction)
           pairs       pairs of alters, size (size - 1) / 2
@@ -339,17 +358,24 @@ def install(session):
           broker      pairs of alters not tied (holes ego bridges); nbroker = broker / pairs
           reach2      share of the other nodes within two steps of ego
           reach_eff   nodes within two steps / size (new contacts per direct one)
-        With a field (egoStats(dept)), the alters' composition: a count per value
-        (n:value) and share (p:value), heterogeneity (Blau 1 - sum p^2), iqv
-        (Blau scaled to 0..1 by the field's number of values), same (share of
-        alters with ego's value) and ei (E-I for ego: (different - same) / size).
-        For a numeric field instead: alter_mean and absdiff (mean |ego - alter|).
+        With a field, the alters' composition: a count per value (n:value) and
+        share (p:value), heterogeneity (Blau 1 - sum p^2), iqv (Blau scaled to
+        0..1 by the field's number of values), same (share of alters with ego's
+        value) and ei (E-I for ego: (different - same) / size). For a numeric
+        field instead: alter_mean and absdiff (mean |ego - alter|). Returns the
+        table.
             egoStats()
             egoStats(dept, nodes=[v1, v2])
             egoStats(dept, write=true)        # also store the numbers in ego_size, ego_density, ...
-        mode for directed graphs: "both" (default), "out" (whom ego names) or
-        "in" (who names ego). Returns the table (write=true: fields named
-        name + "_" + column)."""
+
+        Arguments:
+            field  node field whose values among the alters to describe (default:
+                   none, structure only)
+            nodes  the egos to describe (default: all nodes)
+            mode   for directed graphs: "both", "out" (whom ego names) or "in" (who
+                   names ego)
+            write  true also stores each column as a node field
+            name   prefix for those fields: name + "_" + column"""
         gr = g()
         nb = _adj(gr, mode)
         egos = gr._nodes_list() if nodes is None else node_list(nodes, "egoStats")

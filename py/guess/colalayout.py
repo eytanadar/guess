@@ -823,41 +823,56 @@ def install(session):
                    handleDisconnected=True, unconstrIter=0, userConstIter=0, allConstIter=0,
                    iterations=1000, maxSimulationTime=4000, convergenceThreshold=0.01,
                    edgeSymDiffLength=None, edgeJaccardLength=None, randomize=False, seed=0):
-        """colaLayout() runs Cola (WebCola, the constraint-based layout of Tim Dwyer
-        and colleagues: Dwyer, Koren & Marriott, "IPSep-CoLa", InfoVis 2006; Dwyer,
+        """Runs Cola (WebCola, the constraint-based layout of Tim Dwyer and
+        colleagues: Dwyer, Koren & Marriott, "IPSep-CoLa", InfoVis 2006; Dwyer,
         Marriott & Stuckey, "Fast node overlap removal", GD 2005), ported from
         WebCola with the defaults of cytoscape.js-cola. It minimizes stress (each
         pair of nodes as far apart as their graph distance) by gradient descent,
         and after every step projects the positions onto separation constraints
         solved with VPSC, so nodes never overlap and user constraints hold.
         It starts from the current positions and animates; Stop ends it early.
+        Pinned (fixed) nodes stay where they are. Every pair of nodes is
+        compared, so it suits graphs up to a few thousand nodes.
 
-        Options, by keyword:
-          edgeLength        ideal edge length (100), or an edge field giving one per edge
-          edgeSymDiffLength / edgeJaccardLength
-                            instead: base length scaled up by how different the two
-                            end nodes' neighborhoods are (Cola's link-length helpers)
-          nodeSpacing       extra space around every node (10)
-          avoidOverlap      keep node boxes apart (true)
-          flow              "y": every edge points down, "x": left to right, by at least
-                            flowSeparation (50); edges inside cycles are left free
-          alignment         {"vertical": [[a, b, ...], ...], "horizontal": [[...]]}: each
-                            list shares an x (vertical) or y (horizontal) coordinate;
-                            an entry may be (node, offset)
-          gapInequalities   [{"axis": "y", "left": a, "right": b, "gap": 25}, ...]: b at
-                            least gap below (or right of) a; "equality": true makes it exact
-          handleDisconnected  pack connected components side by side (true; skipped
-                            when any node is pinned, so pinned nodes stay put)
-          unconstrIter, userConstIter, allConstIter
-                            Cola's initial iterations without constraints, with user
-                            constraints only, and with all constraints (0, 0, 0)
-          iterations        most iterations of the main loop (1000)
-          maxSimulationTime stop the main loop after this many ms (4000; None for no
-                            limit -- needed for exactly repeatable results on big graphs)
-          convergenceThreshold  stop when a step moves nodes less than this (0.01)
-          randomize         start from random positions instead (false); seed= picks them
-        Pinned (fixed) nodes stay where they are. Every pair of nodes is compared,
-        so it suits graphs up to a few thousand nodes."""
+        Arguments:
+            edgeLength            ideal edge length, a number or an edge field
+                                  giving one per edge (default: 100)
+            nodeSpacing           extra space around every node
+            avoidOverlap          true keeps node boxes apart
+            flow                  "y": every edge points down; "x": left to
+                                  right; None: no direction. Edges inside cycles
+                                  are left free
+            flowSeparation        how far each edge must point in the flow
+                                  direction
+            alignment             {"vertical": [[a, b, ...], ...], "horizontal":
+                                  [[...]]}: each list shares an x (vertical) or y
+                                  (horizontal) coordinate; an entry may be
+                                  (node, offset)
+            gapInequalities       [{"axis": "y", "left": a, "right": b, "gap":
+                                  25}, ...]: b at least gap below (or right of)
+                                  a; "equality": true makes it exact
+            handleDisconnected    true packs connected components side by side
+                                  (skipped when any node is pinned, so pinned
+                                  nodes stay put)
+            unconstrIter          Cola's initial iterations without constraints
+            userConstIter         initial iterations with user constraints only
+            allConstIter          initial iterations with all constraints
+            iterations            most iterations of the main loop
+            maxSimulationTime     stop the main loop after this many ms (None for
+                                  no limit, needed for exactly repeatable
+                                  results on big graphs)
+            convergenceThreshold  stop when a step moves nodes less than this
+            edgeSymDiffLength     used when edgeLength is not given: a base
+                                  length scaled up by how different the two end
+                                  nodes' neighborhoods are, base * (1 +
+                                  sqrt(size of the symmetric difference))
+            edgeJaccardLength     the same with the Jaccard overlap of the two
+                                  neighborhoods, base * (1 + overlap); used when
+                                  neither edgeLength nor edgeSymDiffLength is
+                                  given
+            randomize             true starts from random positions instead of
+                                  the current ones
+            seed                  random seed for randomize"""
         lay = getattr(session, "_layouts", None) or _Layouts(session)
         s = lay.snap()
         if s.n == 0:

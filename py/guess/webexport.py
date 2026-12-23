@@ -894,23 +894,34 @@ def install(session):
 
     @cmd
     def exportJSON(filename="graph.json", format="graphology"):  # noqa: A002
-        """exportJSON("graph.json") writes the graph for sigma.js and graphology
-        (graph.import(data)): nodes with label, x, y, size, color and every data
-        field, edges with weight, size, color and fields; hidden elements are
-        marked hidden. format="sigma" writes the older sigma.js JSON ({nodes:
-        [{id, label, x, y, size, color, attributes}], edges: [...]}) that
-        Gephi's JSON Exporter makes. Offered as a download."""
+        """Write the graph for sigma.js and graphology (graph.import(data)):
+        nodes with label, x, y, size, color and every data field, edges with
+        weight, size, color and fields; hidden elements are marked hidden.
+        Offered as a download.
+
+        Arguments:
+            filename  file to write
+            format    "graphology", or "sigma" for the older sigma.js JSON
+                      ({nodes: [{id, label, x, y, size, color, attributes}],
+                      edges: [...]}) that Gephi's JSON Exporter makes
+
+        Example: exportJSON("graph.json")"""
         data = to_json(session.graph, format)
         _offer_text(session, filename, json.dumps(data, indent=1, ensure_ascii=False))
         print(f"wrote {len(data['nodes'])} nodes, {len(data['edges'])} edges to {os.path.basename(filename)}")
 
     @cmd
     def makeFromJSON(filename):
-        """makeFromJSON("graph.json") replaces the graph with graphology JSON
+        """Replace the graph with graphology JSON
         (sigma.js 2 and later; what exportJSON writes) or the older sigma.js
         JSON that Gephi's JSON Exporter makes: positions, sizes, colors,
         labels, hidden elements, directed or undirected edges, weights, and
-        every other attribute as a field."""
+        every other attribute as a field.
+
+        Arguments:
+            filename  path of the JSON file to read
+
+        Example: makeFromJSON("graph.json")"""
         with open(filename, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         session.graph.clear()
@@ -920,12 +931,19 @@ def install(session):
 
     @cmd
     def exportKML(filename="graph.kml", lat=None, lon=None):
-        """exportKML("graph.kml") writes the graph for Google Earth and other
-        maps: each node with coordinates a placemark (its color, label and
-        fields), each edge between two placed nodes a line (its color and
-        width). Coordinates come from the latitude/lat and longitude/lon/lng
-        fields, or name them: exportKML("x.kml", lat="y", lon="x"). Offered as
-        a download."""
+        """Write the graph for Google Earth and other maps: each node with
+        coordinates a placemark (its color, label and fields), each edge
+        between two placed nodes a line (its color and width). Offered as a
+        download.
+
+        Arguments:
+            filename  file to write
+            lat       node field holding latitude (default: found by name,
+                      latitude or lat)
+            lon       node field holding longitude (default: found by name,
+                      longitude, lon or lng)
+
+        Example: exportKML("x.kml", lat="y", lon="x")"""
         g = session.graph
         flat, flon = _geo_fields(g, lat, lon, "exportKML")
         text, nn, ne, missing = to_kml(g, flat, flon)
@@ -935,13 +953,20 @@ def install(session):
 
     @cmd
     def exportSHP(filename="graph.zip", lat=None, lon=None):
-        """exportSHP("graph.zip") writes shapefiles for GIS (QGIS, ArcGIS) in a
-        zip: nodes.shp (points, with name, label, color and the node fields)
+        """Write shapefiles for GIS (QGIS, ArcGIS) in a zip: nodes.shp (points, with name, label, color and the node fields)
         and edges.shp (lines between placed nodes, with source, target,
         weight, color and the edge fields), in WGS 84 longitude/latitude.
-        Coordinates come from latitude/lat and longitude/lon/lng fields, or
-        name them with lat= and lon=. Field names are cut to 10 characters,
-        as the format requires. Offered as a download."""
+        Field names are cut to 10 characters, as the format requires. Offered
+        as a download.
+
+        Arguments:
+            filename  file to write (a .zip)
+            lat       node field holding latitude (default: found by name,
+                      latitude or lat)
+            lon       node field holding longitude (default: found by name,
+                      longitude, lon or lng)
+
+        Example: exportSHP("graph.zip")"""
         g = session.graph
         flat, flon = _geo_fields(g, lat, lon, "exportSHP")
         files, nn, ne, missing = to_shapefiles(g, flat, flon)
@@ -956,16 +981,28 @@ def install(session):
     @cmd
     def makeFromExcel(filename, sheet=None, nodes=None, directed=False, source=None, target=None,
                       interaction=None, weight=None, header=True):
-        """makeFromExcel("data.xlsx") replaces the graph with an Excel workbook
-        read as makeFromCSV reads tables: an edge sheet (Source, Target[, Type,
-        Weight, Label, ...]), an adjacency matrix or list; with a node sheet
-        (Id[, Label, ...]) too when the workbook has one. sheet= picks the edge
-        sheet by name or number (0 = first); nodes= names the node sheet, or
-        another file (.xlsx or .csv). Other columns become fields; edges are
-        undirected by default (directed=false) unless a Type column says
-        otherwise, and directed=true makes edges without a Type directed. makeFromCSV("data.xlsx") does the same.
-        source=, target=, interaction=, weight= and header= choose the edge
-        sheet's columns as in makeFromCSV."""
+        """Replace the graph with an Excel workbook read as makeFromCSV reads
+        tables: an edge sheet (Source, Target[, Type, Weight, Label, ...]), an
+        adjacency matrix or list; with a node sheet (Id[, Label, ...]) too
+        when the workbook has one. Other columns become fields.
+        makeFromCSV("data.xlsx") does the same.
+
+        Arguments:
+            filename     path of the .xlsx workbook
+            sheet        the edge sheet, by name or number (0 = first)
+            nodes        the node sheet's name, or another file (.xlsx or
+                         .csv) holding the node table
+            directed     true makes edges without a Type column directed;
+                         false (the default) leaves them undirected
+            source       column holding each edge's source, by header or
+                         number from 0, as in makeFromCSV
+            target       column holding each edge's target
+            interaction  column holding the type of interaction (stored in
+                         the edge field `interaction`)
+            weight       column holding the edge weight
+            header       false reads a sheet without a header row
+
+        Example: makeFromExcel("data.xlsx")"""
         g = session.graph
         sheets = read_xlsx(filename)
         cols = dict(source=source, target=target, interaction=interaction, weight=weight)
@@ -1015,14 +1052,22 @@ def install(session):
 
     @cmd
     def makeFromCooccurrence(filename, column=None, separator=";", sheet=None, keep=True):
-        """makeFromCooccurrence("papers.csv", "authors") builds a network of the
-        values that share a cell: each row's list (split at separator, ";" by
-        default; also "," or "|") links every pair in it, as co-authors on a
-        paper or keywords on an article. Nodes get `count` (rows they appear
-        in); edges `weight` (rows they share). Works on .csv, .tsv and .xlsx
-        (sheet= picks a sheet); column= is a header name or a number (0 =
-        first; default: the first column whose cells hold lists). keep=true
-        also adds a node for a value that never shares a row."""
+        """Build a network of the values that share a cell: each row's list
+        links every pair in it, as co-authors on a paper or keywords on an
+        article. Nodes get `count` (rows they appear in); edges `weight`
+        (rows they share).
+
+        Arguments:
+            filename   path of a .csv, .tsv or .xlsx file
+            column     the column holding the lists: a header name or a
+                       number (0 = first; default: the first column whose
+                       cells hold lists)
+            separator  what splits a cell's list, e.g. ";", "," or "|"
+            sheet      for .xlsx, the sheet to read
+            keep       true also adds a node for a value that never shares a
+                       row
+
+        Example: makeFromCooccurrence("papers.csv", "authors")"""
         g = session.graph
         rows = _table_rows(filename, sheet)
         if len(rows) < 2:
@@ -1066,14 +1111,20 @@ def install(session):
 
     @cmd
     def makeFromRDF(filename, format=None, types=True):  # noqa: A002
-        """makeFromRDF("data.ttl") replaces the graph with RDF data (Turtle,
-        N-Triples or RDF/XML, by extension or content; format="turtle", "nt"
-        or "xml" to say). Each resource becomes a node (labeled by rdfs:label,
+        """Replace the graph with RDF data (Turtle, N-Triples or RDF/XML). Each resource becomes a node (labeled by rdfs:label,
         foaf:name, skos:prefLabel or its local name; its IRI in `uri`), each
         property linking two resources an edge (its name in `predicate`), and
-        each literal property a node field (numbers and booleans typed).
-        types=false keeps rdf:type as a `type` field instead of edges to class
-        nodes. For SPARQL endpoints use makeFromSPARQL."""
+        each literal property a node field (numbers and booleans typed). For
+        SPARQL endpoints use makeFromSPARQL.
+
+        Arguments:
+            filename  path of the RDF file
+            format    "turtle", "nt" or "xml" (default: from the extension or
+                      content)
+            types     false keeps rdf:type as a `type` field instead of edges
+                      to class nodes
+
+        Example: makeFromRDF("data.ttl")"""
         g = session.graph
         with open(filename, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
@@ -1101,20 +1152,28 @@ def install(session):
 
     @cmd
     def makeFromBluesky(handle, depth=1, limit=100, mode="follows", maxNodes=500):
-        """makeFromBluesky("alice.bsky.social") opens a Bluesky account's
-        network from the public API: the account and up to `limit` accounts it
-        follows, with directed "follows" edges. mode="followers" fetches who
-        follows it instead, "both" both. depth=1.5 makes the ego network:
-        the account, its accounts and every follow among them all (both
-        ways), but no one else (about n^2/60 requests for n accounts, so keep
-        limit modest);
-        makeFromBluesky("alice.bsky.social", depth=1.5, mode="both").
-        depth=2 also fetches the same for each account found, adding the ties
-        among them and new accounts, up to maxNodes accounts in all. Nodes are
+        """Open a Bluesky account's network from the public API: the account
+        and the accounts it follows (or that follow it), with directed
+        "follows" edges. Nodes are
         named after their handles with punctuation as underscores, so they are
         variables (bsky.app is bsky_app; the handle field keeps bsky.app), and
         get did, followers, follows, posts and description; labels are
-        display names."""
+        display names.
+
+        Arguments:
+            handle    the account's handle, e.g. "alice.bsky.social"
+            depth     1: the account and its accounts. 1.5: the ego network,
+                      those plus every follow among them all (both ways) but
+                      no one else (about n^2/60 requests for n accounts, so
+                      keep limit modest). 2, 3, ...: also fetches the same
+                      for each account found, adding the ties among them and
+                      new accounts
+            limit     the most accounts to fetch for each account
+            mode      "follows" (whom it follows), "followers" (who follows
+                      it) or "both"
+            maxNodes  the most accounts in all
+
+        Example: makeFromBluesky("alice.bsky.social", depth=1.5, mode="both")"""
         g = session.graph
         if mode not in ("follows", "followers", "both"):
             raise GuessError('mode is "follows", "followers" or "both"')

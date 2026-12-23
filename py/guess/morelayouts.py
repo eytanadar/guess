@@ -305,11 +305,18 @@ def install(session):
     # ---- multipartite ------------------------------------------------------------
     @cmd
     def multipartiteLayout(field, gap=None, vertical=False):
-        """multipartiteLayout(field) puts the nodes in one column per value of a
-        node field (in value order: kind, year, level, ...), ordering each column
-        to reduce edge crossings; vertical=true makes rows instead. gap is the
-        distance between columns (default: they fill 1000 units). The
-        multipartite version of bipartiteLayout."""
+        """Put the nodes in one column per value of a node field (in value
+        order), ordering each column to reduce edge crossings. The
+        multipartite version of bipartiteLayout.
+
+        Arguments:
+            field     the node field whose values make the columns (kind,
+                      year, level, ...)
+            gap       the distance between columns (default: they fill 1000
+                      units)
+            vertical  true makes rows instead of columns
+
+        Example: multipartiteLayout(kind)"""
         fld = _node_field(graph(), field, "multipartiteLayout")
         s = lay.snap()
         if s.n == 0:
@@ -365,12 +372,18 @@ def install(session):
     # ---- concentric --------------------------------------------------------------
     @cmd
     def concentricLayout(field, rings=None):
-        """concentricLayout(field) puts the nodes on rings by their value of a
-        field, the highest value in the center (degree, a score, a level). A
-        numeric field with many values is cut into `rings` equal ranges
-        (default 8); a text field gets one ring per value. Each ring is ordered
-        so neighbors of the ring inside sit near them, and spaced to fit the
-        nodes' sizes. Compare twopiLayout(root), rings by distance from one node."""
+        """Put the nodes on rings by their value of a field, the highest value
+        in the center. Each ring is ordered so neighbors of the ring inside sit
+        near them, and spaced to fit the nodes' sizes. Compare
+        twopiLayout(root), rings by distance from one node.
+
+        Arguments:
+            field  the node field to ring by (degree, a score, a level); a
+                   text field gets one ring per value
+            rings  how many equal ranges to cut a numeric field with many
+                   values into (default: 8)
+
+        Example: concentricLayout(degree)"""
         fld = _node_field(graph(), field, "concentricLayout")
         s = lay.snap()
         if s.n == 0:
@@ -427,11 +440,14 @@ def install(session):
     # ---- dual circle -------------------------------------------------------------
     @cmd
     def dualCircleLayout(count=None, field="degree"):
-        """dualCircleLayout(count) puts the `count` nodes with the highest value
-        of field (default degree) on an inner circle and everyone else on an
-        outer circle, each outer node near the inner nodes it links to (Gephi's
-        Dual Circle Layout). count defaults to the square root of the number of
-        nodes."""
+        """Put the nodes with the highest value of a field on an inner circle
+        and everyone else on an outer circle, each outer node near the inner
+        nodes it links to (Gephi's Dual Circle Layout).
+
+        Arguments:
+            count  how many nodes go on the inner circle (default: the square
+                   root of the number of nodes)
+            field  the node field that picks the inner nodes"""
         fld = _node_field(graph(), field, "dualCircleLayout")
         s = lay.snap()
         if s.n == 0:
@@ -471,12 +487,22 @@ def install(session):
     # ---- ordered -----------------------------------------------------------------
     @cmd
     def orderedLayout(field, axis="x", iterations=None, inverted=False, length=1000, gravity=1.0):
-        """orderedLayout(field) fixes each node's position on one axis by a
-        numeric field (a year, a step, an order) and runs a ForceAtlas2 force
-        on the other axis only, so connected nodes come together without
-        breaking the order (Gephi's Ordered Layout and EventGraphLayout).
-        axis="y" orders from top to bottom; inverted=true reverses; length is
-        the span of the ordered axis. Nodes without a value go in the middle."""
+        """Fix each node's position on one axis by a numeric field and run a
+        ForceAtlas2 force on the other axis only, so connected nodes come
+        together without breaking the order (Gephi's Ordered Layout and
+        EventGraphLayout). Nodes without a value go in the middle.
+
+        Arguments:
+            field       the numeric node field to order by (a year, a step,
+                        an order)
+            axis        "x" orders from left to right, "y" from top to bottom
+            iterations  how many ForceAtlas2 steps to run (default: scaled to
+                        the graph's size)
+            inverted    true reverses the order
+            length      the span of the ordered axis
+            gravity     ForceAtlas2's pull toward the middle on the free axis
+
+        Example: orderedLayout(year)"""
         fld = _node_field(graph(), field, "orderedLayout")
         ax = str(axis).lower()
         if ax not in ("x", "y"):
@@ -518,16 +544,22 @@ def install(session):
     # ---- Hairball Buster -------------------------------------------------------
     @cmd
     def hairballLayout(neighbors=True, logX=False, logY=False, width=1000, height=1000):
-        """hairballLayout() draws a Hairball Buster plot (node-neighbor
+        """Draw a Hairball Buster plot (node-neighbor
         centrality, Matties et al., JHU/APL): nodes sorted by degree, the
         busiest on the left, each at x = its rank and y = its degree (upwards),
         with a short tick, level with each node, under the rank of every one of
         its neighbors, so each row of ticks shows who a node is tied to. Hubs
         tied mostly to hubs, to leaves, or to a clique stand out at a glance,
         and two graphs can be compared plot to plot. Edges are left as they are:
-        g.edges.visible = false shows the plot alone. neighbors=false leaves
-        out the ticks (drawn for up to 5000 edges); logX/logY use log scales.
-        Any later layout removes the axes and ticks."""
+        g.edges.visible = false shows the plot alone. Any later layout
+        removes the axes and ticks.
+
+        Arguments:
+            neighbors  false leaves out the ticks (drawn for up to 5000 edges)
+            logX       true puts rank on a log scale
+            logY       true puts degree on a log scale
+            width      the plot's width
+            height     the plot's height"""
         gr = graph()
         s = lay.snap()
         if s.n == 0:
@@ -559,13 +591,18 @@ def install(session):
     # ---- circle packing ------------------------------------------------------------
     @cmd
     def circlePackLayout(*fields, padding=4, outlines=True):
-        """circlePackLayout(field) packs the nodes as circles inside one circle
-        per value of a field; circlePackLayout(field1, field2, ...) nests them
-        (each value of field2 a circle inside its field1 circle, and so on). Each
-        node keeps its size, so nothing overlaps; padding is the gap between
-        circles. The group circles are drawn and labeled (outlines=false
-        leaves them out); any later layout removes them. Without a field all
-        nodes are packed into one circle. (Bostock's d3 circle packing.)"""
+        """Pack the nodes as circles inside one circle per value of a field;
+        circlePackLayout(field1, field2, ...) nests them (each value of field2
+        a circle inside its field1 circle, and so on). Each node keeps its
+        size, so nothing overlaps. Without a field all nodes are packed into
+        one circle. Any later layout removes the group circles. (Bostock's d3
+        circle packing.)
+
+        Arguments:
+            padding   the gap between circles
+            outlines  false leaves out the drawn, labeled group circles
+
+        Example: circlePackLayout(dept)"""
         gr = graph()
         flds = [_node_field(gr, f, "circlePackLayout") for f in fields]
         s = lay.snap()
@@ -627,17 +664,26 @@ def install(session):
     # ---- isometric layers ------------------------------------------------------------
     @cmd
     def isometricLayout(field, layers=None, angle=30, gap=None):
-        """isometricLayout(field) stacks the graph in layers by a node field and
-        shows them at an angle, as planes one above the other: each layer keeps
+        """Stack the graph in layers by a node field and
+        show them at an angle, as planes one above the other: each layer keeps
         the current layout's shape, squashed into a diamond, the lowest value at
         the bottom (Gephi's Isometric Layout and Network Splitter 3D). Edges
-        between layers run between the planes. A text field gives one layer per
-        value; a numeric field with many values is cut into `layers` equal
-        ranges (default 5). angle tilts the planes (30 = isometric; smaller is
-        flatter); gap is the distance between layers. The layer number goes in
-        the zlayer field, and the planes are outlined; run it again to change
-        the field or angle without compounding. Any other layout removes the
-        outlines."""
+        between layers run between the planes. The layer number goes in the
+        zlayer field, and the planes are outlined; run it again to change the
+        field or angle without compounding. Any other layout removes the
+        outlines.
+
+        Arguments:
+            field   the node field to layer by; a text field gives one layer
+                    per value
+            layers  how many equal ranges to cut a numeric field with many
+                    values into (default: 5)
+            angle   the planes' tilt in degrees (30 = isometric; smaller is
+                    flatter)
+            gap     the distance between layers (default: from the layout's
+                    size)
+
+        Example: isometricLayout(kind)"""
         gr = graph()
         fld = _node_field(gr, field, "isometricLayout")
         a = math.radians(float(angle))

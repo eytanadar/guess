@@ -2908,29 +2908,42 @@ def install(session):
 
     @cmd
     def centerAfterLayout(state):
-        """centerAfterLayout(state): whether the view re-centers after each layout
-        (default true). Disable it to control the view yourself."""
+        """Whether the view re-centers after each layout (on by default). Turn it
+        off to control the view yourself.
+
+        Arguments:
+            state  true re-centers the view after every layout, false leaves it alone"""
         lay.center_after = bool(state)
 
     @cmd
     def pullComponents(state=True):
-        """pullComponents(false) stops force-directed layouts (frLayout,
-        forceAtlas2Layout, springLayout, kkLayout, …) from pulling small
-        components back toward the largest one when they finish; by default
-        each drifts straight back toward its center until it nearly touches
-        something, so no big empty space is left. pullComponents() turns it on
-        again."""
+        """Whether force-directed layouts (frLayout, forceAtlas2Layout,
+        springLayout, kkLayout, …) pull small components back toward the
+        largest one when they finish. When on (the default), each drifts
+        straight back toward its center until it nearly touches something, so
+        no big empty space is left.
+
+        Arguments:
+            state  true (the default) pulls components in; false leaves them
+                   where the layout put them"""
         lay.pull = bool(state)
         session.emit({"type": "ui", "op": "pullComponents", "on": lay.pull})
 
     @cmd
     def randomLayout(width=None, height=None, smooth=0):
-        """randomLayout() places nodes at random in a square sized for the graph
-        (side about 8 x node size x sqrt(nodes): 10 nodes of size 10, 253);
-        randomLayout(width, height) uses a width x height area. smooth=3 then
-        moves each node halfway to its neighbors' average, 3 times: still quick
-        on huge graphs (about 50 ms more for 50,000 nodes), with edges about 6
-        times shorter. More rounds shorten them further but pile leaves onto hubs."""
+        """Places nodes at random. With no size given the area is a square sized
+        for the graph (side about 8 x node size x sqrt(nodes): 10 nodes of size
+        10, 253).
+
+        Arguments:
+            width   width of the area (give with height; default: sized for the
+                    graph)
+            height  height of the area (give with width)
+            smooth  how many rounds of moving each node halfway to its neighbors'
+                    average (default 0). smooth=3 is still quick on huge graphs
+                    (about 50 ms more for 50,000 nodes) and makes edges about 6
+                    times shorter; more rounds shorten them further but pile
+                    leaves onto hubs"""
         if (width is None) != (height is None):
             raise TypeError("randomLayout() or randomLayout(width, height)")
         s = lay.snap()
@@ -2942,16 +2955,23 @@ def install(session):
 
     @cmd
     def circleLayout(field=None, node=None, x=None, y=None):
-        """circleLayout() places all nodes evenly on a circle (radius 450 around 500,500).
+        """Places nodes on circles. With no arguments, all nodes go evenly on one
+        circle (radius 450 around 500,500).
 
-        circleLayout(field) makes one circle per value of a node field (bigger
-        groups get bigger circles, the biggest first), packed in rows.
+        With only `field`, it makes one circle per value of that node field
+        (bigger groups get bigger circles, the biggest first), packed in rows.
 
-        circleLayout(field, node) puts node at (500, 500) and its
+        circleLayout(field, node) puts node at (500, 500) (or at x, y) and its
         neighbors on a circle around it, ordered by `field`, at a radius
-        proportional to `field` (a node field of the neighbors, or an edge
-        field of the connecting edges). Other nodes are left alone.
-        circleLayout(field, node, x, y) puts it at (x, y) instead."""
+        proportional to `field`. Other nodes are left alone.
+
+        Arguments:
+            field  a node field: one circle per value; or, with node, the field
+                   (of the neighbors, or of the connecting edges) that orders and
+                   spaces the neighbors
+            node   the node to put at the center, with its neighbors around it
+            x      x position of the center node (give with y; default 500)
+            y      y position of the center node (default 500)"""
         if field is None and node is None and x is None and y is None:
             s = lay.snap()
             lay.apply(s, _circle_positions(s))
@@ -2978,14 +2998,19 @@ def install(session):
 
     @cmd
     def chordLayout(field, bundle=True):
-        """chordLayout(field) draws the network as a chord diagram: every node on
-        one ring, each group of a node field in its own arc (largest group first,
-        best-connected nodes first), with the edges bundled as chord diagrams
-        draw them (hierarchical edge bundling: through a point inside each
-        group's arc), so the links between two groups merge into one arc.
-        bundle=false keeps edges straight; bundle=0.5 bundles less (0..1,
-        default 0.85). The ring's size follows the node sizes. plotChord(field) is the
-        same picture as a chart, one arc per group."""
+        """Draws the network as a chord diagram: every node on one ring, each group
+        of a node field in its own arc (largest group first, best-connected
+        nodes first), with the edges bundled as chord diagrams draw them
+        (hierarchical edge bundling: through a point inside each group's arc),
+        so the links between two groups merge into one arc. The ring's size
+        follows the node sizes. plotChord(field) is the same picture as a chart,
+        one arc per group.
+
+        Arguments:
+            field   the node field whose values make the arcs
+            bundle  true (default) bundles edges with strength 0.85; a number from
+                    0 to 1 sets how strongly (0.5 bundles less); false keeps edges
+                    straight"""
         f = _field_arg(g, field)
         if f.kind != NODE:
             raise GuessError("chordLayout(field) needs a node field, e.g. chordLayout(dept)")
@@ -2998,12 +3023,16 @@ def install(session):
 
     @cmd
     def radialLayout(node, edges=None, direction="out"):
-        """radialLayout(node) lays the graph out as a radial tree around node
-        (placed at 0,0), following a breadth-first spanning tree (Eades'
-        radial drawing). Nodes not reachable from it stay put.
-        radialLayout(node, edges) restricts the tree to the given edges.
-        Directed edges are followed outwards; direction="in" follows them
-        backwards (everything that leads to node), "both" ignores direction."""
+        """Lays the graph out as a radial tree around a node (placed at 0,0),
+        following a breadth-first spanning tree (Eades' radial drawing). Nodes
+        not reachable from it stay put.
+
+        Arguments:
+            node       the node at the center
+            edges      only build the tree from these edges (default: all edges)
+            direction  for directed edges: "out" (default) follows them outwards,
+                       "in" follows them backwards (everything that leads to node),
+                       "both" ignores direction"""
         if direction not in ("out", "in", "both"):
             raise GuessError('radialLayout: direction is "out", "in" or "both"')
         c = _node_arg(g, node, "node")
@@ -3015,12 +3044,17 @@ def install(session):
 
     @cmd
     def frLayout(width=None, height=None, continuous=False):
-        """frLayout() runs Fruchterman-Rheingold (as in Pajek) starting from the
-        current positions and fits the result into a square grid sized for the
-        graph (side about 8 x node size x sqrt(nodes)) with cells the size of the
-        largest node; frLayout(width, height) uses that area.
-        continuous=true keeps it running between cells (stopLayout() or Esc ends it):
-        drag nodes or change the graph and it carries on from there."""
+        """Runs Fruchterman-Rheingold (as in Pajek) starting from the current
+        positions and fits the result into a square grid with cells the size of
+        the largest node.
+
+        Arguments:
+            width       width of the area (give with height; default: a square
+                        with side about 8 x node size x sqrt(nodes))
+            height      height of the area (give with width)
+            continuous  true keeps it running between cells (stopLayout() or Esc
+                        ends it): drag nodes or change the graph and it carries on
+                        from there"""
         if (width is None) != (height is None):
             raise TypeError("frLayout() or frLayout(width, height)")
         w, h = (auto_box(lay.snap()),) * 2 if width is None else (width, height)
@@ -3036,10 +3070,13 @@ def install(session):
 
     @cmd
     def kkLayout(width=None, height=None):
-        """kkLayout() runs Kamada-Kawai on each connected component, starting from
-        a circle, then fits the result into a square sized for the
-        graph (side about 8 x node size x sqrt(nodes)); kkLayout(width, height)
-        uses that area instead."""
+        """Runs Kamada-Kawai on each connected component, starting from a circle,
+        then fits the result into a box.
+
+        Arguments:
+            width   width of the box (give with height; default: a square with
+                    side about 8 x node size x sqrt(nodes))
+            height  height of the box (give with width)"""
         if (width is None) != (height is None):
             raise TypeError("kkLayout() or kkLayout(width, height)")
         s = lay.snap()
@@ -3079,12 +3116,16 @@ def install(session):
 
     @cmd
     def springLayout(iterations=None, continuous=False):
-        """springLayout() runs the GUESS spring layout from the current positions
-        until it settles or for 1000 iterations (fewer on graphs over 1000
-        nodes: 1000 * 1000 / nodes, at least 100); springLayout(iterations=n)
-        runs exactly n iterations. Stop it early with the Stop button.
-        continuous=true keeps it running between cells (stopLayout() or Esc ends it):
-        drag nodes or change the graph and it carries on from there."""
+        """Runs the GUESS spring layout from the current positions. Stop it early
+        with the Stop button.
+
+        Arguments:
+            iterations  run exactly this many steps (default: until it settles, or
+                        1000 steps; on graphs over 1000 nodes 1000 * 1000 / nodes,
+                        at least 100)
+            continuous  true keeps it running between cells (stopLayout() or Esc
+                        ends it): drag nodes or change the graph and it carries on
+                        from there"""
         def go(s):
             n = _iters(iterations, _FOREVER if continuous else _scaled(1000, s.n))
             return _spring_gen(s, n, rng(), tol=0.05 if iterations is None else -1)
@@ -3092,21 +3133,30 @@ def install(session):
 
     @cmd
     def jSpringLayout(iterations=None):
-        """jSpringLayout() runs the JUNG spring layout from random positions until
-        it settles or for 500 iterations (fewer on graphs over 1000 nodes);
-        jSpringLayout(iterations=n) runs exactly n iterations."""
+        """Runs the JUNG spring layout from random positions.
+
+        Arguments:
+            iterations  run exactly this many steps (default: until it settles, or
+                        500 steps, fewer on graphs over 1000 nodes)"""
         s = lay.snap()
         n = _iters(iterations, _scaled(500, s.n))
         lay.run(s, _jspring_gen(s, n, rng(), tol=0.05 if iterations is None else -1))
 
     @cmd
     def weightedSpringLayout(minLength, maxLength, iterations=None, continuous=False):
-        """weightedSpringLayout(minLength, maxLength[, iterations]) is springLayout
-        with each edge's natural length mapped linearly from its `weight`
-        (lowest weight -> minLength, highest -> maxLength). Iterations as for
-        springLayout.
-        continuous=true keeps it running between cells (stopLayout() or Esc ends it):
-        drag nodes or change the graph and it carries on from there."""
+        """springLayout with each edge's natural length set by its `weight`,
+        mapped linearly from the lowest weight to the highest.
+
+        Arguments:
+            minLength   natural length of the lowest-weight edges
+            maxLength   natural length of the highest-weight edges
+            iterations  how many steps to run (default: scaled to the graph's
+                        size, as for springLayout)
+            continuous  true keeps it running between cells (stopLayout() or
+                        Esc ends it): drag nodes or change the graph and it
+                        carries on from there
+
+        Example: weightedSpringLayout(10, 100)"""
         lo, hi = float(minLength), float(maxLength)
 
         def go(s):
@@ -3121,25 +3171,34 @@ def install(session):
 
     @cmd
     def gemLayout(seed=0):
-        """gemLayout() runs the GEM force-directed layout (Frick et al.);
-        seed= picks another starting sequence for the random generator."""
+        """Runs the GEM force-directed layout (Frick et al.).
+
+        Arguments:
+            seed  seed for the random generator (default 0); change it for a
+                  different result"""
         s = lay.snap()
         lay.run(s, _gem_gen(s, rng(None if seed is None else int(seed))))
 
     @cmd
     def isomLayout(iterations=None):
-        """isomLayout() runs the JUNG ISOM (self-organizing map) layout for 2000
-        epochs; isomLayout(iterations=n) runs n epochs."""
+        """Runs the JUNG ISOM (self-organizing map) layout.
+
+        Arguments:
+            iterations  number of epochs (default 2000)"""
         s = lay.snap()
         lay.run(s, _isom_gen(s, rng(), _iters(iterations, 2000)))
 
     @cmd
     def physicsLayout(iterations=None, continuous=False):
-        """physicsLayout() runs the graphopt physics layout (charged nodes, springs)
-        for 500 steps from the current positions (fewer on graphs over 1000
-        nodes); physicsLayout(iterations=n) runs n steps.
-        continuous=true keeps it running between cells (stopLayout() or Esc ends it):
-        drag nodes or change the graph and it carries on from there."""
+        """Runs the graphopt physics layout (charged nodes, springs) from the
+        current positions.
+
+        Arguments:
+            iterations  number of steps (default 500, fewer on graphs over 1000
+                        nodes)
+            continuous  true keeps it running between cells (stopLayout() or Esc
+                        ends it): drag nodes or change the graph and it carries on
+                        from there"""
         _run_or_loop(lay, "physicsLayout", lambda s: _physics_gen(
             s, _iters(iterations, _FOREVER if continuous else _scaled(500, s.n)), rng()), continuous)
 
@@ -3163,16 +3222,21 @@ def install(session):
 
     @cmd
     def sgdLayout(iterations=30, weight=None, seed=0, eps=0.01, length=40):
-        """sgdLayout() draws the graph by minimizing stress with stochastic
-        gradient descent (Zheng, Pawar & Goodman 2019, the s_gd2 method): every
-        pair of nodes moves toward being as far apart as their graph distance,
-        `length` pixels per hop. It starts from random positions and is fast
-        and reliable, often better than Kamada-Kawai. iterations= sets the
-        number of passes (30), weight= an edge field used as edge lengths,
-        eps= how small the last steps get (0.01), seed= the random start.
-        Each connected component is laid out on its own, then packed;
-        components of more than 3,000 nodes are refused (use pivotMDSLayout
-        or drlLayout)."""
+        """Draws the graph by minimizing stress with stochastic gradient descent
+        (Zheng, Pawar & Goodman 2019, the s_gd2 method): every pair of nodes
+        moves toward being as far apart as their graph distance. It starts from
+        random positions and is fast and reliable, often better than
+        Kamada-Kawai. Each connected component is laid out on its own, then
+        packed; components of more than 3,000 nodes are refused (use
+        pivotMDSLayout or drlLayout).
+
+        Arguments:
+            iterations  number of passes (default 30)
+            weight      an edge field used as edge lengths (default: every edge
+                        counts as one hop)
+            seed        seed for the random start (default 0)
+            eps         how small the last steps get (default 0.01)
+            length      pixels per hop of graph distance (default 40)"""
         s = lay.snap()
         n_iter = _iters(iterations, 30)
         if n_iter < 1:
@@ -3197,14 +3261,23 @@ def install(session):
     def fcoseLayout(quality="default", seed=0, idealEdgeLength=50, nodeRepulsion=4500,
                     edgeElasticity=0.45, gravity=0.25, gravityRange=3.8, nodeSeparation=75,
                     sampleSize=25, iterations=2500):
-        """fcoseLayout() runs fCoSE (Balci & Dogrusoz 2022, as in Cytoscape.js):
-        a fast spectral draft, then the CoSE spring embedder to tidy it. Good
-        all-round quality, fast on large graphs. quality="draft" stops after the
-        spectral step, "proof" cools more slowly for a tidier result.
-        idealEdgeLength (50), nodeRepulsion (4500), edgeElasticity (0.45),
-        gravity (0.25) and gravityRange (3.8) tune the springs;
-        nodeSeparation (75) and sampleSize (25) the spectral step. Pinned
-        (fixed) nodes stay where they are. Components are packed side by side."""
+        """Runs fCoSE (Balci & Dogrusoz 2022, as in Cytoscape.js): a fast spectral
+        draft, then the CoSE spring embedder to tidy it. Good all-round quality,
+        fast on large graphs. Pinned (fixed) nodes stay where they are.
+        Components are packed side by side.
+
+        Arguments:
+            quality           "default"; "draft" stops after the spectral step;
+                              "proof" cools more slowly for a tidier result
+            seed              seed for the random generator (default 0)
+            idealEdgeLength   the length springs pull edges toward (default 50)
+            nodeRepulsion     how strongly nodes push each other apart (default 4500)
+            edgeElasticity    spring stiffness (default 0.45)
+            gravity           pull toward the center (default 0.25)
+            gravityRange      how far gravity reaches (default 3.8)
+            nodeSeparation    spacing in the spectral step (default 75)
+            sampleSize        nodes sampled in the spectral step (default 25)
+            iterations        most spring steps to run (default 2500)"""
         if quality not in ("draft", "default", "proof"):
             raise GuessError('fcoseLayout quality is "draft", "default" or "proof"')
         s = lay.snap()
@@ -3219,10 +3292,13 @@ def install(session):
 
     @cmd
     def sugiyamaLayout(bends=False):
-        """sugiyamaLayout() draws the graph in layers (Sugiyama): edges are made
-        acyclic, nodes put on levels so every edge points down, crossings reduced
-        by barycentres, on a 250 x 150 grid. sugiyamaLayout(true) also routes
-        long edges through dummy positions."""
+        """Draws the graph in layers (Sugiyama): edges are made acyclic, nodes put
+        on levels so every edge points down, crossings reduced by barycentres,
+        on a 250 x 150 grid.
+
+        Arguments:
+            bends  true also routes long edges through dummy positions (default
+                   false: straight edges)"""
         s = lay.snap()
         routes = {} if bends else None
         pos = _sugiyama_positions(s, bool(bends), routes)
@@ -3256,23 +3332,32 @@ def install(session):
     def forceAtlas2Layout(iterations=None, scaling=None, gravity=1.0, strongGravity=False,
                           linLog=False, dissuadeHubs=False, preventOverlap=False,
                           edgeWeightInfluence=1.0, gravitySources=None, continuous=False):
-        """forceAtlas2Layout() runs Gephi's ForceAtlas2 from the current positions
-        (animated; Stop ends it early). Options, by keyword:
-          iterations           steps to run (default 500, fewer on big graphs)
-          scaling              repulsion strength (default 2, or 10 under 100 nodes)
-          gravity              pull toward the center (default 1)
-          strongGravity=true   gravity grows with distance (keeps components close)
-          linLog=true          LinLog mode: tighter, more separated clusters
-          dissuadeHubs=true    pushes hubs to the periphery (authorities central)
-          preventOverlap=true  keep node discs apart (best run after a first pass)
-          edgeWeightInfluence  0 ignores weights, 1 uses them, >1 exaggerates
-          gravitySources       nodes that act as extra centers of gravity: every
-                               node is pulled toward the nearest of them (in
-                               hops) instead of the center, so the graph forms
-                               a cluster around each (MultiGravity ForceAtlas2)
-        E.g. forceAtlas2Layout(linLog=true, preventOverlap=true)
-        continuous=true keeps it running between cells (stopLayout() or Esc ends it):
-        drag nodes or change the graph and it carries on from there."""
+        """Runs Gephi's ForceAtlas2 from the current positions (animated; Stop ends
+        it early).
+
+        Arguments:
+            iterations           steps to run (default 500, fewer on big graphs)
+            scaling              repulsion strength (default 2, or 10 under 100 nodes)
+            gravity              pull toward the center (default 1)
+            strongGravity        true makes gravity grow with distance (keeps
+                                 components close)
+            linLog               true uses LinLog mode: tighter, more separated
+                                 clusters
+            dissuadeHubs         true pushes hubs to the periphery (authorities
+                                 central)
+            preventOverlap       true keeps node discs apart (best run after a first
+                                 pass)
+            edgeWeightInfluence  0 ignores weights, 1 (default) uses them, more than
+                                 1 exaggerates them
+            gravitySources       nodes that act as extra centers of gravity: every
+                                 node is pulled toward the nearest of them (in hops)
+                                 instead of the center, so the graph forms a cluster
+                                 around each (MultiGravity ForceAtlas2)
+            continuous           true keeps it running between cells (stopLayout()
+                                 or Esc ends it): drag nodes or change the graph and
+                                 it carries on from there
+
+        Example: forceAtlas2Layout(linLog=true, preventOverlap=true)"""
         big = _FOREVER if continuous else None
 
         def go(s):
@@ -3311,14 +3396,20 @@ def install(session):
 
     @cmd
     def layoutOnly(nodes, layout=None, *args, **options):
-        """layoutOnly(sel) lays out just those nodes, leaving every other node where
-        it is: forceAtlas2Layout settles them against their neighbors.
-        layoutOnly(sel, circleLayout) uses another layout (any, by function or
-        name; more arguments go to it): the nodes are laid out by themselves, then
-        sized so their edges are as long as the graph's usual edge, but never
-        larger than the box they took up, and centered in it. Nodes pinned
-        (n.fixed = true) stay pinned. Then they are nudged apart from each other
-        (tidy=false skips it). Returns the nodes."""
+        """Lays out just some nodes, leaving every other node where it is. With
+        forceAtlas2Layout (the default) they settle against their neighbors.
+        With another layout the nodes are laid out by themselves, then sized so
+        their edges are as long as the graph's usual edge, but never larger than
+        the box they took up, and centered in it. Nodes pinned (n.fixed = true)
+        stay pinned. Then they are nudged apart from each other (tidy=false
+        skips it). Any further arguments go to the layout. Returns the nodes.
+
+        Arguments:
+            nodes   the nodes to lay out (at least two)
+            layout  the layout to use, as a function or its name (default:
+                    forceAtlas2Layout)
+
+        Example: layoutOnly(sel, circleLayout)"""
         tidy = bool(options.pop("tidy", True))
         layout = layout if layout is not None else session.ns["forceAtlas2Layout"]
         if isinstance(layout, str):
@@ -3353,17 +3444,26 @@ def install(session):
 
     @cmd
     def noverlapLayout(margin=5, ratio=1.2):
-        """noverlapLayout() nudges nodes apart until none overlap (Gephi's Noverlap):
-        each node is treated as a disc of ratio x its size plus margin."""
+        """Nudges nodes apart until none overlap (Gephi's Noverlap).
+
+        Arguments:
+            margin  extra space kept around each node (default 5)
+            ratio   each node counts as a disc this many times its size
+                    (default 1.2)"""
         s = lay.snap()
         lay.run(s, _noverlap_gen(s, rng(0), float(margin), float(ratio)), pull=False)
 
     @cmd
     def treeLayout(root=None, horizontal=False, spacing=None):
-        """treeLayout() draws each connected component as a tidy tree (a
-        breadth-first spanning tree from its best-connected node, or from root),
-        parents centered over their children; horizontal=true grows it left to
-        right; spacing sets the distance between neighboring leaves."""
+        """Draws each connected component as a tidy tree (a breadth-first spanning
+        tree), parents centered over their children.
+
+        Arguments:
+            root        the root node, or a list of roots (default: each
+                        component's best-connected node)
+            horizontal  true grows the tree left to right (default: top to bottom)
+            spacing     distance between neighboring leaves (default: set from
+                        the node sizes)"""
         s = lay.snap()
         roots = []
         if root is not None:
@@ -3374,16 +3474,22 @@ def install(session):
 
     @cmd
     def labelAdjustLayout(margin=2):
-        """labelAdjustLayout() moves nodes just enough that nodes and their
-        visible labels stop overlapping (Gephi's Label Adjust)."""
+        """Moves nodes just enough that nodes and their visible labels stop
+        overlapping (Gephi's Label Adjust).
+
+        Arguments:
+            margin  extra space kept around each node and label (default 2)"""
         s = lay.snap()
         lay.run(s, _label_adjust_gen(s, rng(0), float(margin)), pull=False)
 
     @cmd
     def ringMove(node, index):
-        """ringMove(node, index) moves a node to position index around the circle made by
-        circleLayout() and re-spaces the ring (what dragging a node around the
-        circle does)."""
+        """Moves a node to a new place around the circle made by circleLayout()
+        and re-spaces the ring (what dragging a node around the circle does).
+
+        Arguments:
+            node   the node to move
+            index  its new position around the ring (0 is first)"""
         ring = session.view.drag.get("ring")
         if not ring:
             raise GuessError("ringMove works after circleLayout()")
@@ -3402,9 +3508,14 @@ def install(session):
 
     @cmd
     def scatterLayout(x, y, width=1000, height=1000):
-        """scatterLayout(x, y) places nodes by two numeric fields (x to the
-        right, y upwards) in a width x height area. Dragging a node then edits
-        those two values."""
+        """Places nodes by two numeric fields, as a scatter plot. Dragging a node
+        then edits those two values.
+
+        Arguments:
+            x       numeric field for the horizontal position (grows to the right)
+            y       numeric field for the vertical position (grows upwards)
+            width   width of the area (default 1000)
+            height  height of the area (default 1000)"""
         fx, fy = _field_arg(g, x), _field_arg(g, y)
         s = lay.snap()
         P = s.pos.copy()
@@ -3428,16 +3539,27 @@ def install(session):
 
     @cmd
     def hiveLayout(axis=None, position=None, transform="rank", axes=None, inner=60, length=440, curved=True):
-        """hiveLayout(axis, position) draws a hive plot (Krzywinski et al.): one
-        radial axis per value of the node field `axis` (the most common values,
-        at most `axes` of them, the rest merged into "other"), each node placed
-        along its axis by the numeric field `position` (default totaldegree),
-        and edges drawn as curves between axes. transform is "rank" (default; evenly
-        spread), "linear" or "log". Without `axis`: for directed graphs the
-        classic source / hub / sink axes (only outgoing, both, only incoming
-        edges), otherwise leaves / connectors / hubs by degree. The axes are drawn
-        with their labels; any later layout removes them.
-        E.g. hiveLayout(dept, pagerank) or hiveLayout(louvain_class, axes=5)"""
+        """Draws a hive plot (Krzywinski et al.): nodes on radial axes, placed
+        along them by a number, with edges drawn as curves between axes. The
+        axes are drawn with their labels; any later layout removes them.
+
+        Arguments:
+            axis       node field: one axis per value (the most common values,
+                       the rest merged into "other"). Default: for directed graphs
+                       the classic source / hub / sink axes (only outgoing, both,
+                       only incoming edges), otherwise leaves / connectors / hubs
+                       by degree
+            position   numeric node field that places each node along its axis
+                       (default: totaldegree)
+            transform  how positions are spread: "rank" (default; evenly spaced),
+                       "linear" or "log"
+            axes       the most axes to draw (default 6)
+            inner      distance from the center to where the axes start (default 60)
+            length     length of each axis (default 440)
+            curved     true (default) draws edges as curves; false leaves them
+                       straight
+
+        Example: hiveLayout(dept, pagerank) or hiveLayout(louvain_class, axes=5)"""
         s = lay.snap()
         if s.n == 0:
             return lay.finish()
@@ -3534,7 +3656,10 @@ def install(session):
 
     @cmd
     def rotateLayout(degrees=90):
-        """rotateLayout(degrees) turns the layout clockwise about its center."""
+        """Turns the layout clockwise about its center.
+
+        Arguments:
+            degrees  how far to turn, in degrees (default 90)"""
         s = lay.snap()
         if s.n == 0:
             return lay.finish()
@@ -3546,8 +3671,11 @@ def install(session):
 
     @cmd
     def mirrorLayout(horizontal=True):
-        """mirrorLayout() flips the layout left-right; mirrorLayout(false) flips it
-        upside down."""
+        """Flips the layout.
+
+        Arguments:
+            horizontal  true (default) flips it left-right; false flips it upside
+                        down"""
         s = lay.snap()
         if s.n == 0:
             return lay.finish()
@@ -3559,9 +3687,11 @@ def install(session):
 
     @cmd
     def binPackLayout(rescale=True):
-        """binPackLayout() packs the connected components next to each other,
-        first rescaling them to similar densities; binPackLayout(false) packs
-        them without rescaling."""
+        """Packs the connected components next to each other.
+
+        Arguments:
+            rescale  true (default) first rescales the components to similar
+                     densities; false packs them as they are"""
         s = lay.snap()
         lay.apply(s, _binpack_positions(s, bool(rescale)))
 
@@ -3609,13 +3739,21 @@ def install(session):
 
     @cmd
     def translateLayout(dx, dy):
-        """translateLayout(dx, dy) moves every node by (dx, dy)."""
+        """Moves every node by the same amount.
+
+        Arguments:
+            dx  distance to move right (negative moves left)
+            dy  distance to move down (negative moves up)"""
         s = lay.snap()
         lay.apply(s, s.pos + (float(dx), float(dy)))
 
     @cmd
     def moveLayout(x, y):
-        """moveLayout(x, y) moves the layout so its top-left corner is at (x, y)."""
+        """Moves the layout so its top-left corner is at (x, y).
+
+        Arguments:
+            x  new left edge
+            y  new top edge"""
         s = lay.snap()
         if s.n == 0:
             return lay.finish()

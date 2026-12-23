@@ -93,18 +93,31 @@ def install(session):
     @cmd
     def geoLayout(lat=None, lon=None, projection="mercator", map="auto", width=1000,  # noqa: A002
                   land=None, borders=None, parallels=(29.5, 45.5), center=(-96.0, 37.5)):
-        """geoLayout() places nodes by their latitude and longitude fields
-        (found by name: latitude/lat and longitude/lon/lng, or pass them:
-        geoLayout(lat, lon)) and draws a map underneath. projection:
-        "mercator" (default; shapes kept, high latitudes enlarged),
-        "equirectangular" (longitude and latitude as x and y) or "albers"
-        (equal-area conic; with parallels= and center=, US by default, which
-        suits the lower 48 states). map: "world" (land outlines), "usa" (the
-        states), None for no map, or "auto" (usa when every node is in the
-        US, else world). land= and borders= set the map's colors (default:
-        light or dark gray to suit the theme). The layout fits nodes into
-        `width` units across; nodes without coordinates are set in a row
-        below. Outlines: Natural Earth 1:110m, public domain."""
+        """Place nodes by their latitude and longitude and draw a map
+        underneath. Nodes without coordinates are set in a row below.
+        Outlines: Natural Earth 1:110m, public domain.
+
+        Arguments:
+            lat         node field holding latitude (default: found by name,
+                        latitude or lat)
+            lon         node field holding longitude (default: found by
+                        name, longitude, lon or lng)
+            projection  "mercator" (shapes kept, high latitudes enlarged),
+                        "equirectangular" (longitude and latitude as x and y)
+                        or "albers" (equal-area conic, set by parallels and
+                        center)
+            map         "world" (land outlines), "usa" (the states), None for
+                        no map, or "auto" (usa when every node is in the US,
+                        else world)
+            width       how many units across the layout fits the nodes into
+            land        the map's land color (default: light or dark gray to
+                        suit the theme)
+            borders     the map's border color (default: to suit the theme)
+            parallels   the two standard parallels for "albers" (default
+                        suits the lower 48 US states)
+            center      (longitude, latitude) of the center for "albers"
+
+        Example: geoLayout(lat, lon)"""
         g = session.graph
         flat, flon = field(lat, LAT_NAMES, "latitude"), field(lon, LON_NAMES, "longitude")
         proj = projector(projection, parallels, center)
@@ -171,11 +184,15 @@ def install(session):
 
     @cmd
     def geoDistance(name="km", lat=None, lon=None):
-        """geoDistance() stores each edge's great-circle length in kilometres
-        (from its ends' latitude and longitude fields, as geoLayout finds them)
-        in the edge field `km` (or name=...). Use it as a cost:
-        shortestPath(source, target, weight=km) is the shortest route by
-        distance. Returns the field."""
+        """Store each edge's great-circle length in kilometres, from its ends'
+        latitude and longitude. Use it as a cost: shortestPath(source, target,
+        weight=km) is the shortest route by distance. Returns the field.
+
+        Arguments:
+            name  name of the edge field to write
+            lat   node field holding latitude (default: found by name, as
+                  geoLayout does)
+            lon   node field holding longitude (default: found by name)"""
         g = session.graph
         flat, flon = field(lat, LAT_NAMES, "latitude"), field(lon, LON_NAMES, "longitude")
         f = g.addEdgeField(str(name), "DOUBLE", None)

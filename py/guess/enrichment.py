@@ -50,11 +50,18 @@ def install(session):
 
     @cmd
     def readSets(filename, item=None, set=None, where=None):  # noqa: A002 - `set` reads well here
-        """readSets("go.csv") reads a table with one row per (item, set) pair,
-        e.g. gene,term, into {set: {items}} for enrichment(). item= and set=
-        name the columns (default: the first two); where={"aspect": "process"}
-        keeps only matching rows. A row's set may list several, separated by
-        ";" or "|"."""
+        """Read a table (comma- or tab-separated) with one row per (item, set)
+        pair, e.g. gene,term, into {set: {items}} for enrichment().
+
+        Arguments:
+            filename  the table to read
+            item      the column of items (default: the first)
+            set       the column of sets (default: the second); a row's set
+                      may list several, separated by ";" or "|"
+            where     keep only rows matching these columns' values, e.g.
+                      {"aspect": "process"} (default: every row)
+
+        Example: readSets("go.csv")"""
         with open(filename, encoding="utf-8", errors="replace", newline="") as fh:
             sample = fh.read(4096)
             fh.seek(0)
@@ -86,15 +93,21 @@ def install(session):
 
     @cmd
     def enrichment(seq, sets, background=None, count=10, smallest=2, show=True):
-        """enrichment(seq, sets) tests which sets (from readSets, or any
-        {name: [node names]}) are over-represented among the nodes, against
-        the background (default: every node in the graph that is in at least
-        one set). For each set it gives the overlap k of n nodes, the set's
-        size K among the N background nodes, the fold enrichment
-        (k/n)/(K/N), the hypergeometric p-value and the Benjamini-Hochberg
-        q-value (the false discovery rate over all sets tested). Sets with
-        fewer than smallest background members are skipped. Prints the `count`
-        rows by p-value and returns all rows as dicts, best first."""
+        """Test which sets are over-represented among some nodes. For each set
+        it gives the overlap k of n nodes, the set's size K among the N
+        background nodes, the fold enrichment (k/n)/(K/N), the hypergeometric
+        p-value and the Benjamini-Hochberg q-value (the false discovery rate
+        over all sets tested). Returns all rows as dicts, best first.
+
+        Arguments:
+            seq         the nodes to test, e.g. leiden_class == 0
+            sets        the sets, from readSets or any {name: [node names or
+                        labels]}
+            background  the nodes to compare against (default: every node in
+                        the graph that is in at least one set)
+            count       how many rows to print, by p-value
+            smallest    skip sets with fewer background members than this
+            show        false prints nothing (just returns the rows)"""
         gr = g()
 
         def key(n):

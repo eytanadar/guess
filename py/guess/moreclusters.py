@@ -516,13 +516,19 @@ def install(session):
 
     @cmd
     def chineseWhispersClusters(iterations=20, weight="weight", seed=0, name="cw_class"):
-        """chineseWhispersClusters() finds communities by Chinese Whispers
-        (Biemann 2006): every node starts in its own class and repeatedly takes
-        the class with the most (weighted) ties among its neighbors. Fast and
-        parameter-free; the number of communities isn't chosen in advance.
-        Stores cw_class (0 = largest; name= another field) and returns the
-        communities. weight= is the edge field read as tie strength (None:
-        every tie counts 1); seed=None varies the result."""
+        """Finds communities by Chinese Whispers (Biemann 2006): every node starts
+        in its own class and repeatedly takes the class with the most (weighted)
+        ties among its neighbors. Fast and parameter-free; the number of
+        communities isn't chosen in advance. Returns the communities.
+
+        Arguments:
+            iterations  how many rounds of updates (default 20)
+            weight      the edge field read as tie strength (default "weight";
+                        None: every tie counts 1)
+            seed        seed for the update order (default 0; None varies the
+                        result)
+            name        node field to store the community in, 0 = largest
+                        (default "cw_class")"""
         g = session.graph
         groups = chinese_whispers(_adjacency(g, weight), iterations, seed)
         ranked = store(name, groups, "community")
@@ -531,13 +537,19 @@ def install(session):
 
     @cmd
     def mclClusters(inflation=2.0, expansion=2, loops=True, iterations=100, name="mcl_class"):
-        """mclClusters() finds clusters by the Markov Cluster algorithm (MCL,
-        van Dongen 2000): random walks are expanded and then "inflated" until
-        flow stays inside clusters. inflation (1.2-5, default 2) sets the
-        granularity: higher gives more, smaller clusters. Uses edge weights;
-        loops=True adds self loops (recommended). Stores mcl_class (name=
-        another field).
-        Works on connected pieces of up to 3000 nodes."""
+        """Finds clusters by the Markov Cluster algorithm (MCL, van Dongen 2000):
+        random walks are expanded and then "inflated" until flow stays inside
+        clusters. Uses edge weights. Works on connected pieces of up to 3000
+        nodes. Returns the clusters.
+
+        Arguments:
+            inflation   the granularity, more than 1 (1.2 to 5, default 2): higher
+                        gives more, smaller clusters
+            expansion   how many steps each random walk is expanded by, 2 or more
+                        (default 2)
+            loops       true (default; recommended) adds self loops
+            iterations  the most rounds to run before stopping (default 100)
+            name        node field to store the cluster in (default "mcl_class")"""
         if float(inflation) <= 1:
             raise GuessError("inflation should be more than 1 (try 1.5 to 4)")
         if int(expansion) < 2:
@@ -550,15 +562,21 @@ def install(session):
 
     @cmd
     def dbscanClusters(fields=("x", "y"), eps=None, minPts=4, name="dbscan_class"):
-        """dbscanClusters() groups nodes that lie close together on screen with
-        DBSCAN (Ester et al. 1996): a cluster is a dense region (at least
-        minPts nodes within eps of each other), and nodes in sparse areas are
-        noise (dbscan_class -1). fields: numeric node fields to measure
-        distance in, by default the positions (x, y); e.g.
-        dbscanClusters((degree, pagerank)). Fields aren't rescaled, so give
-        them comparable ranges. eps=None picks it from the knee of the sorted
-        k-distance curve and prints it. Stores dbscan_class (name= another
-        field)."""
+        """Groups nodes that lie close together on screen with DBSCAN (Ester et
+        al. 1996): a cluster is a dense region (at least minPts nodes within eps
+        of each other), and nodes in sparse areas are noise (class -1). Returns
+        the clusters.
+
+        Arguments:
+            fields  numeric node fields to measure distance in (default: the
+                    positions, x and y). Fields aren't rescaled, so give them
+                    comparable ranges
+            eps     the neighborhood radius (default: picked from the knee of the
+                    sorted k-distance curve, and printed)
+            minPts  how many nodes make a dense region (default 4)
+            name    node field to store the cluster in (default "dbscan_class")
+
+        Example: dbscanClusters((degree, pagerank))"""
         g = session.graph
         fs = [as_field(g, f, "dbscanClusters", (NODE,)) for f in
               (fields if isinstance(fields, (list, tuple)) else [fields])]
@@ -601,17 +619,29 @@ def install(session):
     @cmd
     def mcodeClusters(degreeCutoff=2, scoreCutoff=0.2, haircut=True, fluff=False, fluffDensity=0.1,
                       kCore=2, maxDepth=100, name="mcode_class"):
-        """mcodeClusters() finds densely connected regions with MCODE (Bader &
-        Hogue 2003), made for protein complexes in interaction networks. Each
-        node is weighted by the density of the highest k-core of its
-        neighborhood; complexes grow from the heaviest seeds through
-        neighbors weighing at least (1 - scoreCutoff) of the seed's. Defaults
-        are the paper's: degreeCutoff 2, scoreCutoff 0.2, haircut (keep only
-        the 2-core) on, fluff (add dense neighbors, fluffDensity) off, kCore 2,
-        maxDepth 100. Stores mcode_class (0 = best scoring, -1 = in none;
-        name= another field) and
+        """Finds densely connected regions with MCODE (Bader & Hogue 2003), made
+        for protein complexes in interaction networks. Each node is weighted by
+        the density of the highest k-core of its neighborhood; complexes grow
+        from the heaviest seeds. Defaults are the paper's. Also stores
         mcode_score (the node weight); returns the complexes, best first, and
-        prints their scores (density x size)."""
+        prints their scores (density x size).
+
+        Arguments:
+            degreeCutoff  nodes with fewer neighbors than this are not scored
+                          (default 2)
+            scoreCutoff   complexes grow through neighbors weighing at least
+                          (1 - scoreCutoff) of the seed's (default 0.2)
+            haircut       true (default) trims each complex to its kCore-core
+            fluff         true adds dense neighbors to each complex (default
+                          false)
+            fluffDensity  how dense a neighbor's neighborhood must be for fluff
+                          (default 0.1)
+            kCore         complexes without a k-core of at least this k are
+                          dropped (default 2)
+            maxDepth      how many steps from the seed a complex may grow
+                          (default 100)
+            name          node field for the complex, 0 = best scoring, -1 = in
+                          none (default "mcode_class")"""
         g = session.graph
         adj = _adjacency(g, weighted=False)
         complexes, weight = mcode(adj, int(degreeCutoff), float(scoreCutoff), bool(haircut), bool(fluff),
@@ -636,14 +666,18 @@ def install(session):
 
     @cmd
     def nonBacktrackingClusters(count=None, seed=0, name="nb_class"):
-        """nonBacktrackingClusters() finds communities by spectral clustering
-        with the non-backtracking matrix (Krzakala et al. 2013): unlike the
-        adjacency or Laplacian, it keeps working in sparse networks right down
-        to the limit where communities can be detected at all, and the
-        number of its real eigenvalues outside the bulk says how many groups
-        there are (count=None uses that; count= forces one). Stores nb_class
-        (0 = largest; name= another field). Direction and weights are
-        ignored. Up to 2000 nodes."""
+        """Finds communities by spectral clustering with the non-backtracking
+        matrix (Krzakala et al. 2013): unlike the adjacency or Laplacian, it
+        keeps working in sparse networks right down to the limit where
+        communities can be detected at all, and the number of its real
+        eigenvalues outside the bulk says how many groups there are. Direction
+        and weights are ignored. Up to 2000 nodes. Returns the communities.
+
+        Arguments:
+            count  how many communities (default: as many as the spectrum shows)
+            seed   seed for the clustering (default 0)
+            name   node field to store the community in, 0 = largest (default
+                   "nb_class")"""
         g = session.graph
         adj = _adjacency(g, False)
         if not adj:
@@ -656,16 +690,22 @@ def install(session):
 
     @cmd
     def slpaClusters(iterations=20, threshold=0.1, seed=0, name="slpa"):
-        """slpaClusters() finds overlapping communities by SLPA, speaker-listener
-        label propagation (Xie, Szymanski & Liu 2011): label propagation in
-        which every node remembers every label it has heard, so a node
-        between groups keeps several. threshold (0-0.5, default 0.1): the
-        share of a node's memory a label needs for the node to belong to
-        it; higher gives fewer overlaps (0.5 or more: none). Stores
-        slpa_classes ("0;2"), slpa_count and slpa_class (each node's main
-        community, for comparing with partitions); name= another prefix.
-        showOverlaps(slpa_classes) draws them. Direction and weights are
-        ignored; seed=None varies the result."""
+        """Finds overlapping communities by SLPA, speaker-listener label
+        propagation (Xie, Szymanski & Liu 2011): label propagation in which
+        every node remembers every label it has heard, so a node between groups
+        keeps several. Stores <name>_classes ("0;2"), <name>_count and
+        <name>_class (each node's main community, for comparing with
+        partitions). showOverlaps(slpa_classes) draws them. Direction and
+        weights are ignored. Returns the communities.
+
+        Arguments:
+            iterations  how many rounds of label propagation (default 20)
+            threshold   the share of a node's memory a label needs for the node
+                        to belong to it (0-0.5, default 0.1); higher gives fewer
+                        overlaps (0.5 or more: none)
+            seed        seed for the propagation (default 0; None varies the
+                        result)
+            name        prefix for the fields (default "slpa")"""
         if not 0 < float(threshold) <= 1:
             raise GuessError("threshold should be between 0 and 1 (try 0.05 to 0.5)")
         g = session.graph
@@ -694,12 +734,14 @@ def install(session):
 
     @cmd
     def cliquePercolationClusters(k=3):
-        """cliquePercolationClusters(k=3) finds overlapping communities by
-        clique percolation (Palla et al. 2005): a community is a chain of
-        k-cliques that share k-1 nodes, so a node can be in several (and many
-        nodes are in none). Stores cpm_classes (e.g. "0;2"; "" for none) and
-        cpm_count; returns the communities, largest first. showOverlaps(...)
-        draws them."""
+        """Finds overlapping communities by clique percolation (Palla et al. 2005):
+        a community is a chain of k-cliques that share k-1 nodes, so a node can
+        be in several (and many nodes are in none). Stores cpm_classes (e.g.
+        "0;2"; "" for none) and cpm_count; returns the communities, largest
+        first. showOverlaps(...) draws them.
+
+        Arguments:
+            k  clique size, 2 or more (default 3)"""
         k = int(k)
         if k < 2:
             raise GuessError("k should be 2 or more (3 is usual)")
@@ -714,14 +756,18 @@ def install(session):
 
     @cmd
     def linkCommunities(threshold=None, smallest=2):
-        """linkCommunities() finds overlapping communities by clustering edges
-        (Ahn, Bagrow & Lehmann 2010): two edges sharing a node are similar when
-        their other ends have similar neighborhoods; edges are merged by
-        single linkage and the dendrogram is cut where partition density is
-        highest (or at similarity `threshold`, 0-1). Each edge gets link_class;
-        a node belongs to the communities of its edges (link_classes "0;3",
-        link_count). Communities of fewer than `smallest` edges are dropped
-        (link_class -1). Returns node communities, largest first."""
+        """Finds overlapping communities by clustering edges (Ahn, Bagrow &
+        Lehmann 2010): two edges sharing a node are similar when their other
+        ends have similar neighborhoods; edges are merged by single linkage and
+        the dendrogram is cut. Each edge gets link_class; a node belongs to the
+        communities of its edges (link_classes "0;3", link_count). Returns node
+        communities, largest first.
+
+        Arguments:
+            threshold  the similarity (0-1) to cut the dendrogram at (default:
+                       where partition density is highest)
+            smallest   communities of fewer edges than this are dropped
+                       (link_class -1; default 2)"""
         g = session.graph
         ec, cut, D = link_communities(g, None if threshold is None else float(threshold))
         by = defaultdict(list)
@@ -745,16 +791,21 @@ def install(session):
 
     @cmd
     def egoSplitClusters(resolution=1.0, smallest=2, seed=0):
-        """egoSplitClusters() finds overlapping communities by ego-splitting
-        (Epasto, Lattanzi and Paes Leme, KDD 2017): each node is split into
-        one copy per group of its neighbors that know each other (family,
-        work, school), each edge joins the right copies, Louvain clusters the
-        copies (resolution= as louvainClusters), and a node belongs to every
-        community one of its copies lands in. Unlike clique percolation,
-        every connected node gets at least one community. Communities of
-        fewer than `smallest` nodes are dropped. Stores ego_classes ("0;2")
-        and ego_count; returns the communities, largest first.
-        showOverlaps(ego_classes) draws them. Direction is ignored."""
+        """Finds overlapping communities by ego-splitting (Epasto, Lattanzi and
+        Paes Leme, KDD 2017): each node is split into one copy per group of its
+        neighbors that know each other (family, work, school), each edge joins
+        the right copies, Louvain clusters the copies, and a node belongs to
+        every community one of its copies lands in. Unlike clique percolation,
+        every connected node gets at least one community. Stores ego_classes
+        ("0;2") and ego_count; returns the communities, largest first.
+        showOverlaps(ego_classes) draws them. Direction is ignored.
+
+        Arguments:
+            resolution  Louvain's resolution, as for louvainClusters (default 1;
+                        higher gives smaller communities)
+            smallest    communities of fewer nodes than this are dropped
+                        (default 2)
+            seed        seed for Louvain (default 0)"""
         nx = _nx()
         G = to_networkx(session.graph, directed=False)
         G.remove_edges_from(list(nx.selfloop_edges(G)))
@@ -812,15 +863,18 @@ def install(session):
 
     @cmd
     def showOverlaps(communities, hulls=False, unassigned="lightgray", palette=None):
-        """showOverlaps(communities) shows overlapping communities: each gets
-        its own color (palette= a color scale or a list of colors to use
-        instead), a node in one takes that color, a node in several is drawn
-        as a pie with a slice per community, and nodes in none are lightgray
-        (unassigned= another color). communities: the result of
-        cliquePercolationClusters()/linkCommunities(), any set of sets, or a
-        field listing them (cpm_classes, link_classes, or a class field).
-        hulls=True also shades each community. removePies() goes back to
-        plain nodes."""
+        """Shows overlapping communities: each gets its own color, a node in one
+        takes that color, a node in several is drawn as a pie with a slice per
+        community. removePies() goes back to plain nodes.
+
+        Arguments:
+            communities  the result of cliquePercolationClusters() or
+                         linkCommunities(), any set of sets, or a field listing
+                         them (cpm_classes, link_classes, or a class field)
+            hulls        true also shades each community
+            unassigned   color for nodes in no community (default "lightgray")
+            palette      a color scale or a list of colors for the communities
+                         (default: distinct colors)"""
         g = session.graph
         groups = memberships(communities)
         if not groups:

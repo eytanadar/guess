@@ -641,32 +641,46 @@ def install(session):
     @cmd
     def makeFromPartialCorrelations(filename, columns=None, method="glasso", gamma=None, correlation="pearson",
                                     threshold=False, refit=False, binarize=None, id=None):  # noqa: A002
-        """makeFromPartialCorrelations("survey.csv") builds the network
-        psychologists draw between questionnaire items or symptoms: one node
-        per numeric column, one row per person, and an edge where two
-        variables are still related after every other variable is held
-        fixed (a partial correlation). method:
-        "glasso" (default) shrinks small partial correlations to zero with
-        the graphical lasso and picks the amount by the extended BIC
-        (gamma=0.5; 0 keeps more edges, 1 fewer), as qgraph's EBICglasso;
-        threshold=true also drops entries below a theoretical bound (fewer
-        false edges) and refit=true refits the chosen edges without
-        shrinking. "ggmModSelect" refits each candidate structure without
-        shrinking and then adds or drops single edges while the BIC
-        (gamma=0) improves: better than glasso with many people.
-        "pcor" keeps every partial correlation. "ising" is for yes/no
-        answers (0/1 columns; binarize=k turns values above k into 1):
-        each item is predicted from the rest by L1 logistic regression
-        (IsingFit; gamma=0.25). "mgm" mixes the two: logistic for 0/1
-        columns, linear for the rest (a mixed graphical model).
-        correlation: "pearson", "spearman" (ranks), "polychoric" (answers on
-        short scales as cut-up normal variables) or "auto" (qgraph's
-        cor_auto: polychoric for columns of at most 7 levels). A column
-        named id, text columns and rows with a blank are left out;
-        columns=[...] picks the variables. Edges get `pcor` (signed weight)
-        and `weight` (its size); nodes get `mean`, `strength` and
-        `expected_influence` (negative edges subtract). networkStability()
-        then tests how far to trust it."""
+        """Builds the network psychologists draw between questionnaire items or
+        symptoms: one node per numeric column, one row per person, and an edge
+        where two variables are still related after every other variable is held
+        fixed (a partial correlation). Text columns and rows with a blank are left
+        out. Edges get `pcor` (signed weight) and `weight` (its size); nodes get
+        `mean`, `strength` and `expected_influence` (negative edges subtract).
+        networkStability() then tests how far to trust it. Methods:
+          "glasso"        shrinks small partial correlations to zero with the
+                          graphical lasso and picks the amount by the extended BIC,
+                          as qgraph's EBICglasso
+          "ggmModSelect"  refits each candidate structure without shrinking and
+                          then adds or drops single edges while the BIC improves:
+                          better than glasso with many people
+          "pcor"          keeps every partial correlation
+          "ising"         for yes/no answers (0/1 columns): each item is predicted
+                          from the rest by L1 logistic regression (IsingFit)
+          "mgm"           mixes the two: logistic for 0/1 columns, linear for the
+                          rest (a mixed graphical model)
+
+        Arguments:
+            filename     the data table (CSV), one row per person
+            columns      the columns to use as variables (default: every numeric
+                         column)
+            method       "glasso", "ggmModSelect", "pcor", "ising" or "mgm"
+            gamma        the extended BIC's tuning: 0 keeps more edges, 1 fewer
+                         (default: 0.5 for glasso, 0 for ggmModSelect and pcor, 0.25
+                         for ising and mgm)
+            correlation  "pearson", "spearman" (ranks), "polychoric" (answers on
+                         short scales as cut-up normal variables) or "auto"
+                         (qgraph's cor_auto: polychoric for columns of at most 7
+                         levels)
+            threshold    glasso: true also drops entries below a theoretical bound
+                         (fewer false edges)
+            refit        glasso: true refits the chosen edges without shrinking
+            binarize     for ising: values above this number become 1, the rest 0
+                         (default: the columns are already 0/1)
+            id           a column naming each row, left out of the data (default:
+                         a column named id, if any)
+
+        Example: makeFromPartialCorrelations("survey.csv")"""
         if method not in METHODS:
             raise GuessError(f"method should be one of {', '.join(METHODS)}")
         _, rows, use = read_table(filename, id, columns)
@@ -709,20 +723,23 @@ def install(session):
 
     @cmd
     def networkStability(boots=200, seed=0):
-        """networkStability() asks how far the last makeFromPartialCorrelations
-        network can be trusted, by redoing it on resampled people (Epskamp,
-        Borsboom & Fried 2018). Each edge gets `low` and `high`, the middle
-        95% of its pcor over `boots` resamples with replacement, and `kept`,
-        the share of resamples in which it appears. Then another `boots`
-        subsamples drop 5% to 75% of the people, and the correlation-
-        stability (CS) coefficient of strength and expected influence is the
-        largest share that can go while, in 95% of the subsamples at that
+        """Asks how far the last makeFromPartialCorrelations network can be trusted,
+        by redoing it on resampled people (Epskamp, Borsboom & Fried 2018). Each
+        edge gets `low` and `high`, the middle 95% of its pcor over the resamples
+        with replacement, and `kept`, the share of resamples in which it appears.
+        Then as many subsamples drop 5% to 75% of the people, and the
+        correlation-stability (CS) coefficient of strength and expected influence
+        is the largest share that can go while, in 95% of the subsamples at that
         share, the centralities still correlate at least 0.7 with the full
         network's. Read CS above 0.5 as stable and below 0.25 as not to be
         interpreted. Returns {"strength": cs, "expected influence": cs};
-        differenceTest() then uses the resamples. It refits the network
-        2 x boots times: seconds for ten variables with glasso, longer for
-        many variables, polychoric correlations, ising or mgm."""
+        differenceTest() then uses the resamples. It refits the network 2 x boots
+        times: seconds for ten variables with glasso, longer for many variables,
+        polychoric correlations, ising or mgm.
+
+        Arguments:
+            boots  how many resamples (and as many subsamples)
+            seed   random seed"""
         data = variable_data()
         X, P, opts = data["X"], data["P"], data["opts"]
         rng = np.random.default_rng(seed)
@@ -741,13 +758,18 @@ def install(session):
 
     @cmd
     def differenceTest(a=None, b=None, measure="strength"):
-        """differenceTest(a, b) asks whether node a's strength really differs
-        from node b's, from networkStability()'s resamples (bootnet's
-        bootstrapped difference test): the middle 95% of the resampled
-        differences, significant when it leaves out 0. measure="expected
-        influence", or two edges with measure="edge". With no a and b it
-        prints every significantly different pair. Returns {"difference",
-        "low", "high", "significant"} (a list of them for all pairs)."""
+        """Asks whether node a's strength (or another measure) really differs from
+        node b's, from networkStability()'s resamples (bootnet's bootstrapped
+        difference test): the middle 95% of the resampled differences, significant
+        when it leaves out 0. Returns {"difference", "low", "high", "significant"}
+        (a list of them for all pairs).
+
+        Arguments:
+            a        a node, or an edge for measure="edge" (default: with b
+                     omitted too, prints every significantly different pair)
+            b        the node (or edge) to compare it with
+            measure  "strength", "expected influence", or "edge" to compare two
+                     edges' weights"""
         data = variable_data()
         if "samples" not in data:
             raise GuessError("run networkStability() first")
@@ -788,14 +810,18 @@ def install(session):
 
     @cmd
     def netSimulator(sizes=(100, 250, 500, 1000), reps=20, seed=0):
-        """netSimulator() asks how many people the last
-        makeFromPartialCorrelations network needs (bootnet's netSimulator):
-        it treats that network as the truth, draws `reps` data sets of each
-        size from it (normal data, cut at the observed thresholds when the
-        columns are ordinal) and re-estimates them the same way. Prints and
-        returns, per size, the mean sensitivity (true edges found),
-        specificity (absent edges left out) and correlation of estimated
-        with true edge weights. Gaussian methods only."""
+        """Asks how many people the last makeFromPartialCorrelations network needs
+        (bootnet's netSimulator): it treats that network as the truth, draws data
+        sets of each size from it (normal data, cut at the observed thresholds
+        when the columns are ordinal) and re-estimates them the same way. Prints
+        and returns, per size, the mean sensitivity (true edges found),
+        specificity (absent edges left out) and correlation of estimated with true
+        edge weights. Gaussian methods only.
+
+        Arguments:
+            sizes  the numbers of people to try
+            reps   how many data sets to draw at each size
+            seed   random seed"""
         data = variable_data()
         opts, P, X = data["opts"], data["P"], data["X"]
         if opts["method"] in ("ising", "mgm"):
@@ -893,16 +919,20 @@ def install(session):
 
     @cmd
     def bridgeCentrality(field, weight=None):
-        """bridgeCentrality(community) finds the nodes that tie one group to
-        another (Jones, Ma & McNally 2019), for symptoms that link two
-        disorders or people who link two teams. field gives each node's
-        group. It stores bridge_strength (total size of a node's edges into
-        other groups), bridge_ei (their signed sum: one-step expected
-        influence), bridge_closeness (1 / average distance to the nodes of
-        other groups, edges as long as 1/size) and bridge_betweenness
-        (shortest paths between other groups that pass through it). weight=
-        an edge field; default pcor if there is one, else weight, else 1.
-        Returns the nodes by bridge strength."""
+        """Finds the nodes that tie one group to another (Jones, Ma & McNally 2019),
+        for symptoms that link two disorders or people who link two teams. It
+        stores bridge_strength (total size of a node's edges into other groups),
+        bridge_ei (their signed sum: one-step expected influence),
+        bridge_closeness (1 / average distance to the nodes of other groups, edges
+        as long as 1/size) and bridge_betweenness (shortest paths between other
+        groups that pass through it). Returns the nodes by bridge strength.
+
+        Arguments:
+            field   node field giving each node's group, e.g. community
+            weight  edge field of edge weights (default: pcor if there is one,
+                    else weight, else 1)
+
+        Example: bridgeCentrality(community)"""
         gr = g()
         f = as_field(gr, field, "bridgeCentrality", (NODE,))
         nodes = gr._nodes_list()
@@ -949,22 +979,32 @@ def install(session):
     @cmd
     def makeFromCoexpression(filename, power=None, minSize=20, mergeCut=0.25, signed=False, count=5,
                              id=None, columns=None):  # noqa: A002
-        """makeFromCoexpression("expression.csv") finds co-expression modules
-        as WGCNA does (Zhang & Horvath 2005): one row per gene (the first
-        column or id= names it), one numeric column per sample. Genes are
-        correlated across samples and the correlations raised to a power
-        that makes connectivity roughly scale-free (power=None picks the
-        smallest of 1-10, 12, ..., 20 whose fit R^2 reaches 0.8; signed=true
-        keeps only positive co-expression). Topological overlap (how many
-        strong partners two genes share) is clustered by average linkage
-        and the tree cut top-down while both halves keep at least minSize
-        genes; modules whose eigengenes (first principal component)
-        correlate above 1 - mergeCut are merged. Nodes get `module` (0 =
-        largest; -1 = in no module, WGCNA's grey) and `kME` (correlation
-        with their module's eigengene: hubs are near 1); each gene is linked
-        to its `count` highest-overlap partners (weight = overlap).
-        eigengenes() then relates modules to sample traits. Up to 3000
-        genes: keep the most variable ones. Returns the modules."""
+        """Finds co-expression modules as WGCNA does (Zhang & Horvath 2005): one row
+        per gene, one numeric column per sample. Genes are correlated across
+        samples and the correlations raised to a power that makes connectivity
+        roughly scale-free. Topological overlap (how many strong partners two
+        genes share) is clustered by average linkage and the tree cut top-down;
+        modules whose eigengenes (first principal component) correlate closely
+        are merged. Nodes get `module` (0 = largest; -1 = in no module, WGCNA's
+        grey) and `kME` (correlation with their module's eigengene: hubs are near
+        1); edges carry weight = overlap. eigengenes() then relates modules to
+        sample traits. Up to 3000 genes: keep the most variable ones. Returns the
+        modules.
+
+        Arguments:
+            filename  the expression table (CSV), one row per gene
+            power     the power correlations are raised to (default: the smallest
+                      of 1-10, 12, ..., 20 whose scale-free fit R^2 reaches 0.8)
+            minSize   the tree is cut while both halves keep at least this many
+                      genes
+            mergeCut  modules whose eigengenes correlate above 1 - mergeCut are
+                      merged
+            signed    true keeps only positive co-expression
+            count     each gene is linked to this many highest-overlap partners
+            id        the column naming each gene (default: the first column)
+            columns   the sample columns to use (default: every numeric column)
+
+        Example: makeFromCoexpression("expression.csv")"""
         cols, rows, use = read_table(filename, None, columns)
         idc = id or cols[0]
         if idc not in cols:
@@ -1038,12 +1078,14 @@ def install(session):
 
     @cmd
     def eigengenes(traits=None):
-        """eigengenes() returns each module's eigengene from the last
-        makeFromCoexpression: {module: [one value per sample]}, the
-        module's main up-and-down pattern. eigengenes(traits), with traits
-        a dict {name: [one number per sample]}, instead prints and returns
-        the correlation of every module with every trait and its p-value
-        (Fisher z), WGCNA's module-trait table."""
+        """Each module's eigengene from the last makeFromCoexpression: {module: [one
+        value per sample]}, the module's main up-and-down pattern. With traits it
+        instead prints and returns the correlation of every module with every
+        trait and its p-value (Fisher z), WGCNA's module-trait table.
+
+        Arguments:
+            traits  a dict {name: [one number per sample]} (default: none, return
+                    the eigengenes)"""
         data = getattr(session, "coexpression", None)
         if data is None:
             raise GuessError("run makeFromCoexpression first")

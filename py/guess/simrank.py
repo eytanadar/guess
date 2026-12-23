@@ -77,18 +77,26 @@ def install(session):
 
     @cmd
     def simRank(node=None, count=10, decay=0.8, iterations=10, name="simrank"):
-        """simRank(v1) scores how alike every node is to v1 by SimRank (Jeh and
-        Widom 2002): two nodes are alike when their neighbours are alike, so
-        two papers cited by similar papers match even if no paper cites both.
-        A node is 1 alike with itself; each step away multiplies by decay
-        (0.8). Directed edges use in-neighbours (who points at the node, e.g.
-        who cites a paper); undirected edges use all neighbours. Repeats the
-        update `iterations` times (10: the scores are then within
-        decay^11, about 0.09 at 0.8, of their limit, and the order settles
-        sooner). Stores each node's score against v1 in the field simrank
-        (name= another; 0 for v1 itself) and returns a table of the `count`
-        most alike nodes. simRank() with no node returns the `count` most
-        alike pairs instead. Up to 5000 nodes (it keeps every pair's score)."""
+        """Scores how alike nodes are by SimRank (Jeh and Widom 2002): two nodes
+        are alike when their neighbours are alike, so two papers cited by
+        similar papers match even if no paper cites both. A node is 1 alike with
+        itself. Directed edges use in-neighbours (who points at the node, e.g.
+        who cites a paper); undirected edges use all neighbours. Up to 5000
+        nodes (it keeps every pair's score).
+
+        Arguments:
+            node        the node to compare every other node with; stores each
+                        node's score against it (0 for the node itself) and
+                        returns the most alike nodes. Default: return the most
+                        alike pairs instead
+            count       how many rows the table shows (default 10)
+            decay       how much each step away multiplies the score by (default
+                        0.8)
+            iterations  how many times to repeat the update (default 10: the
+                        scores are then within decay^11, about 0.09 at 0.8, of
+                        their limit, and the order settles sooner)
+            name        node field for the scores, when node is given (default
+                        "simrank")"""
         gr = g()
         if node is not None and not isinstance(node, Node):
             node = gr.getNodeByName(str(node))
@@ -112,19 +120,26 @@ def install(session):
 
     @cmd
     def biRank(field, alpha=0.85, beta=0.85, weight=None, query=None, count=5, name="birank"):
-        """biRank(kind) ranks both sides of a two-mode network together
-        (BiRank, He et al. 2017): a woman ranks high when she goes to
-        high-ranked events, and an event when high-ranked women go. Each
-        tie's push is divided by the square root of both ends' degrees, so a
-        busy node can't win on activity alone. alpha (0.85) is how much the
-        first kind's scores (the field's first value) come from their ties
-        rather than from the prior; beta the same for the other kind. The
-        prior is uniform, or with query= a node or set of nodes the ranking
-        is personalised to them (each side's query nodes share its prior; a
-        side with none in the query gets none). weight= an edge field to use
-        as tie strength. Stores the score in the field birank (name=
-        another; the scores of each kind sum to about 1 with the uniform
-        prior) and returns a table of the `count` top nodes of each kind."""
+        """Ranks both sides of a two-mode network together (BiRank, He et al.
+        2017): a woman ranks high when she goes to high-ranked events, and an
+        event when high-ranked women go. Each tie's push is divided by the
+        square root of both ends' degrees, so a busy node can't win on activity
+        alone. Returns a table of the top nodes of each kind.
+
+        Arguments:
+            field   the node field that says which kind each node is
+            alpha   how much the first kind's scores (the field's first value)
+                    come from their ties rather than from the prior, 0 to below 1
+                    (default 0.85)
+            beta    the same for the other kind (default 0.85)
+            weight  an edge field to use as tie strength (default: every tie
+                    counts 1)
+            query   a node or set of nodes to personalise the ranking to: each
+                    side's query nodes share its prior, and a side with none in
+                    the query gets none (default: a uniform prior)
+            count   how many top nodes of each kind the table shows (default 5)
+            name    node field for the scores; with the uniform prior the scores
+                    of each kind sum to about 1 (default "birank")"""
         from .twomode import two_mode
         gr = g()
         R, C, M, f, _side = two_mode(gr, field, weight=weight, cmd="biRank")

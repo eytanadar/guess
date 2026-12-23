@@ -89,3 +89,16 @@ def test_covariates_remove_sender_term():
     r = val(s, "socialRelations(weight=w, covariates=[age])")
     assert r["coef"]["sender.age"] == pytest.approx(5, abs=0.6)
     assert r["variance"]["sender"] < plain["variance"]["sender"] / 5
+
+
+def test_unweighted_parallel_edges_count_once():
+    s = _s()
+    socialrelations.install(s)
+    _edges(s, [("a", "b"), ("b", "c"), ("c", "d"), ("d", "a"), ("a", "c")], True)
+    before = val(s, "socialRelations()")["mean"]
+    s.run("addDirectedEdge(a, b); addEdge(b, d); addDirectedEdge(d, b)")
+    B = np.zeros((4, 4))
+    for i, j in [(0, 1), (1, 2), (2, 3), (3, 0), (0, 2), (1, 3), (3, 1)]:
+        B[i, j] = 1
+    assert before == pytest.approx(5 / 12)
+    assert val(s, "socialRelations()")["mean"] == pytest.approx(srm(B)[0])

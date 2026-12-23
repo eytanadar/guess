@@ -460,11 +460,16 @@ def install(session):
     # ---- communities ------------------------------------------------------
     @cmd
     def louvainClusters(resolution=1.0, seed=0, name="louvain_class"):
-        """louvainClusters() finds communities by Louvain modularity optimization
-        (Gephi's Modularity statistic) using edge weights, stores each node's
-        community in the louvain_class field (0 = largest; name= another) and returns the
-        communities. louvainClusters() >> color colors by them. resolution > 1 gives more,
-        smaller communities; seed=None varies the result between runs."""
+        """Find communities by Louvain modularity optimization (Gephi's
+        Modularity statistic) using edge weights, store each node's community
+        in a field (0 = largest) and return the communities.
+        louvainClusters() >> color colors by them.
+
+        Arguments:
+            resolution  above 1 gives more, smaller communities; below 1 fewer,
+                        larger ones
+            seed        random seed; None varies the result between runs
+            name        the node field that gets each node's community number"""
         nx = _nx()
         G = to_networkx(g, directed=False)
         if G.number_of_nodes() == 0:
@@ -483,13 +488,20 @@ def install(session):
 
     @cmd
     def modularity(field, resolution=1.0, twoMode=None):
-        """modularity(field): the modularity Q of the partition given by a node
-        field (e.g. modularity(dept), modularity(louvain_class)). resolution=
-        weighs the expected edges as in louvainClusters(resolution=): above 1
-        favors smaller communities. twoMode=kind gives Barber's bipartite
-        modularity Q_B instead (only links across the sides are expected;
-        weighted by the edge field weight if there is one), e.g.
-        modularity(twomode_class, twoMode=kind)."""
+        """The modularity Q of the partition given by a node field, e.g.
+        modularity(dept), modularity(louvain_class).
+
+        Arguments:
+            field       the node field whose values define the groups
+            resolution  weighs the expected edges as in louvainClusters: above
+                        1 favors smaller communities
+            twoMode     a node field marking the two sides of a two-mode
+                        network; gives Barber's bipartite modularity Q_B
+                        instead (only links across the sides are expected;
+                        weighted by the edge field weight if there is one).
+                        Default: ordinary modularity
+
+        Example: modularity(twomode_class, twoMode=kind)"""
         nx = _nx()
         if not isinstance(field, Field) or field.kind != NODE:
             raise GuessError("modularity needs a node field, e.g. modularity(dept)")
@@ -587,15 +599,23 @@ def install(session):
     # ---- structural filters ----------------------------------------------
     @cmd
     def kCore(k):
-        """kCore(k): the nodes of the k-core — the largest subgraph in which every
-        node has at least k neighbors. E.g. showOnly(kCore(3))."""
+        """The nodes of the k-core: the largest subgraph in which every node
+        has at least k neighbors.
+
+        Arguments:
+            k  the least number of neighbors each node keeps
+
+        Example: showOnly(kCore(3))"""
         core = _coreness(g)[0]
         return GSet((n for n in g._nodes_list() if core.get(n, 0) >= int(k)), f"{int(k)}-core")
 
     @cmd
     def egoNetwork(node, depth=1):
-        """egoNetwork(node, depth=1): the node and everything within `depth` hops of
-        it (ignoring direction)."""
+        """The node and everything within a few hops of it (ignoring direction).
+
+        Arguments:
+            node   the center node
+            depth  how many hops out to go"""
         c = _node(node, "egoNetwork's node")
         seen = {c}
         frontier = [c]
@@ -625,13 +645,19 @@ def install(session):
 
     @cmd
     def intraEdges(field):
-        """intraEdges(field): edges whose two endpoints share the field's value
-        (e.g. edges inside each community)."""
+        """Edges whose two endpoints share the field's value (e.g. edges inside
+        each community).
+
+        Arguments:
+            field  a node field, e.g. dept or louvain_class"""
         return _edge_split(field, True)
 
     @cmd
     def interEdges(field):
-        """interEdges(field): edges joining nodes with different values of the field."""
+        """Edges joining nodes with different values of the field.
+
+        Arguments:
+            field  a node field, e.g. dept or louvain_class"""
         return _edge_split(field, False)
 
     @cmd
@@ -643,10 +669,14 @@ def install(session):
 
     @cmd
     def groupsOfSize(field, smallest, largest=None):
-        """groupsOfSize(field, smallest[, largest]): the nodes (or edges) whose
-        value of field is shared by at least smallest (and at most largest)
-        elements — e.g. drop
-        tiny communities with showOnly(groupsOfSize(louvain_class, 5))."""
+        """The nodes (or edges) whose value of a field is shared by a group of
+        a given size, e.g. drop tiny communities with
+        showOnly(groupsOfSize(louvain_class, 5)).
+
+        Arguments:
+            field     a node or edge field whose values define the groups
+            smallest  the fewest members a group may have
+            largest   the most members a group may have (default: no limit)"""
         if not isinstance(field, Field):
             raise GuessError("groupsOfSize needs a field")
         groups = {}
@@ -658,11 +688,17 @@ def install(session):
 
     @cmd
     def showOnly(seq, induced=False):
-        """showOnly(seq) hides every node and edge not in seq: a set of nodes
-        keeps the edges among them; a set with edges keeps just those edges
-        and their endpoints, plus any nodes listed (showOnly(shortestPath(a, b))
-        shows the path and nothing else). induced=true keeps every edge among
-        the shown nodes instead. Undo with showAll(). As subgraph does."""
+        """Hide every node and edge not in seq. Undo with showAll(). As
+        subgraph does.
+
+        Arguments:
+            seq      the nodes and edges to keep: a set of nodes keeps the
+                     edges among them; a set with edges keeps just those edges
+                     and their endpoints, plus any nodes listed
+                     (showOnly(shortestPath(a, b)) shows the path and nothing
+                     else)
+            induced  true keeps every edge among the shown nodes, even when
+                     seq lists edges"""
         keep_n, keep_e = set(), set()
         for x in elements_of(seq):
             if isinstance(x, Node):
@@ -686,17 +722,22 @@ def install(session):
 
     @cmd
     def revealUpTo(step, field="born"):
-        """revealUpTo(step) plays back a network's growth: nodes whose `born`
-        field (or field=) is at most step are shown and the rest hidden, and an
-        edge is shown once both its ends are (and, if edges have the field too,
-        once its own value is at most step). The way to animate a growing
-        network: build the final network first, give every node (and edge) the
-        step it arrives at, lay it out once, center(g.nodes) to fit the final
-        picture, then call revealUpTo(0), revealUpTo(1), ... from a timer, so
-        nodes appear where they will stay. Edges with a `died` field (as
-        makeGrowingNetwork's removed edges have) disappear again from that
-        step on. Returns the nodes and edges that arrive at exactly this step
-        (to highlight them)."""
+        """Play back a network's growth: nodes whose field value is at most
+        step are shown and the rest hidden, and an edge is shown once both its
+        ends are (and, if edges have the field too, once its own value is at
+        most step). Edges with a `died` field (as makeGrowingNetwork's removed
+        edges have) disappear again from that step on. Returns the nodes and
+        edges that arrive at exactly this step (to highlight them).
+
+        Arguments:
+            step   the step to show the network at (a number)
+            field  the node (and optionally edge) field holding the step each
+                   element arrives at
+
+        The way to animate a growing network: build the final network first,
+        give every node (and edge) the step it arrives at, lay it out once,
+        center(g.nodes) to fit the final picture, then call revealUpTo(0),
+        revealUpTo(1), ... from a timer, so nodes appear where they will stay."""
         fname = getattr(field, "name", field)
         has_e = fname in g.edge_schema
         if fname not in g.node_schema:
@@ -726,11 +767,16 @@ def install(session):
     # ---- paths -------------------------------------------------------------
     @cmd
     def shortestPath(source, target, weight=None):
-        """shortestPath(source, target): the nodes and edges of a shortest path
-        from source to target (following edge direction), or an empty set if
-        there is none. weight= an edge field read as each edge's length
-        (weight="weight", weight=km); None counts hops. E.g.
-        shortestPath(v1, v9).color = red"""
+        """The nodes and edges of a shortest path from source to target
+        (following edge direction), or an empty set if there is none.
+
+        Arguments:
+            source  the start node
+            target  the end node
+            weight  an edge field read as each edge's length (weight="weight",
+                    weight=km); None counts hops
+
+        Example: shortestPath(v1, v9).color = red"""
         nx = _nx()
         a, b = _node(source, "source"), _node(target, "target")
         G = to_networkx(g)
@@ -761,16 +807,25 @@ def install(session):
     @cmd
     def heatMap(node, start="#d7191c", end="#2c7bb6", middle="#8e5fbf", unreachable="#bdbdbd",
                 spread=True, palette=None, name="hops"):
-        """heatMap(node) colors every node by its distance (hops, ignoring
-        direction) from node: red at the node, through violet, to blue for the
-        farthest, gray if unreachable. The distance is stored in the hops
-        field (-1 if unreachable; name= another), which is returned.
-        spread=True (default) spaces the colors by how many nodes are at
-        each distance, so every band is visible; spread=False spaces them by
-        distance alone. start, middle, end and unreachable change the colors
-        (middle=None: a straight blend); palette= uses a color scale
-        instead, heatMap(v1, palette="magma_r") (see palettes). Gephi's
-        heat map tool."""
+        """Color every node by its distance (hops, ignoring direction) from a
+        node: red at the node, through violet, to blue for the farthest, gray
+        if unreachable. The distance is stored in a node field (-1 if
+        unreachable), which is returned. Gephi's heat map tool.
+
+        Arguments:
+            node         the node to measure from
+            start        color of the node itself
+            end          color of the farthest nodes
+            middle       color halfway; None blends straight from start to end
+            unreachable  color of nodes with no path to node
+            spread       true spaces the colors by how many nodes are at each
+                         distance, so every band is visible; false spaces
+                         them by distance alone
+            palette      a color scale to use instead of start/middle/end,
+                         e.g. "magma_r" (see palettes)
+            name         the node field that gets the distances
+
+        Example: heatMap(v1, palette="magma_r")"""
         from . import scales
         scale = None if palette is None else scales.get(palette)
         c = _node(node, "heatMap's node")
@@ -816,8 +871,12 @@ def install(session):
 
     @cmd
     def paint(node, color, depth=0):
-        """paint(node, color, depth=0) colors a node, and with depth=k everything
-        within k hops of it (Gephi's brush)."""
+        """Color a node and, optionally, everything near it (Gephi's brush).
+
+        Arguments:
+            node   the node to color
+            color  the color to give it
+            depth  also color everything within this many hops of it"""
         for n in egoNetwork(node, depth):
             n.color = color
 
@@ -826,10 +885,15 @@ def install(session):
 
     @cmd
     def setStyle(items, **fields):
-        """setStyle(items, color=red, size=20, style="diamond", width=3, ...) sets the
-        fields on every node and edge in items that has them: size sets a node's
-        width and height, width an edge's width (a node's width is its size), and
-        an edge skips node-only fields such as style. The Edit bar's Brush runs it."""
+        """Set fields, given as keywords, on every node and edge in items that
+        has them: size sets a node's width and height, width an edge's width (a
+        node's width is its size), and an edge skips node-only fields such as
+        style. The Edit bar's Brush runs it.
+
+        Arguments:
+            items  the nodes and edges to change
+
+        Example: setStyle(items, color=red, size=20, style="diamond", width=3)"""
         for x in elements_of(items):
             for k, v in fields.items():
                 if k == "size":
@@ -846,11 +910,15 @@ def install(session):
 
     @cmd
     def styleLike(items, source):
-        """styleLike(items, source) gives the nodes (or edges) in items the look of
-        source, a node (or an edge): color, outline, shape, size and label style
-        (an edge's color, width, line, arrowhead and label style). Names, labels
-        and other fields stay. New nodes and edges drawn in Edit mode take the look
-        of the last one edited."""
+        """Give nodes (or edges) the look of another one: color, outline, shape,
+        size and label style (an edge's color, width, line, arrowhead and label
+        style). Names, labels and other fields stay. New nodes and edges drawn
+        in Edit mode take the look of the last one edited.
+
+        Arguments:
+            items   the nodes or edges to restyle (only those of the same kind
+                    as source change)
+            source  the node or edge to copy the look from"""
         kind = NODE if isinstance(source, Node) else EDGE
         for x in elements_of(items):
             if isinstance(x, Node) == (kind == NODE):

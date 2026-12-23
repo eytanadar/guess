@@ -16,14 +16,15 @@ def install(session):
         return session.graph
 
     def makeFromMap(region="usa"):
-        """makeFromMap("usa") makes the network of the lower 48 US states, an
-        edge wherever two share a border (touching at a single point, like
-        the Four Corners, doesn't count); makeFromMap("world") does the same
-        for countries.
-        Nodes get `abbrev`, `latitude`, `longitude` (and `continent` for
-        countries) and are placed on a map. Such networks are planar (when
-        each region is one piece of land), which is why four colors always
-        suffice to color a map. Data: Natural Earth 1:50m, public domain."""
+        """Makes the network of neighboring regions on a map: an edge wherever two
+        share a border (touching at a single point, like the Four Corners,
+        doesn't count). Nodes get `abbrev`, `latitude`, `longitude` (and
+        `continent` for countries) and are placed on a map. Such networks are
+        planar (when each region is one piece of land), which is why four colors
+        always suffice to color a map. Data: Natural Earth 1:50m, public domain.
+
+        Arguments:
+            region  "usa" (default; the lower 48 states) or "world" (countries)"""
         from . import regiondata
         key = str(region).lower()
         data = {"usa": regiondata.USA, "us": regiondata.USA, "world": regiondata.WORLD}.get(key)
@@ -47,14 +48,17 @@ def install(session):
             session.ns["geoLayout"](projection="equirectangular", map="world")
 
     def colorGraph(strategy="DSATUR", show=True, name="color_class"):
-        """colorGraph() gives every node a color class (color_class, 0, 1,
-        2, ...; name= another field) so that no two neighbors share one,
-        using as few as it can find (greedy coloring; strategy "DSATUR"
-        (default), "largest_first", "smallest_last" or "random_sequential");
-        show=true also colors the nodes by class. Returns the classes (as
-        groups, largest first: len(colorGraph()) is the number of colors).
-        Planar networks (maps) never need more than four, though greedy
-        methods sometimes use five."""
+        """Gives every node a color class (0, 1, 2, ...) so that no two neighbors
+        share one, using as few as it can find (greedy coloring). Returns the
+        classes (as groups, largest first: len(colorGraph()) is the number of
+        colors). Planar networks (maps) never need more than four, though greedy
+        methods sometimes use five.
+
+        Arguments:
+            strategy  the order nodes are colored in: "DSATUR" (default),
+                      "largest_first", "smallest_last" or "random_sequential"
+            show      true (default) also colors the nodes by class
+            name      node field to store the class in (default "color_class")"""
         import networkx as nx
         strategies = {"dsatur": "saturation_largest_first", "largest_first": "largest_first",
                       "smallest_last": "smallest_last", "random_sequential": "random_sequential"}
@@ -77,13 +81,16 @@ def install(session):
         return n.x + n.width / 2, n.y + n.height / 2
 
     def edgeCrossings(pairs=False):
-        """edgeCrossings() counts the pairs of edges that cross in the current
-        drawing, with edges as they are drawn: straight, routed through bends
-        (bundling, orthogonal routing) or curved (curvedEdges); edges sharing
-        a node don't count. pairs=true returns the crossing pairs instead, e.g.
-        for e1, e2 in edgeCrossings(pairs=true): e1.color = red. A planar
-        network can be drawn with no crossings; finding such a drawing is
-        another matter."""
+        """Counts the pairs of edges that cross in the current drawing, with edges
+        as they are drawn: straight, routed through bends (bundling, orthogonal
+        routing) or curved (curvedEdges); edges sharing a node don't count. A
+        planar network can be drawn with no crossings; finding such a drawing is
+        another matter.
+
+        Arguments:
+            pairs  true returns the crossing pairs of edges instead of the count
+
+        Example: for e1, e2 in edgeCrossings(pairs=true): e1.color = red"""
         from .edgepaths import edge_path
         gr = g()
         k = getattr(session.view, "curvature", 0.0) if gr is session.graph else 0.0
@@ -149,16 +156,23 @@ def install(session):
         return out if pairs else count
 
     def expandLayers(field, order=None, directed=False, name="layers"):
-        """expandLayers(kind) turns a multiplex network (one set of nodes,
-        several kinds of edge, told apart by the edge field `kind`) into a
-        multilayer one in a new graph tab: a copy of every node in each layer
-        it has edges in, the layer's edges between the copies, and
-        "interlayer" edges joining each node's copies in consecutive layers
-        (order= a list of the layer values; default sorted). directed=true
-        points the interlayer edges forward, as for time: a temporal network
-        where nothing travels back in time. Copies keep the node's position
-        and get `layer` and `original`; run isometricLayout(layer) to stack
-        the layers. use(name) goes back to the original (the message names it)."""
+        """Turns a multiplex network (one set of nodes, several kinds of edge, told
+        apart by an edge field) into a multilayer one in a new graph tab: a copy
+        of every node in each layer it has edges in, the layer's edges between
+        the copies, and "interlayer" edges joining each node's copies in
+        consecutive layers. Copies keep the node's position and get `layer` and
+        `original`; run isometricLayout(layer) to stack the layers. use(name)
+        goes back to the original (the message names it).
+
+        Arguments:
+            field     the edge field whose values are the layers
+            order     a list of the layer values, in order (default: sorted);
+                      edges with other values are left out
+            directed  true points the interlayer edges forward, as for time: a
+                      temporal network where nothing travels back in time
+            name      the new graph's name (default "layers")
+
+        Example: expandLayers(kind)"""
         from .model import as_field
         gr = g()
         f = as_field(gr, field, "expandLayers")
@@ -202,12 +216,15 @@ def install(session):
         print(f"{len(values)} layers: {', '.join(map(str, values))}")
 
     def spectrum(matrix="laplacian"):
-        """spectrum() returns the eigenvalues of the graph Laplacian L = D - A,
-        smallest first; spectrum("adjacency") those of A (largest first),
-        spectrum("normalized") of the normalized Laplacian I - D^-1/2 A D^-1/2.
-        Direction and weights are ignored (edges count once each way). The
-        Laplacian has as many zero eigenvalues as the network has
-        components; the second smallest is the algebraic connectivity."""
+        """Returns the eigenvalues of a matrix of the graph (visible nodes and
+        edges). Direction and weights are ignored (edges count once each way).
+        The Laplacian has as many zero eigenvalues as the network has
+        components; the second smallest is the algebraic connectivity.
+
+        Arguments:
+            matrix  "laplacian" (default; L = D - A, smallest first),
+                    "adjacency" (A, largest first) or "normalized" (the
+                    normalized Laplacian I - D^-1/2 A D^-1/2, smallest first)"""
         import numpy as np
         nodes = [n for n in g().nodes if n.visible]
         idx = {n._id: i for i, n in enumerate(nodes)}
@@ -233,10 +250,13 @@ def install(session):
         return sorted(vals, reverse=(m == "adjacency"))
 
     def plotSpectrum(matrix="laplacian"):
-        """plotSpectrum() charts the eigenvalues of the Laplacian (or
-        "adjacency", "normalized") in order, one dot each: count the zeros
-        to count components; a small second eigenvalue means the network
-        nearly splits in two."""
+        """Charts the eigenvalues in order, one dot each: count the zeros of the
+        Laplacian to count components; a small second eigenvalue means the
+        network nearly splits in two.
+
+        Arguments:
+            matrix  "laplacian" (default), "adjacency" or "normalized", as for
+                    spectrum()"""
         vals = spectrum(matrix)
         name = {"laplacian": "Laplacian", "adjacency": "adjacency matrix"}.get(str(matrix).lower(), "normalized Laplacian")
         return session.ns["plotLine"]([(i + 1, v) for i, v in enumerate(vals)], title=f"Eigenvalues of the {name}",
@@ -283,15 +303,19 @@ def install(session):
         return 100.0 if not count else 100 - 100 * (total / count) / math.pi
 
     def lombardiEdges(iterations=300, maxAngle=70, live=None):
-        """lombardiEdges() turns the edges into circular arcs, without moving
-        any node, so that each node's edges leave it as evenly spread as
-        possible (a "near-Lombardi" drawing, after the artist Mark Lombardi;
-        Chernobelskiy et al., GD 2011). Each edge's bend is the angle, in
-        degrees, at which it leaves its ends, stored in its `arc` field (0 =
-        straight; at most `maxAngle`). Returns lombardiness() before and after.
-        straightenEdges() undoes it. live=true also keeps it so: dragging a
-        node refits the arcs of its edges as it moves; live=false stops that
-        (the arcs stay)."""
+        """Turns the edges into circular arcs, without moving any node, so that
+        each node's edges leave it as evenly spread as possible (a
+        "near-Lombardi" drawing, after the artist Mark Lombardi; Chernobelskiy
+        et al., GD 2011). Each edge's bend is the angle, in degrees, at which it
+        leaves its ends, stored in its `arc` field (0 = straight). Returns
+        lombardiness() before and after. straightenEdges() undoes it.
+
+        Arguments:
+            iterations  how many rounds of adjusting the arcs (default 300)
+            maxAngle    the largest bend, in degrees (default 70)
+            live        true also keeps it so: dragging a node refits the arcs of
+                        its edges as it moves; false stops that (the arcs stay,
+                        and nothing else is done). Default: leave as it is"""
         if live is not None:
             view = session.view
             view.lombardi = bool(live)
@@ -340,17 +364,20 @@ def install(session):
             view.changed()
 
     def lombardiLayout(iterations=400, seed=0):
-        """lombardiLayout() makes a Lombardi-style drawing: circular-arc edges,
-        with each node's edges leaving it at (nearly) equal angles. It is the
-        tangent-based spring embedder of Chernobelskiy et al. (GD 2011):
-        attraction (d - k)/d along edges and repulsion k^2/d^3 between all
-        pairs place the nodes, while a tangential force turns each edge's
-        chord so that the angles both ends want for it agree, and each
-        node's fan of edge tangents turns to fit; edges then get the arc
-        that matches (stored in `arc`, as by lombardiEdges). Returns
-        lombardiness() of the straight-line drawing it starts from and of
-        the result. Best for small and medium graphs (up to a few hundred
-        nodes)."""
+        """Makes a Lombardi-style drawing: circular-arc edges, with each node's
+        edges leaving it at (nearly) equal angles. It is the tangent-based
+        spring embedder of Chernobelskiy et al. (GD 2011): attraction (d - k)/d
+        along edges and repulsion k^2/d^3 between all pairs place the nodes,
+        while a tangential force turns each edge's chord so that the angles both
+        ends want for it agree, and each node's fan of edge tangents turns to
+        fit; edges then get the arc that matches (stored in `arc`, as by
+        lombardiEdges). Returns lombardiness() of the straight-line drawing it
+        starts from and of the result. Best for small and medium graphs (up to a
+        few hundred nodes).
+
+        Arguments:
+            iterations  how many steps to run (default 400)
+            seed        seed for the random starting positions (default 0)"""
         import random
         nodes = [n for n in g().nodes if n.visible]
         if not nodes:

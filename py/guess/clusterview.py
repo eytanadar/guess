@@ -186,24 +186,34 @@ def install(session):
     @cmd
     def clusterGallery(field=None, relayout=False, count=60, order="size", columns=None, live=False, images=False,
                        side="right"):
-        """clusterGallery(louvain_class) opens a gallery with a small drawing of each
-        group of a node field (largest first, up to count), each scaled to fit
-        its tile. relayout=true lays each group out on its own (a spring
-        layout of just its nodes and the edges among them) instead of keeping
-        its place in the whole drawing. Hovering a tile highlights its nodes,
+        """Open a gallery with a small drawing of each group of a node field,
+        each scaled to fit its tile. Hovering a tile highlights its nodes,
         clicking selects them; pointing at nodes in the graph lights up their
-        tiles. With no field, the newest clustering (a *_class field).
-        order= sets the order of the tiles: "size" (largest first, the default),
-        "value" (by the field's value), a numeric node field (highest group
-        average first, e.g. order=pagerank), or a list of values; a leading
-        "-" reverses it ("-size": smallest first). columns=1 shows one tile
-        per row (wider tiles); the default fits as many as the panel allows.
-        live=true redraws it after every change to the graph (or click Live
-        on the panel). images=true draws each tile as a picture (PNG) instead
-        of SVG, which is much lighter with many or big clusters (count=500).
-        side="bottom" puts the tiles in one long row under the graph instead.
-        Any groups can go in a gallery too: groupBy(dept) >> gallery.
-        (clusterView is its old name.)"""
+        tiles. Any groups can go in a gallery too: groupBy(dept) >> gallery.
+        (clusterView is its old name.)
+
+        Arguments:
+            field     the node field whose groups to show (default: the
+                      newest clustering, a *_class field)
+            relayout  true lays each group out on its own (a spring layout of
+                      just its nodes and the edges among them) instead of
+                      keeping its place in the whole drawing
+            count     the most tiles to show
+            order     the order of the tiles: "size" (largest first),
+                      "value" (by the field's value), a numeric node field
+                      (highest group average first, e.g. order=pagerank), or
+                      a list of values; a leading "-" reverses it ("-size":
+                      smallest first)
+            columns   tiles per row, e.g. 1 for wider tiles (default: as many
+                      as the panel allows)
+            live      true redraws it after every change to the graph (or
+                      click Live on the panel)
+            images    true draws each tile as a picture (PNG) instead of SVG,
+                      much lighter with many or big clusters (count=500)
+            side      "right" (a panel beside the graph) or "bottom" (one
+                      long row of tiles under the graph)
+
+        Example: clusterGallery(louvain_class)"""
         g = session.graph
         from .model import as_field
         f = _guess_field(g) if field is None else as_field(g, field)
