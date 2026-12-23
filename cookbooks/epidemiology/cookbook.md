@@ -776,6 +776,50 @@ them.
 
 **See also.** [Case study: trace backwards](#case-study-trace-backwards-advanced).
 
+# Hidden populations
+
+## How many people inject drugs? [Intermediate]{.level}
+
+**You want** to estimate the size of a group nobody can count directly,
+from a survey that only asks "how many people do you know who ...?".
+
+::: ingredients
+**Ingredients:** `scaleup-SIMULATED.csv` · `scaleUp`
+:::
+
+```python
+known = {"michael": 4800, "nurses": 9500, "postal_workers": 2200, "twins": 21000, "new_mothers": 12000, "teachers": 14000}
+scaleUp("scaleup-SIMULATED.csv", known=known, hidden="injects_drugs", N=1000000, visibility=0.7, seed=1);
+sortBy(netsize)[-3:] >> table(netsize, true_netsize)
+```
+
+**How it works.** Groups of known size tell us how many people each
+respondent knows: someone who knows 5 of the city's 4,800 Michaels probably
+knows about a thousand people (the network scale-up method, Killworth et
+al. 1998). The hidden group is then the same share of the city as it is of
+all the respondents' acquaintances. `scaleUp` makes each respondent a node
+with a `netsize` field, and as a check estimates each known group from the
+others.
+
+In this simulated city of a million, respondents know 650 people on
+average (median 543); the very largest network sizes are overestimated
+(4,000 against a true 2,982). Every known group comes back within 5% of its
+true size. Teachers' overdispersion is 5.1 against 1.0–1.7 for the others:
+some respondents move in teaching circles and some do not. Without a
+correction, people who inject drugs come out at 3,814 (95% 3,360–4,311).
+Respondents only know about 70% of the users among their acquaintances, so
+`visibility=0.7` raises this to 5,449 (95% 4,800–6,159). The planted truth
+is 6,000.
+
+**Pitfalls.**
+
+- *Visibility is a guess.* People hide stigmatized behaviour, and the
+  correction factor has to come from a separate study. Without it the
+  estimate is a floor.
+- *Clustered groups.* A known group with high overdispersion (here
+  teachers) inflates the network sizes of people inside it. Drop it or
+  replace it with a group spread more evenly.
+
 # Travel
 
 ## How far is it, for an epidemic? [Advanced]{.level}

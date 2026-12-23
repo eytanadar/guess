@@ -145,7 +145,7 @@ def install(session):
         return table([{"node": nodes[k], "dominates": int(down[k]), "ties": int(ties[k])} for k in top])
 
     @cmd
-    def rankIntervals(expected=True, samples=1000, seed=0, top=10):
+    def rankIntervals(expected=True, samples=1000, seed=0, count=10):
         """rankIntervals() gives each node the best and worst rank (1 = most
         central) it can have under any centrality index that respects
         neighbourhood inclusion (see dominance()): rank_best is 1 + the
@@ -157,7 +157,7 @@ def install(session):
         chain (seed= for repeatable numbers). The estimate is rough: on a few
         dozen nodes it is typically within half a rank, and on thousands of
         nodes the chain mixes slowly, so read it as a coarse ordering. Prints
-        how many nodes have a fixed rank and returns a table of the `top`
+        how many nodes have a fixed rank and returns a table of the `count`
         nodes by expected rank (by best rank with expected=False).
         Example: rankIntervals(samples=2000)."""
         gr, nodes, D, S = relation()
@@ -180,6 +180,6 @@ def install(session):
         print(f"{fixed} of {n} nodes have a fixed rank; the average interval spans "
               f"{float((worst - best).mean()) + 1:.1f} ranks; fields rank_best, rank_worst"
               + (", rank_expected" if expected else "") + " added")
-        order = sorted(range(n), key=lambda k: (mean[k] if mean is not None else 0, best[k], worst[k]))[:max(1, int(top))]
+        order = sorted(range(n), key=lambda k: (mean[k] if mean is not None else 0, best[k], worst[k]))[:max(1, int(count))]
         return table([{"node": nodes[k], "best": int(best[k]), "worst": int(worst[k]),
                        **({"expected": round(float(mean[k]), 2)} if mean is not None else {})} for k in order])

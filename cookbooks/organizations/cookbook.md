@@ -103,6 +103,36 @@ friendship carries different things from advice.
 
 **See also.** [*SNA: Which kind of central?*](GUESS-for-sna.html#which-kind-of-central-basic).
 
+## Is it the asker, the asked, or the pair? [Intermediate]{.level}
+
+**You want** to know why one manager goes to another for advice. Is it
+because some people ask everyone? Because some people are asked by
+everyone? Or because of something about that particular pair? The social
+relations model splits every ask/don't-ask into those three parts and says
+how much each matters.
+
+::: ingredients
+**Ingredients:** `org-hightech.gdf` · `socialRelations`
+:::
+
+```python
+makeFromGDF("org-hightech.gdf")
+r = socialRelations(edges=(relation == "advice"))
+[(n, round(n.srm_sender, 2), round(n.srm_receiver, 2), n.title) for n in sorted(g.nodes, key=lambda n: -n.srm_receiver)[:5]] >> table
+socialRelations(edges=(relation == "advice"), covariates=[level]);
+```
+
+**How it works.** Of the variance in who asks whom, 26% is the asker, 13%
+the person asked and 61% the particular pair. The most-asked are the vice
+presidents `m2` (+0.43), `m18` (+0.32) and `m21` (+0.30), then the president
+`m7` (+0.20); `m18` also asks more than most (+0.41). The generalized
+reciprocity correlation is −0.32: people who ask a lot tend to be asked
+less. The dyadic correlation is +0.27: when one person in a pair asks more
+than expected, the other tends to as well. With `covariates=[level]` the
+receiver share falls from 13% to 6%, so rank explains most of who gets
+asked. For friendship (`relation == "friends"`) the receiver share is only
+3% and the pair accounts for 74%.
+
 ## Do people ask their own boss? [Intermediate]{.level}
 
 **You want** to know, for each boss, how many of the people who report to
@@ -239,6 +269,40 @@ Together these explain only 10% of the variation (R² = 0.10): most of who
 asks whom in this firm is not in the chart.
 
 **See also.** [*SNA: Does one relation predict another? (QAP)*](GUESS-for-sna.html#does-one-relation-predict-another-qap-advanced).
+
+## Who emails whom next? [Advanced]{.level}
+
+**You want** to know why each email went to the person it did. Was it
+habit, answering someone who wrote first, a friend of a friend, or staying
+inside the team? A relational event model reads the log of emails in
+order. For each email, it asks what made that pair likelier than every
+other pair that could have written at that moment.
+
+::: ingredients
+**Ingredients:** `emails-SIMULATED.gdf` · `relationalEvents`
+:::
+
+```python
+makeFromGDF("emails-SIMULATED.gdf")
+fit = relationalEvents(day, covariates=["team"])
+```
+
+**How it works.** Each of the 1200 emails is one choice among all 870
+ordered pairs of the 30 people, with the terms counted over the emails
+before it. Answering is the strongest habit: having been emailed by someone
+multiplies the rate of writing back by 2.70 (reciprocity 0.99, se 0.08).
+Writing again to someone already written to multiplies it by 2.33 (inertia
+0.85). A shared contact adds a factor of 1.58 (transitivity 0.46), and being
+in the same team 3.86 (1.35). Busy senders and popular receivers add
+nothing (senderOut −0.06, p = 0.51; receiverIn 0.02, p = 0.84). That matches
+the simulation, which planted 0.8 inertia, 1.0 reciprocity, 0.3
+transitivity and 1.2 for the same team, and nothing for activity or
+popularity.
+
+**Variations.** `controls=10` compares each email with 10 random pairs
+instead of all 870, which is how long logs stay fast. The estimates are
+close (inertia 0.86, reciprocity 1.08, same team 1.30) with wider standard
+errors.
 
 ## Who sees the organization as it is? [Advanced]{.level}
 
@@ -423,6 +487,44 @@ betweenness: Boston partners `a24`, `a16` and `a19` gain most, the
 likely new routes.
 
 **See also.** [*SNA: What if these people leave?*](GUESS-for-sna.html#what-if-these-people-leave-intermediate).
+
+## What if some people didn't answer? [Intermediate]{.level}
+
+**You have** a survey where some people never filled in the form. Others
+still named them, but their own ties are missing, so they look like
+loners. **You want** a sensible guess at those ties, and to know how good
+it is. To test it, we hide ten lawyers' friendship nominations and see how
+many each method gets back.
+
+::: ingredients
+**Ingredients:** `org-lawfirm.gdf` · `imputeTies`
+:::
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+remove(relation != "friends");
+skipped = [a5, a12, a19, a26, a33, a40, a47, a54, a61, a68]   # pretend these ten never answered
+hidden = [(e.node1, e.node2) for e in g.edges if e.node1 in skipped]
+remove([e for e in g.edges if e.node1 in skipped]);
+right = {}
+for m in ["reconstruct", "preferential", "model"]:
+    new = imputeTies(missing=skipped, method=m, covariates=[office, status])
+    right[m] = [t for t in [(e.node1, e.node2) for e in new] if t in hidden]
+    remove(new);
+found = lambda m, v: len([t for t in right[m] if t[0] == v])
+[(v, len([t for t in hidden if t[0] == v]), found("reconstruct", v), found("preferential", v), found("model", v)) for v in skipped] >> table(columns=["lawyer", "hidden", "reconstruct", "preferential", "model"])
+```
+
+**How it works.** The ten lawyers named 76 friends between them.
+Reconstruction guesses 78 ties and 35 are right. It works because
+friendship is mostly mutual: the model's reciprocity coefficient is +2.98,
+the largest it fits. The model guesses 90 and gets 29 right; it also learns
+that friends share an office (+1.30) and a status (+1.13). Preferential
+attachment gets 10 of 100 right, about what random ties at this network's
+density (12%) would give: popularity alone says little about who one person
+counts as a friend. The misses are uneven. `a12` named 22 friends and
+reconstruction finds 8; `a33` named 12 and only 2 are found, because few of
+the people `a33` named named `a33` back.
 
 ## Is advice a ladder? [Intermediate]{.level}
 

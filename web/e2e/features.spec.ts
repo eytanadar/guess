@@ -183,6 +183,20 @@ test("open GEXF and CSV files", async ({ page }) => {
   await expect(page.locator(".cell").last()).toContainText("2 1");
 });
 
+test("a project zip: exportProject downloads it, opening it runs __init__.gy", async ({ page }) => {
+  const errors = await boot(page);
+  const dl = page.waitForEvent("download");
+  await run(page, `exportProject("p.zip", script="makeSample('florentine')\\nk = 7")`);
+  const zip = readFileSync((await (await dl).path())!);
+  await run(page, 'makeSample("karate")');
+  await page.locator("#file").setInputFiles({ name: "p.zip", mimeType: "application/zip", buffer: zip });
+  await expect(page.locator(".cell").last()).toContainText('openProject("upload/p.zip")');
+  await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
+  await run(page, "print(len(g.nodes), k)");
+  await expect(page.locator(".cell").last()).toContainText("15 7");
+  expect(errors).toEqual([]);
+});
+
 test("box and lasso selection, group drag, select()", async ({ page }) => {
   const errors = await boot(page);
   await run(page, "center()");

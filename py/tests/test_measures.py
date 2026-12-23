@@ -264,10 +264,29 @@ def test_predict_links_can_add_them(s):
     pairs = ev(s, "predictLinks(5, show=false)")
     run(s, "predictLinks(5, add=true, show=false)")
     assert len(s.graph._edges) == 78 + 5
-    added = ev(s, "[(e.node1.name, e.node2.name) for e in g.edges if e.predicted == 'adamic_adar']")
-    assert sorted(map(sorted, added)) == sorted(sorted((a.name, b.name)) for a, b, _ in pairs)
+    added = ev(s, "[(e.node1.name, e.node2.name, e.predicted) for e in g.edges if e.predicted != None]")
+    assert sorted((*sorted((a, b)), sc) for a, b, sc in added) == sorted(
+        (*sorted((a.name, b.name)), sc) for a, b, sc in pairs)       # each edge holds its score
     run(s, "undo()")
     assert len(s.graph._edges) == 78
+
+
+def test_predict_links_threshold_filter_and_warning(s):
+    karate(s)
+    every = ev(s, "predictLinks(count=None, threshold=0, show=false)")
+    strong = ev(s, "predictLinks(count=None, threshold=2, show=false)")
+    assert strong == [r for r in every if r[2] >= 2] and 0 < len(strong) < len(every)
+    assert ev(s, "predictLinks(3, threshold=2, show=false)") == strong[:3]
+    s.rec.clear()
+    assert not s.run("predictLinks(count=None)")
+    run(s, "predictLinks(10, add=true, show=false)")
+    weak = ev(s, "len(predicted < 2)")
+    run(s, "remove(predicted < 2)")                  # real edges have no predicted value and stay
+    assert len(s.graph._edges) == 78 + 10 - weak
+    s.rec.clear()
+    run(s, "predictLinks(5, add=true, show=false)")
+    warned = [m["text"] for m in s.rec.msgs if "already have a predicted value" in str(m.get("text", ""))]
+    assert warned and f"{10 - weak} edges" in warned[0]
 
 
 def test_evaluate_links(s):

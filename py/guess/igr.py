@@ -792,17 +792,23 @@ def install(session):
 
     @cmd
     def predictLinks(count=20, method="adamic_adar", show=True, add=False, name="predicted", twoMode=None,
-                     fields=None):
+                     fields=None, threshold=None):
         """predictLinks() lists likely missing edges: pairs of nodes that aren't
         linked but share neighbors, scored by "adamic_adar" (shared neighbors,
         rare ones counting more), "jaccard", "common" (count of shared
         neighbors) or "resource" (resource allocation). A node's neighbors
         never include itself, so self-loops are ignored (networkx and igraph
         count a loop as 2 in degree, and differ unless loops are dropped).
-        Returns the `count` pairs as (node, node, score), best first. add=true also adds them as
-        edges, marked with the method's name in the edge field predicted
-        (name= another; showOnly(predicted != None) shows them; undo() takes
-        them away).
+        Returns the `count` pairs as (node, node, score), best first;
+        threshold=0.5 keeps only pairs scoring at least 0.5 (count=None: all
+        of them). Scores are on each method's own scale (jaccard 0-1, the
+        others grow with shared neighbours), so a threshold suits one method.
+        add=true also adds them as edges with their score in the edge field
+        predicted (name= another), so remove(predicted < 0.5) drops weak ones,
+        showOnly(predicted != None) shows them all, colorize(predicted) draws
+        their strength, and undo() takes them away. Edges added by an earlier
+        add=true count as real ties: remove(predicted != None) first for a
+        fresh prediction (it warns when there are some).
         In a two-mode network the two ends of a missing link share no
         neighbors, so give the side field: predictLinks(twoMode=kind) scores
         only pairs across the sides, by "l3" (paths of length 3, each counted
@@ -818,9 +824,12 @@ def install(session):
         evaluateLinks() tests how well a method would have predicted."""
         if twoMode is not None and fields is not None:
             raise GuessError("predictLinks: give twoMode= or fields=, not both")
+        if add:
+            warn_predicted(name)
         if twoMode is not None:
             m = "l3" if method == "adamic_adar" else str(method).lower()
-            return predicted_tail(two_mode_scores(twoMode, m, int(count)), m, show, add, name)
+            out = two_mode_scores(twoMode, m, None if count is None and threshold is not None else int(count or 0))
+            return predicted_tail(keep(out, count, threshold), m, show, add, name)
         from .measures import attribute_groups, link_scores
         need("predictLinks")
         I = undirected()
@@ -829,9 +838,26 @@ def install(session):
         m = str(method).lower()
         groups = attribute_groups(g(), fields, I.nodes, "predictLinks") if fields is not None else ()
         scores = link_scores(nbrs, m, groups)
-        best = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:int(count)]
+        best = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
         out = [(I.nodes[a], I.nodes[b], round(s, 4)) for (a, b), s in best]
-        return predicted_tail(out, m, show, add, name)
+        return predicted_tail(keep(out, count, threshold), m, show, add, name)
+
+    def keep(out, count, threshold):
+        """The best `count` (all if None) of the scored pairs at or above threshold."""
+        if count is None and threshold is None:
+            raise GuessError("predictLinks: give count= or threshold= (count=None alone would add every pair)")
+        if threshold is not None:
+            out = [r for r in out if r[2] >= float(threshold)]
+        return out if count is None else out[:int(count)]
+
+    def warn_predicted(name):
+        fname = str(getattr(name, "name", name))
+        f = g().edge_schema.get(fname)
+        old = [e for e in g()._edges_list() if f is not None and f.get(e) is not None]
+        if old:
+            print(f"warning: {len(old)} edges already have a {fname} value from an earlier predictLinks(add=true). "
+                  f"They count as real ties now, so they shape these scores and can't be predicted again; "
+                  f"remove({fname} != None) first for a fresh prediction, or name= keeps the two sets apart")
 
     def two_mode_scores(field, m, count):
         from .twomode import two_mode
@@ -848,7 +874,7 @@ def install(session):
         else:
             raise GuessError('with twoMode=, method should be "l3" or "sinh"')
         S = np.where(A > 0, -np.inf, S)
-        flat = np.argsort(-S, axis=None, kind="stable")[:count]
+        flat = np.argsort(-S, axis=None, kind="stable")[:count]          # count None: every pair
         return [(R[i], C[j], round(float(S[i, j]), 4))
                 for i, j in zip(*np.unravel_index(flat, S.shape)) if np.isfinite(S[i, j]) and S[i, j] > 0]
 
@@ -858,13 +884,18 @@ def install(session):
                 session.say((a, ">14"), " - ", (b, "<14"), f" {s}")
         if add and out:
             gr = g()
-            f = gr.addEdgeField(str(getattr(name, "name", name)), "VARCHAR", None)
+            fname = str(getattr(name, "name", name))
+            f = gr.edge_schema.get(fname)
+            if f is not None and f.type != "DOUBLE":
+                raise GuessError(f"edge field {fname} holds text (an older predictLinks stored the method name "
+                                 f"there), so it can't take scores; use another field, e.g. name=\"link_score\"")
+            f = gr.addEdgeField(fname, "DOUBLE", None)
             made = []
-            for a, b, _s in out:
+            for a, b, sc in out:
                 e = gr.addEdge(a, b, False)
-                f.set(e, m)
+                f.set(e, float(sc))
                 made.append(e)
-            session.say("added ", (f"{len(made)} predicted edges", made), f" ({f.name} = {m!r})")
+            session.say("added ", (f"{len(made)} predicted edges", made), f" ({f.name} = their {m} score)")
         return out
 
     # ---- patterns, cuts, flows -------------------------------------------------

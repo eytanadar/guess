@@ -535,6 +535,41 @@ the map the communities overlap, because a hub's reach is continental.
 
 **See also.** [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
 
+# Events on streets
+
+## Where do crashes bunch up? [Intermediate]{.level}
+
+**You want** the stretches of road where crashes concentrate. A map of
+crash dots can mislead: two crashes 50 m apart on either side of a city
+block may be 400 m apart by road. Network kernel density measures distance
+along the streets, so the hot spots it finds are stretches of road, and the
+network K-function asks whether the bunching is more than chance would
+give.
+
+::: ingredients
+**Ingredients:** `streets-SIMULATED.gdf` · `crashes-SIMULATED.csv` · `networkDensity` · `networkK`
+:::
+
+```python
+makeFromGDF("streets-SIMULATED.gdf")
+networkDensity("crashes-SIMULATED.csv", 150, count=5) >> table
+colorize(kde, white, red)
+networkK("crashes-SIMULATED.csv", [25, 50, 100, 200, 400, 800], seed=1) >> table
+```
+
+**How it works.** The three densest streets all meet at junction `j3_4`:
+`j3_3`–`j3_4` (0.107 crashes per metre), `j3_4`–`j4_4` (0.104) and
+`j3_4`–`j3_5` (0.093). Next come two streets into `j9_2` (0.058). The
+average over the town is 150 crashes in 26,600 m, 0.0056 per metre, so the
+worst blocks have about 19 times that. The printout confirms that the
+equal-split kernel adds up to exactly 150. At 25 m, K is 1,338 against a
+random envelope of 36–93, and it stays above the envelope at every distance
+up to 800 m: the crashes are clustered.
+
+**Pitfalls.** `method="simple"` totals 312 for the same 150 crashes,
+because it counts the spill-over past every junction again on each branch.
+Use it only to compare streets, not to count crashes.
+
 # Case studies
 
 ## Case study: Alaska's single point of failure [Intermediate]{.level}

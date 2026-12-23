@@ -77,6 +77,13 @@ FIXED = {
     "tergm.estimate": ["MLE", "MPLE"],
     "evaluateLinks.method": LINK_METHODS + ["all"],
     "predictLinks.method": LINK_METHODS + ["l3", "sinh"],
+    "edgeBoostClusters.method": ["louvain", "leiden", "infomap", "walktrap", "labelpropagation"],
+    "edgeBoostClusters.link": ["common", "jaccard", "adamic_adar", "local_path"],
+    "relationalEvents.stats": ["inertia", "reciprocity", "senderOut", "receiverIn", "transitivity"],
+    "imputeTies.method": ["reconstruct", "preferential", "model"],
+    "scaleUp.method": ["ratio", "mean"],
+    "networkDensity.kernel": ["quartic", "epanechnikov", "triangle", "uniform"],
+    "networkDensity.method": ["equal", "simple"],
     "exportCSV.table": ["edges", "nodes"],
     "exportJSON.format": ["graphology", "sigma"],
     "fcoseLayout.quality": ["default", "draft", "proof"],
@@ -182,7 +189,7 @@ FIXED = {
 }
 
 # parameters that name an existing field, given as text: offer the graph's fields of that kind
-NODE_FIELD = ["centralityLayout.field", "centralization.field","dualCircleLayout.field", "fitPowerLaw.field", "fitDistribution.field", "revealUpTo.field",
+NODE_FIELD = ["centralityLayout.field", "significanceClusters.initial", "surpriseClusters.initial", "imputeTies.respondent", "networkDensity.x", "networkDensity.y", "networkK.x", "networkK.y", "centralization.field","dualCircleLayout.field", "fitPowerLaw.field", "fitDistribution.field", "revealUpTo.field",
               "labelCluster.field", "copyColors.field", "readNames.field", "exportDOT.clusters", "exportMermaid.clusters",
               "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
               "showDendrogram.field", "sharedItemGroups.field", "cesnaClusters.fields",

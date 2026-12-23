@@ -14,6 +14,8 @@ a user guide").
                                  company across results -> agreement
     consensusClusters()          consensus clustering (Lancichinetti & Fortunato
                                  2012) of many Louvain runs or of given results
+    edgeBoostClusters()          consensus over runs with likely missing ties
+                                 added (EdgeBoost, Burgess, Adar & Cafarella 2016)
     clusterSignificance()        is the modularity more than in random graphs
                                  with the same degrees?
     resolutionSweep()            communities across Louvain resolutions, with how
@@ -199,6 +201,85 @@ def consensus_of(labels, threshold=0.5, runs=10, seed=0, gamma=1.0):
     return np.unique(labels[0], return_inverse=True)[1], rounds
 
 
+EDGEBOOST_LINKS = ["common", "jaccard", "adamic_adar", "local_path"]
+EDGEBOOST_METHODS = ["louvain", "leiden", "infomap", "walktrap", "labelpropagation"]
+
+
+def link_candidates(n, pairs, link="common"):
+    """Unlinked pairs (i < j) with a positive link-prediction score, and the scores."""
+    A = np.zeros((n, n))
+    if len(pairs):
+        A[pairs[:, 0], pairs[:, 1]] = A[pairs[:, 1], pairs[:, 0]] = 1
+    deg = A.sum(1)
+    if link == "adamic_adar":
+        S = (A / np.log(np.maximum(deg, 2))) @ A
+    else:
+        S = A @ A
+        if link == "local_path":
+            S = S + 0.1 * S @ A                       # Lü, Jin & Zhou's local path index, epsilon 0.1
+    iu = np.triu_indices(n, 1)
+    keep = (S[iu] > 0) & (A[iu] == 0)
+    a, b = iu[0][keep], iu[1][keep]
+    sc = S[a, b]
+    if link == "jaccard":
+        sc = sc / (deg[a] + deg[b] - sc)
+    return np.stack([a, b], 1), sc
+
+
+def components_of(M):
+    """Connected-component labels of a dense boolean adjacency matrix."""
+    n = len(M)
+    lab = np.full(n, -1)
+    c = 0
+    for s in range(n):
+        if lab[s] >= 0:
+            continue
+        lab[s], todo = c, [s]
+        while todo:
+            nb = np.flatnonzero(M[todo].any(0) & (lab < 0))
+            lab[nb] = c
+            todo = list(nb)
+        c += 1
+    return lab
+
+
+def stability(lab, C, N):
+    """Burgess, Adar & Cafarella's score of a partition of the co-occurrence counts C over
+    N runs: each group's mean within-pair co-occurrence share, weighted by its size."""
+    n, score = len(lab), 0.0
+    for c in np.unique(lab):
+        m = np.flatnonzero(lab == c)
+        if len(m) > 1:
+            inner = (C[np.ix_(m, m)].sum() - C[m, m].sum()) / 2
+            score += len(m) / n * inner / N / (len(m) * (len(m) - 1) / 2)
+    return score
+
+
+def edgeboost_partition(C, N, threshold=None):
+    """(labels, threshold) from co-occurrence counts: pairs together in at least `threshold`
+    runs form core groups (the best-scoring count from 2 to N-1 when None); groups of
+    one or two nodes are dissolved and their nodes join the core group they co-occur
+    with most."""
+    if threshold is None:
+        best, lab, threshold = -np.inf, np.zeros(len(C), int), 2
+        for t in range(2, N):
+            cand = components_of(C >= t)
+            if cand.max() == 0:
+                continue
+            sc = stability(cand, C, N)
+            if sc > best:
+                best, lab, threshold = sc, cand, t
+    else:
+        lab = components_of(C >= threshold)
+    sizes = np.bincount(lab)
+    core = np.flatnonzero(sizes > 2)
+    if not len(core):
+        return lab, threshold
+    near = np.stack([C[lab == c].mean(0) for c in core])        # mean co-occurrence with each core group
+    out = np.where(np.isin(lab, core), lab, core[np.argmax(near, 0)])
+    return np.unique(out, return_inverse=True)[1], threshold
+
+
 def classical_mds(dist):
     """2-D positions whose distances approximate a distance matrix (Torgerson)."""
     k = len(dist)
@@ -333,6 +414,77 @@ def install(session):
         q = partition_stats(n, pairs, w, lab)["modularity"] if len(pairs) else 0.0
         print(f"consensus of {len(labels)} results after {rounds} rounds: {len(members)} communities, "
               f"modularity {q:.4f} ({getattr(name, 'name', name)}); mean agreement of the inputs {ag.mean():.3f}")
+        return out
+
+    def cluster_once(n, pairs, w, method, seed):
+        if method == "louvain":
+            return louvain_at(n, pairs, w, seed)
+        ig = igr.module()
+        G = ig.Graph(n=n, edges=pairs.tolist())
+        with igr._Seeded(seed):
+            if method == "leiden":
+                cl = G.community_leiden(objective_function="modularity", weights=list(w), n_iterations=-1)
+            elif method == "infomap":
+                cl = G.community_infomap(edge_weights=list(w))
+            elif method == "walktrap":
+                cl = G.community_walktrap(weights=list(w)).as_clustering()
+            else:
+                cl = G.community_label_propagation(weights=list(w))
+        return np.asarray(cl.membership)
+
+    @cmd
+    def edgeBoostClusters(method="louvain", link="common", runs=50, share=None, threshold=None, seed=0,
+                          name="edgeboost_class"):
+        """edgeBoostClusters() finds communities that survive missing ties
+        (EdgeBoost: Burgess, Adar & Cafarella 2016). It adds a random batch of
+        likely-but-absent ties to the network, scored by link prediction
+        (link="common" neighbours, "jaccard", "adamic_adar" or "local_path"),
+        clusters it (method="louvain", "leiden", "infomap", "walktrap" or
+        "labelpropagation"), and repeats `runs` times (50). Nodes grouped
+        together in many runs form the communities: the cutoff is the number
+        of runs that best separates steady groups (threshold=0.8 fixes it at
+        80% of runs), and nodes in no steady group of three or more join the
+        group they share most runs with. share=0.1 adds ties equal to 10% of
+        the edges each run instead of a random number. Helps most on sparse
+        or partly observed networks. Stores edgeboost_class (name= another).
+        Example: edgeBoostClusters(method="infomap", link="jaccard")"""
+        gr = g()
+        nodes, pairs, w, _ = _undirected(gr)
+        n, runs = len(nodes), max(3, int(runs))
+        if not len(pairs):
+            raise GuessError("edgeBoostClusters needs a graph with edges")
+        if n > MAX_DENSE:
+            raise GuessError(f"edgeBoostClusters holds an n x n matrix; this graph has {n} nodes (at most {MAX_DENSE})")
+        link, method = str(link).lower(), str(method).lower()
+        if link not in EDGEBOOST_LINKS:
+            raise GuessError(f"link should be one of {', '.join(EDGEBOOST_LINKS)}")
+        if method not in EDGEBOOST_METHODS:
+            raise GuessError(f"method should be one of {', '.join(EDGEBOOST_METHODS)}")
+        if method != "louvain":
+            igr.need("edgeBoostClusters")
+        cand, sc = link_candidates(n, pairs, link)
+        most = min(len(cand), len(pairs))
+        rng = np.random.default_rng(seed)
+        fill = float(np.mean(w))                       # imputed ties weigh as much as an average tie
+        C, added = np.zeros((n, n), np.float32), 0
+        for r in range(runs):
+            k = 0 if most == 0 else (min(most, int(len(pairs) * float(share))) if share is not None
+                                     else int(rng.integers(1, most + 1)))
+            pick = rng.choice(len(cand), k, replace=False, p=sc / sc.sum()) if k else np.array([], int)
+            added += k
+            lab = cluster_once(n, np.concatenate([pairs, cand[pick]]), np.concatenate([w, np.full(k, fill)]),
+                               method, None if seed is None else seed + r)
+            H = np.zeros((n, int(lab.max()) + 1), np.float32)
+            H[np.arange(n), lab] = 1
+            C += H @ H.T
+        t = None if threshold is None else max(1, round(float(threshold) * runs))
+        lab, t = edgeboost_partition(C, runs, t)
+        members = [[nodes[i] for i in np.flatnonzero(lab == c)] for c in np.unique(lab)]
+        out = store_partition(gr, members, name, "community")
+        q = partition_stats(n, pairs, w, lab)["modularity"]
+        print(f"EdgeBoost ({method}, {link}): {runs} runs adding {added / runs:.0f} ties on average; "
+              f"pairs together in {t}+ runs form {len(members)} communities, modularity {q:.4f} "
+              f"({getattr(name, 'name', name)})")
         return out
 
     @cmd

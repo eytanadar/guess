@@ -168,6 +168,15 @@ class Session:
         simrank.install(self)
         dominance.install(self)
         latentspace.install(self)
+        from . import relevents, socialrelations, imputeties, scaleup, netdensity   # batch 5: events, SRM, missing ties, scale-up, street events
+        relevents.install(self)
+        socialrelations.install(self)
+        imputeties.install(self)
+        scaleup.install(self)
+        netdensity.install(self)
+        from . import qualityclusters, project          # significance and surprise communities; project zips
+        qualityclusters.install(self)
+        project.install(self)
         from . import ai
         ai.install(self)
         from . import nethops

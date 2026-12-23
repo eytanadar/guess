@@ -39,6 +39,9 @@ def uses(session, path):
     """[[label, code], ...] for the file at path (see the module docstring)."""
     if path.lower().endswith(".zip"):                     # several graph files inside: pick one
         from .connectors import zip_graphs
+        from .project import is_project
+        if is_project(path):                              # a GUESS project: unpack it and run __init__.gy
+            return [["a GUESS project: run its __init__.gy", f"openProject({path!r})".replace("'", '"')]]
         inside = zip_graphs(path)
         q = repr(path).replace("'", '"')
         return [[m, f"makeFromFile({q}, {m!r})".replace("'", '"')] for m in inside] if len(inside) > 1 else []

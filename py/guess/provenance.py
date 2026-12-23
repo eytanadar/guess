@@ -41,9 +41,10 @@ def recording(session, name, fn):
         if isinstance(first, str) and os.path.isfile(first):
             with open(first, "rb") as fh:
                 data = fh.read()
-            src.update(file=os.path.basename(first), bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+            src.update(file=os.path.basename(first), path=first, bytes=len(data),
+                       sha256=hashlib.sha256(data).hexdigest())
         elif inner:
-            src.update({k: inner[k] for k in ("file", "bytes", "sha256") if k in inner})
+            src.update({k: inner[k] for k in ("file", "path", "bytes", "sha256") if k in inner})
         g.source = src
         return out
     return make

@@ -1213,6 +1213,81 @@ this partition is the right one. Many quite different partitions have
 nearly the same modularity, which is why `consensusClusters` and
 `clusterAgreement` are worth a look.
 
+## Communities when ties are missing [Intermediate]{.level}
+
+**You want** communities you can trust in a sparse network, where many
+ties that exist were never recorded: a survey that capped nominations, a
+crawl that stopped early, a few weeks of messages.
+
+```python
+makeBlockModel([30] * 6, 0.12, 0.01)      # six planted groups, few ties each
+louvainClusters(seed=1);
+consensusClusters(runs=50);
+edgeBoostClusters();
+[(f, round(compareClusters(f, block), 2)) for f in [louvain_class, consensus_class, edgeboost_class]] >> table
+```
+
+**How it works.** Each node here has only about five ties, and nearly
+a third leave its group. One Louvain run matches the planted groups with NMI
+0.56. Fifty runs combined by `consensusClusters` reach 0.63.
+`edgeBoostClusters` (EdgeBoost: Burgess, Adar and Cafarella 2016) also
+runs 50 times, but before each run it adds a random batch of ties that
+link prediction rates as likely: pairs with friends in common. Missing
+ties inside a group tend to close such triangles, so the added ties
+mostly fall inside groups. Pairs of nodes grouped together in many runs
+become the communities, and it reaches 0.71.
+
+**Variations.** `link="jaccard"`, `"adamic_adar"` or `"local_path"`
+change how ties are scored, and `method="infomap"` (or `"leiden"`,
+`"walktrap"`, `"labelpropagation"`) changes the clustering. The cutoff for
+"together often enough" is chosen to give the steadiest groups;
+`threshold=0.8` fixes it at 80% of the runs.
+
+**Pitfalls.** The gain is largest in small, sparse networks. On a
+2,000-node version of the same kind of network, consensus alone already
+reaches NMI 0.89 and EdgeBoost adds only 0.01. When the network is dense
+or the ties were all recorded, use `consensusClusters`.
+
+## Small communities in a big network [Intermediate]{.level}
+
+**You want** small, tight groups that modularity would lump together. In a
+big network, modularity merges groups that are clearly separate but small
+(its resolution limit, Fortunato and Barthélemy 2007).
+
+```python
+for c in range(30):                       # a ring of 30 cliques of 5, each tied to the next by one edge
+    for a in range(5):
+        addNode("c%d_%d" % (c, a))
+for c in range(30):
+    for a in range(5):
+        for b in range(a + 1, 5):
+            addEdge("c%d_%d" % (c, a), "c%d_%d" % (c, b))
+    addEdge("c%d_4" % c, "c%d_0" % ((c + 1) % 30))
+louvainClusters();
+significanceClusters();
+surpriseClusters();
+[(f, len(set(getattr(n, f) for n in g.nodes))) for f in ["louvain_class", "significance_class", "surprise_class"]] >> table
+```
+
+**How it works.** Louvain finds 18 communities: it pairs up neighbouring
+cliques, because in a network this size joining two cliques raises
+modularity. `significanceClusters` (Traag, Krings and Van Dooren 2013) and
+`surpriseClusters` (Aldecoa and Marín 2011; Traag, Aldecoa and Delvenne
+2015) both find the 30 cliques. They ask how unlikely each community's
+density is, given the density of the whole network, and a clique of five
+is very unlikely at random however big the network around it is.
+`surpriseClusters` also prints the exact surprise: here the chance of
+putting 300 of the 330 edges inside these groups at random is 10^−556.
+
+**Variations.** `initial=louvain_class` refines a partition you already
+have instead; `runs=10` tries more starts.
+
+**Pitfalls.** Significance favours small, dense groups. On the karate club
+it finds 17 communities, most of them pairs and triangles, where Louvain
+finds 4 and surprise 8. On large sparse networks surprise can also stop at
+many small groups that a better search would merge, so compare with
+`louvainClusters` before you trust either.
+
 ## Compare with a random network [Intermediate]{.level}
 
 **You want** to know whether a measure is surprising, or just what any

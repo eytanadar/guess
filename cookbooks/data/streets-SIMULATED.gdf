@@ -1,0 +1,407 @@
+nodedef> name,x DOUBLE,y DOUBLE,visible BOOLEAN,color VARCHAR(256),strokecolor VARCHAR(256),strokewidth DOUBLE,labelcolor VARCHAR(256),fixed BOOLEAN,style INT,width DOUBLE,height DOUBLE,label VARCHAR(256),image VARCHAR(256),labelvisible BOOLEAN,labelpos VARCHAR(256),labelsize DOUBLE,labelrotation DOUBLE,labelzoom DOUBLE,minzoom DOUBLE,maxzoom DOUBLE,kind VARCHAR(256)
+j0_0,-2.8,-5.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j0_1,2.4,93.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j0_2,0.6,197.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j0_3,-7.1,300.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j0_4,-7.4,398.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j0_5,-6.9,493.5,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j0_6,-1.2,605.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j0_7,-6.0,695.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j0_8,2.0,807.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j0_9,1.2,898.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j0_10,7.6,992.7,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j0_11,5.7,1096.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j1_0,94.3,-6.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j1_1,96.9,105.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j1_2,94.9,201.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j1_3,102.2,298.0,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j1_4,100.8,393.0,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j1_5,93.0,495.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j1_6,102.9,598.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j1_7,97.0,701.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j1_8,99.3,796.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j1_9,104.7,903.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j1_10,95.9,1001.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j1_11,100.4,1106.0,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j2_0,203.7,-3.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j2_1,207.7,93.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j2_2,198.7,204.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j2_3,194.4,299.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j2_4,192.6,402.7,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j2_5,204.2,501.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j2_6,206.0,597.0,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j2_7,203.1,701.5,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j2_8,201.3,799.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j2_9,205.4,907.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j2_10,199.6,1002.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j2_11,193.0,1103.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j3_0,302.4,7.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j3_1,305.2,96.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j3_2,298.2,202.7,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j3_3,292.4,299.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j3_4,294.7,393.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j3_5,292.9,504.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j3_6,294.1,596.0,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j3_7,298.3,705.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j3_8,293.3,799.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j3_9,300.8,906.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j3_10,305.1,1005.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j3_11,296.5,1098.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j4_0,397.7,6.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j4_1,407.3,94.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j4_2,394.8,195.7,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j4_3,395.7,299.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j4_4,401.4,396.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j4_5,392.1,498.7,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j4_6,397.9,601.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j4_7,407.2,703.0,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j4_8,400.2,801.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j4_9,402.8,892.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j4_10,406.4,1004.5,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j4_11,406.0,1104.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j5_0,498.3,-1.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j5_1,493.7,102.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j5_2,493.0,193.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j5_3,495.3,294.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j5_4,497.4,392.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j5_5,492.0,494.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j5_6,493.6,597.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j5_7,492.4,706.0,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j5_8,501.8,794.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j5_9,496.0,897.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j5_10,497.8,994.0,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j5_11,505.6,1107.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j6_0,599.5,-0.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j6_1,593.4,93.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j6_2,597.5,196.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j6_3,605.3,294.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j6_4,592.4,407.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j6_5,600.5,494.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j6_6,600.7,592.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j6_7,600.4,707.7,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j6_8,605.8,803.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j6_9,596.2,897.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j6_10,594.7,1004.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j6_11,600.5,1104.5,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j7_0,697.3,-4.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j7_1,705.0,107.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j7_2,705.6,204.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j7_3,705.1,303.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j7_4,695.6,400.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j7_5,697.7,492.5,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j7_6,692.4,596.5,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j7_7,696.1,703.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j7_8,707.3,799.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j7_9,707.0,907.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j7_10,707.3,997.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j7_11,695.5,1095.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j8_0,795.1,-4.7,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j8_1,802.0,106.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j8_2,805.4,199.7,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j8_3,802.4,304.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j8_4,793.4,402.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j8_5,806.6,504.5,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j8_6,804.0,599.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j8_7,794.9,704.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j8_8,797.3,804.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j8_9,807.5,898.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j8_10,798.4,1007.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j8_11,803.6,1094.7,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j9_0,894.0,-5.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j9_1,906.5,104.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j9_2,894.3,205.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j9_3,907.7,302.5,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j9_4,897.6,400.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j9_5,894.1,492.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j9_6,907.5,602.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j9_7,900.4,706.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j9_8,898.9,805.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j9_9,905.2,895.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j9_10,896.0,996.7,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j9_11,895.8,1101.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j10_0,996.1,-1.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j10_1,994.1,106.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j10_2,997.7,199.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j10_3,1001.3,306.5,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j10_4,998.7,406.7,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j10_5,1000.0,500.5,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j10_6,1000.4,592.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j10_7,999.0,694.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j10_8,992.1,804.8,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j10_9,994.8,899.6,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j10_10,1003.6,1000.9,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j10_11,997.2,1100.3,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j11_0,1100.9,4.5,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j11_1,1093.7,101.0,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j11_2,1096.0,196.4,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j11_3,1104.4,300.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j11_4,1101.0,404.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j11_5,1106.6,499.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j11_6,1101.8,600.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j11_7,1100.2,703.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j11_8,1099.2,800.5,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j11_9,1099.6,907.1,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j11_10,1103.2,1006.0,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+j11_11,1107.1,1096.2,true,cornflowerblue,,0.0,,false,2,6.0,6.0,,,false,right,1.0,0.0,0.0,0.0,0.0,junction
+edgedef> node1,node2,directed BOOLEAN,color VARCHAR(256),labelcolor VARCHAR(256),visible BOOLEAN,width DOUBLE,weight DOUBLE,label VARCHAR(256),labelvisible BOOLEAN,labelsize DOUBLE,linestyle VARCHAR(256),arrowhead VARCHAR(256),arc DOUBLE,edgemark VARCHAR(256),markat DOUBLE,marksize DOUBLE,markcolor VARCHAR(256),labelzoom DOUBLE,minzoom DOUBLE,maxzoom DOUBLE,street VARCHAR(256)
+j0_6,j0_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 0 Ave
+j6_10,j7_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 10 St
+j6_2,j7_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 2 St
+j7_3,j8_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 3 St
+j3_6,j3_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 3 Ave
+j0_0,j1_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Diagonal Ave
+j7_2,j7_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 7 Ave
+j3_9,j4_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 9 St
+j10_8,j11_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 8 St
+j9_9,j10_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 9 St
+j1_3,j1_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 1 Ave
+j1_3,j2_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 3 St
+j9_8,j10_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 8 St
+j2_6,j2_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 2 Ave
+j9_6,j9_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 9 Ave
+j7_8,j7_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 7 Ave
+j9_2,j10_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 2 St
+j5_9,j6_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 9 St
+j3_1,j3_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 3 Ave
+j5_1,j5_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 5 Ave
+j0_4,j1_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 4 St
+j6_7,j7_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 7 St
+j4_9,j4_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 4 Ave
+j4_8,j4_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 4 Ave
+j11_4,j11_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 11 Ave
+j10_2,j11_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 2 St
+j5_2,j5_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 5 Ave
+j2_8,j2_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 2 Ave
+j2_1,j2_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 2 Ave
+j6_4,j6_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 6 Ave
+j4_0,j5_0,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 0 St
+j10_9,j10_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 10 Ave
+j8_6,j8_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 8 Ave
+j7_8,j8_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 8 St
+j4_3,j4_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 4 Ave
+j1_1,j2_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Diagonal Ave
+j9_5,j10_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 5 St
+j2_9,j2_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 2 Ave
+j7_10,j8_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 10 St
+j4_1,j4_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 4 Ave
+j8_2,j9_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 2 St
+j1_8,j1_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 1 Ave
+j5_3,j5_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 5 Ave
+j0_9,j0_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 0 Ave
+j4_10,j4_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 4 Ave
+j5_10,j5_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 5 Ave
+j7_5,j8_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 5 St
+j4_2,j5_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 2 St
+j10_9,j11_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 9 St
+j10_0,j11_0,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 0 St
+j8_4,j9_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 4 St
+j4_2,j4_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 4 Ave
+j7_1,j7_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 7 Ave
+j3_4,j4_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 4 St
+j8_2,j8_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 8 Ave
+j10_10,j10_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 10 Ave
+j5_5,j6_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 5 St
+j4_5,j5_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 5 St
+j1_6,j2_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 6 St
+j2_7,j3_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 7 St
+j4_6,j4_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 4 Ave
+j8_7,j9_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 7 St
+j10_7,j11_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 7 St
+j3_10,j4_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 10 St
+j8_6,j9_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 6 St
+j6_5,j7_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 5 St
+j7_1,j8_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 1 St
+j1_8,j2_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 8 St
+j7_4,j8_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 4 St
+j9_7,j10_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 7 St
+j6_11,j7_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 11 St
+j11_2,j11_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 11 Ave
+j1_9,j1_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 1 Ave
+j6_9,j6_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 6 Ave
+j7_2,j8_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 2 St
+j0_0,j1_0,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 0 St
+j10_6,j11_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 6 St
+j1_5,j1_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 1 Ave
+j5_0,j6_0,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 0 St
+j10_0,j10_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 10 Ave
+j5_6,j6_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 6 St
+j0_2,j0_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 0 Ave
+j11_10,j11_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 11 Ave
+j8_5,j9_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 5 St
+j5_5,j6_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Diagonal Ave
+j3_3,j3_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 3 Ave
+j1_6,j1_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 1 Ave
+j4_6,j5_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 6 St
+j6_3,j7_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 3 St
+j6_0,j6_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 6 Ave
+j3_8,j4_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 8 St
+j9_0,j10_0,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 0 St
+j0_3,j0_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 0 Ave
+j0_10,j1_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 10 St
+j6_5,j6_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 6 Ave
+j1_4,j1_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 1 Ave
+j4_1,j5_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 1 St
+j3_5,j3_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 3 Ave
+j6_2,j6_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 6 Ave
+j0_0,j0_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 0 Ave
+j9_4,j10_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 4 St
+j10_2,j10_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 10 Ave
+j0_3,j1_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 3 St
+j1_10,j1_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 1 Ave
+j6_9,j7_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 9 St
+j7_7,j8_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 7 St
+j10_1,j11_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 1 St
+j9_9,j10_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Diagonal Ave
+j3_10,j3_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 3 Ave
+j9_8,j9_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 9 Ave
+j7_3,j7_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 7 Ave
+j1_1,j2_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 1 St
+j1_10,j2_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 10 St
+j9_2,j9_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 9 Ave
+j2_4,j2_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 2 Ave
+j6_8,j7_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 8 St
+j6_1,j7_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 1 St
+j4_4,j5_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 4 St
+j8_9,j8_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 8 Ave
+j10_4,j10_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 10 Ave
+j1_2,j2_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 2 St
+j6_6,j7_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 6 St
+j11_7,j11_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 11 Ave
+j5_3,j6_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 3 St
+j8_5,j8_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 8 Ave
+j2_1,j3_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 1 St
+j11_3,j11_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 11 Ave
+j6_3,j6_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 6 Ave
+j0_1,j0_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 0 Ave
+j0_4,j0_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 0 Ave
+j2_9,j3_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 9 St
+j7_10,j7_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 7 Ave
+j3_9,j3_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 3 Ave
+j8_10,j9_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 10 St
+j1_11,j2_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 11 St
+j5_6,j5_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 5 Ave
+j4_11,j5_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 11 St
+j3_2,j3_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 3 Ave
+j2_3,j3_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 3 St
+j5_10,j6_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 10 St
+j3_4,j3_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 3 Ave
+j11_6,j11_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 11 Ave
+j2_2,j2_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 2 Ave
+j8_1,j9_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 1 St
+j0_6,j1_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 6 St
+j7_6,j7_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 7 Ave
+j10_5,j10_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 10 Ave
+j9_3,j9_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 9 Ave
+j2_7,j2_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 2 Ave
+j5_9,j5_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 5 Ave
+j0_5,j0_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 0 Ave
+j8_9,j9_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 9 St
+j9_5,j9_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 9 Ave
+j7_11,j8_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 11 St
+j4_7,j5_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 7 St
+j11_1,j11_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 11 Ave
+j9_10,j10_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 10 St
+j0_1,j1_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 1 St
+j5_0,j5_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 5 Ave
+j1_4,j2_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 4 St
+j9_1,j10_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 1 St
+j0_8,j0_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 0 Ave
+j10_11,j11_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 11 St
+j11_8,j11_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 11 Ave
+j9_1,j9_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 9 Ave
+j8_11,j9_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 11 St
+j8_3,j9_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 3 St
+j7_0,j7_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 7 Ave
+j9_7,j9_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 9 Ave
+j2_11,j3_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 11 St
+j0_9,j1_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 9 St
+j10_10,j11_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 10 St
+j8_10,j8_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 8 Ave
+j7_7,j7_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 7 Ave
+j0_7,j1_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 7 St
+j3_1,j4_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 1 St
+j0_11,j1_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 11 St
+j3_7,j4_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 7 St
+j7_9,j8_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 9 St
+j5_5,j5_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 5 Ave
+j6_4,j7_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 4 St
+j9_4,j9_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 9 Ave
+j5_11,j6_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 11 St
+j1_7,j1_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 1 Ave
+j10_3,j10_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 10 Ave
+j2_10,j3_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 10 St
+j7_6,j8_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 6 St
+j11_9,j11_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 11 Ave
+j1_5,j2_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 5 St
+j8_4,j8_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 8 Ave
+j9_0,j9_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 9 Ave
+j2_0,j3_0,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 0 St
+j8_7,j8_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 8 Ave
+j0_5,j1_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 5 St
+j3_0,j4_0,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 0 St
+j2_10,j2_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 2 Ave
+j0_10,j0_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 0 Ave
+j1_1,j1_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 1 Ave
+j2_6,j3_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 6 St
+j8_8,j8_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 8 Ave
+j1_2,j1_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 1 Ave
+j0_8,j1_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 8 St
+j10_4,j11_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 4 St
+j3_3,j4_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 3 St
+j6_10,j6_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 6 Ave
+j5_8,j5_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 5 Ave
+j3_7,j3_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 3 Ave
+j4_3,j5_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 3 St
+j9_10,j9_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 9 Ave
+j10_5,j11_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 5 St
+j4_10,j5_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 10 St
+j5_1,j6_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 1 St
+j6_1,j6_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 6 Ave
+j10_3,j11_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 3 St
+j0_2,j1_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 2 St
+j4_0,j4_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 4 Ave
+j8_0,j9_0,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 0 St
+j1_0,j2_0,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 0 St
+j3_6,j4_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 6 St
+j3_11,j4_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 11 St
+j2_2,j3_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 2 St
+j4_7,j4_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 4 Ave
+j3_8,j3_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 3 Ave
+j10_10,j11_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Diagonal Ave
+j5_8,j6_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 8 St
+j4_9,j5_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 9 St
+j7_9,j7_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 7 Ave
+j10_7,j10_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 10 Ave
+j2_5,j2_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 2 Ave
+j7_7,j8_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Diagonal Ave
+j7_4,j7_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 7 Ave
+j1_9,j2_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 9 St
+j5_4,j5_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 5 Ave
+j4_4,j5_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Diagonal Ave
+j4_4,j4_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 4 Ave
+j1_0,j1_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 1 Ave
+j10_6,j10_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 10 Ave
+j8_3,j8_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 8 Ave
+j2_5,j3_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 5 St
+j5_2,j6_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 2 St
+j10_8,j10_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 10 Ave
+j8_8,j9_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Diagonal Ave
+j5_7,j6_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 7 St
+j3_2,j4_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 2 St
+j8_1,j8_2,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 8 Ave
+j3_5,j4_5,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 5 St
+j6_6,j7_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Diagonal Ave
+j6_8,j6_9,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 6 Ave
+j4_8,j5_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 8 St
+j2_2,j3_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Diagonal Ave
+j9_6,j10_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 6 St
+j5_4,j6_4,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 4 St
+j1_7,j2_7,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 7 St
+j7_0,j8_0,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 0 St
+j9_9,j9_10,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 9 Ave
+j8_8,j9_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 8 St
+j2_8,j3_8,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 8 St
+j9_3,j10_3,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 3 St
+j3_0,j3_1,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 3 Ave
+j9_11,j10_11,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Row 11 St
+j4_5,j4_6,false,'190,190,190',,true,2.0,1.0,,false,1.0,solid,triangle,0.0,none,0.5,1.0,,0.0,0.0,0.0,Col 4 Ave

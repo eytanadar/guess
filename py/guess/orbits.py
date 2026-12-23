@@ -3,7 +3,7 @@ small connected shapes (graphlets) with 2 to 4 nodes, a fingerprint of its
 neighborhood finer than degree or triangle counts.
 
     graphletOrbits()             orbit0 .. orbit14 on every node, and a summary table
-    graphletSimilar(node, top)   nodes whose orbit counts (signature) are most like node's
+    graphletSimilar(node, count)   nodes whose orbit counts (signature) are most like node's
     graphletAgreement("other")   how alike two graphs' orbit distributions are (GDD agreement)
 
 Orbits, in Przulj's numbering:
@@ -172,15 +172,15 @@ def install(session):
         return Formatted(rows, to_format(session, "table"))
 
     @cmd
-    def graphletSimilar(node, top=10):
+    def graphletSimilar(node, count=10):
         """graphletSimilar(v1) finds the nodes whose graphlet orbit counts
         (their graphlet degree signature) are most like v1's, by Milenkovic and
         Przulj's (2008) signature similarity: 1 means the same counts in every
         orbit; orbits that other orbits don't already imply weigh more, and
         counts are compared on a log scale so hubs aren't all alike. Stores
-        gdv_similarity on every node and returns the top most similar (not v1
+        gdv_similarity on every node and returns the count most similar (not v1
         itself). Nodes in the same position in the wiring tend to score high
-        even when far apart. Example: graphletSimilar(v1, top=5)"""
+        even when far apart. Example: graphletSimilar(v1, count=5)"""
         from .outformats import Formatted, to_format
         gr, nodes, o = counts()
         if not isinstance(node, Node) or node not in nodes:
@@ -190,7 +190,7 @@ def install(session):
         f = gr.addNodeField("gdv_similarity", DOUBLE, None)
         for x, s in zip(nodes, sim):
             f.set(x, round(float(s), 4))
-        order = [k for k in np.argsort(-sim, kind="stable") if k != i][:int(top)]
+        order = [k for k in np.argsort(-sim, kind="stable") if k != i][:int(count)]
         return Formatted([{"node": nodes[k], "similarity": round(float(sim[k]), 4)} for k in order],
                          to_format(session, "table"))
 

@@ -733,7 +733,7 @@ are built the same way.
 ```python
 makeFromGDF("yeast-modules.gdf")
 graphletOrbits()
-graphletSimilar(RPS3, top=5);
+graphletSimilar(RPS3, count=5);
 [(n, n.module, n.gdv_similarity) for n in sortBy(gdv_similarity)[-6:-1]] >> table
 rewire()
 graphletAgreement("main");

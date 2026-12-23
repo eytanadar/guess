@@ -1677,7 +1677,27 @@ Fortunato 2012) runs Louvain 10 times, links every pair of nodes grouped
 together in at least half of the runs, weighted by how often, and clusters
 that network again until all the runs agree. The result goes in
 `consensus_class`. `consensusClusters(fields=[...])` starts from results you
-already have, so different methods vote.
+already have, so different methods vote. `edgeBoostClusters()` (EdgeBoost: Burgess,
+Adar and Cafarella 2016) is a consensus for networks with missing ties.
+Before each of its 50 runs it adds a random batch of absent ties that link
+prediction rates as likely (`link="common"` neighbours, `"jaccard"`,
+`"adamic_adar"` or `"local_path"`), then clusters (`method="louvain"`,
+`"leiden"`, `"infomap"`, `"walktrap"` or `"labelpropagation"`). Pairs
+grouped together in enough runs form the communities, with the cutoff
+chosen to give the steadiest groups (`threshold=0.8` fixes it at 80% of the
+runs), and nodes left out join the group they shared most runs with. The
+result goes in `edgeboost_class`. It helps most in small, sparse networks.
+`significanceClusters()` (Traag, Krings and Van Dooren 2013) and
+`surpriseClusters()` (asymptotical surprise, Traag, Aldecoa and Delvenne
+2015) replace modularity with how unlikely the communities' densities are
+in a random graph as dense as the whole one. Neither has a resolution
+limit: a ring of 30 cliques comes out as 30 communities, where Louvain
+pairs them up. Significance favours small, dense groups; `surpriseClusters`
+also prints Aldecoa and Marín's (2011) exact surprise of the result, as
+−log10 of a hypergeometric chance. Both refine modularity's answer and
+`runs=` (3) runs from single nodes and keep the best (`initial=field`
+refines a partition you have), ignore edge weights, and store
+`significance_class` and `surprise_class`.
 
 ```python
 clusterSignificance()                     # {'modularity': ..., 'random': ..., 'z': ..., 'p': ...}
@@ -2230,6 +2250,22 @@ showAll()
 `bearing` and length in `km` and summarizes the edges' mean length and their
 overall direction.
 
+**Events on a street network.** Crashes, crimes or shop openings cluster
+along streets, not as the crow flies. `networkDensity(events, bandwidth)`
+snaps each event (x, y points, rows, or a CSV file) to its nearest edge and
+spreads it along the network up to `bandwidth` away in network distance,
+storing events per unit length in the edge and node field `kde` and
+returning the densest edges. With `method="equal"` (the default; Okabe,
+Satoh and Sugihara 2009) the kernel splits evenly at junctions, so each
+event adds exactly one; `"simple"` (Xie and Yan 2008) over-counts near
+junctions. `kernel=` is `"quartic"`, `"epanechnikov"`, `"triangle"` or
+`"uniform"`. `networkK(events, distances)` is Okabe and Yamada's network
+K-function: it counts pairs of events within each network distance against
+`simulations` (99) sets of random points on the network, and labels each
+distance clustered, random or dispersed. Positions come from the x and y
+fields (`x=`, `y=` for others); edge lengths are straight lines or a field
+via `length=`, such as `km` from `geoVectors()`.
+
 **Centralization, reach and ego networks (as in UCINET).** `centralization(field)`
 is Freeman's whole-graph centralization: 1 for a star, 0 when every node is
 equally central (degree, betweenness, closeness and eigenvector use their
@@ -2740,6 +2776,32 @@ ties. `covariates=[office, seniority]` adds "same value" (text fields) or
 into `latent_group`, a two-step stand-in for Handcock, Raftery and
 Tantrum's (2007) clustered model. The standard errors hold the positions
 fixed, so they are too small; there is no MCMC.
+
+**Social relations model.** `socialRelations()` splits every ordered pair's
+value y_ij (1/0 for a tie, or an edge weight with `weight=`) into a group
+mean, a sender effect of i, a receiver effect of j and a part unique to the
+pair (Kenny's social relations model, with the ANOVA estimators of Warner,
+Kenny and Stoto 1979). It prints each part's variance and share of the
+total, the generalized reciprocity correlation (do those who send much also
+receive much?) and the dyadic one (is a pair's i→j matched by j→i beyond
+those tendencies?), and stores `srm_sender` and `srm_receiver`. An absent
+edge counts as 0, not as missing. `edges=(relation == "advice")` uses some
+edges only; `covariates=[level]` first regresses the values on node fields
+(sender, receiver and difference terms for numbers, "same" for text) and
+decomposes what is left. A variance estimate slightly below zero means zero.
+There are no standard errors.
+
+**Missing ties of non-respondents.** In a survey network, people who never
+answered still appear because others named them, but they look as if they
+named nobody. `imputeTies()` fills in their outgoing ties (Huisman 2009;
+Krause, Huisman and Snijders 2018). Mark them with `missing=[...]` or a false
+`respondent` node field. `method="reconstruct"` (the default) assumes ties
+are mutual: if j named i, it adds i→j. `"preferential"` sends ties to the
+people named most. `"model"` fits a logistic model on the observed pairs
+(reciprocity, the target's in-degree and any `covariates=`) and draws ties
+by its probabilities. New edges carry `imputed = 1`, so `colorize(imputed)`
+shows them and `remove(imputed > 0)` takes them out; `imputations=5` keeps
+the ties drawn in at least half of five draws. Directed networks only.
 
 **Roles and whole-graph comparison** (ported from the karateclub library).
 Communities group nodes that are near each other; roles group nodes that play
@@ -3511,6 +3573,18 @@ Leskovec et al.; BSD license), ported to Python:
   durations; `.times` feeds `inferNetwork`. `fitEpidemic(cases)` fits a
   well-mixed SIR or SEIR model to daily counts and reports R0 (give
   `population=` for case lists).
+- `relationalEvents(time)`: a relational event model (Butts 2008) of
+  timestamped events such as emails or calls, given as edges with a time
+  field, a list of (sender, receiver, time) or a CSV file. Each event is one
+  choice among all ordered pairs of active nodes, and the fitted terms say
+  what made this pair likelier, from what happened strictly before:
+  `inertia` (i wrote to j before), `reciprocity` (j wrote to i),
+  `senderOut`, `receiverIn`, `transitivity` (i wrote to someone who wrote to
+  j), and `covariates=` node fields. exp(coef) multiplies a pair's rate;
+  `stats=` picks terms. With `controls=k`, or automatically on big logs,
+  each event is compared with k sampled pairs instead (case-control
+  sampling): similar estimates, wider errors. Past events count equally,
+  with no decay.
 - `sharedItemGroups(field, members, items)`: groups of members who all share
   the same items (accounts on the same phones and addresses), the maximal
   complete two-mode cores (trawling). `signedTriads()` counts the triangles
@@ -3729,6 +3803,17 @@ Also: `maxFlow(source, target)` (writes an edge field `flow`), `dominatorTree(ro
 and two commands that don't need igraph: `simplify()` merges parallel edges,
 and `rewire()` makes a degree-preserving random copy in a new tab, to check
 whether a pattern is more than chance.
+
+`predictLinks(threshold=0.5)` keeps only pairs scoring at least 0.5
+(`count=None` for all of them). With `add=true` each added edge stores its
+score in the edge field `predicted` (`name=` another), so
+`remove(predicted < 0.5)` drops weak predictions, `colorize(predicted)`
+shows their strength, and real edges, which have no `predicted` value, are
+left alone. Scores are on each method's own scale (Jaccard runs from 0 to 1;
+the others grow with the number of shared neighbors), so a threshold fits
+one method. Edges added earlier count as real ties in a new prediction, and
+`predictLinks` warns when there are some: `remove(predicted != None)`
+first for a fresh start.
 
 \newpage
 
@@ -4030,6 +4115,7 @@ are saved with the session.
 | `exportKML("g.kml")`, `exportSHP("g.zip")` | for Google Earth, and point and line shapefiles for QGIS or ArcGIS, from latitude and longitude fields |
 | `saveSession("s.guess")` | everything: graph, fields, states, styles, legends, hulls, view, slides |
 | `saveHistory("work.py")` | every command you ran, as a script |
+| `exportProject("study.zip")` | a project: data files and scripts, with `__init__.gy` as the main script (`openProject` runs it) |
 | `startMovie(30, "m.webm")` … `stopMovie()` | a movie of the display |
 | `startImages("frames.zip")` … `stopImages()` | every image exported in between, in one zip file (below) |
 
@@ -6087,6 +6173,18 @@ graph: the nodes, edges and fields, the states, styles, legends, hulls,
 slides, groups, the other graph tabs and the view. Opening the file
 restores it. Python variables aren't saved. If you need them, save your
 history as a script.
+
+**Projects.** A project is a .zip of data files and scripts with a main
+script, `__init__.gy`. `openProject("study.zip")` (or opening or dropping
+the zip in the page) unpacks every file into a folder named after the zip,
+then runs `__init__.gy` there, so the script reads its files by their names
+in the zip: `makeFromGDF("data/edges.gdf")`, `execfile("helpers.gy")`, or
+`import helpers` for a .py module. Other scripts run only if `__init__.gy`
+runs them. `exportProject("study.zip")` (*File → Save as project*) packs
+the files the open graphs were loaded from with this session's commands as
+`__init__.gy`; `files=[...]` and `script=` choose them yourself. A file
+given by its full path is stored by its name, and the script changed to
+match. A zip without `__init__.gy` opens as graph files, as before.
 
 ## 16.2 Links
 

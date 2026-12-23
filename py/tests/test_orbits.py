@@ -58,7 +58,7 @@ def test_command_fields_table_and_similarity():
     assert val(s, "(f.orbit4, f.orbit1, e.orbit2)") == (3, 1, 1)   # f ends paths f-e-d-x (3) and f-e-d
     by = {r["orbit"]: r for r in rows}
     assert by[14]["total"] == 4 and by[14]["nodes"] == 4 and by[0]["total"] == 16
-    top = val(s, "[r['node'].name for r in graphletSimilar(a, top=2).value]")
+    top = val(s, "[r['node'].name for r in graphletSimilar(a, count=2).value]")
     assert top == ["b", "c"]
     assert val(s, "b.gdv_similarity") == 1.0
     assert not s.run("graphletSimilar(3)")

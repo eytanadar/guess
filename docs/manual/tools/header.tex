@@ -43,6 +43,8 @@
 % long code lines wrap (with a small arrow) instead of running off the page
 \usepackage{fvextra}
 \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,breaksymbolleft={\tiny\ensuremath{\hookrightarrow}},commandchars=\\\{\}}
+% plain ``` blocks (no language) are LaTeX's verbatim: make them wrap the same way
+\renewenvironment{verbatim}{\VerbatimEnvironment\begin{Verbatim}[breaklines,breakanywhere,breaksymbolleft={\tiny\ensuremath{\hookrightarrow}}]}{\end{Verbatim}}
 % emoji (v3.image = '🐱') in the Noto Emoji font, which must be installed (see README.md);
 % xelatex can't draw color emoji, so they are in black and white
 \newfontfamily\emojifont{Noto Emoji}

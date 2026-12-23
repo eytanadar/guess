@@ -232,8 +232,13 @@ def install(session):
         a field to the current graph instead (readPartition, ...). Compressed
         files (.gz, .bz2, .xz, .zip) are unpacked first; for a zip holding
         several graph files, name one: makeFromFile("data.zip", "edges.csv").
+        A zip with an __init__.gy is a project: openProject runs it.
         Opening a file in the page (File → Open, or dropping it) does this."""
         name = str(filename)
+        if member is None and name.lower().endswith(".zip"):
+            from .project import is_project
+            if is_project(name):
+                return session.system["openProject"][0](name)
         inner = unpack(name, member)
         if inner is not None:
             return loader("makeFromFile")(inner)

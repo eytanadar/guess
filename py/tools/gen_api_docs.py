@@ -26,6 +26,25 @@ def signature(name, fn):
     return f"{name}{sig}"
 
 
+def markdown(doc):
+    """A docstring as Markdown: runs of indented lines (the tables and examples in
+    docstrings) become code blocks, so they keep their line breaks; prose wraps."""
+    out, block = [], []
+    for line in doc.split("\n"):
+        if line.startswith(" ") and line.strip():
+            block.append(line)
+            continue
+        if block:
+            pad = min(len(b) - len(b.lstrip()) for b in block)
+            out += ["", "```", *(b[pad:] for b in block), "```", ""]
+            block = []
+        out.append(line)
+    if block:
+        pad = min(len(b) - len(b.lstrip()) for b in block)
+        out += ["", "```", *(b[pad:] for b in block), "```"]
+    return "\n".join(out).strip("\n")
+
+
 def main():
     s = Session(lambda m: None)
     groups = {}
@@ -61,7 +80,7 @@ def main():
         for name, fn in groups[k]:
             doc = inspect.getdoc(fn) or ""
             lines += [f"### `{signature(name, fn)}`", ""]
-            lines += [doc if doc else "_(no description)_", ""]
+            lines += [markdown(doc) if doc else "_(no description)_", ""]
     lines += ["## Examples", "", "The same examples are searchable in the app's Help panel and command palette (Cmd/Ctrl+K).", ""]
     for group, items in helpdata.EXAMPLES:
         lines += [f"### {group}", ""]
