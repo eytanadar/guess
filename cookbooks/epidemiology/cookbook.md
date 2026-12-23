@@ -911,6 +911,17 @@ nothing.
   mood (the rest), and `bridgeCentrality(kind)` finds the symptoms that
   tie the groups together: psychomotor change (0.48) and concentration
   (0.41).
+- `nodePredictability()` asks how much of each symptom the others
+  explain, and stores it in `predictability`. Depressed mood is the most
+  predictable (R² 0.52) and suicidal thoughts the least (0.19): most of the
+  variation in suicidal thoughts comes from outside these nine items.
+  Under `method="ising", binarize=0` it reports accuracy beyond always
+  guessing the commoner answer (nCC). Suicidal thoughts then get 0: 96% of
+  people never report them, so their neighbours never beat guessing
+  "absent", though the raw accuracy, 0.96, looks excellent. Tiredness,
+  present in about half the people, gains the most (0.52). Predictability
+  mostly follows strength here, and it is measured on the same data the
+  network was fitted to, so it is a little optimistic.
 
 **Pitfalls.**
 

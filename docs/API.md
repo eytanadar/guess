@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (401)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (407)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -437,6 +437,22 @@ heuristics: for edges, those inside a side of the best two-way split
 found by annealing (seed=); for nodes, the best-connected node of
 each odd cycle, keeping only those still needed. Returns the set;
 e.g. bipartize().color = red, or remove(bipartize(true)).
+
+### `biRank(field, alpha=0.85, beta=0.85, weight=None, query=None, count=5, name='birank')`
+
+biRank(kind) ranks both sides of a two-mode network together
+(BiRank, He et al. 2017): a woman ranks high when she goes to
+high-ranked events, and an event when high-ranked women go. Each
+tie's push is divided by the square root of both ends' degrees, so a
+busy node can't win on activity alone. alpha (0.85) is how much the
+first kind's scores (the field's first value) come from their ties
+rather than from the prior; beta the same for the other kind. The
+prior is uniform, or with query= a node or set of nodes the ranking
+is personalised to them (each side's query nodes share its prior; a
+side with none in the query gets none). weight= an edge field to use
+as tie strength. Stores the score in the field birank (name=
+another; the scores of each kind sum to about 1 with the uniform
+prior) and returns a table of the `count` top nodes of each kind.
 
 ### `bitriangles(field=None)`
 
@@ -1125,6 +1141,20 @@ distributeNodes("x") spreads the selected nodes (all nodes if none are
 selected) so their centers are evenly spaced along x between the two
 outermost ones, keeping their order; distributeNodes("y") does the same
 vertically. distributeNodes(axis, nodes) spreads those nodes instead.
+
+### `dominance()`
+
+dominance() finds what every centrality index agrees on. v
+dominates u when all of u's neighbours (other than v) are also v's
+neighbours; then degree, closeness, betweenness, eigenvector and
+most other indices never rank u above v. Stores `dominates` (how
+many nodes it strictly dominates) and `dominated_by` (how many
+strictly dominate it); nodes with the same neighbours are tied and
+count for neither. Prints the share of pairs that are ordered this
+way (1 only for a threshold graph, where every index gives the same
+ranking) and returns a table of the nodes nobody dominates: every
+such index puts one of them first. Undirected graphs only.
+Example: dominance(), then colorize(dominates).
 
 ### `driverNodes(name='driver')`
 
@@ -2155,6 +2185,26 @@ the labelsize field; transform as in resize ("linear", "log", "sqrt", "rank").
 
 lastClick() is where the display was last clicked, as (x, y) in graph
 coordinates, or None before the first click.
+
+### `latentSpace(dims=2, covariates=None, groups=None, layout=True, seed=0)`
+
+latentSpace() fits Hoff, Raftery and Handcock's latent space model:
+every node gets a position in an unseen "social space", and the chance
+of a tie falls with distance, logit P(tie) = alpha - |z_i - z_j|.
+Positions are stored in latent0, latent1 (one field per dimension) and
+the nodes are moved there (layout=false leaves them). Prints alpha,
+the log-likelihood, AIC/BIC and the AUC (how well the fitted
+probabilities separate ties from non-ties), and the absent ties the
+model finds most likely.
+
+covariates=[office, seniority] adds a term per node field: for text,
+1 when the two share a value ("same.office"); for numbers, the
+absolute difference ("absdiff.seniority"). Their beta says how much
+the field matters beyond position. groups=3 then clusters the positions
+into 3 Gaussian groups, stored in latent_group (a two-stage stand-in
+for Handcock et al.'s clustered model). Positions are identified only
+up to rotation, reflection and shift; they are centred at 0.
+Example: r = latentSpace(covariates=[gender], groups=2)
 
 ### `layoutStats()`
 
@@ -3218,6 +3268,25 @@ for an Altair chart, with `name`, the fields given (all data fields when
 none are) and `_node`, the node's id, which links each mark to its node.
 alt.Chart(nodeData("degree", "dept")).mark_point().encode(x="degree", y="dept")
 
+### `nodePredictability()`
+
+nodePredictability() asks how well each variable of the last
+makeFromPartialCorrelations network is predicted by its neighbours
+(Haslbeck & Fried 2017; Haslbeck & Waldorp 2018): the ceiling on how
+much the network can explain about a node. Each node is predicted
+from the data of the others with the model's own edge weights (for a
+Gaussian network the regression weights pcor_jk * d_k / d_j, d from
+the precision matrix implied with unit variances; for ising and mgm
+the edge weights as logistic or linear coefficients, refitting only
+the intercept). Continuous nodes get R^2, the share of their
+variance explained; 0/1 nodes of ising and mgm get the accuracy,
+the marginal accuracy (always guessing the commoner answer) and the
+normalized accuracy nCC = (accuracy - marginal) / (1 - marginal),
+the gain beyond the marginal. Stores `predictability` (R^2 or nCC),
+prints the nodes and returns rows (node, kind, predictability,
+accuracy, marginal) for >> table. In-sample, so somewhat
+optimistic.
+
 ### `nodeRegression(y, predictors, permutations=1000, seed=0)`
 
 nodeRegression(y, [x1, x2, ...]) regresses the node field y on
@@ -3570,6 +3639,23 @@ name) or a list of (better, worse) or (better, worse, weight) pairs
 of nodes or names. Nodes without preferences get scores from their
 neighbors. Stores the score in rank (name= another), prints how many
 preferences it keeps, and returns the field.
+
+### `rankIntervals(expected=True, samples=1000, seed=0, top=10)`
+
+rankIntervals() gives each node the best and worst rank (1 = most
+central) it can have under any centrality index that respects
+neighbourhood inclusion (see dominance()): rank_best is 1 + the
+number of nodes that dominate it, rank_worst is the number of nodes
+minus the number it dominates; tied nodes share an interval. With
+expected=True it also stores rank_expected, the average rank over all
+rankings consistent with the order: counted exactly up to 16 nodes,
+estimated above that from `samples` draws of a random-swap Markov
+chain (seed= for repeatable numbers). The estimate is rough: on a few
+dozen nodes it is typically within half a rank, and on thousands of
+nodes the chain mixes slowly, so read it as a coarse ordering. Prints
+how many nodes have a fixed rank and returns a table of the `top`
+nodes by expected rank (by best rank with expected=False).
+Example: rankIntervals(samples=2000).
 
 ### `rankNodes(name='rank', alpha=0.0, endorsements=False)`
 
@@ -4066,6 +4152,21 @@ A -> B against A's usual share of positive links (generative
 surprise) and B's usual share of positive links received (receptive
 surprise). Each row says whether balance and status got that context
 right. Pointing at a count shows the edges.
+
+### `simRank(node=None, count=10, decay=0.8, iterations=10, name='simrank')`
+
+simRank(v1) scores how alike every node is to v1 by SimRank (Jeh and
+Widom 2002): two nodes are alike when their neighbours are alike, so
+two papers cited by similar papers match even if no paper cites both.
+A node is 1 alike with itself; each step away multiplies by decay
+(0.8). Directed edges use in-neighbours (who points at the node, e.g.
+who cites a paper); undirected edges use all neighbours. Repeats the
+update `iterations` times (10: the scores are then within
+decay^11, about 0.09 at 0.8, of their limit, and the order settles
+sooner). Stores each node's score against v1 in the field simrank
+(name= another; 0 for v1 itself) and returns a table of the `count`
+most alike nodes. simRank() with no node returns the `count` most
+alike pairs instead. Up to 5000 nodes (it keeps every pair's score).
 
 ### `simulateERGM(fit, seed=0)`
 
@@ -9443,6 +9544,14 @@ centralityRange(betweenness)
 colorize(betweenness_top)
 ```
 
+**Which rankings does every centrality index agree on?**
+
+```python
+dominance()
+rankIntervals()
+colorize(dominates)
+```
+
 **Fold repeated edges into one**
 
 ```python
@@ -9918,8 +10027,16 @@ addTwoMode('skills.csv', 'person', 'skill', classes=('agent', 'knowledge'))
 ```python
 makeFromPartialCorrelations('survey.csv', correlation='auto')
 networkStability()
+nodePredictability()
 differenceTest()
 netSimulator()
+```
+
+**Place nodes in a latent social space (latent space model)**
+
+```python
+r = latentSpace(groups=2)
+r['top']                                  # likeliest missing ties
 ```
 
 **Bridge centrality between groups**
@@ -10152,6 +10269,20 @@ twoModeStats(kind)
 twoModeClusters(kind)
 nestedness(kind, method='temperature', nulls=100)
 project(kind, 'woman', backbone='hypergeometric')
+```
+
+**Rank both sides of a two-mode network**
+
+```python
+biRank(kind)
+biRank(kind, query=v1)
+```
+
+**Nodes with similar neighbours (SimRank)**
+
+```python
+simRank(v1)
+simRank()
 ```
 
 **QAP: correlate and regress relations**

@@ -284,6 +284,57 @@ are at 94% rather than 88%. Use more trials before reporting a share.
 
 **See also.** [Which kind of central?](#which-kind-of-central-basic) and [How you sample changes what you see](#how-you-sample-changes-what-you-see-intermediate).
 
+## What do all centrality indices agree on? [Intermediate]{.level}
+
+**You have** a network and several centrality indices that rank its nodes
+differently. **You want** the part of the ranking that holds whichever
+index you choose.
+
+::: ingredients
+**Ingredients:** `florentine.gdf` · `dominance` · `rankIntervals`
+:::
+
+```python
+makeFromGDF("florentine.gdf")
+dominance()
+rankIntervals();
+[(n, n.rank_best, n.rank_worst, n.rank_expected, n.dominates, n.dominated_by) for n in lowest(rank_expected, 15)] >> table(columns=["family", "best", "worst", "expected", "dominates", "dominated by"])
+dominates >> color(lightgray, red)
+```
+
+**How it works.** A family dominates another when it is also married into
+every family the other is married into (apart from the two of them). Any
+sensible centrality index (degree, closeness, betweenness, eigenvector) then
+scores the first at least as high as the second (Schoch and Brandes 2016).
+`dominance()` finds every such pair. `rankIntervals()` turns them into the
+best and worst rank each family can get under some index that respects
+them, and the average rank over all rankings that respect them. With 15
+families the average is counted exactly.
+
+Very little of the ranking is fixed: only 16 of the 105 pairs (15%) are
+ordered. Ten families, the Medici among them, are dominated by nobody, so
+each could come first under some index. The Medici and Albizzi dominate
+three families each, and the Medici have the best average rank (4.91), but
+the Albizzi (5.28) and Strozzi (5.33) are close behind. The firm
+conclusions are at the bottom: the Acciaiuoli, married only to the Medici,
+are dominated by six families and can do no better than 7th, and the
+Lamberteschi, Ginori, Pazzi and Peruzzi can never be first. "The Medici
+are central by any measure" says more than the structure alone guarantees.
+
+**Variations.** On `karate.gdf`, 107 of 561 pairs (19%) are ordered. m1
+dominates 9 members and m33 dominates 8. The average ranks put m1 (5.21)
+and m34 (6.04) on top, but their intervals run from 1 to 25 and from 1 to
+27. Above 16 nodes the averages are sampled, so they move by a few tenths
+with `seed=`; raise `samples=` to steady them.
+
+**Pitfalls.** Undirected networks only. Inclusion is strict: one extra tie
+breaks it, so sparse real networks are usually far from fully ordered.
+When the share is low, compare indices instead, as in
+[Which kind of central?](#which-kind-of-central-basic).
+
+**See also.** [How sure is the ranking?](#how-sure-is-the-ranking-intermediate)
+(rankings under missing data).
+
 ## How centralized is the network? [Intermediate]{.level}
 
 **You want** one number for how much a network revolves around a few
@@ -2453,6 +2504,74 @@ The side that proposes gets its best stable outcome. With
 pairs. `maxMatching(role)` ignores preferences and only maximizes the
 number of pairs (also 6).
 
+## Women who went to the same kind of events [Intermediate]{.level}
+
+**You have** a two-mode network of people and the events they attended.
+**You want** to find who is most like a given person, even when they
+didn't go to exactly the same events.
+
+::: ingredients
+**Ingredients:** `southern-women.gdf` · `simRank`
+:::
+
+```python
+makeFromGDF("southern-women.gdf")
+simRank(Evelyn, count=5)
+simRank(count=4)
+```
+
+**How it works.** SimRank (Jeh and Widom 2002) calls two women alike when
+they go to alike events, and two events alike when alike women go, so it
+compares people even when they share no event. Evelyn's closest matches
+are Frances (0.27), Laura (0.26), Brenda (0.26) and Theresa (0.25). All
+four of Frances's events (E3, E5, E6, E8) are also Evelyn's. The top
+pairs overall are Olivia and Flora (0.49; both went only to E9 and E11),
+the events E13 and E14 (0.41), and Pearl and Dorothy (0.37).
+
+Even identical attendance scores well below 1: every step through a
+neighbour multiplies by `decay=0.8`, and the similarity of two women's
+events includes unlike pairs. Women and events never score against each
+other, because they sit an odd number of steps apart.
+
+**Pitfalls.** Nodes with few neighbours score high together: two papers
+cited only by the same single paper get 0.8, the most similar pair there
+is. Compare nodes with similar numbers of ties, or prefer it on data like
+this where everyone has several. SimRank keeps a table of every pair, so
+it stops at 5,000 nodes.
+
+## Rank women and events together [Intermediate]{.level}
+
+**You have** a two-mode network. **You want** one ranking for each side
+that takes the other side into account: a woman ranks high when she
+attends high-ranked events, and an event when high-ranked women attend.
+
+::: ingredients
+**Ingredients:** `southern-women.gdf` · `biRank`
+:::
+
+```python
+makeFromGDF("southern-women.gdf")
+biRank(kind)
+biRank(kind, query=Nora)
+```
+
+**How it works.** BiRank (He et al. 2017) ranks each side by the other's
+ranks, dividing every tie by the square root of both ends' degrees, so busy
+nodes don't win on activity alone. Top women: Nora 0.073, Evelyn 0.071,
+Theresa 0.070 (8 events each), Sylvia 0.068, Laura 0.067. Top events: E8
+0.093 (14 women), E9 0.088 (12), E7 0.079 (10), E6 0.072, E5 0.072. With
+no query the order is close to degree order; the scores add how central
+your partners are.
+
+`query=Nora` personalises it: the women's starting weight sits on Nora
+alone. Nora comes first (0.20), then Sylvia, Katherina and Helen, her
+co-members in the second clique. Among events E9 (0.055) leads, and Nora's
+small events E13 and E14 (3 women each) climb to 0.053, close to E10 and
+E12.
+
+**See also.** `project(kind, ...)` turns the two-mode network into a
+network of women or of events.
+
 # Organization design
 
 Who talks to whom is one network of an organization. Who does which task,
@@ -3094,6 +3213,48 @@ degree; groups of equal degree but different partners need a block
 model. And graphon models make dense networks, where degree grows with
 size. Crane's book is a long argument that most real networks are
 sparse, so fit them to dense data, or use them to teach.
+
+## Where does each person sit in social space? [Advanced]{.level}
+
+**You have** a network. **You want** a map in which distance means
+"unlikely to be tied", and to know whether a trait matters once position is
+allowed for.
+
+::: ingredients
+**Ingredients:** `karate.gdf` · `latentSpace`
+:::
+
+```python
+makeFromGDF("karate.gdf")
+r = latentSpace(groups=2);
+[(n, n.club, n.latent_group, n.degree) for n in g.nodes if n.club == "Mr Hi" and n.latent_group == 1] >> table
+f = latentSpace(covariates=[club], layout=false);
+```
+
+**How it works.** A latent space model (Hoff, Raftery and Handcock 2002)
+gives every member a position, so that the chance of a tie falls with
+distance: logit P(tie) = α − distance. GUESS fits the positions by maximum
+likelihood, stores them in `latent0` and `latent1`, and moves the nodes
+there. It fits well: the AUC is 0.93, so a tie usually gets a higher fitted
+chance than a non-tie. The pairs that should know each other but don't
+(m8 and m14, 0.78; m19 and m23, 0.74) are candidates for missing ties.
+
+`groups=2` clusters the positions. The two clusters match the club split
+for 32 of 34 members. The table shows the exceptions: m3, tied to both
+sides, and m9, whom the split is often said to misplace. Adding the club as
+a covariate gives a large effect (2.8 on the log-odds of a tie), but the
+fit barely improves (AIC 376.8 to 370.7): position and club encode the same
+split, so the model can't tell them apart. Don't read 2.8 as homophily
+beyond position.
+
+**Pitfalls.** Positions are fixed only up to rotation, reflection and
+shift: compare distances, not coordinates. A distance model can't say
+"this person has many ties", so the hubs m1 and m34 fit poorly. The
+standard errors treat the positions as known and are too small, and
+`latent_group` clusters the positions after the fit rather than fitting
+the clusters with them (Handcock, Raftery and Tantrum 2007). Large
+networks (500 nodes) take several seconds, and the fit may stop before it
+fully converges.
 
 # Case studies
 

@@ -2728,6 +2728,19 @@ ergmGOF(f)                                # what the model misses
 makeFromGDF("sample.gdf")                 # back to the sample graph
 ```
 
+**Latent space models.** `latentSpace()` gives every node a position in an
+unseen "social space" in which ties are likelier between nearby nodes:
+logit P(tie) = α + β·x − distance (Hoff, Raftery and Handcock 2002). It
+fits by maximum likelihood from a start that places nodes by their path
+distances, stores the positions in `latent0`, `latent1`, ... and moves the
+nodes there. It prints α, the log-likelihood, AIC and BIC, the AUC (how
+well fitted chances separate ties from non-ties) and the likeliest absent
+ties. `covariates=[office, seniority]` adds "same value" (text fields) or
+"absolute difference" (numbers) terms. `groups=k` clusters the positions
+into `latent_group`, a two-step stand-in for Handcock, Raftery and
+Tantrum's (2007) clustered model. The standard errors hold the positions
+fixed, so they are too small; there is no MCMC.
+
 **Roles and whole-graph comparison** (ported from the karateclub library).
 Communities group nodes that are near each other; roles group nodes that play
 the same part wherever they are: the hubs of different clusters, the bridges,
@@ -2950,6 +2963,17 @@ centralityRange(pagerank, drop=0.2, top=5)
 betweenness_top >> color                 # 1 = a safe call, 0.5 = could be another
 ```
 
+Some of a ranking holds for every index. Node v dominates u when every
+neighbour of u (other than v) is also v's neighbour; degree, closeness,
+betweenness, eigenvector and most other indices then never rank u above v
+(Schoch and Brandes 2016). `dominance()` finds these pairs, stores
+`dominates` and `dominated_by`, prints the share of pairs they order (all
+of them only in threshold graphs) and returns the nodes nobody dominates.
+`rankIntervals()` stores `rank_best`, `rank_worst` and `rank_expected`:
+the range of ranks a node can take under any such index, and its average
+rank over all rankings that respect the order (exact up to 16 nodes,
+sampled above). Undirected networks only.
+
 For a multiplex network (one set of nodes, several kinds of edge told apart
 by an edge field), `layerStats(kind)` compares the layers. It prints each
 layer's nodes, edges, mean degree and density, and for each pair of layers
@@ -3047,6 +3071,14 @@ use(home)
   NODF and spectral radius. With `weight=` it adds interaction diversity,
   evenness and H2'. `twoModeCentrality(kind, measure)` stores degree,
   closeness, betweenness or clustering, normalized for each side.
+  `biRank(kind)` ranks both sides together (He et al. 2017): a node ranks
+  high when its partners do, with each tie divided by the square root of
+  both ends' degrees so busy nodes don't win on activity alone;
+  `query=` personalises it to some nodes. `simRank(v1)` scores how alike
+  every node is to v1 (Jeh and Widom 2002: alike when their neighbours are
+  alike; in-neighbours in a directed graph), in `simrank`; `simRank()`
+  lists the most alike pairs. It keeps every pair, so it stops at 5,000
+  nodes.
 - *Nestedness.* `nestedness(kind, method=)` gives NODF, WNODF
   (`weight=`), temperature or spectral radius. `nulls=` compares the value
   with random networks that keep every node's number of partners.
@@ -3552,6 +3584,11 @@ from a table of numbers, not a list of ties:
   centralities (Epskamp, Borsboom and Fried 2018). `differenceTest(a, b)`
   then tests whether two nodes' strengths (or two edges) really differ,
   and `netSimulator()` estimates how many people the network needs.
+  `nodePredictability()` stores how much of each item its neighbours
+  explain (Haslbeck and Fried 2017): R² for numeric items, and for yes/no
+  items under `"ising"` or `"mgm"` the accuracy gained over always
+  guessing the commoner answer (nCC). It is measured on the data the
+  network was fitted to, so it is a little optimistic.
   Other estimators: `correlation="polychoric"` or `"auto"` (qgraph's
   `cor_auto`) for answers on short scales; `threshold=true` and
   `refit=true` as in EBICglasso; `method="ggmModSelect"` (better with

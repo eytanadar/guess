@@ -164,6 +164,10 @@ class Session:
         adoption.install(self)
         autoreg.install(self)
         orbits.install(self)
+        from . import simrank, dominance, latentspace    # SimRank/BiRank, rankings every index agrees on, latent space models
+        simrank.install(self)
+        dominance.install(self)
+        latentspace.install(self)
         from . import ai
         ai.install(self)
         from . import nethops

@@ -1,0 +1,185 @@
+"""Rankings every centrality index agrees on: neighbourhood inclusion.
+
+    dominance()        which nodes dominate which; fields dominates, dominated_by
+    rankIntervals()    the best, worst and expected rank each node can have
+
+u is dominated by v when every neighbour of u (other than v) is also a
+neighbour of v: N(u) is a subset of N[v], v's neighbourhood including v.
+Degree, closeness, betweenness, eigenvector, PageRank on undirected graphs and
+many more never rank u above v then, so the relation is the part of a ranking
+that doesn't depend on which index you pick. It is a partial order (with ties
+for nodes whose neighbourhoods match); it is total exactly for threshold graphs.
+
+Written from Schoch and Brandes, "Re-conceptualizing centrality in social
+networks" (European Journal of Applied Mathematics 2016); Schoch, Valente and
+Brandes, "Correlations among centrality indices and a class of uniquely ranked
+graphs" (Social Networks 2017); Brandes, "Network positions" (Methodological
+Innovations 2016). Expected ranks sample rankings with the adjacent-swap Markov
+chain of Karzanov and Khachiyan (1991) / Bubley and Dyer (1999).
+"""
+import numpy as np
+
+from .model import DOUBLE, INT, GuessError
+
+EXACT = 16    # up to this many nodes expected ranks are counted exactly, not sampled
+
+
+def inclusion(gr):
+    """(nodes, D) with D[u, v] True when u is dominated by v (u != v): N(u) within N[v].
+    Uses n x n matrices: fine for a few thousand nodes."""
+    nodes = gr._nodes_list()
+    if any(e._directed for e in gr._edges_list()):
+        raise GuessError("dominance compares neighbourhoods of undirected graphs; this one has directed edges "
+                         "(make an undirected copy first)")
+    n = len(nodes)
+    if n < 2:
+        raise GuessError("dominance needs at least 2 nodes")
+    idx = {x: i for i, x in enumerate(nodes)}
+    A = np.zeros((n, n), np.float32)
+    for e in gr._edges_list():
+        a, b = idx[e._n1], idx[e._n2]
+        if a != b:
+            A[a, b] = A[b, a] = 1
+    outside = 1 - A - np.eye(n, dtype=np.float32)    # not in N[v]
+    D = (A @ outside.T) == 0                         # |N(u) \ N[v]| == 0
+    np.fill_diagonal(D, False)
+    return nodes, D
+
+
+def exact_ranks(S):
+    """Mean position (1 = top) of each node over all linear extensions of the strict
+    order S, counted over the sets of nodes that can fill the top places: 2^n states."""
+    n = len(S)
+    above = [sum(1 << w for w in np.nonzero(S[v])[0].tolist()) for v in range(n)]
+    full = (1 << n) - 1
+    top = [0] * (full + 1)                           # ways to rank the set S in the top |S| places
+    top[0] = 1
+    for m in range(full + 1):
+        if top[m]:
+            for v in range(n):
+                if not m >> v & 1 and above[v] & m == above[v]:
+                    top[m | 1 << v] += top[m]
+    rest = [0] * (full + 1)                          # ways to rank everything outside S below it
+    rest[full] = 1
+    mean = [0] * n
+    for m in range(full - 1, -1, -1):
+        if top[m]:
+            k = bin(m).count("1") + 1
+            for v in range(n):
+                if not m >> v & 1 and above[v] & m == above[v]:
+                    rest[m] += rest[m | 1 << v]
+                    mean[v] += top[m] * rest[m | 1 << v] * k
+    return np.array([x / rest[0] for x in mean])
+
+
+def sample_ranks(S, samples, seed, thin=10):
+    """Mean position (1 = top) of each node over linear extensions of the strict
+    order S (S[u, v]: u below v), from a lazy adjacent-swap chain: one sample every
+    `thin` sweeps of n proposed swaps, after `samples` // 10 such rounds of burn-in."""
+    n = len(S)
+    rng = np.random.default_rng(seed)
+    above = S.sum(1)
+    order = list(np.lexsort((rng.random(n), above)))  # fewer nodes above first: a valid ranking
+    pos = np.empty(n, int)
+    pos[order] = np.arange(n)
+    total = np.zeros(n)
+    burn = max(1, samples // 10)
+    for sweep in range(burn + samples):
+        for i, flip in zip(rng.integers(0, n - 1, n * thin).tolist(), (rng.random(n * thin) < 0.5).tolist()):
+            a, b = order[i], order[i + 1]
+            if flip and not S[b, a]:                 # b may move above a unless it is below a
+                order[i], order[i + 1] = b, a
+                pos[a], pos[b] = i + 1, i
+        if sweep >= burn:
+            total += pos
+    return total / samples + 1
+
+
+def install(session):
+    def cmd(fn):
+        session.register_command(fn.__name__, fn)
+        return fn
+
+    def table(rows):
+        from .outformats import Formatted, to_format
+        return Formatted(rows, to_format(session, "table"))
+
+    def relation():
+        gr = session.graph
+        nodes, D = inclusion(gr)
+        S = D & ~D.T
+        return gr, nodes, D, S
+
+    @cmd
+    def dominance():
+        """dominance() finds what every centrality index agrees on. v
+        dominates u when all of u's neighbours (other than v) are also v's
+        neighbours; then degree, closeness, betweenness, eigenvector and
+        most other indices never rank u above v. Stores `dominates` (how
+        many nodes it strictly dominates) and `dominated_by` (how many
+        strictly dominate it); nodes with the same neighbours are tied and
+        count for neither. Prints the share of pairs that are ordered this
+        way (1 only for a threshold graph, where every index gives the same
+        ranking) and returns a table of the nodes nobody dominates: every
+        such index puts one of them first. Undirected graphs only.
+        Example: dominance(), then colorize(dominates)."""
+        gr, nodes, D, S = relation()
+        n = len(nodes)
+        down, up = S.sum(0), S.sum(1)
+        fd = gr.addNodeField("dominates", INT, None)
+        fu = gr.addNodeField("dominated_by", INT, None)
+        for k, x in enumerate(nodes):
+            fd.set(x, int(down[k]))
+            fu.set(x, int(up[k]))
+        pairs = n * (n - 1) // 2
+        comparable = int(np.triu(D | D.T, 1).sum())
+        eq = D & D.T
+        np.fill_diagonal(eq, True)
+        groups = int((np.argmax(eq, 1) == np.arange(n)).sum())    # nodes first in their tie class
+        ties = eq.sum(1) - 1
+        share = comparable / pairs
+        print(f"{comparable} of {pairs} pairs ({share:.1%}) are ordered by neighbourhood inclusion; "
+              f"{groups} distinct positions among {n} nodes"
+              + ("; a threshold graph: every such index gives the same ranking" if comparable == pairs else ""))
+        top = sorted((k for k in range(n) if up[k] == 0), key=lambda k: (-down[k], nodes[k]._name))
+        return table([{"node": nodes[k], "dominates": int(down[k]), "ties": int(ties[k])} for k in top])
+
+    @cmd
+    def rankIntervals(expected=True, samples=1000, seed=0, top=10):
+        """rankIntervals() gives each node the best and worst rank (1 = most
+        central) it can have under any centrality index that respects
+        neighbourhood inclusion (see dominance()): rank_best is 1 + the
+        number of nodes that dominate it, rank_worst is the number of nodes
+        minus the number it dominates; tied nodes share an interval. With
+        expected=True it also stores rank_expected, the average rank over all
+        rankings consistent with the order: counted exactly up to 16 nodes,
+        estimated above that from `samples` draws of a random-swap Markov
+        chain (seed= for repeatable numbers). The estimate is rough: on a few
+        dozen nodes it is typically within half a rank, and on thousands of
+        nodes the chain mixes slowly, so read it as a coarse ordering. Prints
+        how many nodes have a fixed rank and returns a table of the `top`
+        nodes by expected rank (by best rank with expected=False).
+        Example: rankIntervals(samples=2000)."""
+        gr, nodes, D, S = relation()
+        n = len(nodes)
+        best, worst = 1 + S.sum(1), n - S.sum(0)
+        fb = gr.addNodeField("rank_best", INT, None)
+        fw = gr.addNodeField("rank_worst", INT, None)
+        for k, x in enumerate(nodes):
+            fb.set(x, int(best[k]))
+            fw.set(x, int(worst[k]))
+        mean = None
+        if expected:
+            if int(samples) < 1:
+                raise GuessError("samples should be at least 1")
+            mean = exact_ranks(S) if n <= EXACT else sample_ranks(S, int(samples), seed)
+            fe = gr.addNodeField("rank_expected", DOUBLE, None)
+            for k, x in enumerate(nodes):
+                fe.set(x, round(float(mean[k]), 2))
+        fixed = int((best == worst).sum())
+        print(f"{fixed} of {n} nodes have a fixed rank; the average interval spans "
+              f"{float((worst - best).mean()) + 1:.1f} ranks; fields rank_best, rank_worst"
+              + (", rank_expected" if expected else "") + " added")
+        order = sorted(range(n), key=lambda k: (mean[k] if mean is not None else 0, best[k], worst[k]))[:max(1, int(top))]
+        return table([{"node": nodes[k], "best": int(best[k]), "worst": int(worst[k]),
+                       **({"expected": round(float(mean[k]), 2)} if mean is not None else {})} for k in order])

@@ -832,6 +832,66 @@ def install(session):
         return rows
 
     @cmd
+    def nodePredictability():
+        """nodePredictability() asks how well each variable of the last
+        makeFromPartialCorrelations network is predicted by its neighbours
+        (Haslbeck & Fried 2017; Haslbeck & Waldorp 2018): the ceiling on how
+        much the network can explain about a node. Each node is predicted
+        from the data of the others with the model's own edge weights (for a
+        Gaussian network the regression weights pcor_jk * d_k / d_j, d from
+        the precision matrix implied with unit variances; for ising and mgm
+        the edge weights as logistic or linear coefficients, refitting only
+        the intercept). Continuous nodes get R^2, the share of their
+        variance explained; 0/1 nodes of ising and mgm get the accuracy,
+        the marginal accuracy (always guessing the commoner answer) and the
+        normalized accuracy nCC = (accuracy - marginal) / (1 - marginal),
+        the gain beyond the marginal. Stores `predictability` (R^2 or nCC),
+        prints the nodes and returns rows (node, kind, predictability,
+        accuracy, marginal) for >> table. In-sample, so somewhat
+        optimistic."""
+        data = variable_data()
+        X, P, method = data["X"], data["P"], data["opts"]["method"]
+        p = len(P)
+        bins = [method in ("ising", "mgm") and binary(X[:, j]) for j in range(p)]
+        Z = X.astype(float).copy()
+        for j in range(p):
+            sd = Z[:, j].std()
+            if not bins[j]:
+                Z[:, j] = (Z[:, j] - Z[:, j].mean()) / (sd if sd > 0 else 1)
+        if method in ("ising", "mgm"):
+            B = P
+        else:
+            d = np.sqrt(np.diag(np.linalg.inv(np.eye(p) - P)))
+            B = P * d[None, :] / d[:, None]
+        nodes = {n._name: n for n in g()._nodes_list()}
+        gr = g()
+        gr.addNodeField("predictability", DOUBLE, 0.0)
+        rows = []
+        for j, nm in enumerate(data["names"]):
+            eta = Z @ B[j]
+            y = Z[:, j]
+            if not bins[j]:
+                r2 = 1 - (y - eta).var() / y.var() if y.var() > 0 else 0.0
+                rows.append((nodes[nm], "R2", round(float(r2), 4), None, None))
+                nodes[nm].predictability = float(r2)
+                continue
+            b0 = 0.0
+            for _ in range(50):                         # Newton on the intercept, slopes fixed
+                q = 1 / (1 + np.exp(-(b0 + eta)))
+                step = (y - q).sum() / max((q * (1 - q)).sum(), 1e-12)
+                b0 += step
+                if abs(step) < 1e-10:
+                    break
+            acc = float(((b0 + eta > 0) == (y == 1)).mean())
+            marg = float(max(y.mean(), 1 - y.mean()))
+            ncc = (acc - marg) / (1 - marg) if marg < 1 else 0.0
+            rows.append((nodes[nm], "nCC", round(ncc, 4), round(acc, 4), round(marg, 4)))
+            nodes[nm].predictability = float(ncc)
+        rows.sort(key=lambda r: -r[2])
+        print("; ".join(f"{r[0]._name} {r[1]} {r[2]:.2f}" for r in rows))
+        return rows
+
+    @cmd
     def bridgeCentrality(field, weight=None):
         """bridgeCentrality(community) finds the nodes that tie one group to
         another (Jones, Ma & McNally 2019), for symptoms that link two
