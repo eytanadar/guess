@@ -64,6 +64,24 @@ test("completion offers a function's keyword names and their values", async ({ p
   await expect(list).toContainText('"viridis"');
 });
 
+test("# %% lines split a script into cells; a failure stops and keeps the rest", async ({ page }) => {
+  await boot(page);
+  await page.locator(input).click();
+  await page.keyboard.insertText("# %% set\nk = 2\n# %% show\nprint(k * 21)\n# %% broken\nnope_not_defined\n# %% later\nprint(5)");
+  const cells = page.locator(".cell:not(.pending)");
+  const before = await cells.count();
+  await page.keyboard.press("Shift+Enter");
+  await expect(page.locator(".cell.pending")).toHaveCount(1);
+  await expect(cells).toHaveCount(before + 2);
+  await expect(cells.last().locator(".cell-out")).toHaveText("42");
+  await expect(page.locator(".console-in .cm-line")).toHaveText(["nope_not_defined", "# %%", "print(5)"]);
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText("print(k)\n# %%\nprint(5)");
+  await page.keyboard.press("Shift+Enter");
+  await expect(cells).toHaveCount(before + 4);
+  await expect(cells.last().locator(".cell-out")).toHaveText("5");
+});
+
 test("cells: Enter adds a line, Shift+Enter runs, Edit and Run again reuse a cell", async ({ page }) => {
   await boot(page);
   await type(page, "k = 2");

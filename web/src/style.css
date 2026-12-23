@@ -753,6 +753,8 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 .graph-tab button { font: 12.5px system-ui, sans-serif; border: 0; background: none; color: var(--text); padding: 3px 10px; cursor: pointer; }
 .graph-tab:not(.current) button { color: var(--muted); }
 .graph-tab .graph-tab-close { padding: 3px 6px 3px 0; font-size: 11px; }
+.graph-tabs-close-all { margin-left: auto; align-self: center; font: 12px system-ui, sans-serif; border: 0; background: none; color: var(--muted); padding: 2px 8px; cursor: pointer; white-space: nowrap; }
+.graph-tabs-close-all:hover { color: var(--text); }
 
 /* paste dialog */
 .paste-dialog { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); width: min(640px, calc(100vw - 32px)); padding: 14px 16px; }

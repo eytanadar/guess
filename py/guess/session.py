@@ -160,6 +160,10 @@ class Session:
         varnets.install(self)
         from . import temporalpaths                    # time-respecting paths, reach and centrality
         temporalpaths.install(self)
+        from . import adoption, autoreg, orbits         # observed diffusion, network autocorrelation models, graphlet orbits
+        adoption.install(self)
+        autoreg.install(self)
+        orbits.install(self)
         from . import ai
         ai.install(self)
         from . import nethops

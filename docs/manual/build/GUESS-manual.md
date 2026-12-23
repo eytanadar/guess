@@ -296,7 +296,12 @@ def fact(a):
 fact(5)
 ```
 
-Press Shift+Enter and you get 120. Through the console you can also control
+Press Shift+Enter and you get 120. A longer script can be split with
+`# %%` lines (the marker VS Code and Jupyter use): Shift+Enter then runs each
+part as its own cell, in order. If one fails, the run stops there, and that
+part and the ones after it come back to the working cell to fix and run again.
+
+Through the console you can also control
 what you see. Type `center` and press Shift+Enter: the display zooms to fit
 all the nodes. Commands that take no arguments don't need the parentheses.
 
@@ -2824,7 +2829,16 @@ which makes SIR exactly bond percolation; each node's steps spent infected
 end up in `infected_steps`. `influenceMax(k)` picks the k seeds that reach
 the most nodes on average under the cascade or linear threshold model
 (greedy, on reverse-reachable samples), and stores each node's own
-expected reach in `influence`. `outbreaks()` repeats it many times:
+expected reach in `influence`. For spread that has already happened, give
+a node field with when each node took something up (a number or a date,
+empty if never): `adoptionCurve(adopted)` shows adoptions and the hazard
+per period, fits a Bass curve and tests whether exposure (the share of a
+node's contacts who had adopted) predicts adopting next.
+`adoptionThresholds(adopted)` stores each adopter's exposure when it
+adopted (Valente's `threshold`) and sorts adopters into early or late and
+low or high threshold (`adopter_type`). `adoptionInfluence(adopted,
+window=3)` stores how closely a node's adoption followed its contacts'
+(`susceptibility`) and was followed by theirs (`infectiousness`). `outbreaks()` repeats it many times:
 
 ```python
 percolation()                             # random failure: share present against largest piece
@@ -3122,6 +3136,13 @@ blockDensity(dept, permutations=200)
   −1/(n−1) when tied nodes are alike) and Geary's C (below 1 when they are
   alike). `joinCounts(field)` is `mixingMatrix(field)` with the counts expected
   by chance, their ratio and a p-value for each pair of values.
+  `networkRegression(y, [x1, ...])` goes further: it regresses a node field
+  on others plus the average of each node's neighbours' values (a network
+  autocorrelation model, fitted by maximum likelihood). rho says how
+  strongly a value leans towards the neighbours'; `model="error"` lets the
+  unexplained parts be shared along ties instead (lambda). It tests both
+  against ordinary regression. A large rho means tied nodes resemble each
+  other; it can't tell influence from people choosing similar partners.
 - *Density by groups.* `blockDensity(field)` prints the density of ties within
   and between groups, beside the whole network's density, and tests whether
   ties stay within groups more than chance allows.
@@ -3371,6 +3392,13 @@ Leskovec et al.; BSD license), ported to Python:
   every possible pattern as a small graph, labeled with its count (and its
   z-score and color with `trials=`), in a fixed order so grids of different
   networks line up.
+- `graphletOrbits()`: how often each node sits in each of the 15 positions
+  (orbits) of the connected shapes with 2–4 nodes (edge, path, triangle,
+  star, square, paw, diamond, 4-clique; Pržulj's numbering), in the fields
+  `orbit0` to `orbit14`. `graphletSimilar(v1)` ranks the nodes whose counts
+  are most like v1's (wired alike, even far apart), in `gdv_similarity`.
+  `graphletAgreement("other")` scores from 0 to 1 how alike this graph's
+  and another open graph's orbit distributions are.
 - `typedMotifs(dept)`: triangles and open paths counted by the values of a
   field on their nodes: how many triangles lie inside one department, how
   many paths run A–B–A, and so on, against the field's values shuffled among
@@ -4146,9 +4174,11 @@ newGraph('scratch')                       # an empty graph
 graphNames()
 use('office')
 closeGraph('scratch')                     # (not the current one)
+for n in graphNames()[1:]: closeGraph(n)  # close all but the current one
 ```
 
-Clicking a tab switches to it as well. Commands always apply to the current
+Clicking a tab switches to it as well. With three or more graphs open, *Close others* at the end of the tab
+bar closes every graph but the current one. Commands always apply to the current
 graph, and `g` always refers to it.
 
 \newpage
@@ -5418,7 +5448,7 @@ replayed.
 
 | key / action | does |
 |---|---|
-| Shift+Enter, Cmd/Ctrl+Enter | run the cell |
+| Shift+Enter, Cmd/Ctrl+Enter | run the cell (split at `# %%` lines into several) |
 | Enter | a new line |
 | Tab | complete commands, fields, nodes and attributes (a word also finds names it is part of: `layout` lists every layout), a command's options (`palette=`) and their values |
 | ↑ / ↓ | move between the lines of the code; ↑ on the first line recalls the previous command, ↓ on the last line goes forward again, back to your unsaved code (kept, as are edits to recalled commands). With the start of a command typed (`color`), ↑ and ↓ step through only the commands that start with it; press Esc first if the completion list is open |
@@ -6488,6 +6518,53 @@ replaces the graph, this adds to it.
 
 addUndirectedEdge(source, target) adds an undirected edge between two
 nodes (by node or name), as addEdge does.
+
+### `adoptionCurve(time, weight=None, direction=None)`
+
+adoptionCurve(adopted) follows an innovation through the network,
+`adopted` being a node field with when each node took it up (a number
+or a date; empty: never). Returns a table with a row per period (each
+distinct adoption time): adopters, cumulative, share (of all nodes:
+the S-shaped curve), atRisk (not yet adopted), hazard (adopters /
+atRisk) and exposure (the mean share of contacts who had already
+adopted, among those at risk). Contacts are a node's neighbours; on
+directed ties, the nodes it points to (direction="in": those pointing
+to it, "both"); weight= an edge field weighs them. Prints a Bass fit
+(p: adopting on one's own, q: by imitation) and a discrete-time
+logistic regression of adopting in a period on exposure at its start,
+with a linear time trend, among those at risk: is exposure tied to
+adopting beyond the general rise over time?
+
+### `adoptionInfluence(time, window=3, direction=None)`
+
+adoptionInfluence(adopted, window=3) asks, for each adopter, how
+closely its adoption follows its contacts' and leads theirs (Myers
+2000; Valente et al. 2015), looking `window` periods back and ahead
+(days, for dates) and counting an adoption k periods away as 1/k:
+  susceptibility   of those who adopted 1..window periods before
+                   it, the (1/k-weighted) share who were its contacts
+  infectiousness   of those who adopted 1..window periods after it,
+                   the share who count it as a contact
+Each runs 0..1; empty when nobody adopted in the window, or for
+non-adopters. A high infectiousness with many adopters in the
+window is telling; with one or two it is noise. Contacts as in
+adoptionCurve (unweighted). Returns the adopters, most infectious
+first.
+
+### `adoptionThresholds(time, weight=None, direction=None)`
+
+adoptionThresholds(adopted) stores in `threshold` each adopter's
+exposure when it adopted (Valente 1996): the share of its contacts
+(weighted by weight=, an edge field) who had adopted strictly before
+it. Empty for those who never adopted or have no contacts. Each
+adopter's `adopter_type` crosses time with threshold: "early, low
+threshold", "early, high threshold", "late, low threshold" or "late,
+high threshold", early and low meaning below the adopters' mean.
+Early adopters with high thresholds held out against little;
+late ones with low thresholds held out though their contacts had
+adopted. Contacts as in adoptionCurve. Returns the adopters in order
+of adoption, e.g. adoptionThresholds(adopted) >> table(adopted,
+threshold, adopter_type).
 
 ### `alignNodes(side='left', nodes=None)`
 
@@ -8048,6 +8125,42 @@ girth(): the length of the shortest cycle (0 if there is none),
 ignoring direction, self-loops and repeated edges; prints the cycle.
 In a two-mode network it is even.
 
+### `graphletAgreement(other)`
+
+graphletAgreement("other") compares this graph with another open
+graph (see graphNames()) by graphlet degree distribution agreement
+(Przulj 2007): for each of the 15 orbits, how alike the two
+distributions of "how many nodes touch the orbit k times" are (1 =
+identical, 0 = nothing in common), then their arithmetic and geometric
+means. Networks of the same kind (two protein networks, say) agree more
+than a network and a random graph of the same size. An orbit no node
+touches in either graph counts as agreeing fully. Returns {"arithmetic",
+"geometric", "orbits": the 15 agreements}. Example:
+graphletAgreement("main")
+
+### `graphletOrbits()`
+
+graphletOrbits() counts, for every node, how many times it touches
+each of the 15 orbits of the connected shapes with 2 to 4 nodes
+(Przulj 2004): orbit0 is the degree, orbit3 the triangles, orbit7 how
+often it is the center of a 3-leaf star, orbit14 its 4-cliques, and so
+on (help(graphletOrbits) lists them all). Shapes are induced (a square
+is a square only without diagonals); direction, repeated edges and
+self-loops are ignored. Stores orbit0 .. orbit14 on every node and
+returns a table: each orbit, its shape, total count and how many
+nodes touch it. Example: graphletOrbits(); (orbit13 > 100).color = red
+
+### `graphletSimilar(node, top=10)`
+
+graphletSimilar(v1) finds the nodes whose graphlet orbit counts
+(their graphlet degree signature) are most like v1's, by Milenkovic and
+Przulj's (2008) signature similarity: 1 means the same counts in every
+orbit; orbits that other orbits don't already imply weigh more, and
+counts are compared on a log scale so hubs aren't all alike. Stores
+gdv_similarity on every node and returns the top most similar (not v1
+itself). Nodes in the same position in the wiring tend to score high
+even when far apart. Example: graphletSimilar(v1, top=5)
+
 ### `graphTests()`
 
 graphTests() prints every test (simple, connected, acyclic, tree,
@@ -9463,6 +9576,27 @@ columns are ordinal) and re-estimates them the same way. Prints and
 returns, per size, the mean sensitivity (true edges found),
 specificity (absent edges left out) and correlation of estimated
 with true edge weights. Gaussian methods only.
+
+### `networkRegression(y, predictors, model='lag', weight=None, normalize=True)`
+
+networkRegression(y, [x1, x2, ...]) regresses the node field y on
+other numeric node fields while letting nodes influence their
+neighbours (a network autocorrelation model), e.g.
+networkRegression(wealth, [degree], model="lag").
+model="lag" (network effects): y = rho W y + X b + e, where W y is
+the average of a node's neighbours' y; rho > 0 means nodes resemble
+those they are tied to beyond what the predictors explain.
+model="error" (network disturbances): the errors are correlated
+through the ties instead (lambda). model="both" fits both terms,
+which are hard to tell apart with one W, so treat it with care.
+W[i, j] is the tie from i to j: on directed graphs a node is
+influenced by those it points to. weight= an edge field to use as
+tie strengths; normalize=false keeps raw sums instead of averages
+(rows of nodes with no ties stay zero). Nodes missing a value are
+left out, with their ties. Fitted by maximum likelihood; prints and
+returns coefficients with standard errors, z and p, rho/lambda,
+sigma², log-likelihood, AIC and a likelihood-ratio test against
+ordinary regression.
 
 ### `networkStability(boots=200, seed=0)`
 
@@ -15831,6 +15965,14 @@ localCommunity(v73)
 motifCensus(size=4)
 ```
 
+**Graphlet orbits and signatures**
+
+```python
+graphletOrbits()
+graphletSimilar(v1, top=5)
+graphletAgreement("main")
+```
+
 **Triangles and paths by node type**
 
 ```python
@@ -15928,6 +16070,14 @@ temporalMotifs(time, 3600)
 temporalReach(v1, time, end='1d')
 temporalPath(v1, v2, time)
 temporalCentrality(time)
+```
+
+**Adoption thresholds and diffusion curves**
+
+```python
+adoptionCurve(adopted)
+adoptionThresholds(adopted)
+adoptionInfluence(adopted, window=3)
 ```
 
 **Track communities over time**
@@ -16438,6 +16588,13 @@ nodeAnova(degree, dept)
 autocorrelation(degree)
 joinCounts(dept)
 blockDensity(dept)
+```
+
+**Does a node follow its neighbours? (network autocorrelation model)**
+
+```python
+networkRegression(seniority, [age])
+networkRegression(seniority, [age], model='error')
 ```
 
 **Bicliques, power graphs, matchings, driver nodes**

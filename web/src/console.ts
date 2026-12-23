@@ -785,8 +785,19 @@ export class Console {
     // a model's suggestion run as it was suggested is marked as such
     const fromModel = this.suggestion !== null && code === this.suggestion.replace(/\s+$/, "");
     this.setAskNote(null);
+    const cells = scriptCells(code) ?? [code];
     void this.whenStarted(code, false, () => {
-      const run = this.queue.then(() => this.execute(code, false, fromModel ? "AI" : undefined));
+      // "# %%" lines split a script into cells run one after another; a failure stops
+      // there, and the cells not yet run go back into the working cell after the failed one
+      const run = this.queue.then(async () => {
+        for (let i = 0; i < cells.length; i++) {
+          if (await this.execute(cells[i], false, fromModel ? "AI" : undefined)) continue;
+          const rest = cells.slice(i + 1).map((c) => "# %%\n" + c).join("\n");
+          if (rest) this.setCode(this.code().replace(/\s+$/, "") + "\n" + rest);
+          return false;
+        }
+        return true;
+      });
       this.queue = run.catch(() => false);
       return run;
     });
@@ -2279,4 +2290,13 @@ function applyCodeFont(font: string) {
   const css = !family ? "" : family.includes(",") || /^["']/.test(family) ? family : `"${family.replace(/"/g, "")}"`;
   if (css) document.body.style.setProperty("--code-font", css);
   else document.body.style.removeProperty("--code-font");
+}
+
+/** A script's cells, split at `# %%` lines (the VS Code / Jupytext marker); null if it has none.
+ *  Text with no code (a header comment) isn't a cell. shortcut: a "# %%" line inside a
+ *  triple-quoted string splits too; parse with the Python grammar if that ever matters. */
+export function scriptCells(text: string): string[] | null {
+  const parts = text.split(/^#\s*%%.*$/m);
+  if (parts.length < 2) return null;
+  return parts.map((p) => p.replace(/^\s*\n|\s+$/g, "")).filter((p) => p.split("\n").some((l) => l.trim() && !l.trim().startsWith("#")));
 }

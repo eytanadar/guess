@@ -720,6 +720,50 @@ times more often than chance would give (q = 0.0007).
 
 **See also.** [Color genes by expression](#color-genes-by-expression-basic).
 
+## Where does each protein sit in its neighbourhood? [Intermediate]{.level}
+
+**You have** an interaction network. **You want** each protein's local
+wiring as numbers, which proteins are wired alike, and whether two networks
+are built the same way.
+
+::: ingredients
+**Ingredients:** `yeast-modules.gdf` · `brca1-intact.gdf` · `graphletOrbits` · `graphletSimilar` · `graphletAgreement`
+:::
+
+```python
+makeFromGDF("yeast-modules.gdf")
+graphletOrbits()
+graphletSimilar(RPS3, top=5);
+[(n, n.module, n.gdv_similarity) for n in sortBy(gdv_similarity)[-6:-1]] >> table
+rewire()
+graphletAgreement("main");
+newGraph("brca1")
+makeFromGDF("brca1-intact.gdf")
+graphletAgreement("main");
+```
+
+**How it works.** A graphlet is a small connected pattern of 2–4 proteins.
+Its orbits are the distinct positions in it: the end or the middle of a
+path, the centre or a leaf of a star, and so on, 15 in all (Pržulj's
+numbering). Each protein gets 15 counts, `orbit0` (its degree) to `orbit14`
+(the 4-cliques it is in). Here 4-cliques dominate (163,720 = 4 × 40,930
+cliques), while only 64 of the 134 proteins are ever the centre of a star
+whose leaves don't touch: the network is made of complexes, not hubs with
+unrelated partners.
+
+`graphletSimilar` compares two proteins' counts on a log scale (Milenković
+and Pržulj). For RPS3 the closest are two other ribosomal proteins (RPS1A,
+RPS13), but also FAR1, CDC4 and CLN2, which are well connected in their own
+modules. `graphletAgreement` compares whole networks, from 0 to 1: the yeast
+modules agree 0.74 with a copy rewired to keep every degree, and 0.55 with
+the BRCA1 bait–prey network from IntAct.
+
+**Pitfalls.** Similar signatures mean similar wiring around a protein, not
+the same function. Proteins that only bind each other inside one complex
+will look alike whatever they do. Agreement is relative: compare it with a
+rewired copy (`rewire()`) before calling two networks alike. Orbits ignore
+direction.
+
 # Pathways and regulation
 
 ## Open a pathway from WikiPathways or KEGG [Basic]{.level}

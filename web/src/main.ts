@@ -2,7 +2,7 @@ import { Minimap } from "./minimap";
 import { SETTINGS_EVENT, Tethers } from "./tethers";
 import "@fontsource/jetbrains-mono/400.css";
 import "./style.css";
-import { Console, colorExpr, groupTip, type Item } from "./console";
+import { Console, colorExpr, groupTip, scriptCells, type Item } from "./console";
 import type { FigureOpts, DragContext, EdgeRec, FromWorker, Info, LegendEntry, LegendRec, NodeRec, PeekInfo, ToWorker } from "./protocol";
 import { installCarry } from "./carry";
 import { Renderer, type DragBehaviour, type DragFrame, type Hit } from "./renderer";
@@ -2472,14 +2472,6 @@ const LOADERS: [RegExp, string][] = [
   [/\.(gz|bz2|xz|zip|gdf|gephi|bib|tgf|vna|tlp|mat|dat|pdb|cif|net|paj|graphml|xml|gml|dot|gv|mmd|mermaid|dl|gexf|csv|tsv|txt|tab|json|xlsx|xlsm|ttl|nt|n3|rdf|owl|sif|nnf|cyjs|cx|cx2|xgmml|cys|mitab|psimitab|mif|psi|sbml|kgml|gpml|biopax)$/i, "makeFromFile"],
 ];
 
-/** A script's cells, split at `# %%` lines (the VS Code / Jupytext marker); null if it has none.
- *  Text with no code (a header comment) isn't a cell. */
-function scriptCells(text: string): string[] | null {
-  const parts = text.split(/^# %%.*$/m);
-  if (parts.length < 2) return null;
-  return parts.map((p) => p.replace(/^\s*\n|\s+$/g, "")).filter((p) => p.split("\n").some((l) => l.trim() && !l.trim().startsWith("#")));
-}
-
 /** Put a file the user gave into the session. On the web it goes in upload/ and is kept
  *  in this browser (IndexedDB), so a later visit can read "upload/foo.net" again; the
  *  desktop app reads files from disk, so it keeps the name alone. keep=false: not kept. */
@@ -3845,6 +3837,21 @@ function renderGraphTabs(names: string[], current: string) {
       tab.append(x);
     }
     bar.append(tab);
+  }
+  if (names.length > 2) {
+    const all = document.createElement("button");
+    all.className = "graph-tabs-close-all";
+    all.textContent = "Close others";
+    all.title = `Close every graph but ${current}`;
+    all.onclick = async () => {
+      const ok = await choose({
+        title: `Close ${names.length - 1} graphs?`,
+        note: `Every graph but ${current} is discarded.`,
+        choices: [{ label: "Close them", value: "yes" }],
+      });
+      if (ok) void term.submit("for _n in graphNames()[1:]: closeGraph(_n)", QUIET);
+    };
+    bar.append(all);
   }
 }
 

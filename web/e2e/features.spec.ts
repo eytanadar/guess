@@ -390,6 +390,15 @@ test("graph tabs, groups, watched cells, timeline, slides, find, exports, variab
   await expect(cells.last()).toContainText('use("main")');      // in history, but not shown
   await expect(cells.last()).toHaveClass(/hidden-move/);
   await expect(cells.last()).toBeHidden();
+  // with three or more graphs, "Close others" closes all but the current one
+  await expect(page.locator(".graph-tabs-close-all")).toHaveCount(0);
+  await run(page, "newGraph('scratch')\nuse('main')");
+  await expect(page.locator(".graph-tab")).toHaveCount(3);
+  await page.locator(".graph-tabs-close-all").click();
+  await page.locator(".ask-dialog button", { hasText: "Close them" }).click();
+  await expect(page.locator("#graph-tabs")).toBeHidden();
+  await expect(page.locator(".graph-tab")).toHaveCount(1);
+  await expect(page.locator(".graph-tab.current")).toContainText("main");
   // collapse a group; double-click expands it
   await run(page, "m = collapse(dept == 'dept1', 'one')\ncenter(m)");
   await page.waitForTimeout(700);

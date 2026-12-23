@@ -296,7 +296,12 @@ def fact(a):
 fact(5)
 ```
 
-Press Shift+Enter and you get 120. Through the console you can also control
+Press Shift+Enter and you get 120. A longer script can be split with
+`# %%` lines (the marker VS Code and Jupyter use): Shift+Enter then runs each
+part as its own cell, in order. If one fails, the run stops there, and that
+part and the ones after it come back to the working cell to fix and run again.
+
+Through the console you can also control
 what you see. Type `center` and press Shift+Enter: the display zooms to fit
 all the nodes. Commands that take no arguments don't need the parentheses.
 
@@ -2824,7 +2829,16 @@ which makes SIR exactly bond percolation; each node's steps spent infected
 end up in `infected_steps`. `influenceMax(k)` picks the k seeds that reach
 the most nodes on average under the cascade or linear threshold model
 (greedy, on reverse-reachable samples), and stores each node's own
-expected reach in `influence`. `outbreaks()` repeats it many times:
+expected reach in `influence`. For spread that has already happened, give
+a node field with when each node took something up (a number or a date,
+empty if never): `adoptionCurve(adopted)` shows adoptions and the hazard
+per period, fits a Bass curve and tests whether exposure (the share of a
+node's contacts who had adopted) predicts adopting next.
+`adoptionThresholds(adopted)` stores each adopter's exposure when it
+adopted (Valente's `threshold`) and sorts adopters into early or late and
+low or high threshold (`adopter_type`). `adoptionInfluence(adopted,
+window=3)` stores how closely a node's adoption followed its contacts'
+(`susceptibility`) and was followed by theirs (`infectiousness`). `outbreaks()` repeats it many times:
 
 ```python
 percolation()                             # random failure: share present against largest piece
@@ -3122,6 +3136,13 @@ blockDensity(dept, permutations=200)
   −1/(n−1) when tied nodes are alike) and Geary's C (below 1 when they are
   alike). `joinCounts(field)` is `mixingMatrix(field)` with the counts expected
   by chance, their ratio and a p-value for each pair of values.
+  `networkRegression(y, [x1, ...])` goes further: it regresses a node field
+  on others plus the average of each node's neighbours' values (a network
+  autocorrelation model, fitted by maximum likelihood). rho says how
+  strongly a value leans towards the neighbours'; `model="error"` lets the
+  unexplained parts be shared along ties instead (lambda). It tests both
+  against ordinary regression. A large rho means tied nodes resemble each
+  other; it can't tell influence from people choosing similar partners.
 - *Density by groups.* `blockDensity(field)` prints the density of ties within
   and between groups, beside the whole network's density, and tests whether
   ties stay within groups more than chance allows.
@@ -3371,6 +3392,13 @@ Leskovec et al.; BSD license), ported to Python:
   every possible pattern as a small graph, labeled with its count (and its
   z-score and color with `trials=`), in a fixed order so grids of different
   networks line up.
+- `graphletOrbits()`: how often each node sits in each of the 15 positions
+  (orbits) of the connected shapes with 2–4 nodes (edge, path, triangle,
+  star, square, paw, diamond, 4-clique; Pržulj's numbering), in the fields
+  `orbit0` to `orbit14`. `graphletSimilar(v1)` ranks the nodes whose counts
+  are most like v1's (wired alike, even far apart), in `gdv_similarity`.
+  `graphletAgreement("other")` scores from 0 to 1 how alike this graph's
+  and another open graph's orbit distributions are.
 - `typedMotifs(dept)`: triangles and open paths counted by the values of a
   field on their nodes: how many triangles lie inside one department, how
   many paths run A–B–A, and so on, against the field's values shuffled among
@@ -4146,9 +4174,11 @@ newGraph('scratch')                       # an empty graph
 graphNames()
 use('office')
 closeGraph('scratch')                     # (not the current one)
+for n in graphNames()[1:]: closeGraph(n)  # close all but the current one
 ```
 
-Clicking a tab switches to it as well. Commands always apply to the current
+Clicking a tab switches to it as well. With three or more graphs open, *Close others* at the end of the tab
+bar closes every graph but the current one. Commands always apply to the current
 graph, and `g` always refers to it.
 
 \newpage
@@ -5418,7 +5448,7 @@ replayed.
 
 | key / action | does |
 |---|---|
-| Shift+Enter, Cmd/Ctrl+Enter | run the cell |
+| Shift+Enter, Cmd/Ctrl+Enter | run the cell (split at `# %%` lines into several) |
 | Enter | a new line |
 | Tab | complete commands, fields, nodes and attributes (a word also finds names it is part of: `layout` lists every layout), a command's options (`palette=`) and their values |
 | ↑ / ↓ | move between the lines of the code; ↑ on the first line recalls the previous command, ↓ on the last line goes forward again, back to your unsaved code (kept, as are edits to recalled commands). With the start of a command typed (`color`), ↑ and ↓ step through only the commands that start with it; press Esc first if the completion list is open |

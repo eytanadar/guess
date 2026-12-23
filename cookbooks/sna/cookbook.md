@@ -1690,6 +1690,45 @@ p = 0.01 from 200 shuffles means "none did as well", so use the default
 Shuffling labels tests against "the same network, groups at random", not
 against a model of how ties form; for that, see the ERGM recipe above.
 
+## Do people resemble their contacts beyond their attributes? [Advanced]{.level}
+
+**You have** a number for each node and some attributes that might explain
+it. **You want** to know whether the network matters too: whether a node's
+value tracks its contacts' values once the attributes are accounted for.
+
+::: ingredients
+**Ingredients:** `org-lawfirm.gdf` · `networkRegression`
+:::
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+subgraph(relation == "friends", "friends")
+networkRegression(seniority, [age]);
+networkRegression(seniority, [age], model="error");
+```
+
+**How it works.** Ordinary regression treats the 69 lawyers as independent.
+The network lag model adds a term for each lawyer's friends: the average
+seniority of the colleagues a lawyer names as friends, weighted by rho.
+Older lawyers have been at the firm longer (0.56 years of seniority per
+year of age, p < 0.001). Beyond age, friends' seniority counts too:
+rho = 0.46 (se 0.10, p < 0.001), and the likelihood-ratio test against
+plain regression gives 19.1 (p < 0.001). With friends in the model, the age
+coefficient shrinks from 0.75 in `nodeRegression(seniority, [age])` to 0.56.
+`model="error"` instead puts the friendship effect in the errors
+(lambda = 0.76, p < 0.001). It fits worse than the lag model
+(AIC 436.6 against 428.0).
+
+**Pitfalls.** Nobody's friends make them senior. Rho here measures
+resemblance: lawyers befriend those from their own cohort, partners
+befriend partners. The model cannot tell influence from that kind of
+selection; only data over time can. The friendship ties are directed, so
+each lawyer is compared with the friends they name. With one network, rho
+and lambda are hard to separate, so read `model="both"` with care.
+
+**See also.** [Do like link to like?](#do-like-link-to-like-basic) (its
+variations fit `nodeRegression`, which ignores the ties).
+
 ## Is the network itself unusual? (CUG tests) [Intermediate]{.level}
 
 **You have** a statistic of the whole network: its clustering, its
@@ -2692,6 +2731,53 @@ watch them converge. With one susceptibility for all
 toward the middle too, to about ±0.55. In directed data, `mode="in"`
 (the default) listens to the people one is tied from, and `weight=` makes
 heavy ties count more.
+
+# Diffusion of innovations
+
+## Did colleagues bring each other round? [Intermediate]{.level}
+
+**You have** a network of who turns to whom for advice, and the month each
+person first took up a new practice. **You want** to know whether people
+adopted because their contacts had, and whose adoption mattered.
+
+::: ingredients
+**Ingredients:** `clinicians-SIMULATED.gdf` · `adoptionCurve` · `adoptionThresholds` · `adoptionInfluence`
+:::
+
+```python
+makeFromGDF("clinicians-SIMULATED.gdf")
+adoptionCurve(adopted)
+adoptionThresholds(adopted)
+[(n, n.adopted, n.threshold, n.indegree) for n in g.nodes if n.adopter_type == "late, low threshold"] >> table
+adoptionInfluence(adopted, window=3)
+[(n, n.adopted, n.infectiousness, n.indegree) for n in sortBy(infectiousness)[-5:]] >> table
+```
+
+**How it works.** `adopted` is the month each of 120 clinicians first
+prescribed a new treatment (empty: not by month 18). An edge a -> b means a
+asks b for advice, so b's adoption *exposes* a. By month 18, 90 had started:
+2 in month 1, a quarter by month 7, half by month 13. Among those still
+holding out, the share of advisers who had already adopted rose from 0 to
+0.37. The regression asks if exposure predicts starting next month among
+those who hadn't yet, with the general rise over time held fixed. It does:
+someone whose advisers have all adopted is 16 times as likely (in odds) to
+start as someone none of whose advisers have (z = 7.7, 1,441
+clinician-months at risk).
+
+`threshold` is a clinician's exposure when they started (mean 0.48).
+Valente's types cross that with timing: 17 are "late, low threshold". A
+third or fewer of their advisers had adopted when they did, so they held out
+with little peer pressure, and they adopted late anyway. `infectiousness`
+asks whose adoption was followed, within three months, by the people who ask
+them for advice (adoptions a month later count fully, three months later a
+third). c088, named by 14 colleagues and one of the first two adopters,
+scores highest at 0.35. c007, the other first adopter and named by 12,
+scores only 0.125. Being asked a lot is not the same as being followed.
+
+**Pitfalls.** The data is simulated, with adoption planted to depend on
+exposure, so the effect is clear. In real data, people who share advisers
+also share patients, journals and meetings; exposure can stand in for those.
+`direction="in"` measures exposure from the people who ask you instead.
 
 # Samples and models
 
