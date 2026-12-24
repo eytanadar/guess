@@ -22,7 +22,7 @@ import { loadStamps, saveStamps, STAMP_FIELDS, type Stamp } from "./stamps";
 import { toGIF, toPDF, toPS } from "./rasterexport";
 import { FONT_NOTE_EVENT, svgToPDF } from "./svgpdf";
 import { arrange, legendBlock, legendMark, SIZE as LEGEND_TEXT, type LegendSide } from "./legendsvg";
-import { makeZip, uniqueName } from "./zip";
+import { isZip, makeZip, uniqueName } from "./zip";
 import { HelpPanel, loadRecipes, reflowDoc, type HelpIndex } from "./help";
 import { Palette, type PaletteItem } from "./palette";
 import { DataTable, type QueryResult, type TableData } from "./table";
@@ -3976,7 +3976,17 @@ function stopMovie(save = true) {
   r.rec.stop();
 }
 
-function download(name: string, blob: Blob) {
+const BLOB_EXT: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/svg+xml": ".svg", "image/gif": ".gif",
+  "application/pdf": ".pdf", "application/postscript": ".eps", "application/json": ".json", "text/html": ".html", "video/webm": ".webm" };
+
+/** Save blob as `name`; a name ending in .zip gets a zip holding the file
+ *  (named without the .zip: "fig.svg.zip" holds fig.svg, "fig.zip" fig.<its type>). */
+async function download(name: string, blob: Blob) {
+  if (/\.zip$/i.test(name) && !(await isZip(blob))) {
+    let inner = name.slice(0, -4) || "data";
+    if (!/\.\w+$/.test(inner)) inner += BLOB_EXT[blob.type.split(";")[0]] ?? "";
+    blob = await makeZip([[inner, blob]]);
+  }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;

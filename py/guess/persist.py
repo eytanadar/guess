@@ -315,7 +315,7 @@ def install(session):
         Arguments:
             filename  the file to write (default session.guess)"""
         text = json.dumps(serialize(session))
-        _write_and_offer(session, filename, text)
+        _write_and_offer(session, filename, text, ".guess")
 
     def makeFromSession(filename):
         """Loads a .guess session file, replacing the current graph.
@@ -343,16 +343,15 @@ def install(session):
             with open(script, encoding="utf-8") as fh:
                 script = fh.read()
         text = json.dumps(serialize(session, script=script, app=True))
-        _write_and_offer(session, filename, text)
+        _write_and_offer(session, filename, text, ".guess")
 
     for fn in (saveSession, makeFromSession, exportApp):
         session.register_command(fn.__name__, fn)
 
 
-def _write_and_offer(session, filename, text):
-    with open(filename, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    session.emit({"type": "download", "name": os.path.basename(filename), "text": text})
+def _write_and_offer(session, filename, text, ext=""):
+    from .webexport import _offer_text      # a name ending in .zip gets a zip
+    _offer_text(session, filename, text, ext)
 
 
 __all__ = ["serialize", "load", "install", "NODE", "EDGE", "Edge"]

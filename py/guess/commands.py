@@ -133,7 +133,7 @@ def install(session):
         if filename is None:
             filename = "graph.paj" if parts or vecs else "graph.net"
         name = os.path.splitext(os.path.basename(filename))[0]
-        _offer(filename, formats.write_pajek(g, parts, vecs, name))
+        _offer(filename, formats.write_pajek(g, parts, vecs, name), ".paj" if parts or vecs else ".net")
 
     def _read_text(filename):
         if not os.path.isfile(str(filename)):
@@ -212,7 +212,7 @@ def install(session):
 
         Example: exportPartition(cluster)"""
         f = _field(field)
-        _offer(filename or f"{f.name}.clu", formats.write_pajek_values(g, f, "partition"))
+        _offer(filename or f"{f.name}.clu", formats.write_pajek_values(g, f, "partition"), ".clu")
 
     @cmd
     def exportVector(field, filename=None):
@@ -225,7 +225,7 @@ def install(session):
 
         Example: exportVector(pagerank)"""
         f = _field(field)
-        _offer(filename or f"{f.name}.vec", formats.write_pajek_values(g, f, "vector"))
+        _offer(filename or f"{f.name}.vec", formats.write_pajek_values(g, f, "vector"), ".vec")
 
     @cmd
     def makeFromGML(filename):
@@ -402,10 +402,9 @@ def install(session):
         print(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(filename)} "
               f"(CSV {'edge table' if kind == 'edges' else 'adjacency ' + kind if kind in ('matrix', 'list') else kind})")
 
-    def _offer(filename, text):
-        with open(filename, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        session.emit({"type": "download", "name": os.path.basename(filename), "text": text})
+    def _offer(filename, text, ext=""):
+        from .webexport import _offer_text      # a name ending in .zip gets a zip
+        _offer_text(session, filename, text, ext)
 
     @cmd
     def exportGEXF(filename="graph.gexf"):
@@ -413,7 +412,7 @@ def install(session):
 
         Arguments:
             filename  file to write"""
-        _offer(filename, gexf.write_gexf(g))
+        _offer(filename, gexf.write_gexf(g), ".gexf")
 
     @cmd
     def exportCSV(filename="edges.csv", table="edges"):
@@ -427,7 +426,7 @@ def install(session):
         Example: exportCSV("nodes.csv", "nodes")"""
         if table not in ("edges", "nodes"):
             raise GuessError('table is "edges" or "nodes"')
-        _offer(filename, gexf.write_csv(g, table))
+        _offer(filename, gexf.write_csv(g, table), ".csv")
 
     @cmd
     def exportGML(filename):
@@ -437,9 +436,7 @@ def install(session):
         Arguments:
             filename  file to write"""
         text = formats.write_gml(g)
-        with open(filename, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        session.emit({"type": "download", "name": os.path.basename(filename), "text": text})
+        _offer(filename, text, ".gml")
 
     @cmd
     def exportDOT(filename="graph.dot", clusters="cluster", layout=True):
@@ -457,9 +454,7 @@ def install(session):
         Example: exportDOT("graph.dot", clusters="louvain_class")"""
         from . import dot
         text = dot.write_dot(g, clusters=clusters, layout=layout)
-        with open(filename, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        session.emit({"type": "download", "name": os.path.basename(filename), "text": text})
+        _offer(filename, text, ".dot")
 
     @cmd
     def exportTikZ(filename="graph.tex", width=8):
@@ -478,7 +473,7 @@ def install(session):
 
         Example: exportTikZ("fig.tex")"""
         from . import tikz
-        _offer(filename, tikz.write_tikz(g, width=float(width), session=session))
+        _offer(filename, tikz.write_tikz(g, width=float(width), session=session), ".tex")
 
     @cmd
     def exportMermaid(filename="graph.mmd", direction="LR", clusters="cluster"):
@@ -496,7 +491,7 @@ def install(session):
 
         Example: exportMermaid("graph.mmd")"""
         from . import mermaid
-        _offer(filename, mermaid.write_mermaid(g, direction=direction, clusters=clusters))
+        _offer(filename, mermaid.write_mermaid(g, direction=direction, clusters=clusters), ".mmd")
 
     @cmd
     def exportGraphML(filename):
@@ -505,9 +500,7 @@ def install(session):
         Arguments:
             filename  file to write"""
         text = formats.write_graphml(g)
-        with open(filename, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        session.emit({"type": "download", "name": os.path.basename(filename), "text": text})
+        _offer(filename, text, ".graphml")
 
     @cmd
     def exportGDF(filename):
@@ -516,9 +509,7 @@ def install(session):
         Arguments:
             filename  file to write"""
         text = gdf.write(g)
-        with open(filename, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        session.emit({"type": "download", "name": os.path.basename(filename), "text": text})
+        _offer(filename, text, ".gdf")
 
     @cmd
     def execfile(filename):

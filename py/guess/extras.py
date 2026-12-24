@@ -295,7 +295,8 @@ def install(session):
             print(text)
             return text
         name = str(filename)
-        if name.lower().endswith((".html", ".htm")):
+        inner = name[:-4] if name.lower().endswith(".zip") else name      # "summary.html.zip": a zipped page
+        if inner.lower().endswith((".html", ".htm")):
             body = []
             for line in text.split("\n"):
                 if line.startswith("# "):
@@ -320,9 +321,8 @@ def install(session):
                    + "\n".join(body) + "</body></html>")
         else:
             out = text + "\n"
-        with open(name, "w", encoding="utf-8") as fh:
-            fh.write(out)
-        session.emit({"type": "download", "name": os.path.basename(name), "text": out})
+        from .webexport import _offer_text      # a name ending in .zip gets a zip
+        _offer_text(session, name, out, ".md")
         print(f"wrote {name}")
         return text
 

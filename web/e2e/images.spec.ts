@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { copyFileSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { inflateRawSync } from "node:zlib";
 import { boot, run } from "./helpers";
 
-/** The stored entries of a zip: name and content. */
+/** The entries of a zip: name and content (inflated when deflated). */
 function entries(zip: Buffer): [string, Buffer][] {
   const out: [string, Buffer][] = [];
   let i = 0;
@@ -11,7 +12,8 @@ function entries(zip: Buffer): [string, Buffer][] {
     const size = zip.readUInt32LE(i + 18), nlen = zip.readUInt16LE(i + 26), xlen = zip.readUInt16LE(i + 28);
     const name = zip.subarray(i + 30, i + 30 + nlen).toString("utf8");
     const start = i + 30 + nlen + xlen;
-    out.push([name, zip.subarray(start, start + size)]);
+    const body = zip.subarray(start, start + size);
+    out.push([name, zip.readUInt16LE(i + 8) === 8 ? inflateRawSync(body) : body]);
     i = start + size;
   }
   return out;

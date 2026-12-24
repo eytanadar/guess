@@ -184,7 +184,7 @@ def install(session):
         Example: exportHTML("graph.html", sliders=["degree"])"""
         name = title or getattr(session.graph, "name", None) or "Graph"
         text = render(_data(str(name), hidden, fields, states, sliders), str(name))
-        _write_and_offer(session, str(filename), text)
+        _write_and_offer(session, str(filename), text, ".html")
         n = sum(1 for _ in session.graph._nodes_list())
         print(f"wrote {filename}: a standalone page of {n} nodes")
 
@@ -219,7 +219,7 @@ def install(session):
 
         Example: exportEmbed("graph.json")"""
         filename = str(filename)
-        _write_and_offer(session, filename, _blob(_data(title, hidden, fields, states, sliders)))
+        _write_and_offer(session, filename, _blob(_data(title, hidden, fields, states, sliders)), ".json")
         if script:
             _write_and_offer(session, os.path.join(os.path.dirname(filename), "guess-view.js"), SCRIPT)
         print(f"wrote {filename}" + (" and guess-view.js" if script else "") + ". In your page:\n"

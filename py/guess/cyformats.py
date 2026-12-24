@@ -1003,7 +1003,7 @@ def install(session):
         Arguments:
             filename  the file to write"""
         from .persist import _write_and_offer
-        _write_and_offer(session, str(filename), write_cyjs(session.graph))
+        _write_and_offer(session, str(filename), write_cyjs(session.graph), ".cyjs")
 
     @cmd
     def makeFromCX(filename, directed=True):

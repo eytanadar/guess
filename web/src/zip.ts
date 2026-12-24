@@ -1,6 +1,7 @@
 /**
- * A minimal zip writer (no compression: images are compressed already), so a
- * script's images download as one file.
+ * A minimal zip writer, so a script's images download as one file and an
+ * export named *.zip comes zipped. Files are deflated when that makes them
+ * smaller (SVG, text); PNG, JPEG and PDF are mostly compressed already and are stored.
  */
 
 const CRC_TABLE = (() => {
@@ -30,6 +31,23 @@ export function uniqueName(name: string, taken: Set<string>): string {
   }
 }
 
+/** Raw deflate (what zip's method 8 holds), or null where the browser can't. */
+async function deflate(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (typeof CompressionStream === "undefined") return null;
+  try {
+    const out = new Blob([bytes as BlobPart]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+    return new Uint8Array(await new Response(out).arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+/** A blob that is a zip already (starts with a zip's local-file signature). */
+export async function isZip(blob: Blob): Promise<boolean> {
+  const b = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+  return b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
+}
+
 export async function makeZip(files: [string, Blob][], when = new Date()): Promise<Blob> {
   const enc = new TextEncoder();
   const time = (when.getHours() << 11) | (when.getMinutes() << 5) | (when.getSeconds() >> 1);
@@ -38,20 +56,23 @@ export async function makeZip(files: [string, Blob][], when = new Date()): Promi
   const central: Uint8Array<ArrayBuffer>[] = [];
   let offset = 0;
   for (const [name, blob] of files) {
-    const data = new Uint8Array(await blob.arrayBuffer());
+    const raw = new Uint8Array(await blob.arrayBuffer());
     const fname = enc.encode(name);
-    const crc = crc32(data);
+    const crc = crc32(raw);
+    const packed = await deflate(raw);
+    const deflated = !!packed && packed.length < raw.length;
+    const data = deflated ? packed! : raw;
     const local = new Uint8Array(30 + fname.length);
     const lv = new DataView(local.buffer);
     lv.setUint32(0, 0x04034b50, true);
     lv.setUint16(4, 20, true);              // version needed
     lv.setUint16(6, 0x0800, true);          // UTF-8 names
-    lv.setUint16(8, 0, true);               // stored
+    lv.setUint16(8, deflated ? 8 : 0, true); // deflated or stored
     lv.setUint16(10, time, true);
     lv.setUint16(12, date, true);
     lv.setUint32(14, crc, true);
     lv.setUint32(18, data.length, true);
-    lv.setUint32(22, data.length, true);
+    lv.setUint32(22, raw.length, true);
     lv.setUint16(26, fname.length, true);
     local.set(fname, 30);
     const cen = new Uint8Array(46 + fname.length);
@@ -60,12 +81,12 @@ export async function makeZip(files: [string, Blob][], when = new Date()): Promi
     cv.setUint16(4, 20, true);
     cv.setUint16(6, 20, true);
     cv.setUint16(8, 0x0800, true);
-    cv.setUint16(10, 0, true);
+    cv.setUint16(10, deflated ? 8 : 0, true);
     cv.setUint16(12, time, true);
     cv.setUint16(14, date, true);
     cv.setUint32(16, crc, true);
     cv.setUint32(20, data.length, true);
-    cv.setUint32(24, data.length, true);
+    cv.setUint32(24, raw.length, true);
     cv.setUint16(28, fname.length, true);
     cv.setUint32(42, offset, true);
     cen.set(fname, 46);

@@ -71,3 +71,27 @@ def test_pajek_zip_holds_the_network_project_and_a_file_per_field(tmp_path, monk
     zipfile.ZipFile("p.zip").extractall()
     assert s.run('makeFromFile("p/p.paj")') and len(s.graph._nodes) == 4
     assert sorted(n.age for n in s.graph._nodes_list()) == [0, 22, 31, 40]
+
+
+def test_any_export_named_zip_is_zipped(tmp_path, monkeypatch):
+    import zipfile
+    monkeypatch.chdir(tmp_path)
+    s = _s()
+    assert s.run(SETUP)
+    cases = {'exportGEXF("a.zip")': "a.gexf", 'exportCSV("b.zip")': "b.csv", 'exportGDF("c.zip")': "c.gdf",
+             'exportGML("d.zip")': "d.gml", 'exportGraphML("e.zip")': "e.graphml", 'exportDOT("f.zip")': "f.dot",
+             'exportTGF("g2.zip")': "g2.tgf", 'exportJSON("h.zip")': "h.json", 'exportCYJS("i.zip")': "i.cyjs",
+             'exportHTML("j.zip")': "j.html", 'exportExcel("k.zip")': "k.xlsx", 'exportMermaid("l.zip")': "l.mmd",
+             'saveSession("m.zip")': "m.guess", 'saveHistory("n.zip")': "n.py", 'report("o.html.zip")': "o.html",
+             'exportGEXF("p.gexf.zip")': "p.gexf"}
+    for cmd, inner in cases.items():
+        assert s.run(cmd), cmd
+        name = cmd.split('"')[1]
+        with zipfile.ZipFile(name) as z:
+            assert z.namelist() == [inner], cmd
+            assert z.read(inner), cmd
+    assert zipfile.ZipFile("o.html.zip").read("o.html").startswith(b"<!doctype html>")
+    # a zipped GEXF reads back
+    assert s.run('makeFromFile("a.zip")') and len(s.graph._nodes) == 4
+    # names without .zip are unchanged: plain text
+    assert s.run('exportGEXF("q.gexf")') and open("q.gexf").read().startswith("<?xml")

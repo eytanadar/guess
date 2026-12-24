@@ -36,15 +36,37 @@ _PLUMBING = {"name", "x", "y", "visible", "color", "strokecolor", "labelcolor", 
              "directed", "source", "destination", "weight", "strokewidth", "degree", "linestyle", "arrowhead", "arc"}
 
 
-def _offer_bytes(session, filename, data):
-    """Write a binary file and offer it as a download (the page decodes b64)."""
+def _zipped(filename, data, ext=""):
+    """data as a zip when filename ends in .zip (and data isn't a zip already):
+    one file inside, named like the zip without .zip ("g.gexf.zip" holds
+    g.gexf), with `ext` added when that name has no extension ("g.zip" from
+    exportGEXF holds g.gexf). Otherwise data unchanged."""
+    if not str(filename).lower().endswith(".zip") or (not ext and data[:4] == b"PK\x03\x04"):
+        return data                     # a zip already (exportPajekZip, exportSHP); an .xlsx, also a zip inside, is wrapped
+    inner = os.path.basename(str(filename))[:-4] or "data"
+    if ext and not os.path.splitext(inner)[1]:
+        inner += ext
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(inner, data)
+    return buf.getvalue()
+
+
+def _offer_bytes(session, filename, data, ext=""):
+    """Write a binary file and offer it as a download (the page decodes b64);
+    a name ending in .zip gets a zip (see _zipped)."""
+    data = _zipped(filename, data, ext)
     with open(filename, "wb") as fh:
         fh.write(data)
     session.emit({"type": "download", "name": os.path.basename(filename), "text": "",
                   "b64": base64.b64encode(data).decode()})
 
 
-def _offer_text(session, filename, text):
+def _offer_text(session, filename, text, ext=""):
+    """Write a text file and offer it as a download; a name ending in .zip
+    gets a zip holding the text (see _zipped)."""
+    if str(filename).lower().endswith(".zip"):
+        return _offer_bytes(session, filename, text.encode("utf-8"), ext)
     with open(filename, "w", encoding="utf-8") as fh:
         fh.write(text)
     session.emit({"type": "download", "name": os.path.basename(filename), "text": text})
@@ -907,7 +929,7 @@ def install(session):
 
         Example: exportJSON("graph.json")"""
         data = to_json(session.graph, format)
-        _offer_text(session, filename, json.dumps(data, indent=1, ensure_ascii=False))
+        _offer_text(session, filename, json.dumps(data, indent=1, ensure_ascii=False), ".json")
         print(f"wrote {len(data['nodes'])} nodes, {len(data['edges'])} edges to {os.path.basename(filename)}")
 
     @cmd
@@ -947,7 +969,7 @@ def install(session):
         g = session.graph
         flat, flon = _geo_fields(g, lat, lon, "exportKML")
         text, nn, ne, missing = to_kml(g, flat, flon)
-        _offer_text(session, filename, text)
+        _offer_text(session, filename, text, ".kml")
         note = f" ({missing} nodes without coordinates left out)" if missing else ""
         print(f"wrote {nn} placemarks and {ne} lines to {os.path.basename(filename)}{note}")
 

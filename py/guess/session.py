@@ -318,9 +318,8 @@ class Session:
             import os
             text = "# GUESS history: each '# %%' line starts a cell\n" + "".join(
                 f"\n# %%\n{src.rstrip()}\n" for src in self.executed)
-            with open(filename, "w", encoding="utf-8") as fh:
-                fh.write(text)
-            self.emit({"type": "download", "name": os.path.basename(filename), "text": text})
+            from .webexport import _offer_text      # a name ending in .zip gets a zip
+            _offer_text(self, filename, text, ".py")
 
         for fn in (undo, redo, history, saveHistory):
             self.register_command(fn.__name__, fn)
@@ -342,10 +341,8 @@ class Session:
             lines = [l for l in self.log_lines if not l.lstrip().startswith(("log(", "stopLog"))]
             text = "\n".join(lines) + "\n"
             self.log_lines = None
-            with open(self._log_file, "w", encoding="utf-8") as fh:
-                fh.write(text)
-            import os
-            self.emit({"type": "download", "name": os.path.basename(self._log_file), "text": text})
+            from .webexport import _offer_text      # a name ending in .zip gets a zip
+            _offer_text(self, self._log_file, text, ".py")
 
         self.register_command("log", log)
         self.register_command("stopLog", stopLog)

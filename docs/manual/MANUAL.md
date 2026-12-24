@@ -4157,6 +4157,14 @@ are saved with the session.
 | `startMovie(30, "m.webm")` … `stopMovie()` | a movie of the display |
 | `startImages("frames.zip")` … `stopImages()` | every image exported in between, in one zip file (below) |
 
+**Zipped exports.** Any export whose file name ends in `.zip` comes zipped:
+`exportGEXF("g.zip")` saves `g.zip` holding `g.gexf`, `exportSVG("fig.zip")`
+one holding `fig.svg`. Name the file inside by putting its ending before the
+`.zip`: `figure("fig.pdf.zip")`, `report("summary.html.zip")` (`figure`,
+`exportChart` and `report` choose their format by that ending). GUESS's
+readers open the zip again: `makeFromFile("g.zip")`. `exportPajek("g.zip")`
+writes the whole Pajek set, as `exportPajekZip` does.
+
 **Figures with legends.** On screen, legends float over the graph, so the image
 exports leave them out unless you ask. `legends=` adds them, drawn as part of
 the image (as text and shapes in SVG and PDF):

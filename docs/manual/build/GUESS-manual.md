@@ -4157,6 +4157,14 @@ are saved with the session.
 | `startMovie(30, "m.webm")` … `stopMovie()` | a movie of the display |
 | `startImages("frames.zip")` … `stopImages()` | every image exported in between, in one zip file (below) |
 
+**Zipped exports.** Any export whose file name ends in `.zip` comes zipped:
+`exportGEXF("g.zip")` saves `g.zip` holding `g.gexf`, `exportSVG("fig.zip")`
+one holding `fig.svg`. Name the file inside by putting its ending before the
+`.zip`: `figure("fig.pdf.zip")`, `report("summary.html.zip")` (`figure`,
+`exportChart` and `report` choose their format by that ending). GUESS's
+readers open the zip again: `makeFromFile("g.zip")`. `exportPajek("g.zip")`
+writes the whole Pajek set, as `exportPajekZip` does.
+
 **Figures with legends.** On screen, legends float over the graph, so the image
 exports leave them out unless you ask. `legends=` adds them, drawn as part of
 the image (as text and shapes in SVG and PDF):
@@ -7701,7 +7709,8 @@ methods sometimes use five.
 Pick colors to suit a field: each value its own clearly different
 color for text, true/false and group ids (louvain_class and the like;
 the largest group first, see distinctColors), a gradient for numbers
-(viridis; diverging around 0 when the values cross it, and a sqrt or
+(plasma_mid, the middle half of plasma, which shows on light and dark
+backgrounds; diverging around 0 when the values cross it, and a sqrt or
 log transform when they are skewed). colorize(field, start, end) or
 colorize(field, start, middle, end) makes a gradient over the sorted
 values. colorize(field, {"dept1": red, "dept2": blue}) colors the
@@ -8607,7 +8616,7 @@ weights (and time ranges). Offered as a download.
 
 **Arguments**
 
-- `filename`: file to write (default: graph.net, or graph.paj when partitions or vectors are given)
+- `filename`: file to write (default: graph.net, or graph.paj when partitions or vectors are given); a name ending in .zip writes a zip of Pajek files (as exportPajekZip)
 - `partitions`: node fields (one, or a list) to write as Pajek partitions; giving any makes a Pajek project (.paj). A text field is numbered 1, 2, ... in sorted order
 - `vectors`: number node fields (one, or a list) to write as Pajek vectors in the project
 
@@ -19066,7 +19075,8 @@ A palette by name: .colors() lists its colors, .at(0.3) is the color
 the other way. Anywhere a palette is taken, its name works too:
 colorBy(degree, "viridis"), colorize(dept, "Set2"),
 generateColors("RdBu", 7), GradientLegend("magma", 0, 10). Add "_r" to
-a name to reverse it ("viridis_r").
+a name to reverse it ("viridis_r"), and [lo:hi] to keep part of it
+("plasma[0.25:0.75]", the same as palette("plasma").trim(0.25, 0.75)).
 
 **Arguments**
 

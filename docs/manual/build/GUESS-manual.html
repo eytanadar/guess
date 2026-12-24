@@ -5778,6 +5778,17 @@ the main script (<code>openProject</code> runs it)</td>
 </tr>
 </tbody>
 </table>
+<p><strong>Zipped exports.</strong> Any export whose file name ends in
+<code>.zip</code> comes zipped: <code>exportGEXF(&quot;g.zip&quot;)</code> saves
+<code>g.zip</code> holding <code>g.gexf</code>,
+<code>exportSVG(&quot;fig.zip&quot;)</code> one holding <code>fig.svg</code>. Name
+the file inside by putting its ending before the <code>.zip</code>:
+<code>figure(&quot;fig.pdf.zip&quot;)</code>,
+<code>report(&quot;summary.html.zip&quot;)</code> (<code>figure</code>,
+<code>exportChart</code> and <code>report</code> choose their format by
+that ending). GUESS’s readers open the zip again:
+<code>makeFromFile(&quot;g.zip&quot;)</code>. <code>exportPajek(&quot;g.zip&quot;)</code>
+writes the whole Pajek set, as <code>exportPajekZip</code> does.</p>
 <p><strong>Figures with legends.</strong> On screen, legends float over
 the graph, so the image exports leave them out unless you ask.
 <code>legends=</code> adds them, drawn as part of the image (as text and
@@ -10613,8 +10624,9 @@ class</li>
 <p>Pick colors to suit a field: each value its own clearly different
 color for text, true/false and group ids (louvain_class and the like;
 the largest group first, see distinctColors), a gradient for numbers
-(viridis; diverging around 0 when the values cross it, and a sqrt or log
-transform when they are skewed). colorize(field, start, end) or
+(plasma_mid, the middle half of plasma, which shows on light and dark
+backgrounds; diverging around 0 when the values cross it, and a sqrt or
+log transform when they are skewed). colorize(field, start, end) or
 colorize(field, start, middle, end) makes a gradient over the sorted
 values. colorize(field, {“dept1”: red, “dept2”: blue}) colors the listed
 values (as field &gt;&gt; color({…}) does); the rest keep their color.
@@ -11513,7 +11525,8 @@ weights (and time ranges). Offered as a download.</p>
 <p><strong>Arguments</strong></p>
 <ul>
 <li><code>filename</code>: file to write (default: graph.net, or
-graph.paj when partitions or vectors are given)</li>
+graph.paj when partitions or vectors are given); a name ending in .zip
+writes a zip of Pajek files (as exportPajekZip)</li>
 <li><code>partitions</code>: node fields (one, or a list) to write as
 Pajek partitions; giving any makes a Pajek project (.paj). A text field
 is numbered 1, 2, … in sorted order</li>
@@ -21890,7 +21903,9 @@ over the sorted values)</li>
 the other way. Anywhere a palette is taken, its name works too:
 colorBy(degree, “viridis”), colorize(dept, “Set2”),
 generateColors(“RdBu”, 7), GradientLegend(“magma”, 0, 10). Add “_r” to a
-name to reverse it (“viridis_r”).</p>
+name to reverse it (“viridis_r”), and [lo:hi] to keep part of it
+(“plasma[0.25:0.75]”, the same as palette(“plasma”).trim(0.25,
+0.75)).</p>
 <p><strong>Arguments</strong></p>
 <ul>
 <li><code>name</code>: the palette’s name; palettes() lists them

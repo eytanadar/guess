@@ -745,9 +745,11 @@ def install(session):
                 titles = ", ".join(repr(t) for t in list(shown.values())[-5:]) or "none yet"
                 raise GuessError(f"no chart called {key!r}; the latest: {titles}")
         name = os.path.basename(str(filename)) or "chart.png"
-        fmt = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        base = name[:-4] if name.lower().endswith(".zip") else name     # "chart.svg.zip": a zipped SVG
+        fmt = base.rsplit(".", 1)[-1].lower() if "." in base else ""
         if fmt not in ("svg", "png", "pdf", "json"):
-            raise GuessError(f'exportChart saves .svg, .png, .pdf or .json (Vega-Lite), not "{name}"')
+            raise GuessError(f'exportChart saves .svg, .png, .pdf or .json (Vega-Lite), or one of those zipped '
+                             f'("chart.svg.zip"), not "{name}"')
         session.flush()
         session.emit({"type": "exportChart", "id": cid, "format": fmt, "name": name})
 

@@ -296,8 +296,8 @@ def install(session):
         session.register_command(fn.__name__, fn)
         return fn
 
-    def text(filename, body):
-        _offer_text(session, filename, body)
+    def text(filename, body, ext=""):
+        _offer_text(session, filename, body, ext)
         print(f"wrote {os.path.basename(filename)}")
 
     @cmd
@@ -308,7 +308,7 @@ def install(session):
 
         Arguments:
             filename  the name to save under (default "graph.tgf")"""
-        text(filename, write_tgf(session.graph))
+        text(filename, write_tgf(session.graph), ".tgf")
 
     @cmd
     def exportSIF(filename="graph.sif"):
@@ -319,7 +319,7 @@ def install(session):
 
         Arguments:
             filename  the name to save under (default "graph.sif")"""
-        text(filename, write_sif(session.graph))
+        text(filename, write_sif(session.graph), ".sif")
 
     @cmd
     def exportNNF(filename="graph.nnf", network="graph"):
@@ -330,7 +330,7 @@ def install(session):
             filename  the name to save under (default "graph.nnf")
             network   the network name for unconnected nodes and for edges with
                       no `network` field value (default "graph")"""
-        text(filename, write_nnf(session.graph, network))
+        text(filename, write_nnf(session.graph, network), ".nnf")
 
     @cmd
     def exportXGMML(filename="graph.xgmml"):
@@ -342,7 +342,7 @@ def install(session):
             filename  the name to save under (default "graph.xgmml"); its stem
                       also becomes the graph's title"""
         title = os.path.splitext(os.path.basename(filename))[0]
-        text(filename, write_xgmml(session.graph, title))
+        text(filename, write_xgmml(session.graph, title), ".xgmml")
 
     @cmd
     def exportDL(filename="graph.dl"):
@@ -352,7 +352,7 @@ def install(session):
 
         Arguments:
             filename  the name to save under (default "graph.dl")"""
-        text(filename, write_dl(session.graph))
+        text(filename, write_dl(session.graph), ".dl")
 
     @cmd
     def exportVNA(filename="graph.vna"):
@@ -364,7 +364,7 @@ def install(session):
 
         Arguments:
             filename  the name to save under (default "graph.vna")"""
-        text(filename, write_vna(session.graph))
+        text(filename, write_vna(session.graph), ".vna")
 
     @cmd
     def exportTLP(filename="graph.tlp"):
@@ -374,7 +374,7 @@ def install(session):
 
         Arguments:
             filename  the name to save under (default "graph.tlp")"""
-        text(filename, write_tlp(session.graph))
+        text(filename, write_tlp(session.graph), ".tlp")
 
     def node_field(field):
         if isinstance(field, str):
@@ -419,7 +419,7 @@ def install(session):
             members = [n for n in g._nodes_list() if nodes.get(n)]
         else:
             members = [x for x in elements_of(nodes) if isinstance(x, Node)]
-        text(filename, write_cluster(g, members))
+        text(filename, write_cluster(g, members), ".cls")
 
     @cmd
     def exportPajekZip(filename="graph.zip", partitions=None, vectors=None, clusters=None, permutations=None):
@@ -481,7 +481,7 @@ def install(session):
 
         Arguments:
             filename  the name to save under (default "graph.xlsx")"""
-        _offer_bytes(session, filename, write_xlsx(excel_sheets(session.graph)))
+        _offer_bytes(session, filename, write_xlsx(excel_sheets(session.graph)), ".xlsx")
         print(f"wrote {os.path.basename(filename)}")
 
     @cmd
@@ -495,5 +495,5 @@ def install(session):
         Arguments:
             filename  the name to save under (default "graph.nt"; "graph.ttl"
                       works too)"""
-        text(filename, write_rdf(session.graph))
+        text(filename, write_rdf(session.graph), ".nt")
 

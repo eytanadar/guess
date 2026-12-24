@@ -1517,9 +1517,10 @@ def install(session):
             background  "white", "black" (any color), or "none" for transparent
                         PNG and SVG (default: the display's)"""
         name = os.path.basename(str(filename))
-        fmt = FIGURE_FORMATS.get(os.path.splitext(name)[1].lower().lstrip("."))
+        base = name[:-4] if name.lower().endswith(".zip") else name     # "fig.pdf.zip": a zipped PDF
+        fmt = FIGURE_FORMATS.get(os.path.splitext(base)[1].lower().lstrip("."))
         if fmt is None:
-            raise GuessError(f"figure: the file name ends in .pdf, .svg, .png or .jpg, not {name!r}")
+            raise GuessError(f"figure: the file name ends in .pdf, .svg, .png or .jpg (or one of those and .zip), not {name!r}")
         if not isinstance(dpi, (int, float)) or not 10 <= dpi <= 2400:
             raise GuessError(f"figure: dpi is a number from 10 to 2400, not {dpi!r}")
         opts = _figure("figure", width, height, units, legends, fontsize, background)

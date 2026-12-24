@@ -391,3 +391,28 @@ test("a figure's labels take the ink for its background, and the display keeps i
   expect(await fills()).toEqual(onWhite);            // the display's own export is unchanged afterwards
   expect(errors).toEqual([]);
 });
+
+test("an image export named .zip downloads as a zip holding the image", async ({ page }) => {
+  await boot(page);
+  const { readFileSync } = await import("node:fs");
+  const { inflateRawSync } = await import("node:zlib");
+  // the first file in a zip: its name and its bytes (deflated or stored)
+  const first = (buf: Buffer) => {
+    expect(buf.readUInt32LE(0)).toBe(0x04034b50);
+    const method = buf.readUInt16LE(8), size = buf.readUInt32LE(18), n = buf.readUInt16LE(26), extra = buf.readUInt16LE(28);
+    const body = buf.subarray(30 + n + extra, 30 + n + extra + size);
+    return { name: buf.toString("utf8", 30, 30 + n), data: method === 8 ? inflateRawSync(body) : body };
+  };
+  for (const [cmd, name, inner, head] of [
+    ['exportSVG("g.zip")', "g.zip", "g.svg", "<"],
+    ['exportPNG("p.png.zip")', "p.png.zip", "p.png", "\x89PNG"],
+    ['figure("f.pdf.zip")', "f.pdf.zip", "f.pdf", "%PDF"],
+    ['exportGEXF("x.zip")', "x.zip", "x.gexf", "<?xml"],
+  ] as const) {
+    const [dl] = await Promise.all([page.waitForEvent("download"), run(page, cmd)]);
+    expect(dl.suggestedFilename()).toBe(name);
+    const f = first(readFileSync(await dl.path()));
+    expect(f.name).toBe(inner);
+    expect(f.data.toString("latin1").startsWith(head)).toBe(true);
+  }
+});
