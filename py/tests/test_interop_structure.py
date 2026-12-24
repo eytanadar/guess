@@ -192,3 +192,15 @@ def test_blockmodel_finds_structural_equivalence():
     rec.clear()
     assert not s.run("blockModelClusters(99)")
     assert "1 <= count" in rec.of("error")[0]["text"]
+
+
+def test_a_computed_field_too_big_for_the_new_graph_does_not_stop_the_load(s, monkeypatch):
+    # ricci was in use; on the next graph it's refused (too big), so it's left
+    # to compute on use instead of failing the load
+    from guess import netstats
+    run(s, "makeSample('karate')")
+    run(s, "ricci >> color")
+    monkeypatch.setattr(netstats, "RICCI_BUDGET", 0)
+    run(s, "makeSample('florentine')")
+    assert len(s.graph._nodes) == 15 and "ricci" not in s.graph.edge_schema
+    assert not s.run("ricci >> color")

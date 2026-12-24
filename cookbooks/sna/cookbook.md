@@ -1654,13 +1654,30 @@ network like this looks like, draw one, then go back:
 
 ```python
 simulateERGM(f2)
-undo()
 ```
 
-**Variations.** `nodecov(field)` (numeric attributes: do richer people have
+```python
+undo()                                    # on its own: undo() takes back the last command run
+```
+
+**Variations.** Homophily needn't be the same in every group.
+`diff=true` gives each value its own term:
+
+```python
+ergm("edges + nodematch(club, diff=true)")
+```
+
+Mr Hi's faction (2.17) and the officer's (2.05) keep to themselves about
+equally. A group with one member can't have a tie inside it, so its term
+is −∞, as in statnet. `edgecov(relation)` brings in a second relation as a
+covariate for every pair: another graph's name (its ties, nodes matched by
+name), `edgecov(clubs, "overlap")` for an edge field of that graph, or a
+matrix from `readMatrix`.
+`nodecov(field)` (numeric attributes: do richer people have
 more ties?), `absdiff(field)` (do similar ages link?), `nodefactor(field)`
 (are some groups more active?). For directed ties, `mutual` (reciprocity)
-and `ttriple` (transitive closure). `estimate="MPLE"` is faster but its
+and `ttriple` (transitive closure); `gwesp` then counts transitive shared
+partners (a friend's friend you also name, statnet's OTP). `estimate="MPLE"` is faster but its
 standard errors are too small when ties depend on each other. For a network
 observed at several times, save each wave with `saveState` and fit
 `tergm("edges + nodematch(club)", "edges", ["w1", "w2", "w3"])`: one model
@@ -1749,7 +1766,7 @@ it. **You want** to know whether the network matters too: whether a node's
 value tracks its contacts' values once the attributes are accounted for.
 
 ::: ingredients
-**Ingredients:** `org-lawfirm.gdf` · `networkRegression`
+**Ingredients:** `org-lawfirm.gdf` · `networkRegression` · `nodeRegression`
 :::
 
 ```python
@@ -1771,12 +1788,40 @@ coefficient shrinks from 0.75 in `nodeRegression(seniority, [age])` to 0.56.
 (lambda = 0.76, p < 0.001). It fits worse than the lag model
 (AIC 436.6 against 428.0).
 
+The friendship effect could instead run through the errors of
+colleagues who work cases together. `model="both"` fits both at once, with
+a second network for the errors:
+
+```python
+use("main")
+subgraph(relation == "cowork", "cowork")
+use("friends")
+networkRegression(seniority, [age], model="both", errors="cowork");
+```
+
+rho stays at 0.50 (se 0.10); lambda for co-workers is −0.50 with a large
+standard error (0.46, p = 0.28), and the fit is no better than the lag
+model alone (AIC 428.9). Friends, not co-workers, carry the resemblance.
+
+A yes/no outcome needs a logistic model. Who has made partner?
+
+```python
+addNodeField("partner", INTEGER, 0)
+(status == "partner").partner = 1
+nodeRegression(partner, [seniority, age], logistic=true);
+```
+
+Each year at the firm nearly doubles the odds of being a partner (odds
+ratio 1.96, p < 0.001); age adds nothing once seniority is known
+(p = 0.19). The coefficients, standard errors and odds ratios are those
+R's `glm` and SAS's PROC LOGISTIC give.
+
 **Pitfalls.** Nobody's friends make them senior. Rho here measures
 resemblance: lawyers befriend those from their own cohort, partners
 befriend partners. The model cannot tell influence from that kind of
 selection; only data over time can. The friendship ties are directed, so
-each lawyer is compared with the friends they name. With one network, rho
-and lambda are hard to separate, so read `model="both"` with care.
+each lawyer is compared with the friends they name. With one network for both,
+rho and lambda are hard to separate; give `errors=` a different relation.
 
 **See also.** [Do like link to like?](#do-like-link-to-like-basic) (its
 variations fit `nodeRegression`, which ignores the ties).

@@ -126,25 +126,37 @@ def _ols(X, y):
     return b, t, (1 - res @ res / tss if tss > 0 else 0.0)
 
 
-def _logit(X, y):
-    """Logistic regression by Newton's method: (coefficients, z-values,
-    McFadden's pseudo-R²)."""
+def _logit_fit(X, y):
+    """Logistic regression by Newton's method (maximum likelihood): dict of
+    b, se, z, ll, ll0 (intercept only), r2 (McFadden's) and separated (true
+    when fitted probabilities hit 0 or 1, so the estimates run off to
+    infinity and their standard errors mean nothing)."""
     b = np.zeros(X.shape[1])
     H = np.eye(X.shape[1])
+    converged = False
     for _ in range(50):
         p = 1 / (1 + np.exp(-np.clip(X @ b, -30, 30)))
         H = (X * (p * (1 - p))[:, None]).T @ X + 1e-9 * np.eye(X.shape[1])
         step = np.linalg.solve(H, X.T @ (y - p))
         b += step
         if np.abs(step).max() < 1e-8:
+            converged = True
             break
-    p = np.clip(1 / (1 + np.exp(-np.clip(X @ b, -30, 30))), 1e-12, 1 - 1e-12)
+    eta = X @ b
+    p = np.clip(1 / (1 + np.exp(-np.clip(eta, -30, 30))), 1e-12, 1 - 1e-12)
     se = np.sqrt(np.maximum(np.diag(np.linalg.inv(H)), 0))
     z = np.divide(b, se, out=np.zeros_like(b), where=se > 0)
     q = min(max(y.mean(), 1e-12), 1 - 1e-12)
     ll0 = len(y) * (q * math.log(q) + (1 - q) * math.log(1 - q))
-    ll = (y * np.log(p) + (1 - y) * np.log(1 - p)).sum()
-    return b, z, (1 - ll / ll0 if ll0 < 0 else 0.0)
+    ll = float((y * np.log(p) + (1 - y) * np.log(1 - p)).sum())
+    return {"b": b, "se": se, "z": z, "ll": ll, "ll0": ll0, "r2": (1 - ll / ll0 if ll0 < 0 else 0.0),
+            "separated": not converged or np.abs(eta).max() > 25}
+
+
+def _logit(X, y):
+    """Logistic regression: (coefficients, z-values, McFadden's pseudo-R²)."""
+    f = _logit_fit(X, y)
+    return f["b"], f["z"], f["r2"]
 
 
 def install(session):
@@ -256,6 +268,8 @@ def install(session):
             raise GuessError(f'{what}: "sender" and "receiver" need directed ties')
         ii, jj = np.nonzero(~np.eye(len(nodes), dtype=bool) if d else np.triu(np.ones((len(nodes),) * 2, bool), 1))
         return [M for M, _l, _a in out], [lab for _M, lab, _a in out], ii, jj, d
+
+    session.dyadic_relation = relation          # ergm's edgecov reads relations the same way
 
     # ---- QAP -----------------------------------------------------------------
     @cmd
@@ -602,36 +616,73 @@ def install(session):
         return out
 
     @cmd
-    def nodeRegression(y, predictors, permutations=1000, seed=0):
+    def nodeRegression(y, predictors, permutations=1000, seed=0, logistic=False):
         """Regress a numeric node field on others (ordinary least squares).
         p-values come from shuffling y among the nodes, as UCINET's
         node-level regression does. Nodes missing a value are left out.
         Prints and returns the coefficients, standardized coefficients,
         p-values and R².
 
+        With logistic=true, y is a 0/1 outcome and the model is a logistic
+        regression fitted by maximum likelihood, reported as SAS PROC
+        LOGISTIC and R's glm do: coefficients with standard errors, Wald z
+        and p, odds ratios, log-likelihood, AIC and McFadden's R². Those
+        p-values come from the normal distribution, not from shuffles, so
+        permutations and seed are not used. When a predictor separates the
+        0s from the 1s perfectly the estimates have no finite value; the
+        result then carries a "note" and no standard errors or p-values.
+
         Arguments:
-            y             the numeric node field to explain
+            y             the numeric node field to explain (0/1 or
+                          true/false when logistic)
             predictors    a list of numeric node fields
             permutations  how many shuffles for the p-values
             seed          random seed, for repeatable results
+            logistic      true fits a logistic regression for a 0/1 y
 
-        Example: nodeRegression(betweenness, [degree, age])"""
-        k = count(permutations)
+        Example: nodeRegression(betweenness, [degree, age]),
+        nodeRegression(fights, [female, grade], logistic=true)"""
+        k = None if logistic else count(permutations)
         preds = [predictors] if isinstance(predictors, (Field, str)) else list(predictors)
         fs, nodes = node_data([y] + preds, "nodeRegression")
         yv = _numeric(fs[0], nodes)
         X = np.column_stack([np.ones(len(nodes))] + [_numeric(f, nodes) for f in fs[1:]])
         if np.linalg.matrix_rank(X) < X.shape[1]:
             raise GuessError("nodeRegression: a predictor is constant or a combination of the others")
+        r = lambda v: round(float(v), 4)  # noqa: E731
+        names = ["intercept"] + [f.name for f in fs[1:]]
+        if logistic:
+            if not set(np.unique(yv)) <= {0.0, 1.0}:
+                raise GuessError(f"nodeRegression with logistic=true needs {fs[0].name} to be 0/1 or true/false")
+            if len(np.unique(yv)) < 2:
+                raise GuessError(f"nodeRegression: {fs[0].name} is the same for every node; nothing to explain")
+            f = _logit_fit(X, yv)
+            sep = f["separated"]
+            p = [math.erfc(abs(z) / math.sqrt(2)) for z in f["z"]]
+            coefs = {name: {"coef": r(f["b"][c]), "se": None if sep else r(f["se"][c]),
+                            "z": None if sep else r(f["z"][c]), "p": None if sep else r(p[c]),
+                            "oddsRatio": None if c == 0 or sep else r(math.exp(f["b"][c]))}
+                     for c, name in enumerate(names)}
+            out = {"coefficients": coefs, "r2": r(f["r2"]), "logLik": r(f["ll"]),
+                   "aic": r(-2 * f["ll"] + 2 * X.shape[1]), "nodes": len(nodes), "logistic": True}
+            title = (f"logistic regression of {fs[0].name}: log-likelihood {out['logLik']}, AIC {out['aic']}, "
+                     f"McFadden R² {out['r2']}, {len(nodes)} nodes")
+            if sep:
+                out["note"] = ("perfect separation: some predictors split the 0s from the 1s exactly, so the "
+                               "maximum-likelihood estimates are infinite; drop or merge those predictors")
+                title += f" ({out['note']})"
+            session.say_table(["term", "coef", "se", "z", "p", "odds ratio"],
+                              [[n, v["coef"]] + ["" if v[c] is None else v[c] for c in ("se", "z", "p", "oddsRatio")]
+                               for n, v in coefs.items()], title)
+            return out
         b, t, r2 = _ols(X, yv)
         hits = np.zeros(len(b))
         for p in perms(len(yv), k, seed):
             hits += np.abs(_ols(X, yv[p])[1]) >= np.abs(t) - 1e-9
-        r = lambda v: round(float(v), 4)  # noqa: E731
         std = b * X.std(0) / (yv.std() or 1)
         coefs = {name: {"coef": r(b[c]), "std": None if c == 0 else r(std[c]),
                         "p": None if c == 0 else r((1 + hits[c]) / (k + 1))}
-                 for c, name in enumerate(["intercept"] + [f.name for f in fs[1:]])}
+                 for c, name in enumerate(names)}
         out = {"coefficients": coefs, "r2": r(r2), "nodes": len(nodes), "permutations": k}
         session.say_table(["term", "coef", "std coef", "p"],
                           [[n, v["coef"], "" if v["std"] is None else v["std"], "" if v["p"] is None else v["p"]]

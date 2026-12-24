@@ -76,7 +76,7 @@ _AMBIGUOUS = {"", ".xml", ".txt", ".tab", ".json", ".owl", ".rdf", ".dat", ".tsv
 
 _PACKED = {".gz": "gzip", ".bz2": "bz2", ".xz": "lzma"}
 _ADDS = {".clu": "readPartition", ".vec": "readVector", ".per": "readPermutation", ".cls": "readCluster"}
-_BINARY = {".xlsx": "makeFromExcel", ".xlsm": "makeFromExcel", ".cys": "makeFromCYS", ".gephi": "makeFromGephi"}
+_BINARY = {".xlsx": "makeFromExcel", ".xlsm": "makeFromExcel", ".xpt": "makeFromCSV", ".cys": "makeFromCYS", ".gephi": "makeFromGephi"}
 
 
 def zip_graphs(path):
@@ -173,8 +173,19 @@ def _looks_like_sif(text):
     if any(h in lines[0].lower().split() for h in ("source", "target", "id")):
         return False
     sep = "\t" if any("\t" in ln for ln in lines) else None
-    counts = [len(ln.split(sep)) for ln in lines]
+    rows = [ln.split(sep) for ln in lines]
+    counts = [len(r) for r in rows]
+    if all(len(r) == 3 and _number(r[1]) and _number(r[2]) for r in rows):
+        return False                     # "1 2 1": source, target, weight (an edge list), not a numbered interaction type
     return all(c == 1 or c >= 3 for c in counts) and any(c >= 3 for c in counts)
+
+
+def _number(t):
+    try:
+        float(t)
+        return True
+    except ValueError:
+        return False
 
 
 def install(session):
@@ -240,7 +251,8 @@ def install(session):
         PSI-MI TAB, SIF or CSV in .txt; Cytoscape.js JSON or CX in .json. A Pajek
         .clu, .vec, .per or .cls adds a field to the current graph instead
         (readPartition, ...). Compressed files (.gz, .bz2, .xz, .zip) are unpacked
-        first. A zip with an __init__.gy is a project: openProject runs it.
+        first. A SAS transport file (.xpt) is read by makeFromCSV. A zip with an
+        __init__.gy is a project: openProject runs it.
         Opening a file in the page (File -> Open, or dropping it) does this.
 
         Arguments:

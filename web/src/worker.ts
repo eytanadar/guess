@@ -22,6 +22,9 @@ type Py = {
   globals: { set(name: string, v: unknown): void; get(name: string): any };
   FS: {
     mkdirTree(p: string): void;
+    symlink(target: string, path: string): void;
+    lstat(p: string): { mode: number };
+    isLink(mode: number): boolean;
     writeFile(p: string, data: string | Uint8Array): void;
     createLazyFile(parent: string, name: string, url: string, canRead: boolean, canWrite: boolean): unknown;
     analyzePath(p: string): { exists: boolean };
@@ -71,6 +74,9 @@ async function init(msg: Extract<ToWorker, { type: "init" }>) {
     py.FS.writeFile(`/guess_py/guess/${name}`, text);
   }
   py.FS.mkdirTree("/data");
+  // the desktop app keeps uploads at the top ("foo.net"), the web in upload/ ("upload/foo.net"):
+  // on the desktop upload/ is the top too, so code written for the web finds its files
+  if (DESKTOP && !py.FS.analyzePath("/data/upload").exists) py.FS.symlink("/data", "/data/upload");
   for (const [name, text] of Object.entries(msg.data)) {
     py.FS.writeFile(`/data/${name}`, text);
     bundled.add(name);
@@ -442,19 +448,27 @@ json.dumps(__ai.request(session, json.loads(__q)))`) as string;
       if (py!.FS.analyzePath(`/data/${msg.name}`).exists) py!.FS.unlink(`/data/${msg.name}`);
       py!.FS.mkdirTree(`/data/${msg.name}`.replace(/\/[^/]*$/, ""));      // upload/foo.net
       py!.FS.writeFile(`/data/${msg.name}`, msg.data);
+      // on the web, an upload is also found by its name alone ("foo.net" for upload/foo.net),
+      // as on the desktop, unless something already has that name (a bundled dataset)
+      if (!DESKTOP && msg.name.startsWith("upload/")) {
+        const top = `/data/${msg.name.slice(7)}`;
+        if (!py!.FS.analyzePath(top).exists) py!.FS.symlink(`/data/${msg.name}`, top);
+      }
       post({ type: "reply", id: msg.id, value: `/data/${msg.name}` });
       break;
     case "files": {
       const fs = py!.FS;
       if (msg.remove && !bundled.has(msg.remove) && fs.analyzePath(`/data/${msg.remove}`).exists) {
         fs.unlink(`/data/${msg.remove}`);
+        const top = `/data/${msg.remove.replace(/^upload\//, "")}`;      // its link by name alone (writeFile)
+        if (msg.remove.startsWith("upload/") && fs.analyzePath(top).exists && fs.isLink(fs.lstat(top).mode)) fs.unlink(top);
       }
       const list = (dir: string) => fs.analyzePath(`/data/${dir}`).exists
         ? fs.readdir(`/data/${dir}`).map((n) => dir + n)
-          .filter((n) => !bundled.has(n) && fs.isFile(fs.stat(`/data/${n}`).mode))
+          .filter((n) => !bundled.has(n) && fs.isFile(fs.lstat(`/data/${n}`).mode))   // lstat: links (upload/) aren't listed twice
           .map((name) => ({ name, size: fs.stat(`/data/${name}`).size }))
         : [];
-      const files = [...list(""), ...list("upload/")];
+      const files = [...list(""), ...(DESKTOP ? [] : list("upload/"))];      // desktop: upload/ is the top (init)
       post({ type: "reply", id: msg.id, value: files });
       break;
     }

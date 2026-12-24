@@ -266,6 +266,13 @@ def _rows(text):
         delim = dialect.delimiter
     except csv.Error:
         delim = "," if "," in sample else ("\t" if "\t" in sample else ";")
+    if not any(d in sample for d in ",;\t|"):
+        # an edge list split by spaces ("1 2", "alice bob 3"; SNAP, Pajek-style): every line
+        # has two or more items and the first two columns share nodes (a list of names with
+        # spaces in them doesn't); # and % lines are comments
+        lines = [ln.split() for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith(("#", "%"))]
+        if lines and all(len(r) >= 2 for r in lines) and {r[0] for r in lines} & {r[1] for r in lines}:
+            return lines
     rows = [[c.strip() for c in r] for r in csv.reader(io.StringIO(text), delimiter=delim)]
     return [r for r in rows if any(c for c in r)]
 
@@ -301,7 +308,19 @@ def rows_kind(rows):
         return "nodes", rows
     if rows[0] and rows[0][0] == "" and len(rows[0]) == len(rows):
         return "matrix", rows
+    if all(len(r) == 3 for r in rows) and all(_is_number(c) for r in rows for c in r):
+        # "1 2 1" on every row, no header: source, target, weight (an edge list), not
+        # node 1's neighbours 2 and 1
+        return "edges", [["Source", "Target", "Weight"]] + [list(r) for r in rows]
     return "list", rows
+
+
+def _is_number(t):
+    try:
+        float(t)
+        return True
+    except ValueError:
+        return False
 
 
 def choose_columns(rows, source=None, target=None, interaction=None, weight=None, header=True):

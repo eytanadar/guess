@@ -252,6 +252,14 @@ Citing is optional. If GUESS helps your work, you can cite the software:
 }
 ```
 
+## License
+
+GUESS is released under the MIT License (see [LICENSE](LICENSE)). The
+components below keep their own licenses; igraph, loaded into the same
+Python at run time and bundled with the desktop app, is GPL, so a
+distribution that includes it must also meet the GPL's terms (its source is
+at https://github.com/igraph/python-igraph).
+
 ## Third-party components
 
 GUESS runs Python in the browser with [Pyodide](https://pyodide.org) (MPL-2.0)

@@ -2470,7 +2470,7 @@ const LOADERS: [RegExp, string][] = [
   [/\.guess$/i, "makeFromSession"],
   // every graph format: makeFromFile picks the reader by extension, or by
   // content when the extension doesn't say (.xml, .txt, .json)
-  [/\.(gz|bz2|xz|zip|gdf|gephi|bib|tgf|vna|tlp|mat|dat|pdb|cif|net|paj|graphml|xml|gml|dot|gv|mmd|mermaid|dl|gexf|csv|tsv|txt|tab|json|xlsx|xlsm|ttl|nt|n3|rdf|owl|sif|nnf|cyjs|cx|cx2|xgmml|cys|mitab|psimitab|mif|psi|sbml|kgml|gpml|biopax)$/i, "makeFromFile"],
+  [/\.(gz|bz2|xz|zip|gdf|gephi|bib|tgf|vna|tlp|mat|dat|pdb|cif|net|paj|graphml|xml|gml|dot|gv|mmd|mermaid|dl|gexf|csv|tsv|txt|tab|json|xlsx|xlsm|xpt|ttl|nt|n3|rdf|owl|sif|nnf|cyjs|cx|cx2|xgmml|cys|mitab|psimitab|mif|psi|sbml|kgml|gpml|biopax)$/i, "makeFromFile"],
 ];
 
 /** Put a file the user gave into the session. On the web it goes in upload/ and is kept

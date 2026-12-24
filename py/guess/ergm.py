@@ -128,7 +128,8 @@ class KStar(Term):
 
 
 class GWESP(Term):
-    """Geometrically weighted edgewise shared partners, fixed decay (undirected)."""
+    """Geometrically weighted edgewise shared partners, fixed decay. Directed: outgoing
+    two-paths (OTP), so the partners of a tie i->j are the k with i->k and k->j."""
 
     def __init__(self, names, decay):
         super().__init__(names)
@@ -137,16 +138,24 @@ class GWESP(Term):
     def all(self, A, directed):
         S = A @ A
         M = A * self.r ** S
-        MA = M @ A
-        # shared partners of (i,k) counted without the tie i-j itself: one fewer when it is there
-        return (math.exp(self.a) * (1 - self.r ** S) + (MA + MA.T) / self.r ** A)[..., None]
+        # shared partners of the other ties counted without the tie i-j itself: one fewer when it is there
+        # (one more partner multiplies a tie's term by r, so the change is r ** partners)
+        other = (M @ A.T + A.T @ M) if directed else (M @ A + (M @ A).T)
+        return (math.exp(self.a) * (1 - self.r ** S) + other / self.r ** A)[..., None]
 
     def one(self, A, i, j, directed):
+        r = self.r
+        if directed:
+            out = math.exp(self.a) * (1 - r ** (A[i] @ A[:, j]))
+            m = np.flatnonzero(A[i] * A[j])               # ties i->m that gain j as a partner
+            out += (r ** (A[i] @ A[:, m])).sum()
+            m = np.flatnonzero(A[:, i] * A[:, j])         # ties m->j that gain i
+            return np.array([out + (r ** (A[m] @ A[:, j])).sum()])
         cn = np.flatnonzero(A[i] * A[j])
         s = A[i] @ A[j]
-        out = math.exp(self.a) * (1 - self.r ** s)
+        out = math.exp(self.a) * (1 - r ** s)
         if len(cn):
-            out += (self.r ** (A[i] @ A[:, cn]) + self.r ** (A[j] @ A[:, cn])).sum()
+            out += (r ** (A[i] @ A[:, cn]) + r ** (A[j] @ A[:, cn])).sum()
         return np.array([out])
 
 
@@ -222,9 +231,10 @@ def _values(graph, nodes, name, numeric):
     return vals
 
 
-def parse(formula, graph, nodes, directed, values=None):
+def parse(formula, graph, nodes, directed, values=None, relation=None):
     """Terms from a formula string. values(name, numeric) gives a node field's values
-    (defaults to the graph's; temporal models use a saved state's)."""
+    (defaults to the graph's; temporal models use a saved state's); relation(x, attr)
+    gives edgecov's n x n matrix."""
     if values is None:
         def values(name, numeric):
             return _values(graph, nodes, name, numeric)
@@ -248,28 +258,40 @@ def parse(formula, graph, nodes, directed, values=None):
     for t in parts:
         if isinstance(t, ast.Name):
             name, args = t.id, []
-        elif isinstance(t, ast.Call) and isinstance(t.func, ast.Name) and not t.keywords:
+        elif isinstance(t, ast.Call) and isinstance(t.func, ast.Name) and all(k.arg for k in t.keywords):
             name = t.func.id
-            args = []
-            for a in t.args:
+
+            def arg(a):
                 if isinstance(a, ast.Constant):
-                    args.append(a.value)
-                elif isinstance(a, ast.Name):
-                    args.append(a.id)           # a field named without quotes
-                else:
-                    raise GuessError(f"can't read the term {ast.unparse(t)!r}")
+                    return a.value
+                if isinstance(a, ast.Name):         # a field named without quotes; true / false as in GUESS
+                    return {"true": True, "false": False, "True": True, "False": False}.get(a.id, a.id)
+                raise GuessError(f"can't read the term {ast.unparse(t)!r}")
+            args = [arg(a) for a in t.args]
+            kw = {k.arg: arg(k.value) for k in t.keywords}
         else:
             raise GuessError(f"can't read the term {ast.unparse(t)!r} (terms are joined with +)")
-        terms.append(_term(name, args, values, nodes, directed))
+        if isinstance(t, ast.Name):
+            kw = {}
+        allowed = KEYWORDS.get(name, ())
+        for k in kw:
+            if k not in allowed:
+                raise GuessError(f"{name} has no option {k}=" + (f"; options: {', '.join(allowed)}" if allowed
+                                                                  else "; it takes no options"))
+        terms.append(_term(name, args, values, nodes, directed, kw, relation))
     return terms
 
 
+KEYWORDS = {"nodematch": ("diff",)}
+
+
 TERMS = ("edges, mutual, sender, receiver, triangle, ttriple, ctriple, kstar(k), istar(k), ostar(k), gwesp(decay), "
-         "gwdegree(decay), gwidegree(decay), gwodegree(decay), degree(k), isolates, nodematch(field), "
-         "nodecov(field), nodeicov(field), nodeocov(field), absdiff(field), nodefactor(field)")
+         "gwdegree(decay), gwidegree(decay), gwodegree(decay), degree(k), isolates, nodematch(field, diff=false), "
+         "edgecov(x), nodecov(field), nodeicov(field), nodeocov(field), absdiff(field), nodefactor(field)")
 
 
-def _term(name, args, values, nodes, directed):
+def _term(name, args, values, nodes, directed, kw=None, relation=None):
+    kw = kw or {}
     n = len(nodes)
     def need(count, what):
         if len(args) != count:
@@ -327,10 +349,8 @@ def _term(name, args, values, nodes, directed):
         if a <= 0:
             raise GuessError(f"{name}: the decay should be above 0")
         if name == "gwesp":
-            if directed:
-                # shortcut: directed GWESP (OTP and kin) not written yet; add when someone needs it
-                raise GuessError("gwesp is for undirected networks here; for directed ones try ttriple or ctriple")
-            return GWESP([f"gwesp.fixed.{a:g}"], a)
+            # shortcut: directed GWESP is OTP only (statnet's default); add ITP/OSP/ISP if asked
+            return GWESP([f"gwesp.OTP.fixed.{a:g}" if directed else f"gwesp.fixed.{a:g}"], a)
         only("undirected" if name == "gwdegree" else "directed")
         label = {"gwdegree": "gwdeg", "gwidegree": "gwideg", "gwodegree": "gwodeg"}[name]
         return GWDegree([f"{label}.fixed.{a:g}"], a, {"gwdegree": "both", "gwidegree": "in", "gwodegree": "out"}[name])
@@ -347,6 +367,13 @@ def _term(name, args, values, nodes, directed):
         field = str(args[0])
         numeric = name not in ("nodematch", "nodefactor")
         v = values(field, numeric)
+        if name == "nodematch" and kw.get("diff", False) is not False:
+            if kw["diff"] is not True:
+                raise GuessError("nodematch: diff should be true or false")
+            levels = sorted({x for x in v if x is not None}, key=lambda x: (str(type(x)), x))
+            mats = [np.array([x == lev for x in v], float) for lev in levels]
+            return Dyadic([f"nodematch.{field}.{lev}" for lev in levels],
+                          np.stack([m[:, None] * m[None, :] for m in mats], -1))
         if name == "nodematch":
             codes = {x: i for i, x in enumerate(dict.fromkeys(v))}
             c = np.array([codes[x] if x is not None else -1 - i for i, x in enumerate(v)])
@@ -367,6 +394,14 @@ def _term(name, args, values, nodes, directed):
         only("directed")
         M = np.repeat(v[None, :], n, 0) if name == "nodeicov" else np.repeat(v[:, None], n, 1)
         return Dyadic([f"{name}.{field}"], M[..., None])
+    if name == "edgecov":
+        if len(args) not in (1, 2):
+            raise GuessError('edgecov takes a relation, e.g. edgecov(clubs), or a graph and its edge field, '
+                             'e.g. edgecov(other, "weight")')
+        if relation is None:
+            raise GuessError("edgecov isn't available here")
+        attr = str(args[1]) if len(args) == 2 else None
+        return Dyadic([f"edgecov.{attr or args[0]}"], np.asarray(relation(args[0], attr), float)[..., None])
     raise GuessError(f"unknown term {name!r}; terms: {TERMS}")
 
 
@@ -443,6 +478,7 @@ def simulate(problem, theta, steps, rng, start=None, every=0):
     and, with every > 0, the changes after each `every` steps."""
     A = (problem.y if start is None else start).copy()
     directed = problem.directed
+    theta = np.where(np.isfinite(theta), theta, 0.0)  # -inf marks statistics no toggle changes
     fi, fj = np.nonzero(problem.free)
     N = len(fi)
     if N == 0:
@@ -514,18 +550,19 @@ def sample_stats(problems, theta, samples, interval, burnin, rng):
     return total
 
 
-def mcmc_mle(problems, theta, samples, interval, burnin, rng, maxit=20):
+def mcmc_mle(problems, theta, samples, interval, burnin, rng, maxit=20, live=None):
     """Geyer-Thompson MCMC MLE from theta (the MPLE). The simulated statistics are
     relative to the observed ones, so the observed point is 0. Returns
     (theta, covariance, iterations, converged). The covariance (inverse Fisher
-    information) comes from a sample at the final theta; it leaves out MCMC error."""
+    information) comes from a sample at the final theta; it leaves out MCMC error.
+    live: the statistics that can change at all (the others stay 0 and don't move theta)."""
     k = len(theta)
     G = sample_stats(problems, theta, samples, interval, burnin, rng)
     inside = 0
     for it in range(1, maxit + 1):
         check_time()
         sd = G.std(0)
-        if np.any(sd == 0):
+        if np.any(sd[live] == 0 if live is not None else sd == 0):
             raise GuessError("the simulated networks don't vary in some statistic: the model may be "
                              "degenerate (all or nothing); try other terms or decays, or estimate=\"MPLE\"")
         # aim at a point between the sample's mean and the observed network (0) that the
@@ -538,17 +575,24 @@ def mcmc_mle(problems, theta, samples, interval, burnin, rng, maxit=20):
         xi = mean * (1 - min(1.0, 2.0 / far)) if far > 0 else mean
         # converged when the observed network sits well inside the sample twice running
         inside = inside + 1 if far <= 2.0 else 0
-        step = np.zeros(k)
-        for _ in range(100):
-            x = G @ step
-            w = np.exp(x - x.max())
-            w /= w.sum()
-            m = w @ G
-            C = (G - m).T @ ((G - m) * w[:, None])
-            s = np.linalg.solve(C + 1e-9 * np.eye(k), xi - m)
-            step = step + s
-            if np.max(np.abs(s)) < 1e-8:
-                break
+        # a target on the edge of the sample (e.g. every simulated network has at least the
+        # observed count) has no finite step: Newton runs off, so move the target toward the mean
+        for _ in range(20):
+            step = np.zeros(k)
+            for _ in range(100):
+                x = G @ step
+                w = np.exp(x - x.max())
+                w /= w.sum()
+                m = w @ G
+                C = (G - m).T @ ((G - m) * w[:, None])
+                s = np.linalg.solve(C + 1e-9 * np.eye(k), xi - m)
+                step = step + s
+                if np.max(np.abs(s)) < 1e-8:
+                    break
+            else:
+                xi = (xi + mean) / 2
+                continue
+            break
         # keep the step where the sample still speaks for it (effective sample size)
         for _ in range(30):
             x = G @ step
@@ -689,7 +733,19 @@ def _adjacency(nodes, edges, directed):
 
 
 def _estimate(problems, estimate, samples, interval, burnin, seed):
-    """(theta, cov, method, notes, loglik) by MPLE or MCMC MLE."""
+    """(theta, cov, method, notes, loglik) by MPLE or MCMC MLE. A statistic no tie can
+    change (nodematch for a value only one node has) gets -inf, as in statnet."""
+    dead = ~np.concatenate([p.mple_rows()[0] for p in problems]).any(0)
+    theta, cov, method, notes, ll = _estimate_live(problems, estimate, samples, interval, burnin, seed, ~dead)
+    if dead.any():
+        theta[dead], cov[dead, :], cov[:, dead] = -np.inf, np.nan, np.nan
+        names = [nm for t in problems[0].terms for nm in t.names]
+        notes.append(f"{', '.join(n for n, d in zip(names, dead) if d)}: no tie can change this statistic "
+                     "(e.g. a value only one node has), so its estimate is -inf.")
+    return theta, cov, method, notes, ll
+
+
+def _estimate_live(problems, estimate, samples, interval, burnin, seed, live):
     names_dep = any(t.dependent for p in problems for t in p.terms)
     est = (estimate or ("MLE" if names_dep else "MPLE")).upper()
     if est not in ("MLE", "MPLE"):
@@ -707,7 +763,7 @@ def _estimate(problems, estimate, samples, interval, burnin, seed):
     if separated:
         raise GuessError("the MPLE doesn't exist (separation), so MCMC can't start from it; drop or change terms")
     rng = np.random.default_rng(seed)
-    theta, cov, it, ok = mcmc_mle(problems, theta, samples, interval, burnin, rng)
+    theta, cov, it, ok = mcmc_mle(problems, theta, samples, interval, burnin, rng, live=live)
     if not ok:
         notes.append(f"MCMC did not converge in {it} iterations: try more samples=, interval= or burnin=, "
                      "or other terms.")
@@ -728,6 +784,35 @@ def install(session):
         if directed is None:
             directed = any(d for _a, _b, d in edges)
         return g, nodes, _adjacency(nodes, edges, directed), directed
+
+    def relation(nodes):
+        """edgecov's matrix: x as qapRegression takes a relation (a name in the formula may
+        be a variable), or an edge field of another graph (attr) matched by node name."""
+        def get(x, attr):
+            if attr is None:
+                v = session.ns.get(x) if isinstance(x, str) else None
+                return session.dyadic_relation(v if hasattr(v, "values") and hasattr(v, "nodes") else x,
+                                               nodes, "edgecov")[0]
+            ws = getattr(session, "workspaces", None)
+            if not ws or x not in ws["stored"]:
+                raise GuessError(f"edgecov: no other graph {x!r} (edgecov(graph, field) reads that graph's edge field)")
+            data = ws["stored"][x]
+            idx = {n._name: i for i, n in enumerate(nodes)}
+            M = np.zeros((len(nodes), len(nodes)))
+            for e in data["edges"]:
+                s, t = data["nodes"][e["s"]], data["nodes"][e["t"]]
+                a, b, val = idx.get(s["name"]), idx.get(t["name"]), (e.get("vals") or {}).get(attr)
+                if a is None or b is None or val is None or not (e.get("alive", True) and s.get("alive", True)
+                                                                  and t.get("alive", True)):
+                    continue
+                try:
+                    M[a, b] += float(val)
+                except (TypeError, ValueError):
+                    raise GuessError(f"edgecov: {attr} in {x!r} has values that aren't numbers") from None
+                if not e["d"] and a != b:
+                    M[b, a] += float(val)
+            return M
+        return get
 
     def mcmc_defaults(n, samples, interval, burnin):
         dyads = n * (n - 1) // 2
@@ -752,7 +837,15 @@ def install(session):
                        gwesp(decay), gwdegree(decay), gwidegree(decay),
                        gwodegree(decay), degree(k), isolates,
                        nodematch(field), nodecov(field), nodeicov(field),
-                       nodeocov(field), absdiff(field), nodefactor(field).
+                       nodeocov(field), absdiff(field), nodefactor(field),
+                       edgecov(x). nodematch(field, diff=true) gives each
+                       value its own homophily term. edgecov(x) is a value
+                       for each pair of nodes, given as qapRegression takes
+                       a relation (an edge field, another graph's name, a
+                       matrix), or edgecov(graph, field) for an edge field
+                       of another graph. On directed networks gwesp counts
+                       partners k of a tie i->j with i->k->j (statnet's
+                       OTP).
                        sender and receiver give each node (but the first) its
                        own out-tie and in-tie effect, so "edges + sender +
                        receiver + mutual" is Holland & Leinhardt's p1 model
@@ -769,7 +862,7 @@ def install(session):
 
         Example: ergm("edges + nodematch(dept) + gwesp(0.5)")"""
         g, nodes, A, directed = network()
-        terms = parse(formula, g, nodes, directed)
+        terms = parse(formula, g, nodes, directed, relation=relation(nodes))
         prob = Problem(A, np.ones_like(A, bool), terms, directed)
         samples, interval, burnin = mcmc_defaults(len(nodes), samples, interval, burnin)
         theta, cov, method, notes, ll = _estimate([prob], estimate, samples, interval, burnin, seed)
@@ -829,8 +922,8 @@ def install(session):
                     except (TypeError, ValueError):
                         raise GuessError(f"{name} should be a numeric field") from None
                 return vals
-            form.append(Problem(np.maximum(y0, y1), y0 == 0, parse(formation, g, nodes, directed, values), directed))
-            pers.append(Problem(np.minimum(y0, y1), y0 == 1, parse(persistence, g, nodes, directed, values), directed))
+            form.append(Problem(np.maximum(y0, y1), y0 == 0, parse(formation, g, nodes, directed, values, relation(nodes)), directed))
+            pers.append(Problem(np.minimum(y0, y1), y0 == 1, parse(persistence, g, nodes, directed, values, relation(nodes)), directed))
         n = max(len(p.y) for p in form)
         samples, interval, burnin = mcmc_defaults(n, samples, interval, burnin)
         t_f, c_f, m_f, notes_f, ll_f = _estimate(form, estimate, samples, interval, burnin, seed)
@@ -930,8 +1023,8 @@ def install(session):
             nodes, directed = fit.nodes, fit.directed
         else:
             g_, nodes, y0, directed = network(fit.directed)
-            f_terms = parse(fit.formulas[0], g, nodes, directed)
-            p_terms = parse(fit.formulas[1], g, nodes, directed)
+            f_terms = parse(fit.formulas[0], g, nodes, directed, relation=relation(nodes))
+            p_terms = parse(fit.formulas[1], g, nodes, directed, relation=relation(nodes))
             yp, _, _ = simulate(Problem(y0, y0 == 0, f_terms, directed), fit.theta[:fit.k_f], burnin, rng)
             ym, _, _ = simulate(Problem(y0, y0 == 1, p_terms, directed), fit.theta[fit.k_f:], burnin, rng)
             A = np.maximum(ym, yp * (1 - y0))           # ties that persisted, and new ones

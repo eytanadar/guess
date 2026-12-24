@@ -586,7 +586,12 @@ upload, drop on the page or open with <em>File → Open…</em> goes in
 read it again (<code>makeFromPajek(&quot;upload/foo.net&quot;)</code>) until you
 remove it here or <em>Start fresh</em>. Files your code writes stay in
 the tab’s memory only. The desktop app reads files from your disk, so it
-keeps uploads by their name alone and only until you close it.</p>
+keeps uploads by their name alone and only until you close it. Either
+name works in both: <code>&quot;upload/foo.net&quot;</code> and
+<code>&quot;foo.net&quot;</code> find the same uploaded file, so code written in
+the browser runs in the desktop app and the other way round (a file of
+your own or a bundled dataset already called <code>foo.net</code> keeps
+that short name).</p>
 <p>If you want to run your own copy, on a laptop with no network or on
 your group’s web server, see <a href="#deploying-guess">Deploying
 GUESS</a>.</p>
@@ -1100,6 +1105,19 @@ current graph</td>
 <td>edge table, node table, adjacency matrix or list (as Gephi reads
 them)</td>
 <td><code>makeFromCSV(&quot;edges.csv&quot;, &quot;nodes.csv&quot;)</code></td>
+</tr>
+<tr>
+<td><code>.txt</code></td>
+<td>an edge list split by spaces (<code>a b</code> or
+<code>a b weight</code> per line, <code>#</code> comments; SNAP), or any
+of the above</td>
+<td><code>makeFromFile(&quot;edges.txt&quot;)</code></td>
+</tr>
+<tr>
+<td><code>.xpt</code></td>
+<td>SAS transport file (version 5): read as a table, edges or node
+fields</td>
+<td><code>makeFromCSV(&quot;nodes.xpt&quot;, id=&quot;row&quot;)</code></td>
 </tr>
 <tr>
 <td><code>.guess</code></td>
@@ -3242,6 +3260,14 @@ legends and <code>dept.distinct</code> then follow it:</p>
 <span id="cb65-5"><a href="#cb65-5" aria-hidden="true" tabindex="-1"></a>dept <span class="op">&gt;&gt;</span> color(palette<span class="op">=</span><span class="st">&quot;pajek&quot;</span>)        <span class="co"># dept3 gets the first color, dept1 the second</span></span>
 <span id="cb65-6"><a href="#cb65-6" aria-hidden="true" tabindex="-1"></a>dept.distinct                         <span class="co"># the departments, in that order</span></span>
 <span id="cb65-7"><a href="#cb65-7" aria-hidden="true" tabindex="-1"></a>dept <span class="op">&gt;&gt;</span> color(palette<span class="op">=</span><span class="st">&quot;pajek&quot;</span>, order<span class="op">=</span><span class="st">&quot;count&quot;</span>)   <span class="co"># this time only: the largest first</span></span></code></pre></div>
+<p>Whole-number classes colored with <code>&quot;pajek&quot;</code> get Pajek’s
+color for their number, as Pajek draws a partition (class 0 cyan, 1
+yellow, 2 lime green), whichever classes there are.
+<code>order=&quot;rank&quot;</code> sorts them and starts at the palette’s first
+color instead: with classes 7 to 10,
+<code>cls &gt;&gt; color(palette=&quot;pajek&quot;, order=&quot;rank&quot;)</code> makes 7
+cyan, 8 yellow and so on. For other palettes <code>&quot;rank&quot;</code> is the
+same as <code>&quot;value&quot;</code>.</p>
 <p>The order is saved with the session. A binned field
 (<code>degree.bin(5)</code>) already has one, its bins from low to
 high.</p>
@@ -3381,7 +3407,9 @@ ends stay visible on a light and on a dark background.</p>
 <code>Set1</code>, <code>Set2</code>, <code>Set3</code>,
 <code>category20</code>, <code>category20b</code>,
 <code>category20c</code>, <code>tableau20</code>; <code>pajek</code>
-(Pajek’s 40 partition colors, in Pajek’s order)</td>
+(Pajek’s 40 partition colors, in Pajek’s order; a whole-number field
+gets the color of each class’s number, as Pajek draws a partition: class
+0 cyan, 1 yellow, 2 lime green)</td>
 </tr>
 </tbody>
 </table>
@@ -4135,8 +4163,17 @@ with <code>+</code>: <code>edges</code>, <code>mutual</code>,
 <code>gwidegree</code>, <code>gwodegree</code>, <code>degree(k)</code>,
 <code>isolates</code>, <code>nodematch(field)</code>,
 <code>nodecov(field)</code>, <code>nodeicov</code>,
-<code>nodeocov</code>, <code>absdiff(field)</code> and
-<code>nodefactor(field)</code>. <code>sender</code> and
+<code>nodeocov</code>, <code>absdiff(field)</code>,
+<code>nodefactor(field)</code> and <code>edgecov(relation)</code>.
+<code>nodematch(field, diff=true)</code> gives each value its own
+homophily term (<code>nodematch.grade.7</code>, …); a value no tie could
+match (a group of one) gets −∞, as in statnet. <code>edgecov</code>
+takes a value for every pair of nodes: another graph’s name (its ties,
+nodes matched by name), <code>edgecov(clubs, &quot;overlap&quot;)</code> for one
+of its edge fields, an edge field of this graph, or a matrix from
+<code>readMatrix</code>. On directed networks <code>gwesp</code> counts
+transitive shared partners (statnet’s OTP,
+<code>gwesp.OTP.fixed.0.5</code>). <code>sender</code> and
 <code>receiver</code> give every node but the first its own out-tie and
 in-tie effect, so <code>&quot;edges + sender + receiver + mutual&quot;</code> is
 Holland &amp; Leinhardt’s p1 model (directed networks, up to 200 nodes;
@@ -4632,8 +4669,11 @@ networks of the same density and of the same degrees.</li>
 <li><em>Node-level tests.</em> <code>nodeTTest(y, group)</code> compares
 two groups’ means, <code>nodeAnova(y, group)</code> several groups (F
 and r²), and <code>nodeRegression(y, [x1, ...])</code> regresses a node
-field on others. The p-values come from shuffling y among the
-nodes.</li>
+field on others. The p-values come from shuffling y among the nodes.
+With <code>logistic=true</code> a yes/no field (0/1 or true/false) is
+the outcome of a logistic regression, as SAS’s PROC LOGISTIC or R’s
+<code>glm</code> fit it: coefficients, standard errors, Wald p-values,
+odds ratios, AIC and McFadden’s r².</li>
 <li><em>Network autocorrelation.</em>
 <code>autocorrelation(field)</code> gives Moran’s I (above −1/(n−1) when
 tied nodes are alike) and Geary’s C (below 1 when they are alike).
@@ -4644,9 +4684,13 @@ regresses a node field on others plus the average of each node’s
 neighbours’ values (a network autocorrelation model, fitted by maximum
 likelihood). rho says how strongly a value leans towards the
 neighbours’; <code>model=&quot;error&quot;</code> lets the unexplained parts be
-shared along ties instead (lambda). It tests both against ordinary
-regression. A large rho means tied nodes resemble each other; it can’t
-tell influence from people choosing similar partners.</li>
+shared along ties instead (lambda), and <code>model=&quot;both&quot;</code> fits
+both at once, as R’s <code>lnam</code> does with two weight matrices;
+<code>errors=</code> gives the second (another graph’s name, an edge
+field or a matrix: e.g. friends for the influence, shared clubs for the
+errors). It tests each against ordinary regression. A large rho means
+tied nodes resemble each other; it can’t tell influence from people
+choosing similar partners.</li>
 <li><em>Density by groups.</em> <code>blockDensity(field)</code> prints
 the density of ties within and between groups, beside the whole
 network’s density, and tests whether ties stay within groups more than
@@ -10647,6 +10691,9 @@ same</li>
 <li><code>order</code>: the class order for this call, as for the
 field’s order: a list of values, “value” or “text”</li>
 </ul>
+<p>With “pajek”, whole-number classes get Pajek’s color for their
+number, as Pajek draws a partition (class 0 cyan, 1 yellow, 2 lime
+green, …), whichever classes there are.</p>
 <p>Example: colorize(dept, “pajek”, order=“value”)</p>
 <h3 id="combinegraphsother-howunion-namenone"><code>combineGraphs(other, how=&#39;union&#39;, name=None)</code></h3>
 <p>Combines this graph with another graph of the session into a new one,

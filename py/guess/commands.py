@@ -328,7 +328,9 @@ def install(session):
 
         Arguments:
             filename     path of the CSV/TSV file (an .xlsx is passed to
-                         makeFromExcel)
+                         makeFromExcel); a SAS transport file (.xpt) is read
+                         as a table too, with N1/N2, from/to or ego/alter
+                         as its first two columns taken as source and target
             nodes        path of a node table (Id[, Label, ...]) to read too
             directed     true makes edges without a Type column directed;
                          false (the default) leaves them undirected
@@ -342,11 +344,14 @@ def install(session):
                          col1, col2, ...; source=0, target=1 pick them)
             id           in a node table, the column (header or number) that
                          holds the nodes' names; "Tri-R Pueblo" also matches
-                         the node Tri_R_Pueblo
+                         the node Tri_R_Pueblo; "row": row 1 is node 1, row 2
+                         node 2, ... (when the edges number the table's rows)
 
         Example: makeFromCSV("edges.csv", "nodes.csv")
         Example: makeFromCSV("ppi.tsv", source="gene_a", target="gene_b", interaction="type")
-        Example: makeFromCSV("sites.csv", id="Site")"""
+        Example: makeFromCSV("sites.csv", id="Site")
+        Example: makeFromCSV("nodes.xpt", id="NID")
+        Example: makeFromCSV("s_nodes.xpt", id="row")"""
         cols = dict(source=source, target=target, interaction=interaction, weight=weight)
         chosen = any(v is not None for v in cols.values()) or not header
         if str(filename).lower().endswith((".xlsx", ".xlsm")):
@@ -354,9 +359,28 @@ def install(session):
                                                       **({**cols, "header": header} if chosen else {}))
 
         def read(name, node_table=False):
-            with open(name, encoding="utf-8", errors="replace") as fh:
-                text = fh.read()
+            if str(name).lower().endswith(".xpt"):
+                text = xpt_text(name)
+            else:
+                with open(name, encoding="utf-8", errors="replace") as fh:
+                    text = fh.read()
             return with_id(text) if node_table and id is not None else text
+
+        def xpt_text(name):
+            # a SAS transport file becomes the CSV text the rest of makeFromCSV reads
+            import csv as _csv
+            import io as _io
+            from . import xport
+            if not os.path.exists(name):
+                raise GuessError(f"no file named {name!r}")
+            columns, rows, datasets = xport.read_xport(name)
+            if len(datasets) > 1:
+                print(f"{os.path.basename(name)} holds {len(datasets)} datasets ({', '.join(datasets)}); "
+                      f"reading the first, {datasets[0]}")
+            out = _io.StringIO()
+            _csv.writer(out, quoting=_csv.QUOTE_ALL).writerows(
+                [columns] + [[xport.cell_text(v) for v in r] for r in rows])
+            return out.getvalue()
 
         def with_id(text):
             # the id= column becomes Id (a column already called Id keeps its values as Id_)
@@ -366,6 +390,12 @@ def install(session):
             if not rows:
                 return text
             low = [h.lower() for h in rows[0]]
+            if str(id).lower() == "row" and "row" not in low:
+                # node i is the table's i-th row (Moody's SAS files: edges N1, N2 number the node table's rows)
+                head = ["Id_" if h.lower() == "id" else h for h in rows[0]]
+                out = _io.StringIO()
+                _csv.writer(out).writerows([["Id"] + head] + [[str(i)] + r for i, r in enumerate(rows[1:], 1)])
+                return out.getvalue()
             k = int(id) if isinstance(id, int) else low.index(str(id).lower()) if str(id).lower() in low else None
             if k is None or k >= len(rows[0]):
                 raise GuessError(f"makeFromCSV: no column {id!r} (columns: {', '.join(rows[0])})")
@@ -375,6 +405,17 @@ def install(session):
             _csv.writer(out).writerows([head] + rows[1:])
             return out.getvalue()
         text = read(filename, node_table=nodes is None)
+        if str(filename).lower().endswith(".xpt") and not chosen and id is None:
+            # SAS has no Source/Target convention: N1/N2, from/to, ego/alter lead an edge list
+            from . import xport
+            head = gexf._rows(text)[0] if text.strip() else []
+            pair = xport.edge_pair(head)
+            if pair:
+                cols.update(source=pair[0], target=pair[1])
+                chosen = True
+            elif gexf.table_kind(text)[0] not in ("edges", "nodes"):
+                raise GuessError(f"makeFromCSV: say which columns hold the edges with source= and "
+                                 f"target=, or the node names with id= (columns: {', '.join(head)})")
         if chosen:
             rows = gexf.choose_columns(gexf._rows(text), header=header, **cols)
             g.clear()
@@ -1058,8 +1099,8 @@ def install(session):
         values. colorize(field, {"dept1": red, "dept2": blue}) colors the
         listed values (as field >> color({...}) does); the rest keep their
         color. Classes take colors in the field's order (dept.order =
-        ["dept3", "dept1"], "value", "text"; the largest group first when it
-        has none).
+        ["dept3", "dept1"], "value", "text", "rank"; the largest group first
+        when it has none).
 
         Arguments:
             field      the node or edge field to color by
@@ -1073,7 +1114,15 @@ def install(session):
             transform  for numbers: "linear", "log", "sqrt" or "rank"
                        (default: chosen from the values)
             order      the class order for this call, as for the field's
-                       order: a list of values, "value" or "text"
+                       order: a list of values, "value", "text" or "rank"
+                       (sorted, the palette's colors from its first; with
+                       "pajek", whole-number classes otherwise get the color
+                       of their number)
+
+        With "pajek", whole-number classes get Pajek's color for their number,
+        as Pajek draws a partition (class 0 cyan, 1 yellow, 2 lime green, ...),
+        whichever classes there are; order="rank" gives the smallest class
+        the first color instead.
 
         Example: colorize(dept, "pajek", order="value")"""
         field = _field(field)
@@ -1097,6 +1146,18 @@ def install(session):
         if len(cs) == 1:
             from . import scales
             sc = scales.get(cs[0])
+            vals = {field.get(e) for e in field.elements()} - {None}
+            spec = order if order is not None else getattr(field, "order", None)
+            listed = isinstance(spec, (list, tuple)) or spec == "rank"      # in the given or sorted order, from the first color
+            if sc.name == "pajek" and not listed and vals and all(
+                    isinstance(v, (int, float)) and not isinstance(v, bool) and v == int(v) for v in vals):
+                # Pajek colors a partition by class number, whichever classes there are:
+                # class 0 cyan, 1 yellow, 2 lime green ... (its table of 40, repeating)
+                for grp in group_by(field.elements(), field):
+                    v = field.get(grp[0])
+                    if v is not None:
+                        grp.color = sc.colors()[int(v) % len(sc.stops)]
+                return
             if sc.categorical:
                 groups = ordered_groups(field, order)
                 if len(groups) > len(sc.stops):

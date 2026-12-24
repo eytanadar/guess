@@ -14,7 +14,8 @@ from . import colors
 from ._colorscales import DISCRETE, SCALES
 from .model import GuessError
 
-# Pajek's partition colors, in Pajek's order (class 1 cyan, 2 yellow, 3 chartreuse, 4 red, ...)
+# Pajek's partition colors, in Pajek's order (class 0 cyan, 1 yellow, 2 lime green, 3 red, ... 39 Gray70;
+# Pajek manual, "Colors in Pajek"). colorize gives whole-number classes the color of their number
 SCALES["pajek"] = ("categorical", "Pajek", " ".join([
     "#00ffff", "#ffff00", "#7fff00", "#ff0000", "#0000ff", "#ffd8f2", "#ffffff", "#ff6321",
     "#8c23ff", "#606dc4", "#1ef9a3", "#009900", "#808080", "#000000", "#800000", "#ccffb2",

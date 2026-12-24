@@ -722,7 +722,7 @@ class Field:
         self.derived = False
 
     __hash__ = object.__hash__
-    _order = None        # the order of the field's values: None (largest group first), "value", "text" or a list
+    _order = None        # the order of the field's values: None (largest group first), "value", "text", "rank" or a list
     ranked = False       # the order is a ranking (bins, low to high): colorize gives a gradient
 
     @property
@@ -2150,10 +2150,10 @@ def _side(x):
 # --------------------------------------------------------------------------
 
 def check_order(field, spec):
-    """An order for field's values, checked: None, "value", "text" or a list of its values."""
+    """An order for field's values, checked: None, "value", "text", "rank" or a list of its values."""
     if spec is None or spec == "count":
         return None
-    if spec in ("value", "text"):
+    if spec in ("value", "text", "rank"):    # "rank": sorted, as "value"; a palette's colors from its first (pajek too)
         return spec
     if isinstance(spec, (list, tuple)) and not isinstance(spec, str):
         have = {field.get(e) for e in field.elements()}
@@ -2161,7 +2161,7 @@ def check_order(field, spec):
         if unknown:
             raise GuessError(f"{field.name} has no value {unknown[0]!r} (an order lists values of the field)")
         return list(spec)
-    raise GuessError(f'{field.name}.order is "count", "value", "text", a list of values or None')
+    raise GuessError(f'{field.name}.order is "count", "value", "text", "rank", a list of values or None')
 
 
 def order_key(field, spec="field"):

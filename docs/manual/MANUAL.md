@@ -97,7 +97,10 @@ in `upload/` and is kept in the browser, so a later visit can read it again
 (`makeFromPajek("upload/foo.net")`) until you remove it here or *Start
 fresh*. Files your code writes stay in the tab's memory only. The desktop
 app reads files from your disk, so it keeps uploads by their name alone
-and only until you close it.
+and only until you close it. Either name works in both: `"upload/foo.net"`
+and `"foo.net"` find the same uploaded file, so code written in the browser
+runs in the desktop app and the other way round (a file of your own or a
+bundled dataset already called `foo.net` keeps that short name).
 
 If you want to run your own copy, on a laptop with no network or on your
 group's web server, see [Deploying GUESS](#deploying-guess).
@@ -461,6 +464,8 @@ and Unix `.Z` files aren't read: unpack those first.
 | `.tlp` | Tulip | `makeFromTLP("f.tlp")` |
 | `.dl` | UCINET DL | `makeFromDL("f.dl")` |
 | `.csv`, `.tsv` | edge table, node table, adjacency matrix or list (as Gephi reads them) | `makeFromCSV("edges.csv", "nodes.csv")` |
+| `.txt` | an edge list split by spaces (`a b` or `a b weight` per line, `#` comments; SNAP), or any of the above | `makeFromFile("edges.txt")` |
+| `.xpt` | SAS transport file (version 5): read as a table, edges or node fields | `makeFromCSV("nodes.xpt", id="row")` |
 | `.guess` | a saved GUESS session | `makeFromSession("s.guess")` |
 | `.py` | a Gython script (it runs) | `execfile("s.py")` |
 | `.png`, `.jpg`, … | an image, for a background or node images | `setBackgroundImage("map.png")` |
@@ -1997,6 +2002,13 @@ dept.distinct                         # the departments, in that order
 dept >> color(palette="pajek", order="count")   # this time only: the largest first
 ```
 
+Whole-number classes colored with `"pajek"` get Pajek's color for their
+number, as Pajek draws a partition (class 0 cyan, 1 yellow, 2 lime green),
+whichever classes there are. `order="rank"` sorts them and starts at the
+palette's first color instead: with classes 7 to 10,
+`cls >> color(palette="pajek", order="rank")` makes 7 cyan, 8 yellow and so
+on. For other palettes `"rank"` is the same as `"value"`.
+
 The order is saved with the session. A binned field (`degree.bin(5)`)
 already has one, its bins from low to high.
 
@@ -2080,7 +2092,7 @@ palettes()                              # every palette, with a preview of each
 | sequential | `Blues`, `Greens`, `Greys`, `Oranges`, `Purples`, `Reds`, `BuGn`, `BuPu`, `GnBu`, `OrRd`, `PuBu`, `PuBuGn`, `PuRd`, `RdPu`, `YlGn`, `YlGnBu`, `YlOrBr`, `YlOrRd`; `viridis`, `inferno`, `magma`, `plasma`, `plasma_mid`, `cividis`, `turbo`, `warm`, `cool`, `cubehelix`; Vega's `tealblues`, `teals`, `browns`, `warmgreys`, `goldgreen`, `goldorange`, `goldred`, `lightgreyred`, `lightgreyteal`, `lightmulti`, `lightorange`, `lighttealblue`, `darkblue`, `darkgold`, `darkgreen`, `darkmulti`, `darkred` |
 | diverging | `BrBG`, `PRGn`, `PiYG`, `PuOr`, `RdBu`, `RdGy`, `RdYlBu`, `RdYlGn`, `Spectral`, `blueorange` |
 | cyclical | `rainbow`, `sinebow` |
-| categorical | `category10`, `tableau10`, `observable10`, `Accent`, `Dark2`, `Paired`, `Pastel1`, `Pastel2`, `Set1`, `Set2`, `Set3`, `category20`, `category20b`, `category20c`, `tableau20`; `pajek` (Pajek's 40 partition colors, in Pajek's order) |
+| categorical | `category10`, `tableau10`, `observable10`, `Accent`, `Dark2`, `Paired`, `Pastel1`, `Pastel2`, `Set1`, `Set2`, `Set3`, `category20`, `category20b`, `category20c`, `tableau20`; `pajek` (Pajek's 40 partition colors, in Pajek's order; a whole-number field gets the color of each class's number, as Pajek draws a partition: class 0 cyan, 1 yellow, 2 lime green) |
 
 Names ignore case, so `"rdbu"` is `"RdBu"`. Vega's long names work too
 (`"redblue"`, `"yellowgreenblue"`), as do matplotlib's `"tab10"` and
@@ -2748,8 +2760,15 @@ rest of the network. The formula is written as in statnet's `ergm`, terms
 joined with `+`: `edges`, `mutual`, `triangle`, `ttriple`, `ctriple`,
 `kstar(k)`, `istar(k)`, `ostar(k)`, `gwesp(decay)`, `gwdegree(decay)`,
 `gwidegree`, `gwodegree`, `degree(k)`, `isolates`, `nodematch(field)`,
-`nodecov(field)`, `nodeicov`, `nodeocov`, `absdiff(field)` and
-`nodefactor(field)`. `sender` and `receiver` give every node but the first
+`nodecov(field)`, `nodeicov`, `nodeocov`, `absdiff(field)`,
+`nodefactor(field)` and `edgecov(relation)`. `nodematch(field, diff=true)`
+gives each value its own homophily term (`nodematch.grade.7`, ...); a value
+no tie could match (a group of one) gets −∞, as in statnet. `edgecov` takes
+a value for every pair of nodes: another graph's name (its ties, nodes
+matched by name), `edgecov(clubs, "overlap")` for one of its edge fields, an
+edge field of this graph, or a matrix from `readMatrix`. On directed
+networks `gwesp` counts transitive shared partners (statnet's OTP,
+`gwesp.OTP.fixed.0.5`). `sender` and `receiver` give every node but the first
 its own out-tie and in-tie effect, so `"edges + sender + receiver + mutual"`
 is Holland & Leinhardt's p1 model (directed networks, up to 200 nodes;
 coefficients `sender.<node>`, `receiver.<node>`). When no term depends on other ties the fit is an exact
@@ -3234,7 +3253,10 @@ blockDensity(dept, permutations=200)
 - *Node-level tests.* `nodeTTest(y, group)` compares two groups' means,
   `nodeAnova(y, group)` several groups (F and r²), and
   `nodeRegression(y, [x1, ...])` regresses a node field on others. The
-  p-values come from shuffling y among the nodes.
+  p-values come from shuffling y among the nodes. With `logistic=true` a
+  yes/no field (0/1 or true/false) is the outcome of a logistic regression,
+  as SAS's PROC LOGISTIC or R's `glm` fit it: coefficients, standard errors,
+  Wald p-values, odds ratios, AIC and McFadden's r².
 - *Network autocorrelation.* `autocorrelation(field)` gives Moran's I (above
   −1/(n−1) when tied nodes are alike) and Geary's C (below 1 when they are
   alike). `joinCounts(field)` is `mixingMatrix(field)` with the counts expected
@@ -3243,8 +3265,11 @@ blockDensity(dept, permutations=200)
   on others plus the average of each node's neighbours' values (a network
   autocorrelation model, fitted by maximum likelihood). rho says how
   strongly a value leans towards the neighbours'; `model="error"` lets the
-  unexplained parts be shared along ties instead (lambda). It tests both
-  against ordinary regression. A large rho means tied nodes resemble each
+  unexplained parts be shared along ties instead (lambda), and
+  `model="both"` fits both at once, as R's `lnam` does with two weight
+  matrices; `errors=` gives the second (another graph's name, an edge field
+  or a matrix: e.g. friends for the influence, shared clubs for the
+  errors). It tests each against ordinary regression. A large rho means tied nodes resemble each
   other; it can't tell influence from people choosing similar partners.
 - *Density by groups.* `blockDensity(field)` prints the density of ties within
   and between groups, beside the whole network's density, and tests whether

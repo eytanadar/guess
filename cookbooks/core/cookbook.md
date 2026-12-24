@@ -58,6 +58,8 @@ positions if it has them:
 | Pajek `.net` | `makeFromPajek` |
 | UCINET DL | `makeFromDL` |
 | CSV / TSV | `makeFromCSV` (next recipe) |
+| text edge lists split by spaces (`a b` or `a b weight`; SNAP) | `makeFromFile` |
+| SAS transport `.xpt` (tables, as CSV) | `makeFromCSV` |
 | Excel `.xlsx` | `makeFromExcel` |
 | Cytoscape: SIF, Cytoscape.js JSON, CX / CX2, XGMML, session `.cys`, nested networks | `makeFromSIF`, `makeFromCYJS`, `makeFromCX`, `makeFromXGMML`, `makeFromCYS`, `makeFromNNF` |
 | Biology: PSI-MI TAB and XML, SBML, BioPAX, KEGG, WikiPathways | `makeFromMITAB`, `makeFromPSIMI`, `makeFromSBML`, `makeFromBioPAX`, `makeFromKGML`, `makeFromGPML` |
@@ -113,7 +115,9 @@ exportPajek("karate.net")
 | `exportPajek` | Pajek | labels, positions (rescaled) and edge weights only; `partitions=` and `vectors=` add node fields as a Pajek project |
 
 GraphML or GEXF is the safe choice when you don't know what the other
-tool needs.
+tool needs. Any export whose name ends in `.zip` is compressed:
+`exportPajek("karate.zip", partitions=[club])` writes the network and its
+partition into one zip file.
 
 ## Build a network from a spreadsheet [Basic]{.level}
 
@@ -1631,7 +1635,13 @@ legendFor(dept)
 ```
 
 **How it works.** `colorize` is for categories; `colorBy(field, low, high)`
-is a gradient for numbers. `resize(field, min, max)` scales sizes
+is a gradient for numbers. Numbers get the middle of plasma by default
+(`"plasma_mid"`), which keeps the ends readable on white and on black.
+Any part of a palette can be named, and `_r` reverses it:
+`degree >> color(palette="viridis[0.2:0.9]")`,
+`palette="plasma_r"`. With `palette="pajek"`, whole-number classes get
+Pajek's color for their number (0 cyan, 1 yellow, ...);
+`order="rank"` starts at the first color whatever the numbers are. `resize(field, min, max)` scales sizes
 (`transform="log"` or `"sqrt"` for skewed values). `resize` spaces
 sizes by rank. Legends follow the colors: re-run `colorize` and the legend
 updates.

@@ -1857,7 +1857,10 @@ class Session:
         for kind, name in sorted(dropped):
             schema = g.node_schema if kind == NODE else g.edge_schema
             if name not in schema:
-                f = g._lazy_field(kind, name)
+                try:
+                    f = g._lazy_field(kind, name)
+                except GuessError:            # too big for this graph (ricci): left to compute on use, with its error then
+                    continue
                 if f is not None and g.journal is not None:
                     g.journal.ops.append(("field", schema, name, f))   # undo takes it away again
         g.reset_dirty()

@@ -1095,15 +1095,20 @@ colorize(field, start, middle, end) makes a gradient over the sorted
 values. colorize(field, {"dept1": red, "dept2": blue}) colors the
 listed values (as field >> color({...}) does); the rest keep their
 color. Classes take colors in the field's order (dept.order =
-["dept3", "dept1"], "value", "text"; the largest group first when it
-has none).
+["dept3", "dept1"], "value", "text", "rank"; the largest group first
+when it has none).
 
 **Arguments**
 
 - `field`: the node or edge field to color by
 - `palette`: a palette name (see palettes): a categorical one ("Set2", "tableau10") gives the largest group its first color; a sequential or diverging one ("Blues", "viridis", "RdBu") runs over the sorted values; "distinct" treats any field, numbers included, as classes, each value its own color. colorize(field, "Set2") is the same
 - `transform`: for numbers: "linear", "log", "sqrt" or "rank" (default: chosen from the values)
-- `order`: the class order for this call, as for the field's order: a list of values, "value" or "text"
+- `order`: the class order for this call, as for the field's order: a list of values, "value", "text" or "rank" (sorted, the palette's colors from its first; with "pajek", whole-number classes otherwise get the color of their number)
+
+With "pajek", whole-number classes get Pajek's color for their number,
+as Pajek draws a partition (class 0 cyan, 1 yellow, 2 lime green, ...),
+whichever classes there are; order="rank" gives the smallest class
+the first color instead.
 
 Example: colorize(dept, "pajek", order="value")
 
@@ -1769,7 +1774,7 @@ others; see the manual), up to 3000 nodes.
 
 **Arguments**
 
-- `formula`: the model's terms joined by +, named as in statnet's ergm: edges, mutual, sender, receiver, triangle, ttriple, ctriple, kstar(k), istar(k), ostar(k), gwesp(decay), gwdegree(decay), gwidegree(decay), gwodegree(decay), degree(k), isolates, nodematch(field), nodecov(field), nodeicov(field), nodeocov(field), absdiff(field), nodefactor(field). sender and receiver give each node (but the first) its own out-tie and in-tie effect, so "edges + sender + receiver + mutual" is Holland & Leinhardt's p1 model (directed networks, up to 200 nodes)
+- `formula`: the model's terms joined by +, named as in statnet's ergm: edges, mutual, sender, receiver, triangle, ttriple, ctriple, kstar(k), istar(k), ostar(k), gwesp(decay), gwdegree(decay), gwidegree(decay), gwodegree(decay), degree(k), isolates, nodematch(field), nodecov(field), nodeicov(field), nodeocov(field), absdiff(field), nodefactor(field), edgecov(x). nodematch(field, diff=true) gives each value its own homophily term. edgecov(x) is a value for each pair of nodes, given as qapRegression takes a relation (an edge field, another graph's name, a matrix), or edgecov(graph, field) for an edge field of another graph. On directed networks gwesp counts partners k of a tie i->j with i->k->j (statnet's OTP). sender and receiver give each node (but the first) its own out-tie and in-tie effect, so "edges + sender + receiver + mutual" is Holland & Leinhardt's p1 model (directed networks, up to 200 nodes)
 - `estimate`: "MPLE" (pseudo-likelihood, fast; the exact MLE when no term depends on other ties) or "MLE" (by MCMC); default: "MLE" when a term depends on other ties, else "MPLE"
 - `samples`: how many simulated networks each MCMC step uses
 - `interval`: how many tie toggles between simulated networks (default: from the number of node pairs)
@@ -3580,7 +3585,7 @@ becomes the label when there is no Label column.
 
 **Arguments**
 
-- `filename`: path of the CSV/TSV file (an .xlsx is passed to makeFromExcel)
+- `filename`: path of the CSV/TSV file (an .xlsx is passed to makeFromExcel); a SAS transport file (.xpt) is read as a table too, with N1/N2, from/to or ego/alter as its first two columns taken as source and target
 - `nodes`: path of a node table (Id[, Label, ...]) to read too
 - `directed`: true makes edges without a Type column directed; false (the default) leaves them undirected
 - `source`: column holding each edge's source, by header or number from 0
@@ -3588,11 +3593,13 @@ becomes the label when there is no Label column.
 - `interaction`: column holding the type of interaction (stored in the edge field `interaction`)
 - `weight`: column holding the edge weight
 - `header`: false reads a table without a header row (columns col1, col2, ...; source=0, target=1 pick them)
-- `id`: in a node table, the column (header or number) that holds the nodes' names; "Tri-R Pueblo" also matches the node Tri_R_Pueblo
+- `id`: in a node table, the column (header or number) that holds the nodes' names; "Tri-R Pueblo" also matches the node Tri_R_Pueblo; "row": row 1 is node 1, row 2 node 2, ... (when the edges number the table's rows)
 
 Example: makeFromCSV("edges.csv", "nodes.csv")
 Example: makeFromCSV("ppi.tsv", source="gene_a", target="gene_b", interaction="type")
 Example: makeFromCSV("sites.csv", id="Site")
+Example: makeFromCSV("nodes.xpt", id="NID")
+Example: makeFromCSV("s_nodes.xpt", id="row")
 
 ### `makeFromDL(filename)`
 
@@ -4797,7 +4804,7 @@ nodes. Returns a table of distance, K, low, high and pattern
 
 Example: networkK("crashes.csv", [100, 200, 400, 800], simulations=199) >> table
 
-### `networkRegression(y, predictors, model='lag', weight=None, normalize=True)`
+### `networkRegression(y, predictors, model='lag', weight=None, normalize=True, errors=None)`
 
 Regress a node field on other numeric node fields while letting
 nodes influence their neighbours (a network autocorrelation model).
@@ -4812,11 +4819,13 @@ regression.
 
 - `y`: the numeric node field to explain
 - `predictors`: a list of numeric node fields to explain it with
-- `model`: "lag" (network effects): y = rho W y + X b + e, where W y is the average of a node's neighbours' y; rho > 0 means nodes resemble those they are tied to beyond what the predictors explain. "error" (network disturbances): the errors are correlated through the ties instead (lambda). "both" fits both terms, which are hard to tell apart with one W, so treat it with care
+- `model`: "lag" (network effects): y = rho W y + X b + e, where W y is the average of a node's neighbours' y; rho > 0 means nodes resemble those they are tied to beyond what the predictors explain. "error" (network disturbances): the errors are correlated through the ties instead (lambda). "both" fits both terms, which are hard to tell apart with one W, so give the error term its own ties with errors= (the model R's sna::lnam fits with W1 and W2)
 - `weight`: edge field to use as tie strengths (default: every tie 1)
 - `normalize`: false keeps raw sums of neighbours instead of averages (rows of nodes with no ties stay zero)
+- `errors`: the ties that carry the error term ("error" and "both" models; default: the same as the lag term): "edges", an edge field (as tie strengths), the name of another graph of the session (nodes matched by name) or a matrix (communication(...), readMatrix(...)); normalize applies to it too
 
-Example: networkRegression(wealth, [degree], model="lag")
+Example: networkRegression(wealth, [degree], model="lag"),
+networkRegression(wealth, [degree], model="both", errors="friends")
 
 ### `networkStability(boots=200, seed=0)`
 
@@ -4890,7 +4899,7 @@ prints the nodes and returns rows (node, kind, predictability,
 accuracy, marginal) for >> table. In-sample, so somewhat
 optimistic.
 
-### `nodeRegression(y, predictors, permutations=1000, seed=0)`
+### `nodeRegression(y, predictors, permutations=1000, seed=0, logistic=False)`
 
 Regress a numeric node field on others (ordinary least squares).
 p-values come from shuffling y among the nodes, as UCINET's
@@ -4898,14 +4907,25 @@ node-level regression does. Nodes missing a value are left out.
 Prints and returns the coefficients, standardized coefficients,
 p-values and R².
 
+With logistic=true, y is a 0/1 outcome and the model is a logistic
+regression fitted by maximum likelihood, reported as SAS PROC
+LOGISTIC and R's glm do: coefficients with standard errors, Wald z
+and p, odds ratios, log-likelihood, AIC and McFadden's R². Those
+p-values come from the normal distribution, not from shuffles, so
+permutations and seed are not used. When a predictor separates the
+0s from the 1s perfectly the estimates have no finite value; the
+result then carries a "note" and no standard errors or p-values.
+
 **Arguments**
 
-- `y`: the numeric node field to explain
+- `y`: the numeric node field to explain (0/1 or true/false when logistic)
 - `predictors`: a list of numeric node fields
 - `permutations`: how many shuffles for the p-values
 - `seed`: random seed, for repeatable results
+- `logistic`: true fits a logistic regression for a 0/1 y
 
-Example: nodeRegression(betweenness, [degree, age])
+Example: nodeRegression(betweenness, [degree, age]),
+nodeRegression(fights, [female, grade], logistic=true)
 
 ### `nodeTTest(y, group, permutations=1000, seed=0)`
 
@@ -11086,7 +11106,8 @@ file's extension or, when the extension doesn't say (.xml, .txt, .json,
 PSI-MI TAB, SIF or CSV in .txt; Cytoscape.js JSON or CX in .json. A Pajek
 .clu, .vec, .per or .cls adds a field to the current graph instead
 (readPartition, ...). Compressed files (.gz, .bz2, .xz, .zip) are unpacked
-first. A zip with an __init__.gy is a project: openProject runs it.
+first. A SAS transport file (.xpt) is read by makeFromCSV. A zip with an
+__init__.gy is a project: openProject runs it.
 Opening a file in the page (File -> Open, or dropping it) does this.
 
 **Arguments**
@@ -14492,11 +14513,18 @@ joinCounts(dept)
 blockDensity(dept)
 ```
 
+**A yes/no outcome from node measures (logistic)**
+
+```python
+nodeRegression(fought, [female, grade, degree], logistic=true)
+```
+
 **Does a node follow its neighbours? (network autocorrelation model)**
 
 ```python
 networkRegression(seniority, [age])
 networkRegression(seniority, [age], model='error')
+networkRegression(seniority, [age], model='both', errors='clubs')
 ```
 
 **Bicliques, power graphs, matchings, driver nodes**
@@ -14584,6 +14612,12 @@ toUndirected('sum')
 ```python
 f = ergm('edges + nodematch(dept) + gwesp(0.5)')
 ergmGOF(f)
+```
+
+**ERGM: homophily per group, a pairwise covariate**
+
+```python
+ergm('edges + mutual + nodematch(grade, diff=true) + edgecov(clubs)')
 ```
 
 **Model ties forming and lasting (TERGM)**
@@ -14764,6 +14798,13 @@ makeFromFile('network.xml')
 
 ```python
 makeFromCSV('ppi.tsv', source='gene_a', target='gene_b', interaction='type')
+```
+
+**Read SAS transport files (.xpt)**
+
+```python
+makeFromFile('edges.xpt')
+makeFromCSV('nodes.xpt', id='row')
 ```
 
 **Open a Cytoscape SIF file**

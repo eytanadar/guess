@@ -2984,3 +2984,21 @@ test("a menu command chosen while GUESS is starting waits for the saved session,
   await run(page, "print('menu-check', len(g.nodes))");               // the blank graph came after the restore
   await expect(page.locator(".cell").last()).toContainText("menu-check 0");
 });
+
+test("an uploaded file is found by its name alone too, and listed once", async ({ page }) => {
+  await boot(page);
+  await page.locator("#file").setInputFiles({ name: "pair.net", mimeType: "text/plain", buffer: Buffer.from("*Vertices 2\n1 \"a\"\n2 \"b\"\n*Edges\n1 2\n") });
+  await expect(page.locator(".cell").last()).toContainText('makeFromFile("upload/pair.net")');
+  await run(page, 'makeFromFile("pair.net")\nimport os\nprint(sorted(n for n in os.listdir(".") + ["upload/" + x for x in os.listdir("upload")] if "pair" in n))');
+  await expect(page.locator(".cell").last()).toContainText("loaded 2 nodes, 1 edges from pair.net");
+  // the Files list shows the upload once; removing it removes the short name too
+  await page.evaluate(() => (document.querySelector("#files") as HTMLElement).click());
+  const rows = page.locator(".files-dialog li", { hasText: "pair.net" });
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("upload/pair.net");
+  await rows.getByRole("button", { name: "Remove" }).click();
+  await expect(rows).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await run(page, 'import os\nprint("gone", os.path.exists("pair.net"), os.path.exists("upload/pair.net"))');
+  await expect(page.locator(".cell").last()).toContainText("gone False False");
+});

@@ -79,3 +79,45 @@ def test_trim_a_palette():
     assert scales.get("plasma_r[0:0.5]")._hex[0] == "#f0f921"            # reversed, then the first half
     with pytest.raises(GuessError):
         scales.get("Set2[0:0.5]")
+
+
+def test_pajek_palette_colors_a_partition_by_class_number():
+    # as Pajek draws it: class 0 cyan, 1 yellow, 2 lime green, 3 red, whichever classes there are
+    s = _s()
+    s.run('addNodeField("part", INTEGER, 0)')
+    nodes = s.graph._nodes_list()
+    pj = scales.get("pajek").colors()
+    for values in ([1, 2, 3], [0, 3, 7], [0, 1, 2]):
+        for i, n in enumerate(nodes):
+            n.part = values[i % len(values)]
+        for cmd in ('part >> color(palette="pajek", order="value")', 'colorize(part, "pajek")'):
+            assert s.run(cmd)
+            assert all(n.color == pj[n.part] for n in nodes), (values, cmd)
+
+
+def test_pajek_palette_in_a_listed_order():
+    # a list order (in the call or on the field) gives the palette's colors in that order
+    s = _s()
+    s.run('addNodeField("cls", INTEGER, 7)')
+    nodes = s.graph._nodes_list()
+    for i, n in enumerate(nodes):
+        n.cls = 7 + i % 4
+    pj = scales.get("pajek").colors()
+    assert s.run('cls >> color(palette="pajek", order=[7, 8, 9, 10])')
+    assert all(n.color == pj[n.cls - 7] for n in nodes)
+    assert s.run('cls.order = [10, 9, 8, 7]\ncls >> color(palette="pajek")')
+    assert all(n.color == pj[10 - n.cls] for n in nodes)
+
+
+def test_order_rank_starts_the_palette_at_the_smallest_class():
+    s = _s()
+    s.run('addNodeField("cls", INTEGER, 7)')
+    nodes = s.graph._nodes_list()
+    for i, n in enumerate(nodes):
+        n.cls = 7 + i % 4
+    pj = scales.get("pajek").colors()
+    assert s.run('cls >> color(palette="pajek", order="rank")')
+    assert all(n.color == pj[n.cls - 7] for n in nodes)
+    assert s.run('cls.order = "rank"\ncls >> color(palette="pajek")') and all(n.color == pj[n.cls - 7] for n in nodes)
+    assert s.run('cls.order = None\ncls >> color(palette="pajek")') and all(n.color == pj[n.cls] for n in nodes)
+    assert s.run('cls >> shape(order="rank")')
