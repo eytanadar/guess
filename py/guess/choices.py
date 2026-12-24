@@ -21,6 +21,8 @@ FIXED = {
     "findMotifs.kind": ["fan", "connector", "clique"],
     "colorGraph.strategy": ["DSATUR", "largest_first", "smallest_last", "random_sequential"],
     "colorize.transform": TRANSFORMS,
+    **{f"{ch}.transform": TRANSFORMS for ch in ("color", "size", "labelsize", "shape", "labelzoom", "minzoom", "maxzoom")},   # x >> color(transform=…)
+    "binning": ["quantile", "equal", "log", "jenks", "stddev", "headtail", "pretty"],   # x >> color(bins=5, binning=…)
     "resize.transform": TRANSFORMS,
     "labelSizeBy.transform": TRANSFORMS,
     "zoomLimitBy.transform": TRANSFORMS,

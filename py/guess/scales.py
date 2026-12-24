@@ -22,6 +22,11 @@ SCALES["pajek"] = ("categorical", "Pajek", " ".join([
     "#d8ff4f", "#ff84ff", "#e5ffcc", "#ccccff", "#59ddff", "#ffd9bc", "#db9370", "#ccffff",
     "#d8d8d8", "#666666", "#a5a5a5", "#3f3f3f", "#e5e5e5", "#262626", "#bfbfbf", "#595959"]))
 
+# GUESS's default for numbers: the middle half of plasma (purple, pink, orange).
+# Both ends stay visible on a white and on a dark background (about 2:1 or more),
+# which the full scale's near-black and near-yellow ends don't
+SCALES["plasma_mid"] = ("sequential", "GUESS", " ".join(SCALES["plasma"][2].split()[8:25]))
+
 # other names for the same scales (Vega's long names, matplotlib's)
 ALIASES = {
     "bluegreen": "BuGn", "bluepurple": "BuPu", "greenblue": "GnBu", "orangered": "OrRd",
@@ -96,6 +101,19 @@ class ColorScale:
         """The same scale, running the other way."""
         return ColorScale(self.name, self.kind, self.source, self._hex, not self.reverse)
 
+    def trim(self, lo=0.25, hi=0.75):
+        """Only the part of the scale from fraction lo to hi (0..1), as a scale
+        of its own: palette("plasma").trim(0.25, 0.75) drops the near-black and
+        near-yellow ends. As a name: "plasma[0.25:0.75]"."""
+        lo, hi = float(lo), float(hi)
+        if self.categorical:
+            raise GuessError(f"{self.label} is a list of separate colors: pick some with .colors(n) instead of trimming it")
+        if not 0 <= lo < hi <= 1:
+            raise GuessError(f"trim({lo:g}, {hi:g}): give two fractions with 0 <= lo < hi <= 1")
+        n = max(2, round((len(self.stops) - 1) * (hi - lo)) + 1)
+        hexes = ["#%02x%02x%02x" % colors.parse(self.at(lo + (hi - lo) * i / (n - 1)))[:3] for i in range(n)]
+        return ColorScale(f"{self.label}[{lo:g}:{hi:g}]", self.kind, self.source, hexes)
+
     def __len__(self):
         return len(self.stops)
 
@@ -141,6 +159,13 @@ def find(name):
         return _palette("your colors", name)
     if not isinstance(name, str):
         return None
+    m = re.fullmatch(r"\s*(.+?)\s*\[\s*([\d.]+)\s*:\s*([\d.]+)\s*\]\s*(?:[_\-\s.]r)?\s*", name, re.I)
+    if m:                                # "plasma[0.25:0.75]": part of a scale; a trailing _r reverses the part
+        base = find(m.group(1))
+        if base is None:
+            return None
+        part = base.trim(m.group(2), m.group(3))
+        return part.reversed() if re.search(r"\][_\-\s.]r\s*$", name, re.I) else part
     k = _key(name)
     rev = False
     if k not in _BY_KEY and k.endswith("r") and k[:-1] in _BY_KEY and re.search(r"[_\-\s.]r$", str(name), re.I):
@@ -185,7 +210,8 @@ def install(session):
         the other way. Anywhere a palette is taken, its name works too:
         colorBy(degree, "viridis"), colorize(dept, "Set2"),
         generateColors("RdBu", 7), GradientLegend("magma", 0, 10). Add "_r" to
-        a name to reverse it ("viridis_r").
+        a name to reverse it ("viridis_r"), and [lo:hi] to keep part of it
+        ("plasma[0.25:0.75]", the same as palette("plasma").trim(0.25, 0.75)).
 
         Arguments:
             name  the palette's name; palettes() lists them all

@@ -80,6 +80,9 @@ export interface DocBlock { kind: "p" | "param" | "pre" | "defs"; text: string; 
  *  indented lines (option lists, examples) are kept as preformatted blocks. */
 export function docBlocks(doc: string, sig = ""): DocBlock[] {
   const params = new Set([...(sig.match(/\(([\s\S]*)\)/)?.[1] ?? "").matchAll(/(?:^|,)\s*\**(\w+)/g)].map((m) => m[1]));
+  // name -> default as written in the signature (literals only: true, 3, "x", None)
+  const defaults = new Map([...(sig.match(/\(([\s\S]*)\)/)?.[1] ?? "").matchAll(/(\w+)=("[^"]*"|'[^']*'|true|false|True|False|None|-?[\d.]+)/g)]
+    .map((m) => [m[1], m[2].replace(/^True$/, "true").replace(/^False$/, "false")] as [string, string]));
   const out: DocBlock[] = [];
   let cur: DocBlock | null = null;
   const pre: string[] = [];
@@ -91,6 +94,23 @@ export function docBlocks(doc: string, sig = ""): DocBlock[] {
     pre.length = 0;
     // an option list: `"name"   what it does` lines, with deeper-indented continuations
     const heads = lines.filter((l) => l.trim() && !/^\s/.test(l));
+    const last = out[out.length - 1];
+    if (last?.kind === "p" && last.text.trim() === "Arguments:" && heads.length && heads.every((l) => /^\S.*?\s{2,}\S|^\w+\s*$/.test(l))) {
+      // the Arguments: block: each one as a parameter, with its default from the signature
+      out.pop();
+      out.push({ kind: "p", text: "Arguments" });
+      let p: DocBlock | null = null;
+      for (const l of lines) {
+        if (!l.trim()) continue;
+        const m = l.match(/^(\w+)(?:\s{2,}(\S.*))?$/);
+        if (m && !/^\s/.test(l)) {
+          const d = defaults.get(m[1]);
+          p = { kind: "param", name: m[1], text: `${m[1]}=${d && d !== "None" ? d : ""} ${m[2] ?? ""}`.trimEnd() };
+          out.push(p);
+        } else if (p) p.text += " " + l.trim();
+      }
+      return;
+    }
     if (heads.length > 1 && heads.every((l) => /^\S.*?\s{2,}\S/.test(l))) {
       const items: [string, string][] = [];
       for (const l of lines) {

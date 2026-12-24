@@ -1088,7 +1088,8 @@ methods sometimes use five.
 Pick colors to suit a field: each value its own clearly different
 color for text, true/false and group ids (louvain_class and the like;
 the largest group first, see distinctColors), a gradient for numbers
-(viridis; diverging around 0 when the values cross it, and a sqrt or
+(plasma_mid, the middle half of plasma, which shows on light and dark
+backgrounds; diverging around 0 when the values cross it, and a sqrt or
 log transform when they are skewed). colorize(field, start, end) or
 colorize(field, start, middle, end) makes a gradient over the sorted
 values. colorize(field, {"dept1": red, "dept2": blue}) colors the
@@ -12453,7 +12454,8 @@ A palette by name: .colors() lists its colors, .at(0.3) is the color
 the other way. Anywhere a palette is taken, its name works too:
 colorBy(degree, "viridis"), colorize(dept, "Set2"),
 generateColors("RdBu", 7), GradientLegend("magma", 0, 10). Add "_r" to
-a name to reverse it ("viridis_r").
+a name to reverse it ("viridis_r"), and [lo:hi] to keep part of it
+("plasma[0.25:0.75]", the same as palette("plasma").trim(0.25, 0.75)).
 
 **Arguments**
 

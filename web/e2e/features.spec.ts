@@ -325,7 +325,7 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   // docstrings rewrap to the panel: a paragraph's hard line breaks are joined, lists keep theirs
   await run(page, "help(bestLayout)");
   await expect(page.locator(".help-doc")).toContainText("from the current positions, measures each with layoutStats()");
-  await expect(page.locator(".help-doc .help-param-name")).toContainText(["layouts=", "weights=", "apply=false", "tries="]);
+  await expect(page.locator(".help-doc .help-param-name")).toContainText(["layouts=", "weights=", "apply=true", "tries=1"]);
   await run(page, "help(sampleGraph)");
   await expect(page.locator(".help-doc .help-defs").first()).toContainText('"randomwalk"');   // the option list is a list
   // parameter hints

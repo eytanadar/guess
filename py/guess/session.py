@@ -812,7 +812,18 @@ class Session:
         if self.log_lines and same(self.log_lines[-1], ai_redact(lv["source"])):
             self.log_lines.pop()
         self.current_cell = cell
-        return self.run(code)
+        ok = self.run(code)
+        if not ok and self._live is None and self.graph is lv["graph"] and not self._stopped:
+            # the failed version was rolled back: the cell stays replaceable, so it can be fixed in place
+            top = self.undo_stack[-1] if self.undo_stack else None
+            self._live = {**lv, "source": code, "entry": None, "top": top, "recorded": False}
+        return ok
+
+    def live_set_arg(self, code, at, name, value):
+        """`code` with keyword `name` of the call opening at `at` set to `value`
+        (code text), or removed when value is None (the `…` panel)."""
+        from . import livecell
+        return livecell.set_arg(self, code, at, name, value)
 
     # ---- undo / redo --------------------------------------------------------
     UNDO_LIMIT = 50
@@ -2497,7 +2508,7 @@ def segment(value, depth=0, limit=MAX_ITEMS):
 def _value_seg(obj, name, value, text=None):
     """The segment for a field value read off one element: the value, linked to
     all the elements of its kind sharing it (None if not a plain field value)."""
-    from .model import NODE, EDGE
+    from .model import NODE, EDGE, field_ref
     if not isinstance(obj, (Node, Edge)) or name.startswith("_") or value is None:
         return None
     if isinstance(value, list):
@@ -2517,7 +2528,7 @@ def _value_seg(obj, name, value, text=None):
     if not members:
         return None
     # the name that reaches the field in a query (an edge field also on nodes: Edge.x)
-    qname = name if kind == NODE or name not in g.node_schema else f"Edge.{name}"
+    qname = field_ref(g, kind, name)
     from .colors import Color
     q = f"{qname} == {str(value)!r}" if isinstance(value, Color) else f"{qname} == {value!r}"
     k = "n" if kind == NODE else "e"
@@ -2531,13 +2542,13 @@ def _value_seg(obj, name, value, text=None):
 def _list_value_seg(obj, name, value):
     """A list field's value: each item linked to the elements that have it
     (fruit == 'plum'), the whole list to those with the same items."""
-    from .model import NODE, EDGE, LIST
+    from .model import NODE, EDGE, LIST, field_ref
     g = obj._g
     kind = NODE if isinstance(obj, Node) else EDGE
     f = (g.node_schema if kind == NODE else g.edge_schema).get(name)
     if f is None or f.type != LIST:
         return None
-    qname = name if kind == NODE or name not in g.node_schema else f"Edge.{name}"
+    qname = field_ref(g, kind, name)
     k = "n" if kind == NODE else "e"
 
     def link(q, members, parts):

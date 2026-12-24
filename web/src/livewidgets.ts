@@ -18,6 +18,13 @@ export interface LiveSpot {
   integer?: boolean;
   /** the quote a picked color is written with when it has no name */
   quote?: string;
+  /** "more": where a new argument goes (after `sep`), and each hidden argument
+   *  with its default and the widget its value gets once written in */
+  at?: number;
+  sep?: string;
+  args?: { name: string; text: string; desc: string; spot: LiveSpot | null; given?: boolean }[];
+  /** "more": arguments that only work together (adding start= adds end=) */
+  pairs?: Record<string, string[]>;
   /** "text": the string itself, without quotes */
   string?: string;
   /** options are font names: each is shown in its own font */
@@ -33,6 +40,8 @@ export interface WidgetHelp {
   colorOf(text: string): string | null;
   /** a palette strip's CSS background for a quoted palette name */
   palette(text: string): string | null;
+  /** set (null: remove) keyword `name` of the call opening at `at` in the live cell (the "more" panel) */
+  setArg?(at: number, name: string, value: string | null): void;
   /** runs when the widget closes */
   onClose?(): void;
 }
@@ -67,7 +76,12 @@ export function openWidget(anchor: HTMLElement, spot: LiveSpot, apply: (text: st
     }
   };
 
-  if (spot.kind === "number") numberWidget(root, spot, apply);
+  if (spot.kind === "more" && spot.args && help.setArg) moreWidget(root, spot, help.setArg, (t) => {
+    apply(t);
+    close();
+    anchor.focus();
+  }, help);
+  else if (spot.kind === "number") numberWidget(root, spot, apply);
   else if (spot.kind === "color") colorWidget(root, spot, apply, help);
   else if (spot.kind === "text") textWidget(root, spot, (t) => {
     apply(t);
@@ -208,6 +222,147 @@ function colorWidget(root: HTMLElement, spot: LiveSpot, apply: (text: string) =>
     apply(t);
   };
   root.append(input, label);
+}
+
+/** The `…` panel: each argument left at its default, with its widget. Changing
+ *  one writes name=value into the call (and re-runs it); (+) writes the default. */
+function moreWidget(root: HTMLElement, spot: LiveSpot, setArg: (at: number, name: string, value: string | null) => void,
+  pick: (text: string) => void, help: WidgetHelp) {
+  root.classList.add("live-more-pop");
+  const table = document.createElement("div");
+  table.className = "live-args";
+  // each argument once: in the call (−, removes it) or not (+, adds it at the value shown)
+  const rows = new Map<string, { inCall: boolean; text: string; show: () => void }>();
+  const put = (name: string, value: string | null) => {
+    const r = rows.get(name)!;
+    if (value !== null) r.text = value;
+    r.inCall = value !== null;
+    r.show();
+    setArg(spot.from, name, value);
+  };
+  for (const a of spot.args ?? []) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "live-add";
+    const row = { inCall: !!a.given, text: a.text, show: () => {
+      btn.textContent = row.inCall ? "−" : "+";
+      btn.title = row.inCall ? `Remove ${a.name}= from the call` : `Add ${a.name}=${row.text}`;
+      btn.setAttribute("aria-label", row.inCall ? `Remove ${a.name}` : `Add ${a.name}`);
+    } };
+    rows.set(a.name, row);
+    row.show();
+    const set = (text: string) => {
+      const adding = !row.inCall;
+      put(a.name, text);
+      if (adding) for (const p of spot.pairs?.[a.name] ?? []) {    // start= needs end=
+        const o = rows.get(p);
+        if (o && !o.inCall) put(p, o.text);
+      }
+    };
+    btn.onclick = () => (row.inCall ? put(a.name, null) : set(row.text));
+    const name = document.createElement("span");
+    name.className = "live-arg-name";
+    name.textContent = a.name;
+    const ctl = document.createElement("div");
+    ctl.className = "live-arg-ctl";
+    const below = control(ctl, a, set, help);
+    const desc = document.createElement("span");
+    desc.className = "live-desc";
+    desc.textContent = a.desc;
+    desc.title = a.desc;
+    table.append(btn, name, ctl, desc);
+    if (below) table.append(below);
+  }
+  root.append(table);
+  // "all of them" / "hide defaults": whole new texts for the parentheses
+  const extra = (spot.options ?? []).map((o, i) => [o, spot.labels?.[i] ?? o]).filter(([, l]) => l === "all of them" || l === "hide defaults");
+  if (extra.length) {
+    const row = document.createElement("div");
+    row.className = "live-more-actions";
+    for (const [o, l] of extra) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = l === "all of them" ? "Add all" : "Hide defaults";
+      b.onclick = () => pick(o);
+      row.append(b);
+    }
+    root.append(row);
+  }
+}
+
+/** One argument's widget in the `…` panel, the same as the console's for that
+ *  kind of value; `set` gets each new value text. A list opens below its row
+ *  (returned, to be placed there). */
+function control(ctl: HTMLElement, a: { name: string; text: string; spot: LiveSpot | null }, set: (t: string) => void,
+  help: WidgetHelp): HTMLElement | null {
+  const sp = a.spot;
+  if (sp?.kind === "number") return numberWidget(ctl, sp, set), null;
+  if (sp?.kind === "color") return colorWidget(ctl, sp, set, help), null;
+  if (sp?.kind === "text") return textWidget(ctl, sp, set), null;
+  let cur = a.text;
+  const val = document.createElement("button");      // the value as in the code, as the console underlines it
+  val.type = "button";
+  val.className = "live-arg-val";
+  val.setAttribute("aria-label", a.name);
+  const show = () => {
+    val.textContent = cur;
+    if (sp?.font) val.style.fontFamily = `${cur}, var(--mono)`;
+    const strip = help.palette(cur);
+    if (strip) {
+      const s = document.createElement("span");
+      s.className = "swatch palette-swatch";
+      s.style.setProperty("--swatch", strip);
+      val.append(s);
+    }
+  };
+  show();
+  ctl.append(val);
+  if (sp?.kind === "bool") {                          // click switches it, as in the console
+    const flip: Record<string, string> = { true: "false", false: "true", True: "False", False: "True" };
+    val.title = "Click to switch";
+    val.onclick = () => {
+      cur = flip[cur] ?? cur;
+      show();
+      set(cur);
+    };
+    return null;
+  }
+  if (sp?.kind === "choice" && sp.options?.length) {   // the console's list (palette strips, fonts), under the row
+    const list = document.createElement("div");
+    list.className = "live-sublist";
+    list.hidden = true;
+    val.title = "Click to choose";
+    val.setAttribute("aria-expanded", "false");
+    val.onclick = () => {
+      list.hidden = !list.hidden;
+      val.setAttribute("aria-expanded", String(!list.hidden));
+      if (list.hidden) return;
+      list.replaceChildren();
+      choiceWidget(list, { ...sp, text: cur }, (t) => {
+        cur = t;
+        show();
+        list.hidden = true;
+        val.setAttribute("aria-expanded", "false");
+        val.focus();
+        set(t);
+      }, help);
+      list.querySelector<HTMLElement>("button.current, button")?.focus();
+    };
+    return list;
+  }
+  // no widget for this value (None, a list, …): the code itself; Enter writes it
+  val.remove();
+  const raw = document.createElement("input");
+  raw.type = "text";
+  raw.value = a.text;
+  raw.setAttribute("aria-label", a.name);
+  raw.onkeydown = (ev) => {
+    if (ev.key !== "Enter") return;
+    ev.preventDefault();
+    if (raw.value.trim()) set(raw.value.trim());
+  };
+  ctl.append(raw);
+  return null;
 }
 
 /** A string with nothing to pick from (a name, a title): a box; Enter writes it back. */

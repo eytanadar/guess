@@ -2053,7 +2053,11 @@ whichever the field belongs to). `colorize(freq, blue, red)` with two colors
 behaves like `colorBy`.
 
 **Palettes.** Instead of choosing two colors, you can name one of
-about 70 built-in palettes. They come from ColorBrewer, d3 and Vega:
+about 70 built-in palettes. They come from ColorBrewer, d3 and Vega.
+Numbers colored without a palette (`degree >> color`) get `plasma_mid`,
+the middle half of plasma (purple to orange): unlike the full scale, both
+ends stay visible on a light and on a dark background.
+
 
 ```python
 betweenness >> color(palette="viridis")         # a perceptually even gradient
@@ -2065,6 +2069,7 @@ addPalette("100distinct", distinctColors(100))   # a named palette of your own
 degree >> color(palette="YlGnBu")              # sequential, over the sorted values
 generateColors("Blues", 5)              # ColorBrewer's own 5-class Blues
 heatMap(v1, palette="magma_r")          # _r reverses a palette
+degree >> color(palette="plasma[0.25:0.75]")   # only the middle half of plasma
 GradientLegend("viridis", 0, 1)         # a legend for a palette
 pieChart([indegree, outdegree], palette="Dark2")
 palettes()                              # every palette, with a preview of each
@@ -2072,7 +2077,7 @@ palettes()                              # every palette, with a preview of each
 
 | Kind | Palettes |
 |---|---|
-| sequential | `Blues`, `Greens`, `Greys`, `Oranges`, `Purples`, `Reds`, `BuGn`, `BuPu`, `GnBu`, `OrRd`, `PuBu`, `PuBuGn`, `PuRd`, `RdPu`, `YlGn`, `YlGnBu`, `YlOrBr`, `YlOrRd`; `viridis`, `inferno`, `magma`, `plasma`, `cividis`, `turbo`, `warm`, `cool`, `cubehelix`; Vega's `tealblues`, `teals`, `browns`, `warmgreys`, `goldgreen`, `goldorange`, `goldred`, `lightgreyred`, `lightgreyteal`, `lightmulti`, `lightorange`, `lighttealblue`, `darkblue`, `darkgold`, `darkgreen`, `darkmulti`, `darkred` |
+| sequential | `Blues`, `Greens`, `Greys`, `Oranges`, `Purples`, `Reds`, `BuGn`, `BuPu`, `GnBu`, `OrRd`, `PuBu`, `PuBuGn`, `PuRd`, `RdPu`, `YlGn`, `YlGnBu`, `YlOrBr`, `YlOrRd`; `viridis`, `inferno`, `magma`, `plasma`, `plasma_mid`, `cividis`, `turbo`, `warm`, `cool`, `cubehelix`; Vega's `tealblues`, `teals`, `browns`, `warmgreys`, `goldgreen`, `goldorange`, `goldred`, `lightgreyred`, `lightgreyteal`, `lightmulti`, `lightorange`, `lighttealblue`, `darkblue`, `darkgold`, `darkgreen`, `darkmulti`, `darkred` |
 | diverging | `BrBG`, `PRGn`, `PiYG`, `PuOr`, `RdBu`, `RdGy`, `RdYlBu`, `RdYlGn`, `Spectral`, `blueorange` |
 | cyclical | `rainbow`, `sinebow` |
 | categorical | `category10`, `tableau10`, `observable10`, `Accent`, `Dark2`, `Paired`, `Pastel1`, `Pastel2`, `Set1`, `Set2`, `Set3`, `category20`, `category20b`, `category20c`, `tableau20`; `pajek` (Pajek's 40 partition colors, in Pajek's order) |
@@ -2094,6 +2099,10 @@ names (`colors(5)`: the first 5). The result is a list, so
 - `.at(0.3)` is the color 30% of the way along;
 - `.colors(5)` gives five colors from it;
 - `.reversed()` runs it the other way.
+- `.trim(0.25, 0.75)` keeps the part from 25% to 75% along, as a palette of
+  its own; the name `"plasma[0.25:0.75]"` does the same, and
+  `"plasma[0.25:0.75]_r"` runs that part the other way. (Any channel runs the
+  other way by giving its range backwards: `degree >> size(40, 5)`.)
 
 Printing a palette or a color shows swatches of the colors. The viridis
 family is easy to read in grayscale and for color-blind readers, which a
@@ -5196,7 +5205,7 @@ press *Save*; *Cancel* leaves everything as it was.
 | | Bundle lines, Line, Width, Color | lines sharing an end run together and fan out; dashed, dotted, solid or dash-dot; width; color |
 | Console → Code cell | Vim keys | vim bindings in the code cell |
 | | Editable values in the last command | click a value in the last command to change it (section 14) |
-| | Arguments left at their defaults (…) | list and add a command's unset arguments (section 14) |
+| | Arguments left at their defaults (…) | a panel to change, add and remove a command's arguments (section 14) |
 | | Show hidden commands | show the cells for node moves and cluster lassos |
 | | Code font | the font for code: any installed font (*List installed fonts* in Chrome and Edge), or a Google Fonts link such as `https://fonts.googleapis.com/css2?family=Fira+Code`; empty is JetBrains Mono, built in |
 | | Code ligatures | draw `->`, `<->`, `>=`, `!=` as single symbols in fonts that have them; on by default |
@@ -5645,19 +5654,25 @@ such as saving, exporting, loading a graph or starting a timer, aren't
 underlined. *Edit → Settings → Console → Editable values in the last command* turns this
 off.
 
-**Arguments left at their defaults.** A command's parentheses in the last
-command end with a small `…`, as in `leidenClusters(…)`. Clicking it lists the
-arguments you left out, each with its default
-and what it does (`resolution = 1.0`, `seed = 0`, …). Pick one to add it at
-its default, as `leidenClusters(resolution=1.0)`, and then change it like any
-other value. *all of them* adds every one; *hide defaults* removes the
-arguments still at their default. A channel after `>>` gets one too:
+**Arguments in the `…` panel.** A command's parentheses in the last
+command end with a small `…`, as in `leidenClusters(…)`. Clicking it opens a
+panel listing the command's arguments: each with its value (the one in the
+call, or the default), a control for it (a slider, a list, a color, a check
+box or a text box) and what it does. Changing a control writes the argument
+into the call, as `leidenClusters(resolution=1.2)`, and runs it again; moving
+it again changes that value in place. (+) adds an argument at the value shown
+without changing anything; an argument already in the call has (−) instead,
+which takes it out (an argument is never written twice). Options that only
+work together come together: adding `start` to a color also adds `end`. If a
+change makes the command fail, the cell is still the last command, so fix it
+from the same panel. *Add all* adds every argument left out; *Hide defaults*
+removes the ones still at their default. A channel after `>>` gets one too:
 `degree >> color(…)` lists `palette`, `transform`, `legend`, `bins` and the
-rest. A channel's defaults depend on the field, so each option is added at a
-starting value (`palette="viridis"`, `start=white`) for you to change. The `…` is drawn beside the code, not
-in it, so copying the cell, saving the history or exporting a notebook leaves
-it out. *Edit → Settings → Console → Arguments left at their defaults*
-turns it off.
+rest. A channel's defaults depend on the field, so each option starts at a
+value for you to change (`palette="plasma_mid"`, `start=white`). The `…` is
+drawn beside the code, not in it, so copying the cell, saving the history or
+exporting a notebook leaves it out. *Edit → Settings → Console → Arguments
+left at their defaults* turns it off.
 
 ![Clicking 100 in the last command opens a slider over freq's range. Each move re-runs the cell in place.](img/livecell.png){width=75%}
 

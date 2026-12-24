@@ -517,10 +517,25 @@ test("the … in a command's parentheses adds an argument at its default", async
   await expect(more).toHaveCount(1);
   expect(await code().evaluate((e) => (e as HTMLElement).innerText)).not.toContain("…");   // drawn by CSS, never copied
   await more.click();
-  await expect(pop.getByRole("option", { name: /^resolution = 1\.0/ })).toBeVisible();
-  await expect(pop.getByRole("option", { name: /^objective/ })).toContainText("CPM");      // its description
-  await pop.getByRole("option", { name: /^resolution = 1\.0/ }).click();
+  // each argument has its own widget; (+) adds it at its default
+  await expect(pop.locator(".live-arg-name", { hasText: "objective" })).toBeVisible();
+  await expect(pop.locator(".live-desc").first()).not.toBeEmpty();                         // its description
+  await pop.getByRole("button", { name: "Add resolution" }).click();
   await expect(code()).toHaveText(/leidenClusters\(resolution=1\.0\)/);
+  await expect(pop.getByRole("button", { name: "Add resolution" })).toHaveCount(0);       // once in, it can only come out
+  await expect(pop.getByRole("button", { name: "Remove resolution" })).toBeVisible();
+  // changing a widget writes the argument in, after the ones already there
+  await pop.getByRole("button", { name: "objective", exact: true }).click();                   // the console's list, under its row
+  await pop.getByRole("option", { name: '"CPM"' }).click();
+  await expect(code()).toHaveText(/leidenClusters\(resolution=1\.0, objective="CPM"\)/);
+  await pop.getByRole("button", { name: "objective", exact: true }).click();
+  await pop.getByRole("option", { name: '"modularity"' }).click();                 // changed in place
+  await expect(code()).toHaveText(/leidenClusters\(resolution=1\.0, objective="modularity"\)/);
+  const iters = pop.locator(".live-args .live-arg-ctl").nth(2).locator("input[type=number]");
+  await iters.fill("3");
+  await iters.press("Enter");
+  await expect(code()).toHaveText(/leidenClusters\(resolution=1\.0, objective="modularity", iterations=3\)/);
+  await page.keyboard.press("Escape");
   // the new value is live like any other; the … still lists the rest
   await code().locator(".live-val", { hasText: "1.0" }).click();
   await expect(pop.locator("input[type=range]")).toBeVisible();
@@ -532,6 +547,31 @@ test("the … in a command's parentheses adds an argument at its default", async
   await expect(code().locator(".live-val", { hasText: "1.0" })).toHaveCount(1);
   await setting(page, "Arguments left at their defaults", true);
   await expect(code().locator(".live-more")).toHaveCount(1);
+});
+
+test("the … after >> uses the console's widgets: palette strips, a switch", async ({ page }) => {
+  await boot(page);
+  const code = () => page.locator(".cell").last().locator(".cell-code");
+  const pop = page.locator(".live-pop");
+  await run(page, "degree >> color()");
+  await code().locator(".live-more").click();
+  await pop.getByRole("button", { name: "palette", exact: true }).click();
+  await expect(pop.locator(".live-sublist .palette-swatch").first()).toBeVisible();
+  await pop.getByRole("option", { name: '"Blues"' }).click();
+  await expect(code()).toHaveText('degree >> color(palette="Blues")');
+  await pop.getByRole("button", { name: "legend", exact: true }).click();                         // false -> true
+  await expect(code()).toHaveText('degree >> color(palette="Blues", legend=true)');
+  // (−) takes one out; start= brings end= with it (one without the other is an error)
+  await pop.getByRole("button", { name: "Remove palette" }).click();
+  await expect(code()).toHaveText("degree >> color(legend=true)");
+  await pop.getByRole("button", { name: "Add start" }).click();
+  await expect(code()).toHaveText("degree >> color(legend=true, start=white, end=red)");
+  await expect(pop.getByRole("button", { name: "Remove end" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // reopened, the panel shows what's in the call with (−)
+  await code().locator(".live-more").click();
+  for (const n of ["legend", "start", "end"]) await expect(pop.getByRole("button", { name: `Remove ${n}` })).toBeVisible();
+  await expect(pop.getByRole("button", { name: "Add palette" })).toBeVisible();
 });
 
 test("a string with nothing to pick from opens a text box", async ({ page }) => {
@@ -546,4 +586,12 @@ test("a string with nothing to pick from opens a text box", async ({ page }) => 
   await box.press("Enter");
   await expect(code()).toHaveText(/color\(title="Say \\"hi\\""\)/);
   await expect(pop).toHaveCount(0);
+});
+
+test("part of a palette by name gets its strip", async ({ page }) => {
+  await boot(page);
+  await run(page, 'degree >> color(palette="plasma[0.25:0.75]")');
+  const sw = page.locator(".cell").last().locator(".cell-code .palette-swatch");
+  await expect(sw).toHaveCount(1);
+  expect(await sw.evaluate((e) => getComputedStyle(e).getPropertyValue("--swatch"))).toContain("#7e03a8 0.0%");   // the strip starts a quarter of the way along plasma
 });

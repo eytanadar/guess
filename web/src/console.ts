@@ -53,6 +53,8 @@ export interface ConsoleHost {
   afterRun?(): void;
   /** The values in the last cell that widgets can change (null: it can't be replaced). */
   liveSpots?(code: string, cell: number): Promise<LiveSpot[] | null>;
+  /** code with keyword `name` of the call opening at `at` set to value (null: removed) */
+  setArg?(code: string, at: number, name: string, value: string | null): Promise<string>;
   /** Undo the last cell and run `code` in its place, as the same cell. */
   replace?(code: string, cell: number): Promise<boolean>;
   /** Whether a language model is set up (the footer hint mentions Option/Alt+Enter then). */
@@ -123,6 +125,8 @@ export class Console {
   private live: { cell: Cell; code: string; spots: LiveSpot[] } | null = null;
   private livePending: { i: number; text: string } | null = null;
   private liveBusy = false;
+  private liveEdits: { at: number; name: string; value: string | null }[] = [];
+  private liveEditing = false;
   private findBar = el("div", "console-find");
   private findInput = el("input") as HTMLInputElement;
   private findCount = el("span", "console-find-count");
@@ -1223,7 +1227,7 @@ export class Console {
         m.tabIndex = 0;
         m.setAttribute("role", "button");
         m.setAttribute("aria-label", "Show more arguments");
-        m.title = "Arguments left at their defaults";
+        m.title = "Arguments: change, add or remove them";
         m.onkeydown = (ev) => {
           if (ev.key === "Enter" || ev.key === " ") {
             ev.preventDefault();
@@ -1273,6 +1277,7 @@ export class Console {
       colorName: (hex) => colorNames.get(hex) ?? null,
       colorOf: (text) => this.codeColor(text, /^['"]/.test(text) ? "string" : "variableName"),
       palette: (text) => (/^['"]/.test(text) ? paletteCss(text) : null),
+      setArg: (at, name, value) => void this.liveSetArg(at, name, value),
       onClose: () => this.holdScroll(null),
     });
   }
@@ -1293,6 +1298,28 @@ export class Console {
       }
     } finally {
       this.liveBusy = false;
+    }
+  }
+
+  /** Set (or with null remove) keyword `name` of the call opening at `at` in
+   *  the live cell and re-run it (the `…` panel's edits); edits apply in order,
+   *  and a newer one for the same argument replaces one still waiting. */
+  private async liveSetArg(at: number, name: string, value: string | null) {
+    const q = this.liveEdits;
+    const same = q.find((e) => e.at === at && e.name === name);
+    if (same) same.value = value;
+    else q.push({ at, name, value });
+    if (this.liveEditing) return;
+    this.liveEditing = true;
+    try {
+      while (q.length && this.live && this.host.setArg) {
+        const e = q.shift()!;
+        const code = await this.host.setArg(this.live.code, e.at, e.name, e.value);
+        if (this.live && code !== this.live.code) await this.replaceLive(code);
+      }
+    } finally {
+      q.length = 0;
+      this.liveEditing = false;
     }
   }
 
@@ -1366,7 +1393,9 @@ export class Console {
   /** Color scales (name -> [kind, stops]), for palette strips beside their names. */
   set scales(t: Record<string, [string, string[]]>) {
     scaleCss = new Map();
+    scaleStops = new Map();
     for (const [name, [kind, stops]] of Object.entries(t)) {
+      if (kind !== "categorical") scaleStops.set(name.toLowerCase(), stops);
       const css = kind === "categorical"
         ? stops.map((c, i) => `${c} ${(100 * i) / stops.length}% ${(100 * (i + 1)) / stops.length}%`).join(", ")
         : stops.join(", ");
@@ -1750,6 +1779,7 @@ const FOLD_MIN = 6;
 let colorTable: Record<string, string> = {};
 let colorNames = new Map<string, string>();   // "#rrggbb" -> its first name
 let scaleCss = new Map<string, string>();     // lower-case scale name -> CSS gradient
+let scaleStops = new Map<string, string[]>(); // lower-case gradient name -> its colors
 
 /** A color as generated code: its name (a bare identifier, as in red) when it
  *  is exactly a named color, else a quoted string ("#e8384f"). Takes a name
@@ -1798,7 +1828,18 @@ export function foldRanges(code: string): { from: number; to: number; count: num
 
 /** The CSS gradient of a color scale named by `text` ("viridis" or '"Set2"'), else null. */
 function paletteCss(text: string): string | null {
-  return scaleCss.get(text.replace(/^(['"])(.*)\1$/, "$2").toLowerCase()) ?? null;
+  const name = text.replace(/^(['"])(.*)\1$/, "$2").toLowerCase();
+  const m = name.match(/^\s*(.+?)\s*\[\s*([\d.]+)\s*:\s*([\d.]+)\s*\]\s*([_\-\s.]r)?\s*$/);
+  if (!m) return scaleCss.get(name) ?? null;
+  // "plasma[0.25:0.75]": the part of the gradient between lo and hi, stretched to the strip
+  const base = m[1], rev = !!m[4];
+  let stops = scaleStops.get(base);
+  if (!stops && /[_\-\s.]r$/.test(base)) stops = scaleStops.get(base.slice(0, -2))?.slice().reverse();
+  const lo = +m[2], hi = +m[3];
+  if (!stops || !(0 <= lo && lo < hi && hi <= 1)) return null;
+  const at = (i: number) => (((i / (stops!.length - 1)) - lo) / (hi - lo)) * 100;
+  const css = stops.map((c, i) => `${c} ${(rev ? 100 - at(i) : at(i)).toFixed(1)}%`);
+  return `linear-gradient(to right, ${(rev ? css.reverse() : css).join(", ")})`;
 }
 
 /** A small swatch after a color (or a strip after a color scale) in code (not part of the code's text). */

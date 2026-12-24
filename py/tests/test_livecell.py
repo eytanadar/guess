@@ -126,7 +126,7 @@ def test_hidden_channel_options(s):
     sp = [p for p in livecell.spots(s, code) if p["kind"] == "more"]
     assert [code[p["from"]:p["to"]] for p in sp] == ["iterations=4", ""]
     m = dict(zip(sp[1]["labels"], sp[1]["options"]))
-    assert m['palette = "viridis"'] == 'palette="viridis"' and "legend = true" in m
+    assert m['palette = "plasma_mid"'] == 'palette="plasma_mid"' and "legend = false" in m
     assert not any(k.startswith("binning") for k in m)          # binning= only with bins=
     # given ones are left out (color(white, red) gives start and end)
     m = dict(zip(*[[p for p in livecell.spots(s, "degree >> color(white, red, bins=3)") if p["kind"] == "more"][0][k]
@@ -150,3 +150,66 @@ def test_text_box_for_other_strings(s):
     assert sp['"Legend"']["kind"] == "text"
     assert sp['"lightorange"']["kind"] == "choice"            # palettes keep their list
     assert all(p["kind"] != "text" for p in livecell.spots(s, 'x = """a\nb"""'))
+
+
+def test_edge_fields_named_like_node_fields(s):
+    # freq is an edge field; betweenness exists for nodes and edges (computed on first read):
+    # the list must offer the edge one as Edge.betweenness, which the bare name doesn't reach
+    code = "colorBy(freq, red, blue)"
+    sp = next(p for p in livecell.spots(s, code) if code[p["from"]:p["to"]] == "freq")
+    assert "Edge.betweenness" in sp["options"] and "betweenness" not in sp["options"]
+    new = "colorBy(Edge.betweenness, red, blue)"
+    assert s.run(new)
+    # written that way it stays live, as one value, offering the edge fields
+    sp = next(p for p in livecell.spots(s, new) if p["kind"] == "choice")
+    assert new[sp["from"]:sp["to"]] == "Edge.betweenness" and "freq" in sp["options"]
+    # a user's own collision: a node field and an edge field both called w
+    from guess.model import DOUBLE
+    s.graph.addNodeField("w", DOUBLE, 1.0)
+    s.graph.addEdgeField("w", DOUBLE, 2.0)
+    sp = next(p for p in livecell.spots(s, code) if code[p["from"]:p["to"]] == "freq")
+    assert "Edge.w" in sp["options"] and "w" not in sp["options"]
+
+
+def test_field_ref():
+    from guess.model import EDGE, NODE, Graph, field_ref
+    g = Graph()
+    assert field_ref(g, NODE, "x") == "x"
+    g.lazy_fields[(NODE, "betweenness")] = lambda gr: {}
+    assert field_ref(g, EDGE, "betweenness") == "Edge.betweenness"
+    assert field_ref(g, EDGE, "freq") == "freq"
+
+
+def test_panels_get_the_reference(s):
+    # the style and filter panels write what field_info's ref says
+    from guess.styles import field_info
+    s.run("Edge.betweenness")                         # computed, so the edge field exists
+    refs = {f["name"]: f["ref"] for f in field_info(s.graph, "e")}
+    assert refs["betweenness"] == "Edge.betweenness" and refs["freq"] == "freq"
+
+
+def test_set_arg_adds_changes_removes(s):
+    from guess.livecell import set_arg
+    code = 'degree >> color(palette="Blues", legend=true)'
+    at = code.index("(") + 1
+    assert set_arg(s, code, at, "palette", None) == "degree >> color(legend=true)"
+    assert set_arg(s, code, at, "legend", None) == 'degree >> color(palette="Blues")'
+    assert set_arg(s, code, at, "palette", '"Reds"') == 'degree >> color(palette="Reds", legend=true)'
+    assert set_arg(s, code, at, "start", "white") == 'degree >> color(palette="Blues", legend=true, start=white)'
+    assert set_arg(s, "x >> color(legend=true)", 11, "legend", None) == "x >> color()"
+    assert set_arg(s, "leidenClusters(0.5)", 15, "seed", "3") == "leidenClusters(0.5, seed=3)"
+
+
+def test_panel_rows_say_what_is_in_the_call(s):
+    sp = [p for p in livecell.spots(s, 'degree >> color(palette="Blues")') if p["kind"] == "more"][-1]
+    rows = {r["name"]: r for r in sp["args"]}
+    assert rows["palette"]["given"] and rows["palette"]["text"] == '"Blues"'
+    assert not rows["start"]["given"] and sp["pairs"]["start"] == ["end"]
+
+
+def test_a_failed_replacement_can_be_fixed_in_place(s):
+    s.current_cell = 9
+    assert s.run("degree >> color(palette='Blues')")
+    assert not s.replace_last(9, "degree >> color(start=nosuchcolor)")
+    assert s.live_spots(9, "degree >> color(start=white, end=red)") is not None
+    assert s.replace_last(9, "degree >> color(start=white, end=red)")

@@ -9,7 +9,7 @@ one per node (edge), carrying its id in `_node` (`_edge`), so marks for single
 elements link to them. Marks that summarize many (a bar of count() by dept,
 a bin) link through a query built from the fields they're grouped by.
 """
-from .model import EDGE, NODE, Edge, Field, GuessError, Node, elements_of
+from .model import EDGE, NODE, Edge, Field, GuessError, Node, elements_of, field_ref
 
 # Vega-Lite types for GUESS field types
 _VL_TYPE = {"INTEGER": "quantitative", "DOUBLE": "quantitative", "BOOLEAN": "nominal", "VARCHAR": "nominal"}
@@ -483,7 +483,7 @@ def install(session):
             if isinstance(a, str) and not isinstance(a, GSet):
                 a = as_field(g, a, "plotUpset")
             if isinstance(a, Field):
-                q = a.name if a.kind == NODE or a.name not in g.node_schema else f"Edge.{a.name}"
+                q = field_ref(g, a.kind, a.name)
                 kinds.add(a.kind)
                 if a.type == LIST:
                     counts = {}

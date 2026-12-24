@@ -318,6 +318,9 @@ function handle(msg: ToWorker) {
       });
       break;
     }
+    case "setArg":
+      post({ type: "reply", id: msg.id, value: call("live_set_arg", msg.code, msg.at, msg.name, msg.value ?? undefined) });
+      break;
     case "liveSpots":
       post({ type: "reply", id: msg.id, value: call("live_spots", msg.cell, msg.code) });
       break;

@@ -434,6 +434,7 @@ export type ToWorker =
   | { type: "complete"; id: number; code: string }
   | { type: "completions"; id: number; text: string }
   | { type: "liveSpots"; id: number; cell: number; code: string }
+  | { type: "setArg"; id: number; code: string; at: number; name: string; value: string | null }
   | { type: "replace"; id: number; cell: number; code: string }
   | { type: "docs"; id: number }
   | { type: "colors"; id: number }

@@ -1033,6 +1033,15 @@ def _key_set(values):
     return frozenset(values)
 
 
+def field_ref(graph, kind, name):
+    """How Gython code names a field: the bare name, or Edge.name for an edge
+    field when a node field of the same name (stored, or computed on first
+    read like betweenness) takes the bare name."""
+    if kind != EDGE or graph is None:
+        return name
+    return f"Edge.{name}" if name in graph.node_schema or (NODE, name) in graph.lazy_fields else name
+
+
 def as_field(graph, f, what="this", kinds=(NODE, EDGE)):
     """A field from a Field or its name ("degree"); a clear error otherwise,
     with a suggestion for a misspelt name."""

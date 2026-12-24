@@ -48,7 +48,7 @@ def test_colorize_picks_categorical_or_gradient():
     assert "gradient" not in _said(s)
     s.rec.clear()
     assert s.run("colorize(degree)")                     # numbers: a gradient
-    assert "viridis" in _said(s)
+    assert "plasma_mid" in _said(s)
     assert s.run("Node.score = 0.0\nfor n in g.nodes: n.score = n.degree - 3")
     s.rec.clear()
     assert s.run("colorize(score)")                      # crossing zero: diverging

@@ -51,7 +51,7 @@ def replayable(code):
                    for t in toks)
 
 
-def spots(session, code):
+def spots(session, code, more_args=True):
     try:
         toks = [t for t in tokenize.generate_tokens(io.StringIO(code).readline)
                 if t.type not in (tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE, tokenize.INDENT,
@@ -97,7 +97,7 @@ def spots(session, code):
             if sp:
                 out.append(sp)
             piped = s(i - 1) == ">>" or (s(i - 1) == "." and s(i - 2) in ("Node", "Edge") and s(i - 3) == ">>")
-            if s(i + 1) == "(" and (s(i - 1) != "." or piped):
+            if more_args and s(i + 1) == "(" and (s(i - 1) != "." or piped):
                 sp = _more(session, toks, i, off, code, piped)
                 if sp:
                     more.append(sp)
@@ -119,8 +119,9 @@ def _gython(v):
 
 
 def _args(toks, i, off, code):
-    """The arguments of the call whose name is toks[i]: (from, to, texts, given, npos),
-    or None if it isn't closed or spreads *args/**kwargs."""
+    """The arguments of the call whose name is toks[i]: (from, to, texts, given,
+    npos, pos), or None if it isn't closed or spreads *args/**kwargs. pos: per
+    argument (start, end, keyword name or None, where its value starts)."""
     depth, k, pieces, start = 0, i + 2, [], i + 2   # pieces: (first token, last token) of each argument
     while k < len(toks):
         t = toks[k].string
@@ -140,21 +141,24 @@ def _args(toks, i, off, code):
         pieces.append((start, k - 1))
     a, b = off(toks[i + 1].end), off(toks[k].start)
     texts = [code[off(toks[x].start):off(toks[y].end)] for x, y in pieces]
-    given, npos = {}, 0
-    for (x, _), text in zip(pieces, texts):
+    given, npos, pos = {}, 0, []
+    for (x, y), text in zip(pieces, texts):
         if toks[x].string in ("*", "**"):
             return None
         if toks[x].type == tokenize.NAME and x + 1 < len(toks) and toks[x + 1].string == "=":
             given[toks[x].string] = text
+            pos.append((off(toks[x].start), off(toks[y].end), toks[x].string,
+                        off(toks[x + 2].start) if x + 2 <= y else off(toks[y].end)))
         else:
             npos += 1
-    return a, b, texts, given, npos
+            pos.append((off(toks[x].start), off(toks[y].end), None, off(toks[x].start)))
+    return a, b, texts, given, npos, pos
 
 
 # what a channel's option starts at when picked from its `…` (most have no default:
 # the field decides), as Gython; the live values then change it
 _CHANNEL_START = {
-    "color": {"start": "white", "middle": "yellow", "end": "red", "palette": '"viridis"',
+    "color": {"start": "white", "middle": "yellow", "end": "red", "palette": '"plasma_mid"',
               "transform": '"linear"', "midpoint": "0"},
     "size": {"start": "5", "end": "40", "transform": '"linear"'},
     "labelsize": {"start": "0.8", "end": "2.0", "transform": '"linear"'},
@@ -183,23 +187,29 @@ def _more_channel(session, toks, i, off, code):
     got = _args(toks, i, off, code)
     if got is None:
         return None
-    a, b, _, given, npos = got
+    a, b, _, given, npos, pos = got
     order = ("start", "end", "middle") if ch.name == "color" and npos == 2 else channels.OPTIONS[ch.name]
     shown = set(order[:npos]) | set(given)
     start = dict(_CHANNEL_START[ch.name])
     if ch.name not in channels.ZOOM_LIMITS:
-        start.update({"legend": "true", "title": '"Legend"', "bins": "5", "binning": '"quantile"'})
+        start.update({"legend": "false", "title": '"Legend"', "bins": "5", "binning": '"quantile"'})
     hidden = [(n, v) for n, v in start.items() if n not in shown]
     if "bins" not in shown:
         hidden = [(n, v) for n, v in hidden if n != "binning"]   # binning= goes with bins=
-    if not hidden:
+    if not hidden and not given:
         return None
     inner = code[a:b].strip()
     join = lambda extra: ", ".join(([inner] if inner else []) + extra)   # noqa: E731
+    order = [(n, v) for n, v in start.items() if n in given or (n, v) in hidden]
+    order += [(n, "") for n in given if n not in start]
+    descs = {n: _CHANNEL_DESC.get(n, "") for n, _ in order}
+    # options that only work together: adding one adds the other (start= needs end=)
+    pairs = {"start": ["end"], "end": ["start"], "middle": ["start", "end"]}
     return {"from": a, "to": b, "kind": "more", "text": code[a:b],
             "options": [join([f"{n}={v}"]) for n, v in hidden],
             "labels": [f"{n} = {v}" for n, v in hidden],
-            "descs": [_CHANNEL_DESC.get(n, "") for n, _ in hidden]}
+            "descs": [descs[n] for n, _ in hidden], "pairs": pairs,
+            **_rows(session, code, a, b, pos, order, descs)}
 
 
 def _more(session, toks, i, off, code, piped=False):
@@ -222,7 +232,7 @@ def _more(session, toks, i, off, code, piped=False):
     got = _args(toks, i, off, code)
     if got is None:
         return None
-    a, b, texts, given, npos = got
+    a, b, texts, given, npos, pos = got
     npos += piped
     named = [p for p in params if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
     if any(p.kind == p.VAR_POSITIONAL for p in params[:npos + 1]):
@@ -239,7 +249,7 @@ def _more(session, toks, i, off, code, piped=False):
             hidden.append((p.name, v))
     at_default = [n for n, text in given.items() if (p := next((q for q in named if q.name == n), None))
                   and p.default is not inspect.Parameter.empty and _same(text.split("=", 1)[1], p.default)]
-    if not hidden and not at_default:
+    if not hidden and not given:
         return None
     inner = code[a:b].strip()
     join = lambda extra: ", ".join(([inner] if inner else []) + extra)   # noqa: E731
@@ -257,8 +267,69 @@ def _more(session, toks, i, off, code, piped=False):
         options.append(", ".join(keep))
         labels.append("hide defaults")
         descs.append("remove " + ", ".join(at_default))
+    order = [(p.name, dict(hidden).get(p.name, "")) for p in named if p.name in given or p.name in dict(hidden)]
     return {"from": a, "to": b, "kind": "more", "text": code[a:b], "options": options,
-            "labels": labels, "descs": descs}
+            "labels": labels, "descs": descs,
+            **_rows(session, code, a, b, pos, order, {n: docs.get(n, "").split("\n")[0] for n, _ in order})}
+
+
+def _rows(session, code, a, b, pos, order, descs):
+    """The `…` panel's rows: each argument in `order` ((name, default as code))
+    that is given by keyword (its current value) or left out (its default),
+    with the widget its value gets (the value's own spot, positions relative to
+    the value; None: a plain box). `at`: where a new argument goes."""
+    at = a + len(code[a:b].rstrip())
+    sep = ", " if code[a:b].strip() else ""
+    have = {n: (v0, e) for (_s, e, n, v0) in pos if n}
+    live = None
+    rows = []
+    for n, v in order:
+        if n in have:                     # given: its value as written, and that value's widget
+            v0, e = have[n]
+            v = code[v0:e]
+            if live is None:
+                live = spots(session, code, more_args=False)
+            sp = next((p for p in live if p["from"] == v0 and p["to"] == e), None)
+        else:                             # left out: the widget it would get once written in
+            start = at + len(sep) + len(n) + 1
+            sp = next((p for p in spots(session, code[:at] + sep + n + "=" + v + code[at:], more_args=False)
+                       if p["from"] == start and p["to"] == start + len(v)), None)
+        if sp is not None:
+            sp = {**sp, "from": 0, "to": len(v)}
+        rows.append({"name": n, "text": v, "desc": descs.get(n, ""), "spot": sp, "given": n in have})
+    return {"at": at, "sep": sep, "args": rows}
+
+
+def set_arg(session, code, at, name, value):
+    """`code` with keyword argument `name` of the call whose parentheses open
+    at `at` set to `value` (code text; added after the others when missing), or
+    removed when value is None (the `…` panel's edits)."""
+    toks = [t for t in tokenize.generate_tokens(io.StringIO(code).readline)
+            if t.type not in (tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE, tokenize.INDENT,
+                              tokenize.DEDENT, tokenize.ENDMARKER)]
+    starts = [0]
+    for line in code.splitlines(keepends=True):
+        starts.append(starts[-1] + len(line))
+    off = lambda rc: starts[rc[0] - 1] + rc[1]   # noqa: E731
+    i = next((k for k in range(len(toks) - 1) if toks[k + 1].string == "(" and off(toks[k + 1].end) == at), None)
+    got = _args(toks, i, off, code) if i is not None else None
+    if got is None:
+        return code
+    a, b, _, _, _, pos = got
+    k = next((k for k, p in enumerate(pos) if p[2] == name), None)
+    if k is None:
+        if value is None:
+            return code
+        end = a + len(code[a:b].rstrip())
+        return code[:end] + (", " if code[a:b].strip() else "") + f"{name}={value}" + code[end:]
+    s0, e, _, v0 = pos[k]
+    if value is not None:
+        return code[:v0] + value + code[e:]
+    if k > 0:                             # ", name=value" after the one before it
+        return code[:pos[k - 1][1]] + code[e:]
+    if len(pos) > 1:                      # the first: up to the next one
+        return code[:s0] + code[pos[1][0]:]
+    return code[:a] + code[b:]
 
 
 def _same(text, default):
@@ -502,31 +573,38 @@ def _string(session, code, toks, i, a, b):
 
 def _name(session, code, toks, i, a, b):
     from .ai import _VISUAL
+    from .model import EDGE, NODE, Field, field_ref
     name = toks[i].string
     prev = toks[i - 1].string if i > 0 else None
+    said = None                           # Edge / Node when written Edge.betweenness
     if prev == ".":
-        return None                       # an attribute: x.size
+        if not (i >= 2 and toks[i - 2].string in ("Edge", "Node") and (i < 3 or toks[i - 3].string != ".")):
+            return None                   # an attribute: x.size
+        said = EDGE if toks[i - 2].string == "Edge" else NODE
+        a = code.rfind(toks[i - 2].string, 0, a)
+        i -= 2                            # the reference starts at Edge
+        prev = toks[i - 1].string if i > 0 else None
     if name in ("true", "false", "True", "False"):
         return {"from": a, "to": b, "kind": "bool", "text": name}
     kind = session.is_protected(name)
-    if kind == "color":
+    if kind == "color" and said is None:
         return {"from": a, "to": b, "kind": "color", "text": name, "quote": '"'}
-    nxt = toks[i + 1].string if i + 1 < len(toks) else None
+    nxt = toks[i + 3 if said else i + 1].string if (i + 3 if said else i + 1) < len(toks) else None
     # a whole argument: f(dept), f(x, dept) or f(order=dept)
     whole = prev in ("(", ",") or (prev == "=" and i > 1 and toks[i - 2].type == tokenize.NAME
                                    and i > 2 and toks[i - 3].string in ("(", ","))
     g = session.graph
-    if (kind == "field" or any(n == name for (_k, n) in g.lazy_fields)) and whole and nxt in (")", ",") \
-            and _call_param(session, code, a):
-        from .model import NODE, Field
-        bound = session.ns.get(name)
-        if bound is not None and not isinstance(bound, Field):
-            return None                   # the user's own variable of that name, not the field
-        f = _field(session, name)
-        lazy = {n for (k, n) in g.lazy_fields}
-        if f is None and name not in lazy:
+    lazy_names = {n for (k, n) in g.lazy_fields if said is None or k == said}
+    known = name in (g.edge_schema if said == EDGE else g.node_schema) if said else kind == "field"
+    if (known or name in lazy_names) and whole and nxt in (")", ",") and _call_param(session, code, a):
+        if said is None:
+            bound = session.ns.get(name)
+            if bound is not None and not isinstance(bound, Field):
+                return None               # the user's own variable of that name, not the field
+        f = _field(session, name, prefer=said)
+        if f is None and name not in lazy_names:
             return None
-        fkind = f.kind if f is not None else next(k for (k, n) in g.lazy_fields if n == name)
+        fkind = said or (f.kind if f is not None else next(k for (k, n) in g.lazy_fields if n == name))
         sch = g.node_schema if fkind == NODE else g.edge_schema
         num = f is None or bool(_numeric(_values(session, f)[:200]))   # measures computed on demand are numbers
         opts = []
@@ -538,8 +616,11 @@ def _name(session, code, toks, i, a, b):
         if num:
             # measures not computed yet (betweenness, pagerank, ...): picking one computes it
             opts += sorted(n for (k, n) in g.lazy_fields if k == fkind and n not in sch and n not in opts)
-        if name not in opts:
-            opts.insert(0, name)
+        # written as the code must name them: Edge.betweenness when a node field has the name
+        opts = [field_ref(g, fkind, o) for o in opts]
+        text = code[a:b]
+        if text not in opts:
+            opts.insert(0, text)
         if len(opts) > 1:
-            return _choice(a, b, name, opts)
+            return _choice(a, b, text, opts)
     return None

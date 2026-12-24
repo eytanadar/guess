@@ -364,15 +364,34 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .live-pop input[type="text"] { width: 16em; font-family: var(--mono, monospace); }
 .live-pop .live-bounds { color: var(--muted); font-size: 12px; white-space: nowrap; font-family: var(--mono, monospace); }
 .live-pop.live-list { flex-direction: column; align-items: stretch; gap: 0; padding: 4px; max-height: 280px; overflow-y: auto; }
-.live-pop.live-list button { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; background: none; color: inherit;
+.live-pop.live-list button, .live-sublist button { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; background: none; color: inherit;
   padding: 3px 8px; border-radius: 4px; font-family: var(--mono, monospace); cursor: pointer; }
 .cell.live .cell-code .live-more::after { content: "…"; padding: 0 2px; color: var(--accent, #ff1f6b); }
 .cell.live .cell-code .live-more { text-decoration: none; }
-.live-pop.live-list button > .live-desc { margin-left: auto; padding-left: 12px; max-width: 32em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.live-pop.live-list button > .live-desc, .live-sublist button > .live-desc { margin-left: auto; padding-left: 12px; max-width: 32em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--muted); font-family: var(--sans, system-ui, sans-serif); font-size: 12px; }
-.live-pop.live-list button > .palette-swatch { margin-left: auto; width: 3.2em; }
-.live-pop.live-list button:hover, .live-pop.live-list button:focus-visible { background: rgba(255, 31, 107, 0.12); outline: none; }
-.live-pop.live-list button.current { font-weight: 600; }
+.live-pop.live-list button > .palette-swatch, .live-sublist button > .palette-swatch { margin-left: auto; width: 3.2em; }
+.live-pop.live-list button:hover, .live-pop.live-list button:focus-visible, .live-sublist button:hover, .live-sublist button:focus-visible { background: rgba(255, 31, 107, 0.12); outline: none; }
+.live-pop.live-list button.current, .live-sublist button.current { font-weight: 600; }
+.live-pop.live-more-pop { flex-direction: column; align-items: stretch; max-height: 60vh; overflow-y: auto; }
+.live-args { display: grid; grid-template-columns: auto auto auto minmax(0, 22em); align-items: center; gap: 4px 8px; }
+.live-args .live-arg-name { font-family: var(--mono, monospace); }
+.live-args .live-arg-ctl { display: flex; align-items: center; gap: 6px; }
+.live-args .live-arg-ctl input[type="range"] { width: 120px; }
+.live-args .live-arg-ctl input[type="text"] { width: 12em; }
+.live-args .live-desc { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-args .live-add { width: 22px; height: 22px; padding: 0; border: 1px solid var(--border, #ccc); border-radius: 4px; background: none;
+  color: inherit; cursor: pointer; }
+.live-args .live-add:hover:not(:disabled), .live-args .live-add:focus-visible { background: rgba(255, 31, 107, 0.12); }
+.live-args .live-add:disabled { color: var(--muted); cursor: default; }
+.live-sublist { grid-column: 1 / -1; display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; margin: 0 0 4px 30px;
+  border: 1px solid var(--border, #ccc); border-radius: 4px; padding: 2px; }
+.live-sublist[hidden] { display: none; }
+.live-args .live-arg-val { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: inherit; padding: 1px 2px;
+  font-family: var(--mono, monospace); cursor: pointer; text-decoration: underline dotted var(--accent, #ff1f6b); text-underline-offset: 3px; }
+.live-args .live-arg-val > .palette-swatch { width: 3.2em; }
+.live-args .live-arg-val:focus-visible { outline: 2px solid var(--accent, #ff1f6b); outline-offset: 1px; }
+.live-more-actions { display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--border, #ccc); padding-top: 6px; }
 .cell-code .peeking { background: rgba(255, 31, 107, 0.12); border-radius: 2px; cursor: help; }
 /* output that mentions what's hovered elsewhere (graph, table, chart, legend) */
 .obj.linked { background: rgba(255, 31, 107, 0.14); box-shadow: 0 0 0 1px rgba(255, 31, 107, 0.45); border-radius: 2px; }

@@ -5,6 +5,8 @@ export interface FieldInfo {
   name: string;
   type: string;
   builtin: boolean;
+  /** how code names the field: Edge.<name> when a node field takes the bare name */
+  ref?: string;
   numeric: boolean;
   /** text values that are all dates (the timeline can use them) */
   date?: boolean;
@@ -51,9 +53,10 @@ export function pyLit(v: unknown): string {
   return JSON.stringify(String(v));
 }
 
-/** Gython naming a field of the given kind (Edge.<f> when a node field shadows it). */
-function fieldRef(name: string, kind: "n" | "e", nodeFields: Set<string>) {
-  return kind === "e" && nodeFields.has(name) ? `Edge.${name}` : name;
+/** Gython naming a field of the given kind (Edge.<f> when a node field shadows it,
+ *  including one computed on first read, which only Python knows: info.ref). */
+function fieldRef(name: string, kind: "n" | "e", nodeFields: Set<string>, info?: FieldInfo) {
+  return info?.ref ?? (kind === "e" && nodeFields.has(name) ? `Edge.${name}` : name);
 }
 
 function labelled(text: string, control: HTMLElement) {
@@ -163,7 +166,7 @@ export class StylePanel {
       opts.replaceChildren();
       const kind = target.value as "n" | "e";
       const info = (kind === "n" ? nf : ef).find((f) => f.name === field.value);
-      const ref = fieldRef(field.value, kind, this.nodeFields);
+      const ref = fieldRef(field.value, kind, this.nodeFields, info);
       if (!info) {
         getCode = () => "";
         return;
@@ -515,7 +518,7 @@ export class FilterPanel {
     for (const f of this.filters) {
       if (!f.on) continue;
       if (f.type === "range") {
-        const r = fieldRef(f.field.name, f.kind, nodeFields);
+        const r = fieldRef(f.field.name, f.kind, nodeFields, f.field);
         const parts: string[] = [];
         if (f.lo > f.field.min!) parts.push(`(${r} >= ${num(f.lo)})`);
         if (f.hi < f.field.max!) parts.push(`(${r} <= ${num(f.hi)})`);
@@ -523,7 +526,7 @@ export class FilterPanel {
       } else if (f.type === "values") {
         const all = (f.field.values ?? []).map(([v]) => String(v));
         if (f.keep.size === all.length && (f.field.distinct ?? 0) <= all.length) continue;
-        const r = fieldRef(f.field.name, f.kind, nodeFields);
+        const r = fieldRef(f.field.name, f.kind, nodeFields, f.field);
         const kept = (f.field.values ?? []).filter(([v]) => f.keep.has(String(v)));
         const expr = kept.length ? `(${kept.map(([v]) => `(${r} == ${pyLit(v)})`).join(" | ")})` : (f.kind === "n" ? "ninverse(g.nodes)" : "einverse(g.edges)");
         (f.kind === "n" ? nodes : edges).push(expr);

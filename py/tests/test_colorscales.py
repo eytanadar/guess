@@ -1,4 +1,5 @@
 """Built-in color scales: ColorBrewer, viridis, turbo, categorical schemes."""
+import pytest
 from guess import scales
 from guess._colorscales import SCALES
 from tests.test_linked_output import _s
@@ -67,3 +68,14 @@ def test_pajek_palette_in_pajek_order():
     assert p.colors(5) == ["0,255,255", "255,255,0", "127,255,0", "255,0,0", "0,0,255"]
     assert p.colors(40)[-1] == "89,89,89"
     assert p.colors() == p.colors(40) and len(scales.get("tableau10").colors()) == 10   # no n: all of them
+
+
+def test_trim_a_palette():
+    from guess.model import GuessError
+    t = scales.get("plasma").trim(0.25, 0.75)
+    assert (t._hex[0], t._hex[-1]) == ("#7e03a8", "#f89540")
+    assert scales.get("plasma[0.25:0.75]") == t and t.reversed().label == "plasma[0.25:0.75]_r"
+    assert scales.get("plasma[0.25:0.75]_r").stops[0][:3] == (0xf8, 0x95, 0x40)
+    assert scales.get("plasma_r[0:0.5]")._hex[0] == "#f0f921"            # reversed, then the first half
+    with pytest.raises(GuessError):
+        scales.get("Set2[0:0.5]")

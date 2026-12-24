@@ -11,7 +11,7 @@ the data table. The style panel in the page writes these commands.
 import math
 
 from . import colors, timeline
-from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, elements_of, encoded, group_by, natural_key, order_key, ordered_groups
+from .model import EDGE, NODE, Edge, Field, GSet, GuessError, Node, elements_of, encoded, group_by, natural_key, order_key, ordered_groups, field_ref
 
 LEGEND_MAX = 300   # rows a legendFor legend lists when expanded
 
@@ -479,7 +479,7 @@ def fill_legend(lg, f, title=None, mode="auto", enc="color", order="auto", rever
     # page) to the rest, up to LEGEND_MAX rows; the extra rows carry hid=True
     shown = len(groups) if len(groups) <= 16 else 12
     # the name that reaches this field in Gython (an edge field hidden by a node field: Edge.x)
-    name = f.name if f.kind == NODE or f.name not in _node_schema(f) else f"Edge.{f.name}"
+    name = field_ref(getattr(f, "graph", None), f.kind, f.name)
     ik = "n" if f.kind == NODE else "e"
     for k, grp in enumerate(groups[:LEGEND_MAX]):
         v = f.get(grp[0])
@@ -516,7 +516,7 @@ def _fill_encoding_legend(lg, f, vals, title, enc, order="auto", reverse=False):
     from .model import style_number
     s = style_number(shapes.pop()) if len(shapes) == 1 else 2
     numeric = all(isinstance(v, (int, float)) and not isinstance(v, bool) for _x, v in vals)
-    name = f.name if not edge or f.name not in _node_schema(f) else f"Edge.{f.name}"
+    name = field_ref(getattr(f, "graph", None), EDGE if edge else NODE, f.name)
     distinct = {v for _x, v in vals}
     binned = False
     if numeric and enc == "shape" and len(distinct) > len({x.style for x, _v in vals}):
@@ -569,10 +569,6 @@ def _fill_encoding_legend(lg, f, vals, title, enc, order="auto", reverse=False):
         if q:
             entry["q"] = q
         lg._entries.append(entry)
-
-
-def _node_schema(f):
-    return f.graph.node_schema if getattr(f, "graph", None) is not None else {}
 
 
 def _looks_like_gradient(groups, f):
@@ -643,7 +639,8 @@ def field_info(graph, kind, bins=24):
             continue
         vals = [f.get(x) for x in elems]
         vals = [v for v in vals if v is not None]
-        info = {"name": f.name, "type": f.type, "builtin": f.builtin}
+        info = {"name": f.name, "type": f.type, "builtin": f.builtin,
+                "ref": field_ref(graph, NODE if kind == "n" else EDGE, f.name)}   # as code names it (Edge.x)
         nums = [float(v) for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)
                 and math.isfinite(float(v))]
         if nums and len(nums) == len(vals):

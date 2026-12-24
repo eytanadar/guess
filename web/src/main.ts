@@ -1138,6 +1138,7 @@ const term = new Console($("#console"), {
   },
   completions: (text) => request((id) => ({ type: "completions", id, text })),
   liveSpots: (code, cell) => request((id) => ({ type: "liveSpots", id, cell, code })),
+  setArg: (code, at, name, value) => request<string>((id) => ({ type: "setArg", id, code, at, name, value })),
   replace: async (code, cell) => {
     const ok = await timed(() => request<boolean>((id) => ({ type: "replace", id, code, cell })));
     scheduleAutosave();

@@ -1057,7 +1057,8 @@ def install(session):
         """Pick colors to suit a field: each value its own clearly different
         color for text, true/false and group ids (louvain_class and the like;
         the largest group first, see distinctColors), a gradient for numbers
-        (viridis; diverging around 0 when the values cross it, and a sqrt or
+        (plasma_mid, the middle half of plasma, which shows on light and dark
+        backgrounds; diverging around 0 when the values cross it, and a sqrt or
         log transform when they are skewed). colorize(field, start, end) or
         colorize(field, start, middle, end) makes a gradient over the sorted
         values. colorize(field, {"dept1": red, "dept2": blue}) colors the
@@ -1098,8 +1099,7 @@ def install(session):
         if distinct:
             cs = ()
         elif not cs and field.ranked:
-            from . import scales     # ordered classes (bins): viridis in their order, darkest quarter dropped as for numbers
-            cs = (scales.ColorScale("viridis", "sequential", "d3", scales.SCALES["viridis"][2].split()[8:]),)
+            cs = ("plasma_mid",)     # ordered classes (bins): in their order, as for numbers
         if len(cs) == 1:
             from . import scales
             sc = scales.get(cs[0])
@@ -1117,12 +1117,9 @@ def install(session):
             kind, t = ("categorical", None) if distinct else _infer(field, transform)
             if kind != "categorical":
                 # numbers: a gradient over the values (diverging around 0 when they cross it)
-                pal = "RdBu_r" if kind == "diverging" else "viridis"
-                from . import scales
-                # viridis without its darkest quarter: that end vanishes on a dark background
-                sc = pal if kind == "diverging" else scales.ColorScale(
-                    "viridis", "sequential", "d3", scales.SCALES["viridis"][2].split()[8:])
-                colorBy(field, palette=sc, transform=t, midpoint=0 if kind == "diverging" else None)
+                # plasma_mid: plasma's middle half, visible on light and dark backgrounds
+                pal = "RdBu_r" if kind == "diverging" else "plasma_mid"
+                colorBy(field, palette=pal, transform=t, midpoint=0 if kind == "diverging" else None)
                 print(f"colorize({field.name}): numbers, so a {pal} gradient ({t}); legendFor({field.name}) "
                       f"explains it; {field.name} >> color(transform=..., palette=...) changes it")
                 return
