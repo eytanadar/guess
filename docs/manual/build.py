@@ -52,7 +52,7 @@ COOKBOOK_MENU = [("core", "The GUESS Kitchen (start here)"), ("sna", "Social Net
                  ("text", "Text, Knowledge and Citation Networks"), ("infrastructure", "Infrastructure and Transportation"),
                  ("software", "Software and Systems"), ("investigations", "Investigations"), ("ecology", "Ecology"),
                  ("epidemiology", "Epidemiology"), ("sports", "Sports"), ("brain", "Brain Networks"),
-                 ("archaeology", "Archaeology and History")]
+                 ("archaeology", "Archaeology and History"), ("economics", "Economic Networks")]
 
 MENU_SCRIPT = """<script>
   // the drop-down is a <details>; this adds closing on an outside click and on Esc

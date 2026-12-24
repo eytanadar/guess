@@ -65,6 +65,7 @@ visual-analytics app built with GUESS's panels, sliders and menus. In the app:
 | Sports | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-sports.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-sports.pdf) |
 | Brain Networks | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-brain.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-brain.pdf) |
 | Archaeology and History | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-archaeology.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-archaeology.pdf) |
+| Economic Networks | [web page](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-economics.html) · [PDF](https://raw.githubusercontent.com/eytanadar/guess/main/cookbooks/build/GUESS-for-economics.pdf) |
 
 Sources and build instructions: [cookbooks/README.md](cookbooks/README.md).
 

@@ -179,6 +179,10 @@ class Session:
         project.install(self)
         from . import tsnets                             # graphicalVAR / mlVAR time-series networks
         tsnets.install(self)
+        from . import econgames                          # pairwise stability, Myerson value, public goods, diffusion centrality
+        econgames.install(self)
+        from . import econmodels                         # hybrid growth, greedy routing, financial contagion
+        econmodels.install(self)
         from . import ai
         ai.install(self)
         from . import nethops

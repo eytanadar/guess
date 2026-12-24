@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (419)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (428)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -1465,6 +1465,29 @@ when it leaves out 0. Returns {"difference", "low", "high", "significant"}
 - `b`: the node (or edge) to compare it with
 - `measure`: "strength", "expected influence", or "edge" to compare two edges' weights
 
+### `diffusionCentrality(p=None, T=None, name='diffusion')`
+
+How many times, in expectation, the network hears a piece of news that
+starts at a node, when each informed node tells each neighbour with
+probability p in each of T rounds (Banerjee, Chandrasekhar, Duflo &
+Jackson 2013): DC = sum over t = 1..T of (pA)^t 1. Directed edges carry
+the news from source to target. As T grows, with p below 1/lambda1 (the
+largest eigenvalue of A) it approaches Katz-Bonacich centrality
+(up to scale); with p above 1/lambda1 it becomes proportional to
+eigenvector centrality. Stores the node field and returns {node: value},
+highest first.
+
+```
+diffusionCentrality()
+diffusionCentrality(p=0.2, T=3)
+```
+
+**Arguments**
+
+- `p`: the chance a node passes the news to each neighbour per round (default 1/lambda1, the paper's critical value)
+- `T`: the number of rounds (default: the diameter, the longest shortest path following direction; on more than 2,000 nodes, the longest found from 50 starting nodes)
+- `name`: the node field for the result
+
 ### `disableExtension(name)`
 
 Turns an extension off: its commands go away now and it doesn't load
@@ -2159,6 +2182,72 @@ species (higher = more robust). The graph isn't changed. Returns
 - `seed`: random seed for the "random" order
 - `show`: false skips the plot and the printed R50 values
 
+### `financialContagion(model='egj', exposure='weight', value=None, shock=None, threshold=0.9, integration=None, failureCost=0.5, name='failed_wave', show=True)`
+
+Follows a cascade of failures through a network of financial claims.
+An edge u -> v with weight w means u holds a claim of w on v: v owes u
+w, or u owns that much of v (an undirected edge is a claim each way).
+The shock lowers some nodes' value; the nodes it pushes over the edge
+fail in wave 0, their losses hit the nodes with claims on them, and so
+on until no more fail. The wave each node failed in is stored in a node
+field (-1 for none). Returns a result with .failed (the nodes failing in
+each wave) and the model's numbers.
+
+```
+financialContagion("egj", value=gdp, shock={greece: 303}, integration=0.33, threshold=0.93)
+financialContagion("eisenberg-noe", value=cash, shock=[bank1])
+financialContagion("debtrank", value=equity, shock=[bank1])
+```
+
+**Arguments**
+
+- `model`: which model, one of:
+
+  ```
+  "egj"            Elliott, Golub & Jackson (2014): the
+                   weights are the shares C[u, v] of v
+                   held by u (or, with integration, are
+                   scaled into them); each node's value
+                   is v = A (p - failure costs), A =
+                   diag(1 - shares of it held by others)
+                   (I - C)^-1, p the value field after
+                   the shock. A node fails when v drops
+                   below threshold x its value before
+                   the shock, and then loses
+                   failureCost x that threshold value
+                   (the paper's example: half). Result:
+                   .after, .before, .thresholds
+  "eisenberg-noe"  Eisenberg & Noe (2001): the weights
+                   are debts, value the outside assets;
+                   each node pays what it owes, or all
+                   it has if that is less, by the
+                   fictitious default algorithm (waves
+                   are its rounds). Stores the share of
+                   its debts each node pays in the
+                   field paid. Result: .paid, .shortfall
+  "debtrank"       Battiston et al. (2012): value is
+                   equity; a claim of w on a distressed
+                   node costs w / equity of the
+                   holder's distress per unit of the
+                   debtor's (at most 1). Each node
+                   passes its distress on once. Failing
+                   is distress 1; distress is stored in
+                   the field distress. Result:
+                   .debtRank (the share of total equity
+                   lost beyond the initial shock),
+                   .distress
+  ```
+
+  Default: egj
+- `exposure`: the edge field of claim sizes (default weight; each edge 1 if the graph has no such field)
+- `value`: the node field of each node's own assets (egj: e.g. GDP; eisenberg-noe: outside assets; debtrank: equity); default 1 for every node
+- `shock`: {node: new value}, or a node or list of nodes whose value drops to 0
+- `threshold`: egj: the share of its pre-shock value below which a node fails (default 0.9)
+- `integration`: egj: c, the share of each node held by the others: the exposures into each node are scaled to add up to c (the rest held by outsiders). Default: the weights are the shares themselves
+- `failureCost`: egj: the loss when a node fails, as a share of its threshold value (default 0.5)
+- `name`: the node field for the wave each node failed in
+- `show`: true prints each wave
+
 ### `findCycles(maxLength=5, among=None, limit=1000)`
 
 Finds directed cycles (A -> B -> ... -> A), e.g. money sent round a
@@ -2290,6 +2379,32 @@ the next m edges.
 - `edges`: fit only these edges (default: all edges)
 
 Example: fitHollywood(arrival <= 100)
+
+### `fitHybridGrowth(degree=None, show=True)`
+
+Estimates how a network grew in Jackson & Rogers's model
+(makeHybridGrowth): r, the ratio of links made at random to links made
+through neighbours, from the in-degree distribution, by their method.
+The model's distribution is F(d) = 1 - ((d0 + r m)/(d + r m))^(1 + r),
+m the mean degree and d0 the smallest; for each trial r, 1 - F(d) is
+compared with the data's share of nodes with in-degree at least d (on
+a log scale), and the r with the least squared error is kept (the
+paper solves for r by regression, which can also settle on a spurious
+r near 0). Returns {"r", "randomShare" (r / (1 + r)), "R2", "m",
+"d0"}. The formula is a mean-field approximation, so the estimate is
+rough: on simulated networks of 3000 nodes it ranks the shares
+correctly, reads a true share of 0 as about 0.1, 0.3 as 0.25, 0.5 as
+0.4, 0.8 as 0.75 and 1 as 0.95.
+
+```
+fitHybridGrowth()
+fitHybridGrowth(indegree, show=false)
+```
+
+**Arguments**
+
+- `degree`: the degrees: a node field or a list of numbers (default the in-degree, or the degree of an undirected graph)
+- `show`: true charts the data's and the fit's share of nodes with in-degree at least d
 
 ### `fitNodesToLabels(seq=None, padding=4)`
 
@@ -2498,6 +2613,36 @@ Example: graphletSimilar(v1, count=5)
 graphTests() prints every test (simple, connected, acyclic, tree,
 biconnected, triconnected, planar, outerplanar) as one yes/no table, with
 the counts behind them; point at a count to see those nodes or edges.
+
+### `greedyRoute(source=None, target=None, pairs=200, by=None, seed=0, show=True)`
+
+Passes a message as in Kleinberg's decentralised search (2000): each
+holder hands it to the neighbour closest to the target, judging
+closeness only by where the nodes are, not by the network's paths. It
+stops at the target, or fails when no neighbour is closer than the
+holder (a dead end). Directed edges are followed forward. Closeness is
+lattice distance (Manhattan, on the grid fields gx and gy that
+makeKleinbergRandom stores) when the graph has them, otherwise straight
+distance between the nodes' positions. With source and target it
+returns the path (nodes and edges, empty if it failed); without, it
+routes `pairs` random pairs and returns {"pairs", "delivered" (share),
+"meanSteps", "medianSteps", "meanShortest", "stretch"}, the step counts
+of delivered messages and the shortest-path lengths of the same pairs.
+
+```
+makeKleinbergRandom(30, 2)
+greedyRoute()
+greedyRoute(nd0, nd899).color = red
+```
+
+**Arguments**
+
+- `source`: the node the message starts at (with target)
+- `target`: the node it is meant for
+- `pairs`: how many random pairs to route when no source is given
+- `by`: node fields of coordinates, e.g. ["gx", "gy"], compared by Manhattan distance (default: gx and gy if present, else positions)
+- `seed`: random seed for the pairs
+- `show`: true prints the outcome
 
 ### `groupAndSortBy(*d)`
 
@@ -2960,7 +3105,7 @@ A value more than 1 sd above its class's mean is marked "+". Returns
 - `resource`: the class name of resources
 - `relation`: only ties with this relation value count, or a dict by block, e.g. {"AA": "advice"} (A agent, T task, K knowledge, R resource: only advice ties between agents, every tie in the other blocks); default: every tie
 
-### `keyPlayers(k, goal='reach', name='key')`
+### `keyPlayers(k, goal='reach', name='key', beta=None)`
 
 Pick a set of nodes that together matter most
 (Borgatti's key player problem, 2006), greedily one at a time as SNAP's
@@ -2968,14 +3113,15 @@ MaxCPGreedyBetter does: each pick is the node that improves the set's
 score most. Marks the set in a node field and returns its nodes in
 the order chosen. Direction is ignored. reach and fragment handle tens of thousands of nodes (fragment
 recomputes the cut points for each pick: about k x a second per
-100,000 edges); closeness needs a full distance table and stops at
-5,000 nodes.
+100,000 edges); closeness and intercentrality need a full n x n
+table and stop at 5,000 nodes.
 
 **Arguments**
 
 - `k`: how many nodes to pick
-- `goal`: "reach": reach the most nodes in one step (the set plus its neighbors: group degree, e.g. who to tell so news spreads). "fragment": break the network apart the most when the set is removed, scored by the share of the remaining node pairs that can no longer reach each other (Borgatti's F; 1 = all cut off). "closeness": be close to everyone, scored by the average of 1/distance from the set to each other node (0 if unreachable); also reports the average distance
+- `goal`: "reach": reach the most nodes in one step (the set plus its neighbors: group degree, e.g. who to tell so news spreads). "fragment": break the network apart the most when the set is removed, scored by the share of the remaining node pairs that can no longer reach each other (Borgatti's F; 1 = all cut off). "closeness": be close to everyone, scored by the average of 1/distance from the set to each other node (0 if unreachable); also reports the average distance. "intercentrality": remove the most total Bonacich centrality (Ballester, Calvo-Armengol & Zenou 2006, the key player in crime or peer-effect games): with M = (I - beta A)^-1 and b = M 1, node i's intercentrality is b_i^2 / M_ii, how much sum(b) drops without it; each pick is removed before the next is scored
 - `name`: name of the node field marking the set
+- `beta`: for "intercentrality": how fast influence decays with path length, below 1/lambda1 (lambda1 the largest eigenvalue of the adjacency matrix; default 0.5/lambda1)
 
 Example: keyPlayers(5)
 
@@ -3970,6 +4116,34 @@ finite-population regime, alpha < 0, isn't supported.)
 
 Example: makeHollywood(500, alpha=0.5, theta=1)
 
+### `makeHybridGrowth(n, m=4, randomShare=0.5, seed=0, layout=True)`
+
+Replaces the graph with a directed network grown as in Jackson &
+Rogers (2007), "Meeting strangers and friends of friends": nodes arrive
+one at a time, and each newcomer meets m_r = randomShare x m existing
+nodes uniformly at random and m - m_r more among the nodes those link
+to (friends of friends), and links to all of them. randomShare = 1 gives
+near-exponential in-degrees; towards 0, meeting through links favours
+the well linked and the in-degrees approach a power law (preferential
+attachment). A fractional m_r is rounded up or down at random so it
+averages right; with m_r = 0 the newcomer still meets one node at random
+to search from, without linking to it. Growth starts from m + 1 nodes
+all linked to each other. The field `born` gives each node's and
+edge's arrival step, so revealUpTo(step) replays the growth.
+
+```
+makeHybridGrowth(2000, m=4, randomShare=0.3)
+fitHybridGrowth()
+```
+
+**Arguments**
+
+- `n`: how many nodes
+- `m`: links each newcomer makes
+- `randomShare`: the share of those made with nodes met at random (0 to 1); the rest go to their neighbours
+- `seed`: random seed
+- `layout`: false skips laying out the new network
+
 ### `makeKronecker(initiator, k=None, seed=0, directed=None, isolates=True, layout=True)`
 
 Replace the graph with a stochastic Kronecker graph: the initiator's
@@ -4448,6 +4622,31 @@ multiEdges() goes back to the default. Styles:
 - `maxSpread`: for "fan", how far the curves spread to each side, as a share of the edge's length (above 0, at most 1)
 - `expand`: for the merged styles, "click" opens a merged pair into a fan on click, "hover" while the pointer is on it (default: never)
 
+### `myersonValue(value='pairs', samples=None, seed=0, name='myerson')`
+
+Shares out what the network produces fairly, by Myerson's (1977)
+value: a group of nodes produces the sum of v(C) over the connected
+pieces C it forms using only links among themselves, and each node gets
+its Shapley value in that game: its average extra contribution over
+every order in which the nodes could arrive. Nodes that hold the
+network together get more. Exact (every coalition) up to 16 nodes,
+estimated from random orders above that. Stores the node field and
+returns {node: value}, highest first, with .exact and .total (the values
+add up to it).
+
+```
+myersonValue()
+myersonValue("size")
+myersonValue(lambda c: len(c) ** 1.5, samples=5000)
+```
+
+**Arguments**
+
+- `value`: what a connected piece C produces: "pairs", its connected pairs |C|(|C|-1)/2; "size", |C|^2; or a function given the list of C's nodes that returns a number
+- `samples`: the random orders to average over (default 2000); given, they are used even for 16 nodes or fewer
+- `seed`: random seed for the orders
+- `name`: the node field for the result
+
 ### `ncpPlot(seeds=50, alpha=(0.1, 0.01, 0.002), maxSize=None, seed=0)`
 
 Draw the network community profile (Leskovec, Lang,
@@ -4744,6 +4943,37 @@ cases.
 - `show`: true prints the numbers and charts the counts
 - `name`: the node field for each node's count (default offspring)
 
+### `oneSidedLinks(flow='two-way', cost=0.5, steps=200, seed=0, show=True)`
+
+Networks formed by one-sided links, as in Bala & Goyal (2000): a
+directed edge i -> j means i formed the link and pays cost for it,
+and each node gets one unit from every other node it gets information
+from. Reports whether the network is a Nash network (no node can do
+better by changing its whole set of links) and a strict one (each
+node's links are its only best response), and each node's payoff in
+the node field payoff. With steps, nodes take turns: each step one
+random node switches to a best response, picked at random when there
+are several (so play can leave a Nash network that is not strict),
+until the network is a strict Nash network (a change undo() takes
+back). Known results for costs
+between 0 and 1: two-way flow settles in a center-sponsored star, one-
+way flow in a wheel. Exact best responses try every set of links, up
+to 12 nodes; above that only single additions and drops are tried.
+Undirected edges count as sponsored by their first node.
+
+```
+oneSidedLinks(steps=0)
+oneSidedLinks("one-way", cost=0.5, steps=500)
+```
+
+**Arguments**
+
+- `flow`: "two-way": information flows both ways along a link, whoever paid; "one-way": only to the node that formed it (i gets j's information through a path i -> ... -> j)
+- `cost`: the cost of each link to the node forming it (default 0.5)
+- `steps`: how many turns to take; 0 only checks (default 200). Stops early at a strict Nash network (above 12 nodes, at a Nash network)
+- `seed`: random seed for whose turn it is and for ties
+- `show`: true prints the summary
+
 ### `openProject(filename)`
 
 Open a project: a zip of data files and Python or Gython scripts
@@ -4768,7 +4998,13 @@ opinions and its own starting one, x = A W x + (1 - A) x0. W averages the
 neighbors (row-normalized, by weight if given); A is the susceptibility.
 Nodes with no one to listen to keep their opinion. Runs to convergence,
 or exactly `steps` rounds (then .trajectory has each round's values).
-Returns the settled opinions, with .rounds and .converged.
+Returns the settled opinions, with .rounds and .converged. With
+susceptibility 1 everywhere (DeGroot) the result also has .weights,
+each node's influence on the consensus (the left unit eigenvector of
+W, summing to 1), and .consensus, the weighted sum of the starting
+opinions everyone ends at; these need the listening graph to be
+strongly connected and aperiodic, else they are None and .note says
+why.
 
 ```
 opinionInfluence(score, 0.8)
@@ -4872,6 +5108,41 @@ Overview map).
 **Arguments**
 
 - `on`: true shows the map, false hides it
+
+### `pairwiseStability(model='connections', delta=0.5, cost=0.2, steps=0, seed=0, show=True, alpha=None, gamma=1.0, c0=None)`
+
+Checks whether anyone wants to change the network, as in Jackson &
+Wolinsky's (1996) strategic network formation: a network is pairwise
+stable when no node gains by cutting one of its links and no two
+unlinked nodes would both like a link between them (one strictly, the
+other at least weakly). Also gives the network's total value, the most
+valuable (efficient) network for this many nodes, and the price of
+anarchy (efficient / actual value). Stores each node's payoff in the
+node field utility. With steps, players act: each step makes one
+improving cut or addition chosen at random (a change undo() takes back)
+until the network is stable or the steps run out. "rnd" is Goyal &
+Joshi's (2003) R&D network among Cournot firms: with free links the
+complete network is the only stable one; with moderate costs a
+dominant group forms and the rest stay isolated. Its efficient network
+is found by trying every network, so only up to 6 firms (None above).
+
+```
+pairwiseStability()
+pairwiseStability(delta=0.6, cost=0.1, steps=200)
+pairwiseStability(model="coauthor", cost=0)
+```
+
+**Arguments**
+
+- `model`: the payoffs: "connections", a node gets delta^d from each node d steps away and pays cost for each of its links; "coauthor", a node gets 1/n_i + 1/n_j + 1/(n_i n_j) from each coauthor j (n = number of coauthors) and pays cost per link; "rnd", firms whose links are R&D collaborations: each link cuts a firm's marginal cost by gamma, c_i = c0 - gamma deg(i); they compete in quantities (Cournot) facing price alpha - total quantity, so q_i = (alpha - n c_i + sum of the others' c_j) / (n + 1); profit is q_i^2 minus cost per link
+- `delta`: for "connections": how much a link's value survives each step, between 0 and 1 (default 0.5)
+- `cost`: the cost of each link to each of its ends (default 0.2)
+- `steps`: the most improving changes to make (default 0: only check)
+- `seed`: random seed for the changes
+- `show`: true prints the summary
+- `alpha`: for "rnd": the demand intercept (default c0 + gamma n^2; it must exceed c0 + gamma (n-1)(n-2) so that every firm produces in every network)
+- `gamma`: for "rnd": the cost cut per collaboration (default 1)
+- `c0`: for "rnd": a firm's marginal cost with no collaborations (default gamma (n-1), so costs never go below 0)
 
 ### `paramGrid(command, **params)`
 
@@ -5162,6 +5433,35 @@ covers.
 - `minEdges`: fewest links a power edge must cover to be taken
 - `show`: true draws the power nodes
 - `name`: node field to number each node's power node in
+
+### `publicGoodsEquilibrium(method='specialized', order='degree', start=None, delta=1.0, trials=0, seed=0, name='invests')`
+
+Who invests and who free-rides when effort benefits the neighbours, as
+in Bramoulle & Kranton's (2007) local public goods: each node wants
+one unit in total from its own effort plus delta times its neighbours',
+so its best effort is max(0, 1 - delta x (sum of neighbours' efforts)).
+"specialized" builds an equilibrium where some invest fully and the rest
+free-ride: the investors are a maximal independent set (no two
+neighbours, everyone else next to one), which is a Nash equilibrium
+when delta is 1. "dynamics" lets each node in turn play its best
+response until no one changes. Stores each node's effort and returns
+the total effort, how many invest and the share free-riding.
+
+```
+publicGoodsEquilibrium()
+publicGoodsEquilibrium(order="random", trials=200)
+publicGoodsEquilibrium("dynamics", delta=0.5)
+```
+
+**Arguments**
+
+- `method`: "specialized" (investors 1, others 0) or "dynamics" (best responses in turn)
+- `order`: the order nodes are taken in: "degree", lowest degree first (ties by position), or "random"
+- `start`: for "dynamics": a node field of starting efforts (default 0)
+- `delta`: how much a neighbour's effort substitutes for one's own (default 1)
+- `trials`: for "specialized": also try this many random orders and count the distinct equilibria found and their range of total effort
+- `seed`: random seed for "random" orders and trials
+- `name`: the node field for the efforts
 
 ### `qapCorrelation(x, y, permutations=1000, seed=0)`
 
@@ -13524,10 +13824,46 @@ s['supernodes']
 collapseBy(supernode, smallest=2)
 ```
 
-**Key players (reach, fragment, closeness)**
+**Key players (reach, fragment, closeness, intercentrality)**
 
 ```python
 keyPlayers(5, goal='fragment')
+keyPlayers(3, goal='intercentrality')
+```
+
+**Network formation: pairwise stability**
+
+```python
+pairwiseStability(delta=0.6, cost=0.1)
+pairwiseStability(steps=200)
+```
+
+**Network formation: one-sided links (Nash networks)**
+
+```python
+oneSidedLinks(steps=0)
+oneSidedLinks('one-way', cost=0.5, steps=500)
+```
+
+**Myerson value: fair shares of the network**
+
+```python
+myersonValue()
+colorize(myerson)
+```
+
+**Local public goods: who invests, who free-rides**
+
+```python
+publicGoodsEquilibrium()
+publicGoodsEquilibrium('dynamics', delta=0.5)
+```
+
+**Diffusion centrality**
+
+```python
+diffusionCentrality()
+diffusionCentrality(p=0.2, T=3)
 ```
 
 **RolX roles: soft, explained structural roles**
@@ -13848,6 +14184,29 @@ addTwoMode('skills.csv', 'person', 'skill', classes=('agent', 'knowledge'))
 makeFromTimeSeries('diary.csv', day='day', beep='beep')
 makeFromTimeSeries('esm.csv', id='id', day='day', beep='beep', method='mlVAR')
 use('contemporaneous')
+```
+
+**Meeting strangers and friends of friends (hybrid growth)**
+
+```python
+makeHybridGrowth(2000, m=4, randomShare=0.3)
+fitHybridGrowth()
+```
+
+**Decentralised search (greedy routing)**
+
+```python
+makeKleinbergRandom(30, 2)
+greedyRoute()
+greedyRoute(nd0, nd899).color = red
+```
+
+**Financial contagion (cascades of defaults)**
+
+```python
+financialContagion('egj', value=gdp, shock={greece: 303}, integration=0.33, threshold=0.93)
+financialContagion('eisenberg-noe', value=cash, shock=[bank1])
+financialContagion('debtrank', value=equity, shock=[bank1])
 ```
 
 **Psychological network (partial correlations)**

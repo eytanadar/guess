@@ -134,6 +134,44 @@ def _ks_p(d, n, m):
 
 # ---- commands ---------------------------------------------------------------
 
+def _influence_weights(W):
+    """DeGroot influence weights: the left unit eigenvector of row-stochastic
+    W (pi W = pi, sum 1), or (None, why) unless W's graph is strongly connected
+    and aperiodic (then every opinion converges to pi . x0)."""
+    n = len(W)
+    out = [np.flatnonzero(W[i] > 0) for i in range(n)]
+    level = [-1] * n
+    level[0], queue = 0, [0]
+    for v in queue:
+        for w in out[v]:
+            if level[w] < 0:
+                level[w] = level[v] + 1
+                queue.append(w)
+    if len(queue) < n or not _reaches_all(W.T > 0):
+        return None, "the listening graph is not strongly connected"
+    period = 0
+    for v in range(n):
+        for w in out[v]:
+            period = math.gcd(period, level[v] + 1 - level[w])
+    if period != 1:
+        return None, f"the listening graph is periodic (period {period}): opinions oscillate"
+    M = W.T - np.eye(n)
+    M[-1] = 1.0
+    rhs = np.zeros(n)
+    rhs[-1] = 1.0
+    return np.linalg.solve(M, rhs), None
+
+
+def _reaches_all(R):
+    seen, queue = {0}, [0]
+    for v in queue:
+        for w in np.flatnonzero(R[v]):
+            if w not in seen:
+                seen.add(int(w))
+                queue.append(int(w))
+    return len(seen) == len(R)
+
+
 def install(session):
     for name, fn in LAZY.items():
         session.graph.lazy_fields[(NODE, name)] = fn
@@ -176,7 +214,13 @@ def install(session):
         neighbors (row-normalized, by weight if given); A is the susceptibility.
         Nodes with no one to listen to keep their opinion. Runs to convergence,
         or exactly `steps` rounds (then .trajectory has each round's values).
-        Returns the settled opinions, with .rounds and .converged.
+        Returns the settled opinions, with .rounds and .converged. With
+        susceptibility 1 everywhere (DeGroot) the result also has .weights,
+        each node's influence on the consensus (the left unit eigenvector of
+        W, summing to 1), and .consensus, the weighted sum of the starting
+        opinions everyone ends at; these need the listening graph to be
+        strongly connected and aperiodic, else they are None and .note says
+        why.
             opinionInfluence(score, 0.8)
             opinionInfluence(score, stubborn, mode="both")
             opinionInfluence(score, 0.9, steps=10)     # ten rounds, plotted
@@ -242,6 +286,14 @@ def install(session):
             print("opinionInfluence: opinions did not settle (they oscillate; try a susceptibility below 1)")
         out = store({v: float(x[i]) for v, i in idx.items()}, name or f"{f.name}_settled")
         out.rounds, out.converged = r, converged
+        out.weights = out.consensus = out.note = None
+        if (a == 1).all():
+            pi, out.note = _influence_weights(W)
+            if pi is not None:
+                out.weights = {v: float(pi[i]) for v, i in idx.items()}
+                out.consensus = float(pi @ x0)
+            else:
+                print(f"opinionInfluence: no influence weights: {out.note}")
         if steps is not None:
             out.trajectory = [{v: float(t[i]) for v, i in idx.items()} for t in traj]
             if show and n <= 30:

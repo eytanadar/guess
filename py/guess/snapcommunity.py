@@ -403,15 +403,15 @@ def install(session):
         return rows
 
     @cmd
-    def keyPlayers(k, goal="reach", name="key"):
+    def keyPlayers(k, goal="reach", name="key", beta=None):
         """Pick a set of nodes that together matter most
         (Borgatti's key player problem, 2006), greedily one at a time as SNAP's
         MaxCPGreedyBetter does: each pick is the node that improves the set's
         score most. Marks the set in a node field and returns its nodes in
         the order chosen. Direction is ignored. reach and fragment handle tens of thousands of nodes (fragment
         recomputes the cut points for each pick: about k x a second per
-        100,000 edges); closeness needs a full distance table and stops at
-        5,000 nodes.
+        100,000 edges); closeness and intercentrality need a full n x n
+        table and stop at 5,000 nodes.
 
         Arguments:
             k     how many nodes to pick
@@ -422,13 +422,22 @@ def install(session):
                   that can no longer reach each other (Borgatti's F; 1 = all
                   cut off). "closeness": be close to everyone, scored by the
                   average of 1/distance from the set to each other node (0 if
-                  unreachable); also reports the average distance
+                  unreachable); also reports the average distance.
+                  "intercentrality": remove the most total Bonacich
+                  centrality (Ballester, Calvo-Armengol & Zenou 2006, the key
+                  player in crime or peer-effect games): with M = (I - beta A)^-1
+                  and b = M 1, node i's intercentrality is b_i^2 / M_ii, how
+                  much sum(b) drops without it; each pick is removed before the
+                  next is scored
             name  name of the node field marking the set
+            beta  for "intercentrality": how fast influence decays with path
+                  length, below 1/lambda1 (lambda1 the largest eigenvalue of
+                  the adjacency matrix; default 0.5/lambda1)
 
         Example: keyPlayers(5)"""
         goal = str(goal).lower()
-        if goal not in ("reach", "fragment", "closeness"):
-            raise GuessError('goal should be "reach", "fragment" or "closeness"')
+        if goal not in ("reach", "fragment", "closeness", "intercentrality"):
+            raise GuessError('goal should be "reach", "fragment", "closeness" or "intercentrality"')
         nodes, idx, adjw = _simple(g())
         adj = [list(nb) for nb in adjw]
         n = len(nodes)
@@ -476,6 +485,29 @@ def install(session):
             largest = [nodes[i] for i in range(n) if not gone[i] and comp_of[i] == big]
             session.say(f"fragmentation {F:.3f}: removing them leaves {len(comp_size)} pieces; the ",
                         (f"largest has {len(largest)} nodes", largest), f" ({len(largest) / n:.0%} of all)")
+        elif goal == "intercentrality":
+            if n > CLOSENESS_MAX:
+                raise GuessError(f'keyPlayers(goal="intercentrality") handles up to {CLOSENESS_MAX} nodes (this graph has {n})')
+            A = np.zeros((n, n))
+            for i, a in enumerate(adj):
+                A[i, a] = 1.0
+            lam = float(np.linalg.eigvalsh(A)[-1])
+            b_ = 0.5 / lam if beta is None and lam > 0 else float(beta or 0)
+            if lam > 0 and b_ * lam >= 1:
+                raise GuessError(f"beta should be below 1/lambda1 = {1 / lam:.4g}")
+            left = list(range(n))
+            total0 = None
+            for _ in range(k):
+                sub = A[np.ix_(left, left)]
+                M = np.linalg.inv(np.eye(len(left)) - b_ * sub)
+                bon = M.sum(1)
+                total0 = bon.sum() if total0 is None else total0
+                v = left[int(np.argmax(bon ** 2 / np.diag(M)))]
+                chosen.append(v)
+                left.remove(v)
+            rest = np.linalg.inv(np.eye(len(left)) - b_ * A[np.ix_(left, left)]).sum() if left else 0.0
+            session.say(f"total Bonacich centrality (beta {b_:.4g}) {total0:.4g} -> {rest:.4g} without them "
+                        f"({1 - rest / total0:.0%} less)")
         else:
             from .igr import IG, need
             need("keyPlayers(goal=\"closeness\")")

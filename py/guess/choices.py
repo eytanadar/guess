@@ -52,7 +52,12 @@ FIXED = {
     "ergm.estimate": ["MLE", "MPLE"],
     "fisheyeLens.mode": ["polar", "cartesian"],
     "blockmodel.model": ["structural", "regular"],
-    "keyPlayers.goal": ["reach", "fragment", "closeness"],
+    "keyPlayers.goal": ["reach", "fragment", "closeness", "intercentrality"],
+    "pairwiseStability.model": ["connections", "coauthor", "rnd"],
+    "oneSidedLinks.flow": ["two-way", "one-way"],
+    "myersonValue.value": ["pairs", "size"],
+    "publicGoodsEquilibrium.method": ["specialized", "dynamics"],
+    "publicGoodsEquilibrium.order": ["degree", "random"],
     "reachCentrality.mode": ["out", "in", "both"],
     "egoStats.mode": ["both", "out", "in"],
     "kCloseness.mode": ["out", "in", "both"],
@@ -160,6 +165,7 @@ FIXED = {
     "adoptionInfluence.direction": ["out", "in", "both"],
     "differenceTest.measure": ["strength", "expected influence", "edge"],
     "makeFromTimeSeries.method": ["graphicalVAR", "mlVAR"],
+    "financialContagion.model": ["egj", "eisenberg-noe", "debtrank"],
     "temporalPath.kind": ["foremost", "fastest", "shortest"],
     "temporalCentrality.kind": ["foremost", "fastest", "shortest"],
     "makeFromPartialCorrelations.method": ["glasso", "pcor", "ggmModSelect", "ising", "mgm"],
@@ -211,7 +217,8 @@ EDGE_FIELD = ["chineseWhispersClusters.weight", "effectiveDistance.weight", "min
               "harmonicScores.weight", "walkDistance.weight", "secondOrderCentrality.weight",
               "nestedness.weight", "twoModeStats.weight", "twoModeClusters.weight", "bicluster.weight",
               "stableMatching.prefer", "stableMatching.preferBack", "rankFromPreferences.weight", "bestBackbone.weight",
-              "communication.weight", "bestCommunication.weight", "lesion.weight"]
+              "communication.weight", "bestCommunication.weight", "lesion.weight",
+              "financialContagion.exposure"]
 # parameters naming a meta-network class (orgdesign)
 _ATKR = ("agent", "task", "knowledge", "resource")
 ORG_CLASSES = {"congruence": _ATKR, "workload": _ATKR, "exclusivity": _ATKR, "taskCompletion": _ATKR,

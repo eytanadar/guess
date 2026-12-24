@@ -20,6 +20,7 @@ The plan, the order of volumes and the features they need are in
 | `sports/` | GUESS for Sports | written |
 | `brain/` | GUESS for Brain Networks | written |
 | `archaeology/` | GUESS for Archaeology and History | written |
+| `economics/` | GUESS for Economic Networks | written |
 
 Each book is one `cookbook.md` and ends with a capstone recipe: a small visual-analytics app (panels, sliders, drop-downs, click and right-click handlers) for a narrow problem in its field. A recipe is a `##` section. Its
 ` ```python ` blocks are run by the checker, and an image written as
