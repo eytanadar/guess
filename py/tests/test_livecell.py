@@ -16,7 +16,7 @@ def s():
 
 
 def kinds(s, code):
-    return [(code[p["from"]:p["to"]], p["kind"]) for p in livecell.spots(s, code)]
+    return [(code[p["from"]:p["to"]], p["kind"]) for p in livecell.spots(s, code) if p["kind"] != "more"]
 
 
 def test_spots_by_context(s):
@@ -91,3 +91,62 @@ def test_a_palette_name_passed_positionally_offers_the_palettes():
         assert "pajek" in opts and "Set2" in opts and "viridis" in opts, code
     # a color stays a color, not a palette
     assert not [x for x in spots(s, 'colorize(dept, "red", "blue")') if x.get("kind") == "choice"]
+
+
+def more(s, code):
+    sp = [p for p in livecell.spots(s, code) if p["kind"] == "more"]
+    return dict(zip(sp[0]["labels"], sp[0]["options"])) if sp else None
+
+
+def test_hidden_arguments(s):
+    m = more(s, "leidenClusters()")
+    assert m["resolution = 1.0"] == "resolution=1.0"
+    assert m['objective = "modularity"'] == 'objective="modularity"'
+    assert m["all of them"].startswith("resolution=1.0, objective=")
+    # given ones are left out; new ones follow them; hide defaults drops keywords at their default
+    m = more(s, "leidenClusters(0.5, seed=0)")
+    assert "resolution = 1.0" not in m and "seed = 0" not in m
+    assert m["iterations = -1"] == "0.5, seed=0, iterations=-1"
+    assert m["hide defaults"] == "0.5"
+    # every option runs, and inserting a default changes nothing
+    for opt in m.values():
+        assert s.run(f"leidenClusters({opt})")
+    # the spot covers what is between the parentheses
+    code = "x = leidenClusters(2.0)"
+    p = next(p for p in livecell.spots(s, code) if p["kind"] == "more")
+    assert code[p["from"]:p["to"]] == "2.0"
+    # not for plain Python, methods, or *args
+    assert more(s, "print(len(g.nodes))") is None
+    assert more(s, "g.nodes.sort()") is None
+    assert more(s, "leidenClusters(*[1.0])") is None
+
+
+def test_hidden_channel_options(s):
+    code = "leidenClusters(iterations=4) >> color()"
+    sp = [p for p in livecell.spots(s, code) if p["kind"] == "more"]
+    assert [code[p["from"]:p["to"]] for p in sp] == ["iterations=4", ""]
+    m = dict(zip(sp[1]["labels"], sp[1]["options"]))
+    assert m['palette = "viridis"'] == 'palette="viridis"' and "legend = true" in m
+    assert not any(k.startswith("binning") for k in m)          # binning= only with bins=
+    # given ones are left out (color(white, red) gives start and end)
+    m = dict(zip(*[[p for p in livecell.spots(s, "degree >> color(white, red, bins=3)") if p["kind"] == "more"][0][k]
+                   for k in ("labels", "options")]))
+    assert "start = white" not in m and "end = red" not in m and "bins = 5" not in m
+    assert m['binning = "quantile"'] == 'white, red, bins=3, binning="quantile"'
+    # every option runs, on each kind of channel
+    for code in ("degree >> color()", "degree >> size()", "degree >> labelsize()", "degree >> labelzoom()",
+                 "louvainClusters() >> shape()", "dept >> Node.color()", "dept >> border()"):
+        sp = [p for p in livecell.spots(s, code) if p["kind"] == "more"]
+        assert sp, code
+        for opt in sp[-1]["options"]:
+            new = code[:sp[-1]["from"]] + opt + code[sp[-1]["to"]:]
+            assert s.run(new) is not None, new
+
+
+def test_text_box_for_other_strings(s):
+    code = 'leidenClusters(name="leiden_class") >> color(palette="lightorange", title="Legend")'
+    sp = {code[p["from"]:p["to"]]: p for p in livecell.spots(s, code)}
+    assert sp['"leiden_class"']["kind"] == "text" and sp['"leiden_class"']["string"] == "leiden_class"
+    assert sp['"Legend"']["kind"] == "text"
+    assert sp['"lightorange"']["kind"] == "choice"            # palettes keep their list
+    assert all(p["kind"] != "text" for p in livecell.spots(s, 'x = """a\nb"""'))

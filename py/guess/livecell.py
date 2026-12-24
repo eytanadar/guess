@@ -62,7 +62,7 @@ def spots(session, code):
     for line in code.splitlines(keepends=True):
         starts.append(starts[-1] + len(line))
     off = lambda rc: starts[rc[0] - 1] + rc[1]   # noqa: E731
-    out = []
+    out, more = [], []                      # the `…` spots go last
     i, n = 0, len(toks)
     s = lambda k: toks[k].string if 0 <= k < n else None   # noqa: E731
     while i < n:
@@ -96,8 +96,178 @@ def spots(session, code):
             sp = _name(session, code, toks, i, a, b)
             if sp:
                 out.append(sp)
+            piped = s(i - 1) == ">>" or (s(i - 1) == "." and s(i - 2) in ("Node", "Edge") and s(i - 3) == ">>")
+            if s(i + 1) == "(" and (s(i - 1) != "." or piped):
+                sp = _more(session, toks, i, off, code, piped)
+                if sp:
+                    more.append(sp)
         i += 1
-    return out
+    return out + more
+
+
+def _gython(v):
+    """A default as Gython source, or None when it has no literal form."""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, str):
+        return '"' + v + '"' if '"' not in v and "\\" not in v and "\n" not in v else repr(v)
+    t = repr(v)
+    try:
+        return t if ast.literal_eval(t) == v else None
+    except (ValueError, SyntaxError):
+        return None
+
+
+def _args(toks, i, off, code):
+    """The arguments of the call whose name is toks[i]: (from, to, texts, given, npos),
+    or None if it isn't closed or spreads *args/**kwargs."""
+    depth, k, pieces, start = 0, i + 2, [], i + 2   # pieces: (first token, last token) of each argument
+    while k < len(toks):
+        t = toks[k].string
+        if t in "([{" and toks[k].type == tokenize.OP:
+            depth += 1
+        elif t in ")]}" and toks[k].type == tokenize.OP:
+            if depth == 0:
+                break
+            depth -= 1
+        elif t == "," and depth == 0:
+            pieces.append((start, k - 1))
+            start = k + 1
+        k += 1
+    if k >= len(toks):
+        return None
+    if start <= k - 1:
+        pieces.append((start, k - 1))
+    a, b = off(toks[i + 1].end), off(toks[k].start)
+    texts = [code[off(toks[x].start):off(toks[y].end)] for x, y in pieces]
+    given, npos = {}, 0
+    for (x, _), text in zip(pieces, texts):
+        if toks[x].string in ("*", "**"):
+            return None
+        if toks[x].type == tokenize.NAME and x + 1 < len(toks) and toks[x + 1].string == "=":
+            given[toks[x].string] = text
+        else:
+            npos += 1
+    return a, b, texts, given, npos
+
+
+# what a channel's option starts at when picked from its `…` (most have no default:
+# the field decides), as Gython; the live values then change it
+_CHANNEL_START = {
+    "color": {"start": "white", "middle": "yellow", "end": "red", "palette": '"viridis"',
+              "transform": '"linear"', "midpoint": "0"},
+    "size": {"start": "5", "end": "40", "transform": '"linear"'},
+    "labelsize": {"start": "0.8", "end": "2.0", "transform": '"linear"'},
+    "shape": {"levels": "5", "transform": '"linear"'},
+    **{z: {"start": "4.0", "end": "0.0", "transform": '"linear"'} for z in ("labelzoom", "minzoom", "maxzoom")},
+}
+_CHANNEL_DESC = {"start": "the setting for the lowest value", "middle": "the color for the middle value",
+                 "end": "the setting for the highest value", "palette": "a named color scale",
+                 "transform": "how values map to the range (linear, log, sqrt, rank)",
+                 "midpoint": "the value that gets the middle color", "levels": "how many shapes",
+                 "legend": "show a legend", "title": "the legend's title",
+                 "bins": "show the values in this many bins", "binning": "how bins= splits the values"}
+
+
+def _more_channel(session, toks, i, off, code):
+    """The `…` in ``x >> color(…)``: the channel's options not given, each at a
+    starting value (channels have no fixed defaults; the field decides)."""
+    from . import channels
+    name = toks[i].string
+    obj = session.ns.get(name)
+    ch = channels.as_channel(obj) if obj is not None else None
+    if ch is None and obj is None and name in channels.NAMES:
+        ch = channels.Channel(name)
+    if ch is None or isinstance(ch, channels._NotChannel) or ch.name not in _CHANNEL_START:
+        return None
+    got = _args(toks, i, off, code)
+    if got is None:
+        return None
+    a, b, _, given, npos = got
+    order = ("start", "end", "middle") if ch.name == "color" and npos == 2 else channels.OPTIONS[ch.name]
+    shown = set(order[:npos]) | set(given)
+    start = dict(_CHANNEL_START[ch.name])
+    if ch.name not in channels.ZOOM_LIMITS:
+        start.update({"legend": "true", "title": '"Legend"', "bins": "5", "binning": '"quantile"'})
+    hidden = [(n, v) for n, v in start.items() if n not in shown]
+    if "bins" not in shown:
+        hidden = [(n, v) for n, v in hidden if n != "binning"]   # binning= goes with bins=
+    if not hidden:
+        return None
+    inner = code[a:b].strip()
+    join = lambda extra: ", ".join(([inner] if inner else []) + extra)   # noqa: E731
+    return {"from": a, "to": b, "kind": "more", "text": code[a:b],
+            "options": [join([f"{n}={v}"]) for n, v in hidden],
+            "labels": [f"{n} = {v}" for n, v in hidden],
+            "descs": [_CHANNEL_DESC.get(n, "") for n, _ in hidden]}
+
+
+def _more(session, toks, i, off, code, piped=False):
+    """The `…` inside a command's parentheses: a list of the arguments not given,
+    each with its default, as new texts for everything between the parentheses
+    (one argument, all of them, or the given ones without those at their default).
+    After >>, the piped value is the first argument, or the call is a channel."""
+    from . import channels, docargs
+    name = toks[i].string
+    fn = session.system.get(name)
+    if piped and name in channels.BY_COMMAND and (not fn or fn[1] != "command"):
+        fn = (session.ns.get(channels.BY_COMMAND[name]), "command")   # dept >> border(…) is borderBy(dept, …)
+    if not fn or fn[1] != "command" or not callable(fn[0]):
+        return _more_channel(session, toks, i, off, code) if piped else None
+    fn = fn[0]
+    try:
+        params = list(inspect.signature(fn).parameters.values())
+    except (TypeError, ValueError):
+        return None
+    got = _args(toks, i, off, code)
+    if got is None:
+        return None
+    a, b, texts, given, npos = got
+    npos += piped
+    named = [p for p in params if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)]
+    if any(p.kind == p.VAR_POSITIONAL for p in params[:npos + 1]):
+        return None
+    shown = {p.name for p in named[:npos]} | set(given)
+    _, docs, _ = docargs.split(inspect.getdoc(fn) or "")
+    docs = dict(docs)
+    hidden = []
+    for p in named:
+        if p.name in shown or p.default is inspect.Parameter.empty:
+            continue
+        v = _gython(p.default)
+        if v is not None:
+            hidden.append((p.name, v))
+    at_default = [n for n, text in given.items() if (p := next((q for q in named if q.name == n), None))
+                  and p.default is not inspect.Parameter.empty and _same(text.split("=", 1)[1], p.default)]
+    if not hidden and not at_default:
+        return None
+    inner = code[a:b].strip()
+    join = lambda extra: ", ".join(([inner] if inner else []) + extra)   # noqa: E731
+    options, labels, descs = [], [], []
+    for n, v in hidden:
+        options.append(join([f"{n}={v}"]))
+        labels.append(f"{n} = {v}")
+        descs.append(docs.get(n, "").split("\n")[0])
+    if len(hidden) > 1:
+        options.append(join([f"{n}={v}" for n, v in hidden]))
+        labels.append("all of them")
+        descs.append("")
+    if at_default:
+        keep = [t for t in texts if not any(t.startswith(n) and t[len(n):].lstrip().startswith("=") for n in at_default)]
+        options.append(", ".join(keep))
+        labels.append("hide defaults")
+        descs.append("remove " + ", ".join(at_default))
+    return {"from": a, "to": b, "kind": "more", "text": code[a:b], "options": options,
+            "labels": labels, "descs": descs}
+
+
+def _same(text, default):
+    t = text.strip()
+    t = {"true": "True", "false": "False"}.get(t, t)
+    try:
+        return ast.literal_eval(t) == default
+    except (ValueError, SyntaxError):
+        return False
 
 
 def _group_end(session, t):
@@ -325,6 +495,8 @@ def _string(session, code, toks, i, a, b):
         return _choice(a, b, text, [lit(o) for o in top])
     if v and _is_color(v) and (prop is None or "color" in prop):
         return {"from": a, "to": b, "kind": "color", "text": text, "quote": q}
+    if isinstance(v, str) and "\n" not in v:
+        return {"from": a, "to": b, "kind": "text", "text": text, "quote": q, "string": v}   # any other text: a box
     return None
 
 

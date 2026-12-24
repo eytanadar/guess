@@ -1137,6 +1137,37 @@ export class Console {
     }
   }
 
+  /** The `…` inside a command's parentheses in the last cell (on by default). */
+  get hiddenArgs(): boolean {
+    try {
+      return localStorage.getItem("guess.hiddenArgs") !== "0";
+    } catch {
+      return true;
+    }
+  }
+
+  setHiddenArgs(on: boolean) {
+    try {
+      localStorage.setItem("guess.hiddenArgs", on ? "1" : "0");
+    } catch {
+      /* storage unavailable */
+    }
+    const lv = this.live;
+    if (lv) void this.host.liveSpots?.(lv.code, lv.cell.n).catch(() => null).then((spots) => {
+      if (this.live !== lv) return;
+      this.endLive();
+      const keep = this.keepSpots(spots);
+      if (keep.length) {
+        this.live = { ...lv, spots: keep };
+        this.markLive();
+      }
+    });
+  }
+
+  private keepSpots(spots: LiveSpot[] | null | undefined): LiveSpot[] {
+    return (spots ?? []).filter((p) => p.kind !== "more" || this.hiddenArgs);
+  }
+
   get liveValues(): boolean {
     try {
       return localStorage.getItem("guess.liveValues") !== "0";
@@ -1147,8 +1178,8 @@ export class Console {
 
   private async startLive(cell: Cell, code: string) {
     if (!this.liveValues || !this.host.liveSpots) return;
-    const spots = await this.host.liveSpots(code, cell.n).catch(() => null);
-    if (!spots?.length || this.out.lastElementChild !== cell.root) return;
+    const spots = this.keepSpots(await this.host.liveSpots(code, cell.n).catch(() => null));
+    if (!spots.length || this.out.lastElementChild !== cell.root) return;
     this.live = { cell, code, spots };
     this.markLive();
     // the first time ever: say what the underlines are (once per browser)
@@ -1184,6 +1215,24 @@ export class Console {
       }
     }
     lv.spots.forEach((p, i) => {
+      if (p.kind === "more") {      // a mark before the closing parenthesis; drawn by CSS, so it is never copied
+        const close = tokens().find((x) => Number(x.dataset.from) === p.to);
+        if (!close) return;
+        const m = el("span", "live-val live-more");
+        m.dataset.spot = String(i);
+        m.tabIndex = 0;
+        m.setAttribute("role", "button");
+        m.setAttribute("aria-label", "Show more arguments");
+        m.title = "Arguments left at their defaults";
+        m.onkeydown = (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            this.openLive(i, m);
+          }
+        };
+        close.before(m);
+        return;
+      }
       const covered = tokens().filter((x) => Number(x.dataset.from) >= p.from && Number(x.dataset.from) < p.to);
       if (!covered.length || covered.some((x) => x.parentElement !== covered[0].parentElement)) return;
       const w = el("span", "live-val");
@@ -1208,6 +1257,7 @@ export class Console {
     this.live = null;
     this.livePending = null;
     lv.cell.root.classList.remove("live");
+    for (const w of lv.cell.root.querySelectorAll<HTMLElement>(".live-more")) w.remove();
     for (const w of lv.cell.root.querySelectorAll<HTMLElement>(".live-val")) w.replaceWith(...w.childNodes);
   }
 
@@ -1285,8 +1335,8 @@ export class Console {
         const w = this.watched.get(cell.root);
         if (w) w.code = code;
         lv.code = code;
-        const spots = this.live === lv ? await this.host.liveSpots?.(code, cell.n).catch(() => null) : null;
-        if (spots?.length && this.live === lv) {
+        const spots = this.live === lv ? this.keepSpots(await this.host.liveSpots?.(code, cell.n).catch(() => null)) : [];
+        if (spots.length && this.live === lv) {
           lv.spots = spots;
           this.markLive();
         } else this.endLive();

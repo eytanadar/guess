@@ -5,9 +5,12 @@
 export interface LiveSpot {
   from: number;
   to: number;
-  kind: "number" | "color" | "choice" | "bool" | "op";
+  kind: "number" | "color" | "choice" | "bool" | "op" | "more" | "text";
   text: string;
   options?: string[];
+  /** shown instead of the options ("more": the hidden arguments), with a description each */
+  labels?: string[];
+  descs?: string[];
   value?: number;
   min?: number;
   max?: number;
@@ -15,6 +18,8 @@ export interface LiveSpot {
   integer?: boolean;
   /** the quote a picked color is written with when it has no name */
   quote?: string;
+  /** "text": the string itself, without quotes */
+  string?: string;
   /** options are font names: each is shown in its own font */
   font?: boolean;
   /** a number compared with a field: its sorted values and the comparison (field op value) */
@@ -64,6 +69,11 @@ export function openWidget(anchor: HTMLElement, spot: LiveSpot, apply: (text: st
 
   if (spot.kind === "number") numberWidget(root, spot, apply);
   else if (spot.kind === "color") colorWidget(root, spot, apply, help);
+  else if (spot.kind === "text") textWidget(root, spot, (t) => {
+    apply(t);
+    close();
+    anchor.focus();
+  });
   else choiceWidget(root, spot, (t) => {
     apply(t);
     close();
@@ -200,14 +210,37 @@ function colorWidget(root: HTMLElement, spot: LiveSpot, apply: (text: string) =>
   root.append(input, label);
 }
 
+/** A string with nothing to pick from (a name, a title): a box; Enter writes it back. */
+function textWidget(root: HTMLElement, spot: LiveSpot, apply: (text: string) => void) {
+  const input = document.createElement("input");
+  input.type = "text";
+  input.value = spot.string ?? "";
+  input.setAttribute("aria-label", "Text");
+  const q = spot.quote ?? '"';
+  input.onkeydown = (ev) => {
+    if (ev.key !== "Enter") return;
+    ev.preventDefault();
+    apply(q + input.value.replace(/\\/g, "\\\\").replaceAll(q, "\\" + q) + q);
+  };
+  root.append(input);
+}
+
 function choiceWidget(root: HTMLElement, spot: LiveSpot, pick: (text: string) => void, help: WidgetHelp) {
   root.classList.add("live-list");
   root.setAttribute("role", "listbox");
-  for (const o of spot.options ?? []) {
+  (spot.options ?? []).forEach((o, i) => {
     const b = document.createElement("button");
     b.type = "button";
     b.setAttribute("role", "option");
-    b.textContent = o;
+    b.textContent = spot.labels?.[i] ?? o;
+    const desc = spot.descs?.[i];
+    if (desc) {
+      const d = document.createElement("span");
+      d.className = "live-desc";
+      d.textContent = desc;
+      b.title = desc;
+      b.append(d);
+    }
     if (spot.font) {
       const bare = o.slice(1, -1);   // o is quoted already: "Georgia"; generic names must not be
       b.style.fontFamily = `${["serif", "sans-serif", "monospace"].includes(bare) ? bare : o}, var(--mono)`;
@@ -231,5 +264,5 @@ function choiceWidget(root: HTMLElement, spot: LiveSpot, pick: (text: string) =>
       }
     };
     root.append(b);
-  }
+  });
 }

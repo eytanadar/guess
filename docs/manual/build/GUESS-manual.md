@@ -5196,6 +5196,7 @@ press *Save*; *Cancel* leaves everything as it was.
 | | Bundle lines, Line, Width, Color | lines sharing an end run together and fan out; dashed, dotted, solid or dash-dot; width; color |
 | Console → Code cell | Vim keys | vim bindings in the code cell |
 | | Editable values in the last command | click a value in the last command to change it (section 14) |
+| | Arguments left at their defaults (…) | list and add a command's unset arguments (section 14) |
 | | Show hidden commands | show the cells for node moves and cluster lassos |
 | | Code font | the font for code: any installed font (*List installed fonts* in Chrome and Edge), or a Google Fonts link such as `https://fonts.googleapis.com/css2?family=Fira+Code`; empty is JetBrains Mono, built in |
 | | Code ligatures | draw `->`, `<->`, `>=`, `!=` as single symbols in fonts that have them; on by default |
@@ -5633,6 +5634,7 @@ run again in place, as the same cell, with one step in the undo history:
 | text compared with a field: `dept == 'dept4'` | a list | the field's values |
 | a command's option: `multiEdges(style='fan')`, `palette="Set2"` | a list | the values Tab completion offers |
 | a field given to a command: `freq >> color` | a list | the other fields of that kind |
+| any other text: `name="leiden_class"`, `title="Legend"` | a text box | anything; Enter runs it again |
 | `true` / `false` | — | clicking switches it |
 | `<`, `==`, … | a list | `<`, `<=`, `>`, `>=`, `==`, `!=`; only `==` and `!=` for text |
 | `->`, `<-`, `<->`, `-`, `?` | a list | the other edge operators |
@@ -5642,6 +5644,20 @@ Only the last command can change this way, and only until something else runs
 such as saving, exporting, loading a graph or starting a timer, aren't
 underlined. *Edit → Settings → Console → Editable values in the last command* turns this
 off.
+
+**Arguments left at their defaults.** A command's parentheses in the last
+command end with a small `…`, as in `leidenClusters(…)`. Clicking it lists the
+arguments you left out, each with its default
+and what it does (`resolution = 1.0`, `seed = 0`, …). Pick one to add it at
+its default, as `leidenClusters(resolution=1.0)`, and then change it like any
+other value. *all of them* adds every one; *hide defaults* removes the
+arguments still at their default. A channel after `>>` gets one too:
+`degree >> color(…)` lists `palette`, `transform`, `legend`, `bins` and the
+rest. A channel's defaults depend on the field, so each option is added at a
+starting value (`palette="viridis"`, `start=white`) for you to change. The `…` is drawn beside the code, not
+in it, so copying the cell, saving the history or exporting a notebook leaves
+it out. *Edit → Settings → Console → Arguments left at their defaults*
+turns it off.
 
 ![Clicking 100 in the last command opens a slider over freq's range. Each move re-runs the cell in place.](img/livecell.png){width=75%}
 

@@ -361,10 +361,15 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
   color: var(--text); border: 1px solid var(--border, #ccc); border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); font-size: 13px; }
 .live-pop input[type="range"] { width: 180px; }
 .live-pop input[type="number"] { width: 6em; }
+.live-pop input[type="text"] { width: 16em; font-family: var(--mono, monospace); }
 .live-pop .live-bounds { color: var(--muted); font-size: 12px; white-space: nowrap; font-family: var(--mono, monospace); }
 .live-pop.live-list { flex-direction: column; align-items: stretch; gap: 0; padding: 4px; max-height: 280px; overflow-y: auto; }
 .live-pop.live-list button { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; background: none; color: inherit;
   padding: 3px 8px; border-radius: 4px; font-family: var(--mono, monospace); cursor: pointer; }
+.cell.live .cell-code .live-more::after { content: "…"; padding: 0 2px; color: var(--accent, #ff1f6b); }
+.cell.live .cell-code .live-more { text-decoration: none; }
+.live-pop.live-list button > .live-desc { margin-left: auto; padding-left: 12px; max-width: 32em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--muted); font-family: var(--sans, system-ui, sans-serif); font-size: 12px; }
 .live-pop.live-list button > .palette-swatch { margin-left: auto; width: 3.2em; }
 .live-pop.live-list button:hover, .live-pop.live-list button:focus-visible { background: rgba(255, 31, 107, 0.12); outline: none; }
 .live-pop.live-list button.current { font-weight: 600; }

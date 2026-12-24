@@ -47,6 +47,7 @@ export interface SettingsHost {
   /** labelFont(family, weight): null family goes back to the default */
   setLabelFont(family: string | null, weight: string): void;
   console: { vim: boolean; setVim(on: boolean): void; liveValues: boolean; setLiveValues(on: boolean): void;
+             hiddenArgs: boolean; setHiddenArgs(on: boolean): void;
              showMoves: boolean; setShowMoves(on: boolean): void;
              ligatures: boolean; setLigatures(on: boolean): void;
              typingHelp: boolean; setTypingHelp(on: boolean): void;
@@ -290,6 +291,8 @@ const consoleSection: Section = {
     const [vimRow, vim] = check(!!c?.vim, "Vim keys", "Vim key bindings in the code cell.");
     const [liveRow, live] = check(c?.liveValues ?? true, "Editable values in the last command",
       "Click a number, color, choice or operator in the last command to change it with a slider, picker or list; the command re-runs in place.");
+    const [argsRow, args] = check(c?.hiddenArgs ?? true, "Arguments left at their defaults (…)",
+      "A … inside each command's parentheses in the last command lists the arguments it didn't set, with their defaults; pick one to add it and change it like any other value.");
     const [movesRow, moves] = check(!!c?.showMoves, "Show hidden commands",
       "Show the cells for node moves and cluster lassos (they are recorded either way).");
     const [helpRow, help] = check(!!c?.typingHelp, "Command help while typing",
@@ -355,13 +358,14 @@ const consoleSection: Section = {
     size.addEventListener("change", showSize);
     showSize();
     const sizeRow = row("Text size", size, "The size of code and output in the console. Larger is easier to read when presenting or recording.");
-    root.append(vimRow, liveRow, movesRow, helpRow, fontRow, sizeRow, ligRow, preview);
+    root.append(vimRow, liveRow, argsRow, movesRow, helpRow, fontRow, sizeRow, ligRow, preview);
     return {
       root,
       save: () => {
         if (!c) return;
         if (vim.checked !== c.vim) c.setVim(vim.checked);
         if (live.checked !== c.liveValues) c.setLiveValues(live.checked);
+        if (args.checked !== c.hiddenArgs) c.setHiddenArgs(args.checked);
         if (moves.checked !== c.showMoves) c.setShowMoves(moves.checked);
         if (lig.checked !== c.ligatures) c.setLigatures(lig.checked);
         if (help.checked !== c.typingHelp) c.setTypingHelp(help.checked);

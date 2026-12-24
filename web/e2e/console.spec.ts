@@ -507,3 +507,43 @@ test("a failed cell's panels and charts close: the user's broker program", async
   await expect(panels).toHaveCount(before);
   await expect(page.locator(".cell.pending .error")).toContainText("asf215");
 });
+
+test("the … in a command's parentheses adds an argument at its default", async ({ page }) => {
+  await boot(page);
+  const code = () => page.locator(".cell").last().locator(".cell-code");
+  const pop = page.locator(".live-pop");
+  await run(page, "leidenClusters()");
+  const more = code().locator(".live-more");
+  await expect(more).toHaveCount(1);
+  expect(await code().evaluate((e) => (e as HTMLElement).innerText)).not.toContain("…");   // drawn by CSS, never copied
+  await more.click();
+  await expect(pop.getByRole("option", { name: /^resolution = 1\.0/ })).toBeVisible();
+  await expect(pop.getByRole("option", { name: /^objective/ })).toContainText("CPM");      // its description
+  await pop.getByRole("option", { name: /^resolution = 1\.0/ }).click();
+  await expect(code()).toHaveText(/leidenClusters\(resolution=1\.0\)/);
+  // the new value is live like any other; the … still lists the rest
+  await code().locator(".live-val", { hasText: "1.0" }).click();
+  await expect(pop.locator("input[type=range]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(code().locator(".live-more")).toHaveCount(1);
+  // the setting hides it
+  await setting(page, "Arguments left at their defaults", false);
+  await expect(code().locator(".live-more")).toHaveCount(0);
+  await expect(code().locator(".live-val", { hasText: "1.0" })).toHaveCount(1);
+  await setting(page, "Arguments left at their defaults", true);
+  await expect(code().locator(".live-more")).toHaveCount(1);
+});
+
+test("a string with nothing to pick from opens a text box", async ({ page }) => {
+  await boot(page);
+  const code = () => page.locator(".cell").last().locator(".cell-code");
+  const pop = page.locator(".live-pop");
+  await run(page, 'louvainClusters() >> color(title="Legend")');
+  await code().locator(".live-val", { hasText: '"Legend"' }).click();
+  const box = pop.locator("input[type=text]");
+  await expect(box).toHaveValue("Legend");
+  await box.fill('Say "hi"');
+  await box.press("Enter");
+  await expect(code()).toHaveText(/color\(title="Say \\"hi\\""\)/);
+  await expect(pop).toHaveCount(0);
+});
