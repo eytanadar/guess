@@ -117,7 +117,8 @@ def install(session):
 
         Arguments:
             filename    file to write (default: graph.net, or graph.paj when
-                        partitions or vectors are given)
+                        partitions or vectors are given); a name ending in
+                        .zip writes a zip of Pajek files (as exportPajekZip)
             partitions  node fields (one, or a list) to write as Pajek
                         partitions; giving any makes a Pajek project (.paj).
                         A text field is numbered 1, 2, ... in sorted order
@@ -126,6 +127,8 @@ def install(session):
 
         Example: exportPajek("graph.net")
         Example: exportPajek("g.paj", partitions=[cluster], vectors=pagerank)"""
+        if str(filename).lower().endswith(".zip"):     # a zip is binary: the zip writer makes it
+            return session.ns["exportPajekZip"](filename, partitions=partitions, vectors=vectors)
         parts, vecs = _pajek_fields(partitions), _pajek_fields(vectors)
         if filename is None:
             filename = "graph.paj" if parts or vecs else "graph.net"

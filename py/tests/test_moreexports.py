@@ -65,6 +65,9 @@ def test_pajek_zip_holds_the_network_project_and_a_file_per_field(tmp_path, monk
     assert names == sorted(f"p/{n}" for n in ("p.net", "p.paj", "age.clu", "score.vec", "lead.cls", "team.clu"))
     assert s.run('exportPajekZip("q.zip", vectors=score, permutations=[age])')
     assert sorted(zipfile.ZipFile("q.zip").namelist()) == ["q/age.per", "q/q.net", "q/q.paj", "q/score.vec"]
+    # exportPajek with a .zip name writes a real zip (it used to write the .paj text under that name)
+    assert s.run('exportPajek(filename="r.zip", partitions=[age], vectors=[score])')
+    assert sorted(zipfile.ZipFile("r.zip").namelist()) == ["r/age.clu", "r/r.net", "r/r.paj", "r/score.vec"]
     zipfile.ZipFile("p.zip").extractall()
     assert s.run('makeFromFile("p/p.paj")') and len(s.graph._nodes) == 4
     assert sorted(n.age for n in s.graph._nodes_list()) == [0, 22, 31, 40]

@@ -1995,7 +1995,7 @@ weights (and time ranges). Offered as a download.
 
 **Arguments**
 
-- `filename`: file to write (default: graph.net, or graph.paj when partitions or vectors are given)
+- `filename`: file to write (default: graph.net, or graph.paj when partitions or vectors are given); a name ending in .zip writes a zip of Pajek files (as exportPajekZip)
 - `partitions`: node fields (one, or a list) to write as Pajek partitions; giving any makes a Pajek project (.paj). A text field is numbered 1, 2, ... in sorted order
 - `vectors`: number node fields (one, or a list) to write as Pajek vectors in the project
 
