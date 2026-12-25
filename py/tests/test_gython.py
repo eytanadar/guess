@@ -264,6 +264,7 @@ def test_session_log(s, tmp_path):
     s.run("not valid python (")
     s.run("stopLog()")
     assert log.read_text() == "bob.color = red\n"
+    assert not s.run("log(9)") and s.log_lines is None   # a logarithm by mistake: refused
 
 
 def test_minus_selects_undirected_edges_like_the_original(s):

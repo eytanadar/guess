@@ -244,6 +244,8 @@ class Session:
         bigangle.install(self)
         roles.install(self)
         ergm.install(self)
+        from . import ergmego                          # egocentric ERGMs (ergm.ego)
+        ergmego.install(self)
         netops.install(self)
         blockmodel.install(self)
         snapcommunity.install(self)
@@ -331,6 +333,8 @@ class Session:
 
             Arguments:
                 filename  name of the file stopLog() saves the log to"""
+            if not isinstance(filename, str):
+                raise GuessError("log() records your commands to a file; for a logarithm use math.log(%r)" % (filename,))
             self.log_lines = []
             self._log_file = filename
 

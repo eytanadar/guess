@@ -14,7 +14,8 @@ FREE = {"name", "filename", "title", "xlabel", "ylabel", "note", "url", "server"
 NOT_TEXT = {"expandLayers.order", "layerStats.order", "multiEdges.order", "showMatrix.order", "groupEdges.by",
             "setField.kind", "useModel.model", "makeFromCSV.interaction", "exportCSV.table_name",
             # columns of the file being read
-            "makeFromGenealogy.person", "makeFromGenealogy.father", "makeFromGenealogy.mother"}
+            "makeFromGenealogy.person", "makeFromGenealogy.father", "makeFromGenealogy.mother",
+            "egoData.egoID", "egoData.alterID"}
 
 
 def test_every_option_parameter_offers_its_options():

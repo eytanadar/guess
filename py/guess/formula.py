@@ -39,7 +39,7 @@ def term_wrappers(kind="terms"):
     """Terms whose arguments are formulas: name -> which ("*" the positional ones, a number one of them)."""
     if kind == "constraints":
         return {"Dyads": ("*", "fix", "vary")}
-    return {"offset": ("*",), "B": ("*",), "F": ("*",), "S": (0,), "Symmetrize": (0,), "Sum": (0,),
+    return {"offset": ("*",), "B": ("*",), "F": ("*",), "S": (0,), "Symmetrize": (0,), "Sum": (0,), "L": (0,), "N": (0,),
             **{op: ("*",) for op in TERGM_OPS}}
 
 
@@ -55,6 +55,22 @@ class Expr(Ref):
     """An expression of node fields as a term's argument, statnet's nodecov(~wealth^2) or
     S(edges, group == "Turks"): worked out node by node when the model runs (^ is a power)."""
     __slots__ = ()
+
+
+def strip_tilde(node):
+    """node (an ast expression, changed in place) without R's ~ in front: the ~ on its leftmost
+    operand, nodecov(~wealth^2); an inner one stays, layer logic's advice & ~friends (not)."""
+    import ast
+    while isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Invert):
+        node = node.operand
+    cur = node
+    while True:
+        attr = "left" if isinstance(cur, (ast.BinOp, ast.Compare)) else None
+        if attr is None:
+            return node
+        while isinstance(getattr(cur, attr), ast.UnaryOp) and isinstance(getattr(cur, attr).op, ast.Invert):
+            setattr(cur, attr, getattr(cur, attr).operand)
+        cur = getattr(cur, attr)
 
 
 _WORDS = {"true": True, "false": False, "True": True, "False": False, "inf": math.inf, "Inf": math.inf}

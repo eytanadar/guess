@@ -8,20 +8,58 @@ covers them, or "new". Update the status column as pieces land.
 
 ## Where each workshop stands
 
-| workshop | today | main blockers |
-|---|---|---|
-| Intro to SNA tools | runs, nearly all of it | the R `.Rdata` reader (dyad census, sna's reciprocity, `copyLayout` done) |
-| statnetWeb | n/a (an app; plan step 9) | the app itself (MCMC diagnostics and GOF box plots done) |
-| Intro to ERGMs | runs once its datasets are added | datasets; formula statistics; MCMC diagnostics; simulating several networks |
-| Advanced ERGMs | mostly blocked | operator terms, constraints, missing ties, multilayer and multi-network models |
-| ERGMs from egocentric data | descriptives only | ego/alter input and ergm.ego fitting |
-| Valued ERGMs | count models run (plan step 3) | `B(~edges, ~atleast(k))`'s threshold form, simulating from given coefficients, ergm.rank, valued latentnet |
-| Temporal exploration (ndtv, tsna) | runs once its data is added (spells, 2026-12-24) | datasets; proximity timeline; time-varying attributes; a spell-table loader |
-| Intro to TERGMs | operators, CMLE, multi-step simulation with spells and durations, dynamic GOF run (plan step 4) | EGMME |
-| ERGM generating processes (ergmgp) | blocked | continuous-time process simulation |
-| Relational events (relevent) | runs once its data is added (plan step 4b) | WTC and Class data; boxplot and density charts; time-varying covariates |
-| In-silico REM experiments | runs once its data is added (plan step 4b) | data; simulated sequences to graphs by hand; boxplot chart |
-| Custom terms (ergm.userterms) | runs, in Python (`registerTerm`) | none |
+Re-audit 2026-12-25: every PARTIAL or GAP step and about one OK step in seven
+was run in GUESS on repo data (`cookbooks/data`), with numbers checked against
+R's statnet where it matters. Counts are the appendix rows: OK / PARTIAL / GAP
+(BLOCKER), COSMETIC rows left out; "before" is the file as it stood that
+morning.
+
+| workshop | steps | before (OK/P/G) | after (OK/P/G) | end to end? | what is left |
+|---|---|---|---|---|---|
+| Intro to SNA tools | 31 | 28 / 0 / 1 | 28 / 0 / 1 | yes but step 14 | the R `.Rdata` reader (or ship contig/mids 1993) |
+| statnetWeb | n/a | | | n/a (an app; plan step 9) | the app itself |
+| Intro to ERGMs | 22 | 13 / 2 / 5 | 19 / 2 / 0 | yes, with `highschool-SIMULATED.gdf` for faux.mesa.high | faux.magnolia.high; a density guard (a degenerate fit runs on for minutes) |
+| Advanced ERGMs | 27 | 19 / 3 / 5 | 24 / 2 / 1 | no: step 27 | cohab (over 3000 nodes, SAN, `strat`); `Prod` and a `Sum` weight matrix; the Goeyvaerts data |
+| ERGMs from egocentric data | 17 | 13 / 4 / 0 | 14 / 3 / 0 | yes, on our synthetic school | faux.mesa/magnolia; a Bernoulli-graph overlay on the degree plot |
+| Valued ERGMs | 27 | 4 / 7 / 14 | 14 / 8 / 3 | the ergm.count half, yes; ergm.rank and latentnet, no | valued simulation at chosen coefficients, `B(..., atleast(k))`, `monitor=`, speed of larger valued fits; ergm.rank; latentnet's families, random effects and posterior |
+| Temporal exploration (ndtv, tsna) | 45 | 27 / 11 / 5 | 28 / 12 / 3 | no | four datasets; a spell-table/wave loader and time-varying attributes; proximity timeline; diffusion over time-varying contacts |
+| Intro to TERGMs | 34 | 25 / 5 / 4 | 29 / 4 / 1 | yes but step 6 (moodyContactSim) | a statistics overlay in animations, a proximity timeline, FRS trees by hand; the `tieChange` bug (gap 29) |
+| ERGM generating processes (ergmgp) | 28 | 15 / 12 / 0 | 23 / 4 / 0 | yes, with stand-ins | faux.desert.high; a bipartite constraint for the processes; box plots |
+| Relational events (relevent) | 22 | 18 / 3 / 1 | 18 / 3 / 1 | yes but step 22 | time-varying covariates; box and density charts; event lists to graphs by hand |
+| In-silico REM experiments | 15 | 10 / 3 / 2 | 11 / 3 / 1 | yes but step 15 | time-varying covariates; box and density charts |
+| Custom terms (ergm.userterms) | 1 | 1 / 0 / 0 | 1 / 0 / 0 | yes (`registerTerm`, in Python) | none |
+
+### Remaining gaps, ranked by workshop steps blocked (re-audit 2026-12-25)
+
+Steps = appendix rows still PARTIAL or GAP because of the gap (B = blocks a
+core step). Numbers refer to the table below.
+
+1. **Datasets (gap 1), 12 steps (5 B):** faux.magnolia/dixon/desert.high
+   look-alikes, Goeyvaerts, cohab, short.stergm.sim, moodyContactSim,
+   McFarland cls33 spells, windsurfers, msm.sim. The simulated ones can be
+   made with `simulateTERGM(..., ranges=true)`.
+2. **Box-plot and density charts (gap 27, new), 7 steps:** ergmgp's
+   trajectory box plots, relevent's knock-out and degree-density plots, the
+   in-silico box plots, the valued simulation's density plot.
+3. **Dynamic import and time-varying attributes (gap 8's remainder), 6 steps:**
+   a spell-table loader (onset, terminus, tail, head), a list of waves to
+   states, TEAs and their per-slice aggregation.
+4. **Valued ERGM leftovers (gap 4's remainder), 6 steps (1 B):** simulating a
+   valued model from chosen coefficients (`response=`/`reference=` on
+   `simulateERGM(formula, coef=)`), `B(terms, atleast(k))`, `monitor=` on
+   simulation, speed of larger valued fits, ergm.rank (B).
+5. **latentSpace extensions (gap 19), 5 steps (2 B):** binomial and Poisson
+   families, random effects, a Bayesian posterior.
+6. **Animation overlays (gap 13's remainder), 4 steps:** a proximity
+   timeline, a live statistics overlay (`show.stats`); FRS trees are drawn
+   by hand (2 more steps).
+7. **Time-varying REM covariates (gap 3's remainder), 2 steps (2 B).**
+8. **Diffusion over time-varying contacts (gap 28, new), 2 steps.**
+9. **Bipartite constraint in `simulateEGP` (gap 9's remainder), 2 steps.**
+10. **`tieChange` on range snapshots (gap 29, bug), 2 steps.**
+11. One step each: `Prod` and a `Sum` weight matrix (gap 10), more than 3000
+    nodes with SAN (gap 22, B), the `.Rdata` reader (gap 24), a density
+    guard (gap 21), a Bernoulli-graph degree overlay (ego).
 
 ## Gaps, ranked
 
@@ -30,22 +68,22 @@ audits below); B marks gaps that block a core part of a workshop.
 
 | # | gap | steps | plan | status |
 |---|---|---|---|---|
-| 1 | **Workshop datasets** as small derived files with citations: full Florentine (16 families, marriage + business, wealth, priorates), Sampson's monks (3 waves), faux.mesa/magnolia/dixon/desert.high (synthetic; check terms), Coleman, newcomb, emon, karate's faction.id/role, the WTC police calls and classroom data (check sources) | ~30 (B) | new | mostly done 2026-12-24: `florentine-business.gdf` (16 families with Pucci, `wealth`; priorates left out, see cookbooks/data/README.md), `coleman.gdf`, `newcomb.gdf`, `emon.gdf`, `wtc-police-calls.gdf`, `mcfarland-classroom.gdf`, and our own `highschool-SIMULATED.gdf` (`make_school.py`) in place of faux.mesa.high; tests in `py/tests/test_workshop_data.py`. Left: faux.magnolia/dixon/desert.high look-alikes, Goeyvaerts, cohab, `makeSample()` entries |
+| 1 | **Workshop datasets** as small derived files with citations: full Florentine (16 families, marriage + business, wealth, priorates), Sampson's monks (3 waves), faux.mesa/magnolia/dixon/desert.high (synthetic; check terms), Coleman, newcomb, emon, karate's faction.id/role, the WTC police calls and classroom data (check sources) | ~30 (B) | new | mostly done 2026-12-24: `florentine-business.gdf` (16 families with Pucci, `wealth`; priorates left out, see cookbooks/data/README.md), `coleman.gdf`, `newcomb.gdf`, `emon.gdf`, `wtc-police-calls.gdf`, `mcfarland-classroom.gdf`, and our own `highschool-SIMULATED.gdf` (`make_school.py`) in place of faux.mesa.high; tests in `py/tests/test_workshop_data.py`. Left: faux.magnolia/dixon/desert.high look-alikes, Goeyvaerts, cohab, `makeSample()` entries; and for the temporal workshops short.stergm.sim, moodyContactSim, McFarland cls33 spells, windsurfers, msm.sim. Re-audit 2026-12-25: `florentine.gdf` plus `addNode("Pucci", wealth=3)` is R's flomarriage (edges -1.609); `karate.gdf` has `factionid` and `role`; 12 steps still wait on data |
 | 2 | **Formula statistics without fitting** (`summary(net ~ terms)`): `ergmStats(formula)` for the graph or each saved state | ~30 | new | done 2026-12-24 (`ergmStats(formula, states=, response=, bipartite=)`; MODEL_DSL_PLAN step 3) |
 | 3 | **REM simulation**: from a fit or given coefficients, new covariates, continuing an observed sequence | ~20 (B) | 4b | done 2026-12-24: `simulateEvents(fit or terms, coef=, prefix=, until=)`, covariates from node fields; left: time-varying covariates |
-| 4 | **Valued ERGMs** (ergm.count): edge-field response, reference measures, valued terms, simulation, GOF | ~12 (B) | 3 | done for counts (2026-12-24): `ergm(..., response=, reference=)`; left: `B()` with a threshold `form=`, ranks (ergm.rank) |
+| 4 | **Valued ERGMs** (ergm.count): edge-field response, reference measures, valued terms, simulation, GOF | ~12 (B) | 3 | done for counts (2026-12-24): `ergm(..., response=, reference=)`; left: `B()` with a threshold `form=`, ranks (ergm.rank); re-audit 2026-12-25: also simulating a valued model at chosen coefficients (`simulateERGM(formula, coef=)` takes no `response=`/`reference=`), `monitor=`, and speed (karate `sum + nonzero + nodefactor + absdiffcat + nodecovar` ran over 15 minutes) |
 | 5 | **REM terms**: participation shifts, recency, NTDegRec, sender/receiver covariates, fixed coefficients; `pShiftCount` | ~15 (B) | 4b | done 2026-12-24: rem.dyad's terms by name (all but OSPSnd and the group P-shifts), `fixed=`, `pShiftCount` |
 | 6 | **Multi-step TERGM simulation** with tracked statistics, saved as states or time ranges; simulation from a formula and coefficients; several networks at once with a statistics table | ~13 (B) | 4 | done 2026-12-24: `simulateTERGM(fit or formula, steps=, coef=, monitor=, ranges=)` saves states and/or time ranges (spells) and returns the statistics per step; `simulateERGM(fit, count=)`; left: EpiModel's dissolution approximation |
 | 7 | **REM timed likelihood and diagnostics**: exact timing, BIC/AICc, covariance, residuals, ranks, prediction rates | ~11 (B) | 4b | done 2026-12-24: `ordinal=False` with `end=`; AICc, BIC, `cov`, `residuals`, `ranks`, `predicted`, `match` |
-| 8 | **Time ranges as spells**: durations, `makeSnapshots` from ranges (interval, window, rule), temporal paths and reachability over ranges, forward reachable sets, time-varying attributes, spell import (wave lists, spell tables) | ~30 | new (DYNAMIC_PLAN) | done 2026-12-24 (DYNAMIC_PLAN item 16): ranges read as spells [onset, terminus); `spellTable`, `spellDurations(of=edges/spells/dyads/ties/nodes, counts=, start=, end=)`; `makeSnapshots(step=, window=, rule=any/all, start=, end=)` from ranges; `temporalReach/temporalPath/temporalCentrality` over spells with `stepTime=` and `backward=`; matches tsna/networkDynamic on three networks. Left: time-varying attributes, a spell-table/wave-list loader (today `addRange` in a loop) |
-| 9 | **ergmgp process simulation** (LERGM, CTERGM, CSTERGM, ...), dyad hazards | ~11 (B) | new (was "not planned") | open |
+| 8 | **Time ranges as spells**: durations, `makeSnapshots` from ranges (interval, window, rule), temporal paths and reachability over ranges, forward reachable sets, time-varying attributes, spell import (wave lists, spell tables) | ~30 | new (DYNAMIC_PLAN) | done 2026-12-24 (DYNAMIC_PLAN item 16): ranges read as spells [onset, terminus); `spellTable`, `spellDurations(of=edges/spells/dyads/ties/nodes, counts=, start=, end=)`; `makeSnapshots(step=, window=, rule=any/all, start=, end=)` from ranges; `temporalReach/temporalPath/temporalCentrality` over spells with `stepTime=` and `backward=`; matches tsna/networkDynamic on three networks. Left: time-varying attributes, a spell-table/wave-list loader (today `addRange` in a loop); 6 steps (re-audit 2026-12-25) |
+| 9 | **ergmgp process simulation** (LERGM, CTERGM, CSTERGM, ...), dyad hazards | ~11 (B) | new (was "not planned") | done 2026-12-25: `simulateEGP(formula or fit, coef=, time= or events=, process=LERGM/CRSAOM/CI/DS/CTERGM, duration=, checkpoints=, logSpaced=, runs=, monitor=, save=, ranges=)`, `Form(...) + Persist/Diss(...)` as the continuum STERGM (CDC/CFC as special cases), `egpHazard(..., toggles=)`; hazards equal ergmgp's for all processes, equilibria match ergm; left: an event-log table (spells give it), EGPRateEst (a loop over `runs=`), a bipartite constraint (2 steps) |
 | 10 | **Operator terms**: `F`, `S`, `Symmetrize`, `:`/`*` interactions, `Sum`/`Prod`, `nodecov(~x^2)` | 8 (B) | 2 | done 2026-12-24 except `Prod` and `Sum` with a weight matrix: `F(edges, absdiff(grade) < 1)`, `S(edges + mutual, group == "Turks")`, `S(cycle(4), tails, heads)`, `Symmetrize(terms, "strong")`, `a:b`, `a*b`, `Sum(terms, label, weights=)`, `nodecov(wealth^2)`; statistics and fits match ergm 4.12 |
-| 11 | **tergm operators** Diss, Cross, Change; Form-only fits; EGMME and offsets | ~12 (B) | 4, 2 | done 2026-12-24 except EGMME: `tergm(Form(...) + Persist(...))`, Diss, Cross, Change, one-operator fits, `offset()` with `offsetCoef=`; `ergmGOF(tergm fit)` per wave |
-| 12 | **ergm.ego**: ego/alter tables, population scaling, pseudo-population fit, resampling | 7 (B) | 6 | open |
-| 13 | **Timeline charts** (spell timeline, proximity, transmission) | 9 | new (DYNAMIC_PLAN item 9) | done 2026-12-24 except the proximity timeline: `plotSpells(of=edges/nodes/both)` (spell timeline), `plotTransmission()` (after `temporalReach`) |
+| 11 | **tergm operators** Diss, Cross, Change; Form-only fits; EGMME and offsets | ~12 (B) | 4, 2 | done 2026-12-24, EGMME 2026-12-25 (`tergm(..., estimate="EGMME", targets=, target=)`, separable models): `tergm(Form(...) + Persist(...))`, Diss, Cross, Change, one-operator fits, `offset()` with `offsetCoef=`; `ergmGOF(tergm fit)` per wave |
+| 12 | **ergm.ego**: ego/alter tables, population scaling, pseudo-population fit, resampling | 7 (B) | 6 | done 2026-12-25: `egoSample(n, replace=, data=)`, `egoData(egos, alters, aaties)`, `egoDegrees(by=, scaleto=, prob=)`, `egoMixing(rowprob=)`, `ergmEgo(e, formula, popsize=, ppopsize=)` (Krivitsky & Morris 2017 variance), `ergmGOF` (model, degree) and `simulateERGM(fit, count=, popsize=)` of an ego fit; matches ergm.ego 1.1.4. Left: sampling weights, directed ego data, writing ego tables |
+| 13 | **Timeline charts** (spell timeline, proximity, transmission) | 9 | new (DYNAMIC_PLAN item 9) | done 2026-12-24 except the proximity timeline: `plotSpells(of=edges/nodes/both)` (spell timeline), `plotTransmission()` (after `temporalReach`); left: proximity timeline, a statistics overlay in animations (4 steps) |
 | 14 | **Constraints** (fixed edges, Dyads, blocks, bd, degrees) | 4 (B) | 2 | done 2026-12-24 (STATNET_PLAN step 2) |
 | 15 | **Missing ties** (NA dyads, egocentric non-response) | 3 (B) | 2 | done 2026-12-24 (NA dyads; non-response as missing= nodes) |
-| 16 | **Multilayer and multi-network ERGMs** (L, CMBL, Networks/N, gofN) | 6 (B) | 5 | open |
+| 16 | **Multilayer and multi-network ERGMs** (L, CMBL, Networks/N, gofN) | 6 (B) | 5 | done 2026-12-25: `ergm(..., layers=relation)` with `L`, layer logic, `CMBL`, `mutualL`, `twostarL`; `ergm(..., networks=field)` with `N(terms, ~lm)`; `ergmGOF` per network (gofN); left: the Goeyvaerts data, gofN's autoplot |
 | 17 | **MCMC diagnostics** (trace, density, autocorrelation) | 3 | 2 | done 2026-12-24 (`ergmDiagnostics`) |
 | 18 | **GOF**: box-plot chart; the model's own terms as rows | 3 | new | done 2026-12-25: model terms as rows; `ergmGOF(fit, chart=true)` draws statnet's panels (boxes of the simulated values, the observed as a line) |
 | 19 | **latentSpace extensions**: Poisson/binomial, random effects, Bayesian posterior | 2 | 8 | open |
@@ -55,7 +93,10 @@ audits below); B marks gaps that block a core part of a workshop.
 | 23 | **Statistics over time** for any measure (transitivity, triad census per slice) | 7 | new | done 2026-12-24: `statsOverTime(states=..., measures=[transitivity, lambda: triadCensus(show=false), "edges + mutual"])`: any command, function or ergm formula per state (tSnaStats, tErgmStats) |
 | 24 | **SNA odds and ends**: dyad census, sna's reciprocity, copy a layout between graphs, R `.Rdata` reader | 4 | 7 | done 2026-12-25 but the `.Rdata` reader: `dyadCensus()`, `reciprocity("dyadic")` (also `dyadic.nonnull`, `edgewise`, `edgewise.lrr`, `correlation`; match sna), `copyLayout(graph)` |
 | 25 | **Cosmetic**: mp4/GIF movies, layout choice in `layoutStates` | 3 | n/a | done 2026-12-25: `startMovie(fps, "m.gif")` (animated GIF) or `"m.mp4"` (where the browser records MP4, else WebM); `layoutStates(layout=kkLayout)`, `layoutStates(weight=w, similarity=true)` |
-| 26 | **Bug: hidden edges in saved states** counted as ties by `tergm`, `tieChange` and others | 6 | n/a | fixed 2026-12-24 |
+| 26 | **Bug: hidden edges in saved states** counted as ties by `tergm`, `tieChange` and others | 6 | n/a | fixed 2026-12-24 for `tergm` (its fits on `makeSnapshots` states match R); `tieChange` still miscounts, see 29 |
+| 27 | **Box-plot and density charts** (`plotBox`, `plotDensity`) | 7 | new | open (re-audit 2026-12-25) |
+| 28 | **Diffusion over time-varying contacts** (rumour spreading over slices; a stochastic transmission tree) | 2 | new | open |
+| 29 | **Bug: `tieChange` on `makeSnapshots` states from ranges** counts no dissolutions: Sampson waves 1 to 2 give "22 formed, 0 dissolved, 55 kept" (truth 22, 20, 35; `ergmStats(states=)` and `tergm` on the same states are right) | 2 | n/a | open (found 2026-12-25) |
 
 Notes from the audits:
 - `subgraph(relation == "friends")` drops nodes with no friendship ties
@@ -100,9 +141,9 @@ Checked in sessions: CSV adjacency matrix with row names, node table with
 
 #### 1. Intro to SNA tools in R (network, sna, igraph, tidygraph)
 
-Summary: almost everything runs in GUESS today. The holes are the data in an
-`.Rdata` file, a dyad census, sna's dyadic reciprocity, and reusing one
-graph's coordinates for another.
+Summary: everything runs but the `.Rdata` step (dyad census, sna's
+reciprocity and `copyLayout` landed 2026-12-25; `dyadCensus` and `grecip`
+values re-checked against sna on samplk3).
 
 Datasets: `classroom-adjacency.csv`, `classroom-nodes.csv`,
 `classroom-edges.csv`. These are the workshop's own download (a school
@@ -149,12 +190,12 @@ can't open `.Rdata`.
 
 #### 2. Intro to ERGMs (ergm)
 
-Summary: the modelling core works. `ergm`, MPLE/MLE, `nodecov`,
-`nodefactor`, `nodematch(diff=true)`, `mutual`, `degree(1)`, `gwesp` and
-`ergmGOF` all run. The holes are the data (the Florentine attributes and
-business ties, faux.mesa.high, Sampson, faux.magnolia.high), the observed
-statistics of a formula, missing ties, MCMC diagnostics, and simulating many
-networks at once.
+Summary (re-audit 2026-12-25): runs end to end. Florentine (with Pucci
+added), business ties, Sampson, missing ties, `ergmStats`, `ergmDiagnostics`,
+`simulateERGM(count=)` and the GOF plot all work; the numbers checked match
+R (flomarriage edges -1.609, `edges + nodecov(wealth)` -2.595 and 0.0105).
+Left: faux.mesa.high and faux.magnolia.high (our simulated school stands in)
+and a density guard for the degeneracy demo.
 
 Datasets: `florentine` (flomarriage and flobusiness, 16 families with
 `wealth`, `priorates`, `totalties`; Padgett & Ansell 1993, Breiger & Pattison
@@ -170,35 +211,35 @@ republished, e.g. in UCINET's data). GUESS ships none of these.
 |---|---|---|---|
 | 1 | term help, keyword search of terms, term cross-reference | `help(ergm)` lists every term in one docstring | COSMETIC (no per-term page or keyword search) |
 | 2 | read Pajek files | `makeFromPajek(...)` | OK |
-| 3 | load florentine; print the network | `makeSample("florentine")` | GAP BLOCKER (data): 15 nodes, no `wealth`/`priorates`, no business network, so the workshop's numbers (edges = -1.609 on 16 nodes) can't be reproduced. Business ties: `makeFromGDF("florentine-business.gdf")` (16 families, `wealth`; 2026-12-24) |
-| 4 | plot with labels; size by wealth reusing the coordinates | `resize(wealth)` on the same graph keeps positions | OK once the data has `wealth` |
+| 3 | load florentine; print the network | `makeFromGDF("florentine.gdf"); addNode("Pucci", wealth=3)` gives R's flomarriage (16 families, 20 ties, `wealth`); business ties `makeFromGDF("florentine-business.gdf")` | OK (re-audit 2026-12-25; no `priorates`) |
+| 4 | plot with labels; size by wealth reusing the coordinates | `resize(wealth)` on the same graph keeps positions | OK |
 | 5 | `summary(net ~ edges + triangle)`: a formula's observed statistics without fitting | `ergmStats(edges + triangle)` (20, 3) | OK (2026-12-24) |
 | 6 | fit `edges`, read the summary | `fit = ergm("edges"); print(fit)` | OK (tested; prints estimate, s.e., z, p, log-likelihood, AIC) |
 | 7 | fit `edges + triangle` by MCMC MLE | `ergm("edges + triangle")` | OK (tested, 0.4 s) |
 | 8 | turn coefficients into tie probabilities (`plogis`) | Python on `fit.coef` | OK |
 | 9 | inspect the fit object (`coef`, components, `MCMCflag`) | `fit.coef`, `fit.se`, `fit.table`, `fit.method`, `fit.loglik` | OK |
-| 10 | `edges + nodecov('wealth')` | `ergm("edges + nodecov(wealth)")` | OK once the data has `wealth` |
-| 11 | load faux.mesa.high; plot coloured by Grade with a legend | `colorize(Grade)` | data: our simulated `highschool-SIMULATED.gdf` (`grade`, `sex`, `race`) stands in (2026-12-24); the numbers differ from faux.mesa.high |
+| 10 | `edges + nodecov('wealth')` | `ergm("edges + nodecov(wealth)")` | OK |
+| 11 | load faux.mesa.high; plot coloured by Grade with a legend | `colorize(Grade)` | PARTIAL (data): our simulated `highschool-SIMULATED.gdf` (`grade`, `sex`, `race`) stands in (2026-12-24); the numbers differ from faux.mesa.high |
 | 12 | `edges + nodefactor(Grade) + nodematch(Grade, diff=T) + nodefactor(Race) + nodematch(Race, diff=T)` | the same formula with `diff=true` | OK (-inf for terms no tie can change, as in statnet) |
 | 13 | frequency table of Race; `mixingmatrix(mesa, "Race")` | `groupStats(Race)`, `mixingMatrix(Race)` | OK |
-| 14 | Sampson's monks (directed), `edges + mutual` | `ergm("edges + mutual")` | OK; GAP BLOCKER (data) |
-| 15 | network with NA (unobserved) dyads; fit `edges` ignoring them; compare with NAs set to 0 | no way to mark a dyad unobserved | GAP BLOCKER (missing ties) |
-| 16 | flobusiness `edges + degree(1)` by MLE, then `mcmc.diagnostics` | `ergm("edges + degree(1)")` works; no trace or autocorrelation output | GAP BLOCKER (MCMC diagnostics); data: `florentine-business.gdf` (2026-12-24) |
-| 17 | refit with `MCMC.interval=1` to show bad mixing | `ergm(..., interval=1)` | OK (but nothing shows the bad mixing, see 16) |
-| 18 | `simulate(fit, nsim=10)`: 10 networks, their statistics vs the observed; plot the 7th | `simulateERGM(fit, seed=k)` draws one network into the graph (undo() restores) | GAP PARTIAL: no batch of networks with a statistics table |
+| 14 | Sampson's monks (directed), `edges + mutual` | `makeFromGDF("sampson.gdf"); remove(like3 != True); ergm("edges + mutual")` (samplk3) | OK (re-audit 2026-12-25) |
+| 15 | network with NA (unobserved) dyads; fit `edges` ignoring them; compare with NAs set to 0 | `ergm("edges", missing="na")` (an edge field marking unobserved pairs) | OK (gap 15) |
+| 16 | flobusiness `edges + degree(1)` by MLE, then `mcmc.diagnostics` | `makeFromGDF("florentine-business.gdf"); f = ergm("edges + degree(1)"); ergmDiagnostics(f)` (trace, density, autocorrelation, effective size) | OK (re-audit 2026-12-25) |
+| 17 | refit with `MCMC.interval=1` to show bad mixing | `ergm(..., interval=1)`, then `ergmDiagnostics(fit)` shows it | OK |
+| 18 | `simulate(fit, nsim=10)`: 10 networks, their statistics vs the observed; plot the 7th | `simulateERGM(fit, count=10, save=true)`: a table of statistics, draws saved as states sim1..sim10 (`loadState("sim7")`) | OK (re-audit 2026-12-25) |
 | 19 | `gof(fit)`: table and boxplot panels | `ergmGOF(fit, chart=true)`: the table (model statistics, degree, ESP, distance, p-values; observed counts link to nodes) and the box-plot panels (2026-12-25) | OK |
 | 20 | `gof(..., nsim=10)` | `ergmGOF(fit, samples=10)` | OK |
-| 21 | faux.magnolia.high `edges + triangle`: degeneracy demo with `MCMLE.maxit`, `density.guard` | `ergm("edges + triangle")` reports degeneracy or "did not converge" | PARTIAL: the control knobs (maxit, density guard, effectiveSize) aren't exposed; data gap |
-| 22 | `edges + gwesp(0.25, fixed=T)` with `MCMC.interval=10000`, `verbose=T` | `ergm("edges + gwesp(0.25)", interval=10000)` | COSMETIC: `fixed=true` is rejected ("gwesp has no option fixed="), though the fixed decay is what GUESS fits; no verbose trace |
+| 21 | faux.magnolia.high `edges + triangle`: degeneracy demo with `MCMLE.maxit`, `density.guard` | `ergm("edges + triangle", maxit=3, verbose=true)` | PARTIAL: `maxit=` and `verbose=` exist; no density guard or effectiveSize, so a degenerate run is slow (on the 200-node `highschool-SIMULATED.gdf` it ran over 10 minutes); data gap (no magnolia look-alike) |
+| 22 | `edges + gwesp(0.25, fixed=T)` with `MCMC.interval=10000`, `verbose=T` | `ergm("edges + gwesp(0.25, fixed=true)", interval=10000, verbose=true)` | OK (2026-12-24) |
 
 #### 3. Advanced ERGMs (constraints, operators, ergm.multi, missing data, layers)
 
-Summary: mostly blocked. This workshop is about ergm 4's machinery:
+Summary (re-audit 2026-12-25): runs but the cohab step (27), `Prod`, and the Goeyvaerts data. This workshop is about ergm 4's machinery:
 constraints, operator terms (`F`, `S`, `Symmetrize`, `Sum`/`Prod`,
 interactions), joint models of many networks (`Networks`/`N`, `gofN`),
 missing-data observation constraints, multilayer terms (`Layer`, `L`, `CMBL`,
 `mutualL`, `twostarL`), and fitting to target statistics on a 50,000-node
-pseudo-population. GUESS has the operator terms (built 2026-12-24); see the rows for the rest. What works: the plain terms and
+pseudo-population. GUESS has the operator terms (built 2026-12-24) and the multilayer and multi-network models (2026-12-25); see the rows for the rest. What works: the plain terms and
 the law-firm data (as `org-lawfirm.gdf`).
 
 Datasets: `faux.mesa.high`, `faux.dixon.high` (simulated, ergm); `coleman`
@@ -211,47 +252,49 @@ from ergm). GUESS has only Lazega.
 
 | step | what it does | GUESS | status |
 |---|---|---|---|
-| 1 | simulate from a fit with the edge count held fixed (`constraints = ~edges`) | none | GAP BLOCKER (constraints) |
+| 1 | simulate from a fit with the edge count held fixed (`constraints = ~edges`) | `ergm("edges + triangle", constraints="edges")`, then `simulateERGM(fit, count=3)` | OK (re-audit 2026-12-25) |
 | 2 | Coleman: two semesters as one block-diagonal network plus a Semester attribute | build with `addNode`/`addEdge` in Python | OK; data: `coleman.gdf` (edge booleans `fall`, `spring`; 2026-12-24) |
 | 3 | plot the adjacency matrix | `showMatrix()` | OK |
 | 4 | `edges + nodematch(Semester)` statistics; `mm(Semester, levels2=TRUE)` | `ergmStats("edges + nodematch(Semester) + mm(Semester, levels2=true)")` (2026-12-25) | OK |
 | 5 | check `edges` against a hand logit | `ergm("edges")` and Python | OK |
-| 6 | `constraints = ~Dyads(vary=~nodematch(Semester))`; `~blocks(Semester, levels2=...)` | none | GAP BLOCKER (constraints) |
-| 7 | Sampson plot with composite labels (number, group initial, name) | set `label` in a loop | OK; data gap |
+| 6 | `constraints = ~Dyads(vary=~nodematch(Semester))`; `~blocks(Semester, levels2=...)` | `ergm("edges", constraints="Dyads(vary=nodematch(Semester))")`, `constraints="blocks(Semester, levels2=[[1, 2], [2, 1]])"` on the two semesters as one 146-node network (edges -2.984, as R) | OK (re-audit 2026-12-25) |
+| 7 | Sampson plot with composite labels (number, group initial, name) | `sampson.gdf` (`group`, `cloisterville`), set `label` in a loop | OK |
 | 8 | the `F()` filter operator: a term counted only on dyads that pass a filter (`nodefactor==2`, `absdiff(Grade)<1`, `!nodefactor(~group!="Turks")`, ttriple outside cloisterville) | `ergmStats(F(edges, nodefactor(group, levels="Turks") == 2) + F(edges, not nodefactor(group != "Turks")) + F(ttriple, nodefactor(cloisterville) == 0))` (30, 30, 12 as R; strings take `!` and `~` too) | OK (2026-12-24); faux.mesa.high data gap |
 | 9 | `Symmetrize(~edges, "strong"/"weak")` with `mutual`/`edges` | `ergmStats(Symmetrize(edges, "strong") + mutual)` (28, 28), `"weak"` 60 | OK (2026-12-24) |
 | 10 | `S()` subgraph operator: `edges + mutual` inside the Turks; `cycle(4)` between two groups | `ergm(edges + mutual + S(edges + mutual, group == "Turks"))`; `S(cycle(4), group != "Turks", group == "Turks")` (3; 5 under `Symmetrize(..., "weak")`) | OK (2026-12-24); R's `tails ~ heads` is two arguments |
 | 11 | faux.dixon.high `edges + mutual + absdiff(grade) + Symmetrize(~absdiff(grade), "strong")` | `ergm(edges + mutual + absdiff(grade) + Symmetrize(absdiff(grade), "strong"))` | OK (2026-12-24); data gap |
 | 12 | interactions `nodefactor(Grade):nodefactor(Sex)`, `*`; `nodecov(wealth):nodecov(wealth)`; `nodecov(~wealth^2)` | `nodefactor(Grade, levels=true):nodefactor(Sex)`, `edges + nodefactor(Grade)*nodefactor(Sex)`; florentine `nodecov(wealth):nodecov(wealth) + nodecov(wealth^2)` (284058, 187814 as R) | OK (2026-12-24); dyad-independent terms only, as ergm's default |
 | 13 | `nodeifactor(group, levels=TRUE)` | `ergm("... + nodeifactor(group, levels=true)")` | OK |
-| 14 | `Sum()`/`Prod()` operators: weighted sums and products of statistics | `Sum(edges + mutual, "EdgesAndMutual")` (116), `Sum(nodeifactor(group, levels=true), "nf.L_T", weights=[1, 0, 1])`; no `Prod` | PARTIAL (`Prod` and a weight matrix left) |
+| 14 | `Sum()`/`Prod()` operators: weighted sums and products of statistics | `Sum(edges + mutual, "EdgesAndMutual")` (116), `Sum(nodeifactor(group, levels=true), "nf.L_T", weights=[1, 0, 1])`; `Prod` is "unknown term", a weight matrix "2 statistics but 4 weights" (re-audit 2026-12-25) | PARTIAL (`Prod` and a weight matrix left) |
 | 15 | `For()` loops in formulas | build the formula string in Python: `" + ".join(f"nodematch(group, diff=true, levels=['{v}'])" for v in groups)` | OK |
 | 16 | `absdiff(attr, pow=k)` | `absdiff(attr, pow=k)` (2026-12-25) | OK |
-| 17 | Goeyvaerts: a list of household networks with network attributes (weekday, included); filter and tabulate them | several graphs as tabs (`newGraph`, `use`), but no network-level fields or list operations | GAP PARTIAL; data gap |
-| 18 | `ergm(Networks(G) ~ N(~edges, ~I(n<=3)+I(n>=5)) + N(~mm(role, levels2=...) + F(~nodecov(age), ...) + kstar(2)) + N(~triangles, ~I(n>=6)))` | none | GAP BLOCKER (joint ERGM over many networks, network covariates) |
-| 19 | `gofN` per-network GOF and its autoplot against fitted values or n | none | GAP BLOCKER |
-| 20 | samplike `edges + mutual + transitiveties + cyclicalties`, `eval.loglik=TRUE` | `ergm("edges + mutual + transitiveties + cyclicalties")` (the terms: 2026-12-25; within MCMC error of R); no log-likelihood for dyad-dependent fits | OK; PARTIAL (loglik) |
-| 21 | one monk's row set to NA (non-response); fit with missing ties | none | GAP BLOCKER (missing ties) |
-| 22 | `obs.constraints = ~egocentric(~!refused, "out")`, also stored on the network | none | GAP BLOCKER (observation constraints) |
-| 23 | build a multilayer network: `Layer()` from networks, or from edge attributes; `network_view` | one graph with a `relation` field; `remove(relation != "friends")` keeps all 71 nodes; `subgraph(relation == "friends")` drops isolates (69 nodes, so different numbers); `expandLayers`, `layerStats` | OK / PARTIAL |
+| 17 | Goeyvaerts: a list of household networks with network attributes (weekday, included); filter and tabulate them | several networks in one graph, a node field naming each (as emon.gdf's `network`); network-level values are node fields with one value per network; `ergm(..., networks=field)` | OK / PARTIAL (no list operations on networks); data gap |
+| 18 | `ergm(Networks(G) ~ N(~edges, ~I(n<=3)+I(n>=5)) + N(~mm(role, levels2=...) + F(~nodecov(age), ...) + kstar(2)) + N(~triangles, ~I(n>=6)))` | `ergm("N(edges, ~I(n<=3)+I(n>=5)) + N(mm(role, levels2=...) + F(nodecov(age), ...) + kstar(2)) + N(triangles, ~I(n>=6))", networks=household)`; names as R (`N(I(n <= 3)TRUE)~edges`); emon: `N(edges, ~log(n)) + N(nodematch(sponsorship))` equals R | OK (2026-12-25); data gap |
+| 19 | `gofN` per-network GOF and its autoplot against fitted values or n | `ergmGOF(fit)` of a multi-network fit: rows "<network> <statistic>" with Pearson residuals, `GOF=triangle`; `chart=true` a panel per network | OK (2026-12-25) / COSMETIC (no residual-vs-fitted plot) |
+| 20 | samplike `edges + mutual + transitiveties + cyclicalties`, `eval.loglik=TRUE` | `ergm("edges + mutual + transitiveties + cyclicalties")` (within MCMC error of R); the log-likelihood, AIC and BIC by bridge sampling (`fit.loglik`) | OK (re-audit 2026-12-25) |
+| 21 | one monk's row set to NA (non-response); fit with missing ties | `ergm("edges + mutual", missing=[the monk])` (the ties he sends are unobserved) | OK (re-audit 2026-12-25) |
+| 22 | `obs.constraints = ~egocentric(~!refused, "out")`, also stored on the network | `ergm(..., missing=refused == true)` (nodes whose sent ties are unobserved); nothing is stored on the graph | OK (re-audit 2026-12-25) |
+| 23 | build a multilayer network: `Layer()` from networks, or from edge attributes; `network_view` | one graph with a `relation` field: `ergm(..., layers=relation)` makes each value a layer on all 71 nodes; `ergmStats(..., layers=relation)`; `expandLayers`, `layerStats` | OK (2026-12-25) |
 | 24 | plot each Lazega layer: colour by practice, size by status, shape by gender, office letter, legends | `colorize(practice)`, `resize`, shapes and labels from fields, `legends=` on export | OK / COSMETIC |
-| 25 | `L(~edges, ~f)`, `L(~edges, c(~f, ~a))`, `L(~edges, ~.)`, layer logic `f|a`, `a&c`, `xor(a,c)`, `t(a)` | for `f|a`: fit `edges` on a union subgraph (tested: 1109 ties). The rest: none | GAP BLOCKER (multilayer terms) |
-| 26 | `CMBL`, `mutualL`, `twostarL(type=out/in/path)` | none | GAP BLOCKER |
-| 27 | cohab: a 50,000-node pseudo-population fitted to `target.stats` with `bd(maxout=1)` and `blocks` constraints, `strat` proposals, MPLE start, SAN | none: no target-statistics fitting, constraints or SAN, and `MAX_NODES = 3000` | GAP BLOCKER |
+| 25 | `L(~edges, ~f)`, `L(~edges, c(~f, ~a))`, `L(~edges, ~.)`, layer logic `f|a`, `a&c`, `xor(a,c)`, `t(a)` | `L(edges, f)`, `L(edges, [f, a])` or `c(~f, ~a)`, `L(edges, ~.)`, `f|a`, `a&c`, `a&!c` (also `a & ~c`), `xor(a, c)`, `t(a)`, sums and comparisons; statistics equal R's | OK (2026-12-25) |
+| 26 | `CMBL`, `mutualL`, `twostarL(type=out/in/path)` | `CMBL()`, `mutualL([a, f])`, `twostarL([a, f], "out"/"in"/"path", distinct=)`; statistics equal R's, fits within MCMC error | OK (2026-12-25); mutualL's same/diff/by left |
+| 27 | cohab: a 50,000-node pseudo-population fitted to `target.stats` with `bd(maxout=1)` and `blocks` constraints, `strat` proposals, MPLE start, SAN | `target=`, `constraints="bd(maxout=1) + blocks(...)"` and `init=` exist; no `strat` proposal or SAN, `MAX_NODES = 3000`, no cohab data | GAP BLOCKER (gap 22, data) |
 
 #### statnetWeb feature list (skimmed)
 
 | feature | GUESS |
 |---|---|
-| load and edit network data from R, Excel or Pajek | Excel (`makeFromExcel`), Pajek (`makeFromPajek`), CSV and many more; R objects: no (gap 7) |
+| load and edit network data from R, Excel or Pajek | Excel (`makeFromExcel`), Pajek (`makeFromPajek`), CSV and many more; R objects: no (gap 24) |
 | plots and summaries of descriptive statistics | yes (fields, `graphStats`, `plot*`, `mixingMatrix`, `triadCensus`) |
 | compare with simple null models | `cugTest`, `triadCensus(trials=)` |
 | fit ERGMs | `ergm` |
-| diagnose specification and goodness of fit | `ergmGOF` (table); no MCMC diagnostics, no GOF plot |
-| simulate from models | `simulateERGM` (one network at a time) |
+| diagnose specification and goodness of fit | `ergmGOF(fit, chart=true)`, `ergmDiagnostics(fit)` |
+| simulate from models | `simulateERGM(fit, count=)` |
 | customize and download plots and summaries | `export*`, `figure`, `exportChart` |
 
 #### Gaps, ranked by the number of workshop steps they block
+
+As of the first audit (2026-12-24); the current ranking is at the top of this file.
 
 Count = steps in the tables above that the gap blocks or degrades (B = blocker
 steps).
@@ -286,11 +329,11 @@ steps).
    MLE then needs a second, constrained MCMC sample over the missing dyads
    (Handcock & Gile 2010); MPLE just drops them from `free`.
 6. **Multilayer ERGM terms `L`, `CMBL`, `mutualL`, `twostarL`, layer logic
-   (3 steps, all B):** STATNET_PLAN step 5. Represent layers as a stack of
+   (3 steps, all B; done 2026-12-25 as a block-diagonal network of layers):** STATNET_PLAN step 5. Represent layers as a stack of
    adjacency matrices over the `relation` field, toggle (layer, i, j), and
    compute term changes on the logical combination of layers.
 7. **Joint ERGM over many networks, `Networks()`/`N()` with network
-   covariates, and `gofN` (3 steps, all B):** STATNET_PLAN step 5. `_estimate`
+   covariates, and `gofN` (3 steps, all B; done 2026-12-25 with a node field naming the networks):** STATNET_PLAN step 5. `_estimate`
    already sums over a list of Problems (as tergm does). The missing parts are
    a list-of-graphs input, network-level fields, `N(term, ~netcov)` (scale
    each network's statistics by its covariate row), and per-network GOF.
@@ -340,39 +383,40 @@ workarounds or missing options. COSMETIC = R plotting or plumbing that doesn't m
 
 #### 1. Valued ERGMs (ergm.count, ergm.rank, latentnet)
 
-**Summary:** almost nothing past loading and drawing works. GUESS's ERGM handles binary ties only (no
-`response=`, no reference measure, no valued terms), so every model in the workshop is blocked. latentSpace
-covers only the binary, maximum-likelihood case.
+**Summary (re-audit 2026-12-25):** the ergm.count half runs: `ergm(..., response=, reference=)` with the valued
+terms, GOF, diagnostics and simulation; statistics and fits match ergm.count on Sampson and the karate club.
+Left: simulating a valued model from coefficients you choose (the reference-distribution demos), `B()`'s
+threshold form, `monitor=` on simulation, ergm.rank, and every latentnet extension (gap 19). The full karate
+model (`sum + nonzero + nodefactor + absdiffcat + nodecovar`) ran over 15 minutes without finishing; R takes
+seconds.
 
 **Datasets:**
-- Sampson's monks (`samplk1..3`, 18 nodes, 3 waves of liking, with `group`): not in GUESS. They are in
-  R's ergm package as .rda; UCINET's SAMPSON.DAT could be read with `makeFromDL` if supplied.
-- `zach`, the weighted karate club: `makeSample("karate")` has edge `weight`, which holds Zachary's
-  contexts counts (1-7, same as `contexts`), and node field `club`. It lacks `faction.id` (5 levels) and
-  `role`.
+- Sampson's monks: `cookbooks/data/sampson.gdf` (`like1`-`like3`, `nominations` = their sum, `group`).
+- `zach`, the weighted karate club: `karate.gdf` has edge `weight` (Zachary's contexts counts, 1-7) and node
+  fields `club`, `factionid` and `role`.
 - `newcomb` (Newcomb fraternity rankings, 17 nodes x 15 weeks, from ergm.rank): `cookbooks/data/newcomb.gdf` (2026-12-24), one edge per ordered pair with `rank0`-`rank15` (no week 9).
 
 | step | what it does | GUESS | status |
 |---|---|---|---|
-| Load Sampson | Three waves of monks' liking nominations | not bundled; `makeFromDL`/`makeFromMatrix` if files are supplied | PARTIAL (G12) |
+| Load Sampson | Three waves of monks' liking nominations | `makeFromGDF("sampson.gdf")` | OK (re-audit 2026-12-25) |
 | Sum the waves | Make one valued network: how many waves i named j (0-3) | load the three as tabs, then `combineGraphs(other, how="union")` (weights add), or parallel edges + `groupEdges()` | OK |
 | Edge list to network | Build a network from an (i, j, value) edge list | `makeFromCSV(..., weight=...)` | OK |
 | Plot valued ties | Edge shade/width by value, node colour by group, labels | `colorize`/`resize` on edge weight, `colorize(group)` | OK (COSMETIC) |
-| Plot weighted karate | Edge shade by contexts, nodes by faction | `colorize(weight)` on edges; no `faction.id` field | PARTIAL (G12) |
-| Valued summary statistic | Total of tie values (`sum`) for a chosen edge field | no formula-statistics command; `sum(e.weight for e in g.edges)` in Gython | PARTIAL (G3, G1) |
-| Reference distributions | Simulate one dyad's value under DiscUnif, Binomial, Geometric and Poisson references for given coefficients; histograms | no valued ERGM, no simulation from given coefficients | BLOCKER (G1, G3) |
-| Unbounded geometric trace | Show a geometric reference with coefficient 0 diverging (MCMC trace) | none | BLOCKER (G1, G5) |
+| Plot weighted karate | Edge shade by contexts, nodes by faction | `colorize(weight)` on edges, `colorize(factionid)` | OK |
+| Valued summary statistic | Total of tie values (`sum`) for a chosen edge field | `ergmStats("sum", response="nominations")` (168, as R) | OK |
+| Reference distributions | Simulate one dyad's value under DiscUnif, Binomial, Geometric and Poisson references for given coefficients; histograms | `simulateERGM(formula, coef=)` takes no `response=`/`reference=`, and a fit refuses `coef=` | PARTIAL (gap 4: valued simulation from given coefficients) |
+| Unbounded geometric trace | Show a geometric reference with coefficient 0 diverging (MCMC trace) | as above: no valued simulation at chosen coefficients | PARTIAL (gap 4) |
 | Search terms by keyword | List the valued terms | `help(ergm)` lists terms; no keyword search | COSMETIC |
-| Binomial(3) fit | `sum + nodematch(group, diff, form="sum")`: within-group tie strength | no valued ERGM | BLOCKER (G1) |
-| MCMC diagnostics | Trace and autocorrelation plots | none | PARTIAL (G5) |
-| Valued GOF | Goodness of fit of the valued model | `ergmGOF` is binary only | BLOCKER (G1, G6) |
-| Poisson fit (karate) | `sum + nodefactor(leader)` with contexts as counts | `leader` field can be made with `setField`; no valued ERGM | BLOCKER (G1) |
-| Zero inflation | Add `nonzero` to separate "any tie" from "how strong" | none | BLOCKER (G1) |
-| Equivalent forms | `form="nonzero"` versions and the `B()` operator (binary terms applied to a valued net) | none | BLOCKER (G1) |
-| Threshold terms | `B(~edges, ~atleast(k))` and a DiscUnif fit recovering the value proportions | none | BLOCKER (G1) |
-| Valued dyad-dependent terms | `mutual("min")`, `transitiveweights`, `cyclicalweights` | none | BLOCKER (G1) |
-| Covariates on counts | `absdiffcat`, `nodecovar(center, transform="sqrt")` under Poisson | binary `absdiffcat` only; no `nodecovar` | BLOCKER (G1) |
-| Simulate + monitor | Simulate 1000 networks' statistics, monitoring an extra statistic (`transitiveweights`); Monte Carlo p-value; density plot | `simulateERGM` draws one binary network into the graph; no `nsim`, `output="stats"` or `monitor=` | BLOCKER (G1, G3) |
+| Binomial(3) fit | `sum + nodematch(group, diff, form="sum")`: within-group tie strength | `ergm("sum + nodematch(group, diff=true, form='sum')", response="nominations", reference="Binomial(3)")` | OK |
+| MCMC diagnostics | Trace and autocorrelation plots | `ergmDiagnostics(fit)` | OK |
+| Valued GOF | Goodness of fit of the valued model | `ergmGOF(fit)`: model statistics, then degrees, ESP and distances of the nonzero network | OK |
+| Poisson fit (karate) | `sum + nodefactor(leader)` with contexts as counts | `ergm("sum + nodefactor(leader)", response="weight")` (-1.217, 1.433; R -1.220, 1.431; 60 s) | OK |
+| Zero inflation | Add `nonzero` to separate "any tie" from "how strong" | `+ nonzero` (Sampson `sum + nonzero + mutual(form='min')` matches R) | OK |
+| Equivalent forms | `form="nonzero"` versions and the `B()` operator (binary terms applied to a valued net) | `form="nonzero"`, `B(edges + mutual)` | OK |
+| Threshold terms | `B(~edges, ~atleast(k))` and a DiscUnif fit recovering the value proportions | `B(edges, atleast(2))` is refused; the valued term `atleast(2)` gives the same statistic (50); `reference="DiscUnif(0, 3)"` fits | PARTIAL (gap 4) |
+| Valued dyad-dependent terms | `mutual("min")`, `transitiveweights`, `cyclicalweights` | `mutual(form='min')`, `transitiveweights('min','max','min')`, `cyclicalweights(...)` (47, 96, 84, as R) | OK |
+| Covariates on counts | `absdiffcat`, `nodecovar(center, transform="sqrt")` under Poisson | `absdiffcat(factionid)`, `nodecovar(center=true, transform='sqrt')` (statistics equal R's); the full five-term fit didn't finish in 15 minutes | PARTIAL (speed) |
+| Simulate + monitor | Simulate 1000 networks' statistics, monitoring an extra statistic (`transitiveweights`); Monte Carlo p-value; density plot | `simulateERGM(fit, count=1000)` (model statistics); no `monitor=`: `save=true` then `ergmStats(..., states=, response=)`; no density chart | PARTIAL |
 | ergm.rank: CompleteOrder | Fit rank-order data (Newcomb) with `rank.nonconformity`, `rank.deference` | none; Newcomb data in `newcomb.gdf` (2026-12-24) | BLOCKER (G8) |
 | latentnet covariate-only | `ergmm(nodematch(group, diff))` compared with `ergm(edges + nodematch(group, diff=TRUE))` | `ergm("edges + nodematch(group, diff=true)")` (exact MLE, dyad-independent) | OK |
 | Latent clusters | `euclidean(d=2, G=3)`: positions plus 3 clusters, Bayesian | `latentSpace(dims=2, groups=3)` (MLE plus two-stage Gaussian clustering; hard assignment, no posterior) | PARTIAL (G7) |
@@ -386,10 +430,10 @@ covers only the binary, maximum-likelihood case.
 
 #### 2. ERGMs from egocentric data (ergm.ego, egor)
 
-**Summary:** the descriptive parts work if you have the whole network, but not from ego/alter tables, which is
-the point of the workshop. Every `ergm.ego` fit, simulation at a population size and ego resampling is
-blocked. The comparison fits on the whole network (`faux.magnolia.high`) can be done with `ergm`, apart
-from the missing data.
+**Summary (2026-12-25):** runs once the data is loaded: ego data from a graph (`egoSample`) or survey
+tables (`egoData`), the descriptives, `ergmEgo` fits, GOF, simulation at another population size and ego
+resampling. MCMC diagnostics of the fit work (`ergmDiagnostics`, re-audit 2026-12-25). Still missing: the
+workshop's datasets (our synthetic school stands in) and a Bernoulli-graph overlay on the degree plot.
 
 **Datasets:** `faux.mesa.high` (205 nodes, Grade/Race/Sex) and `faux.magnolia.high` (1461 nodes) come from
 R's ergm package (.rda). Neither is in GUESS, and GUESS has no .rda reader (G12). magnolia is within
@@ -397,71 +441,68 @@ R's ergm package (.rda). Neither is in GUESS, and GUESS has no .rda reader (G12)
 
 | step | what it does | GUESS | status |
 |---|---|---|---|
-| Load mesa, plot by grade | School friendship network, nodes coloured by grade | not bundled; `colorize(Grade)` once loaded | PARTIAL (G12) |
-| Network to ego data | Split a network into ego, alter and alter-alter tables (`as.egor`) | none; `egoStats()` summarises each ego network but makes no ego/alter tables | BLOCKER (G4) |
-| Write/read ego and alter CSVs, `egor()` | Build ego data from two survey-style tables (ego attributes; one row per named alter) | `makeFromCSV` builds a network, not ego data | BLOCKER (G4) |
+| Load mesa, plot by grade | School friendship network, nodes coloured by grade | `highschool-SIMULATED.gdf` stands in (our own synthetic school); `colorize(grade)` | PARTIAL (data) |
+| Network to ego data | Split a network into ego, alter and alter-alter tables (`as.egor`) | `egoSample()` (every node, or `egoSample(n, seed=)`) | OK |
+| Write/read ego and alter CSVs, `egor()` | Build ego data from two survey-style tables (ego attributes; one row per named alter) | `egoData("egos.csv", "alters.csv", "aaties.csv")` reads them; no writer (the CSVs come from the survey) | OK |
 | Ego attribute tables, barplots | Distribution of Sex, Race, Grade among egos | `plotSizes(Race)`, `plotDistrib`, `groupStats` | OK |
-| Ego vs alter race distribution | Compare the alters' composition with the egos' | on a whole network alters are nodes; no separate alter table | PARTIAL (G4) |
-| Mixing matrix | Cross-tabulate ties by Grade/Race, plus row proportions | `mixingMatrix(Grade)` on a whole network; no `rowprob` (divide by hand); not from ego data | PARTIAL (G4) |
+| Ego vs alter race distribution | Compare the alters' composition with the egos' | `egoMixing(e, "race")`: its rows are the egos' values, its columns the alters' | OK |
+| Mixing matrix | Cross-tabulate ties by Grade/Race, plus row proportions | `egoMixing(e, "race", rowprob=true)`, equal to egor's `mixingmatrix` | OK |
 | Edge count, mean degree | Ties = alters/2; mean degree | `density()`, degree fields, on a whole network | OK |
-| Degree distribution from egos | `degree(0:20)`, stratified `by="Sex"`, rescaled to a population (`scaleto`) | `plotFrequency(degree)` on a whole network; no stratification by a field, no scaling | PARTIAL (G4) |
+| Degree distribution from egos | `degree(0:20)`, stratified `by="Sex"`, rescaled to a population (`scaleto`) | `egoDegrees(e, by="sex", scaleto=1000, prob=true)` (a table; `plotFrequency` for the bars) | OK |
 | degreedist vs Bernoulli graph | Observed degrees against a same-density random graph (`brg=TRUE`) | `cugTest` compares measures with random graphs; no degree-distribution overlay | PARTIAL |
-| Fit `ergm.ego(edges)` | ERGM from ego data via a pseudo-population; `ppopsize`/`popsize` | none | BLOCKER (G4) |
-| MCMC diagnostics | Trace plots | none | PARTIAL (G5) |
-| GOF model / degree | Compare model terms and the degree distribution with simulations | `ergmGOF` has degree (also ESP, distance); no model-term GOF; not for ego fits | PARTIAL (G6, G4) |
-| `edges + degree(0)` and full model | `degree(0:1)`, `nodefactor(..., levels=-LARGEST)`, `nodematch` on Sex/Race/Grade | the terms exist for a whole-network `ergm`, `levels=-LARGEST` too (2026-12-25); no ego fit | BLOCKER (G4) |
-| Simulate, compare statistics | Simulate from the ego fit; compare term statistics; simulate at twice the population | `simulateERGM` (whole network, same size); no formula statistics; no `popsize=` | BLOCKER (G4, G3) |
+| Fit `ergm.ego(edges)` | ERGM from ego data via a pseudo-population; `ppopsize`/`popsize` | `ergmEgo(e, edges, popsize=, ppopsize=)` (`edges + degree(0) + nodematch(sex)` on 200 egos: 80 s) | OK |
+| MCMC diagnostics | Trace plots | `ergmDiagnostics(egofit)` | OK (re-audit 2026-12-25) |
+| GOF model / degree | Compare model terms and the degree distribution with simulations | `ergmGOF(egofit)`: model statistics and degrees against the ego data, scaled to the pseudo-population | OK |
+| `edges + degree(0)` and full model | `degree(0:1)`, `nodefactor(..., levels=-LARGEST)`, `nodematch` on Sex/Race/Grade | `ergmEgo(e, edges + degree([0, 1]) + nodefactor(race, levels=-LARGEST) + nodematch(sex))` (degree terms by MCMC) | OK |
+| Simulate, compare statistics | Simulate from the ego fit; compare term statistics; simulate at twice the population | `simulateERGM(egofit, count=, popsize=)`: a table of each draw's statistics, and the ego data's at that size; the network itself isn't drawn into the graph | OK |
 | Whole-network ERGM on magnolia | `degree(0:3) + nodefactor(Race, levels=TRUE) + nodematch + absdiff(Grade)` | `ergm(...)` with those terms (`levels=true` works) once data are loaded | OK, data PARTIAL (G12) |
-| Ego census fit, compare | `ergm.ego` on all egos, compare coefficients and SEs with the network fit | none | BLOCKER (G4) |
-| Sampled egos (N, N/4) | Resample egos with replacement, refit, compare SEs | none | BLOCKER (G4) |
+| Ego census fit, compare | `ergm.ego` on all egos, compare coefficients and SEs with the network fit | `ergmEgo(egoSample(), ...)` against `ergm(...)` (equal for dyad-independent terms) | OK |
+| Sampled egos (N, N/4) | Resample egos with replacement, refit, compare SEs | `ergmEgo(egoSample(50, replace=true, data=e), ...)` | OK |
 
 ---
 
 #### 3. ERGM generating processes (ergmgp, with tsna and ndtv)
 
-**Summary:** the workshop runs on continuous-time ERGM process simulation (`simEGP`/`simEGPTraj`), which GUESS
-lacks entirely. Once a simulated history exists as edge ranges or saved states, GUESS's states, temporal
-and movie tools cover much of the analysis (slices, reach, centrality over time, animation), but with point
-events rather than spells. The three ordinary ERGM fits (desert, emon, synthetic) mostly work, apart from
-data and `target.stats`.
+**Summary (re-audit 2026-12-25):** runs. `simulateEGP` writes the history as spells, and the tsna-style
+analysis (checkpoint statistics, durations, reach, path trees, statistics over time) reads them. Left: the
+faux.desert.high data, a bipartite constraint for the processes, and a box-plot chart.
 
 **Datasets:**
-- `flomarriage`: `makeSample("florentine")` has 15 nodes and 20 ties. R's version has 16 nodes; Pucci,
-  an isolate, is missing, so the dyad count (and EGPHazard's 120 rows) differs.
+- `flomarriage`: `makeFromGDF("florentine.gdf"); addNode("Pucci", wealth=3)` is R's 16 nodes and 20 ties.
 - `faux.desert.high` (107 nodes, directed): not in GUESS (G12). `emon` (the Drabek et al. EMON networks,
   from R's network package): `cookbooks/data/emon.gdf` (2026-12-24), all seven, node field `network`.
 - The 922-node synthetic bipartite network is made with `rgraph`: `makeRandomBipartite` covers it.
 
 | step | what it does | GUESS | status |
 |---|---|---|---|
-| CTERGM on 10 nodes | Continuous-time simulation of tie toggles under `edges` for 100 time units | none | BLOCKER (G2) |
-| CSTERGM formation/dissolution | Separable continuous-time process: formation `edges + nodematch(x)`, dissolution `edges + esp(0)`, given coefficients; plot | `tergm` fits discrete-time STERGMs; `simulateERGM(tergm fit)` takes one discrete step from a fit; no given coefficients, no continuous time | BLOCKER (G2, G3) |
-| Many trajectories, stats only | 100 runs; mean degree across runs; histogram | none (could loop one-step `simulateERGM` in Gython, but only from a fit) | BLOCKER (G2) |
-| LERGM checkpoints, log time | 150-node `kstar(2) + nsp(1:2)` run with 12 log-spaced checkpoints, plotted as panels | `stateGallery` would show the panels; no simulation | BLOCKER (G2) |
-| Change times and event history | Per-dyad last change time; a full toggle log | none; would map to edge ranges (`addRange`) | BLOCKER (G2) |
+| CTERGM on 10 nodes | Continuous-time simulation of tie toggles under `edges` for 100 time units | `simulateEGP(edges, coef=[-1], process="CTERGM", time=100, ranges=true)` (2026-12-25) | OK |
+| CSTERGM formation/dissolution | Separable continuous-time process: formation `edges + nodematch(x)`, dissolution `edges + esp(0)`, given coefficients; plot | `simulateEGP(Form(edges + nodematch(x)) + Persist(edges + esp(0)), coef=[...], time=)` (2026-12-25; ergmgp's dissolution formula is `Persist`) | OK |
+| Many trajectories, stats only | 100 runs; mean degree across runs; histogram | `simulateEGP(..., runs=100, save=false)`: a table with a block per run | OK (2026-12-25) |
+| LERGM checkpoints, log time | 150-node `kstar(2) + nsp(1:2)` run with 12 log-spaced checkpoints, plotted as panels | `simulateEGP(..., checkpoints=12, logSpaced=true)` saves states sim1..sim12, `stateGallery` (2026-12-25; dependent terms recompute all change statistics per toggle, so long 150-node runs are slow) | OK |
+| Change times and event history | Per-dyad last change time; a full toggle log | `simulateEGP(..., ranges=true)` writes every spell (`spellTable()`); last change = the latest onset or terminus | OK (2026-12-25) |
 | networkDynamic output, slice at t | Result as spells; extract the network at time 2pi | `showTime(t)` over edge ranges, once a history exists | OK (given data) |
-| Replay toggles to checkpoints | Apply event-history toggles to the start network (`ergm.godfather`) and plot 9 checkpoints | `showTime`/`saveState` per time with ranges; no toggle replay | PARTIAL (G2) |
-| Stats at checkpoints | `summary(traj ~ edges + kstar(2) + esp(1:3) + gwdegree)` for each checkpoint | no formula-statistics command; `analyzeStates` runs field-setting analyses per state | PARTIAL (G3) |
-| Within/between-group edges over time | Track two statistics through every toggle; log-time line plot | `statsOverTime` (fixed measures) + `plotLine`; no statistics-through-toggles | PARTIAL (G3) |
-| Tie durations | Spell durations with censoring; density plot | edges can carry ranges; no durations command (compute from `getRange` in Gython) | PARTIAL (G9) |
-| Forward reachability | Whom vertex 1 can reach over a window via time-respecting paths over spells | `temporalReach(source, time, start=, end=)`, but on point events, not spells (an active tie over an interval) | PARTIAL (G9) |
-| Reach distribution | Reach from random vertices at random start times; histogram | loop `temporalReach` in Gython; `plotHistogram` | PARTIAL (G9) |
-| Temporal path trees | `tPath` forward from 1; backward to 1 with "latest" departure | `temporalReach` stores `reached_by` (the forward tree); `temporalPath` needs a target; no backward/latest | PARTIAL (G9) |
-| Transitivity over time | `tSnaStats(gtrans)` at unit intervals | `statsOverTime(measures="clustering")` is average local clustering, not global transitivity; `transitivity()` returns a number, so `analyzeStates` can't store it | PARTIAL (G14) |
+| Replay toggles to checkpoints | Apply event-history toggles to the start network (`ergm.godfather`) and plot 9 checkpoints | `makeSnapshots(step=)` over the spells, or `checkpoints=9` (2026-12-25) | OK |
+| Stats at checkpoints | `summary(traj ~ edges + kstar(2) + esp(1:3) + gwdegree)` for each checkpoint | `ergmStats("edges + kstar(2) + esp([1,2,3]) + gwdegree(0.5)", states=["sim1", ...])`, or `monitor=` | OK (re-audit 2026-12-25) |
+| Within/between-group edges over time | Track two statistics through every toggle; log-time line plot | `simulateEGP(..., monitor=nodematch(x), checkpoints=<events>, logSpaced=true, save=false)`, then `plotLine(..., logX=true)` | OK (re-audit 2026-12-25) |
+| Tie durations | Spell durations with censoring; density plot | `simulateEGP(..., ranges=true)`, then `spellDurations("spells")` (censoring reported); histogram, no density curve | OK (re-audit 2026-12-25) |
+| Forward reachability | Whom vertex 1 can reach over a window via time-respecting paths over spells | `temporalReach(v, start=, end=, stepTime=)` over the spells | OK (re-audit 2026-12-25) |
+| Reach distribution | Reach from random vertices at random start times; histogram | loop `temporalReach(v, start=t)` in Gython; `plotHistogram` | OK |
+| Temporal path trees | `tPath` forward from 1; backward to 1 with "latest" departure | `temporalReach(v)` (`reached_by`), `temporalReach(v, backward=true)` (latest departure) | OK (re-audit 2026-12-25) |
+| Transitivity over time | `tSnaStats(gtrans)` at unit intervals | `makeSnapshots(step=1)`, then `statsOverTime(states=true, measures=lambda: transitivity())` | OK (re-audit 2026-12-25) |
 | Degree distribution over time | Per-slice degree; 9 histograms | `analyzeStates(degree)` + `plotHistogram` per state | OK (given states) |
 | Animate (render.d3movie) | Animate the dynamic network, coloured by x | `showTime`/`morph`/`startMovie`, `exportHTML(states=...)` | OK (COSMETIC) |
-| EGPHazard on flomarriage | Log-hazard of each dyad toggling under LERGM `edges + esp(0)`; top 10 | none (per-dyad change statistics x coefficients are computed inside `ergm` but not exposed) | BLOCKER (G10) |
+| EGPHazard on flomarriage | Log-hazard of each dyad toggling under LERGM `edges + esp(0)`; top 10 | `egpHazard(edges + esp(0), coef=[...])`, fastest first (2026-12-25; equal to ergmgp's) | OK |
 | Hazard heat-map plot | Colour dyads by hazard; draw the most likely new ties | `colorize` edges once the values exist; candidate (non-)ties need extra edges | COSMETIC (G10) |
-| EGPRateEst | Expected time for 100 events / events in 10 units | none | BLOCKER (G10, G2) |
-| Desert High ERGM | Directed: `mutual + absdiff + nodefactor(levels=-k) + nodematch(diff) + idegree(0:1) + odegree(0:1) + gwesp(0.1)` with stochastic-approximation control and `init=` | all terms exist; no `init=`/SA method (GUESS starts from the MPLE); data missing | PARTIAL (G12, G11) |
-| CDCSTERGM from an ERGM | Turn ERGM coefficients plus a dissolution rate into a continuous-time process; 12 months; movie | none | BLOCKER (G2) |
+| EGPRateEst | Expected time for 100 events / events in 10 units | `simulateEGP(..., events=100, runs=25, save=false)`, mean of the last rows' time (or `time=10`, mean of events) (2026-12-25) | OK (by hand) |
+| Desert High ERGM | Directed: `mutual + absdiff + nodefactor(levels=-k) + nodematch(diff) + idegree(0:1) + odegree(0:1) + gwesp(0.1)` with stochastic-approximation control and `init=` | all terms and `init=` exist (no SA method); faux.desert.high missing | PARTIAL (data) |
+| CDCSTERGM from an ERGM | Turn ERGM coefficients plus a dissolution rate into a continuous-time process; 12 months; movie | `simulateEGP(fit, duration=, time=12, checkpoints=12)` then `morph`/`startMovie` (2026-12-25) | OK |
 | BonPow over time | `bonpow` with negative exponent per quarter-month; per-node lines; lag-1 scatter and correlation; grade means | `powerCentrality(beta)` + `analyzeStates` + `plotTrajectory`/`plotScatter` (given states) | OK (given data) |
 | Synthetic bipartite ERGM from target stats | Fit `edges + degree(0, by="sex")` to target statistics (survey estimates), not an observed network | bipartite `ergm(..., bipartite=)`, `target=` and `degree(0, by=sex)` (2026-12-25); not checked on the workshop's data | PARTIAL |
 | Simulate start network | Draw a starting network from that fit | `simulateERGM(fit)` | OK |
-| Bipartite CDCSTERGM, 24 months, movie | as above | none | BLOCKER (G2) |
-| Mean outbreak size over time | sum of squared component sizes / n per month | `weakComponentClusters` per state + Gython arithmetic | PARTIAL (G14) |
+| Bipartite CDCSTERGM, 24 months, movie | as above | `simulateEGP` on the two-mode graph; it toggles every pair, so ties within a side can form (no bipartite constraint yet) | PARTIAL (2026-12-25) |
+| Mean outbreak size over time | sum of squared component sizes / n per month | `statsOverTime(states=[...], measures=lambda: sum(len(c)**2 for c in weakComponentClusters()) / len(g.nodes))` | OK (re-audit 2026-12-25) |
 | EMON ERGM + GOF | `nodecov(CRS) + nodefactor(Type) + nodematch(Loc) + gwesp(0.75)`; GOF panels | `ergm(...)`, `ergmGOF(fit, chart=true)` (model, degree, ESP and distance panels; 2026-12-25); data in `emon.gdf` (2026-12-24) | OK |
-| LERGM trajectories from empty | 25 runs of 150 events from the empty graph, 25 checkpoints; animate run 1; boxplots of statistics vs events | none | BLOCKER (G2) |
+| LERGM trajectories from empty | 25 runs of 150 events from the empty graph, 25 checkpoints; animate run 1; boxplots of statistics vs events | `simulateEGP(..., events=150, checkpoints=25, runs=25)` (run 1 saved as states) (2026-12-25); no boxplot chart | PARTIAL (chart) |
 
 ---
 
@@ -478,6 +519,8 @@ and use it in `ergm()`. GUESS: `registerTerm(name, stat, change=None)` in Python
 
 #### Gaps, ranked by how many workshop steps they block
 
+As of the first audit (2026-12-24); the current ranking is at the top of this file.
+
 Counts are the table rows above that cite the gap: rows marked BLOCKER / all rows citing it.
 
 1. **G1: Valued ERGMs (ergm.count).** 11 BLOCKER / 12 rows (valued workshop). A `response=` edge field;
@@ -491,7 +534,7 @@ Counts are the table rows above that cite the gap: rows marked BLOCKER / all row
    and an event log. Write the result as edge ranges (`addRange`) so `showTime`, `temporalReach` and movies
    work. Builds on `Problem.change_one`: a new module plus one or two commands. The plan lists ergmgp as
    "Not planned"; move it in if these workshops matter.
-3. **G4: Egocentric ERGM (ergm.ego).** 7 BLOCKER / 11 rows (ego workshop). Ego/alter table input (two
+3. **G4: Egocentric ERGM (ergm.ego).** Done 2026-12-25 (`egoSample`, `egoData`, `ergmEgo`). Was 7 BLOCKER / 11 rows (ego workshop). Ego/alter table input (two
    CSVs, or split from a whole network); ego-level statistics scaled to a population; `ergm.ego` (fit on
    a pseudo-population of size `ppopsize`, with the network-size offset); resampling egos; simulation at
    a given `popsize`. Already plan step 6.
@@ -541,7 +584,7 @@ and live sessions (2026-12-24).
 Status key: OK (a GUESS command does it) · PARTIAL (doable with a script or with options missing) ·
 BLOCKER (a core step can't be done) · COSMETIC (R plumbing or plot styling).
 
-#### What GUESS has for time (verified)
+#### What GUESS had for time (verified 2026-12-24; much has landed since, see the rows)
 
 - **Spells:** `addRange(obj, (lo, hi))` gives inclusive closed intervals and several per element. networkDynamic uses half-open [onset, terminus). `showTime(t)`, `statsOverTime()` and `slidingWindow(width=)` read ranges.
 - **Snapshots:** `saveState`, `loadState`, `morph`, `layoutStates`, `stateGallery` (the filmstrip), `exportHTML(states=True)` (an animated HTML player) and `startMovie` (WebM only).
@@ -555,7 +598,7 @@ BLOCKER (a core step can't be done) · COSMETIC (R plumbing or plot styling).
 
 #### 1. ndtv / tsna workshop (temporal network exploration and animation)
 
-Summary: the static parts, snapshots and animation are well covered by states, morph and the filmstrip. The tsna-style analysis is not: time slicing of spell data, spell durations, timelines, statistics over time and forward-reachable sets on spells are all missing.
+Summary: the static parts, snapshots and animation are well covered by states, morph and the filmstrip. Re-audit 2026-12-25: the tsna-style analysis (slicing spells, durations, spell timelines, statistics over time, forward reachable sets) now runs. Left: four datasets (short.stergm.sim, McFarland cls33 spells, windsurfers, msm.sim), a spell-table/wave loader and time-varying attributes, the proximity timeline, and diffusion over time-varying contacts.
 
 Datasets:
 
@@ -572,14 +615,14 @@ Datasets:
 
 | step | what it does | GUESS | status |
 |---|---|---|---|
-| 1 | Quick tour: load a sample dynamic network | no short.stergm.sim | BLOCKER (data) |
+| 1 | Quick tour: load a sample dynamic network | no short.stergm.sim; a look-alike: `makeFromGDF("florentine-business.gdf")`, then `simulateTERGM(Form(...) + Persist(...), coef=, steps=25, ranges=true)` (statnet's is a flobusiness STERGM simulation) | PARTIAL (data) |
 | 2 | Play it as an animation (render.animation / d3movie) | `layoutStates()`, then `morph` through states or `exportHTML(states=True)` | OK (once states exist) |
 | 3 | Filmstrip of slices | `stateGallery()` | OK |
 | 4 | Time prism (slices stacked in 3D) | — | COSMETIC |
 | 5 | Timeline of vertex and edge spells | `plotSpells("both")` | OK (2026-12-24) |
 | 6 | Proximity timeline (nodes as lines whose vertical distance tracks graph distance over time) | — | PARTIAL: no equivalent |
 | 7 | Spell table (onset, terminus, tail, head, duration) | `spellTable() >> table` (onset, terminus, from, to, duration, censoring) | OK (2026-12-24) |
-| 8 | Edges forming per step (tEdgeFormation), plotted | `tieChange(t, t+1)` in a loop, or `makeSnapshots(step=1)` and `tieChange` between states | PARTIAL (a loop) |
+| 8 | Edges forming per step (tEdgeFormation), plotted | `tieChange(t, t+1)` in a loop over states; `ergmStats("Form(edges)", states=)` is refused. Bug (re-audit 2026-12-25): on states made by `makeSnapshots` from ranges, `tieChange` counts no dissolutions | PARTIAL (a loop; gap 29) |
 | 9 | Transitivity over time (tSnaStats 'gtrans') | `makeSnapshots(step=1)`, then `statsOverTime(states=true, measures=lambda: transitivity(directed=true))` (blank where there are no two-paths; sna's gtrans gives 1) | OK (2026-12-24) |
 | 10 | Forward path from v13 with a step time of 1 (tPath) and plotPaths | `temporalReach(v13, stepTime=1)` over ranges (`arrival`, `reached_by`); colour by `arrival` | OK (2026-12-24) |
 | 11 | Build a network with edge spells (wheel) | `addEdge` plus `addRange(e, (1, 11))` | OK (closed intervals, not half-open) |
@@ -595,7 +638,7 @@ Datasets:
 | 21 | tErgmStats('edges', time.interval, aggregate.dur) | `makeSnapshots(step=, window=)`, then `statsOverTime(states=true, measures="edges + mutual")` (a formula, counted by ergmStats) | OK (2026-12-24) |
 | 22 | McFarland: 2.5-min slices, meandeg over time, three aggregation choices | data missing; mean degree = 2·edges/nodes from statsOverTime | BLOCKER (data), then PARTIAL |
 | 23 | Triad census over time slices | `statsOverTime(states=true, measures=lambda: triadCensus(show=false))` | OK (2026-12-24) |
-| 24 | pShiftCount (participation-shift census) | — | BLOCKER (small) |
+| 24 | pShiftCount (participation-shift census) | `pShiftCount("order")` (13 types) | OK (2026-12-24) |
 | 25 | edgeDuration, tiedDuration and vertexDuration (spells vs edges, counts, histograms) | `spellDurations("edges"/"spells"/"dyads"/"ties"/"nodes", counts=)` | OK (2026-12-24) |
 | 26 | tPath from v13: plot the path tree and the transmission timeline | `temporalReach(v13)`, then `plotTransmission()`; tree with `reached_by` and `dotLayout` | OK (2026-12-24; the tree by hand) |
 | 27 | tReach: fraction of nodes reachable | `temporalCentrality()` over ranges → `temporal_reach` (+ 1 for tReach, which counts the node itself) | OK (2026-12-24) |
@@ -613,38 +656,30 @@ Datasets:
 | 39 | McFarland from TSV vertex and edge spells with TEAs (weight, interaction_type) | no spell-table importer; TEAs → per-state fields | PARTIAL |
 | 40 | Aggregate edge colour and width from TEAs over an interval | script | PARTIAL |
 | 41 | Read Pajek Time.net into a dynamic network | `makeFromPajek(download(url))` gives ranges | OK |
-| 42 | Fit a STERGM with EGMME on flobusiness, simulate 25 slices, plot stats, animate with show.stats | no EGMME, no offset, no multi-step simulation recorded as spells; see the tergm table | BLOCKER |
+| 42 | Fit a STERGM with EGMME on flobusiness, simulate 25 slices, plot stats, animate with show.stats | `tergm(..., estimate="EGMME", targets=)`, `simulateTERGM(fit, steps=25, monitor=)` (2026-12-25); no live statistics overlay | PARTIAL |
 | 43 | Rumour spreading over the windsurfers' time-varying contacts (custom loop with probability p) | `spread()` runs on a static graph only; a Python loop over `showTime` slices with fields works | PARTIAL |
 | 44 | Transmission tree: build it, dot layout, morph from the aggregate network to the tree | `temporalReach` → `reached_by`; `dotLayout`; two `saveState`s plus `morph` | PARTIAL (the deterministic reach, not a stochastic tree) |
 | 45 | Colours with transparency, backgrounds | built in | OK |
 
 #### 2. tergm workshop (TERGMs: Form, Persist, Diss, Cross, Change)
 
-Summary: a Form + Persist CMLE fit on panel waves works, after building the waves with `remove()` (see the bug). Everything else is missing:
-
-- the Diss, Cross and Change operators (done 2026-12-24);
-- EGMME (offsets done 2026-12-24);
-- multi-step simulation with monitored statistics (done 2026-12-24: `simulateTERGM`);
-- the ergm statistics summary (`summary(formula)`, `tErgmStats`);
-- spell durations;
-- the `cyclicalties` and `transitiveties` terms;
-- forward reachable sets on spell data.
+Summary (re-audit 2026-12-25): runs end to end on `sampson.gdf` and `florentine-business.gdf`; the CMLE fits match R's tergm. Left: moodyContactSim and short.stergm.sim (simulated look-alikes possible), a proximity timeline, a statistics overlay in animations, FRS trees drawn by hand, and the `tieChange` bug on range snapshots (gap 29).
 
 Datasets:
 
 | Dataset | In GUESS? | Source |
 |---|---|---|
-| samplk1/2/3 (Sampson monks, 18 nodes, 3 directed waves) | no | ergm package; also UCINET/Pajek copies, loadable as matrices |
+| samplk1/2/3 (Sampson monks, 18 nodes, 3 directed waves) | `sampson.gdf` (`like1`-`like3`) | ergm package; Sampson 1968 |
 | moodyContactSim | no | tsna/networkDynamic |
 | short.stergm.sim | no | networkDynamic |
 | flobusiness plus `wealth` | `florentine-business.gdf` (2026-12-24) | ergm package |
 
 | step | what it does | GUESS | status |
 |---|---|---|---|
-| 1 | Load 3 Sampson waves and combine them into one dynamic network | load matrices; build states with `remove()` + `saveState` (not `showTime`, see the bug) | BLOCKER (data), then PARTIAL |
+| 1 | Load 3 Sampson waves and combine them into one dynamic network | `makeFromGDF("sampson.gdf")`, `addRange(e, (k - 1, k))` for each wave k where `like<k>`, then `makeSnapshots(step=1, start=0, end=3)` (states 0, 1, 2) | OK (re-audit 2026-12-25; a loop, no wave loader) |
 | 2 | Extract the network at each time and plot the 3 waves plus the collapsed network | `stateGallery()`, `sideBySide`; collapsed = union graph | OK |
 | 3 | Degree per wave (tSnaStats degree) | `analyzeStates(degree)` + `plotTrajectory` | OK |
-| 4 | summary(net ~ edges + triangle) and tErgmStats over waves | no ergm statistics summary; edge count and triangles by hand | PARTIAL |
+| 4 | summary(net ~ edges + triangle) and tErgmStats over waves | `ergmStats("edges + triangle")`, `ergmStats(..., states=["0", "1", "2"])` (55, 57, 56 edges) | OK (re-audit 2026-12-25) |
 | 5 | Forward reachable set from v1 (tPath fwd), plot, overlay on the collapsed network | ranges per wave (`addRange(e, (k - 1, k))`), `temporalReach(v1)`; colour by `arrival` | OK (2026-12-24; on Sampson's waves the tdist and previous vectors equal tsna's) |
 | 6 | moodyContactSim: FRS from v1 and v10, overlay both | data missing; then as 5 | BLOCKER (data), then OK |
 | 7 | FRS as a hierarchical tree (Graphviz dot) | `reached_by` → tree graph, then `dotLayout` | PARTIAL |
@@ -652,18 +687,18 @@ Datasets:
 | 9 | Animate short.stergm.sim; proximity timeline | `morph`/`exportHTML(states=True)`; no proximity timeline | PARTIAL |
 | 10 | NetSeries (panel container) | states | OK |
 | 11 | Draw a cyclical and a transitive triad with fixed coordinates | `addNode` with x and y set | OK |
-| 12 | Form(edges+mutual+cyclicalties+transitiveties) + Persist(same), CMLE | `tergm("edges+mutual+...", ...)`: `cyclicalties` and `transitiveties` are not terms | BLOCKER (two terms) |
+| 12 | Form(edges+mutual+cyclicalties+transitiveties) + Persist(same), CMLE | `tergm("Form(edges + mutual + cyclicalties + transitiveties) + Persist(...)", states=["0", "1", "2"])`: within MCMC error of R (Form edges -3.47 vs -3.47, Persist transitiveties 0.47 vs 0.51) | OK (re-audit 2026-12-25) |
 | 13 | Cross(...) + Change(...) CMLE | `tergm(Cross(...) + Change(...), states=[...])` | OK (2026-12-24) |
-| 14 | EGMME: fit Form(edges+gwesp) + Persist(offset(edges)) from one cross-section, with targets and an SA progress plot | no EGMME, no `offset()`, no targets | BLOCKER |
-| 15 | mcmc.diagnostics plots | no trace or autocorrelation chart (STATNET_PLAN step 2) | BLOCKER |
-| 16 | simulate(egmme.fit, time.slices = 1000) | `simulateTERGM(fit, steps=1000, ranges=true)` (about 20 s on 18 nodes); no EGMME fit | PARTIAL (EGMME) |
-| 17 | Animate 25 slices with show.stats and vertex size by log(wealth) | states + `morph`; no live statistics overlay; wealth missing | PARTIAL |
+| 14 | EGMME: fit Form(edges+gwesp) + Persist(offset(edges)) from one cross-section, with targets and an SA progress plot | `tergm(Form(edges + gwesp(0.5)) + Persist(offset(edges)), estimate="EGMME", targets=edges + gwesp(0.5), offsetCoef=[2.2])` (2026-12-25); `fit.trace` (a row per iteration) for the progress plot, `ergmDiagnostics(fit)` for the final run; `gwesp(0)` is refused (decay above 0) | OK |
+| 15 | mcmc.diagnostics plots | `ergmDiagnostics(tergmFit)` | OK (re-audit 2026-12-25) |
+| 16 | simulate(egmme.fit, time.slices = 1000) | `simulateTERGM(fit, steps=1000, ranges=true)` (about 20 s on 18 nodes) | OK (2026-12-25) |
+| 17 | Animate 25 slices with show.stats and vertex size by log(wealth) | states + `morph`, size from a `log(wealth)` field (`florentine-business.gdf`); no live statistics overlay | PARTIAL (overlay) |
 | 18 | Compare target statistics with the simulated mean; plot the statistics over time | `simulateTERGM(..., monitor=)` table, then `plotLine` | OK (2026-12-24) |
 | 19 | Mean duration from the simulated spells (direct vs edgeDuration) | `simulateTERGM(..., ranges=true)`, then `spellDurations("spells")` | OK (2026-12-24) |
 | 20 | Get the formation coefficients from an ERGM fit, adjust them by −log(100) | `ergm(...)` then `fit.coef` | OK |
 | 21 | Simulate 10,000 slices from a formula with user coefficients, Form+Persist vs Form+Diss | `simulateTERGM(Form(...) + Diss(...), coef=[...], steps=, monitor=)` (slow at 10,000) | OK (2026-12-24) |
 | 22 | Compare equilibrium statistics and durations, Persist vs Diss | statistics from 21; durations from `ranges=true` and `spellDurations` | OK (2026-12-24) |
-| 23 | Formation, dissolution and edge counts between two waves (tEdgeFormation/Dissolution) | `tieChange("w1","w2")` | OK (with states built by removal) |
+| 23 | Formation, dissolution and edge counts between two waves (tEdgeFormation/Dissolution) | `tieChange("w1","w2")` | OK with states built by removal; wrong on `makeSnapshots` states from ranges (gap 29) |
 | 24 | Hand-computed form/diss/cross/change probabilities (xor network, dyad count) | from the `tieChange` counts plus n(n−1) | OK (arithmetic) |
 | 25 | Form(~edges) CMLE fit | `tergm(Form(edges), states=[...])` | OK (2026-12-24) |
 | 26 | Simulate 1000 steps from the form fit, monitor edges, line plot against the target | `simulateTERGM(fit, steps=1000, monitor=edges)` from the graph (`loadState` the start) + `plotLine` | OK (2026-12-24) |
@@ -725,11 +760,11 @@ Datasets:
 
 Summary: this workshop is almost entirely "fit a REM, then simulate under altered coefficients or covariates, replicated". Without REM simulation (plus the missing terms above), every experiment is blocked. (Built 2026-12-24 as `simulateEvents`; left: the data, time-varying covariates and a boxplot chart.) The replication loops, betweenness/degree correlations and t-tests are easy in Python inside GUESS.
 
-Datasets: the same WTC and Class data, from `in_silico_experiments_tutorial.RData`; not in GUESS.
+Datasets: the same WTC and Class data, from `in_silico_experiments_tutorial.RData`; in GUESS as `wtc-police-calls.gdf` and `mcfarland-classroom.gdf`.
 
 | step | what it does | GUESS | status |
 |---|---|---|---|
-| 1 | Load events and covariates; plot the valued networks | CSV + `simplify` + `colorize` | BLOCKER (data), then OK |
+| 1 | Load events and covariates; plot the valued networks | `makeFromGDF("wtc-police-calls.gdf")`, `makeFromGDF("mcfarland-classroom.gdf")`, `simplify` + `colorize` | OK (re-audit 2026-12-25) |
 | 2 | Fit the full WTC model (CovInt, 3 P-shifts, 2 recency terms, NTDegRec) | `relationalEvents(order, stats=["CovInt(icr)", "PSAB-BA", "PSAB-BY", "PSAB-AY", "RRecSnd", "RSndSnd", "NTDegRec"], nodes="all")`: R's wtcfit6 (BIC 2319.49) | OK |
 | 3 | Rank histogram, ECDF, predicted.match | `fit["ranks"]`, `fit["match"]` | OK |
 | 4 | Fit the full Class model (timed; CovSnd/CovRec; recency; P-shifts) | `ordinal=False` and the terms | OK |
@@ -749,6 +784,8 @@ Datasets: the same WTC and Class data, from `in_silico_experiments_tutorial.RDat
 
 #### Deduplicated gaps, ranked by the number of workshop steps they block or hamper
 
+As of the first audit (2026-12-24); the current ranking is at the top of this file.
+
 Each count is the number of steps above (BLOCKER or PARTIAL) where the gap is a cause. One step can count toward several gaps.
 
 | # | Gap | Steps | Kind | What building it would take |
@@ -765,7 +802,7 @@ Each count is the number of steps above (BLOCKER or PARTIAL) where the gap is a 
 | 10 | **States from `showTime`/`makeSnapshots` keep hidden edges, so `tergm` and `tieChange` count them** (bug) | 6 | BUG | In `tergm`/`tieChange` (and anything else reading `state.edges`), skip elements saved as hidden, or make `makeSnapshots` store absence. A one-line filter plus a test. |
 | 11 | **tergm operators**: Diss, Cross, Change, Form-only/Persist-only fits | 8 | BLOCKER/PARTIAL | Generalise `tergm` to `tergm("Form(...) + Persist(...)")` formula parsing. Diss = negated Persist; Cross = pooled ergm on waves 2..T; Change = ergm on xor(y0, y1) with y0 fixed. Each is a `Problem` with a different free set and y. |
 | 12 | **Timeline charts** (done 2026-12-24 but the proximity timeline and the time prism: `plotSpells`, `plotTransmission`) (spell timeline, proximity timeline, transmission timeline, time prism) | 9 | PARTIAL/COSMETIC | DYNAMIC_PLAN item 9 (event timeline); proximity timeline = 1-D MDS per slice joined as lines; transmission timeline = `plotScatter(arrival, generation)` from `temporalReach`. |
-| 13 | **EGMME + offset coefficients** (fit dynamic parameters from one cross-section to target statistics; MCMC/SA diagnostics plots) | 4 | BLOCKER | Stochastic approximation over the multi-step simulator (gap 4). `offset()` is already planned in STATNET_PLAN step 2. Diagnostics: trace chart of simulated statistics. |
+| 13 | **EGMME + offset coefficients** (done 2026-12-25: `tergm(..., estimate="EGMME", targets=, target=)`, `fit.trace`) (fit dynamic parameters from one cross-section to target statistics; MCMC/SA diagnostics plots) | 4 | BLOCKER | Stochastic approximation over the multi-step simulator (gap 4). `offset()` is already planned in STATNET_PLAN step 2. Diagnostics: trace chart of simulated statistics. |
 | 14 | **Time-varying attributes** (TEAs on single elements; when.attrs.match; per-slice aggregation of TEA values) | 5 | PARTIAL | A field value per range or state (`value@t`); per-state fields already cover animation. Low priority. |
 | 15 | **Statistics over time beyond the fixed six** (done 2026-12-24: `statsOverTime(measures=...)`) (gtrans, triad census per slice, arbitrary measure per slice) | 5 | PARTIAL | `statsOverTime(measures=<any command or lambda>)` running in `shownOnly()` for each slice (`analyzeStates` does this for node fields only). |
 | 16 | **Missing workshop datasets** (partly done 2026-12-24: samplk as sampson.gdf, flobusiness+wealth as florentine-business.gdf, WTC as wtc-police-calls.gdf, Class as mcfarland-classroom.gdf; left: short.stergm.sim, moodyContactSim, McFarland cls33 spells, windsurfers, msm.sim; the simulated ones via `simulateTERGM(..., ranges=true)`) | 12 (loads) | BLOCKER (data) | Add small derived CSV/GDF files to cookbooks/data (check licences; most are in GPL R packages, so recreate them from the original publications, e.g. Sampson 1968, Padgett, Freeman's windsurfers, McFarland, Butts 2008 WTC). Simulated ones can be regenerated by GUESS once gap 4 exists. |

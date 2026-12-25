@@ -1797,6 +1797,84 @@ to say anything about schools. A group with no ties inside (or no ties
 at all) gives an infinite coefficient: drop the level, or merge small
 groups, before comparing.
 
+## A network model from a survey of individuals (egocentric ERGM) [Advanced]{.level}
+
+**You have** a survey, not a network: each respondent (an *ego*) named
+their contacts (*alters*) and described them. **You want** a network
+model of the whole population all the same.
+
+::: ingredients
+**Ingredients:** `highschool-SIMULATED.gdf` · `egoSample` · `egoMixing` · `ergmEgo` · `ergmGOF`
+:::
+
+Krivitsky and Morris (2017) showed that many ERGM terms can be
+estimated from ego reports alone, because each term is a sum of what
+each ego sees: their number of ties, the groups their contacts belong
+to, whether they have any ties at all. statnet's ergm.ego workshop
+follows this. To check it against a known answer, take a survey of 80
+students from the simulated school, where the whole network is known:
+
+```python
+makeFromGDF("highschool-SIMULATED.gdf")
+e = egoSample(80, seed=1)
+egoMixing(e, "race")
+```
+
+`egoSample` draws 80 egos and records, for each, their own fields, their
+friends' fields and which of their friends are friends with each other.
+`egoMixing` counts egos' reports by race: White students named White
+friends 131 times out of 183. Now fit a model as if this were all we
+had, and the same model on the whole network:
+
+```python
+f80 = ergmEgo(e, edges + nodefactor(sex) + nodematch(race) + absdiff(grade))
+whole = ergm(edges + nodefactor(sex) + nodematch(race) + absdiff(grade))
+```
+
+The ego fit's first row, `offset(netsize.adj)`, scales the model to a
+population: its `edges` coefficient, 1.78, describes a population where
+a student would have the same expected number of friends whatever its
+size. Subtract the log of the school's size to compare: 1.78 − log(200)
+= −3.52, against −3.41 from the whole network. Same race: 1.01 against
+1.10. A grade apart: −1.77 against −1.59. Boys: 0.47 against 0.22. Each
+is within about one standard error, and the standard errors are one and a
+half to three times as large, as they should be from 80 students out of 200.
+They allow for which egos happened to be sampled.
+
+Terms about each ego's degree also work:
+
+```python
+f2 = ergmEgo(e, edges + degree(0) + nodematch(race))
+ergmGOF(f2)
+```
+
+Isolated students are more common than ties alone would predict (+1.94).
+`ergmGOF` simulates whole networks from the fit and compares them with
+the egos' reports: every degree from 0 to 11 is inside the simulated
+range. Degree 12 is the exception: one student named 12 friends, and no
+simulated network had anyone with that many.
+
+**How it works.** An ego reports their degree, their own fields and
+their alters' fields; with friends' ties to each other, also triangles
+through themselves. Terms that are sums over egos of these (edges,
+nodefactor, nodematch, nodemix, absdiff, degree, concurrent, gwdegree,
+and with alter–alter ties, triangles and gwesp) can be scaled up from
+the sample. The fit builds a pseudo-population of the chosen size
+(`popsize=`; by default the sample's) whose statistics match the scaled
+targets.
+
+**Variations.** `egoData(egos, alters, aaties)` reads a real survey from
+three tables (egos, alters with their ego's id, ties between alters).
+`egoDegrees(e, by=sex)` gives the degree distribution by group.
+`simulateERGM(f80, popsize=1000)` draws a larger population.
+`egoSample(80, data=e, replace=true)` resamples egos, to see how much
+the estimates move.
+
+**Pitfalls.** Closure terms such as `gwesp` need ties between alters,
+which many surveys don't ask about; they also fit slowly (minutes for
+200 egos). Egos must be a random sample of the population. The data
+here are simulated: use them to learn the method.
+
 ## Which ERGM fits better, and can I trust it? [Advanced]{.level}
 
 **You have** a network and more than one ERGM that might explain it.
@@ -2183,6 +2261,77 @@ as completed.
 **See also.** [How do ties form, and how long do they last?
 (TERGM)](#how-do-ties-form-and-how-long-do-they-last-tergm-advanced) and
 [*Kitchen: Show a network as of a date*](GUESS-for-core.html#show-a-network-as-of-a-date-intermediate).
+
+## Let a network change in continuous time [Advanced]{.level}
+
+**You have** a network observed once, and a model of it. **You want** to
+watch it change: ties forming and ending one at a time, at moments of
+their own, while the network keeps the structure the model describes.
+
+::: ingredients
+**Ingredients:** `florentine.gdf` · `ergm` · `egpHazard` · `simulateEGP` · `spellDurations`
+:::
+
+An ERGM describes which networks are likely, not how one turns into
+another. Butts's *ERGM generating processes* (statnet's ergmgp) add the
+missing piece: each pair of nodes switches its tie on or off at a rate
+set by the model, and run long enough the network is a draw from the
+ERGM. Fit the Florentine marriages, then say how long a marriage tie
+lasts on average, here 12 time units:
+
+```python
+makeFromGDF("florentine.gdf")
+fit = ergm(edges + gwesp(0.5))
+egpHazard(fit, duration=12, toggles="nulls") >> table
+```
+
+`egpHazard` lists each pair's rate on the log scale, fastest first;
+`toggles="nulls"` keeps only pairs without a tie. Medici–Guadagni and
+Tornabuoni–Albizzi come first (−3.83, a wait of about 46 time units on
+average): they share two partners, and `gwesp` rewards closing the
+triangles. Every existing tie ends at the same rate, 1/12, because
+`duration=` fixes it. Now run the process:
+
+```python
+simulateEGP(fit, duration=12, time=120, checkpoints=12, ranges=true, seed=3)
+spellDurations("spells")
+```
+
+393 ties formed or ended over 120 time units, and every 10 units a state
+was saved (`sim1` to `sim12`). The table holds the counts at each
+checkpoint: the network wanders between 14 and 24 ties, around
+the 20 the families actually had. Over a longer run (`time=1000`) the
+average is 20.8, as the model says it should be. `ranges=true` wrote
+the history as spells, so the tools of [How long do ties last, and who
+can reach whom in
+time?](#how-long-do-ties-last-and-who-can-reach-whom-in-time-advanced)
+apply: the 216 spells lasted 10.4 on average, short of 12 because
+spells cut by the end of the run are counted as they stand.
+
+**How it works.** The simulation waits an exponential time at the total
+rate of all pairs, then picks one pair in proportion to its rate and
+switches it (the Gillespie method). With `duration=D`, ties end at rate
+1/D and form at a rate set by the ERGM, so that the network over time
+has the ERGM's distribution. `process=` picks other rules from ergmgp:
+`"LERGM"` (the default without `duration=`), `"CI"`, `"DS"`,
+`"CRSAOM"` and `"CTERGM"`.
+
+**Variations.** A separable model gives formation and persistence their
+own terms: `simulateEGP(Form(edges + nodematch(group)) + Persist(edges +
+esp(0)), coef=[-3, 1.5, 1, 0.5], time=50, monitor=edges)` on Sampson's
+monks. `runs=20, save=false` repeats a run to show the spread.
+`makeSnapshots(step=10, start=0, end=120)` cuts the spells into states.
+With a cross-section and a target such as mean duration, `tergm(Form(...)
++ Persist(offset(edges)), estimate="EGMME", targets=..., offsetCoef=[...])`
+fits the formation model by matching simulated to observed statistics,
+as in statnet's tergm workshop.
+
+**Pitfalls.** The time unit is whatever `duration=` means: 12 here could
+be months or years. EGMME on a small network with strong closure can
+swing between near-empty and dense networks and stop short of its
+targets: check `fit.trace` and `ergmDiagnostics(fit)` before reporting
+it. After `ranges=true` the graph holds every tie that was ever on; use
+`loadState` or `showTime` before simulating from it again.
 
 ## Count a pattern only where it matters (ERGM operators) [Advanced]{.level}
 

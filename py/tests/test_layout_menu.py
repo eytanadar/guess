@@ -4,8 +4,8 @@ import re
 
 from tests.test_small_batch import _s
 
-# not layouts to pick from a menu: a setting, a meta-network's own layout, the engine-by-name form
-NOT_IN_MENU = {"centerAfterLayout", "metaLayout", "graphvizLayout"}
+# not layouts to pick from a menu: a setting, a meta-network's own layout, the engine-by-name form, a copy from another graph
+NOT_IN_MENU = {"centerAfterLayout", "metaLayout", "graphvizLayout", "copyLayout"}
 
 
 def test_every_layout_is_in_the_menu():

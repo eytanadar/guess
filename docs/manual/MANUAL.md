@@ -2897,10 +2897,24 @@ fixes a coefficient. `simulateTERGM(fit, steps=100, monitor=edges + mutual)`
 runs a fit (or a formula with `coef=`) forward from the graph, saves each
 step as a state (`sim1`, ...) and returns the model's and the monitor's
 statistics per step; `ergmGOF(fit)` of a tergm fit simulates each observed
-transition again from the wave before it. Written from the
+transition again from the wave before it. `tergm(Form(edges + gwesp(0.5)) +
+Persist(offset(edges)), estimate="EGMME", targets=edges + gwesp(0.5),
+offsetCoef=[2.2])` fits one network instead (equilibrium generalized method
+of moments): the coefficients whose simulated long run matches the
+targets' statistics, `target=` giving values when the graph's aren't the
+ones to match. `simulateEGP(edges + esp(0), coef=[-2, 0.5], time=100)` runs
+a model in continuous time (an ERGM generating process, as ergmgp's
+`simEGP`): each pair of nodes forms or ends its tie at a rate the model
+sets, one toggle at a time, and the long run is the model's ERGM.
+`process=` picks how the rate follows the model (`"LERGM"`, `"CRSAOM"`,
+`"CI"`, `"DS"`, `"CTERGM"`); `Form(...) + Persist(...)` is a continuum
+STERGM and `duration=10` turns an ERGM (or an `ergm` fit) into a process
+whose ties last 10 time units on average. Checkpoints are saved as states
+and `ranges=true` writes the history as spells; `egpHazard` lists each
+pair's rate of changing next. Written from the
 published methods (Hunter & Handcock 2006; Snijders et al. 2006; Morris,
 Handcock & Hunter 2008; Hummel, Hunter & Handcock 2012; Handcock & Gile
-2010; Krivitsky & Handcock 2014), up to 3000 nodes; estimates match statnet's on its test
+2010; Krivitsky & Handcock 2014; Butts 2023), up to 3000 nodes; estimates match statnet's on its test
 networks.
 
 ```python
@@ -2915,7 +2929,7 @@ makeFromGDF("sample.gdf")                 # back to the sample graph
 as a string, `ergm("edges + nodematch(club) + gwesp(0.5)")`; both give the
 same formula and the same fit. Inside a model call (the formula arguments
 of `ergm`, `tergm`, `ergmStats`, `ergmGOF`, `simulateERGM`,
-`simulateTERGM` and `model(...)`) a name or call joined by `+` is a statnet term, even when the
+`simulateTERGM`, `simulateEGP`, `egpHazard`, `ergmEgo` and `model(...)`) a name or call joined by `+` is a statnet term, even when the
 same word is a field or a command elsewhere: `degree(1)` is the term (not
 the field `degree`) and `density` the term (not the command); the first
 time a term hides something a note says so. Inside a term's parentheses
@@ -2965,6 +2979,70 @@ nonzero ties. `simulateERGM` writes simulated counts into the field.
 makeFromGDF("karate.gdf")                 # weight: contexts two members share
 f = ergm("sum + nonzero + nodematch(club)", response="weight", samples=200)
 f.coef["nodematch.sum.club"]              # stronger ties within a club
+makeFromGDF("sample.gdf")
+```
+
+**ERGMs from ego data.** A survey that asks each respondent (an ego)
+about their contacts (alters) never sees the whole network, yet many
+models can still be fitted from it (Krivitsky & Morris 2017, statnet's
+ergm.ego). `egoData("egos.csv", "alters.csv", "aaties.csv")` reads the
+survey as egor does: a row per ego, a row per alter named (with its ego's
+`egoID`) and, optionally, the ties among each ego's alters (`egoID`,
+`Source`, `Target`, the alters' `alterID`s). `egoSample(50, seed=1)` takes
+the same data from the graph (every node when no number is given), and
+`egoSample(50, replace=true, data=e)` resamples egos. `egoDegrees(e,
+by="sex")` and `egoMixing(e, "race", rowprob=true)` are the descriptives.
+`ergmEgo(e, formula, popsize=N)` averages each ego's share of the model's
+statistics, scales the averages to a pseudo-population of the egos and
+fits the ERGM that matches them, with an offset of -log N' on the ties
+(`netsize.adj`) so that the coefficients hardly depend on the
+pseudo-population's size once it has a few hundred nodes (`ppopsize=`
+sets it); the standard errors include the sampling of egos. Terms are those an ego network fixes: `edges`, `nodefactor`,
+`nodematch`, `nodemix`, `nodecov`, `absdiff`, the degree terms and, with
+alter-alter ties, `triangle`, `esp`, `gwesp` and `transitiveties`.
+`ergmGOF(f)` compares simulated networks with the ego data on the model's
+statistics and the degree distribution; `simulateERGM(f, count=5,
+popsize=400)` draws populations of another size and lists their statistics.
+
+```python
+makeFromGDF("highschool-SIMULATED.gdf")
+e = egoSample()                           # every student as an ego
+egoMixing(e, "race", rowprob=true);
+f = ergmEgo(e, edges + nodematch(race) + absdiff(grade))
+f.coef["nodematch.race"]                  # as ergm() on the whole network
+makeFromGDF("sample.gdf")
+```
+
+**Several layers or several networks (ergm.multi).** `ergm(formula,
+layers=relation)` models a multilayer network: the values of an edge field
+are the layers (advice, friends, ...) on the same nodes (Krivitsky, Koehly
+& Marcum 2020). `L(terms, layer)` counts terms on one layer,
+`L(edges, friends)`, or on a logical one: `advice & friends` (both),
+`advice | friends` (either), `advice & ~friends` (R's `!`), `xor(a, b)`,
+`t(advice)` (reversed) and sums or comparisons, `(a + b + c) > 1`. A list,
+`L(edges, [advice, friends])`, sums the layers and `L(edges)` counts on
+every layer, as does a term written outside `L`. Cross-layer terms:
+`CMBL()` (dependence among a dyad's layers), `mutualL([advice, friends])`
+(advice returned as friendship) and `twostarL([advice, friends], "out")`.
+`ergm(formula, networks=network)` fits one model to several networks at
+once, a node field saying which network each node is in (Krivitsky, Coletti
+& Hens 2023). `N(terms)` pools the terms over the networks and `N(terms,
+~lm)` lets each coefficient depend on network covariates, an R-style
+formula of `n` (the network's size) and node fields with one value per
+network: `N(edges, ~log(n))`, `N(mutual, ~0 + factor(network))` (one
+coefficient per network). `ergmGOF(fit)` then checks each network apart
+(statnet's `gofN`, with Pearson residuals; `GOF=triangle` picks the
+statistics); for a multilayer fit it checks each layer's degrees, shared
+partners and distances. `ergmStats` takes `layers=` and `networks=` too,
+and `simulateERGM` writes simulated layers into the edge field.
+
+```python
+makeFromGDF("org-hightech.gdf")           # relation: advice, friends, reports
+ergmStats("L(edges, advice & friends) + mutualL([advice, friends])", layers=relation)
+f = ergm("L(edges, advice) + L(edges, friends) + L(edges, reports) + CMBL()", layers=relation, samples=100)
+makeFromGDF("emon.gdf")                   # network: 7 emergencies
+f = ergm("N(edges, ~log(n)) + N(nodematch(sponsorship))", networks=network)
+f.coef["N(log(n))~edges"]                 # bigger networks are sparser
 makeFromGDF("sample.gdf")
 ```
 
@@ -4817,7 +4895,8 @@ closed intervals, so at exactly a spell's end they still show it.
   how long each hop takes, `backward=true` finds who could have reached
   `v1` in time, and `plotTransmission()` draws the last reach as a
   transmission timeline.
-- `simulateTERGM(..., ranges=true)` writes a simulated history as spells.
+- `simulateTERGM(..., ranges=true)` and `simulateEGP(..., ranges=true)`
+  write a simulated history as spells.
 
 ```python
 spellDurations("nodes")          # v1 is on 1..5, v2 at 3 and over 7..9

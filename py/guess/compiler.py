@@ -180,14 +180,6 @@ def _is_marker(node):
 _CMP = {ast.Eq: "==", ast.NotEq: "!=", ast.Lt: "<", ast.Gt: ">", ast.LtE: "<=", ast.GtE: ">="}
 
 
-class _StripTilde(ast.NodeTransformer):
-    """R's ~ before a covariate expression (nodecov(~wealth^2)) is only a marker."""
-
-    def visit_UnaryOp(self, node):
-        node = self.generic_visit(node)
-        return node.operand if isinstance(node.op, ast.Invert) else node
-
-
 def _copy(node):
     import copy
     return copy.deepcopy(node)
@@ -531,9 +523,12 @@ class _Transformer(ast.NodeTransformer):
         names = sorted({n.id for n in ast.walk(a) if isinstance(n, ast.Name) and not _is_marker(n)})
         if isinstance(a, (ast.BinOp, ast.Compare, ast.UnaryOp, ast.BoolOp)) and names and _thunkable(a):
             # nodecov(wealth^2): an expression of fields is worked out node by node; of variables, it's code
-            src = ast.unparse(_StripTilde().visit(_copy(a)))
+            from .formula import strip_tilde        # R's ~ before a covariate expression is only a marker
+            src = ast.unparse(strip_tilde(_copy(a)))
             pairs = [ast.Tuple(elts=[ast.Constant(n), _thunk(ast.Name(n, ast.Load()))], ctx=ast.Load()) for n in names]
             return ast.copy_location(_call("__gexpr__", ast.Constant(src), _thunk(self.visit(a)), *pairs), a)
+        if isinstance(a, ast.List):                  # L(edges, [advice, friends]): each name as an argument
+            return ast.copy_location(ast.List([self._arg(x) for x in a.elts], ast.Load()), a)
         return self.visit(a)
 
     def _check_option(self, name, kind, k):

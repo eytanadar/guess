@@ -14,6 +14,7 @@ Re-rank after each piece.
 | sna | centralities (lazy fields), `brokerage`, `krackhardt`, `triadCensus`, `cugTest`, `qapCorrelation`, `qapRegression` (netlm/netlogit), `networkRegression` (lnam, lag/error/both), `nodeRegression` (OLS and logistic), structural equivalence (`hierarchicalClusters`, `rege`), `blockmodel`, `concor`, random graphs (`make*Random`) |
 | ergm | `ergm` (MPLE, MCMC MLE, two-mode with `bipartite=`), `ergmGOF`, `simulateERGM`; terms: edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, intransitive, transitiveties, cyclicalties, m2star, cycle, triadcensus, balance, kstar, istar, ostar, degree, idegree, odegree, degrange, idegrange, odegrange, concurrent, isolates, gwdegree, gwidegree, gwodegree, esp, dsp, nsp, gwesp, gwdsp, gwnsp (directed types OTP, ITP, OSP, ISP), nodematch, nodemix, mm, nodefactor, nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff, absdiffcat, edgecov, dyadcov, b1factor, b2factor, b1cov, b2cov, b1star, b2star, gwb1degree, gwb2degree; `levels=` on factor terms (also `-LARGEST`), `levels2=`, `absdiff(pow=)`, `degree(k, by=)`; your own with `registerTerm` |
 | ergm.count | `ergm(..., response=, reference=)` (step 3) |
+| ergm.ego, egor | `egoSample`, `egoData`, `egoDegrees`, `egoMixing`, `ergmEgo` (step 6) |
 | tergm | `tergm` with Form, Persist, Diss, Cross, Change (Krivitsky & Handcock 2014; step 4), `simulateTERGM`, `ergmGOF` of a tergm fit |
 | latentnet | `latentSpace` (Hoff, Raftery & Handcock; `groups=` for the cluster model) |
 | relevent | `relationalEvents` (Butts 2008; rem.dyad's terms, ordinal and temporal likelihoods; step 4b), `simulateEvents`, `pShiftCount` (tsna) |
@@ -155,8 +156,12 @@ ergm.rank's terms for rank-order data (Krivitsky & Butts 2017): the
 - Also fixed: the MPLE's Newton steps now halve when they overshoot (an
   offset far from 0 made `ergm(offset(edges) + mutual)` diverge).
 
-Left: EGMME (fitting from one cross-section with target statistics) and
-EpiModel's edges-dissolution approximation (`duration=`; today by hand:
+EGMME (2026-12-25): `tergm(model, estimate="EGMME", targets=, target=,
+offsetCoef=)` fits a separable model to the graph alone (start from the
+cross-section's MPLE, slope from the long run's covariance or jittered runs,
+Newton steps on simulated means, averaged); on flobusiness it matches
+tergm's estimate within its standard errors.
+Left: EpiModel's edges-dissolution approximation (`duration=`; today by hand:
 `Persist~edges = log(D - 1)`, adjust Form's edges coefficient); per-step MCMC is
 the fit's burnin (no `time.burnin`/`time.interval` options); GOF on the
 model's statistics only (no degree/ESP rows per wave); operators nested in
@@ -198,15 +203,39 @@ one at a time); Bayesian fits (BPM, BSIR); turning simulated sequences
 into a graph is by hand (edges from the list); no boxplot or density
 chart (STATNET_WORKSHOPS gap 21); the workshop data (gap 1).
 
-### 5. Several networks or layers (ergm.multi)
+### 5. Several networks or layers (ergm.multi): done 2026-12-25
 - one ERGM fitted to a sample of networks (pooled, with network-level
   covariates)
 - multilayer terms (`L(formula, layer)`), cross-layer terms; GUESS's
   `expandLayers`/`layerStats` hold the data
+- built (Krivitsky, Koehly & Marcum 2020; Krivitsky, Coletti & Hens 2023; both
+  as one block-diagonal network, as ergm.multi): `ergm(..., layers=relation)`
+  with `L(terms, layer logic)` (`&`, `|`, `~`/`!`, `xor`, `t()`, arithmetic,
+  comparisons, lists summed, `~.`), `CMBL`, `mutualL([a, b])`,
+  `twostarL([a, b], type, distinct=)`; `ergm(..., networks=field)` with
+  `N(terms, ~lm)` (R's lm columns and names: `n`, `I()`, `factor()`, `0 +`,
+  node fields constant within a network); `ergmStats(..., layers=/networks=)`;
+  `ergmGOF` per network (gofN: Pearson residuals, `GOF=`) or per layer;
+  `simulateERGM` writes layers back. Statistics equal R's; dyad-independent fits
+  equal R's to 4 decimals (tests/test_ergm_multi.py)
+- left: constraints/missing/bipartite with layers=; layers and networks
+  together; curved terms with estimated decay, `subset=`, `offset=` in `N`;
+  `mutualL`'s same/diff/by; layer weights (`3~a`); formula + `coef=` forms of
+  simulateERGM/ergmGOF; speed of cross-layer MCMC on bigger layers (the
+  71-node law firm, 6 terms: about 70 s); the Goeyvaerts data
 
-### 6. Egocentric ERGMs (ergm.ego)
+### 6. Egocentric ERGMs (ergm.ego): done 2026-12-25
 - fitting an ERGM from ego-network samples (survey data) by scaling to a
   pseudo-population (Krivitsky & Morris 2017); needs an ego/alter table input
+- built: `egoSample(n, seed=, replace=, data=)` (ego data from the graph or
+  resampled), `egoData(egos, alters, aaties)` (egor's tables), `egoDegrees`,
+  `egoMixing`, `ergmEgo(e, formula, popsize=, ppopsize=)` with the
+  `netsize.adj` offset and the paper's sampling variance (dyad-independent
+  models exactly, the rest by MCMC to target statistics), `ergmGOF` and
+  `simulateERGM(fit, count=, popsize=)` of an ego fit; matches ergm.ego 1.1.4
+  (py/tests/test_ergm_ego.py)
+- left: sampling weights (survey designs), directed ego data, factor levels
+  seen only among alters, drawing a simulated population into the graph
 
 ### 7. sna leftovers
 Check one by one against sna's reference manual; likely missing:
@@ -234,7 +263,10 @@ coefficient table), MCMC diagnostics, goodness of fit, simulation
 - an `ergmGOF` box-plot chart (simulated against observed): done 2026-12-25, `ergmGOF(fit, chart=true)`
 - optional: an R `.rda` reader for statnetWeb users' own data
 
-### Not planned yet
-ergmgp (ERGM generating processes): it has a workshop, so see [STATNET_WORKSHOPS.md](STATNET_WORKSHOPS.md)
-(gap 9; user-defined terms, gap 20, are built: `registerTerm`), which also tracks the gaps the plan's steps don't cover
-(datasets, formula statistics, time spells).
+### ergmgp (ERGM generating processes): done 2026-12-25
+`simulateEGP` and `egpHazard` (STATNET_WORKSHOPS gap 9): continuous-time
+processes with an ERGM equilibrium (Butts 2023), written from ergmgp's
+documented rates; hazards equal ergmgp's. User-defined terms (gap 20) are
+built too: `registerTerm`. [STATNET_WORKSHOPS.md](STATNET_WORKSHOPS.md)
+tracks the gaps the plan's steps don't cover (datasets, formula statistics,
+time spells).

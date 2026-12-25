@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (436)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (443)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -1681,6 +1681,91 @@ with it. Returns the field.
 - `weight`: the edge field of traffic (None: every edge 1)
 - `name`: the node field for the shortest total (unreachable nodes get None; default eff_distance)
 
+### `egoData(egos, alters, aaties=None, egoID='egoID', alterID='alterID', source='Source', target='Target')`
+
+Ego data from survey tables, as egor() reads them: one row per
+ego, one row per alter an ego named (with that ego's id), and
+optionally the ties among each ego's alters. Columns other than
+the ids are fields. ergmEgo fits an ERGM to the result.
+
+**Arguments**
+
+- `egos`: the egos: a CSV file's path or a list of rows ({column: value})
+- `alters`: the alters, one row each, as egos
+- `aaties`: the ties among an ego's alters: ego id, and the two alters' ids (needed for triangle, esp, gwesp)
+- `egoID`: the column holding the ego's id (in all three)
+- `alterID`: the alters' column of their ids (used by aaties)
+- `source`: aaties' column of the first alter
+- `target`: aaties' column of the second alter
+
+Example: e = egoData("egos.csv", "alters.csv", "aaties.csv")
+
+### `egoDegrees(data, by=None, scaleto=None, prob=False)`
+
+The egos' degree distribution (the number of alters each named),
+as egor's degreedist. Returns a table: a row per degree.
+
+**Arguments**
+
+- `data`: ego data (egoSample or egoData)
+- `by`: an ego field: a column per value
+- `scaleto`: scale the counts to a population of this size
+- `prob`: true gives proportions (of each column's egos)
+
+Example: egoDegrees(e, by="sex")
+
+### `egoMixing(data, field, rowprob=False, show=True)`
+
+Mixing by a field from the egos' reports: how many of each value's
+egos' alters have each value. A tie between two sampled egos counts
+once from each. Returns {ego value: {alter value: count}}.
+
+**Arguments**
+
+- `data`: ego data (egoSample or egoData)
+- `field`: a field of egos and alters
+- `rowprob`: true divides each row by its total
+- `show`: true prints the table
+
+Example: egoMixing(e, "race", rowprob=true)
+
+### `egoSample(n=None, seed=0, replace=False, fields=None, data=None)`
+
+Ego data from the graph, as a survey of egos would collect it
+(egor's as.egor): for each ego its fields, its alters (neighbours,
+with their fields) and the ties among its alters. Ties' direction
+is ignored. With data= it samples egos from ego data instead (the
+workshop's resampling). ergmEgo fits an ERGM to the result.
+
+**Arguments**
+
+- `n`: how many egos (default: every node, or every ego of data=)
+- `seed`: random seed for the sample
+- `replace`: true samples with replacement (an ego may repeat)
+- `fields`: the node fields to keep (default: all but the built-in ones such as color and x)
+- `data`: ego data to sample egos from, instead of the graph
+
+Example: e = egoSample(50, seed=1)
+
+### `egpHazard(formula, coef=None, process=None, rate=1, duration=None, toggles='all')`
+
+The rate at which each pair of nodes would toggle next (form or
+end its tie) under an ERGM generating process, from the graph as it
+is (ergmgp's EGPHazard). Returns a table, fastest first: from, to,
+formation (true for a tie that would form) and logHazard (the log
+rate; exp(logHazard) is the expected toggles per unit of time).
+
+**Arguments**
+
+- `formula`: the model, as in simulateEGP
+- `coef`: the coefficients, as in simulateEGP
+- `process`: "LERGM" (default), "CRSAOM", "CI", "DS" or "CTERGM", as in simulateEGP
+- `rate`: multiplies every rate
+- `duration`: the mean tie duration of a CDCSTERGM, as in simulateEGP
+- `toggles`: "all" pairs, "edges" (ties that would end) or "nulls" (ties that would form)
+
+Example: egpHazard(edges + esp(0), coef=[-1.5, 0.3]) >> table
+
 ### `eigengenes(traits=None)`
 
 Each module's eigengene from the last makeFromCoexpression: {module: [one
@@ -1761,7 +1846,7 @@ over all sets tested). Returns all rows as dicts, best first.
 - `smallest`: skip sets with fewer background members than this
 - `show`: false prints nothing (just returns the rows)
 
-### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=20, verbose=False, loglik=True, response=None, reference=None)`
+### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=20, verbose=False, loglik=True, response=None, reference=None, layers=None, networks=None)`
 
 Fits an exponential random graph model to the graph: how likely each
 tie is given the rest of the network and the nodes' fields. A positive
@@ -1791,6 +1876,8 @@ others; see the manual), up to 3000 nodes.
 - `loglik`: false skips the log-likelihood (AIC, BIC) of a fit by MCMC, which takes 16 more samples (bridge sampling)
 - `response`: an edge field of counts: fits a valued ERGM (Krivitsky 2012) to its values (no edge: 0) by MCMC, with the valued terms sum, nonzero (edges is nonzero), atleast(k), atmost(k), greaterthan(k), equalto(k, tolerance=0), ininterval(lower, upper, open=[true, true]), CMP, mutual(form="min") (also "nabsdiff", "product", "geometric"), transitiveweights(twopath, combine, affect) and cyclicalweights (twopath "min" or "geomean", combine "max" or "sum", affect "min" or "geomean"), nodecovar, nodeocovar, nodeicovar (center=true, transform="sqrt"), B(terms) for binary terms of the network of nonzero values, and nodematch, nodemix, nodefactor, nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff, absdiffcat, edgecov, sender, receiver with form="sum" (the values, default) or form="nonzero". Constraints that fix dyads work; missing=, target= and the edges, degrees and bd constraints don't yet
 - `reference`: a valued model's reference measure, the distribution of a dyad's value when every coefficient is 0: "Poisson" (default), "Binomial(3)" (3 trials), "Geometric" or "DiscUnif(0, 3)"
+- `layers`: a multilayer model (Krivitsky, Koehly & Marcum 2020; statnet's ergm.multi): the edge field whose values are the layers (relation = advice, friends, ...), one network per value on the same nodes. Terms inside L(terms, layer) count on one layer, e.g. L(edges, friends), or on a logical one: advice & friends (both), advice | friends (either), advice & ~friends (not), xor(a, b), t(advice) (reversed), sums and comparisons ((a + b + c) > 1); a list, L(edges, [advice, friends]), sums the layers, and L(edges) counts on every layer. Cross-layer terms: CMBL(layers) (Conway-Maxwell-Binomial dependence of a dyad's layers), mutualL([a, b]) (a tie in a reciprocated in b), twostarL([a, b], "out") (two-stars across layers; "in", "path"). A term outside L is summed over the layers, as statnet's
+- `networks`: a model of several networks (Krivitsky, Coletti & Hens 2023; ergm.multi's Networks): the node field saying which network each node is in (no ties between networks). N(terms) sums the terms over the networks (one pooled coefficient); N(terms, ~lm) makes the coefficients depend on network covariates, an R-style formula of n (the network's size) and node fields with one value per network: N(edges, ~log(n)), N(edges, ~I(n <= 20) + region), N(mutual, ~0 + factor(network)) (one coefficient per network). ergmGOF(fit) checks each network (statnet's gofN)
 
 Example: ergm("edges + nodematch(dept) + gwesp(0.5)", constraints="bd(maxout=5)")
 
@@ -1813,7 +1900,38 @@ and a density chart per statistic. Returns the table.
 
 Example: ergmDiagnostics(fit)
 
-### `ergmGOF(fit, samples=50, seed=0, coef=None, chart=False)`
+### `ergmEgo(data, formula, popsize=1, ppopsize=None, samples=500, interval=None, burnin=None, seed=0, init=None, maxit=20, verbose=False)`
+
+Fits an ERGM from ego data (Krivitsky & Morris 2017, as statnet's
+ergm.ego): each ego's share of the model's statistics, averaged and
+scaled to a pseudo-population of the egos, gives the statistics the
+model must match. An offset, netsize.adj = -log(N'/popsize), keeps
+the mean degree as the network grows, so the coefficients hardly
+depend on the pseudo-population's size N' once it is a few hundred
+(a larger ppopsize helps with few egos). Standard errors count the
+sampling of egos. The terms are those a node's ego network fixes:
+edges, nodecov, nodefactor, nodematch, nodemix, absdiff, absdiffcat,
+degree, degrange, concurrent, isolates, kstar, gwdegree, and with
+alter-alter ties triangle, esp, gwesp and transitiveties. ergmGOF
+and simulateERGM take the fit. Undirected only.
+
+**Arguments**
+
+- `data`: ego data (egoSample or egoData)
+- `formula`: the model's terms joined by +
+- `popsize`: the population's size; 1 (the default) gives the edges coefficient per capita; the population's size gives the log-odds of a tie in it
+- `ppopsize`: the pseudo-population's size N' (default popsize, or the number of egos when popsize is 1): each ego appears round(N'/egos) times
+- `samples`: MCMC networks per iteration (degree and closure terms are fitted by MCMC; the rest exactly)
+- `interval`: MCMC steps between networks
+- `burnin`: MCMC steps before the first
+- `seed`: random seed
+- `init`: starting coefficients (MCMC)
+- `maxit`: the most MCMC iterations
+- `verbose`: true prints a line per MCMC iteration
+
+Example: f = ergmEgo(e, edges + degree(0) + nodematch(race), popsize=1000)
+
+### `ergmGOF(fit, samples=50, seed=0, coef=None, chart=False, GOF=None)`
 
 Checks an ERGM fit (Hunter, Goodreau & Handcock 2008): it simulates
 networks from the fitted model (within its constraints) and compares
@@ -1835,10 +1953,11 @@ before it and compares the model's statistics, a row per transition
 - `seed`: random seed for the simulation
 - `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
 - `chart`: true also draws statnet's GOF plot: a panel per kind of statistic, the simulated values as boxes and the observed ones as a black line through them
+- `GOF`: for a multi-network fit (networks=), the statistics to check in each network (default: the model's own, inside N), as ergm.multi's gofN: rows "<network> <statistic>" with a Pearson residual, (observed - simulated mean) / simulated sd. A multilayer fit (layers=) gets each layer's degrees, shared partners and distances ("advice.outdegree 3")
 
 Example: ergmGOF(fit, chart=true)
 
-### `ergmStats(formula, states=None, response=None, bipartite=None)`
+### `ergmStats(formula, states=None, response=None, bipartite=None, layers=None, networks=None)`
 
 The observed statistics of a model formula, without fitting it (as
 statnet's summary(net ~ terms)): for the graph, or for each saved
@@ -1850,6 +1969,8 @@ state. Returns {statistic: value}, or a table with a row per state.
 - `states`: saved states' names (saveState): a row for each
 - `response`: an edge field of counts: the statistics of valued terms (as ergm's response=)
 - `bipartite`: for two-mode terms, the node field saying which side each node is on (as in ergm)
+- `layers`: for multilayer terms (L, CMBL, mutualL, twostarL), the edge field whose values are the layers (as in ergm)
+- `networks`: for N(...), the node field saying which network each node is in (as in ergm)
 
 Example: ergmStats(edges + triangle + nodematch(club))
 
@@ -6512,7 +6633,47 @@ nodes (it keeps every pair's score).
 - `iterations`: how many times to repeat the update (default 10: the scores are then within decay^11, about 0.09 at 0.8, of their limit, and the order settles sooner)
 - `name`: node field for the scores, when node is given (default "simrank")
 
-### `simulateERGM(fit, seed=0, coef=None, count=1, save=None)`
+### `simulateEGP(formula, coef=None, time=None, events=None, process=None, rate=1, duration=None, checkpoints=1, logSpaced=False, runs=1, monitor=None, save=True, ranges=False, seed=0)`
+
+Runs an ERGM generating process from the graph (Butts 2023, as
+ergmgp's simEGP and simEGPTraj): in continuous time, one tie forms
+or dissolves at a time, each pair of nodes at a rate set by the
+model, and in the long run the networks are the model's ERGM. Each
+checkpoint is saved as a state (sim1, sim2, ...); the graph stays as
+it is. Returns a table with a row per checkpoint (and the start):
+the time, the toggles so far, the model's statistics and the
+monitor terms. Stop by time= for equilibrium draws: stopping after a
+number of events biases the last network.
+
+**Arguments**
+
+- `formula`: the model's terms, or an ergm(...) fit; Form(...) + Persist(...) (or Diss(...)) makes a continuum STERGM (CSTERGM): ties form at rate exp(the Form potential gained) and end at rate exp(minus the Persist potential lost); Diss(edges) alone is a constant dissolution rate (CDCSTERGM), Form(edges) alone a constant formation rate (CFCSTERGM)
+- `coef`: the coefficients, one per statistic (a list, or {"edges": -2, ...}); a fit has its own
+- `time`: how long to run (the process's time units)
+- `events`: or how many toggles to run
+- `process`: how a toggle's rate follows the potential q (coefficients x statistics) it gains, d:
+
+  ```
+  "LERGM"   1 / (1 + exp(-d)) (default)
+  "CRSAOM"  exp(q after the toggle)
+  "CI"      min(1, exp(d))
+  "DS"      exp(-q before) / the number of dyads
+  "CTERGM"  exp(d); its equilibrium is the ERGM
+            with twice the coefficients
+  ```
+- `rate`: multiplies every rate (the time scale)
+- `duration`: the mean time a tie lasts: ties end at rate 1 / duration and form at that rate times exp(d), so the equilibrium is the formula's ERGM (a CDCSTERGM from an ERGM)
+- `checkpoints`: how many checkpoints, evenly spaced up to time= (or events=); the last is the end
+- `logSpaced`: true spaces the checkpoints in log time: the k-th of K at (T + 1)^(k / K) - 1
+- `runs`: how many independent runs from the graph, each a block of rows (column run); save and ranges keep the first
+- `monitor`: more terms to count at each checkpoint, e.g. triangle + kstar(2)
+- `save`: true saves checkpoint k as state simk; a name saves it as that name and k; false saves none
+- `ranges`: true writes the first run's history on the graph as ranges (spells [onset, terminus), real-valued times; the start network's ties begin at 0); it replaces the graph's ranges, so spellDurations, makeSnapshots, temporalReach, plotSpells and showTime read the history
+- `seed`: random seed
+
+Example: simulateEGP(edges + esp(0), coef=[-2, 0.5], time=100, checkpoints=10, ranges=true)
+
+### `simulateERGM(fit, seed=0, coef=None, count=1, save=None, popsize=None)`
 
 Replaces the graph's edges with a network drawn from the fitted
 model, keeping the nodes and their positions, so you can see what the
@@ -6531,6 +6692,7 @@ a table of each one's model statistics.
 - `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
 - `count`: how many networks to draw (ergm fits): above 1, a table of their statistics instead of replacing the graph
 - `save`: true saves draw k as state simk (a name instead of sim: that name and k)
+- `popsize`: for an ergmEgo fit, the size of the population to draw (default its pseudo-population's); such a fit always returns the table of statistics
 
 Example: simulateERGM(edges + triangle, coef=[-2, 0.3])
 
@@ -7091,7 +7253,7 @@ the source by end) and `passes_to` (the next node on the way).
 
 Example: temporalReach(v1, time, end="1d", maxWait="2h"); temporalReach(v1, stepTime=1)
 
-### `tergm(formation, persistence=None, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0, offsetCoef=None)`
+### `tergm(formation, persistence=None, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0, offsetCoef=None, targets=None, target=None)`
 
 Fits a temporal ERGM to a network saved at several moments
 (saveState), one transition at a time (Krivitsky & Handcock 2014,
@@ -7111,12 +7273,14 @@ runs it forward and ergmGOF(fit) compares each wave with simulations.
 - `formation`: the model: operators joined by +, e.g. Form(edges + mutual) + Persist(edges); or the formation terms alone, with persistence's next
 - `persistence`: the persistence terms, when formation holds the formation terms alone: tergm(f, p) is tergm(Form(f) + Persist(p))
 - `states`: the saved states' names in time order, at least two (default: all, in the order saved)
-- `estimate`: "MPLE" or "MLE", as in ergm
+- `estimate`: "MPLE" or "MLE", as in ergm; "EGMME" fits the model to one network (the graph) instead: the coefficients whose simulated long run matches the targets= statistics (Krivitsky & Handcock 2014), with Form, Persist and Diss operators
 - `samples`: how many simulated networks each MCMC step uses
 - `interval`: how many tie toggles between simulated networks (default: from the number of node pairs)
 - `burnin`: how many toggles before the first simulated network (default: from the number of node pairs)
 - `seed`: random seed for the MCMC
 - `offsetCoef`: the coefficients of offset(...) terms in the formula's order, e.g. Persist(offset(edges)) with offsetCoef=[2]
+- `targets`: for EGMME, the statistics to match: terms counted on the network (edges + gwesp(0.5)) or, with target=, across a step (Persist(edges): the ties that last a step); at least as many as the coefficients not fixed by offset()
+- `target`: for EGMME, the targets' values (default: the graph's statistics), e.g. [40, 36] for edges + Persist(edges) when ties last 10 steps on average
 
 Example: tergm(Form(edges + nodematch(dept)) + Persist(edges), states=["s1", "s2", "s3"])
 
@@ -15087,11 +15251,37 @@ simulateTERGM(Form(edges) + Persist(edges), coef=[-2.5, 0.7], steps=100, ranges=
 spellDurations('spells')
 ```
 
+**Run an ERGM in continuous time (ergmgp)**
+
+```python
+simulateEGP(edges + esp(0), coef=[-2, 0.5], time=100, checkpoints=10, ranges=true)
+simulateEGP(Form(edges + nodematch(x)) + Persist(edges), coef=[-3, 1, 2], time=50)
+simulateEGP(fit, duration=10, time=120, runs=25, save=false)
+egpHazard(edges + esp(0), coef=[-1.5, 0.3]) >> table
+```
+
+**Fit a TERGM to one network (EGMME)**
+
+```python
+f = tergm(Form(edges + gwesp(0.5)) + Persist(offset(edges)), estimate='EGMME', targets=edges + gwesp(0.5), offsetCoef=[2.2])
+simulateTERGM(f, steps=100, monitor=edges)
+```
+
 **Your own ERGM term (ergm.userterms)**
 
 ```python
 registerTerm('mindegree', lambda A, k: (A.sum(1) >= k).sum())
 ergm(edges + mindegree(2))
+```
+
+**ERGM from ego data (ergm.ego)**
+
+```python
+e = egoSample(100, seed=1)
+egoMixing(e, 'race', rowprob=true)
+f = ergmEgo(e, edges + degree(0) + nodematch(race), popsize=1000)
+ergmGOF(f)
+simulateERGM(f, count=5, popsize=2000)
 ```
 
 **ERGM GOF plot (statnet's plot(gof))**
@@ -15106,6 +15296,21 @@ ergmGOF(f, chart=true)
 ergm('edges + mutual + transitiveties + cyclicalties')
 ergmStats('mm(grade, levels2=true) + degree([0, 1], by=sex) + absdiff(age, pow=2)')
 ergm('edges + nodefactor(race, levels=-LARGEST)')
+```
+
+**ERGM for several layers of ties (ergm.multi)**
+
+```python
+f = ergm('L(edges, advice) + L(edges, friends) + L(mutual, advice & friends) + CMBL()', layers=relation)
+ergmStats('mutualL([advice, friends]) + twostarL([advice, friends], "out")', layers=relation)
+ergmGOF(f)
+```
+
+**ERGM for several networks at once (ergm.multi)**
+
+```python
+f = ergm('N(edges + mutual, ~log(n)) + N(nodematch(sponsorship))', networks=network)
+ergmGOF(f, GOF=triangle)
 ```
 
 **Draw many networks from an ERGM**

@@ -363,6 +363,75 @@ and `decision_rank` rate each organization's part in running the
 response; some are missing, so drop those organizations (`remove(command_rank
 == None)`) before using them in a model.
 
+## Several relations at once, or several organizations in one model [Advanced]{.level}
+
+**You have** more than one relation among the same people (advice,
+friendship, reporting), or the same relation in several organizations.
+**You want** one model: whether one relation goes with another, or what
+holds across organizations of different sizes.
+
+::: ingredients
+**Ingredients:** `org-hightech.gdf`, `emon.gdf` · `ergm(layers=)` · `ergm(networks=)` · `ergmGOF`
+:::
+
+These follow statnet's ergm.multi (Krivitsky, Koehly and Marcum 2020).
+Krackhardt's managers have three relations in the edge field
+`relation`. `layers=relation` makes each value a layer, and `L(term,
+layer)` counts a term on one layer, or on a combination such as
+`advice & friends` (both ties at once):
+
+```python
+makeFromGDF("org-hightech.gdf")
+h = ergm("L(edges, advice) + L(edges, friends) + L(edges, reports) + L(edges, advice & friends)", layers=relation, seed=1)
+h
+```
+
+The first three rows set each relation's own density. The last asks
+whether advice and friendship go together more than their densities
+alone would give: they do, +0.74: when one manager names another as a
+friend, the odds that they also go to them for advice roughly double
+(e^0.74^ ≈ 2.1). Of the 102 friendships, 60 come with advice.
+
+Now one relation across several organizations. `emon.gdf` holds the
+search-and-rescue responses to seven emergencies; the node field
+`network` says which. `networks=network` keeps them apart (no ties
+between them), and `N(terms, ~covariates)` lets a coefficient depend on
+each network, here its size `n`:
+
+```python
+makeFromGDF("emon.gdf")
+n1 = ergm("N(edges, ~log(n)) + N(nodematch(sponsorship))", networks=network)
+n1
+ergmGOF(n1, GOF=edges)
+```
+
+`N(log(n))~edges` is −1.08: larger responses are sparser, almost
+exactly as if each organization had the same number of partners however
+many organizations took part (−1 would be exactly that). Organizations
+with the same sponsor work together more in every emergency (+0.26).
+`ergmGOF` checks each network: size alone misses most of them. Mount
+St Helens had 123 ties where the model expects 171, the Lake Pomona
+flood 148 against 116. Something besides size set how connected each
+response was.
+
+**How it works.** The layers are stacked into one network with a copy
+of the nodes for each relation, and `L` picks which copies a term
+counts. With `networks=`, each statistic is summed over networks, and
+`N(term, ~lm)` multiplies it by the network-level covariates, so the
+coefficient is a linear model of each network's attributes.
+
+**Variations.** `CMBL()`, `mutualL([advice, friends])` and
+`twostarL([advice, friends], "path")` are other cross-layer terms.
+`L(edges, advice & ~friends)` counts advice without friendship.
+`N(edges + mutual, ~I(n <= 20))` gives small networks their own
+coefficients. `ergmStats(..., layers=relation)` counts without fitting.
+`simulateERGM(h)` writes simulated layers back into `relation`.
+
+**Pitfalls.** Models with cross-layer terms are fitted by simulation and
+take longer as layers grow: the same model on the law firm's 71
+attorneys takes a few minutes. `layers=` and `networks=` can't yet be
+combined in one model.
+
 ## Who emails whom next? [Advanced]{.level}
 
 **You want** to know why each email went to the person it did. Was it
