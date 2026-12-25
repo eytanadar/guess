@@ -1,0 +1,33 @@
+nodedef> name VARCHAR(256),wealth INT
+Acciaiuoli,10
+Albizzi,36
+Barbadori,55
+Bischeri,44
+Castellani,20
+Ginori,32
+Guadagni,8
+Lamberteschi,42
+Medici,103
+Pazzi,48
+Peruzzi,49
+Pucci,3
+Ridolfi,27
+Salviati,10
+Strozzi,146
+Tornabuoni,48
+edgedef> node1 VARCHAR(256),node2 VARCHAR(256),directed BOOLEAN
+Barbadori,Castellani,false
+Barbadori,Ginori,false
+Barbadori,Medici,false
+Barbadori,Peruzzi,false
+Bischeri,Guadagni,false
+Bischeri,Lamberteschi,false
+Bischeri,Peruzzi,false
+Castellani,Lamberteschi,false
+Castellani,Peruzzi,false
+Ginori,Medici,false
+Guadagni,Lamberteschi,false
+Lamberteschi,Peruzzi,false
+Medici,Pazzi,false
+Medici,Salviati,false
+Medici,Tornabuoni,false

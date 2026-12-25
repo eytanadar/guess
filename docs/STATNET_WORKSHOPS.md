@@ -30,7 +30,7 @@ audits below); B marks gaps that block a core part of a workshop.
 
 | # | gap | steps | plan | status |
 |---|---|---|---|---|
-| 1 | **Workshop datasets** as small derived files with citations: full Florentine (16 families, marriage + business, wealth, priorates), Sampson's monks (3 waves), faux.mesa/magnolia/dixon/desert.high (synthetic; check terms), Coleman, newcomb, emon, karate's faction.id/role, the WTC police calls and classroom data (check sources) | ~30 (B) | new | open |
+| 1 | **Workshop datasets** as small derived files with citations: full Florentine (16 families, marriage + business, wealth, priorates), Sampson's monks (3 waves), faux.mesa/magnolia/dixon/desert.high (synthetic; check terms), Coleman, newcomb, emon, karate's faction.id/role, the WTC police calls and classroom data (check sources) | ~30 (B) | new | mostly done 2026-12-24: `florentine-business.gdf` (16 families with Pucci, `wealth`; priorates left out, see cookbooks/data/README.md), `coleman.gdf`, `newcomb.gdf`, `emon.gdf`, `wtc-police-calls.gdf`, `mcfarland-classroom.gdf`, and our own `highschool-SIMULATED.gdf` (`make_school.py`) in place of faux.mesa.high; tests in `py/tests/test_workshop_data.py`. Left: faux.magnolia/dixon/desert.high look-alikes, Goeyvaerts, cohab, `makeSample()` entries |
 | 2 | **Formula statistics without fitting** (`summary(net ~ terms)`): `ergmStats(formula)` for the graph or each saved state | ~30 | new | done 2026-12-24 (`ergmStats(formula, states=, response=, bipartite=)`; MODEL_DSL_PLAN step 3) |
 | 3 | **REM simulation**: from a fit or given coefficients, new covariates, continuing an observed sequence | ~20 (B) | 4b | done 2026-12-24: `simulateEvents(fit or terms, coef=, prefix=, until=)`, covariates from node fields; left: time-varying covariates |
 | 4 | **Valued ERGMs** (ergm.count): edge-field response, reference measures, valued terms, simulation, GOF | ~12 (B) | 3 | done for counts (2026-12-24): `ergm(..., response=, reference=)`; left: `B()` with a threshold `form=`, ranks (ergm.rank) |
@@ -67,8 +67,12 @@ Notes from the audits:
   Sampson, Coleman, Newcomb, emon) is fine rebuilt from the publication with
   a citation. Avoid the faux.* high schools and cohab: synthetic networks
   fitted to restricted Add Health data, found only in GPL R packages; make
-  our own synthetic school network instead. Ask before shipping the WTC
-  police calls and the classroom data (no stated terms).
+  our own synthetic school network instead. The WTC police calls and the
+  classroom data (no stated terms) may ship, with citations: approved by the
+  user 2026-12-24.
+- Newcomb's fraternity: R's ergm.rank copy (via Pajek) is labelled CC BY-NC-ND
+  2.5; we rebuilt it as published research data with citations, and the user
+  approved keeping `newcomb.gdf` in the repo (2026-12-24).
 - Workshop data shipped in statnet's R packages (GPL) is published research
   data or synthetic; rebuild from the original publications where possible
   and cite them (see the econ data rule: small derived files with citations).
@@ -166,7 +170,7 @@ republished, e.g. in UCINET's data). GUESS ships none of these.
 |---|---|---|---|
 | 1 | term help, keyword search of terms, term cross-reference | `help(ergm)` lists every term in one docstring | COSMETIC (no per-term page or keyword search) |
 | 2 | read Pajek files | `makeFromPajek(...)` | OK |
-| 3 | load florentine; print the network | `makeSample("florentine")` | GAP BLOCKER (data): 15 nodes, no `wealth`/`priorates`, no business network, so the workshop's numbers (edges = -1.609 on 16 nodes) can't be reproduced |
+| 3 | load florentine; print the network | `makeSample("florentine")` | GAP BLOCKER (data): 15 nodes, no `wealth`/`priorates`, no business network, so the workshop's numbers (edges = -1.609 on 16 nodes) can't be reproduced. Business ties: `makeFromGDF("florentine-business.gdf")` (16 families, `wealth`; 2026-12-24) |
 | 4 | plot with labels; size by wealth reusing the coordinates | `resize(wealth)` on the same graph keeps positions | OK once the data has `wealth` |
 | 5 | `summary(net ~ edges + triangle)`: a formula's observed statistics without fitting | `ergmStats(edges + triangle)` (20, 3) | OK (2026-12-24) |
 | 6 | fit `edges`, read the summary | `fit = ergm("edges"); print(fit)` | OK (tested; prints estimate, s.e., z, p, log-likelihood, AIC) |
@@ -174,12 +178,12 @@ republished, e.g. in UCINET's data). GUESS ships none of these.
 | 8 | turn coefficients into tie probabilities (`plogis`) | Python on `fit.coef` | OK |
 | 9 | inspect the fit object (`coef`, components, `MCMCflag`) | `fit.coef`, `fit.se`, `fit.table`, `fit.method`, `fit.loglik` | OK |
 | 10 | `edges + nodecov('wealth')` | `ergm("edges + nodecov(wealth)")` | OK once the data has `wealth` |
-| 11 | load faux.mesa.high; plot coloured by Grade with a legend | `colorize(Grade)` | GAP BLOCKER (data) |
+| 11 | load faux.mesa.high; plot coloured by Grade with a legend | `colorize(Grade)` | data: our simulated `highschool-SIMULATED.gdf` (`grade`, `sex`, `race`) stands in (2026-12-24); the numbers differ from faux.mesa.high |
 | 12 | `edges + nodefactor(Grade) + nodematch(Grade, diff=T) + nodefactor(Race) + nodematch(Race, diff=T)` | the same formula with `diff=true` | OK (-inf for terms no tie can change, as in statnet) |
 | 13 | frequency table of Race; `mixingmatrix(mesa, "Race")` | `groupStats(Race)`, `mixingMatrix(Race)` | OK |
 | 14 | Sampson's monks (directed), `edges + mutual` | `ergm("edges + mutual")` | OK; GAP BLOCKER (data) |
 | 15 | network with NA (unobserved) dyads; fit `edges` ignoring them; compare with NAs set to 0 | no way to mark a dyad unobserved | GAP BLOCKER (missing ties) |
-| 16 | flobusiness `edges + degree(1)` by MLE, then `mcmc.diagnostics` | `ergm("edges + degree(1)")` works; no trace or autocorrelation output | GAP BLOCKER (MCMC diagnostics); data gap (no flobusiness) |
+| 16 | flobusiness `edges + degree(1)` by MLE, then `mcmc.diagnostics` | `ergm("edges + degree(1)")` works; no trace or autocorrelation output | GAP BLOCKER (MCMC diagnostics); data: `florentine-business.gdf` (2026-12-24) |
 | 17 | refit with `MCMC.interval=1` to show bad mixing | `ergm(..., interval=1)` | OK (but nothing shows the bad mixing, see 16) |
 | 18 | `simulate(fit, nsim=10)`: 10 networks, their statistics vs the observed; plot the 7th | `simulateERGM(fit, seed=k)` draws one network into the graph (undo() restores) | GAP PARTIAL: no batch of networks with a statistics table |
 | 19 | `gof(fit)`: table and boxplot panels | `ergmGOF(fit)` table (degree, ESP, distance, p-values; observed counts link to nodes) | GAP PARTIAL: no GOF plot and no "model statistics" panel |
@@ -208,7 +212,7 @@ from ergm). GUESS has only Lazega.
 | step | what it does | GUESS | status |
 |---|---|---|---|
 | 1 | simulate from a fit with the edge count held fixed (`constraints = ~edges`) | none | GAP BLOCKER (constraints) |
-| 2 | Coleman: two semesters as one block-diagonal network plus a Semester attribute | build with `addNode`/`addEdge` in Python | OK; GAP (data) |
+| 2 | Coleman: two semesters as one block-diagonal network plus a Semester attribute | build with `addNode`/`addEdge` in Python | OK; data: `coleman.gdf` (edge booleans `fall`, `spring`; 2026-12-24) |
 | 3 | plot the adjacency matrix | `showMatrix()` | OK |
 | 4 | `edges + nodematch(Semester)` statistics; `mm(Semester, levels2=TRUE)` | `nodemix(Semester)`; statistics with `ergmStats` | GAP PARTIAL (no `mm`, no `levels2=`) |
 | 5 | check `edges` against a hand logit | `ergm("edges")` and Python | OK |
@@ -346,7 +350,7 @@ covers only the binary, maximum-likelihood case.
 - `zach`, the weighted karate club: `makeSample("karate")` has edge `weight`, which holds Zachary's
   contexts counts (1-7, same as `contexts`), and node field `club`. It lacks `faction.id` (5 levels) and
   `role`.
-- `newcomb` (Newcomb fraternity rankings, 17 nodes x 15 weeks, from ergm.rank): not in GUESS.
+- `newcomb` (Newcomb fraternity rankings, 17 nodes x 15 weeks, from ergm.rank): `cookbooks/data/newcomb.gdf` (2026-12-24), one edge per ordered pair with `rank0`-`rank15` (no week 9).
 
 | step | what it does | GUESS | status |
 |---|---|---|---|
@@ -369,7 +373,7 @@ covers only the binary, maximum-likelihood case.
 | Valued dyad-dependent terms | `mutual("min")`, `transitiveweights`, `cyclicalweights` | none | BLOCKER (G1) |
 | Covariates on counts | `absdiffcat`, `nodecovar(center, transform="sqrt")` under Poisson | binary `absdiffcat` only; no `nodecovar` | BLOCKER (G1) |
 | Simulate + monitor | Simulate 1000 networks' statistics, monitoring an extra statistic (`transitiveweights`); Monte Carlo p-value; density plot | `simulateERGM` draws one binary network into the graph; no `nsim`, `output="stats"` or `monitor=` | BLOCKER (G1, G3) |
-| ergm.rank: CompleteOrder | Fit rank-order data (Newcomb) with `rank.nonconformity`, `rank.deference` | none; no Newcomb data | BLOCKER (G8, G12) |
+| ergm.rank: CompleteOrder | Fit rank-order data (Newcomb) with `rank.nonconformity`, `rank.deference` | none; Newcomb data in `newcomb.gdf` (2026-12-24) | BLOCKER (G8) |
 | latentnet covariate-only | `ergmm(nodematch(group, diff))` compared with `ergm(edges + nodematch(group, diff=TRUE))` | `ergm("edges + nodematch(group, diff=true)")` (exact MLE, dyad-independent) | OK |
 | Latent clusters | `euclidean(d=2, G=3)`: positions plus 3 clusters, Bayesian | `latentSpace(dims=2, groups=3)` (MLE plus two-stage Gaussian clustering; hard assignment, no posterior) | PARTIAL (G7) |
 | Random receiver effect | `+ rreceiver` | none | PARTIAL (G7) |
@@ -424,8 +428,8 @@ data and `target.stats`.
 **Datasets:**
 - `flomarriage`: `makeSample("florentine")` has 15 nodes and 20 ties. R's version has 16 nodes; Pucci,
   an isolate, is missing, so the dyad count (and EGPHazard's 120 rows) differs.
-- `faux.desert.high` (107 nodes, directed) and `emon` (the Drabek et al. EMON networks, from R's network
-  package): not in GUESS (G12).
+- `faux.desert.high` (107 nodes, directed): not in GUESS (G12). `emon` (the Drabek et al. EMON networks,
+  from R's network package): `cookbooks/data/emon.gdf` (2026-12-24), all seven, node field `network`.
 - The 922-node synthetic bipartite network is made with `rgraph`: `makeRandomBipartite` covers it.
 
 | step | what it does | GUESS | status |
@@ -456,7 +460,7 @@ data and `target.stats`.
 | Simulate start network | Draw a starting network from that fit | `simulateERGM(fit)` | OK |
 | Bipartite CDCSTERGM, 24 months, movie | as above | none | BLOCKER (G2) |
 | Mean outbreak size over time | sum of squared component sizes / n per month | `weakComponentClusters` per state + Gython arithmetic | PARTIAL (G14) |
-| EMON ERGM + GOF | `nodecov(CRS) + nodefactor(Type) + nodematch(Loc) + gwesp(0.75)`; GOF panels | `ergm(...)`, `ergmGOF(fit)` (degree, ESP, distance; no model panel); data missing | PARTIAL (G12, G6) |
+| EMON ERGM + GOF | `nodecov(CRS) + nodefactor(Type) + nodematch(Loc) + gwesp(0.75)`; GOF panels | `ergm(...)`, `ergmGOF(fit)` (degree, ESP, distance; no model panel); data in `emon.gdf` (2026-12-24) | PARTIAL (G6) |
 | LERGM trajectories from empty | 25 runs of 150 events from the empty graph, 25 checkpoints; animate run 1; boxplots of statistics vs events | none | BLOCKER (G2) |
 
 ---
@@ -564,7 +568,7 @@ Datasets:
 | msm.sim (large simulated) | no | networkDynamic |
 | Harry Potter support (6 adjacency matrices plus attributes) | loadable | zip at stats.ox.ac.uk/~snijders/siena; `makeFromMatrix` reads each wave, but the waves must then be combined into states by script |
 | Pajek Time.net | loadable | vlado.fmf.uni-lj.si; `download` then `makeFromPajek` |
-| flobusiness | no | ergm package; GUESS's florentine sample is the marriage network only, without wealth |
+| flobusiness | `florentine-business.gdf` (2026-12-24) | ergm package |
 
 | step | what it does | GUESS | status |
 |---|---|---|---|
@@ -633,7 +637,7 @@ Datasets:
 | samplk1/2/3 (Sampson monks, 18 nodes, 3 directed waves) | no | ergm package; also UCINET/Pajek copies, loadable as matrices |
 | moodyContactSim | no | tsna/networkDynamic |
 | short.stergm.sim | no | networkDynamic |
-| flobusiness plus `wealth` | no | ergm package; GUESS florentine is marriage ties only |
+| flobusiness plus `wealth` | `florentine-business.gdf` (2026-12-24) | ergm package |
 
 | step | what it does | GUESS | status |
 |---|---|---|---|
@@ -689,12 +693,12 @@ Datasets:
 
 | Dataset | In GUESS? | Source |
 |---|---|---|
-| WTCPoliceCalls (37 nodes, 481 events) and WTCPoliceIsICR | no | workshop `relevent_workshop.RData`, from Butts 2008; GUESS can't read RData, so export to CSV |
-| Class (20 people, 691 events, timed) and ClassIsFemale, ClassIsTeacher, ClassIntercept | no | same RData (McFarland classroom) |
+| WTCPoliceCalls (37 nodes, 481 events) and WTCPoliceIsICR | `wtc-police-calls.gdf` (2026-12-24; `order`, `icr`) | workshop `relevent_workshop.RData`; Butts, Petrescu-Prahova and Cross 2007 |
+| Class (20 people, 691 events, timed) and ClassIsFemale, ClassIsTeacher, ClassIntercept | `mcfarland-classroom.gdf` (2026-12-24; `minute`, `teacher`, `female`, end 50.92) | same RData; Bender-deMoll and McFarland 2006 |
 
 | step | what it does | GUESS | status |
 |---|---|---|---|
-| 1 | Load the event lists and covariates | CSV of sender,receiver,time plus node fields; no RData reader | BLOCKER (data) |
+| 1 | Load the event lists and covariates | `makeFromGDF("wtc-police-calls.gdf")`, `makeFromGDF("mcfarland-classroom.gdf")` | OK (2026-12-24). The classroom model matches R to 4 decimals; WTC differs because GUESS's risk set is the 35 people in some call (p7, p13 never are), R's all 37 (R on 35 matches) |
 | 2 | Event list → valued sociomatrix; plot with width by count and colour by ICR | `makeFromCSV` with events as edges, `simplify(combine="sum")`, `colorize` | OK |
 | 3 | Model 1: CovInt(ICR), one coefficient on sender + receiver ICR | `stats=["CovInt(icr)"]` | OK |
 | 4 | Model 2: CovSnd + CovRec (ICR); BIC comparison | `stats=["CovSnd(icr)", "CovRec(icr)"]`; `fit["bic"]` | OK |

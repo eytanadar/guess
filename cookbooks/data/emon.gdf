@@ -1,0 +1,982 @@
+nodedef> name VARCHAR(256),label VARCHAR(256),network VARCHAR(256),sponsorship VARCHAR(256),location VARCHAR(256),formalization INT,paid_staff INT,volunteer_staff INT,decision_rank INT,command_rank INT
+Cheyenne_1,'Wyoming Disaster and Civil Defense Agnecy',Cheyenne,State,L,2,10,50,20,0
+Cheyenne_2,'Wyoming State National Guard Army and Air',Cheyenne,State,L,1,400,2000,7,10
+Cheyenne_3,'Wyoming State Highway Patrol',Cheyenne,State,L,1,200,0,0,3
+Cheyenne_4,'Francis E Warren Air Force Base fire unit',Cheyenne,Federal,L,1,60,0,5,5
+Cheyenne_5,'Red Cross',Cheyenne,Private,L,1,1,20,0,0
+Cheyenne_6,'Salvation Army',Cheyenne,Private,L,1,7,80,0,0
+Cheyenne_7,'Laramie County Sheriff s Office',Cheyenne,County,L,1,60,20,20,20
+Cheyenne_8,'Laramie County Cheyenne Civil Defense Agency',Cheyenne,County/City,L,2,7,100,50,40
+Cheyenne_9,'Cheyenne Fire Department',Cheyenne,City,L,1,70,0,10,10
+Cheyenne_10,'Cheyenne Police Department',Cheyenne,City,L,3,100,0,20,30
+Cheyenne_11,'Laramie County Fire District 1 volunteer',Cheyenne,County,L,,,,3,2
+Cheyenne_12,'Laramie County Fire District 2 volunteer',Cheyenne,County,L,1,1,20,3,2
+Cheyenne_13,'A 1 Ambulance Service',Cheyenne,Private,L,1,10,6,2,2
+Cheyenne_14,'Shy Wy HAM Radio Club',Cheyenne,Private,L,1,0,,0,0
+HurrFrederic_1,'US Coast Guard Pascagoula Station',HurrFrederic,Federal,L,2,20,0,,
+HurrFrederic_2,'Mississippi State Civil Defense',HurrFrederic,State,NL,3,30,1,,1
+HurrFrederic_3,'Mississippi Highway Patrol',HurrFrederic,State,B,1,800,0,2,4
+HurrFrederic_4,'Mississippi National Guard Co B 890th ENGR BN',HurrFrederic,State,L,1,3,200,6,4
+HurrFrederic_5,'Jackson County Disaster Services',HurrFrederic,County,L,1,20,300,30,30
+HurrFrederic_6,'Jackson County Sheriff s Department',HurrFrederic,County,L,2,80,50,9,10
+HurrFrederic_7,'Jackson County Rescue Units',HurrFrederic,County,L,1,0,90,4,4
+HurrFrederic_8,'Red Cross',HurrFrederic,Private,L,2,2,400,,
+HurrFrederic_9,'Salvation Army',HurrFrederic,Private,L,1,,,,
+HurrFrederic_10,'Gautier Volunteer Fire Department',HurrFrederic,County,L,,,,,
+HurrFrederic_11,'Gulf Park Estates Volunteer Fire Department',HurrFrederic,County,L,2,0,30,,
+HurrFrederic_12,'Escatawpa Volunteer Fire Department',HurrFrederic,County,L,,,,,
+HurrFrederic_13,'Amserv Emergency Medical Service',HurrFrederic,Private,L,3,7,2,,
+HurrFrederic_14,'Pascagoula Police Department',HurrFrederic,City,L,2,80,30,9,10
+HurrFrederic_15,'Pascagoula Fire Department',HurrFrederic,City,L,1,60,0,,
+HurrFrederic_16,'Ocean Springs Civil Defense',HurrFrederic,City,L,2,2,30,10,20
+HurrFrederic_17,'Ocean Springs Police Department',HurrFrederic,City,L,3,30,7,10,10
+HurrFrederic_18,'Ocean Springs Fire Department',HurrFrederic,City,L,1,20,0,6,6
+HurrFrederic_19,'Moss Point Civil Defense',HurrFrederic,City,L,1,2,50,8,8
+HurrFrederic_20,'Moss Point Police Department',HurrFrederic,City,L,2,40,0,8,10
+HurrFrederic_21,'Moss Point Fire Department',HurrFrederic,City,L,2,30,0,6,5
+LakePomona_1,'Osage County Sheriffs Department',LakePomona,County,L,2,10,0,57.9,58.4
+LakePomona_2,'Osage County Civil Defense Office',LakePomona,County,L,4,0.5,0,9.5,6.8
+LakePomona_3,'Osage Country Coroners Office',LakePomona,County,L,4,0,1,7.4,9.5
+LakePomona_4,'Osage County Attorneys Office',LakePomona,County,L,4,2,0,2.1,1.6
+LakePomona_5,'Kansas State Highway Patrol',LakePomona,State,NL,1,409,0,44.7,38.9
+LakePomona_6,'Kansas State Parks and Resources Authority',LakePomona,State,L,2,6,0,25.8,20.5
+LakePomona_7,'Kansas State Game and Fish Commission',LakePomona,State,L,,,,20,16.3
+LakePomona_8,'Kansas State Department of Transportation',LakePomona,State,NL,1,67,0,,
+LakePomona_9,'US Army Corps of Engineers',LakePomona,Federal,L,1,9,0,13.2,10
+LakePomona_10,'US Army Reserve',LakePomona,Federal,NL,,,,,
+LakePomona_11,'Crable Ambulance',LakePomona,Private,L,2,2,0,3.2,1.1
+LakePomona_12,'Franklin County Ambulance',LakePomona,County,NL,1,9,0,2.5,1.1
+LakePomona_13,'Lees Summit Underwater Rescue Team Missouri',LakePomona,Private,NL,,,,,
+LakePomona_14,'Shawnee County CD Underwater Rescue Team',LakePomona,Private,NL,2,0,30,2.1,0.5
+LakePomona_15,'Burlingame Police Department',LakePomona,City,NL,,,,,
+LakePomona_16,'Lyndon Police Department',LakePomona,City,L,2,3,12,,
+LakePomona_17,'American Red Cross',LakePomona,Private,NL,1,9,900,,
+LakePomona_18,'Topeka Fire Department Rescue No 1',LakePomona,City,NL,1,260,0,,
+LakePomona_19,'Carbondale Fire Department',LakePomona,City,NL,3,0,25,,
+LakePomona_20,'Topeka Radiator and Body Works',LakePomona,Private,NL,2,26,0,,
+MtSi_1,'King County Police',MtSi,County,L,1,20,0,60,60
+MtSi_2,'Skagit County Sheriff s Office',MtSi,County,NL,,,,,
+MtSi_3,'Seattle ESAR Explorer Search and Rescue',MtSi,Private,L,1,0,,40,40
+MtSi_4,'Tacoma Pierce County ESAR Unit',MtSi,Private,NL,1,0,100,,
+MtSi_5,'Four by Four Rescue Council',MtSi,Private,L,1,0,80,30,20
+MtSi_6,'German Shepard Search Dogs of Washington State',MtSi,Private,L,1,0,20,10,10
+MtSi_7,'Seattle Mountain Rescue Council',MtSi,Private,L,2,0,100,,
+MtSi_8,'Boeing Helicopter Team',MtSi,Private,L,2,1,0,7,9
+MtSi_9,'Boeing Employees Amateur Radio Society BEARS',MtSi,Private,L,,,,0,0
+MtSi_10,'Washingotn Department of Emergency Services',MtSi,State,NL,1,40,0,7,0
+MtSi_11,'US Army Ft Lewis 116th Aviation Company',MtSi,Federal,NL,1,200,0,,
+MtSi_12,'Washington State National Guard 181st Support Batalion',MtSi,State,L,1,0,,7,7
+MtSi_13,'Washington State National Guard Army Aviation Support Facility',MtSi,State,L,,,,,
+MtStHelens_1,'US Forest Service Vancouver',MtStHelens,Federal,B,1,50,0,10,20
+MtStHelens_2,'US Army 3rd Squadron 5th Cavalry',MtStHelens,Federal,NL,1,100,0,4,4
+MtStHelens_3,'US Army 593rd Support Group',MtStHelens,Federal,NL,,,,,
+MtStHelens_4,'US Army 54the Medical Detachment',MtStHelens,Federal,NL,1,50,0,,
+MtStHelens_5,'US Air Force 304th ARRS Portland AFB Oregon',MtStHelens,Federal,NL,1,100,0,10,10
+MtStHelens_6,'US Air Force 303rd ARRS March AFB California',MtStHelens,Federal,NL,,,,8,0
+MtStHelens_7,'US Air Force 6th Detachment 602 Technical Air Control Wing',MtStHelens,Federal,NL,1,40,0,,
+MtStHelens_8,'US Coast Guard Astoria Air Station',MtStHelens,Federal,NL,1,400,0,0,
+MtStHelens_9,'Washington Army National Guard',MtStHelens,State,NL,1,900,0,10,8
+MtStHelens_10,'Washington Air National Guard',MtStHelens,State,NL,,,,,
+MtStHelens_11,'Civil Air Patrol Washington Wing',MtStHelens,State,NL,1,2,900,,
+MtStHelens_12,'Washington Department of Emergency Services',MtStHelens,State,NL,,,,10,10
+MtStHelens_13,'Washington State Aeronautics',MtStHelens,State,NL,,,,2,0
+MtStHelens_14,'Red Cross',MtStHelens,Private,B,,,,0,0
+MtStHelens_15,'Salvation Army',MtStHelens,Private,B,,,,0,5
+MtStHelens_16,'Lewis County Sheriff s Department',MtStHelens,County,L,1,60,100,20,20
+MtStHelens_17,'Lewis County Civil Defense',MtStHelens,County,L,,,,5,9
+MtStHelens_18,'Salkum SAR Group',MtStHelens,Private,L,2,0,30,0,3
+MtStHelens_19,'Lewis County SAR',MtStHelens,County,L,2,0,20,,
+MtStHelens_20,'SAR Dog Association',MtStHelens,Private,NL,1,0,10,,
+MtStHelens_21,'Cowlitz County Sheriff s Department',MtStHelens,County,L,1,70,80,40,40
+MtStHelens_22,'Cowlitz County Civil Defense',MtStHelens,County,L,1,2,100,0,0
+MtStHelens_23,'Cowlitz County Coroner s Office',MtStHelens,County,L,3,,,,
+MtStHelens_24,'Toledo Fire Department',MtStHelens,City,L,1,0,30,,
+MtStHelens_25,'Skamania County Sheriff s Department',MtStHelens,County,L,1,20,0,20,20
+MtStHelens_26,'US Forest Service Packwood District Office',MtStHelens,Federal,B,1,50,0,5,3
+MtStHelens_27,'US Forest Service Randle District Office',MtStHelens,Federal,B,,,,0,3
+Texas_1,'US Army MAST Ft Sam Houston',Texas,Federal,NL,1,211,0,5.5,
+Texas_2,'Division of Disaster Emergency Services',Texas,State,NL,3,,,10.9,10
+Texas_3,'Texas Highway Patrol',Texas,State,B,1,4000,0,32.3,30.8
+Texas_4,'Texas National Guard',Texas,State,B,1,9,312,9.1,7.5
+Texas_5,'Texas State Parks and Wildlife',Texas,State,B,1,42,0,7.3,17.5
+Texas_6,'Texas State Highway Department',Texas,State,B,1,945,0,4.1,3.3
+Texas_7,'Texas Rangers',Texas,State,B,1,6,0,,3.3
+Texas_8,'Red Cross',Texas,Private,B,1,8,25,,
+Texas_9,'Emergency Medical Services',Texas,County,L,0.5,1,71,10.9,5
+Texas_10,'Salvation Army',Texas,Private,B,,,,,
+Texas_11,'Kendall County Civil Defense',Texas,County,L,1,7,2,9.1,5
+Texas_12,'Kendal County Sheriffs Office',Texas,County,L,4,4,2,13.6,20
+Texas_13,'Comfort Volunteer Fire Department',Texas,County,L,2,0,27,5,1.7
+Texas_14,'Kerr County Sheriffs Office',Texas,County,L,3,7,0,18.6,25.8
+Texas_15,'Kerr County Civil Defense',Texas,County,L,,,,11.8,8.3
+Texas_16,'Centerpoint Volunteer Fire Department',Texas,County,L,3,0,15,5.5,2.5
+Texas_17,'Ingram Volunteer Fire Department',Texas,County,L,2,0,35,3.6,2.5
+Texas_18,'Kerrville South Volunteer Fire Department',Texas,County,L,2,0,30,3.6,2.5
+Texas_19,'Kerrville Fire Department',Texas,City,L,1,30,15,,3.3
+Texas_20,'Kerrville Police Department',Texas,City,L,2,31,0,6.4,5.8
+Texas_21,'REACT Kerrville',Texas,Private,L,1,0,18,,
+Texas_22,'Bandera County Sheriffs Office',Texas,County,L,3,9,4,19.1,30
+Texas_23,'Bandera County Civil Defense',Texas,County,L,2,0,50,10,
+Texas_24,'Bandera Volunteer Fire Department',Texas,County,L,2,0,28,5.5,
+Texas_25,'Pipe Creek Volunteer Fire Department',Texas,County,L,,,,2.3,
+Wichita_1,'Wichita Falls Police Department',Wichita,City,L,1,162,0,31.4,32.5
+Wichita_2,'Wichita Falls Fire Department',Wichita,City,L,1,145,0,10,3.3
+Wichita_3,'Wichita Falls Traffic Department',Wichita,City,L,1,63,0,7.1,8.3
+Wichita_4,'Wichita Falls Risk Management Department',Wichita,City,L,1,2,40,17.1,20
+Wichita_5,'Wichita Falls Public Works',Wichita,City,L,,138,0,7.1,7.5
+Wichita_6,'Wichita County CD',Wichita,County,L,2,2,,16.4,15
+Wichita_7,'Wichita County Sheriff',Wichita,County,L,,,,11.4,8.3
+Wichita_8,'Texas State National Guard',Wichita,State,B,1,2000,0,9.3,5.8
+Wichita_9,'Texas State Highway Patrol',Wichita,State,B,1,4000,0,24.3,20.8
+Wichita_10,'Texas State Parks and Wildlife',Wichita,State,B,1,350,0,3.6,3.3
+Wichita_11,'Texas State Highway Department',Wichita,State,B,2,320,0,,
+Wichita_12,'Sheppard Air Force Base',Wichita,Federal,L,1,9000,0,5.7,6.6
+Wichita_13,'American Rescue Dog Association Dallas Unit',Wichita,Private,NL,2,0,50,,
+Wichita_14,'Amateur Radio Emergency Service ARES',Wichita,Private,L,2,0,55,1.4,3.3
+Wichita_15,'American Red Cross',Wichita,Private,L,1,,,0.7,
+Wichita_16,'Iowa Park VFD',Wichita,County,L,1,0,25,,
+Wichita_17,'Electra VFD',Wichita,County,L,,,,3.6,4.2
+Wichita_18,'Burkburnett VFD',Wichita,County,L,2,3,30,3.6,4.2
+Wichita_19,'Gold Cross Ambulance Company',Wichita,Private,L,,,,4.3,8.3
+Wichita_20,'Ft Sill Helicopter Teams MAST',Wichita,Federal,NL,1,36,0,,
+edgedef> node1 VARCHAR(256),node2 VARCHAR(256),directed BOOLEAN,frequency INT
+Cheyenne_1,Cheyenne_2,true,1
+Cheyenne_1,Cheyenne_3,true,1
+Cheyenne_1,Cheyenne_4,true,2
+Cheyenne_1,Cheyenne_5,true,1
+Cheyenne_1,Cheyenne_7,true,1
+Cheyenne_1,Cheyenne_8,true,1
+Cheyenne_1,Cheyenne_9,true,1
+Cheyenne_1,Cheyenne_10,true,1
+Cheyenne_1,Cheyenne_11,true,1
+Cheyenne_1,Cheyenne_14,true,1
+Cheyenne_2,Cheyenne_1,true,1
+Cheyenne_2,Cheyenne_3,true,1
+Cheyenne_2,Cheyenne_7,true,1
+Cheyenne_2,Cheyenne_8,true,1
+Cheyenne_2,Cheyenne_9,true,1
+Cheyenne_2,Cheyenne_10,true,1
+Cheyenne_2,Cheyenne_14,true,1
+Cheyenne_3,Cheyenne_1,true,1
+Cheyenne_3,Cheyenne_2,true,3
+Cheyenne_3,Cheyenne_4,true,3
+Cheyenne_3,Cheyenne_5,true,4
+Cheyenne_3,Cheyenne_6,true,4
+Cheyenne_3,Cheyenne_7,true,1
+Cheyenne_3,Cheyenne_8,true,1
+Cheyenne_3,Cheyenne_9,true,3
+Cheyenne_3,Cheyenne_10,true,1
+Cheyenne_3,Cheyenne_11,true,2
+Cheyenne_3,Cheyenne_12,true,2
+Cheyenne_3,Cheyenne_13,true,1
+Cheyenne_4,Cheyenne_2,true,1
+Cheyenne_4,Cheyenne_3,true,3
+Cheyenne_4,Cheyenne_7,true,3
+Cheyenne_4,Cheyenne_9,true,3
+Cheyenne_4,Cheyenne_10,true,3
+Cheyenne_5,Cheyenne_7,true,4
+Cheyenne_5,Cheyenne_8,true,1
+Cheyenne_5,Cheyenne_13,true,4
+Cheyenne_7,Cheyenne_3,true,1
+Cheyenne_7,Cheyenne_8,true,2
+Cheyenne_7,Cheyenne_10,true,1
+Cheyenne_7,Cheyenne_11,true,2
+Cheyenne_7,Cheyenne_12,true,2
+Cheyenne_7,Cheyenne_13,true,3
+Cheyenne_8,Cheyenne_1,true,1
+Cheyenne_8,Cheyenne_2,true,1
+Cheyenne_8,Cheyenne_4,true,2
+Cheyenne_8,Cheyenne_5,true,3
+Cheyenne_8,Cheyenne_6,true,3
+Cheyenne_8,Cheyenne_7,true,2
+Cheyenne_8,Cheyenne_9,true,1
+Cheyenne_8,Cheyenne_10,true,1
+Cheyenne_8,Cheyenne_11,true,3
+Cheyenne_8,Cheyenne_12,true,3
+Cheyenne_8,Cheyenne_13,true,3
+Cheyenne_8,Cheyenne_14,true,1
+Cheyenne_9,Cheyenne_1,true,1
+Cheyenne_9,Cheyenne_6,true,1
+Cheyenne_9,Cheyenne_7,true,1
+Cheyenne_9,Cheyenne_8,true,1
+Cheyenne_9,Cheyenne_10,true,1
+Cheyenne_9,Cheyenne_13,true,1
+Cheyenne_9,Cheyenne_14,true,1
+Cheyenne_10,Cheyenne_7,true,1
+Cheyenne_10,Cheyenne_9,true,1
+Cheyenne_11,Cheyenne_7,true,1
+Cheyenne_11,Cheyenne_9,true,1
+Cheyenne_11,Cheyenne_10,true,1
+Cheyenne_11,Cheyenne_13,true,3
+Cheyenne_11,Cheyenne_14,true,1
+Cheyenne_12,Cheyenne_3,true,4
+Cheyenne_12,Cheyenne_7,true,4
+Cheyenne_12,Cheyenne_8,true,1
+Cheyenne_12,Cheyenne_9,true,4
+Cheyenne_13,Cheyenne_3,true,2
+Cheyenne_13,Cheyenne_7,true,1
+Cheyenne_13,Cheyenne_8,true,1
+Cheyenne_13,Cheyenne_9,true,1
+Cheyenne_13,Cheyenne_10,true,1
+Cheyenne_13,Cheyenne_11,true,1
+Cheyenne_13,Cheyenne_12,true,1
+Cheyenne_14,Cheyenne_1,true,1
+Cheyenne_14,Cheyenne_5,true,3
+Cheyenne_14,Cheyenne_8,true,1
+HurrFrederic_1,HurrFrederic_5,true,1
+HurrFrederic_3,HurrFrederic_5,true,1
+HurrFrederic_3,HurrFrederic_6,true,1
+HurrFrederic_3,HurrFrederic_14,true,1
+HurrFrederic_3,HurrFrederic_17,true,1
+HurrFrederic_3,HurrFrederic_20,true,1
+HurrFrederic_4,HurrFrederic_3,true,3
+HurrFrederic_4,HurrFrederic_5,true,1
+HurrFrederic_4,HurrFrederic_6,true,3
+HurrFrederic_4,HurrFrederic_7,true,2
+HurrFrederic_4,HurrFrederic_13,true,1
+HurrFrederic_4,HurrFrederic_14,true,1
+HurrFrederic_4,HurrFrederic_16,true,1
+HurrFrederic_4,HurrFrederic_17,true,1
+HurrFrederic_4,HurrFrederic_19,true,1
+HurrFrederic_4,HurrFrederic_20,true,1
+HurrFrederic_5,HurrFrederic_1,true,1
+HurrFrederic_5,HurrFrederic_2,true,2
+HurrFrederic_5,HurrFrederic_3,true,1
+HurrFrederic_5,HurrFrederic_4,true,1
+HurrFrederic_5,HurrFrederic_6,true,1
+HurrFrederic_5,HurrFrederic_7,true,1
+HurrFrederic_5,HurrFrederic_8,true,1
+HurrFrederic_5,HurrFrederic_9,true,4
+HurrFrederic_5,HurrFrederic_10,true,1
+HurrFrederic_5,HurrFrederic_11,true,1
+HurrFrederic_5,HurrFrederic_12,true,1
+HurrFrederic_5,HurrFrederic_14,true,1
+HurrFrederic_5,HurrFrederic_15,true,1
+HurrFrederic_5,HurrFrederic_16,true,1
+HurrFrederic_5,HurrFrederic_17,true,1
+HurrFrederic_5,HurrFrederic_18,true,1
+HurrFrederic_5,HurrFrederic_19,true,1
+HurrFrederic_5,HurrFrederic_20,true,1
+HurrFrederic_5,HurrFrederic_21,true,1
+HurrFrederic_6,HurrFrederic_3,true,1
+HurrFrederic_6,HurrFrederic_5,true,2
+HurrFrederic_6,HurrFrederic_7,true,1
+HurrFrederic_6,HurrFrederic_8,true,1
+HurrFrederic_6,HurrFrederic_13,true,3
+HurrFrederic_6,HurrFrederic_14,true,1
+HurrFrederic_6,HurrFrederic_17,true,1
+HurrFrederic_6,HurrFrederic_20,true,1
+HurrFrederic_7,HurrFrederic_5,true,1
+HurrFrederic_7,HurrFrederic_6,true,1
+HurrFrederic_7,HurrFrederic_10,true,1
+HurrFrederic_7,HurrFrederic_11,true,1
+HurrFrederic_7,HurrFrederic_12,true,1
+HurrFrederic_9,HurrFrederic_5,true,2
+HurrFrederic_9,HurrFrederic_6,true,3
+HurrFrederic_9,HurrFrederic_14,true,3
+HurrFrederic_9,HurrFrederic_15,true,3
+HurrFrederic_9,HurrFrederic_21,true,3
+HurrFrederic_11,HurrFrederic_5,true,2
+HurrFrederic_11,HurrFrederic_16,true,2
+HurrFrederic_13,HurrFrederic_4,true,1
+HurrFrederic_13,HurrFrederic_6,true,2
+HurrFrederic_13,HurrFrederic_7,true,3
+HurrFrederic_13,HurrFrederic_14,true,2
+HurrFrederic_13,HurrFrederic_17,true,1
+HurrFrederic_13,HurrFrederic_18,true,1
+HurrFrederic_13,HurrFrederic_20,true,3
+HurrFrederic_13,HurrFrederic_21,true,3
+HurrFrederic_14,HurrFrederic_1,true,2
+HurrFrederic_14,HurrFrederic_2,true,1
+HurrFrederic_14,HurrFrederic_3,true,1
+HurrFrederic_14,HurrFrederic_4,true,1
+HurrFrederic_14,HurrFrederic_5,true,2
+HurrFrederic_14,HurrFrederic_6,true,3
+HurrFrederic_14,HurrFrederic_7,true,3
+HurrFrederic_14,HurrFrederic_13,true,3
+HurrFrederic_14,HurrFrederic_15,true,1
+HurrFrederic_14,HurrFrederic_16,true,4
+HurrFrederic_14,HurrFrederic_17,true,1
+HurrFrederic_14,HurrFrederic_20,true,1
+HurrFrederic_15,HurrFrederic_4,true,4
+HurrFrederic_15,HurrFrederic_5,true,3
+HurrFrederic_15,HurrFrederic_8,true,4
+HurrFrederic_15,HurrFrederic_14,true,1
+HurrFrederic_16,HurrFrederic_1,true,3
+HurrFrederic_16,HurrFrederic_2,true,2
+HurrFrederic_16,HurrFrederic_4,true,1
+HurrFrederic_16,HurrFrederic_5,true,2
+HurrFrederic_16,HurrFrederic_11,true,3
+HurrFrederic_16,HurrFrederic_13,true,1
+HurrFrederic_16,HurrFrederic_15,true,3
+HurrFrederic_16,HurrFrederic_17,true,1
+HurrFrederic_16,HurrFrederic_18,true,1
+HurrFrederic_17,HurrFrederic_4,true,3
+HurrFrederic_17,HurrFrederic_6,true,2
+HurrFrederic_17,HurrFrederic_13,true,1
+HurrFrederic_17,HurrFrederic_16,true,1
+HurrFrederic_17,HurrFrederic_18,true,1
+HurrFrederic_18,HurrFrederic_4,true,3
+HurrFrederic_18,HurrFrederic_7,true,3
+HurrFrederic_18,HurrFrederic_11,true,3
+HurrFrederic_18,HurrFrederic_13,true,1
+HurrFrederic_18,HurrFrederic_16,true,1
+HurrFrederic_18,HurrFrederic_17,true,1
+HurrFrederic_19,HurrFrederic_2,true,2
+HurrFrederic_19,HurrFrederic_4,true,2
+HurrFrederic_19,HurrFrederic_5,true,1
+HurrFrederic_19,HurrFrederic_13,true,4
+HurrFrederic_19,HurrFrederic_15,true,4
+HurrFrederic_19,HurrFrederic_16,true,3
+HurrFrederic_19,HurrFrederic_20,true,1
+HurrFrederic_19,HurrFrederic_21,true,1
+HurrFrederic_20,HurrFrederic_2,true,1
+HurrFrederic_20,HurrFrederic_4,true,2
+HurrFrederic_20,HurrFrederic_5,true,3
+HurrFrederic_20,HurrFrederic_6,true,1
+HurrFrederic_20,HurrFrederic_13,true,3
+HurrFrederic_20,HurrFrederic_14,true,3
+HurrFrederic_20,HurrFrederic_19,true,1
+HurrFrederic_20,HurrFrederic_21,true,1
+HurrFrederic_21,HurrFrederic_15,true,4
+HurrFrederic_21,HurrFrederic_19,true,1
+HurrFrederic_21,HurrFrederic_20,true,1
+LakePomona_1,LakePomona_2,true,1
+LakePomona_1,LakePomona_3,true,1
+LakePomona_1,LakePomona_5,true,1
+LakePomona_1,LakePomona_6,true,1
+LakePomona_1,LakePomona_7,true,1
+LakePomona_1,LakePomona_9,true,1
+LakePomona_1,LakePomona_11,true,1
+LakePomona_1,LakePomona_15,true,3
+LakePomona_1,LakePomona_16,true,3
+LakePomona_1,LakePomona_17,true,2
+LakePomona_1,LakePomona_20,true,1
+LakePomona_2,LakePomona_1,true,1
+LakePomona_2,LakePomona_3,true,3
+LakePomona_2,LakePomona_5,true,1
+LakePomona_2,LakePomona_6,true,1
+LakePomona_2,LakePomona_7,true,1
+LakePomona_2,LakePomona_9,true,2
+LakePomona_2,LakePomona_14,true,2
+LakePomona_2,LakePomona_16,true,3
+LakePomona_2,LakePomona_17,true,3
+LakePomona_3,LakePomona_1,true,1
+LakePomona_3,LakePomona_4,true,4
+LakePomona_3,LakePomona_5,true,1
+LakePomona_3,LakePomona_6,true,1
+LakePomona_3,LakePomona_9,true,1
+LakePomona_3,LakePomona_11,true,2
+LakePomona_3,LakePomona_17,true,4
+LakePomona_4,LakePomona_1,true,1
+LakePomona_4,LakePomona_2,true,1
+LakePomona_4,LakePomona_3,true,2
+LakePomona_4,LakePomona_5,true,1
+LakePomona_4,LakePomona_6,true,1
+LakePomona_4,LakePomona_7,true,1
+LakePomona_4,LakePomona_9,true,1
+LakePomona_4,LakePomona_14,true,1
+LakePomona_5,LakePomona_1,true,1
+LakePomona_5,LakePomona_3,true,1
+LakePomona_5,LakePomona_4,true,1
+LakePomona_5,LakePomona_6,true,1
+LakePomona_5,LakePomona_7,true,1
+LakePomona_5,LakePomona_11,true,3
+LakePomona_5,LakePomona_12,true,3
+LakePomona_5,LakePomona_13,true,1
+LakePomona_5,LakePomona_14,true,1
+LakePomona_5,LakePomona_16,true,1
+LakePomona_5,LakePomona_17,true,3
+LakePomona_5,LakePomona_20,true,3
+LakePomona_6,LakePomona_1,true,1
+LakePomona_6,LakePomona_3,true,2
+LakePomona_6,LakePomona_4,true,4
+LakePomona_6,LakePomona_5,true,1
+LakePomona_6,LakePomona_7,true,2
+LakePomona_6,LakePomona_9,true,2
+LakePomona_6,LakePomona_11,true,1
+LakePomona_6,LakePomona_12,true,1
+LakePomona_6,LakePomona_14,true,1
+LakePomona_7,LakePomona_1,true,1
+LakePomona_7,LakePomona_3,true,4
+LakePomona_7,LakePomona_4,true,4
+LakePomona_7,LakePomona_5,true,2
+LakePomona_7,LakePomona_6,true,1
+LakePomona_7,LakePomona_9,true,2
+LakePomona_7,LakePomona_10,true,4
+LakePomona_7,LakePomona_16,true,4
+LakePomona_8,LakePomona_1,true,4
+LakePomona_8,LakePomona_2,true,4
+LakePomona_8,LakePomona_5,true,4
+LakePomona_8,LakePomona_10,true,4
+LakePomona_9,LakePomona_1,true,1
+LakePomona_9,LakePomona_3,true,1
+LakePomona_9,LakePomona_5,true,2
+LakePomona_9,LakePomona_6,true,1
+LakePomona_9,LakePomona_7,true,1
+LakePomona_9,LakePomona_11,true,1
+LakePomona_9,LakePomona_17,true,3
+LakePomona_10,LakePomona_1,true,1
+LakePomona_10,LakePomona_5,true,1
+LakePomona_11,LakePomona_1,true,1
+LakePomona_11,LakePomona_3,true,2
+LakePomona_11,LakePomona_5,true,1
+LakePomona_11,LakePomona_6,true,1
+LakePomona_11,LakePomona_7,true,2
+LakePomona_11,LakePomona_9,true,2
+LakePomona_11,LakePomona_12,true,2
+LakePomona_12,LakePomona_1,true,3
+LakePomona_12,LakePomona_5,true,1
+LakePomona_12,LakePomona_7,true,1
+LakePomona_12,LakePomona_17,true,3
+LakePomona_13,LakePomona_1,true,2
+LakePomona_13,LakePomona_5,true,2
+LakePomona_14,LakePomona_1,true,1
+LakePomona_14,LakePomona_3,true,2
+LakePomona_14,LakePomona_5,true,1
+LakePomona_14,LakePomona_6,true,1
+LakePomona_14,LakePomona_7,true,1
+LakePomona_14,LakePomona_9,true,1
+LakePomona_14,LakePomona_12,true,2
+LakePomona_14,LakePomona_13,true,4
+LakePomona_14,LakePomona_17,true,2
+LakePomona_14,LakePomona_18,true,1
+LakePomona_14,LakePomona_20,true,1
+LakePomona_15,LakePomona_1,true,1
+LakePomona_15,LakePomona_3,true,3
+LakePomona_15,LakePomona_4,true,4
+LakePomona_15,LakePomona_5,true,1
+LakePomona_15,LakePomona_6,true,1
+LakePomona_15,LakePomona_7,true,4
+LakePomona_15,LakePomona_9,true,1
+LakePomona_15,LakePomona_10,true,4
+LakePomona_15,LakePomona_11,true,1
+LakePomona_15,LakePomona_12,true,3
+LakePomona_15,LakePomona_13,true,4
+LakePomona_15,LakePomona_14,true,4
+LakePomona_15,LakePomona_16,true,1
+LakePomona_15,LakePomona_17,true,3
+LakePomona_15,LakePomona_18,true,4
+LakePomona_15,LakePomona_20,true,1
+LakePomona_16,LakePomona_1,true,1
+LakePomona_16,LakePomona_2,true,1
+LakePomona_16,LakePomona_5,true,1
+LakePomona_16,LakePomona_6,true,1
+LakePomona_16,LakePomona_7,true,1
+LakePomona_16,LakePomona_11,true,1
+LakePomona_17,LakePomona_1,true,1
+LakePomona_17,LakePomona_2,true,1
+LakePomona_17,LakePomona_3,true,3
+LakePomona_17,LakePomona_5,true,1
+LakePomona_17,LakePomona_6,true,1
+LakePomona_17,LakePomona_7,true,1
+LakePomona_17,LakePomona_9,true,1
+LakePomona_17,LakePomona_10,true,4
+LakePomona_17,LakePomona_14,true,3
+LakePomona_18,LakePomona_1,true,1
+LakePomona_18,LakePomona_5,true,1
+LakePomona_18,LakePomona_13,true,1
+LakePomona_18,LakePomona_14,true,1
+LakePomona_19,LakePomona_1,true,1
+LakePomona_19,LakePomona_2,true,1
+LakePomona_19,LakePomona_5,true,1
+LakePomona_19,LakePomona_6,true,3
+LakePomona_19,LakePomona_7,true,3
+LakePomona_19,LakePomona_9,true,1
+LakePomona_19,LakePomona_17,true,3
+LakePomona_20,LakePomona_1,true,1
+LakePomona_20,LakePomona_5,true,1
+LakePomona_20,LakePomona_15,true,2
+LakePomona_20,LakePomona_16,true,3
+LakePomona_20,LakePomona_17,true,1
+MtSi_1,MtSi_3,true,1
+MtSi_1,MtSi_5,true,1
+MtSi_1,MtSi_6,true,1
+MtSi_1,MtSi_8,true,1
+MtSi_1,MtSi_10,true,3
+MtSi_1,MtSi_12,true,1
+MtSi_3,MtSi_1,true,1
+MtSi_3,MtSi_5,true,1
+MtSi_3,MtSi_6,true,1
+MtSi_3,MtSi_8,true,1
+MtSi_3,MtSi_9,true,1
+MtSi_5,MtSi_1,true,1
+MtSi_5,MtSi_3,true,1
+MtSi_5,MtSi_8,true,1
+MtSi_5,MtSi_9,true,1
+MtSi_5,MtSi_12,true,1
+MtSi_6,MtSi_1,true,1
+MtSi_6,MtSi_3,true,1
+MtSi_6,MtSi_5,true,3
+MtSi_6,MtSi_9,true,1
+MtSi_8,MtSi_1,true,1
+MtSi_8,MtSi_3,true,1
+MtSi_8,MtSi_5,true,1
+MtSi_8,MtSi_9,true,3
+MtSi_8,MtSi_12,true,1
+MtSi_9,MtSi_5,true,3
+MtSi_10,MtSi_1,true,3
+MtSi_12,MtSi_1,true,1
+MtSi_12,MtSi_3,true,3
+MtSi_12,MtSi_5,true,2
+MtSi_12,MtSi_6,true,3
+MtSi_12,MtSi_8,true,2
+MtSi_12,MtSi_9,true,3
+MtStHelens_1,MtStHelens_12,true,1
+MtStHelens_1,MtStHelens_13,true,1
+MtStHelens_1,MtStHelens_16,true,1
+MtStHelens_1,MtStHelens_21,true,1
+MtStHelens_1,MtStHelens_25,true,1
+MtStHelens_2,MtStHelens_3,true,1
+MtStHelens_2,MtStHelens_7,true,1
+MtStHelens_2,MtStHelens_9,true,4
+MtStHelens_2,MtStHelens_12,true,3
+MtStHelens_2,MtStHelens_15,true,3
+MtStHelens_2,MtStHelens_16,true,1
+MtStHelens_2,MtStHelens_17,true,1
+MtStHelens_2,MtStHelens_18,true,1
+MtStHelens_5,MtStHelens_1,true,1
+MtStHelens_5,MtStHelens_6,true,1
+MtStHelens_5,MtStHelens_8,true,3
+MtStHelens_5,MtStHelens_9,true,2
+MtStHelens_5,MtStHelens_12,true,4
+MtStHelens_5,MtStHelens_13,true,4
+MtStHelens_5,MtStHelens_14,true,4
+MtStHelens_5,MtStHelens_16,true,4
+MtStHelens_5,MtStHelens_21,true,1
+MtStHelens_5,MtStHelens_23,true,4
+MtStHelens_5,MtStHelens_25,true,3
+MtStHelens_8,MtStHelens_1,true,4
+MtStHelens_8,MtStHelens_5,true,1
+MtStHelens_8,MtStHelens_9,true,1
+MtStHelens_8,MtStHelens_21,true,1
+MtStHelens_9,MtStHelens_1,true,4
+MtStHelens_9,MtStHelens_5,true,1
+MtStHelens_9,MtStHelens_6,true,1
+MtStHelens_9,MtStHelens_8,true,4
+MtStHelens_9,MtStHelens_14,true,4
+MtStHelens_9,MtStHelens_15,true,4
+MtStHelens_9,MtStHelens_21,true,1
+MtStHelens_12,MtStHelens_1,true,1
+MtStHelens_12,MtStHelens_2,true,3
+MtStHelens_12,MtStHelens_3,true,4
+MtStHelens_12,MtStHelens_4,true,4
+MtStHelens_12,MtStHelens_5,true,3
+MtStHelens_12,MtStHelens_6,true,4
+MtStHelens_12,MtStHelens_7,true,4
+MtStHelens_12,MtStHelens_8,true,4
+MtStHelens_12,MtStHelens_9,true,1
+MtStHelens_12,MtStHelens_10,true,1
+MtStHelens_12,MtStHelens_11,true,1
+MtStHelens_12,MtStHelens_13,true,3
+MtStHelens_12,MtStHelens_14,true,1
+MtStHelens_12,MtStHelens_15,true,3
+MtStHelens_12,MtStHelens_16,true,2
+MtStHelens_12,MtStHelens_17,true,2
+MtStHelens_12,MtStHelens_20,true,4
+MtStHelens_12,MtStHelens_21,true,2
+MtStHelens_12,MtStHelens_22,true,2
+MtStHelens_12,MtStHelens_25,true,2
+MtStHelens_14,MtStHelens_21,true,3
+MtStHelens_14,MtStHelens_22,true,3
+MtStHelens_15,MtStHelens_1,true,4
+MtStHelens_15,MtStHelens_2,true,4
+MtStHelens_15,MtStHelens_4,true,4
+MtStHelens_15,MtStHelens_5,true,4
+MtStHelens_15,MtStHelens_9,true,4
+MtStHelens_15,MtStHelens_10,true,4
+MtStHelens_15,MtStHelens_11,true,4
+MtStHelens_15,MtStHelens_12,true,4
+MtStHelens_15,MtStHelens_14,true,4
+MtStHelens_15,MtStHelens_16,true,3
+MtStHelens_15,MtStHelens_17,true,3
+MtStHelens_15,MtStHelens_18,true,4
+MtStHelens_15,MtStHelens_19,true,4
+MtStHelens_15,MtStHelens_21,true,3
+MtStHelens_15,MtStHelens_22,true,3
+MtStHelens_15,MtStHelens_23,true,4
+MtStHelens_15,MtStHelens_24,true,4
+MtStHelens_15,MtStHelens_25,true,3
+MtStHelens_16,MtStHelens_1,true,3
+MtStHelens_16,MtStHelens_2,true,1
+MtStHelens_16,MtStHelens_4,true,4
+MtStHelens_16,MtStHelens_7,true,1
+MtStHelens_16,MtStHelens_9,true,1
+MtStHelens_16,MtStHelens_12,true,2
+MtStHelens_16,MtStHelens_13,true,4
+MtStHelens_16,MtStHelens_14,true,3
+MtStHelens_16,MtStHelens_17,true,1
+MtStHelens_16,MtStHelens_18,true,1
+MtStHelens_16,MtStHelens_19,true,1
+MtStHelens_16,MtStHelens_20,true,4
+MtStHelens_16,MtStHelens_21,true,2
+MtStHelens_16,MtStHelens_22,true,4
+MtStHelens_16,MtStHelens_23,true,3
+MtStHelens_16,MtStHelens_25,true,3
+MtStHelens_16,MtStHelens_26,true,1
+MtStHelens_16,MtStHelens_27,true,1
+MtStHelens_17,MtStHelens_2,true,3
+MtStHelens_18,MtStHelens_16,true,3
+MtStHelens_18,MtStHelens_17,true,3
+MtStHelens_21,MtStHelens_1,true,1
+MtStHelens_21,MtStHelens_2,true,3
+MtStHelens_21,MtStHelens_5,true,2
+MtStHelens_21,MtStHelens_8,true,4
+MtStHelens_21,MtStHelens_9,true,3
+MtStHelens_21,MtStHelens_12,true,2
+MtStHelens_21,MtStHelens_16,true,3
+MtStHelens_21,MtStHelens_22,true,1
+MtStHelens_21,MtStHelens_25,true,2
+MtStHelens_22,MtStHelens_1,true,3
+MtStHelens_22,MtStHelens_5,true,4
+MtStHelens_22,MtStHelens_8,true,4
+MtStHelens_22,MtStHelens_9,true,3
+MtStHelens_22,MtStHelens_12,true,1
+MtStHelens_22,MtStHelens_14,true,3
+MtStHelens_22,MtStHelens_15,true,3
+MtStHelens_22,MtStHelens_21,true,1
+MtStHelens_25,MtStHelens_1,true,4
+MtStHelens_25,MtStHelens_12,true,4
+MtStHelens_25,MtStHelens_21,true,1
+MtStHelens_26,MtStHelens_1,true,2
+MtStHelens_26,MtStHelens_2,true,1
+MtStHelens_26,MtStHelens_11,true,1
+MtStHelens_26,MtStHelens_14,true,1
+MtStHelens_26,MtStHelens_16,true,1
+MtStHelens_26,MtStHelens_17,true,3
+MtStHelens_26,MtStHelens_19,true,1
+Texas_1,Texas_3,true,2
+Texas_1,Texas_22,true,1
+Texas_2,Texas_1,true,4
+Texas_2,Texas_3,true,1
+Texas_2,Texas_5,true,4
+Texas_2,Texas_6,true,3
+Texas_2,Texas_8,true,4
+Texas_3,Texas_1,true,1
+Texas_3,Texas_2,true,1
+Texas_3,Texas_4,true,1
+Texas_3,Texas_5,true,1
+Texas_3,Texas_6,true,1
+Texas_3,Texas_7,true,1
+Texas_3,Texas_8,true,3
+Texas_3,Texas_9,true,1
+Texas_3,Texas_10,true,4
+Texas_3,Texas_12,true,1
+Texas_3,Texas_13,true,1
+Texas_3,Texas_14,true,1
+Texas_3,Texas_16,true,1
+Texas_3,Texas_19,true,1
+Texas_3,Texas_20,true,1
+Texas_3,Texas_22,true,1
+Texas_3,Texas_24,true,3
+Texas_4,Texas_1,true,1
+Texas_4,Texas_2,true,1
+Texas_4,Texas_3,true,1
+Texas_4,Texas_7,true,4
+Texas_4,Texas_8,true,1
+Texas_4,Texas_11,true,1
+Texas_4,Texas_12,true,4
+Texas_4,Texas_13,true,3
+Texas_4,Texas_14,true,4
+Texas_4,Texas_15,true,4
+Texas_4,Texas_19,true,4
+Texas_4,Texas_20,true,3
+Texas_5,Texas_1,true,1
+Texas_5,Texas_2,true,1
+Texas_5,Texas_3,true,1
+Texas_5,Texas_4,true,3
+Texas_5,Texas_7,true,2
+Texas_5,Texas_9,true,2
+Texas_5,Texas_11,true,2
+Texas_5,Texas_12,true,1
+Texas_5,Texas_14,true,1
+Texas_5,Texas_20,true,2
+Texas_5,Texas_22,true,1
+Texas_5,Texas_23,true,2
+Texas_6,Texas_2,true,2
+Texas_6,Texas_3,true,1
+Texas_6,Texas_8,true,4
+Texas_6,Texas_11,true,4
+Texas_6,Texas_12,true,4
+Texas_6,Texas_13,true,4
+Texas_6,Texas_14,true,1
+Texas_6,Texas_16,true,4
+Texas_6,Texas_20,true,1
+Texas_6,Texas_22,true,4
+Texas_7,Texas_11,true,1
+Texas_7,Texas_17,true,1
+Texas_8,Texas_1,true,1
+Texas_8,Texas_2,true,1
+Texas_8,Texas_3,true,1
+Texas_8,Texas_5,true,3
+Texas_8,Texas_6,true,3
+Texas_8,Texas_9,true,1
+Texas_8,Texas_10,true,1
+Texas_8,Texas_15,true,3
+Texas_8,Texas_19,true,1
+Texas_8,Texas_20,true,3
+Texas_8,Texas_22,true,1
+Texas_8,Texas_25,true,1
+Texas_9,Texas_1,true,3
+Texas_9,Texas_3,true,1
+Texas_9,Texas_5,true,2
+Texas_9,Texas_6,true,3
+Texas_9,Texas_7,true,3
+Texas_9,Texas_11,true,1
+Texas_9,Texas_12,true,1
+Texas_9,Texas_13,true,1
+Texas_9,Texas_22,true,1
+Texas_9,Texas_23,true,3
+Texas_9,Texas_24,true,1
+Texas_9,Texas_25,true,4
+Texas_11,Texas_3,true,1
+Texas_11,Texas_5,true,1
+Texas_11,Texas_7,true,1
+Texas_11,Texas_8,true,3
+Texas_11,Texas_9,true,1
+Texas_11,Texas_10,true,3
+Texas_11,Texas_12,true,1
+Texas_12,Texas_3,true,1
+Texas_12,Texas_4,true,1
+Texas_12,Texas_6,true,1
+Texas_12,Texas_7,true,1
+Texas_12,Texas_8,true,3
+Texas_12,Texas_9,true,1
+Texas_12,Texas_10,true,1
+Texas_12,Texas_11,true,1
+Texas_12,Texas_13,true,1
+Texas_12,Texas_14,true,3
+Texas_12,Texas_20,true,3
+Texas_12,Texas_21,true,1
+Texas_12,Texas_22,true,3
+Texas_13,Texas_6,true,4
+Texas_13,Texas_9,true,3
+Texas_13,Texas_11,true,4
+Texas_13,Texas_12,true,1
+Texas_13,Texas_15,true,3
+Texas_13,Texas_16,true,4
+Texas_13,Texas_19,true,3
+Texas_14,Texas_3,true,1
+Texas_14,Texas_4,true,2
+Texas_14,Texas_5,true,1
+Texas_14,Texas_6,true,1
+Texas_14,Texas_7,true,3
+Texas_14,Texas_9,true,3
+Texas_14,Texas_12,true,1
+Texas_14,Texas_16,true,3
+Texas_14,Texas_17,true,3
+Texas_14,Texas_18,true,3
+Texas_14,Texas_19,true,3
+Texas_14,Texas_20,true,1
+Texas_14,Texas_22,true,3
+Texas_15,Texas_3,true,1
+Texas_15,Texas_14,true,1
+Texas_15,Texas_16,true,1
+Texas_15,Texas_17,true,1
+Texas_15,Texas_18,true,1
+Texas_15,Texas_19,true,1
+Texas_15,Texas_20,true,1
+Texas_15,Texas_21,true,1
+Texas_16,Texas_4,true,4
+Texas_16,Texas_6,true,3
+Texas_16,Texas_8,true,1
+Texas_16,Texas_9,true,4
+Texas_16,Texas_14,true,3
+Texas_16,Texas_17,true,4
+Texas_16,Texas_19,true,4
+Texas_17,Texas_6,true,3
+Texas_17,Texas_14,true,4
+Texas_17,Texas_15,true,4
+Texas_17,Texas_18,true,3
+Texas_18,Texas_14,true,3
+Texas_18,Texas_15,true,1
+Texas_18,Texas_19,true,1
+Texas_18,Texas_20,true,1
+Texas_18,Texas_21,true,3
+Texas_19,Texas_3,true,1
+Texas_19,Texas_14,true,1
+Texas_19,Texas_15,true,1
+Texas_19,Texas_16,true,1
+Texas_19,Texas_17,true,1
+Texas_19,Texas_18,true,1
+Texas_19,Texas_20,true,1
+Texas_19,Texas_21,true,1
+Texas_20,Texas_3,true,2
+Texas_20,Texas_15,true,3
+Texas_20,Texas_19,true,2
+Texas_20,Texas_21,true,3
+Texas_21,Texas_8,true,2
+Texas_21,Texas_14,true,4
+Texas_21,Texas_15,true,1
+Texas_21,Texas_16,true,1
+Texas_21,Texas_17,true,1
+Texas_21,Texas_18,true,1
+Texas_21,Texas_19,true,1
+Texas_21,Texas_20,true,1
+Texas_22,Texas_1,true,1
+Texas_22,Texas_3,true,1
+Texas_22,Texas_5,true,1
+Texas_22,Texas_9,true,1
+Texas_22,Texas_23,true,2
+Texas_22,Texas_24,true,1
+Texas_23,Texas_1,true,1
+Texas_23,Texas_3,true,1
+Texas_23,Texas_5,true,1
+Texas_23,Texas_6,true,3
+Texas_23,Texas_9,true,1
+Texas_23,Texas_22,true,1
+Texas_23,Texas_24,true,1
+Texas_23,Texas_25,true,1
+Texas_24,Texas_3,true,4
+Texas_24,Texas_22,true,1
+Texas_25,Texas_9,true,1
+Texas_25,Texas_23,true,3
+Wichita_1,Wichita_2,true,1
+Wichita_1,Wichita_3,true,1
+Wichita_1,Wichita_4,true,1
+Wichita_1,Wichita_5,true,1
+Wichita_1,Wichita_6,true,1
+Wichita_1,Wichita_7,true,1
+Wichita_1,Wichita_8,true,1
+Wichita_1,Wichita_9,true,1
+Wichita_1,Wichita_10,true,1
+Wichita_1,Wichita_11,true,1
+Wichita_1,Wichita_12,true,1
+Wichita_1,Wichita_14,true,1
+Wichita_1,Wichita_15,true,1
+Wichita_1,Wichita_16,true,1
+Wichita_1,Wichita_17,true,1
+Wichita_1,Wichita_18,true,1
+Wichita_1,Wichita_19,true,1
+Wichita_1,Wichita_20,true,1
+Wichita_2,Wichita_1,true,1
+Wichita_2,Wichita_9,true,1
+Wichita_2,Wichita_10,true,1
+Wichita_2,Wichita_12,true,1
+Wichita_4,Wichita_1,true,1
+Wichita_4,Wichita_2,true,1
+Wichita_4,Wichita_3,true,2
+Wichita_4,Wichita_5,true,2
+Wichita_4,Wichita_7,true,3
+Wichita_4,Wichita_8,true,3
+Wichita_4,Wichita_9,true,2
+Wichita_4,Wichita_10,true,3
+Wichita_4,Wichita_12,true,2
+Wichita_4,Wichita_14,true,1
+Wichita_4,Wichita_15,true,1
+Wichita_4,Wichita_19,true,1
+Wichita_5,Wichita_1,true,1
+Wichita_5,Wichita_2,true,1
+Wichita_5,Wichita_3,true,1
+Wichita_5,Wichita_4,true,1
+Wichita_5,Wichita_8,true,2
+Wichita_5,Wichita_9,true,3
+Wichita_5,Wichita_11,true,1
+Wichita_5,Wichita_12,true,1
+Wichita_5,Wichita_14,true,1
+Wichita_5,Wichita_15,true,3
+Wichita_6,Wichita_1,true,1
+Wichita_6,Wichita_2,true,1
+Wichita_6,Wichita_4,true,1
+Wichita_6,Wichita_7,true,1
+Wichita_6,Wichita_8,true,2
+Wichita_6,Wichita_9,true,1
+Wichita_6,Wichita_10,true,2
+Wichita_6,Wichita_11,true,3
+Wichita_6,Wichita_12,true,4
+Wichita_6,Wichita_14,true,2
+Wichita_6,Wichita_15,true,1
+Wichita_6,Wichita_16,true,1
+Wichita_6,Wichita_17,true,1
+Wichita_6,Wichita_18,true,1
+Wichita_6,Wichita_19,true,1
+Wichita_7,Wichita_1,true,1
+Wichita_7,Wichita_2,true,3
+Wichita_7,Wichita_5,true,4
+Wichita_7,Wichita_6,true,2
+Wichita_7,Wichita_8,true,3
+Wichita_7,Wichita_9,true,1
+Wichita_7,Wichita_10,true,1
+Wichita_7,Wichita_19,true,3
+Wichita_8,Wichita_9,true,1
+Wichita_8,Wichita_10,true,1
+Wichita_8,Wichita_11,true,1
+Wichita_9,Wichita_1,true,1
+Wichita_9,Wichita_4,true,2
+Wichita_9,Wichita_10,true,3
+Wichita_9,Wichita_11,true,1
+Wichita_9,Wichita_15,true,1
+Wichita_9,Wichita_19,true,1
+Wichita_10,Wichita_1,true,1
+Wichita_10,Wichita_2,true,1
+Wichita_10,Wichita_5,true,2
+Wichita_10,Wichita_6,true,1
+Wichita_10,Wichita_7,true,1
+Wichita_10,Wichita_8,true,1
+Wichita_10,Wichita_9,true,1
+Wichita_10,Wichita_11,true,1
+Wichita_10,Wichita_12,true,2
+Wichita_10,Wichita_16,true,3
+Wichita_10,Wichita_17,true,3
+Wichita_10,Wichita_18,true,3
+Wichita_10,Wichita_19,true,2
+Wichita_10,Wichita_20,true,2
+Wichita_11,Wichita_1,true,2
+Wichita_11,Wichita_5,true,2
+Wichita_12,Wichita_4,true,1
+Wichita_12,Wichita_14,true,1
+Wichita_12,Wichita_15,true,2
+Wichita_14,Wichita_1,true,1
+Wichita_14,Wichita_4,true,1
+Wichita_14,Wichita_12,true,1
+Wichita_14,Wichita_15,true,1
+Wichita_14,Wichita_19,true,1
+Wichita_15,Wichita_1,true,1
+Wichita_15,Wichita_2,true,1
+Wichita_15,Wichita_3,true,1
+Wichita_15,Wichita_4,true,1
+Wichita_15,Wichita_5,true,1
+Wichita_15,Wichita_6,true,1
+Wichita_15,Wichita_7,true,1
+Wichita_15,Wichita_8,true,1
+Wichita_15,Wichita_9,true,1
+Wichita_15,Wichita_11,true,1
+Wichita_15,Wichita_12,true,2
+Wichita_15,Wichita_14,true,1
+Wichita_15,Wichita_16,true,2
+Wichita_15,Wichita_17,true,2
+Wichita_15,Wichita_18,true,2
+Wichita_16,Wichita_2,true,4
+Wichita_16,Wichita_6,true,1
+Wichita_16,Wichita_17,true,1
+Wichita_16,Wichita_18,true,1
+Wichita_17,Wichita_1,true,3
+Wichita_17,Wichita_2,true,3
+Wichita_17,Wichita_3,true,4
+Wichita_17,Wichita_4,true,3
+Wichita_17,Wichita_5,true,4
+Wichita_17,Wichita_6,true,1
+Wichita_17,Wichita_7,true,3
+Wichita_17,Wichita_8,true,4
+Wichita_17,Wichita_9,true,3
+Wichita_17,Wichita_11,true,4
+Wichita_17,Wichita_12,true,1
+Wichita_17,Wichita_15,true,2
+Wichita_17,Wichita_16,true,1
+Wichita_17,Wichita_18,true,1
+Wichita_17,Wichita_19,true,1
+Wichita_18,Wichita_6,true,1
+Wichita_18,Wichita_16,true,1
+Wichita_18,Wichita_17,true,1
+Wichita_19,Wichita_1,true,1
+Wichita_19,Wichita_2,true,2
+Wichita_19,Wichita_3,true,3
+Wichita_19,Wichita_4,true,1
+Wichita_19,Wichita_6,true,3
+Wichita_19,Wichita_7,true,4
+Wichita_19,Wichita_8,true,4
+Wichita_19,Wichita_9,true,4
+Wichita_19,Wichita_11,true,4
+Wichita_19,Wichita_12,true,2
+Wichita_19,Wichita_14,true,1
+Wichita_19,Wichita_15,true,1
