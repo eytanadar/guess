@@ -297,13 +297,13 @@ you ask her, I ask her too. A *cyclic* partner (`ITP`) closes j → k → i
 with i → j, so the three asks go round in a circle. A hierarchy has many
 of the first and few of the second.
 
-That is what the 21 managers show. Transitive closure is positive (1.08,
-p = 0.009) and cyclic closure strongly negative (−0.56, p < 0.001): advice
+That is what the 21 managers show. Transitive closure is positive (1.11,
+p = 0.005) and cyclic closure strongly negative (−0.51, p < 0.001): advice
 runs along chains and almost never loops back. Vice presidents (level 2)
-are asked more than managers (1.19, p < 0.001); the president, a single
-person, can't be told apart from the managers (p = 0.15). Asking back (mutual, 0.78) is still
+are asked more than managers (1.25, p < 0.001); the president, a single
+person, can't be told apart from the managers (p = 0.07). Asking back (mutual, 0.83) is still
 common, and once the structure is accounted for, sharing a department adds
-little (0.29, p = 0.24). The estimates come from simulation and move a
+little (0.36, p = 0.13). The estimates come from simulation and move a
 little between seeds; the signs and sizes above hold across them.
 
 **Variations.** `type="OSP"` (two people who ask the same person) and
@@ -388,9 +388,9 @@ h
 
 The first three rows set each relation's own density. The last asks
 whether advice and friendship go together more than their densities
-alone would give: they do, +0.74: when one manager names another as a
+alone would give: they do, +0.76: when one manager names another as a
 friend, the odds that they also go to them for advice roughly double
-(e^0.74^ ≈ 2.1). Of the 102 friendships, 60 come with advice.
+(e^0.76^ ≈ 2.1). Of the 102 friendships, 60 come with advice.
 
 Now one relation across several organizations. `emon.gdf` holds the
 search-and-rescue responses to seven emergencies; the node field
@@ -410,8 +410,8 @@ exactly as if each organization had the same number of partners however
 many organizations took part (−1 would be exactly that). Organizations
 with the same sponsor work together more in every emergency (+0.26).
 `ergmGOF` checks each network: size alone misses most of them. Mount
-St Helens had 123 ties where the model expects 171, the Lake Pomona
-flood 148 against 116. Something besides size set how connected each
+St Helens had 123 ties where the model expects 175, the Lake Pomona
+flood 148 against 119. Something besides size set how connected each
 response was.
 
 **How it works.** The layers are stacked into one network with a copy
@@ -489,7 +489,7 @@ makeFromGDF("emails-SIMULATED.gdf")
 pShiftCount(day)
 ```
 
-283 emails answer the one just before (AB-BA), far more than chance
+281 emails answer the one just before (AB-BA), far more than chance
 among 870 possible pairs. Now model the habits, with relevent's terms:
 
 ```python
@@ -531,7 +531,7 @@ neither = [replies(simulateEvents(fit, coef={"PSAB-BA": 0, "RRecSnd": 0}, seed=k
 ```
 
 With the fitted habits, a simulated log has about 188 immediate replies,
-fewer than the real 283: the model misses some of what keeps exchanges
+fewer than the real 281: the model misses some of what keeps exchanges
 going. Without the immediate reply, about 51 remain, carried by recency,
 since people still answer whoever wrote to them last, only later. Take
 recency away as well and replies all but vanish (1.3): in this office,

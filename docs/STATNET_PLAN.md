@@ -28,6 +28,18 @@ terms no tie can change get -inf as in statnet; `nodeRegression(logistic=true)`;
 `networkRegression(model="both", errors=...)` (lnam with W1 and W2); SAS
 `.xpt` files. Matched against R (ergm 4.12, glm, sna::lnam).
 
+Speed (2026-12-25): the binary sampler reads change statistics from Python-int
+bit rows (`Bits`, popcounts of ANDs; `Term.fast`) for edges, mutual, the triangle
+family, degree terms, shared partners (all kinds), transitiveties, curved and
+stacked terms, and finds the triadic proposal's shared-partner dyads the same way;
+`transitiveweights` keeps sparse running state (`_TransChain`). Per toggle: florentine
+gwesp 28 -> 4.5 us, faux.mesa.high 36 -> 7, faux.magnolia.high 55 -> 6 (R 0.3-0.5);
+fits: mesa 230 -> 35 s (R 6), magnolia 357 -> 42 s (R 3-6), bergm 68 -> 16 s
+(R 7.5), karate count model 202 -> 123 s (R 107). Tried and dropped: numpy chains
+side by side (2-3 us per chain-step at best, lost to per-chain burn-in) and fewer
+bridges (8 raise the log-likelihood's MC error by half). The rest of the gap needs
+compiled code. Tests: py/tests/test_ergm_speed2.py.
+
 ## Pieces, in a suggested order
 
 ### 1. More ERGM terms: done (2026-12-24)

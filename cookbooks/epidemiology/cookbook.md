@@ -515,6 +515,103 @@ infected a node. With duration of infectiousness, add `stepTime=`.
 **Pitfalls.** The network is simulated. The download needs the internet
 once.
 
+## Which households mix the way the model says? [Advanced]{.level}
+
+**You have** many small networks of the same kind: here, who touched or
+talked to whom at home, in a few hundred households. **You want** one
+model for all of them, and to find the households it gets wrong.
+
+::: ingredients
+**Ingredients:** `loadStatnetData` · `ergm(networks=)` · `ergmGOF` · `center`
+:::
+
+Goeyvaerts and colleagues (2018) asked every member of 318 Flemish
+households, parents and children, to keep a diary of their contacts at
+home for one day. statnet's ergm.multi package has the data, and its
+workshop models them. As the workshop does, keep the households the
+study analysed and the diaries kept on a weekday:
+
+```python
+loadStatnetData("Goeyvaerts");
+remove(included == False);
+remove(weekday == False);
+binPackLayout();
+colorize(role);
+groupStats(role)
+```
+
+That leaves 225 households: 895 people (464 children, 221 mothers and
+210 fathers) and 1300 contacts. `binPackLayout` puts every household on
+screen at once, side by side, coloured by role. Most are complete: in
+174 of the 225, everyone had contact with everyone. Now one model for
+all of them:
+
+```python
+hh = ergm('N(edges, ~I(n<=3)+I(n>=5)) + kstar(2) + N(triangles, ~I(n>=6))', networks=network, seed=1)
+hh
+```
+
+Read the coefficients against a household of four:
+
+- `N(1)~edges`, 0.74, is the baseline log-odds of a contact between two
+  members.
+- Households of three or fewer add 1.53: in a small household nearly
+  every pair is in contact. Households of five or more subtract 0.81:
+  bigger households are sparser.
+- `kstar2`, −0.48, makes each further contact a person has a little less
+  likely, unless it closes a triangle. Contact doesn't fan out from one
+  member to the rest.
+- `N(1)~triangle`, 2.31, is the strongest effect: two members who both
+  had contact with a third are far likelier to have had contact with
+  each other. Households mix as a whole, at meals and in shared rooms.
+  In households of six or more that pull is weaker (−0.36): large
+  households split into smaller groups.
+
+statnet's estimates (0.90, 1.45, −0.79, −0.54, 2.36, −0.34) are each
+within one standard error of these. Does the model fit every household?
+
+```python
+ergmGOF(hh, GOF="edges + triangles")
+```
+
+Each row is one household's count of contacts or triangles, against 50
+households simulated from the model. 15 of the 225 lie outside the
+simulated range, and all 15 have *fewer* contacts than the model gives
+them. Household 221 is a father with three children aged 20, 18 and 10.
+The model expects nearly all six pairs to meet; the diaries record one
+contact, between the father and the youngest. To see such a household,
+centre the view on it and list its members:
+
+```python
+center(network == "221")
+[(n, n.role, n.age, n.degree) for n in network == "221"] >> table
+```
+
+**How it works.** `networks=network` treats each household as its own
+network, with no ties between them, and sums each statistic over the
+households. `N(term, ~lm)` multiplies a term by household-level
+covariates, so its coefficient is a linear model of each household's
+attributes; `n` is the household's size, and `I(n<=3)` is 1 for small
+households and 0 for the rest. `kstar` and triangles depend on other
+ties, so the fit is by MCMC. `ergmGOF` with `GOF=` checks the named
+statistics in every household separately (ergm.multi's `gofN`,
+Krivitsky, Coletti and Hens 2023), and its `pearson` column says how
+far each one is from the simulated mean.
+
+**Variations.** `nodefactor(role)` lets mothers, fathers and children
+differ in how many contacts they have. `N(edges, ~log(n))` makes density
+fall smoothly with size instead of in steps; see [*Organizations:
+Several relations at once, or several organizations in one
+model*](GUESS-for-organizations.html#several-relations-at-once-or-several-organizations-in-one-model-advanced).
+`remove(weekday == True)` in place of `remove(weekday == False)` keeps
+the weekend diaries instead.
+
+**Pitfalls.** The download needs the internet once. The fit takes a
+minute or two. A household outside the range is not necessarily wrong:
+with over 400 rows, a few misses are expected by chance. Here, though,
+the misses all point the same way, so something the model leaves out
+keeps some households apart.
+
 ## Whom to vaccinate first? [Intermediate]{.level}
 
 **You have** enough vaccine for 20% of the school. **You want** to know

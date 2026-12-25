@@ -1878,7 +1878,7 @@ over all sets tested). Returns all rows as dicts, best first.
 - `smallest`: skip sets with fewer background members than this
 - `show`: false prints nothing (just returns the rows)
 
-### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=20, verbose=False, loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600)`
+### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=None, verbose=False, loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600)`
 
 Fits an exponential random graph model to the graph: how likely each
 tie is given the rest of the network and the nodes' fields. A positive
@@ -1903,12 +1903,12 @@ others; see the manual), up to 3000 nodes.
 - `missing`: the ties nobody observed (statnet's NA edges): an edge field, whose edges with the value true or no value mark their pair of nodes unobserved (they aren't ties), or nodes whose ties are unknown (directed: the ties they send). The MPLE leaves those dyads out and the MLE samples them (Handcock & Gile 2010)
 - `init`: where the MCMC starts: "MPLE" (default), "CD" (contrastive divergence), or the starting coefficients (a list in the fit's order, or {"edges": -2})
 - `target`: fit to these statistics instead of the network's: one per statistic (a list) or {"edges": 40}
-- `maxit`: the most MCMC iterations; if they don't converge from the MPLE, the fit tries again with Hummel, Hunter & Handcock's (2012) stepping
+- `maxit`: the most MCMC iterations; by default 20, and if they don't converge from the MPLE, up to 30 more with Hummel, Hunter & Handcock's (2012) stepping
 - `verbose`: true prints a line per MCMC iteration
 - `loglik`: false skips the log-likelihood (AIC, BIC) of a fit by MCMC, which takes 16 more samples (bridge sampling)
 - `response`: an edge field of counts: fits a valued ERGM (Krivitsky 2012) to its values (no edge: 0), exactly when every term is dyad-independent, else by MCMC, with the valued terms sum, nonzero (edges is nonzero), atleast(k), atmost(k), greaterthan(k), equalto(k, tolerance=0), ininterval(lower, upper, open=[true, true]), CMP, mutual(form="min") (also "nabsdiff", "product", "geometric"), transitiveweights(twopath, combine, affect) and cyclicalweights (twopath "min" or "geomean", combine "max" or "sum", affect "min" or "geomean"), nodecovar, nodeocovar, nodeicovar (center=true, transform="sqrt"), B(terms) for binary terms of the network of nonzero values, and nodematch, nodemix, nodefactor, nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff, absdiffcat, edgecov, sender, receiver with form="sum" (the values, default) or form="nonzero". Constraints that fix dyads work; missing=, target= and the edges, degrees and bd constraints don't yet
 - `reference`: a valued model's reference measure, the distribution of a dyad's value when every coefficient is 0: "Poisson" (default), "Binomial(3)" (3 trials), "Geometric" or "DiscUnif(0, 3)"
-- `layers`: a multilayer model (Krivitsky, Koehly & Marcum 2020; statnet's ergm.multi): the edge field whose values are the layers (relation = advice, friends, ...), one network per value on the same nodes. Terms inside L(terms, layer) count on one layer, e.g. L(edges, friends), or on a logical one: advice & friends (both), advice | friends (either), advice & ~friends (not), xor(a, b), t(advice) (reversed), sums and comparisons ((a + b + c) > 1); a list, L(edges, [advice, friends]), sums the layers, and L(edges) counts on every layer. Cross-layer terms: CMBL(layers) (Conway-Maxwell-Binomial dependence of a dyad's layers), mutualL([a, b]) (a tie in a reciprocated in b), twostarL([a, b], "out") (two-stars across layers; "in", "path"). A term outside L is summed over the layers, as statnet's
+- `layers`: a multilayer model (Krivitsky, Koehly & Marcum 2020; statnet's ergm.multi): the edge field whose values are the layers (relation = advice, friends, ...), one network per value on the same nodes, or a list of 0/1 edge fields, a layer each (layers=[advice, friendship, cowork], as loadStatnetData("Lazega") gives them). Terms inside L(terms, layer) count on one layer, e.g. L(edges, friends), or on a logical one: advice & friends (both), advice | friends (either), advice & ~friends (not), xor(a, b), t(advice) (reversed), sums and comparisons ((a + b + c) > 1); a list, L(edges, [advice, friends]), sums the layers, and L(edges) counts on every layer. Cross-layer terms: CMBL(layers) (Conway-Maxwell-Binomial dependence of a dyad's layers), mutualL([a, b]) (a tie in a reciprocated in b), twostarL([a, b], "out") (two-stars across layers; "in", "path"). A term outside L is summed over the layers, as statnet's
 - `networks`: a model of several networks (Krivitsky, Coletti & Hens 2023; ergm.multi's Networks): the node field saying which network each node is in (no ties between networks). N(terms) sums the terms over the networks (one pooled coefficient); N(terms, ~lm) makes the coefficients depend on network covariates, an R-style formula of n (the network's size) and node fields with one value per network: N(edges, ~log(n)), N(edges, ~I(n <= 20) + region), N(mutual, ~0 + factor(network)) (one coefficient per network). ergmGOF(fit) checks each network (statnet's gofN)
 - `timeout`: the most seconds the fit may take (default 600; None: no limit): a fit that hasn't converged by then stops with an error. A model whose simulated networks fill up (or empty out) stops sooner, with a message saying it looks degenerate
 
@@ -1933,7 +1933,7 @@ and a density chart per statistic. Returns the table.
 
 Example: ergmDiagnostics(fit)
 
-### `ergmEgo(data, formula, popsize=1, ppopsize=None, samples=500, interval=None, burnin=None, seed=0, init=None, maxit=20, verbose=False)`
+### `ergmEgo(data, formula, popsize=1, ppopsize=None, samples=500, interval=None, burnin=None, seed=0, init=None, maxit=None, verbose=False)`
 
 Fits an ERGM from ego data (Krivitsky & Morris 2017, as statnet's
 ergm.ego): each ego's share of the model's statistics, averaged and
@@ -2034,7 +2034,7 @@ state. Returns {statistic: value}, or a table with a row per state.
 - `states`: saved states' names (saveState): a row for each
 - `response`: an edge field of counts: the statistics of valued terms (as ergm's response=)
 - `bipartite`: for two-mode terms, the node field saying which side each node is on (as in ergm)
-- `layers`: for multilayer terms (L, CMBL, mutualL, twostarL), the edge field whose values are the layers (as in ergm)
+- `layers`: for multilayer terms (L, CMBL, mutualL, twostarL), the edge field whose values are the layers, or a list of 0/1 edge fields (as in ergm)
 - `networks`: for N(...), the node field saying which network each node is in (as in ergm)
 
 Example: ergmStats(edges + triangle + nodematch(club))
@@ -4605,13 +4605,14 @@ Up to about a million edges in a few seconds.
 
 Example: makeRMat(1000, 5000)
 
-### `makeSnapshots(time=None, step=None, steps=10, window=None, rule='any', start=None, end=None)`
+### `makeSnapshots(time=None, step=None, steps=10, window=None, rule='any', start=None, end=None, prefix=None)`
 
 Turn timestamped data into saved states, one per step of time, ready
 for layoutStates, stateGallery, morph and trackCommunities. Each state
 is saved under its time and shows only what is there then (the rest
 hidden); the graph is left showing the last one. Returns the state
-names. With no time field it slices the ranges (addRange) read as
+names (a later call with the same times replaces them: give it
+another prefix=). With no time field it slices the ranges (addRange) read as
 spells [onset, terminus), as ndtv's slice.par: the state at t shows
 what is on at t, or with window= what is on in [t, t + window).
 
@@ -4624,6 +4625,7 @@ what is on at t, or with window= what is on in [t, t + window).
 - `rule`: over ranges with a window: "any" shows what is on at some time in the slice, "all" only what is on throughout it; timed fields (addTimed) take the earliest value in the slice, with "all" only one lasting all of it, and with "earliest" or "latest" (shown as "any") that value
 - `start`: over ranges: the first state's time (default: the first onset)
 - `end`: over ranges: no state at or after this time (default: the last terminus)
+- `prefix`: put before each state's name (prefix="w5_" saves w5_0, w5_1, ...), so the states of several calls can be kept
 
 Example: makeSnapshots(year); makeSnapshots(step=1, window=3, rule="all")
 
@@ -5789,13 +5791,16 @@ Counts Gibson's (2003) participation shifts: how each event
 follows the one before. After A -> B the next event can be B -> A
 (AB-BA, turn receiving), B -> Y (AB-BY), X -> A or X -> B (AB-XA,
 AB-XB, turn usurping), X -> Y (AB-XY) or A -> Y (AB-AY, turn
-continuing); a repeat of A -> B is no shift. Shifts to or from the
-group ("0") need events without a receiver, so they stay 0 here.
+continuing); a repeat of A -> B is no shift. As tsna's
+pShiftCount, events from one sender at the same time (and end,
+when given) are one event to the group ("0"): AB-B0, AB-X0, AB-A0
+and, after one, A0-X0, A0-XA, A0-XY and A0-AY. Events are in time
+order (then end; same-time events keep their order).
 Returns {shift: count} in Gibson's order.
 
 **Arguments**
 
-- `events`: an edge field of times, a list of (sender, receiver, time) or a CSV file, as relationalEvents takes them
+- `events`: an edge field of times, a list of (sender, receiver, time) or (sender, receiver, time, end), or a CSV file of those columns, as relationalEvents takes them
 
 Example: pShiftCount(time)
 
@@ -6799,7 +6804,7 @@ number of events biases the last network.
 
 Example: simulateEGP(edges + esp(0), coef=[-2, 0.5], time=100, checkpoints=10, ranges=true)
 
-### `simulateERGM(fit, seed=0, coef=None, count=1, save=None, popsize=None, response=None, reference=None, monitor=None)`
+### `simulateERGM(fit, seed=0, coef=None, count=1, save=None, popsize=None, response=None, reference=None, monitor=None, constraints=None)`
 
 Replaces the graph's edges with a network drawn from the fitted
 model, keeping the nodes and their positions, so you can see what the
@@ -6822,6 +6827,7 @@ a table of each one's model statistics.
 - `response`: with a formula and coef=, an edge field of counts: a valued model, as ergm(..., response=); the draws' values go in that field
 - `reference`: with response=, the reference measure, as in ergm ("Poisson" by default, "Binomial(3)", ...)
 - `monitor`: more terms to count on each draw, columns after the model's (valued terms for a valued model, e.g. transitiveweights); gives the table as count= does
+- `constraints`: more constraints on the draws, as in ergm(..., constraints=), on top of the fit's: "edges" keeps the graph's tie count, "degrees" every degree (binary ergm fits)
 
 Example: simulateERGM(edges + triangle, coef=[-2, 0.3])
 Example: simulateERGM("sum + nonzero", coef=[0.3, -1], response="nominations", count=1000, monitor="transitiveweights")
@@ -13903,7 +13909,7 @@ stateGallery()
 
 ```python
 makeSnapshots(step=1)
-makeSnapshots(step=5, window=5, rule='all')
+makeSnapshots(step=5, window=5, rule='all', prefix='w5_')
 ```
 
 **Dynamic network from a spell table or waves**
@@ -15576,6 +15582,7 @@ ergmGOF(f, GOF=triangle)
 
 ```python
 simulateERGM(f, count=100)
+simulateERGM(f, count=100, constraints='edges')
 ```
 
 **Nodes that play the same role**

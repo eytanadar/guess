@@ -1677,7 +1677,9 @@ with a small p are what the model misses; `ergmGOF(f2, chart=true)` draws
 them as statnet's box plots, the observed values as a line over the
 simulated ones. Here it's the two highest
 degrees, 16 and 17: the instructor and the administrator. No term in the
-model makes two people that central. To see what the model thinks a
+model makes two people that central. The other misses go with them: more
+members with only two friends, one tie with ten shared partners, and
+many more pairs two steps apart than the simulated networks have. To see what the model thinks a
 network like this looks like, draw one, then go back:
 
 ```python
@@ -1761,10 +1763,9 @@ s1
 clearly does. `nodematch(..., diff=true)` asks, group by group, how much
 more likely a friendship is within the group. Every grade keeps to
 itself strongly (2.9 to 3.7 on the log-odds scale). Black and Hispanic
-students do too (1.37 and 1.55). The `Other` row reads −22 with an
-enormous standard error: no two students in that group are friends, so
-the best estimate is minus infinity, and GUESS stops at a large negative
-number. statnet reports −Inf for the same reason.
+students do too (1.37 and 1.55). The `Other` row reads −Inf: no two
+students in that group are friends, so the best estimate is minus
+infinity. statnet reports −Inf for the same reason.
 
 Now the model that made the network, with friends of friends:
 
@@ -1775,9 +1776,9 @@ s2
 
 The script that simulated the school used 2.4 for the same grade, 0.9
 for the same race, 0.5 for the same sex and 0.9 for `gwesp(0.5)`.
-`ergm` recovers 2.57, 0.85, 0.60 and 0.82, each within about one
+`ergm` recovers 2.55, 0.84, 0.62 and 0.83, each within about one
 standard error. The model with `gwesp` also has a much lower AIC (2293
-against 2461), even with fewer terms: closure explains structure that
+against 2459), even with fewer terms: closure explains structure that
 homophily alone cannot.
 
 **How it works.** `nodematch(grade, diff=true)` has one statistic per
@@ -1849,7 +1850,7 @@ f2 = ergmEgo(e, edges + degree(0) + nodematch(race))
 ergmGOF(f2)
 ```
 
-Isolated students are more common than ties alone would predict (+1.94).
+Isolated students are more common than ties alone would predict (+2.01).
 `ergmGOF` simulates whole networks from the fit and compares them with
 the egos' reports: every degree from 0 to 11 is inside the simulated
 range. Degree 12 is the exception: one student named 12 friends, and no
@@ -1919,7 +1920,7 @@ m3 = ergm(m1.model + nodecov(wealth))
 m2
 ```
 
-In `m2`, the triangle coefficient, 0.16, is small next to its standard
+In `m2`, the triangle coefficient, 0.14, is small next to its standard
 error (0.54), and the model's AIC (112.1) is worse than the plain random
 graph's (110.1): closure adds nothing here. Wealth does: in `m3` each
 extra thousand lira raises the log-odds of a marriage by 0.0105
@@ -1939,7 +1940,7 @@ ergmDiagnostics(m2)
 
 The table gives each statistic's observed value, the sample's mean and
 spread, and the *effective sample size*: how many independent networks
-the correlated sample is worth (here about 230 to 280 of 500). The charts
+the correlated sample is worth (here about 200 to 320 of 500). The charts
 show each statistic's trace over the sample and its spread, with the
 observed value dashed. A trace that wanders off, or an effective size of
 a few dozen, means the estimates can't be trusted yet: fit again with a
@@ -2030,7 +2031,8 @@ ergmGOF(v1)
 ```
 
 It misses the highest degrees (16 and 17 for the instructor and the
-president, 12 for member 33) and the counts of shared partners. Nothing in the model makes some members much more active than
+president, 12 for member 33), the counts of shared partners and the
+pairs two and three steps apart. Nothing in the model makes some members much more active than
 others, or makes friends of friends meet.
 
 **Bounded counts.** Sampson asked 18 novices in a monastery, at three
@@ -2119,7 +2121,7 @@ f = tergm(Form(edges + mutual) + Persist(edges), states=["w1", "w2", "w3"])
 f
 ```
 
-Each coefficient is a log-odds. In formation, −3.10 means a monk who
+Each coefficient is a log-odds. In formation, −3.11 means a monk who
 didn't name another at one time named him at the next with about a 4%
 chance. `mutual`, 2.05, says liking was returned: if the other monk
 already named him, the chance rose to about 26%. In persistence, 0.71
@@ -2135,7 +2137,7 @@ ergmGOF(f)
 
 For each step it draws the next time again from the one before, 50
 times, and compares the ties formed and kept with what Sampson saw.
-Every p is above 0.6: the model is consistent with both steps. To see
+Every p is above 0.5: the model is consistent with both steps. To see
 where the monastery was heading, run it forward from the last time:
 
 ```python
@@ -2343,26 +2345,35 @@ egpHazard(fit, duration=12, toggles="nulls") >> table
 ```
 
 `egpHazard` lists each pair's rate on the log scale, fastest first;
-`toggles="nulls"` keeps only pairs without a tie. Medici–Guadagni and
-Tornabuoni–Albizzi come first (−3.83, a wait of about 46 time units on
-average): they share two partners, and `gwesp` rewards closing the
-triangles. Every existing tie ends at the same rate, 1/12, because
-`duration=` fixes it. Now run the process:
+`toggles="nulls"` keeps only pairs without a tie. Every pair is at about
+−3.93, a wait of about 51 time units: the fitted `gwesp` coefficient is
+close to 0, so the marriages show no pull toward closing triangles, and
+no unmarried pair is much likelier than another. To see what closure
+would do, give it a coefficient yourself:
+
+```python
+egpHazard(edges + gwesp(0.5), coef=[-2, 1], duration=12, toggles="nulls") >> table
+```
+
+Now Medici–Guadagni and Tornabuoni–Albizzi, who share two partners, come
+first at +0.30, about 120 times the rate of a pair with no partner in
+common (−4.49). Every existing tie ends at the same rate, 1/12, because
+`duration=` fixes it. Now run the process from the fitted model:
 
 ```python
 simulateEGP(fit, duration=12, time=120, checkpoints=12, ranges=true, seed=3)
 spellDurations("spells")
 ```
 
-393 ties formed or ended over 120 time units, and every 10 units a state
+382 ties formed or ended over 120 time units, and every 10 units a state
 was saved (`sim1` to `sim12`). The table holds the counts at each
-checkpoint: the network wanders between 14 and 24 ties, around
+checkpoint: the network wanders between 9 and 24 ties, around
 the 20 the families actually had. Over a longer run (`time=1000`) the
-average is 20.8, as the model says it should be. `ranges=true` wrote
+average is 19.4, near the 20 the model expects. `ranges=true` wrote
 the history as spells, so the tools of [How long do ties last, and who
 can reach whom in
 time?](#how-long-do-ties-last-and-who-can-reach-whom-in-time-advanced)
-apply: the 216 spells lasted 10.4 on average, short of 12 because
+apply: the 213 spells lasted 9.6 on average, short of 12 because
 spells cut by the end of the run are counted as they stand.
 
 **How it works.** The simulation waits an exponential time at the total
@@ -2430,9 +2441,9 @@ t = ergm(edges + mutual + S(edges + mutual, group == "Turks"))
 t
 ```
 
-Overall, a returned tie raises the log-odds by 2.40. Among the Turks, ties
-are far more likely (+2.55), but returning one adds less: −1.92 on top
-of 2.40, about 0.5 in all (p = 0.07 for the difference). The Turks liked
+Overall, a returned tie raises the log-odds by 2.45. Among the Turks, ties
+are far more likely (+2.88), but returning one adds less: −2.20 on top
+of 2.45, about 0.25 in all (p = 0.07 for the difference). The Turks liked
 each other so widely that a tie in one direction says little about the
 other.
 
@@ -2485,10 +2496,10 @@ b = bergm(edges + gwesp(0.5), iterations=300, seed=1)
 b
 ```
 
-The posterior mean for `edges` is −1.54, with 95% of the posterior
-between −2.32 and −0.76. For `gwesp` it is −0.03, between −0.62 and
-0.54: the marriages give no sign of a pull toward triangles, either way.
-`ergm` gives nearly the same point estimates (−1.47 and 0.03); what
+The posterior mean for `edges` is −1.45, with 95% of the posterior
+between −2.17 and −0.84. For `gwesp` it is −0.06, between −0.64 and
+0.46: the marriages give no sign of a pull toward triangles, either way.
+`ergm` gives nearly the same point estimates (−1.45 and 0.00); what
 `bergm` adds is a range that doesn't assume a large sample.
 
 ```python
@@ -4004,7 +4015,7 @@ Monthly.
 an approximation. The exact fit uses MCMC, which with 80 coefficients
 needs a longer chain than the default:
 `ergm("edges + sender + receiver + mutual", samples=2000, burnin=20000, interval=200)`
-gives edges −2.23 and mutual 1.99 here. Without `mutual`, MPLE is the
+gives edges −2.11 and mutual 1.97 here. Without `mutual`, MPLE is the
 exact maximum likelihood.
 
 ## Which random graph does it look like? [Intermediate]{.level}
