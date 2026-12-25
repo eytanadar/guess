@@ -171,3 +171,12 @@ def test_refusals(s):
                       ("egoSample(500)", "n: from 1 to 200")):
         assert not s.run(code), code
         assert msg in s.rec.of("error")[-1]["text"], s.rec.of("error")[-1]["text"]
+
+
+def test_census_standard_errors_match_the_whole_network_fit(s):
+    # on a census ergm.ego's s.e. are about the ERGM's own (magnolia: Sex.M 0.029 vs 0.033); GUESS's ran
+    # 2.5 times larger when the ERGM covariance came from the fit's last short sample
+    fe = val(s, "ergmEgo(e, edges + degree(0) + nodematch(race))")
+    f = val(s, "ergm('edges + degree(0) + nodematch(race)')")
+    for nm in ("degree0", "nodematch.race"):
+        assert fe.se[nm] == pytest.approx(f.se[nm], rel=0.3)

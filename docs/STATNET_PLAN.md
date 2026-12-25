@@ -20,7 +20,7 @@ Re-rank after each piece.
 | Bergm | `bergm` (exchange algorithm; `ergmGOF` is bgof; step 8) |
 | relevent | `relationalEvents` (Butts 2008; rem.dyad's terms, ordinal and temporal likelihoods; step 4b), `simulateEvents`, `pShiftCount` (tsna) |
 | networkDynamic, tsna, ndtv | time ranges and saved states, `temporalPath`, `temporalReach`, `temporalCentrality`, `temporalMotifs`, `morph`, `startMovie` |
-| statnetWeb | GUESS's own interface; a statnetWeb-style app is step 9 |
+| statnetWeb | GUESS's own interface; the ERGM Workbench app (step 9, built) |
 
 Added in the Moody workshop batch (2026-12-24): `nodematch(field, diff=true)`,
 `edgecov(relation)` and `edgecov(graph, "field")`, directed `gwesp` (OTP);
@@ -269,7 +269,15 @@ census). Skip 3D plots.
   (tests/test_bergm.py). Left: curved terms and offsets
 - btergm (bootstrap TERGM, Leifeld, Cranmer & Desmarais 2018)
 
-### 9. A statnetWeb-style app (after 1 to 8)
+### 9. A statnetWeb-style app: done 2026-12-25
+The ERGM Workbench (`web/public/apps/ergm/`, *Help → Example apps*;
+web/e2e/statnetapp.spec.ts): tabs for data (sample networks,
+`loadStatnetData`, *File → Open*), descriptives (degree and geodesic
+distributions, `mixingMatrix`, centralities), model fitting (term picker,
+editable formula, `ergm`/`bergm`/valued, coefficient table,
+`ergmDiagnostics`), `ergmGOF(fit, chart=true)` and `simulateERGM`. Left:
+null models (`cugTest`), tergm on saved states, a downloads tab (charts
+export from their ⤓ menu). The plan as written:
 A point-and-click ERGM workbench as a GUESS app (a fourth example app in
 `web/public/apps/`), with statnetWeb's tabs: data (Excel, Pajek, CSV,
 sample networks), network plot, descriptives (`plotDistrib`,

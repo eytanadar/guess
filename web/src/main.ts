@@ -1611,6 +1611,9 @@ function handle(m: FromWorker) {
         ? new Blob([Uint8Array.from(atob(m.b64), (c) => c.charCodeAt(0))], { type: "application/zip" })
         : new Blob([m.text], { type: "text/plain" }));
       break;
+    case "keepFile":
+      void store.set(m.name, Uint8Array.from(atob(m.b64), (c) => c.charCodeAt(0)));
+      break;
     case "assistant":
       if (m.op === "connect" && m.url) assistantLink.connect(m.url);
       else assistantLink.disconnect();

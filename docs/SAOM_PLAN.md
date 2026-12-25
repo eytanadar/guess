@@ -1,0 +1,188 @@
+# SAOM plan (stochastic actor-oriented models, RSiena)
+
+Stochastic actor-oriented models (Snijders 1996, 2001; Snijders, van de Bunt
+and Steglich 2010) are the standard model for **panel network data**: the
+same people observed in two or more waves, often with a behaviour that
+changes too. Between waves, actors get chances to change one tie (or one
+step of behaviour) at a time; which change they make depends on an
+*objective function* of effects such as reciprocity, transitivity,
+homophily and popularity. Estimation finds the effect sizes under which
+simulated change between waves matches the observed change.
+
+GUESS has none of this yet. The nearest pieces are the `"CRSAOM"` process in
+`simulateEGP` (it simulates actor-driven toggles but can't estimate from
+waves), waves as saved states (`makeFromWaves`, `saveState`), spells and
+time-varying values (`addTimed`), and the ERGM change-statistic machinery.
+
+RSiena is GPL-3 (github.com/stocnet/rsiena). Write every method from the
+papers and the RSiena manual (Ripley, Snijders, Boda, Vörös and Preciado,
+*Manual for RSiena*), in our own code and words. Use R only to compare
+numbers: install RSiena for that. Build one step at a time and re-rank
+after each.
+
+## Data and comparisons
+
+- RSiena's example data are in one file, `data/RSiena.rda`. It includes the
+  50-pupil excerpt of the Teenage Friends and Lifestyle Study (`s501`,
+  `s502`, `s503` networks; `s50a` alcohol; `s50s` smoking) and the van de
+  Bunt students (`tmp3`, `tmp4`). Add it to `loadStatnetData`'s table
+  (pinned commit plus checksum, as for statnet's data). Never save it in
+  the repo. `makeFromRData` already picks one object out of a file of many,
+  and reads a matrix as a network.
+- Repo tests use repo data: Sampson's three waves (`sampson.gdf`, like1 to
+  like3) and small simulated panels made by our own SAOM simulator (step 1).
+  A simulated panel also gives a ground truth, since we know the effects
+  that made it.
+- RSiena's estimates are stochastic, so compare against several R seeds:
+  estimates within about one standard error, standard errors within
+  roughly 20%, and the convergence t-ratios below 0.1 on both sides.
+
+## API sketch (to settle in step 1)
+
+```python
+makeFromWaves(["w1", "w2", "w3"])          # or saved states / R matrices
+s = saom(outdegree + recip + transTrip + cycle3 + simX(smoke),
+         waves=["w1", "w2", "w3"], seed=1)
+s                                          # rate, effects, s.e., t-ratios
+saomGOF(s, "indegree")                     # box chart vs observed
+simulateSAOM(s)                            # animate the changes between waves
+```
+
+`saom` returns a fit like `ergm`'s, so diagnostics traces, `plotBox` and
+the app can reuse it.
+
+## The formula DSL for SAOMs
+
+Use the ERGM DSL's machinery (py/guess/formula.py): formula objects, scoped
+names, code and string forms, completion and help from a catalogue,
+unquoted fields. What carries over unchanged:
+
+- `saom(outdegree + recip + transTrip + simX(smoke), waves=...)` in code, or
+  the same as a string.
+- Inside `saom(...)` effect names resolve against the SAOM catalogue, as
+  term names do inside `ergm(...)`.
+- `s.model + cycle3` refits with one more effect.
+- Interactions with `*` and `:` (RSiena's `includeInteraction`).
+- `fix(transTies, 0)` holds an effect at a value, like `offset()`.
+
+What differs, because a SAOM has a different shape from an ERGM:
+
+| SAOM feature | DSL |
+|---|---|
+| Several dependent variables (a network and behaviours), each with its own objective and rate | A `Behaviour(drink, linear + quad + avSim(friends))` object added to the formula. The network's effects are the formula's other terms. Chosen over a `behaviour={...}` dict because it keeps one formula, so `s.model + ...` works for behaviour effects too. |
+| Function types: evaluation, creation, maintenance ("endowment") | Wrappers like tergm's `Form`/`Persist`: `recip` is evaluation, `creation(recip)`, `maintenance(recip)`. |
+| Rate effects | `rate(outdegree)`, `rate(egoX(gender))`, in the same formula; `Behaviour(..., rate(...))` for a behaviour's rate. |
+| Cross effects: which network or behaviour an effect refers to | An argument: `avSim(friends)`, `indeg(friends)` inside a behaviour; `egoX(drink)` on the network. With one network and one behaviour the argument can be left out. |
+| Score-type test of an effect held at 0 | `test(cycle3)`: fit without it, report the test (Schweinberger 2012). |
+
+Names:
+- Use RSiena's short names (`recip`, `transTrip`, `cycle3`, `inPop`,
+  `outAct`, `egoX`, `altX`, `simX`, `avSim`, `avAlt`, `linear`, `quad`, ...)
+  so the manual's effect tables and published results read directly.
+- Keep the SAOM catalogue separate from the ERGM one even where names look
+  alike. `recip`/`mutual`, `outdegree`/`edges` and `transTrip`/`triangle`
+  mean different things: a SAOM effect is the deciding actor's change in
+  their own objective, not a whole-network count. Sharing objects would
+  invite wrong comparisons.
+- An ERGM name in a SAOM formula is an error that suggests the SAOM name
+  ("`mutual` is an ERGM term; in a SAOM use `recip`"), and the other way
+  round.
+- `saom.recip` is the explicit namespace, as `ergm.<term>` is for ERGMs.
+
+## Pieces, in a suggested order
+
+### 1. Network-only SAOM: estimation of the core model
+- **Data model.** Waves as saved states of one graph; the outcome is a
+  directed 0/1 network on a fixed set of actors. Check that consecutive
+  waves differ (and warn when a wave pair has very few changes, as RSiena
+  does with its Jaccard index).
+- **Simulation.** Between waves m and m+1, a continuous-time process: each
+  actor gets opportunities at rate ρ_m; at an opportunity the actor picks
+  one of the n−1 toggles or no change with probability proportional to
+  exp(change in objective function). Vectorize the choice over alters with
+  numpy (one actor's row of change statistics at a time).
+- **DSL.** The SAOM catalogue in formula.py, `saom(...)` scoping, `fix()`,
+  `creation()`/`maintenance()`, `rate()`, `*`/`:` interactions, and the
+  ERGM-name suggestions (see "The formula DSL for SAOMs"). `Behaviour(...)`
+  and `test()` come with steps 2 and 3.
+- **Effects (first set).** outdegree (density), recip, transTrip,
+  transTies, cycle3, gwespFF, inPop, outPop, outAct, inAct (and their
+  sqrt versions), egoX, altX, simX, sameX, egoXaltX, X (dyadic covariate).
+  Each effect needs its value for every possible toggle of the deciding
+  actor; check each against brute-force recomputation.
+- **Estimation.** Method of moments by the Robbins–Monro algorithm in three
+  phases (Snijders 2001): phase 1 estimates the derivative matrix, phase 2
+  iterates in subphases with shrinking gain, phase 3 simulates at the
+  estimate for standard errors (delta method with the derivative matrix)
+  and the convergence t-ratios. Report the overall maximum convergence
+  ratio, as RSiena does, and refuse to call a fit converged above 0.25.
+- **Checks.** The s50 network-only model from the manual's examples
+  (outdegree, recip, transTrip, ...): estimates against RSiena over
+  several seeds; a simulated panel recovers its own effects; Sampson's
+  three waves for repo tests.
+
+### 2. Behaviour co-evolution (selection and influence)
+- A behaviour variable (ordinal, a few values) observed in every wave,
+  changing one step up or down at a time, with its own rate and
+  objective function: linear and quadratic shape, avSim / totSim (influence
+  from friends' similarity), avAlt, indeg / outdeg effects on behaviour,
+  and effects of covariates.
+- Network effects that depend on the behaviour (egoX, altX, simX with the
+  behaviour as X), so selection and influence are estimated together.
+- Check against the manual's s50 alcohol model. This is the step that
+  answers the question SAOMs are best known for: do friends become alike,
+  or do alike people become friends?
+
+### 3. Testing and goodness of fit
+- Wald tests for single and joint effects; score-type tests for an effect
+  held at 0 (Schweinberger 2012), so adding one effect can be tested
+  without refitting.
+- `saomGOF`: auxiliary statistics on networks simulated at the estimate
+  (indegree and outdegree distributions, geodesic distances, triad census,
+  behaviour distribution), compared by Mahalanobis distance with an
+  empirical p-value, as in Lospinoso and Snijders (2019). Draw them with
+  `plotBox`.
+
+### 4. Data features real panels need
+- Composition change (actors joining and leaving between waves, Huisman
+  and Snijders 2003), using node spells.
+- Structural zeros and ones (ties that can't exist or can't end).
+- Missing data: ties and behaviour missing in some waves (the manual's
+  approach of imputing from the previous wave and dropping them from the
+  moments).
+- Rate effects (rates depending on degree or covariates) and
+  time-heterogeneity tests across periods.
+
+### 5. Beyond one network
+- Several groups estimated together (sienaGroup-style; e.g. many
+  classrooms) and a meta-analysis of separate fits (Snijders and Baerveldt
+  2003, siena08-style).
+- Two networks co-evolving (friendship and advice), and two-mode networks
+  (people and activities).
+- Continuous behaviour (Niezink and Snijders 2017) and maximum likelihood or
+  Bayesian estimation: later, only if asked.
+
+### 6. Where GUESS can show more than RSiena
+- Animate a simulated wave-to-wave path ministep by ministep (`morph`
+  between states), coloured by behaviour, to show selection and influence
+  happening.
+- Link the GOF chart's misfit back to the actors and ties behind it.
+- A SAOM tab in the ERGM Workbench app (pick effects, fit, check
+  convergence, GOF).
+- Recipes: "Do friends become alike, or do alike people become friends?"
+  (s50 smoking or alcohol, via the data loader), "Is reciprocity or
+  transitivity driving change?" (Sampson's waves, repo data).
+
+## Risks
+- Speed: estimation needs thousands of simulated wave-to-wave paths. Each
+  path has many ministeps, each scoring n−1 options over every effect. At
+  50 actors this should take seconds to a minute in numpy; at several
+  hundred it will be slow without the incremental tricks used for valued
+  ERGMs.
+- Exact effect definitions matter: RSiena's effects have specific
+  conventions (centering of covariates, sqrt versions, how "similarity" is
+  scaled by the range). Take them from the manual's effect definitions and
+  check each against RSiena's reported target statistics before trusting
+  estimates.
+- Robbins–Monro settings (gain, subphase lengths, phase 3 length) decide
+  whether fits converge as reliably as RSiena's; expect tuning.

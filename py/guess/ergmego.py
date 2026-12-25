@@ -331,6 +331,16 @@ def fit(ego, formula, popsize, ppopsize, mcmc, seed, init, maxit, verbose):
                         target=list(m - empty), maxit=maxit, verbose=verbose, loglik=False)
         r["observed"] = m - empty                       # what the samples aim at (ergmDiagnostics)
         theta = r["theta"]
+        # the fit's last sample is short for a covariance (few effective draws on a big pseudo-population),
+        # and the sandwich below squares its error: take the ERGM covariance from a chain run into the
+        # fitted model and sampled 4 times as sparsely
+        # shortcut: a fixed 4x; statnet grows the sample to an effective size, do that if s.e. still wander
+        e, rng = E.eta(terms, theta), np.random.default_rng(seed + 1)
+        A, _, _ = E.simulate(prob, e, 10 * burnin, rng)
+        G = E.sample_stats([E.Problem(A, prob.free, terms, False)], e, samples, 4 * interval, burnin, rng)
+        est = ~r["fixed"] & np.isfinite(theta)
+        J = E.jac(terms, np.where(np.isfinite(theta), theta, 0.0))[:, est]
+        r["cov"][np.ix_(est, est)] = np.linalg.pinv(np.cov((G @ J).T).reshape(int(est.sum()), -1))
     est = ~r["fixed"] & np.isfinite(theta)
     J = E.jac(terms, np.where(np.isfinite(theta), theta, 0.0))[:, est]
     C = r["cov"][np.ix_(est, est)]
@@ -468,7 +478,7 @@ def install(session):
     @cmd
     @takes_formula(formula="terms")
     def ergmEgo(data, formula, popsize=1, ppopsize=None, samples=500, interval=None,
-                burnin=None, seed=0, init=None, maxit=20, verbose=False):
+                burnin=None, seed=0, init=None, maxit=None, verbose=False):
         """Fits an ERGM from ego data (Krivitsky & Morris 2017, as statnet's
         ergm.ego): each ego's share of the model's statistics, averaged and
         scaled to a pseudo-population of the egos, gives the statistics the

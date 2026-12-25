@@ -276,6 +276,9 @@ def what(obj):
         gal = obj.values[n.index("gal")] if "gal" in n else None
         size = _named(gal).get("n")
         return f"{'networkDynamic' if 'networkDynamic' in cls else 'network'} ({int(values(size)[0]) if size else '?'} nodes)"
+    nets = network_list(obj)
+    if nets:
+        return f"list of {len(nets)} networks"
     if "data.frame" in cls:
         return f"data frame ({len(obj.values)} columns)"
     dim = obj.attr("dim")
@@ -323,50 +326,77 @@ def table_rows(df):
     return rows
 
 
-def build_network(graph, net):
+def network_list(obj):
+    """A list of statnet networks (ergm.multi's Goeyvaerts, networkDynamic's newcomb) as
+    [(name, network)]: the list's names, else 1, 2, ...; NA elements (a missing panel) are
+    left out. None for anything else."""
+    if not isinstance(obj, RObj) or obj.kind != "list" or not set(obj.classes) <= {"list", "network.list"}:
+        return None
+    names = obj.attr("names") or [str(i + 1) for i in range(len(obj.values))]
+    nets = [(str(k), v) for k, v in zip(names, obj.values) if isinstance(v, RObj) and "network" in v.classes]
+    return nets if nets and len(nets) >= len(obj.values) // 2 else None
+
+
+_GAL_STRUCTURE = {"n", "mnext", "directed", "hyper", "loops", "multiple", "bipartite"}
+
+
+def build_network(graph, net, nets=None):
     """Fill the (cleared) graph from a statnet network object: vertices with their
     attributes (vertex.names as names), edges (mel's outl -> inl) with theirs, the
     networkDynamic spells ("active") as ranges and "x.active" values as timed fields.
+    nets=[(name, network)] instead: all of them side by side, as ergm.multi joins them, each
+    node with the field network (its network's name, for ergm(..., networks=network)), its
+    name prefixed "name:", and its network's own one-value attributes as fields.
     Returns (nodes, edges, notes)."""
     from .gexf import _field_name
     from .model import _infer_type
-    parts = _named(net)
-    gal = {k: _scalar(v) if isinstance(v, RObj) and v.kind != "list" else v for k, v in _named(parts.get("gal")).items()}
-    n = int(gal.get("n") or 0)
-    directed = bool(gal.get("directed", True))
-    bip = gal.get("bipartite")
-    vals = [_named(v) for v in (parts.get("val").values if isinstance(parts.get("val"), RObj) else [])]
-    vals += [{}] * (n - len(vals))
-    names = [str(_scalar(v.get("vertex.names")) if v.get("vertex.names") is not None else i + 1)
-             for i, v in enumerate(vals)]
-    if len(set(names)) < len(names):
-        names = [f"{nm}_{i + 1}" for i, nm in enumerate(names)]
-    nodes = [graph.addNode(nm) for nm in names]
-    notes = []
-    if isinstance(bip, (int, float)) and not isinstance(bip, bool) and 0 < bip < n:
-        f = graph.addNodeField("kind", "INTEGER", None)
-        for i, v in enumerate(nodes):
-            f.set(v, 1 if i < bip else 2)
-        notes.append(f"two-mode: node field kind (1 for the first {int(bip)})")
-    edges = []
-    hyper = 0
-    for e in (parts.get("mel").values if isinstance(parts.get("mel"), RObj) else []):
-        if not isinstance(e, RObj):
-            continue                                    # a deleted edge
-        d = _named(e)
-        tails, heads = values(d.get("outl")), values(d.get("inl"))
-        if len(tails) != 1 or len(heads) != 1:
-            hyper += 1
-            continue
-        edges.append((graph.addEdge(nodes[tails[0] - 1], nodes[heads[0] - 1], directed), _named(d.get("atl"))))
+    node_pairs, edges, notes, hyper, two_mode = [], [], [], 0, 0
+    for label, one in (nets or [(None, net)]):
+        parts = _named(one)
+        gal_raw = _named(parts.get("gal"))
+        gal = {k: _scalar(v) if isinstance(v, RObj) and v.kind != "list" else v for k, v in gal_raw.items()}
+        n = int(gal.get("n") or 0)
+        directed = bool(gal.get("directed", True))
+        bip = gal.get("bipartite")
+        vals = [_named(v) for v in (parts.get("val").values if isinstance(parts.get("val"), RObj) else [])]
+        vals += [{}] * (n - len(vals))
+        names = [str(_scalar(v.get("vertex.names")) if v.get("vertex.names") is not None else i + 1)
+                 for i, v in enumerate(vals)]
+        if len(set(names)) < len(names):
+            names = [f"{nm}_{i + 1}" for i, nm in enumerate(names)]
+        if label is not None:
+            names = [f"{label}:{nm}" for nm in names]
+            extra = {k: v for k, v in gal_raw.items() if k not in _GAL_STRUCTURE and isinstance(v, RObj)
+                     and v.kind != "list" and len(v.values) == 1 and not v.attr("dim")}
+            vals = [{**extra, **v, "network": RObj("character", [label])} for v in vals]
+        nodes = [graph.addNode(nm) for nm in names]
+        if isinstance(bip, (int, float)) and not isinstance(bip, bool) and 0 < bip < n:
+            f = graph.addNodeField("kind", "INTEGER", None)
+            for i, v in enumerate(nodes):
+                f.set(v, 1 if i < bip else 2)
+            two_mode = int(bip)
+        for e in (parts.get("mel").values if isinstance(parts.get("mel"), RObj) else []):
+            if not isinstance(e, RObj):
+                continue                                    # a deleted edge
+            d = _named(e)
+            tails, heads = values(d.get("outl")), values(d.get("inl"))     # integers, or doubles in older files
+            if len(tails) != 1 or len(heads) != 1:
+                hyper += 1
+                continue
+            edges.append((graph.addEdge(nodes[int(tails[0]) - 1], nodes[int(heads[0]) - 1], directed), _named(d.get("atl"))))
+        node_pairs += zip(nodes, vals)
+    if nets:
+        notes.append(f"{len(nets)} networks side by side, named in the node field network")
+    if two_mode:
+        notes.append(f"two-mode: node field kind (1 for the first {two_mode})" if not nets
+                     else "two-mode: node field kind (1 for each network's first side)")
     if hyper:
         notes.append(f"{hyper} hyperedges left out")
-    _attributes(graph, [(v, a) for v, a in zip(nodes, vals)], graph.addNodeField, graph.node_schema, _field_name,
-                _infer_type)
+    _attributes(graph, node_pairs, graph.addNodeField, graph.node_schema, _field_name, _infer_type)
     _attributes(graph, edges, graph.addEdgeField, graph.edge_schema, _field_name, _infer_type)
-    if any(e in graph.ranges for e, _a in edges) or any(v in graph.ranges for v in nodes):
+    if any(e in graph.ranges for e, _a in edges) or any(v in graph.ranges for v, _a in node_pairs):
         notes.append("spells as ranges (showTime, makeSnapshots)")
-    return len(nodes), len(edges), notes
+    return len(node_pairs), len(edges), notes
 
 
 def _attributes(graph, pairs, add, schema, field_name, infer):

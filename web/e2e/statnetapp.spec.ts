@@ -1,0 +1,83 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { expect, test } from "@playwright/test";
+import { run } from "./helpers";
+
+// The ERGM Workbench app (web/public/apps/ergm): statnetWeb's tabs over GUESS's ERGM commands.
+test("the ERGM Workbench loads, describes, fits, checks and simulates a network", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto("/app/?app=apps/ergm/manifest.json");
+  await page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90000 });
+  await expect(page).toHaveTitle("ERGM Workbench");
+  const left = page.locator("#dock-left");
+  const tab = (name: string) => left.locator(".w-tabbar button", { hasText: name }).click();
+  const button = (name: string) => left.locator(".w-tab:visible button", { hasText: name }).first().click();
+  const panels = page.locator("#dock-right .panel header");
+  const pick = (label: string, value: string) => left.locator(".w-tab:visible .w-select")
+    .filter({ has: page.locator("span", { hasText: new RegExp(`^${label}$`) }) }).locator("select").selectOption(value);
+  await expect(left.locator(".w-tabbar button")).toHaveText(
+    ["Data", "Descriptives", "Fit model", "Goodness of fit", "Simulate", "Help"]);
+
+  // Data: florentine (no Pucci: 15 families, 20 marriages) is loaded at start; load it again from the picker
+  await pick("sample network", "florentine");
+  await button("Load");
+  await expect(left.locator(".w-tab:visible .w-markdown").last()).toContainText("15 nodes · 20 edges · undirected");
+  await expect(left.locator(".w-tab:visible .w-markdown").last()).toContainText("wealth");
+
+  // Descriptives: the degree distribution opens in the chart dock
+  await tab("Descriptives");
+  await button("Degree distribution");
+  await expect(panels.filter({ hasText: "Distribution of degree" })).toBeVisible();
+  await expect(left.locator(".w-tab:visible")).toContainText("plotFrequency(degree)");
+
+  // Fit model: edges is the starting formula; add nodecov(wealth) from the pickers
+  await tab("Fit model");
+  const fitTab = left.locator(".w-tab:visible");
+  await pick("term", "nodecov");
+  await expect(fitTab).toContainText("nodecov(field): the sum of a numeric field");
+  await pick("attribute", "wealth");
+  await button("Add to formula");
+  await expect(fitTab.locator("input[type=text]").nth(1)).toHaveValue("edges + nodecov(wealth)");
+  await button("Fit");
+  const coef = fitTab.locator(".md-table");
+  await expect(coef).toContainText("nodecov.wealth");
+  await expect(coef.locator("tr", { hasText: "edges" }).first()).toContainText("-2.296");      // R, with Pucci: -2.59
+  await expect(coef.locator("tr", { hasText: "nodecov.wealth" })).toContainText("0.0088");
+  await expect(fitTab).toContainText('ergm("edges + nodecov(wealth)")');
+  await button("MCMC diagnostics");
+  await expect(fitTab).toContainText("No MCMC diagnostics");     // dyad-independent: fitted by MPLE
+
+  // Goodness of fit: the table and statnet's box-plot chart
+  await tab("Goodness of fit");
+  await button("Run goodness of fit");
+  await expect(left.locator(".w-tab:visible .md-table")).toContainText("model nodecov.wealth");
+  await expect(panels.filter({ hasText: "Goodness of fit" })).toBeVisible();
+
+  // Simulate: one network onto the graph, back to the observed one, then a table of five
+  await tab("Simulate");
+  await button("Simulate");
+  await expect(left.locator(".w-tab:visible")).toContainText("now shows a simulated network");
+  await button("Show observed");
+  await expect(page.locator("#app-statusbar")).toContainText("15 nodes · 20 edges");
+  await left.locator(".w-tab:visible input[type=range]").fill("5");
+  await button("Simulate");
+  await expect(left.locator(".w-tab:visible .md-table tr")).toHaveCount(6);
+});
+
+test("the ERGM Workbench downloads a statnet dataset and shows where it came from", async ({ page }) => {
+  // GitHub is mocked with the test objects, as in statnetdata.spec.ts
+  const rda = readFileSync(new URL("../../py/tests/data/statnet-objects.rda", import.meta.url));
+  const sha = createHash("sha256").update(rda).digest("hex");
+  await page.context().route("https://raw.githubusercontent.com/statnet/**",
+    (route) => route.fulfill({ body: rda, headers: { "Access-Control-Allow-Origin": "*" } }));
+  await page.goto("/app/?app=apps/ergm/manifest.json");
+  await page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90000 });
+  await page.keyboard.press("Control+`");
+  await run(page, `from guess import statnetdata\nstatnetdata.PACKAGES = {"ergm": ("${"f".repeat(40)}", {"test.rda": ("${sha}", ["flo"])})}\n` +
+    `statnet.options = ["flo"]\nstatnet.value = "flo"`);
+  const data = page.locator("#dock-left .w-tab:visible");
+  await data.locator("button", { hasText: "Download" }).click();
+  await expect(data).toContainText("raw.githubusercontent.com/statnet/ergm/");
+  await expect(data).toContainText("from the R package ergm");
+  await expect(data).toContainText("15 nodes · 20 edges");
+});

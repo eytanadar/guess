@@ -469,6 +469,52 @@ better than degree in many networks. Try both.
 
 # Interventions
 
+## Who can infect whom, given when they met? [Intermediate]{.level}
+
+**You have** contacts with the times they happened. **You want** to
+know who could have infected whom: a contact only passes infection on
+if it comes after the person was infected.
+
+::: ingredients
+**Ingredients:** `loadStatnetData` · `temporalCentrality` · `temporalReach` · `plotTransmission`
+:::
+
+Moody (2002) used a small simulated contact network to show how timing
+limits spread. statnet's tsna package has it:
+
+```python
+loadStatnetData("moodyContactSim");
+temporalCentrality();
+resize(temporal_reach, 8, 30);
+[(n, n.temporal_reach, n.degree) for n in sorted(g.nodes, key=lambda n: -n.temporal_reach)[:6]] >> table
+```
+
+All 16 people are connected: ignoring time, anyone could infect all 15
+others. Respecting time, the average person reaches 6.6. Nodes 4 and 10
+reach all 15, node 13 reaches 14, but node 1, with four contacts,
+reaches only 9, and node 13 has the most contacts (6). The node sizes show it: timing,
+not the number of contacts, decides reach.
+
+```python
+temporalReach(g.nodes["1"]);
+arrival >> color;
+plotTransmission()
+```
+
+The colours show when infection could arrive at each person, and the
+chart draws the paths it could take over time; the last of the 9 is
+reached at time 749.
+
+**How it works.** A path counts only if its contacts happen in time
+order. `temporalReach` finds the earliest arrival at each node from one
+start; `temporalCentrality` does it from every node.
+
+**Variations.** `temporalReach(node, backward=true)` asks who could have
+infected a node. With duration of infectiousness, add `stepTime=`.
+
+**Pitfalls.** The network is simulated. The download needs the internet
+once.
+
 ## Whom to vaccinate first? [Intermediate]{.level}
 
 **You have** enough vaccine for 20% of the school. **You want** to know

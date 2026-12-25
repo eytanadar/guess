@@ -501,6 +501,15 @@ and keep the file’s positions if it has them:</p>
 <td><code>makeFromCSV</code> (next recipe)</td>
 </tr>
 <tr>
+<td>text edge lists split by spaces (<code>a b</code> or
+<code>a b weight</code>; SNAP)</td>
+<td><code>makeFromFile</code></td>
+</tr>
+<tr>
+<td>SAS transport <code>.xpt</code> (tables, as CSV)</td>
+<td><code>makeFromCSV</code></td>
+</tr>
+<tr>
 <td>Excel <code>.xlsx</code></td>
 <td><code>makeFromExcel</code></td>
 </tr>
@@ -602,7 +611,9 @@ Pajek project</td>
 </tbody>
 </table>
 <p>GraphML or GEXF is the safe choice when you don’t know what the other
-tool needs.</p>
+tool needs. Any export whose name ends in <code>.zip</code> is
+compressed: <code>exportPajek(&quot;karate.zip&quot;, partitions=[club])</code>
+writes the network and its partition into one zip file.</p>
 <h2 data-number="2.2" id="build-a-network-from-a-spreadsheet-basic"><span class="header-section-number">2.2</span> Build a network from a
 spreadsheet
 <span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
@@ -2184,7 +2195,15 @@ a node with the mouse also moves it.</p>
 <span id="cb66-5"><a href="#cb66-5" aria-hidden="true" tabindex="-1"></a>legendFor(dept)</span></code></pre></div>
 <p><strong>How it works.</strong> <code>colorize</code> is for
 categories; <code>colorBy(field, low, high)</code> is a gradient for
-numbers. <code>resize(field, min, max)</code> scales sizes
+numbers. Numbers get the middle of plasma by default
+(<code>&quot;plasma_mid&quot;</code>), which keeps the ends readable on white and
+on black. Any part of a palette can be named, and <code>_r</code>
+reverses it:
+<code>degree &gt;&gt; color(palette=&quot;viridis[0.2:0.9]&quot;)</code>,
+<code>palette=&quot;plasma_r&quot;</code>. With <code>palette=&quot;pajek&quot;</code>,
+whole-number classes get Pajek’s color for their number (0 cyan, 1
+yellow, …); <code>order=&quot;rank&quot;</code> starts at the first color whatever
+the numbers are. <code>resize(field, min, max)</code> scales sizes
 (<code>transform=&quot;log&quot;</code> or <code>&quot;sqrt&quot;</code> for skewed values).
 <code>resize</code> spaces sizes by rank. Legends follow the colors:
 re-run <code>colorize</code> and the legend updates.</p>

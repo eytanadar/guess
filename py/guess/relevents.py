@@ -25,6 +25,7 @@ import csv
 import math
 import os
 import re
+from collections import Counter
 
 import numpy as np
 
@@ -43,8 +44,10 @@ MAX_CELLS = 10_000_000      # events x risk set x terms kept in memory before sw
 
 
 class Events(list):
-    """(sender, receiver, time) rows, sorted; .dates when the times were dates (in seconds)."""
+    """(sender, receiver, time) rows, sorted; .dates when the times were dates (in seconds);
+    .ends the rows' end times when given (a fourth column)."""
     dates = False
+    ends = None
 
 
 def read_events(gr, events, who="relationalEvents"):
@@ -68,18 +71,22 @@ def read_events(gr, events, who="relationalEvents"):
             raise GuessError(f"{who}: each event should be (sender, receiver, time)")
         a, b = (x._name if isinstance(x, Node) else str(x) for x in r[:2])
         if r[2] not in (None, "") and a != b:
-            out.append((a, b, r[2]))
+            out.append((a, b, r[2], r[3] if len(r) > 3 and r[3] not in (None, "") else None))
     if not out:
         raise GuessError(f"{who}: no events with a time")
     ev = Events()
-    ev.dates = is_dates(t for _, _, t in out)
+    ev.dates = is_dates(t for _, _, t, _e in out)
     read = to_time if ev.dates else _num
-    for a, b, t in out:
-        x = read(t)
-        if x is None:
-            raise GuessError(f"{who}: {t!r} isn't a time (use numbers or dates)")
-        ev.append((a, b, x))
-    ev.sort(key=lambda e: e[2])
+    rows = []
+    for a, b, t, end in out:
+        x, y = read(t), None if end is None else read(end)
+        if x is None or (end is not None and y is None):
+            raise GuessError(f"{who}: {t if x is None else end!r} isn't a time (use numbers or dates)")
+        rows.append((a, b, x, y))
+    rows.sort(key=lambda e: e[2])
+    ev.extend(r[:3] for r in rows)
+    if any(r[3] is not None for r in rows):
+        ev.ends = [r[3] for r in rows]
     return ev
 
 
@@ -621,21 +628,43 @@ def install(session):
         follows the one before. After A -> B the next event can be B -> A
         (AB-BA, turn receiving), B -> Y (AB-BY), X -> A or X -> B (AB-XA,
         AB-XB, turn usurping), X -> Y (AB-XY) or A -> Y (AB-AY, turn
-        continuing); a repeat of A -> B is no shift. Shifts to or from the
-        group ("0") need events without a receiver, so they stay 0 here.
+        continuing); a repeat of A -> B is no shift. As tsna's
+        pShiftCount, events from one sender at the same time (and end,
+        when given) are one event to the group ("0"): AB-B0, AB-X0, AB-A0
+        and, after one, A0-X0, A0-XA, A0-XY and A0-AY. Events are in time
+        order (then end; same-time events keep their order).
         Returns {shift: count} in Gibson's order.
 
         Arguments:
             events   an edge field of times, a list of (sender, receiver,
-                     time) or a CSV file, as relationalEvents takes them
+                     time) or (sender, receiver, time, end), or a CSV file
+                     of those columns, as relationalEvents takes them
 
         Example: pShiftCount(time)"""
         ev = read_events(session.graph, events, "pShiftCount")
+        ends = getattr(ev, "ends", None) or [None] * len(ev)
+        order = sorted(range(len(ev)), key=lambda k: (ev[k][2], -math.inf if ends[k] is None else ends[k]))
+        size = Counter((ev[k][0], ev[k][2], ends[k]) for k in order)
+        turns, done = [], set()
+        for k in order:
+            a, b, t = ev[k]
+            key = (a, t, ends[k])
+            if size[key] == 1:
+                turns.append((a, b))
+            elif key not in done:                       # several at once from one sender: to the group
+                done.add(key)
+                turns.append((a, None))
         counts = dict.fromkeys(GIBSON, 0)
-        for (a, b, _), (x, y, _) in zip(ev, ev[1:]):
-            if (x, y) != (a, b):
+        for (a, b), (x, y) in zip(turns, turns[1:]):
+            if (x, y) == (a, b):
+                continue
+            if b is None:
+                key = "A0-AY" if x == a else "A0-X0" if y is None else "A0-XA" if y == a else "A0-XY"
+            elif y is None:
+                key = "AB-A0" if x == a else "AB-B0" if x == b else "AB-X0"
+            else:
                 key = "AB-" + ("A" if x == a else "B" if x == b else "X") + ("A" if y == a else "B" if y == b else "Y")
-                counts[key] += 1
+            counts[key] += 1
         session.say_table(["shift", "count"], [[k, v] for k, v in counts.items()],
-                          f"participation shifts over {len(ev)} events")
+                          f"participation shifts over {len(turns)} events")
         return counts

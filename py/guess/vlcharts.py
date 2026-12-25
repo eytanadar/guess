@@ -589,7 +589,154 @@ def install(session):
                 "config": {"view": {"stroke": None}}}
         emit(spec, title or "UpSet" + note)
 
-    for fn in (nodeData, edgeData, showChart, wordCloud, plotParallel, plotScatterMatrix, plotUpset):
+    def _samples(data, column, by, call):
+        """[(panel, group, values)] from a list of numbers, {name: numbers}, or a table (the
+        rows of ergmGOF, simulateERGM, simulateEGP, ...: a list of dicts) with column= one
+        column or several (a panel each) and by= a column whose values group the rows."""
+        from .outformats import Formatted
+
+        def nums(vs, what):
+            out = [float(v) for v in vs if isinstance(v, (int, float)) and not isinstance(v, bool)]
+            if not out:
+                raise GuessError(f"{call}: {what} has no numbers")
+            return out
+        if isinstance(data, Formatted):
+            data = data.value
+        if isinstance(data, dict):
+            if column is not None or by is not None:
+                raise GuessError(f"{call}: column= and by= are for tables; a dict already names its series")
+            return [(None, str(k), nums(v, repr(k))) for k, v in data.items()]
+        data = list(data)
+        if data and all(isinstance(r, dict) for r in data):
+            cols = [column] if isinstance(column, str) else list(column or [])
+            if not cols:
+                raise GuessError(f"{call}: say which column of the table to draw, e.g. column=\"edges\" "
+                                 f"(columns: {', '.join(map(str, data[0]))})")
+            for c in cols + ([by] if by is not None else []):
+                if c not in data[0]:
+                    raise GuessError(f"{call}: the table has no column {c!r} (columns: {', '.join(map(str, data[0]))})")
+            if by is None:
+                return [(None, c, nums([r[c] for r in data], c)) for c in cols]
+            groups = list(dict.fromkeys(r[by] for r in data))
+            return [(c if len(cols) > 1 else None, str(k), nums([r[c] for r in data if r[by] == k], f"{c} at {k}"))
+                    for c in cols for k in groups]
+        if by is not None or column is not None:
+            raise GuessError(f"{call}: column= and by= are for tables")
+        return [(None, "value", nums(data, "the list"))]
+
+    def _observed(observed, series):
+        """[(panel or series name, value)] from observed=: a number, or {name: number}."""
+        if observed is None:
+            return []
+        if isinstance(observed, dict):
+            return [(str(k), float(v)) for k, v in observed.items()]
+        keys = {p for p, _g, _v in series if p is not None} or {None}
+        return [(k, float(observed)) for k in keys]
+
+    def plotBox(data, column=None, by=None, observed=None, title=None, xlabel=None, ylabel=None):
+        """Draw box plots in the dock: for each series the median, the
+        middle half as a box and whiskers to the furthest value within 1.5
+        box lengths, values beyond as dots (as R's boxplot). For simulated
+        statistics: simulateEGP's runs by checkpoint, simulateERGM's draws,
+        a knock-out experiment's repetitions.
+
+        Arguments:
+            data      a list of numbers, {"name": numbers, ...} for a box
+                      each, or a table (simulateERGM, simulateEGP, ... or a
+                      list of dicts)
+            column    for a table, the column to draw, or a list of columns
+                      (a box each, or with by= a panel each)
+            by        for a table, a column whose values each get a box,
+                      e.g. "events" for simulateEGP's checkpoints
+            observed  the observed value drawn as a black line: a number,
+                      or {"edges": 88, ...} per panel or box
+            title     the chart's title
+            xlabel    the x axis label
+            ylabel    the y axis label
+
+        Example: t = simulateEGP(edges + triangle, coef=[-2, 0.1], events=150, checkpoints=25, runs=25, save=false); plotBox(t, ["edges", "triangle"], by="events")"""
+        series = _samples(data, column, by, "plotBox")
+        rows = [{"panel": p, "group": gr, "order": k, "value": v}
+                for k, (p, gr, vals) in enumerate(series) for v in vals]
+        obs = _observed(observed, series)
+        x = {"field": "group", "type": "ordinal", "sort": {"field": "order"}, "title": xlabel or by}
+        y = {"field": "value", "type": "quantitative", "title": ylabel, "scale": {"zero": False}}
+        layer = [{"mark": {"type": "boxplot", "extent": 1.5, "color": "#4E79A7"}, "encoding": {"x": x, "y": y}}]
+        panels = any(p is not None for p, _g, _v in series)
+        for key, v in obs:                         # a line across the panel's boxes, or one box's tick
+            for k, (p, gr, _vals) in enumerate(series):
+                if (p if panels else gr) == key or key is None:
+                    rows.append({"panel": p, "group": gr, "order": k, "observed": v})
+        if obs:
+            layer[0]["transform"] = [{"filter": "isValid(datum.value)"}]
+            layer.append({"transform": [{"filter": "isValid(datum.observed)"}],
+                          "mark": {"type": "line", "point": {"color": "black"}, "color": "black"},
+                          "encoding": {"x": x, "y": {"field": "observed", "type": "quantitative"},
+                                       "tooltip": [{"field": "group"}, {"field": "observed"}]}})
+        body = {"width": 300 if panels else 420, "height": 220, "layer": layer}
+        spec = {"$schema": "https://vega.github.io/schema/vega-lite/v6.json", "data": {"values": rows},
+                **({"facet": {"field": "panel", "type": "nominal", "title": None}, "columns": 2,
+                    "resolve": {"scale": {"y": "independent"}}, "spec": body} if panels else body)}
+        emit(spec, title or "Box plot")
+
+    def _kde(x, points=100):
+        """A Gaussian kernel density with R's default bandwidth (bw.nrd0), as density()."""
+        import numpy as np
+        x = np.asarray(x, float)
+        iqr = np.subtract(*np.percentile(x, [75, 25])) / 1.34
+        hi = x.std(ddof=1) if len(x) > 1 else 0.0
+        h = 0.9 * (min(hi, iqr) or hi or abs(x[0]) or 1.0) * len(x) ** -0.2
+        grid = np.linspace(x.min() - 3 * h, x.max() + 3 * h, points)
+        d = np.exp(-0.5 * ((grid[:, None] - x[None, :]) / h) ** 2).sum(1) / (len(x) * h * np.sqrt(2 * np.pi))
+        return grid, d, h
+
+    def plotDensity(data, column=None, by=None, observed=None, title=None, xlabel=None, ylabel="density"):
+        """Draw density curves in the dock, smoothed histograms of the values
+        (a Gaussian kernel with R's default bandwidth, as R's
+        plot(density(x))), one curve per series; observed values are dashed
+        vertical lines. For simulated statistics against the observed one
+        (simulateERGM(..., count=1000)), or degree distributions.
+
+        Arguments:
+            data      a list of numbers, {"name": numbers, ...} for a curve
+                      each, or a table (simulateERGM, simulateEGP, ... or a
+                      list of dicts)
+            column    for a table, the column to draw, or a list of columns
+                      (a curve each)
+            by        for a table, a column whose values each get a curve
+            observed  values to mark: a number, or {"name": number, ...}
+            title     the chart's title
+            xlabel    the x axis label
+            ylabel    the y axis label
+
+        Example: t = simulateERGM("sum", coef=[0.3], response="nominations", count=500, monitor="transitiveweights"); plotDensity(t, "transitiveweights.min.max.min", observed=ergmStats("transitiveweights", response="nominations"))"""
+        series = _samples(data, column, by, "plotDensity")
+        rows = []
+        for p, gr, vals in series:
+            xs, ds, _h = _kde(vals)
+            name = gr if p is None else f"{p} {gr}"
+            rows += [{"series": name, "x": round(float(a), 6), "density": float(b)} for a, b in zip(xs, ds)]
+        obs = observed
+        if isinstance(obs, dict) and len(series) == 1 and set(map(str, obs)) == {series[0][1]}:
+            obs = list(obs.values())[0]
+        marks = ([{"series": str(k), "observed": float(v)} for k, v in obs.items()] if isinstance(obs, dict)
+                 else [] if obs is None else [{"series": "observed", "observed": float(obs)}])
+        color = {"field": "series", "type": "nominal", "title": None,
+                 **({"legend": None} if len(series) == 1 else {})}
+        layer = [{"data": {"values": rows}, "mark": {"type": "line"},
+                  "encoding": {"x": {"field": "x", "type": "quantitative", "title": xlabel or (series[0][1] if len(series) == 1 else None),
+                                     "scale": {"zero": False}},
+                               "y": {"field": "density", "type": "quantitative", "title": ylabel},
+                               "color": color}}]
+        if marks:
+            layer.append({"data": {"values": marks}, "mark": {"type": "rule", "strokeDash": [4, 3], "color": "black"},
+                          "encoding": {"x": {"field": "observed", "type": "quantitative"},
+                                       "tooltip": [{"field": "series"}, {"field": "observed"}]}})
+        emit({"$schema": "https://vega.github.io/schema/vega-lite/v6.json", "width": 420, "height": 240,
+              "layer": layer}, title or "Density")
+
+    for fn in (nodeData, edgeData, showChart, wordCloud, plotParallel, plotScatterMatrix, plotUpset, plotBox,
+               plotDensity):
         session.register_command(fn.__name__, fn)
 
 

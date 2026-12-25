@@ -492,6 +492,8 @@ class _Transformer(ast.NodeTransformer):
                                                right=self._formula(e.right, kind)), e)
         if isinstance(e, ast.UnaryOp) and isinstance(e.op, ast.Invert):        # R's ~
             return self._formula(e.operand, kind)
+        if isinstance(e, ast.List):                                            # Sum([edges, triangle]): formulas
+            return ast.copy_location(ast.List([self._formula(x, kind) for x in e.elts], ast.Load()), e)
         if kind == "terms" and isinstance(e, ast.UnaryOp) and isinstance(e.op, ast.Not):     # F's filter
             return ast.copy_location(_call("__gcmp__", ast.Constant("not"), self._formula(e.operand, kind)), e)
         if kind == "terms" and isinstance(e, ast.Compare) and len(e.ops) == 1 and type(e.ops[0]) in _CMP:

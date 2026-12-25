@@ -85,10 +85,12 @@ def test_network_statistics_and_fit_match_r(emon):
                     "('Cheyenne', 'Texas', 'Wichita') else 'other'"), emon.rec.of("error")
     st = ev(emon, 'ergmStats("N(edges) + N(edges, ~log(n)) + N(edges, ~I(n<=20)+I(n>=25)) + N(mutual, ~0+factor(network)) '
                   '+ N(edges+mutual, ~region) + N(triangle) + N(nodematch(sponsorship)) + N(density)", networks=network)')
-    assert list(st)[:4] == ["N(1)~edges", "N(log(n))~edges", "N(I(n <= 20)TRUE)~edges", "N(I(n >= 25)TRUE)~edges"]
+    # a name R repeats (each N's intercept) gets .1, .2, ... as R's make.unique
+    assert list(st)[:6] == ["N(1)~edges", "N(1)~edges.1", "N(log(n))~edges", "N(1)~edges.2", "N(I(n <= 20)TRUE)~edges",
+                            "N(I(n >= 25)TRUE)~edges"]
     assert "N(factor(network)Texas)~mutual" in st and "N(regionplains)~mutual" in st
-    assert list(st.values()) == pytest.approx([840, 2556.770058, 413, 309, 24, 38, 42, 13, 28, 57, 42, 418, 244, 123,
-                                               4235, 223, 2.215327])
+    assert list(st.values()) == pytest.approx([840, 840, 2556.770058, 840, 413, 309, 24, 38, 42, 13, 28, 57, 42, 840,
+                                               418, 244, 123, 4235, 223, 2.215327])
     f = ev(emon, 'ergm("N(edges, ~log(n)) + N(nodematch(sponsorship))", networks=network)')
     assert list(f.coef.values()) == pytest.approx([2.3998, -1.0818, 0.2597], abs=1e-4)
     assert list(f.se.values()) == pytest.approx([0.5802, 0.1893, 0.0957], abs=1e-4)

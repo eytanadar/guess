@@ -466,7 +466,7 @@ and Unix `.Z` files aren't read: unpack those first.
 | `.csv`, `.tsv` | edge table, node table, adjacency matrix or list (as Gephi reads them) | `makeFromCSV("edges.csv", "nodes.csv")` |
 | `.txt` | an edge list split by spaces (`a b` or `a b weight` per line, `#` comments; SNAP), or any of the above | `makeFromFile("edges.txt")` |
 | `.xpt` | SAS transport file (version 5): read as a table, edges or node fields | `makeFromCSV("nodes.xpt", id="row")` |
-| `.rda`, `.RData`, `.rds` | R's saved data: a statnet network (networkDynamic's spells as ranges, its time-varying attributes as timed fields) or a square matrix; a data frame comes back as a table | `makeFromRData("f.rda", "net")` |
+| `.rda`, `.RData`, `.rds` | R's saved data: a statnet network (networkDynamic's spells as ranges, its time-varying attributes as timed fields), a list of networks (side by side, named in the node field `network`) or a square matrix; a data frame comes back as a table | `makeFromRData("f.rda", "net")` |
 | `.guess` | a saved GUESS session | `makeFromSession("s.guess")` |
 | `.py` | a Gython script (it runs) | `execfile("s.py")` |
 | `.png`, `.jpg`, … | an image, for a background or node images | `setBackgroundImage("map.png")` |
@@ -739,6 +739,20 @@ explains the rules, and the text, biology and software cookbooks use AniList,
 Open Targets and GitHub. To build a query by pointing and clicking, use a
 GraphQL explorer such as Altair GraphQL Client (web.altairgraphql.dev) or Apollo Sandbox,
 then add `id` and `__typename` to the objects you want as nodes.
+
+**statnet's example data.** `loadStatnetData("faux.mesa.high")` does what R's
+`data(faux.mesa.high)` does: it downloads the dataset from the statnet package's
+GitHub repository, checks it against a fixed version, and opens it with
+`makeFromRData`. The file is kept for later visits (in the browser with your
+uploads, which *File → Files…* lists; elsewhere in `~/.guess/statnet`), so only
+the first load uses the network; `refresh=true` downloads it again. The names are
+R's: `flomarriage`, `samplike`, `windsurfers`, `Goeyvaerts`, `newcomb` and others
+(completion lists them; `package="ergm.rank"` picks that package's `newcomb`). A
+list of networks, such as Goeyvaerts' 318 households, opens side by side, each
+node's network named in the field `network` for `ergm(..., networks=network)`;
+a data frame such as `cohab_PopWts` comes back as a table. GUESS ships none of
+these files: they belong to their packages (GPL) and the studies they come from,
+which the command names so you can cite them.
 
 **Bluesky.** `makeFromBluesky("handle")` builds the follow network of an
 account from Bluesky's public API: who it follows (`mode="followers"` or
@@ -2502,6 +2516,21 @@ for i, n in enumerate(g.nodes):
 colorByPhase(phase)
 ```
 
+**Box plots and density curves.** `plotBox(data)` draws a box per series
+(median, middle half, whiskers to 1.5 box lengths, as R's `boxplot`) and
+`plotDensity(data)` a smoothed histogram per series (a Gaussian kernel with
+R's default bandwidth, as `plot(density(x))`). The data is a list of
+numbers, `{"name": numbers}`, or a table such as `simulateERGM(...,
+count=100)` returns: `column=` picks the column (a list of columns gives a
+panel each) and `by=` a column whose values each get a box, such as
+simulated runs at each checkpoint. `observed=` (a number, or one per
+column) draws the observed value as a black line.
+
+```python
+plotBox({"before": [3, 4, 4, 6, 9], "after": [5, 6, 8, 8, 12]}, observed=5)
+plotDensity([n.degree for n in g.nodes], observed=4, xlabel="degree")
+```
+
 **Scatter plots.** `plotScatter(degree, betweenness)` puts a dot for each
 node at (x, y), in the node's color. Point at a dot to highlight its node,
 and click to select it. Brokers, with few links but high betweenness, stand
@@ -2855,7 +2884,14 @@ statnet's operator terms count other terms on another network:
   their statistics multiplied, `nodefactor.grade.8:nodefactor.sex.M`) and
   `a*b` is `a + b + a:b`;
 - `Sum(terms, "label")` is one statistic, the sum of the terms'
-  statistics (`weights=[...]` weighs them).
+  statistics (`weights=[...]` weighs them, `weights="mean"` averages
+  them, and a matrix, a list of rows, gives a statistic per row);
+  `Sum([edges + mutual, triangle + asymmetric], "label")` adds formulas
+  elementwise, `weights=` then one entry per formula (a number, a list or
+  a matrix), as statnet's left-hand sides;
+- `Prod(terms, "label")` is the product of the terms' statistics (each at
+  least 0), with `powers=` in place of weights (`"geomean"`, a list, a
+  matrix) and a list of formulas multiplied elementwise.
 
 A term's field may be an expression of fields, worked out node by node:
 `nodecov(wealth^2)` (`^` is a power, as in R), `nodefactor(group !=
@@ -2912,7 +2948,9 @@ sets, one toggle at a time, and the long run is the model's ERGM.
 STERGM and `duration=10` turns an ERGM (or an `ergm` fit) into a process
 whose ties last 10 time units on average. Checkpoints are saved as states
 and `ranges=true` writes the history as spells; `egpHazard` lists each
-pair's rate of changing next. Written from the
+pair's rate of changing next. On a two-mode network, `bipartite=kind` (the
+node field saying which side each node is on, as in `ergm`) keeps ties
+between the sides. Written from the
 published methods (Hunter & Handcock 2006; Snijders et al. 2006; Morris,
 Handcock & Hunter 2008; Hummel, Hunter & Handcock 2012; Handcock & Gile
 2010; Krivitsky & Handcock 2014; Butts 2023), up to 3000 nodes; estimates match statnet's on its test
@@ -2969,12 +3007,17 @@ closure, and `nodecovar` how much some nodes have stronger ties overall.
 `nodematch`, `nodefactor`, `nodecov`, `absdiff`, `edgecov` and the other
 dyad-independent terms take `form="sum"` (the values) or
 `form="nonzero"`, and `B(terms)` applies binary terms to the network of
-nonzero ties. There is no pseudo-likelihood for counts, so the fit is by
+nonzero ties (`B(edges + mutual, atleast(2))` of the values of at least 2,
+`B(nodematch(club), "sum")` weighs a dyad-independent term by the values). There is no pseudo-likelihood for counts, so the fit is by
 MCMC from a contrastive-divergence start. Its log-likelihood is measured
 from the reference model, as statnet reports it, so compare it only
 between models with the same reference. `ergmGOF` checks the model's own
 statistics, then the degrees, shared partners and distances of the
-nonzero ties. `simulateERGM` writes simulated counts into the field.
+nonzero ties. `simulateERGM` writes simulated counts into the field;
+`simulateERGM("sum + nonzero", coef=[0.3, -1], response="weight",
+count=1000, monitor="transitiveweights")` draws from a model at chosen
+coefficients (`reference=` as in `ergm`) and tabulates each draw's
+statistics, the monitor terms after the model's.
 
 ```python
 makeFromGDF("karate.gdf")                 # weight: contexts two members share
@@ -3099,6 +3142,32 @@ statnet's Bergm): it samples the coefficients' posterior under a normal
 prior (`priorMean=`, `priorSD=`) with several chains; `ergmGOF(fit)`
 simulates each network from its own posterior draw. For both,
 `ergmDiagnostics(fit)` draws the posterior traces.
+
+**The ERGM Workbench app.** *Help → Example apps → ERGM Workbench* (or
+`app/?app=apps/ergm/manifest.json`) puts these commands behind buttons, as
+statnet's statnetWeb does. Its tabs:
+
+- *Data* loads a sample network (florentine, sampson, karate and others),
+  one of statnet's datasets (`loadStatnetData`, which downloads it the
+  first time and shows where from), or your own from *File → Open* (an R
+  `.rda` file too), and lists its node attributes; the table below edits
+  them.
+- *Descriptives* draws the degree distribution (`plotFrequency(degree)`)
+  and the geodesic distances, counts a mixing matrix (`mixingMatrix`) and
+  sizes the nodes by a centrality, listing the ten highest.
+- *Fit model* builds a formula from a term picker (the attribute picked
+  fills the term's first argument) or lets you type it, fits it with
+  `ergm`, `bergm` (*Bayesian*) or as a valued ERGM (*edge values*, the
+  `response=`), and shows the coefficient table; *MCMC diagnostics* runs
+  `ergmDiagnostics`.
+- *Goodness of fit* runs `ergmGOF(fit, chart=true)`: the table, and the
+  box plots on the right.
+- *Simulate* runs `simulateERGM`: one network onto the graph (*Show
+  observed* brings the real ties back from the saved state `observed`), or
+  several as a table of their statistics.
+
+Each result names the command it ran, and Ctrl+\` opens the console to run
+them yourself. The source is `web/public/apps/ergm/`.
 
 **Social relations model.** `socialRelations()` splits every ordered pair's
 value y_ij (1/0 for a tie, or an edge weight with `weight=`) into a group
@@ -4944,6 +5013,12 @@ closed intervals, so at exactly a spell's end they still show it.
   transmission timeline.
 - `simulateTERGM(..., ranges=true)` and `simulateEGP(..., ranges=true)`
   write a simulated history as spells.
+- `makeFromSpells("edges.csv", "nodes.csv")` reads a spell table, a row
+  per spell with onset, terminus, tail and head (networkDynamic's
+  `as.data.frame`; vertex spells with `vertex.id`); other columns become
+  time-varying values. `spellTable(filename="spells.csv")` writes one.
+  `makeFromWaves(["w1", "w2", "w3"])` combines saved states or files into
+  one network, wave k the spell [k, k + 1), as `networkDynamic(network.list=)`.
 
 ```python
 spellDurations("nodes")          # v1 is on 1..5, v2 at 3 and over 7..9
@@ -6466,9 +6541,9 @@ of 2006. For an app with an interface of its own, see the next section.
 
 An app is GUESS with its own interface: a script that runs when GUESS
 opens, arranging the window for one job, with the console hidden (or
-available, as the author chooses). *Help → Example apps* has three, one
-for each of the biology, infrastructure and epidemiology cookbooks; their
-source is in `web/public/apps/`.
+available, as the author chooses). *Help → Example apps* has four: one
+for each of the biology, infrastructure and epidemiology cookbooks, and the
+ERGM Workbench (section 7.7); their source is in `web/public/apps/`.
 
 **Running an app.** An app is a small JSON file, its *manifest*, next to
 its script:
@@ -7282,6 +7357,37 @@ drawn; the edge field backbone says which ones shaped the layout, e.g.
 
 - `keep`: the share of the strongest edges kept (default 0.2)
 - `length`: pixels per hop (default 50)
+
+### `bergm(formula, priorMean=0, priorSD=10, chains=None, iterations=1000, burnin=100, aux=1000, gamma=0.5, seed=0, constraints=None, bipartite=None, chart=False)`
+
+Fits a Bayesian ERGM, as statnet's Bergm: instead of one estimate
+per term it samples the posterior distribution of the coefficients
+given the network and a normal prior, by Caimo & Friel's (2011)
+exchange algorithm. Several chains move together (adaptive direction
+sampling); each step simulates a network at the proposed
+coefficients, so no likelihood is ever computed. The result prints
+Bergm's summary: posterior mean, sd, the naive and time-series
+(autocorrelation-aware) standard errors of the mean, and quantiles.
+fit.coef and fit.se are the posterior means and sds, fit.draws the
+sample; ergmGOF(fit) is Bergm's bgof (each simulated network from
+its own posterior draw) and ergmDiagnostics(fit) draws the traces.
+
+**Arguments**
+
+- `formula`: the model's terms, as in ergm (no offset() or curved terms: gwesp(0.5) with its decay fixed works)
+- `priorMean`: the prior means: a number for every coefficient, a list, or {"edges": -2} (default 0)
+- `priorSD`: the prior standard deviations, likewise (default 10, Bergm's prior.sigma of 100)
+- `chains`: how many chains (default twice the coefficients, at least 4)
+- `iterations`: draws kept from each chain
+- `burnin`: iterations dropped from each chain first, while the move size gamma is tuned toward 25% acceptance
+- `aux`: tie toggles per auxiliary network: raise it for larger networks
+- `gamma`: the starting move size
+- `seed`: random seed
+- `constraints`: as in ergm
+- `bipartite`: as in ergm
+- `chart`: true draws each coefficient's trace and density
+
+Example: fit = bergm(edges + kstar(2), iterations=2000)
 
 ### `bestAttack(methods=None, target=0.1, reinsert=False, weights=None)`
 
@@ -8862,7 +8968,7 @@ over all sets tested). Returns all rows as dicts, best first.
 - `smallest`: skip sets with fewer background members than this
 - `show`: false prints nothing (just returns the rows)
 
-### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=20, verbose=False, loglik=True, response=None, reference=None, layers=None, networks=None)`
+### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=20, verbose=False, loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600)`
 
 Fits an exponential random graph model to the graph: how likely each
 tie is given the rest of the network and the nodes' fields. A positive
@@ -8890,10 +8996,11 @@ others; see the manual), up to 3000 nodes.
 - `maxit`: the most MCMC iterations; if they don't converge from the MPLE, the fit tries again with Hummel, Hunter & Handcock's (2012) stepping
 - `verbose`: true prints a line per MCMC iteration
 - `loglik`: false skips the log-likelihood (AIC, BIC) of a fit by MCMC, which takes 16 more samples (bridge sampling)
-- `response`: an edge field of counts: fits a valued ERGM (Krivitsky 2012) to its values (no edge: 0) by MCMC, with the valued terms sum, nonzero (edges is nonzero), atleast(k), atmost(k), greaterthan(k), equalto(k, tolerance=0), ininterval(lower, upper, open=[true, true]), CMP, mutual(form="min") (also "nabsdiff", "product", "geometric"), transitiveweights(twopath, combine, affect) and cyclicalweights (twopath "min" or "geomean", combine "max" or "sum", affect "min" or "geomean"), nodecovar, nodeocovar, nodeicovar (center=true, transform="sqrt"), B(terms) for binary terms of the network of nonzero values, and nodematch, nodemix, nodefactor, nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff, absdiffcat, edgecov, sender, receiver with form="sum" (the values, default) or form="nonzero". Constraints that fix dyads work; missing=, target= and the edges, degrees and bd constraints don't yet
+- `response`: an edge field of counts: fits a valued ERGM (Krivitsky 2012) to its values (no edge: 0), exactly when every term is dyad-independent, else by MCMC, with the valued terms sum, nonzero (edges is nonzero), atleast(k), atmost(k), greaterthan(k), equalto(k, tolerance=0), ininterval(lower, upper, open=[true, true]), CMP, mutual(form="min") (also "nabsdiff", "product", "geometric"), transitiveweights(twopath, combine, affect) and cyclicalweights (twopath "min" or "geomean", combine "max" or "sum", affect "min" or "geomean"), nodecovar, nodeocovar, nodeicovar (center=true, transform="sqrt"), B(terms) for binary terms of the network of nonzero values, and nodematch, nodemix, nodefactor, nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff, absdiffcat, edgecov, sender, receiver with form="sum" (the values, default) or form="nonzero". Constraints that fix dyads work; missing=, target= and the edges, degrees and bd constraints don't yet
 - `reference`: a valued model's reference measure, the distribution of a dyad's value when every coefficient is 0: "Poisson" (default), "Binomial(3)" (3 trials), "Geometric" or "DiscUnif(0, 3)"
 - `layers`: a multilayer model (Krivitsky, Koehly & Marcum 2020; statnet's ergm.multi): the edge field whose values are the layers (relation = advice, friends, ...), one network per value on the same nodes. Terms inside L(terms, layer) count on one layer, e.g. L(edges, friends), or on a logical one: advice & friends (both), advice | friends (either), advice & ~friends (not), xor(a, b), t(advice) (reversed), sums and comparisons ((a + b + c) > 1); a list, L(edges, [advice, friends]), sums the layers, and L(edges) counts on every layer. Cross-layer terms: CMBL(layers) (Conway-Maxwell-Binomial dependence of a dyad's layers), mutualL([a, b]) (a tie in a reciprocated in b), twostarL([a, b], "out") (two-stars across layers; "in", "path"). A term outside L is summed over the layers, as statnet's
 - `networks`: a model of several networks (Krivitsky, Coletti & Hens 2023; ergm.multi's Networks): the node field saying which network each node is in (no ties between networks). N(terms) sums the terms over the networks (one pooled coefficient); N(terms, ~lm) makes the coefficients depend on network covariates, an R-style formula of n (the network's size) and node fields with one value per network: N(edges, ~log(n)), N(edges, ~I(n <= 20) + region), N(mutual, ~0 + factor(network)) (one coefficient per network). ergmGOF(fit) checks each network (statnet's gofN)
+- `timeout`: the most seconds the fit may take (default 600; None: no limit): a fit that hasn't converged by then stops with an error. A model whose simulated networks fill up (or empty out) stops sooner, with a message saying it looks degenerate
 
 Example: ergm("edges + nodematch(dept) + gwesp(0.5)", constraints="bd(maxout=5)")
 
@@ -8910,7 +9017,7 @@ and a density chart per statistic. Returns the table.
 
 **Arguments**
 
-- `fit`: the result of ergm(...) or tergm(...) fitted by MCMC
+- `fit`: the result of ergm(...) or tergm(...) fitted by MCMC, or of bergm(...) or ergmm(...) (the posterior's traces)
 - `chart`: false skips the charts
 - `top`: the most statistics to chart (the table has all)
 
@@ -8964,7 +9071,7 @@ before it and compares the model's statistics, a row per transition
 
 **Arguments**
 
-- `fit`: the result of ergm(...) or tergm(...), or a model formula with coef=
+- `fit`: the result of ergm(...), bergm(...) (each network from its own posterior draw, as Bergm's bgof) or tergm(...), or a model formula with coef=
 - `samples`: how many networks to simulate
 - `seed`: random seed for the simulation
 - `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
@@ -8972,6 +9079,38 @@ before it and compares the model's statistics, a row per transition
 - `GOF`: for a multi-network fit (networks=), the statistics to check in each network (default: the model's own, inside N), as ergm.multi's gofN: rows "<network> <statistic>" with a Pearson residual, (observed - simulated mean) / simulated sd. A multilayer fit (layers=) gets each layer's degrees, shared partners and distances ("advice.outdegree 3")
 
 Example: ergmGOF(fit, chart=true)
+
+### `ergmm(formula, response=None, family='Bernoulli', trials=None, samples=1000, burnin=10000, interval=5, seed=0, layout=True)`
+
+Fits a Bayesian latent space model, as statnet's latentnet ergmm:
+each node gets a position in an unseen social space and ties are
+likelier between close nodes, beside the dyad-independent ERGM terms
+of the formula and an intercept. euclidean(d=2, G=3) clusters the
+positions into 3 groups (Handcock, Raftery & Tantrum 2007);
+rsender, rreceiver and rsociality add each node's random effect
+(Krivitsky et al. 2009). The posterior is sampled by MCMC with
+latentnet's default priors. Prints the coefficients' posterior
+means, sds and 95% intervals (and the random effects' variances);
+stores the posterior mean positions in latent0, latent1, ..., and
+with clusters the most likely one in latent_group and each
+cluster's membership probability in latent_p0, latent_p1, ...
+(pieChart([latent_p0, latent_p1, latent_p2]) draws latentnet's pie
+plot). ergmDiagnostics(fit) draws the traces. latentSpace is the
+quick maximum likelihood version.
+
+**Arguments**
+
+- `formula`: euclidean(d, G=0) and the random effects, plus dyad-independent ergm terms (nodematch(group), nodefactor(leader), absdiff(age), ...)
+- `response`: an edge field of counts for the binomial or Poisson family (no edge: 0)
+- `family`: "Bernoulli" (ties, default), "binomial" (counts out of trials=) or "Poisson" (counts)
+- `trials`: the binomial family's number of trials
+- `samples`: posterior draws kept
+- `burnin`: iterations dropped first, while the proposals tune
+- `interval`: iterations between kept draws
+- `seed`: random seed
+- `layout`: true (default) moves the nodes to their positions
+
+Example: fit = ergmm(euclidean(d=2, G=3) + rreceiver)
 
 ### `ergmStats(formula, states=None, response=None, bipartite=None, layers=None, networks=None)`
 
@@ -11035,6 +11174,24 @@ networkStability() then tests how far to trust it. Methods:
 
 Example: makeFromPartialCorrelations("survey.csv")
 
+### `makeFromRData(filename, name=None)`
+
+Replace the current graph with a network saved by R (save() or
+saveRDS(): .rda, .RData, .rds), without R: a statnet network
+object (vertex.names as node names, vertex and edge attributes as
+fields, bipartite as the node field kind), networkDynamic's spells
+as ranges and its time-varying attributes as timed fields (showTime,
+makeSnapshots), or a square matrix as an adjacency matrix (sna's;
+values other than 1 in weight). A data frame is returned as a table
+instead (the graph stays). Lists the file's objects.
+
+**Arguments**
+
+- `filename`: path of the R data file
+- `name`: which object to read (default: the first network, else the first square matrix, else the first data frame)
+
+Example: makeFromRData("flo.rda", "flomarriage")
+
 ### `makeFromSentences(filename, method='textrank', threshold=0.1, by='sentence', stopwords=None)`
 
 Builds a sentence network, as TextRank (Mihalcea and Tarau 2004) and
@@ -11552,7 +11709,7 @@ what is on at t, or with window= what is on in [t, t + window).
 - `step`: the time between states (a number, or for dates a number of days or "12h", "2w", "3mo", "1y"). Default: even steps from the first time to the last (over ranges: each time something starts or ends, up to steps of them)
 - `steps`: how many even steps, when step isn't given
 - `window`: how long an edge stays after its time (same units as step): window=step gives disjoint slices; None keeps everything so far (a growing network). A node shows while it has an edge in the window (or, for a node field, its time is in it). Over ranges: how far each slice reaches after its time (ndtv's aggregate.dur); None takes the moment itself
-- `rule`: over ranges with a window: "any" shows what is on at some time in the slice, "all" only what is on throughout it
+- `rule`: over ranges with a window: "any" shows what is on at some time in the slice, "all" only what is on throughout it; timed fields (addTimed) take the earliest value in the slice, with "all" only one lasting all of it, and with "earliest" or "latest" (shown as "any") that value
 - `start`: over ranges: the first state's time (default: the first onset)
 - `end`: over ranges: no state at or after this time (default: the last terminus)
 
@@ -18444,7 +18601,7 @@ are those with an edge shown.
 **Arguments**
 
 - `t`: the time: a number, or for a date field a date such as "2021-03-04" or "2021-03-04 18:00"
-- `field`: a numeric or date field (or its name): show the elements whose value is <= t. Default: the elements whose ranges contain t (elements without ranges stay visible)
+- `field`: a numeric or date field (or its name): show the elements whose value is <= t. Default: the elements whose ranges contain t (elements without ranges stay visible), with timed fields (addTimed) set to their values at t
 - `window`: with a field, show only values within the last window before t (for dates in days, or "12h", "30min", "2w", "3mo", "1y"; default: everything up to t)
 
 Example: showTime("2021-03-04", date, window=7) shows the week up to
@@ -19321,6 +19478,23 @@ they already have.
 - `obj`: a node, an edge, or a set or list of them
 - `spec`: the range: a string like "1,5-10,20" (time 1, the period 5..10 inclusive, and 20), a number, a (low, high) pair, or a list of these
 
+### `addTimed(obj, field, value, spec)`
+
+Gives a field a value on nodes or edges for a time (networkDynamic's
+activate.vertex.attribute): the value holds over each spell [onset,
+terminus) of spec, replacing earlier values over that time. showTime(t)
+and makeSnapshots set the field to the value in force; at other times
+the field has its default. Saved with the graph.
+
+**Arguments**
+
+- `obj`: a node, an edge, or a set or list of them
+- `field`: the field's name (made if missing, typed by the value)
+- `value`: the value over that time
+- `spec`: when: a (onset, terminus) pair, a number (an instant), a string like "1-3,5-8" or a list of these
+
+Example: addTimed(v1, "status", "ill", (3, 8))
+
 ### `getRange(obj)`
 
 The range of a node or edge as a string, e.g. "1,5-10,20".
@@ -19328,6 +19502,19 @@ The range of a node or edge as a string, e.g. "1,5-10,20".
 **Arguments**
 
 - `obj`: the node or edge
+
+### `getTimed(obj, field, at=None)`
+
+A field's timed value on a node or edge at a time (addTimed), or
+with no time all of its spells as (onset, terminus, value).
+
+**Arguments**
+
+- `obj`: the node or edge
+- `field`: the field (or its name)
+- `at`: the time (default: list every spell)
+
+Example: getTimed(v1, "status", 5)
 
 ### `plotSpells(of='edges', elements=None, start=None, end=None)`
 
@@ -22298,6 +22485,22 @@ egoMixing(e, 'race', rowprob=true)
 f = ergmEgo(e, edges + degree(0) + nodematch(race), popsize=1000)
 ergmGOF(f)
 simulateERGM(f, count=5, popsize=2000)
+```
+
+**Bayesian ERGM (Bergm)**
+
+```python
+f = bergm(edges + kstar(2), iterations=2000)
+ergmDiagnostics(f)
+ergmGOF(f)
+```
+
+**Latent space clusters and random effects (latentnet)**
+
+```python
+f = ergmm(euclidean(d=2, G=3) + rreceiver)
+pieChart([latent_p0, latent_p1, latent_p2])
+ergmDiagnostics(f)
 ```
 
 **ERGM GOF plot (statnet's plot(gof))**

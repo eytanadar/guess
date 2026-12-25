@@ -56,8 +56,11 @@ FIXED = {
     "ergm.constraints": ["edges", "degrees", "bd(maxout=3)", "blockdiag(field)", "blocks(field, levels2=[[a, b]])",
                          "fixallbut(x)", "Dyads(fix=nodematch(field))", "Dyads(vary=nodematch(field))",
                          "egocentric(field)", "observed"],
+    "simulateERGM.constraints": ["edges", "degrees", "bd(maxout=3)", "blockdiag(field)", "fixallbut(x)",
+                                 "Dyads(fix=nodematch(field))", "observed"],
     "ergm.init": ["MPLE", "CD"],
     "ergm.reference": ["Poisson", "Binomial(3)", "Geometric", "DiscUnif(0, 3)", "CompleteOrder"],
+    "simulateERGM.reference": ["Poisson", "Binomial(3)", "Geometric", "DiscUnif(0, 3)", "CompleteOrder"],
     "ergmm.family": ["Bernoulli", "binomial", "Poisson"],
     "fisheyeLens.mode": ["polar", "cartesian"],
     "blockmodel.model": ["structural", "regular"],
@@ -157,6 +160,8 @@ FIXED = {
     "alignNodes.side": ["left", "right", "center", "top", "bottom", "middle"],
     "distributeNodes.axis": ["x", "y"],
     "makeFromURL.format": None,                       # filled from the loaders' extensions below
+    "loadStatnetData.name": None,                     # filled from statnetdata's table below
+    "loadStatnetData.package": None,
     "netHOPs.hulls": ["hull", "blob", "bubble"],
     "useModel.provider": ["anthropic", "openai", "ollama", "lmstudio", "custom"],
     "nodeTrixLinks.mode": ["each", "merged", "bundled", "aggregate"],
@@ -219,14 +224,14 @@ NODE_FIELD = ["centralityLayout.field", "significanceClusters.initial", "surpris
               "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
               "showDendrogram.field", "sharedItemGroups.field", "cesnaClusters.fields",
               "convolutionClusters.field", "plotParallel.fields", "plotParallel.color", "plotScatterMatrix.fields", "plotUpset.sets", "treemapLayout.size", "hideOverlappingLabels.by",
-              "nestedness.field", "twoModeStats.field", "ergm.bipartite", "bergm.bipartite", "ergm.networks", "ergmStats.networks", "twoModeCentrality.field", "twoModeClusters.field",
+              "nestedness.field", "twoModeStats.field", "ergm.bipartite", "bergm.bipartite", "simulateEGP.bipartite", "egpHazard.bipartite", "ergm.networks", "ergmStats.networks", "twoModeCentrality.field", "twoModeClusters.field",
               "bicluster.field", "internalLinks.field", "stableMatching.field", "maxBiclique.field",
               "predictLinks.twoMode", "predictLinks.fields", "matchClusters.field1", "matchClusters.field2",
               "clusterAgreement.fields", "consensusClusters.fields", "evaluateLinks.fields", "modularity.twoMode",
               "permutationTest.field", "nodeTTest.y", "nodeTTest.group", "nodeAnova.y", "nodeAnova.group",
               "nodeRegression.y", "autocorrelation.field", "joinCounts.field", "blockDensity.field",
               "metaNetwork.field", "bestClusters.truth"]
-EDGE_FIELD = ["chineseWhispersClusters.weight", "layoutStates.weight", "ergm.missing", "ergm.response", "ergmm.response", "ergm.layers", "ergmStats.layers", "effectiveDistance.weight", "minCostFlow.capacity",
+EDGE_FIELD = ["chineseWhispersClusters.weight", "layoutStates.weight", "ergm.missing", "ergm.response", "ergmm.response", "simulateERGM.response", "ergm.layers", "ergmStats.layers", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
               "weightedBridging.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",
               "pathfinder.weight", "toUndirected.weight", "signedClusters.sign", "signedTriads.sign",
@@ -260,6 +265,9 @@ def install(session):
             from .bioformats import LOADERS
             from .connectors import _LOADERS
             vals = list(dict.fromkeys(ext for ext, _ in _LOADERS + LOADERS))
+        elif key.startswith("loadStatnetData."):
+            from . import statnetdata
+            vals = statnetdata.names() if key.endswith("name") else list(statnetdata.PACKAGES)
         if vals is not None:
             session.choices.setdefault(key, vals)
     from . import attacks, best, communication

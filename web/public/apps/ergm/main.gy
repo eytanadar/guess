@@ -1,0 +1,290 @@
+# ERGM Workbench: an example GUESS app (statistics), after statnet's statnetWeb.
+# Load a network, describe it, build and fit an ERGM, check the fit and simulate from it.
+from contextlib import redirect_stdout
+from io import StringIO
+from guess.ergm import TERM_DOCS, VTERM_NAMES
+from guess.statnetdata import names as statnet_names
+
+SAMPLES = ["florentine", "florentine-business", "sampson", "karate", "highschool-SIMULATED", "emon",
+           "org-hightech", "org-lawfirm", "org-company-SIMULATED"]
+NONE = "(none)"
+fit = [None]
+simulated = [False]   # the graph shows a simulated network; the observed one is saved as state "observed"
+
+def attributes():
+    return sorted(f.name for f in g.node_schema.values() if not f.builtin and f.lazy_at is None)   # not centralities
+
+def numeric_edge_fields():
+    return sorted(f.name for f in g.edge_schema.values()
+                  if f.name == "weight" or not f.builtin and f.type in ("INTEGER", "INT", "DOUBLE", "FLOAT"))
+
+def number(v):
+    return f"{v:.4g}" if isinstance(v, float) else str(v)
+
+def md_table(rows, cols=None, limit=30):
+    if not rows:
+        return "*Nothing to show.*"
+    cols = cols or list(rows[0])
+    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    lines += ["| " + " | ".join(number(r.get(c, "")) for c in cols) + " |" for r in rows[:limit]]
+    more = f"\n\n*First {limit} of {len(rows)} rows.*" if len(rows) > limit else ""
+    return "\n".join(lines) + more
+
+def ran(code, body=""):
+    return f"Ran `{code}`" + (f"\n\n{body}" if body else "")
+
+def set_choices(dd, options):
+    if list(dd.options) != options:
+        dd.options = options
+        dd.value = options[0]
+
+# ---- Data ---------------------------------------------------------------
+
+sample = Dropdown(SAMPLES, label="sample network")
+
+statnet = Dropdown(statnet_names(), value="flomarriage", label="statnet dataset")
+data_note = Markdown("")
+
+def loaded():
+    fit[0] = None
+    simulated[0] = False
+
+def load_sample():
+    makeFromFile(sample.value + ".gdf")
+    data_note.text = ""
+    loaded()
+
+def load_statnet():
+    said = StringIO()
+    try:
+        with redirect_stdout(said):     # its source and citation lines, for the panel
+            loadStatnetData(statnet.value)
+    except Exception as e:
+        data_note.text = f"*Not loaded: {e}*"
+        return
+    data_note.text = "\n\n".join(line for line in said.getvalue().splitlines() if line.strip())
+    loaded()
+
+def network_summary():
+    # runs after every command, so the pickers follow a network opened from the menu too
+    set_choices(attr, [NONE] + attributes())
+    set_choices(mix_attr, attributes() or [NONE])
+    set_choices(response, [NONE] + numeric_edge_fields())
+    n, m = len(g.nodes), len(g.edges)
+    directed = any(e.directed for e in g.edges)
+    pairs = n * (n - 1) / (1 if directed else 2)
+    return (f"**{n}** nodes · **{m}** edges · {'directed' if directed else 'undirected'}"
+            f" · density {m / pairs if pairs else 0:.3f}\n\n"
+            f"Node attributes: {', '.join(f'`{a}`' for a in attributes()) or 'none'}")
+
+# ---- Descriptives ---------------------------------------------------------
+
+desc_out = Markdown("*Pick a measure. Charts open on the right.*")
+
+def degree_chart():
+    plotFrequency(degree)
+    desc_out.text = ran("plotFrequency(degree)")
+
+def geodesics():
+    counts = {}
+    unreachable = 0
+    for a in g.nodes:
+        seen = {a: 0}
+        frontier = [a]
+        while frontier:
+            nxt = []
+            for u in frontier:
+                for v in u.getNeighbors():
+                    if v not in seen:
+                        seen[v] = seen[u] + 1
+                        nxt.append(v)
+            frontier = nxt
+        for b, d in seen.items():
+            if d:
+                counts[d] = counts.get(d, 0) + 1
+        unreachable += len(g.nodes) - len(seen)
+    plotLine(sorted(counts.items()), title="Geodesic distances", xlabel="shortest path length (direction ignored)",
+             ylabel="ordered pairs", dots=True)
+    desc_out.text = (f"Shortest paths between all ordered pairs of nodes; **{unreachable}** pairs can't reach each "
+                     f"other. Average path length: {averagePathLength():.3f}")
+
+mix_attr = Dropdown([NONE], label="attribute")
+
+def mixing():
+    if mix_attr.value == NONE:
+        desc_out.text = "*This network has no node attributes to mix on.*"
+        return
+    m = mixingMatrix(mix_attr.value, show=false)
+    keys = sorted(m, key=lambda v: (isinstance(v, str), v))
+    rows = [dict([(mix_attr.value, a)] + [(str(b), m[a].get(b, 0)) for b in keys]) for a in keys]
+    desc_out.text = ran(f"mixingMatrix({mix_attr.value})", "Edges between each pair of values:\n\n" + md_table(rows))
+
+centrality = Dropdown(["degree", "betweenness", "closeness", "eigenvector", "pagerank"], label="centrality")
+
+def centralities():
+    c = centrality.value
+    top = sorted(g.nodes, key=lambda n: getattr(n, c), reverse=True)[:10]
+    g.node_schema[c] >> size(5, 30)
+    desc_out.text = ran(f"{c} >> size(5, 30)", "Nodes are sized by it. The ten highest:\n\n" +
+                        md_table([{"node": n.name, c: getattr(n, c)} for n in top]))
+
+# ---- Fit model --------------------------------------------------------------
+
+def term_doc(t):
+    return TERM_DOCS.get(t, t + ": a valued term (pick edge values below)")
+
+def show_term(t):
+    term_help.text = term_doc(t)
+
+term = Dropdown(sorted(set(TERM_DOCS) | set(VTERM_NAMES), key=str.lower), value="edges", label="term", onChange=show_term)
+term_help = Markdown(term_doc("edges"))
+attr = Dropdown([NONE], label="attribute")
+args = TextField(placeholder="other arguments, e.g. 2 or decay=0.5")
+formula = TextField("edges", placeholder="edges + nodecov(wealth)")
+response = Dropdown([NONE], label="edge values (valued ERGM)")
+bayes = Checkbox("Bayesian (bergm)")
+fit_out = Markdown("*Build a formula, then fit it.*")
+
+def add_term():
+    inner = ", ".join(a for a in [attr.value if attr.value != NONE else "", args.value.strip()] if a)
+    t = f"{term.value}({inner})" if inner else term.value
+    formula.value = f"{formula.value.strip()} + {t}" if formula.value.strip() else t
+
+def call(name, extra=""):
+    return f'{name}("{formula.value.strip()}"{extra})'
+
+def fit_model():
+    f = formula.value.strip()
+    if not f:
+        fit_out.text = "*The formula is empty: add a term first.*"
+        return
+    try:
+        fit_with(f)
+    except Exception as e:
+        fit[0] = None
+        fit_out.text = f"*The fit failed: {e}*"
+
+def fit_with(f):
+    if bayes.checked:
+        fit[0] = bergm(f)
+        fit_out.text = ran(call("bergm"), "Posterior of each coefficient:\n\n" +
+                           md_table(fit[0].table, ["term", "mean", "sd", "2.5%", "97.5%"]))
+        return
+    valued = response.value != NONE
+    fit[0] = ergm(f, response=response.value) if valued else ergm(f)
+    r = fit[0]
+    notes = "".join(f"\n\n*{n}*" for n in r.notes)
+    fit_out.text = ran(call("ergm", f", response={response.value!r}" if valued else ""),
+                       md_table(r.table) + (f"\n\nAIC {r.aic:.2f} · BIC {r.bic:.2f}" if r.aic is not None else "") +
+                       f"\n\nFitted by {r.method}." + notes)
+
+def need_fit(out):
+    if fit[0] is None:
+        out.text = "*Fit a model first (Fit model tab).*"
+    return fit[0] is not None
+
+def diagnostics():
+    if need_fit(fit_out):
+        try:
+            ergmDiagnostics(fit[0])
+            fit_out.text += "\n\nRan `ergmDiagnostics(fit)`: trace and density charts are on the right."
+        except Exception as e:
+            fit_out.text += f"\n\n*No MCMC diagnostics: {e}*"
+
+# ---- Goodness of fit and simulation ------------------------------------------
+
+gof_out = Markdown("*Simulates networks from the fit and compares them with the observed one.*")
+
+def gof():
+    if need_fit(gof_out):
+        rows = ergmGOF(fit[0], chart=true).value
+        missed = [r for r in rows if r.get("p") is not None and r["p"] < 0.05]
+        head = (f"**{len(missed)}** of {len(rows)} statistics fall outside what the model simulates (p < 0.05)."
+                if missed else f"All {len(rows)} statistics are within what the model simulates.")
+        gof_out.text = ran("ergmGOF(fit, chart=true)", head + "\n\n" + md_table(rows, limit=60))
+
+draws = Slider(1, 100, 1, 1, label="networks to draw")
+sim_out = Markdown("*Draws networks from the fitted model.*")
+
+def simulate():
+    if not need_fit(sim_out):
+        return
+    if draws.value == 1:
+        if not simulated[0]:
+            saveState("observed")     # an app's handlers aren't undo steps
+        simulateERGM(fit[0], seed=draws_made())
+        simulated[0] = True
+        sim_out.text = ran("simulateERGM(fit)", f"The graph now shows a simulated network: {len(g.edges)} edges. "
+                                                "*Show observed* brings the observed edges back.")
+    else:
+        rows = simulateERGM(fit[0], count=int(draws.value)).value
+        sim_out.text = ran(f"simulateERGM(fit, count={int(draws.value)})",
+                           "Each draw's model statistics:\n\n" + md_table(rows))
+
+seeds = [0]
+
+def draws_made():
+    seeds[0] += 1
+    return seeds[0]
+
+def back():
+    if simulated[0]:
+        loadState("observed")
+        simulated[0] = False
+    sim_out.text = "The graph shows the observed network."
+
+# ---- Layout -----------------------------------------------------------------
+
+ui.title("ERGM Workbench", "after statnetWeb")
+ui.layout(
+    left=Tabs(
+        Tab("Data",
+            Markdown("### Network\nLoad a sample network, download one of statnet's example datasets (the first time; it is kept after that), or open your own file (GDF, CSV, Excel, Pajek, R `.rda`) "
+                     "from *File → Open*. Edit attributes in the table below."),
+            Row(sample, Button("Load", onClick=load_sample)),
+            Row(statnet, Button("Download", onClick=load_statnet)),
+            data_note,
+            Markdown(network_summary)),
+        Tab("Descriptives",
+            Row(Button("Degree distribution", onClick=degree_chart), Button("Geodesic distances", onClick=geodesics)),
+            Group("Mixing matrix", Row(mix_attr, Button("Count", onClick=mixing))),
+            Group("Centrality", Row(centrality, Button("Show", onClick=centralities))),
+            desc_out),
+        Tab("Fit model",
+            Group("Add a term", term, term_help, attr, args, Button("Add to formula", onClick=add_term)),
+            Group("Formula", formula, response, bayes,
+                  Row(Button("Fit", onClick=fit_model), Button("MCMC diagnostics", onClick=diagnostics))),
+            fit_out),
+        Tab("Goodness of fit", Button("Run goodness of fit", onClick=gof), gof_out),
+        Tab("Simulate", draws, Row(Button("Simulate", onClick=simulate), Button("Show observed", onClick=back)), sim_out),
+        Tab("Help", Markdown("""### What this app does
+It fits exponential random graph models (ERGMs) the way statnet's
+statnetWeb does, with GUESS's own commands:
+
+- **Data**: load a network; its node attributes feed the pickers.
+- **Descriptives**: degree and geodesic distributions, a mixing
+  matrix of an attribute, and the most central nodes.
+- **Fit model**: pick terms (an attribute fills a term's first argument),
+  or type the formula, then fit it with `ergm`, or `bergm` for a Bayesian
+  fit. With edge values picked, the model is a valued ERGM (`response=`).
+  Fits by MCMC have diagnostics: the sampled statistics should centre on
+  the observed ones.
+- **Goodness of fit**: `ergmGOF` compares the observed degrees, shared
+  partners and distances with networks simulated from the fit.
+- **Simulate**: `simulateERGM` draws one network onto the graph, or
+  several as a table of their statistics.
+
+Ctrl+` opens the console to run the same commands yourself; `help(ergm)`
+lists every term."""))),
+    bottom=View("table"),
+    sizes={"left": 420, "bottom": 180},
+)
+ui.menubar(Menu("File", Action("open"), Action("save"), "-", Action("png"), Action("svg")),
+           Menu("ERGM", MenuItem("Fit", onClick=fit_model), MenuItem("Goodness of fit", onClick=gof),
+                MenuItem("Simulate", onClick=simulate), "-", Action("source", "How this app is built")),
+           keep=["Help"])
+ui.toolbar(Action("tools"), "|", Action("fit"))
+ui.statusbar(Label(lambda: f"{len(g.nodes)} nodes · {len(g.edges)} edges"))
+
+sample.value = "florentine"
+load_sample()

@@ -574,6 +574,69 @@ fastest leaves at 09:25 and takes 14.5, in the same four hops.
 
 **See also.** [How far did it spread?](#how-far-did-it-spread-intermediate) and [*Epidemiology*](GUESS-for-epidemiology.html), where the same order limits who can infect whom.
 
+## Who is on the beach, and who could a rumour reach in a week? [Advanced]{.level}
+
+**You have** people who come and go, and contacts while they are
+there. **You want** to know who is around most, and how far news could
+travel given who was actually there together.
+
+::: ingredients
+**Ingredients:** `loadStatnetData` · `plotSpells` · `spellDurations` · `temporalReach` · `temporalCentrality`
+:::
+
+Freeman and colleagues watched windsurfers on a California beach for
+31 days in 1986 and noted who talked with whom each day (statnet's
+networkDynamic package has the data; the tsna workshop uses it):
+
+```python
+loadStatnetData("windsurfers");
+plotSpells("nodes")
+```
+
+Each row is a windsurfer; each bar a stretch of days on the beach.
+
+```python
+spellDurations("nodes");
+[(n, n.node_duration, n.group1) for n in sorted(g.nodes, key=lambda n: -n.node_duration)[:5]] >> table
+```
+
+95 windsurfers, present 4.9 days on average (median 3). Windsurfer 1
+was there 27 days. Could a rumour starting with them in the first week
+reach everyone?
+
+```python
+first = g.nodes["1"]
+temporalReach(first, start=1, end=8, stepTime=1);
+arrival >> color
+```
+
+`stepTime=1` means passing it on takes a day. They reach 45 of the
+other 94 in the week; ignoring time, 55 are connected to them by
+contacts in those days. The colours show the day the rumour arrives.
+For everyone:
+
+```python
+temporalCentrality(start=1, end=8, stepTime=1);
+[(n, n.temporal_reach, n.node_duration) for n in sorted(g.nodes, key=lambda n: -n.temporal_reach)[:5]] >> table
+```
+
+The average windsurfer reaches 13.6 others in that week, against 32.4
+by static paths. Windsurfers 2 and 12 reach 46 although they were on
+the beach for only 13 and 9 days: being there at the right time beats
+being there often.
+
+**How it works.** The data hold spells for nodes (days present) and
+edges (days two people talked). `temporalReach` follows contacts
+forward in time; with `start=` and `end=`, only within that window.
+
+**Variations.** `temporalReach(first, backward=true)` asks who could
+have reached them. `plotTransmission()` draws the rumour's path as a
+tree over days. `makeSnapshots(step=1)` and `statsOverTime` give the
+daily network sizes.
+
+**Pitfalls.** Days with no observation (one day is missing) look like
+days nobody came. The download needs the internet once.
+
 ## Broadcast or viral? [Advanced]{.level}
 
 **You want** to see the shape of a cascade, and tell a post that spread

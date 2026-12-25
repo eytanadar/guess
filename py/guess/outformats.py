@@ -91,6 +91,23 @@ class Formatted:
         return format(str(self), spec)
 
 
+class Rows(Formatted):
+    """A table's rows (a list of dicts) to show as a table that also works as the list:
+    for r in t, t[0], len(t)."""
+
+    def __iter__(self):
+        return iter(self.value)
+
+    def __getitem__(self, k):
+        return self.value[k]
+
+    def __len__(self):
+        return len(self.value)
+
+    def __bool__(self):
+        return True
+
+
 def seg_text(seg):
     """The plain text of an output segment (what it shows, without links)."""
     if seg is None:

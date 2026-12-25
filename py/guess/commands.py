@@ -90,14 +90,17 @@ def install(session):
         object (vertex.names as node names, vertex and edge attributes as
         fields, bipartite as the node field kind), networkDynamic's spells
         as ranges and its time-varying attributes as timed fields (showTime,
-        makeSnapshots), or a square matrix as an adjacency matrix (sna's;
-        values other than 1 in weight). A data frame is returned as a table
+        makeSnapshots), a list of networks side by side with the node field
+        network naming each one's network (for ergm(..., networks=network);
+        names become "network:name"), or a square matrix as an adjacency
+        matrix (sna's; values other than 1 in weight). A data frame is returned as a table
         instead (the graph stays). Lists the file's objects.
 
         Arguments:
             filename  path of the R data file
             name      which object to read (default: the first network, else
-                      the first square matrix, else the first data frame)
+                      the first list of networks, else the first square
+                      matrix, else the first data frame)
 
         Example: makeFromRData("flo.rda", "flomarriage")"""
         from . import rdata
@@ -113,11 +116,13 @@ def install(session):
             if not isinstance(v, rdata.RObj):
                 return None
             dim = v.attr("dim")
-            return ("network" if "network" in v.classes else "frame" if "data.frame" in v.classes
+            return ("network" if "network" in v.classes else "networks" if rdata.network_list(v)
+                    else "frame" if "data.frame" in v.classes
                     else "matrix" if dim and len(dim) == 2 and dim[0] == dim[1] and
                     v.kind in ("integer", "double", "logical") else None)
         if name is None:
-            found = [(k, v) for want in ("network", "matrix", "frame") for k, v in objs.items() if kind(v) == want]
+            found = [(k, v) for want in ("network", "networks", "matrix", "frame") for k, v in objs.items()
+                     if kind(v) == want]
             if not found:
                 raise GuessError(f"{base} holds no network, square matrix or data frame")
             name, obj = found[0]
@@ -130,10 +135,12 @@ def install(session):
             from .outformats import Formatted, to_format
             return Formatted(rdata.table_rows(obj), to_format(session, "table"))
         if what is None:
-            raise GuessError(f"{name} is {rdata.what(obj)}: makeFromRData reads networks, square matrices and data frames")
+            raise GuessError(f"{name} is {rdata.what(obj)}: makeFromRData reads networks, lists of networks, square matrices and data frames")
         g.clear()
         if what == "network":
             nn, ne, notes = rdata.build_network(g, obj)
+        elif what == "networks":
+            nn, ne, notes = rdata.build_network(g, None, rdata.network_list(obj))
         else:
             (nn, ne), notes = rdata.build_matrix(g, obj), []
         session.scene()

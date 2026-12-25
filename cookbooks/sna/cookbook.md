@@ -1967,7 +1967,7 @@ the differences. `loglik=false` skips that step when you only want the
 estimates. With missing ties the estimates follow Handcock and Gile
 (2010): the simulation fills in the missing pairs as it goes.
 
-**Variations.** `constraints=` limits which networks the model compares
+**Variations.** statnet's own example networks are a command away: `loadStatnetData("faux.mesa.high")` downloads the workshop's school (once; it is kept afterwards) and prints where it came from and what to cite. `constraints=` limits which networks the model compares
 the observed one with. `ergm(triangle + nodecov(wealth),
 constraints=edges)` compares only networks with 20 marriages, so no
 `edges` term is needed. `constraints=degrees` keeps every family's degree, and
@@ -2062,7 +2062,7 @@ quick approximation (contrastive divergence), as statnet does. The
 log-likelihood is measured against the reference, so compare AICs only
 between models with the same reference.
 
-**Variations.** `reference="Binomial(8)"` for counts capped at 8,
+**Variations.** `t = simulateERGM("sum + nonzero", coef=[0.3, -1], response="weight", count=500)` simulates counts at coefficients you choose, and `plotDensity(t, "nonzero")` or `plotBox(t, "nonzero")` shows how a statistic varies. `B(edges, atleast(2))` counts the pairs with at least two contexts as a binary term inside a count model. `reference="Binomial(8)"` for counts capped at 8,
 `"Geometric"` for counts with many small values, `"DiscUnif(0, 5)"` for
 ratings. `transitiveweights` is the counts' version of triangle closure:
 strong ties to a common friend make a strong tie more likely. In
@@ -2246,7 +2246,7 @@ window). `temporalReach` follows ties forward in time: from a node, a tie
 can be used if it is on when the news arrives and stays on for
 `stepTime`.
 
-**Variations.** `temporalReach(node, backward=true)` finds who could
+**Variations.** `spellTable(filename="spells.csv")` writes the spells in networkDynamic's columns, and `makeFromSpells("spells.csv")` reads such a table back (or one exported from R); `makeFromWaves(["w1", "w2", "w3"])` builds the spells from saved states, one period per wave. `temporalReach(node, backward=true)` finds who could
 have reached a node. `spellDurations("ties")` measures how long each
 monk had at least one tie, and `spellDurations("nodes")` how long nodes
 were present. `plotTransmission()` draws the last `temporalReach` as a
@@ -2262,6 +2262,62 @@ as completed.
 **See also.** [How do ties form, and how long do they last?
 (TERGM)](#how-do-ties-form-and-how-long-do-they-last-tergm-advanced) and
 [*Kitchen: Show a network as of a date*](GUESS-for-core.html#show-a-network-as-of-a-date-intermediate).
+
+## How much does the time window change what you see? [Advanced]{.level}
+
+**You have** interactions with exact times. **You want** to see the
+network over time, and you have to choose how long each snapshot is.
+
+::: ingredients
+**Ingredients:** `loadStatnetData` · `plotSpells` · `makeSnapshots` · `statsOverTime` · `stateGallery`
+:::
+
+McFarland recorded every remark in a high-school classroom, with the
+minute it was made (Bender-deMoll and McFarland 2006; statnet's tsna
+workshop). The file comes with statnet's networkDynamic package;
+`loadStatnetData` downloads it the first time and keeps it:
+
+```python
+loadStatnetData("cls33_10_16_96");
+plotSpells("edges")
+```
+
+20 people, 129 pairs that spoke; each bar is a remark. Snapshot by the
+minute:
+
+```python
+moments = makeSnapshots(step=1, start=0, end=45);
+statsOverTime(states=moments, measures=["edges", "density"])
+```
+
+Minute by minute there is almost nothing: 0 or 1 tie, except a burst
+of 19 at minute 21. The class looks like a set of isolated remarks. Now
+2.5-minute blocks:
+
+```python
+blocks = makeSnapshots(step=2.5, window=2.5, start=0, end=45);
+statsOverTime(states=blocks, measures=["edges", "density"])
+layoutStates(blocks, seed=1);
+stateGallery(blocks)
+```
+
+Each block now holds 15 to 59 ties: 50 in the first, 15 in the next, 59
+from minute 20. The gallery shows how the shape changes from block to
+block. Neither view is wrong; they answer different questions. The
+same states feed the table, the gallery and `morph(...)`, so you can
+step from a number to the network behind it.
+
+**How it works.** `makeSnapshots(step=, window=)` saves a state every
+`step` minutes holding everything on at any time in [t, t + window).
+With no `window=`, a state is what is on at exactly t.
+
+**Variations.** `makeSnapshots(step=1, window=5, rule="latest")` gives
+a rolling five-minute window. `stateGallery(moments)` shows how empty
+the minute view is. The numbers match tsna's `meandeg` × 20.
+
+**Pitfalls.** A second `makeSnapshots` replaces states of the same
+name: show the gallery before slicing again. The download needs the
+internet once.
 
 ## Let a network change in continuous time [Advanced]{.level}
 

@@ -27,8 +27,8 @@ import urllib.parse
 from .model import BOOL, DOUBLE, INT, STRING, GuessError
 
 
-def http(url, method="GET", body=None, headers=None):
-    """Fetch a URL synchronously and return the response text."""
+def http(url, method="GET", body=None, headers=None, binary=False):
+    """Fetch a URL synchronously and return the response text (bytes if binary)."""
     headers = dict(headers or {})
     try:
         import js  # Pyodide: synchronous XMLHttpRequest is allowed in a worker
@@ -39,20 +39,24 @@ def http(url, method="GET", body=None, headers=None):
         req.open(method, url, False)
         for k, v in headers.items():
             req.setRequestHeader(k, v)
+        if binary:
+            req.responseType = "arraybuffer"            # allowed for synchronous requests in a worker
         try:
             req.send(body)
         except Exception as e:  # noqa: BLE001 - network errors surface as JS exceptions
             raise GuessError(f"could not fetch {url}: {e} (the server may not allow cross-origin requests, or a browser extension such as an ad blocker may be blocking it: try a private window)") from None
         if not 200 <= req.status < 300:
-            raise GuessError(f"{url}: HTTP {req.status} {req.statusText} {str(req.responseText)[:300]}".rstrip())
-        return str(req.responseText)
+            body = "" if binary else str(req.responseText)[:300]
+            raise GuessError(f"{url}: HTTP {req.status} {req.statusText} {body}".rstrip())
+        return js.Uint8Array.new(req.response).to_bytes() if binary else str(req.responseText)
     import urllib.request
     data = body.encode() if isinstance(body, str) else body
     # outside the browser: some services (Wikidata) refuse urllib's default agent
     headers.setdefault("User-Agent", "GUESS-graph-exploration-system/1.0 (+https://github.com/eytanadar/guess)")
     r = urllib.request.Request(url, data=data, method=method, headers=headers)
     with urllib.request.urlopen(r, timeout=60) as resp:  # noqa: S310 - user-supplied URL by design
-        return resp.read().decode("utf-8", errors="replace")
+        data = resp.read()
+        return data if binary else data.decode("utf-8", errors="replace")
 
 
 _LOADERS = [(".gdf", "makeFromGDF"), (".gexf", "makeFromGEXF"), (".graphml", "makeFromGraphML"),
@@ -243,6 +247,32 @@ def install(session):
         with open(name, "w", encoding="utf-8") as fh:
             fh.write(text)
         loader(dict(_LOADERS)[ext])(name)
+
+    @cmd
+    def loadStatnetData(name, package=None, refresh=False):
+        """Loads one of the statnet packages' example datasets, as R's
+        data(faux.mesa.high) does: downloads it from the package's GitHub
+        repository the first time (a fixed version, checked before it is
+        read) and keeps it for later (in the browser with your uploads,
+        elsewhere in ~/.guess/statnet), then reads it with makeFromRData. A
+        list of networks (Goeyvaerts, newcomb) loads side by side with the
+        node field network; a data frame (cohab_PopWts) comes back as a table.
+        The data belong to their packages (GPL) and original studies: cite them.
+
+        Arguments:
+            name     the dataset, R's name for it: faux.mesa.high, flomarriage,
+                     samplike, windsurfers, Goeyvaerts, ...
+            package  the statnet package to take it from, when two have it
+                     (newcomb: networkDynamic's, or ergm.rank's valued one)
+            refresh  download it again even if it is kept
+
+        Example: loadStatnetData("faux.mesa.high")"""
+        from . import statnetdata
+        path, pkg, url, cached = statnetdata.fetch(session, str(name), package, bool(refresh))
+        print(f"{name}: {url}" + (" (kept from before)" if cached else ""))
+        print(f"from the R package {pkg} (statnet, GPL): cite the package and the study the data come "
+              f"from (in R: citation(\"{pkg}\") and ?{name})")
+        return loader("makeFromRData")(path, str(name))
 
     @cmd
     def makeFromFile(filename, member=None):

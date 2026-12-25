@@ -20,7 +20,7 @@ def test_unserialize_lists_the_objects():
     objs = rdata.unserialize(RDA.read_bytes())
     assert {k: rdata.what(v) for k, v in objs.items()} == {
         "flo": "network (15 nodes)", "flo_m": "15 x 15 double matrix", "flo_df": "data frame (3 columns)",
-        "samp": "networkDynamic (18 nodes)"}
+        "samp": "networkDynamic (18 nodes)", "flo_nets": "list of 2 networks"}
     raw = gzip.decompress(RDA.read_bytes())                # the same stream packed with xz
     assert set(rdata.unserialize(lzma.compress(raw))) == set(objs)
     with pytest.raises(GuessError, match="not an R data file"):

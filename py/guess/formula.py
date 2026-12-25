@@ -42,7 +42,7 @@ def term_wrappers(kind="terms"):
     """Terms whose arguments are formulas: name -> which ("*" the positional ones, a number one of them)."""
     if kind == "constraints":
         return {"Dyads": ("*", "fix", "vary")}
-    return {"offset": ("*",), "B": ("*",), "F": ("*",), "S": (0,), "Symmetrize": (0,), "Sum": (0,), "L": (0,), "N": (0,),
+    return {"offset": ("*",), "B": ("*", "form"), "F": ("*",), "S": (0,), "Symmetrize": (0,), "Sum": (0,), "Prod": (0,), "L": (0,), "N": (0,),
             **{op: ("*",) for op in TERGM_OPS}}
 
 

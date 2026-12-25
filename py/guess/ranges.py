@@ -309,7 +309,7 @@ def install(session):
             raise GuessError(f"of should be {', '.join(repr(k) for k in allowed)}, not {of!r}")
         return of
 
-    def spellTable(of="edges", start=None, end=None):
+    def spellTable(of="edges", start=None, end=None, filename=None):
         """A row per spell, as networkDynamic's as.data.frame: onset,
         terminus, the edge's two nodes (or the node), duration, and whether
         the spell is censored, that is, reaches the start or end of the
@@ -320,6 +320,10 @@ def install(session):
             of     "edges" or "nodes"
             start  the window's start (default: the first onset of any range)
             end    the window's end (default: the last terminus)
+            filename  also writes the table as CSV with networkDynamic's
+                      column names (onset, terminus, tail, head or
+                      vertex.id, onset.censored, terminus.censored,
+                      duration, edge.id), which makeFromSpells reads
 
         Example: spellTable() >> table"""
         from .outformats import Formatted, to_format
@@ -333,7 +337,177 @@ def install(session):
                 rows.append({"onset": a, "terminus": b, **ends, "duration": b - a,
                              "onset_censored": c0, "terminus_censored": c1})
         rows.sort(key=lambda r: (r["onset"], r["terminus"]))
+        if filename is not None:
+            import csv
+            import io
+            from .webexport import _offer_text
+            ids = {}                                       # edge.id: an edge's spells share it
+            out = io.StringIO()
+            w = csv.writer(out)
+            w.writerow(["onset", "terminus"] + (["tail", "head"] if of == "edges" else ["vertex.id"])
+                       + ["onset.censored", "terminus.censored", "duration"] + (["edge.id"] if of == "edges" else []))
+            for r in rows:
+                ends = [r["from"]._name, r["to"]._name] if of == "edges" else [r["node"]._name]
+                eid = [ids.setdefault((r["from"], r["to"]), len(ids) + 1)] if of == "edges" else []
+                w.writerow([_n(r["onset"]), _n(r["terminus"])] + ends + [str(r["onset_censored"]).upper(),
+                           str(r["terminus_censored"]).upper(), _n(r["duration"])] + eid)
+            _offer_text(session, filename, out.getvalue(), ".csv")
         return Formatted(rows, to_format(session, "table"))
+
+    def _spell_rows(name, what):
+        """The rows of a CSV or TSV spell table as dicts, column names lowercased with _ as ."""
+        import csv
+        import os
+        if not os.path.isfile(str(name)):
+            raise GuessError(f"{what}: no file named {name!r}")
+        with open(name, newline="", encoding="utf-8-sig") as fh:
+            text = fh.read()
+        first = text.split("\n", 1)[0]
+        rows = list(csv.reader(text.splitlines(), delimiter="\t" if first.count("\t") > first.count(",") else ","))
+        if not rows:
+            raise GuessError(f"{what}: {name} is empty")
+        head = [h.strip().lower().replace("_", ".") for h in rows[0]]
+        return head, [dict(zip(head, r)) for r in rows[1:] if any(x.strip() for x in r)]
+
+    def _cell(v):
+        """A table cell as a number when it reads as one."""
+        v = v.strip()
+        for kind in (int, float):
+            try:
+                return kind(v)
+            except ValueError:
+                pass
+        return v
+
+    def makeFromSpells(filename, nodes=None, directed=False):
+        """Replace the graph with a dynamic network from a spell table, as
+        networkDynamic's networkDynamic(edge.spells=, vertex.spells=): a row
+        per spell with columns onset, terminus, tail and head (also from/to
+        or source/target). Each spell [onset, terminus) becomes a range on
+        its edge: one edge per edge.id when the table has that column, else
+        per pair of nodes. Columns networkDynamic writes besides
+        (onset.censored, terminus.censored, duration) are skipped; any
+        other column is a time-varying value of the edge over its spell
+        (addTimed), e.g. weight. spellTable(filename=) writes such a table.
+        Values "Inf" and "-Inf" are open-ended spells.
+
+        Arguments:
+            filename  the edge spells, a CSV or TSV file
+            nodes     a node spell table to read too: onset, terminus and
+                      vertex.id (or node, name, id); other columns are
+                      time-varying node values. Nodes it leaves out are
+                      on all the time
+            directed  true makes the edges directed
+
+        Example: makeFromSpells("edge_spells.csv", "vertex_spells.csv")"""
+        g = session.graph
+        what = "makeFromSpells"
+
+        def pick(head, *names):
+            return next((h for h in head if h in names), None)
+        head, erows = _spell_rows(filename, what)
+        on, off, tail, hd = (pick(head, "onset"), pick(head, "terminus"), pick(head, "tail", "from", "source"),
+                             pick(head, "head", "to", "target"))
+        if None in (on, off, tail, hd):
+            raise GuessError(f"{what}: the edge spells need columns onset, terminus, tail and head "
+                             f"(it has {', '.join(head)})")
+        eid = pick(head, "edge.id")
+        skip = {on, off, tail, hd, eid, "onset.censored", "terminus.censored", "duration"}
+        vrows, vhead, vid = [], [], None
+        if nodes is not None:
+            vhead, vrows = _spell_rows(nodes, what)
+            vid = pick(vhead, "vertex.id", "node", "name", "id")
+            if None in (pick(vhead, "onset"), pick(vhead, "terminus"), vid):
+                raise GuessError(f"{what}: the node spells need columns onset, terminus and vertex.id "
+                                 f"(it has {', '.join(vhead)})")
+
+        def spell(r, where):
+            try:
+                a, b = float(r["onset"]), float(r["terminus"])
+            except (KeyError, ValueError):
+                raise GuessError(f"{what}: {where} has a spell without numbers: {r}") from None
+            if b < a:
+                raise GuessError(f"{what}: {where} has a spell that ends before it starts: {r}")
+            return a, b
+        g.clear()
+        g.ranges.clear()
+        g.timed.clear()
+        timed = session.ns["addTimed"]
+        for r in vrows:
+            v = g.addNode(r[vid].strip())
+            sp = spell(r, nodes)
+            g.ranges[v] = _merge(g.ranges.get(v, []) + [sp])
+            for k in vhead:
+                if k not in (vid, "onset", "terminus", "onset.censored", "terminus.censored", "duration") and r[k].strip():
+                    timed(v, k.replace(".", "_"), _cell(r[k]), sp)
+        edges = {}
+        for r in erows:
+            a, b = r[tail].strip(), r[hd].strip()
+            key = r[eid].strip() if eid else (a, b) if directed or a <= b else (b, a)
+            e = edges.get(key)
+            if e is None:
+                e = edges[key] = g.addEdge(g.addNode(a), g.addNode(b), bool(directed))
+            sp = spell(r, filename)
+            g.ranges[e] = _merge(g.ranges.get(e, []) + [sp])
+            for k in head:
+                if k not in skip and r[k].strip():
+                    timed(e, k.replace(".", "_"), _cell(r[k]), sp)
+        session.scene()
+        print(f"loaded {len(g._nodes_list())} nodes, {len(edges)} edges, {len(erows)} edge spells"
+              + (f", {len(vrows)} node spells" if vrows else ""))
+
+    def makeFromWaves(waves, start=0):
+        """Combine several networks (panel waves) into one dynamic network,
+        as networkDynamic(network.list=): wave k (from 0) is the spell
+        [start + k, start + k + 1), so each edge's range says in which waves
+        it was there; makeSnapshots, spellDurations, temporalReach and
+        tergm then read the waves. Each wave is a saved state or a graph
+        file (any format makeFromFile reads); nodes match by name. Node and
+        edge fields keep their values from the last wave they are in. Nodes
+        get ranges only when some wave lacks them.
+
+        Arguments:
+            waves  a list of saved states' names or file names, in order
+            start  the time of the first wave
+
+        Example: makeFromWaves(["wave1.csv", "wave2.csv", "wave3.csv"])"""
+        import os
+        g = session.graph
+        if isinstance(waves, str) or len(waves) < 1:
+            raise GuessError("makeFromWaves takes a list of states or files, e.g. makeFromWaves([\"w1.csv\", \"w2.csv\"])")
+        node_vals, node_in, edge_vals, edge_in = {}, {}, {}, {}
+        for k, w in enumerate(waves):
+            if isinstance(w, str) and os.path.isfile(w):
+                session.system["makeFromFile"][0](w)
+            else:
+                session.ns["loadState"](w)
+            for v in g._nodes_list():
+                node_vals[v._name] = dict(v._vals)
+                node_in.setdefault(v._name, []).append(k)
+            for e in g._edges_list():
+                if not e._vals.get("visible", True):              # hidden by showTime: not in the wave
+                    continue
+                a, b = e._n1._name, e._n2._name
+                key = (a, b, True) if e._directed else (min(a, b), max(a, b), False)
+                edge_vals[key] = dict(e._vals)
+                edge_in.setdefault(key, []).append(k)
+        g.remove(g._edges_list())
+        g.ranges.clear()
+        ns, es = g.node_schema, g.edge_schema
+        for name, vals in node_vals.items():
+            if name not in g._nodes:
+                v = g.addNode(name)
+                v._vals.update({f: x for f, x in vals.items() if f in ns})
+        for (a, b, d), vals in edge_vals.items():
+            e = g.addEdge(a, b, d)
+            e._vals.update({f: x for f, x in vals.items() if f in es and f != "visible"})
+            g.ranges[e] = _merge([(start + k, start + k + 1) for k in edge_in[(a, b, d)]])
+        if any(len(ks) < len(waves) for ks in node_in.values()):
+            for name, ks in node_in.items():
+                g.ranges[g._nodes[name]] = _merge([(start + k, start + k + 1) for k in ks])
+        session.scene()
+        print(f"{len(waves)} waves: {len(node_vals)} nodes, {len(edge_vals)} edges over {_n(start)}..{_n(start + len(waves))} "
+              f"(wave k is the spell [{_n(start)} + k, {_n(start)} + k + 1))")
 
     def spellDurations(of="edges", counts=False, start=None, end=None, direction=None, show=True):
         """How long ties or nodes are on, from their ranges read as spells
@@ -444,6 +618,8 @@ def install(session):
                                   xRange=[lo, hi] if hi > lo else None, yRange=[0, len(rows) + 1])
 
     session.register_command("spellTable", spellTable)
+    session.register_command("makeFromSpells", makeFromSpells)
+    session.register_command("makeFromWaves", makeFromWaves)
     session.register_command("spellDurations", spellDurations)
     session.register_command("plotSpells", plotSpells)
     session.register_command("addRange", addRange)

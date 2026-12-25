@@ -1,4 +1,4 @@
-# py/tests/data/statnet-objects.rda for test_rdata.py, built from cookbooks/data/florentine.gdf and
+# py/tests/data/statnet-objects.rda for test_rdata.py and test_statnet_data.py, built from cookbooks/data/florentine.gdf and
 # sampson.gdf. Run from the repository root: Rscript py/tests/data/make-statnet-objects.R
 suppressMessages({library(network); library(networkDynamic)})
 gdf <- function(f) {
@@ -32,8 +32,12 @@ for (k in 1:3) {
   for (v in 1:n) activate.vertex.attribute(samp, "nominated", out[v], onset=k, terminus=k + 1, v=v)
 }
 activate.vertices(samp, onset=1, terminus=4)
-save(flo, flo_m, flo_df, samp, file="py/tests/data/statnet-objects.rda")
-cat(network.edgecount(flo), network.edgecount(samp), nrow(as.data.frame(samp)), "\n")
+# a list of networks, as ergm.multi's Goeyvaerts: each with a network attribute of its own
+flo_half <- as.network(flo_m[1:8, 1:8], directed=FALSE)
+flo_half %n% "part" <- "first8"
+flo_nets <- list(whole=flo, first8=flo_half)
+save(flo, flo_m, flo_df, samp, flo_nets, file="py/tests/data/statnet-objects.rda")
+cat(network.edgecount(flo), network.edgecount(samp), nrow(as.data.frame(samp)), network.edgecount(flo_half), "\n")
 print(head(as.data.frame(samp), 4))
 print(get.vertex.attribute.active(samp, "nominated", at=2)[1:5])
 print(get.vertex.attribute.active(samp, "nominated", onset=1, terminus=4, rule="latest")[1:5])

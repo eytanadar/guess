@@ -676,8 +676,8 @@ def install(session):
             if nums:
                 _plot({c: [(x, r[c]) for x, r in zip(xs, rows)] for c in nums}, "Measures over time", xlabel, "value",
                       dots=True)
-        from .outformats import Formatted, to_format
-        return Formatted(rows, to_format(session, "table"))
+        from .outformats import Rows, to_format
+        return Rows(rows, to_format(session, "table"))
 
     def _graph_pairs(gr):
         nodes = gr._nodes_list()
@@ -850,12 +850,13 @@ def install(session):
                   "Community sizes across states", "state", "nodes", dots=True)
         return [{k: v for k, v in r.items() if not k.startswith("_") and k != "step"} for r in rows]
 
-    def makeSnapshots(time=None, step=None, steps=10, window=None, rule="any", start=None, end=None):
+    def makeSnapshots(time=None, step=None, steps=10, window=None, rule="any", start=None, end=None, prefix=None):
         """Turn timestamped data into saved states, one per step of time, ready
         for layoutStates, stateGallery, morph and trackCommunities. Each state
         is saved under its time and shows only what is there then (the rest
         hidden); the graph is left showing the last one. Returns the state
-        names. With no time field it slices the ranges (addRange) read as
+        names (a later call with the same times replaces them: give it
+        another prefix=). With no time field it slices the ranges (addRange) read as
         spells [onset, terminus), as ndtv's slice.par: the state at t shows
         what is on at t, or with window= what is on in [t, t + window).
 
@@ -886,6 +887,8 @@ def install(session):
                     onset)
             end     over ranges: no state at or after this time (default:
                     the last terminus)
+            prefix  put before each state's name (prefix="w5_" saves w5_0,
+                    w5_1, ...), so the states of several calls can be kept
 
         Example: makeSnapshots(year); makeSnapshots(step=1, window=3, rule="all")"""
         import math
@@ -893,7 +896,7 @@ def install(session):
         if rule not in ("any", "all", "earliest", "latest"):
             raise GuessError('makeSnapshots: rule is "any", "all", "earliest" or "latest"')
         if time is None:
-            return spell_snapshots(gr, step, steps, window, rule, start, end)
+            return spell_snapshots(gr, step, steps, window, rule, start, end, prefix)
         if rule != "any" or start is not None or end is not None:
             raise GuessError("makeSnapshots: rule=, start= and end= are for ranges (leave out the time field)")
         f = _field(gr, time, "makeSnapshots")
@@ -938,13 +941,14 @@ def install(session):
             for e in edges:
                 e.visible = e in on
             name = fmt_time(T, bool(T % 86400)) if dates else (int(T) if float(T).is_integer() else round(T, 4))
+            name = name if prefix is None else f"{prefix}{name}"
             session.ns["saveState"](name)
             names.append(name)
         print(f"{len(names)} states saved, {names[0]} to {names[-1]}: layoutStates() lays them out, "
               f"stateGallery() shows them")
         return names
 
-    def spell_snapshots(gr, step, steps, window, rule, start, end):
+    def spell_snapshots(gr, step, steps, window, rule, start, end, prefix=None):
         from .ranges import _alive, apply_timed, spell_on, spell_window
         lo, hi = spell_window(gr, start, end)
         if step is not None:
@@ -971,6 +975,7 @@ def install(session):
                 e.visible = e._n1.visible and e._n2.visible and spell_on(gr.ranges.get(e), T, hi_t, shown)
             apply_timed(gr, T, hi_t, rule)
             name = int(T) if float(T).is_integer() else round(T, 4)
+            name = name if prefix is None else f"{prefix}{name}"
             session.ns["saveState"](name)
             names.append(name)
         print(f"{len(names)} states saved, {names[0]} to {names[-1]} (ranges as spells): layoutStates() lays them out, "
@@ -1156,7 +1161,7 @@ def install(session):
             seed        random seed
             name        the node field each state's communities are saved into"""
         import igraph as ig
-        from .outformats import Formatted, to_format
+        from .outformats import Rows, to_format
         gr = g()
         names = _state_names(gr, states)
         if not names:
@@ -1192,7 +1197,7 @@ def install(session):
         finally:
             ns["loadState"]("_clusterStates_now")
             gr.states.pop("_clusterStates_now", None)
-        return Formatted(rows, to_format(session, "table"))
+        return Rows(rows, to_format(session, "table"))
 
     for fn in (statsOverTime, hopPlot, effectiveDiameter, temporalMotifs, trackCommunities, makeSnapshots, plotFlow,
                plotTrajectory, clusterStates):

@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (446)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (448)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -36,7 +36,7 @@ Commands can be called without parentheses when they take no arguments
 - [Several graphs: subgraphs and tabs](#several-graphs-subgraphs-and-tabs) (9)
 - [Time: ranges, years and the timeline](#time-ranges-years-and-the-timeline) (1)
 - [Presentations (slides)](#presentations-slides) (6)
-- [Data from the web: URLs, SPARQL, NDEx, Neo4j, packages](#data-from-the-web-urls-sparql-ndex-neo4j-packages) (14)
+- [Data from the web: URLs, SPARQL, NDEx, Neo4j, packages](#data-from-the-web-urls-sparql-ndex-neo4j-packages) (15)
 - [Standalone web pages (exportHTML)](#standalone-web-pages-exporthtml) (2)
 - [Live graph streams (Gephi streaming protocol)](#live-graph-streams-gephi-streaming-protocol) (2)
 - [AI assistants (MCP bridge)](#ai-assistants-mcp-bridge) (2)
@@ -44,7 +44,7 @@ Commands can be called without parentheses when they take no arguments
 - [Biology formats: PSI-MI (MITAB, XML), SBML, BioPAX, KEGG KGML, WikiPathways GPML](#biology-formats-psi-mi-mitab-xml-sbml-biopax-kegg-kgml-wikipathways-gpml) (7)
 - [Import and export: Excel, RDF, Bluesky, JSON, KML, shapefiles, standalone HTML](#import-and-export-excel-rdf-bluesky-json-kml-shapefiles-standalone-html) (8)
 - [States and morphing](#states-and-morphing) (18)
-- [Ranges (existence intervals)](#ranges-existence-intervals) (11)
+- [Ranges (existence intervals)](#ranges-existence-intervals) (13)
 - [Charts](#charts) (12)
 - [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (29)
 - [Sessions and apps](#sessions-and-apps) (3)
@@ -1778,7 +1778,7 @@ workshop's resampling). ergmEgo fits an ERGM to the result.
 
 Example: e = egoSample(50, seed=1)
 
-### `egpHazard(formula, coef=None, process=None, rate=1, duration=None, toggles='all')`
+### `egpHazard(formula, coef=None, process=None, rate=1, duration=None, toggles='all', bipartite=None)`
 
 The rate at which each pair of nodes would toggle next (form or
 end its tie) under an ERGM generating process, from the graph as it
@@ -1794,6 +1794,7 @@ rate; exp(logHazard) is the expected toggles per unit of time).
 - `rate`: multiplies every rate
 - `duration`: the mean tie duration of a CDCSTERGM, as in simulateEGP
 - `toggles`: "all" pairs, "edges" (ties that would end) or "nulls" (ties that would form)
+- `bipartite`: for a two-mode network, the node field saying which side each node is on: only pairs across the sides
 
 Example: egpHazard(edges + esp(0), coef=[-1.5, 0.3]) >> table
 
@@ -4090,14 +4091,16 @@ saveRDS(): .rda, .RData, .rds), without R: a statnet network
 object (vertex.names as node names, vertex and edge attributes as
 fields, bipartite as the node field kind), networkDynamic's spells
 as ranges and its time-varying attributes as timed fields (showTime,
-makeSnapshots), or a square matrix as an adjacency matrix (sna's;
-values other than 1 in weight). A data frame is returned as a table
+makeSnapshots), a list of networks side by side with the node field
+network naming each one's network (for ergm(..., networks=network);
+names become "network:name"), or a square matrix as an adjacency
+matrix (sna's; values other than 1 in weight). A data frame is returned as a table
 instead (the graph stays). Lists the file's objects.
 
 **Arguments**
 
 - `filename`: path of the R data file
-- `name`: which object to read (default: the first network, else the first square matrix, else the first data frame)
+- `name`: which object to read (default: the first network, else the first list of networks, else the first square matrix, else the first data frame)
 
 Example: makeFromRData("flo.rda", "flomarriage")
 
@@ -5587,6 +5590,46 @@ they've all arrived).
 - `loop`: true starts over at the end, false stops there (default: unchanged)
 - `at`: a time in seconds to jump to first
 
+### `plotBox(data, column=None, by=None, observed=None, title=None, xlabel=None, ylabel=None)`
+
+Draw box plots in the dock: for each series the median, the
+middle half as a box and whiskers to the furthest value within 1.5
+box lengths, values beyond as dots (as R's boxplot). For simulated
+statistics: simulateEGP's runs by checkpoint, simulateERGM's draws,
+a knock-out experiment's repetitions.
+
+**Arguments**
+
+- `data`: a list of numbers, {"name": numbers, ...} for a box each, or a table (simulateERGM, simulateEGP, ... or a list of dicts)
+- `column`: for a table, the column to draw, or a list of columns (a box each, or with by= a panel each)
+- `by`: for a table, a column whose values each get a box, e.g. "events" for simulateEGP's checkpoints
+- `observed`: the observed value drawn as a black line: a number, or {"edges": 88, ...} per panel or box
+- `title`: the chart's title
+- `xlabel`: the x axis label
+- `ylabel`: the y axis label
+
+Example: t = simulateEGP(edges + triangle, coef=[-2, 0.1], events=150, checkpoints=25, runs=25, save=false); plotBox(t, ["edges", "triangle"], by="events")
+
+### `plotDensity(data, column=None, by=None, observed=None, title=None, xlabel=None, ylabel='density')`
+
+Draw density curves in the dock, smoothed histograms of the values
+(a Gaussian kernel with R's default bandwidth, as R's
+plot(density(x))), one curve per series; observed values are dashed
+vertical lines. For simulated statistics against the observed one
+(simulateERGM(..., count=1000)), or degree distributions.
+
+**Arguments**
+
+- `data`: a list of numbers, {"name": numbers, ...} for a curve each, or a table (simulateERGM, simulateEGP, ... or a list of dicts)
+- `column`: for a table, the column to draw, or a list of columns (a curve each)
+- `by`: for a table, a column whose values each get a curve
+- `observed`: values to mark: a number, or {"name": number, ...}
+- `title`: the chart's title
+- `xlabel`: the x axis label
+- `ylabel`: the y axis label
+
+Example: t = simulateERGM("sum", coef=[0.3], response="nominations", count=500, monitor="transitiveweights"); plotDensity(t, "transitiveweights.min.max.min", observed=ergmStats("transitiveweights", response="nominations"))
+
 ### `plotFlow(field, states=None, count=12, title=None, side='bottom')`
 
 Draw how the groups of a node field (communities, departments)
@@ -6715,7 +6758,7 @@ nodes (it keeps every pair's score).
 - `iterations`: how many times to repeat the update (default 10: the scores are then within decay^11, about 0.09 at 0.8, of their limit, and the order settles sooner)
 - `name`: node field for the scores, when node is given (default "simrank")
 
-### `simulateEGP(formula, coef=None, time=None, events=None, process=None, rate=1, duration=None, checkpoints=1, logSpaced=False, runs=1, monitor=None, save=True, ranges=False, seed=0)`
+### `simulateEGP(formula, coef=None, time=None, events=None, process=None, rate=1, duration=None, checkpoints=1, logSpaced=False, runs=1, monitor=None, save=True, ranges=False, seed=0, bipartite=None)`
 
 Runs an ERGM generating process from the graph (Butts 2023, as
 ergmgp's simEGP and simEGPTraj): in continuous time, one tie forms
@@ -6752,10 +6795,11 @@ number of events biases the last network.
 - `save`: true saves checkpoint k as state simk; a name saves it as that name and k; false saves none
 - `ranges`: true writes the first run's history on the graph as ranges (spells [onset, terminus), real-valued times; the start network's ties begin at 0); it replaces the graph's ranges, so spellDurations, makeSnapshots, temporalReach, plotSpells and showTime read the history
 - `seed`: random seed
+- `bipartite`: for a two-mode network, the node field saying which side each node is on (as in ergm): only ties between the sides form, and two-mode terms (b1star, gwb1degree, ...) can be used
 
 Example: simulateEGP(edges + esp(0), coef=[-2, 0.5], time=100, checkpoints=10, ranges=true)
 
-### `simulateERGM(fit, seed=0, coef=None, count=1, save=None, popsize=None)`
+### `simulateERGM(fit, seed=0, coef=None, count=1, save=None, popsize=None, response=None, reference=None, monitor=None)`
 
 Replaces the graph's edges with a network drawn from the fitted
 model, keeping the nodes and their positions, so you can see what the
@@ -6775,8 +6819,12 @@ a table of each one's model statistics.
 - `count`: how many networks to draw (ergm fits): above 1, a table of their statistics instead of replacing the graph
 - `save`: true saves draw k as state simk (a name instead of sim: that name and k)
 - `popsize`: for an ergmEgo fit, the size of the population to draw (default its pseudo-population's); such a fit always returns the table of statistics
+- `response`: with a formula and coef=, an edge field of counts: a valued model, as ergm(..., response=); the draws' values go in that field
+- `reference`: with response=, the reference measure, as in ergm ("Poisson" by default, "Binomial(3)", ...)
+- `monitor`: more terms to count on each draw, columns after the model's (valued terms for a valued model, e.g. transitiveweights); gives the table as count= does
 
 Example: simulateERGM(edges + triangle, coef=[-2, 0.3])
+Example: simulateERGM("sum + nonzero", coef=[0.3, -1], response="nominations", count=1000, monitor="transitiveweights")
 
 ### `simulateEvents(model, events=None, coef=None, prefix=None, nodes=None, until=None, seed=None)`
 
@@ -11606,6 +11654,25 @@ appears when it's ready to import.
 
 - `name`: the package's name, e.g. scipy
 
+### `loadStatnetData(name, package=None, refresh=False)`
+
+Loads one of the statnet packages' example datasets, as R's
+data(faux.mesa.high) does: downloads it from the package's GitHub
+repository the first time (a fixed version, checked before it is
+read) and keeps it for later (in the browser with your uploads,
+elsewhere in ~/.guess/statnet), then reads it with makeFromRData. A
+list of networks (Goeyvaerts, newcomb) loads side by side with the
+node field network; a data frame (cohab_PopWts) comes back as a table.
+The data belong to their packages (GPL) and original studies: cite them.
+
+**Arguments**
+
+- `name`: the dataset, R's name for it: faux.mesa.high, flomarriage, samplike, windsurfers, Goeyvaerts, ...
+- `package`: the statnet package to take it from, when two have it (newcomb: networkDynamic's, or ergm.rank's valued one)
+- `refresh`: download it again even if it is kept
+
+Example: loadStatnetData("faux.mesa.high")
+
 ### `makeFromCypher(query, url='http://localhost:7474', user=None, password=None, database='neo4j')`
 
 Runs a Cypher query on a Neo4j server's HTTP API and builds the graph from
@@ -12425,6 +12492,45 @@ with no time all of its spells as (onset, terminus, value).
 
 Example: getTimed(v1, "status", 5)
 
+### `makeFromSpells(filename, nodes=None, directed=False)`
+
+Replace the graph with a dynamic network from a spell table, as
+networkDynamic's networkDynamic(edge.spells=, vertex.spells=): a row
+per spell with columns onset, terminus, tail and head (also from/to
+or source/target). Each spell [onset, terminus) becomes a range on
+its edge: one edge per edge.id when the table has that column, else
+per pair of nodes. Columns networkDynamic writes besides
+(onset.censored, terminus.censored, duration) are skipped; any
+other column is a time-varying value of the edge over its spell
+(addTimed), e.g. weight. spellTable(filename=) writes such a table.
+Values "Inf" and "-Inf" are open-ended spells.
+
+**Arguments**
+
+- `filename`: the edge spells, a CSV or TSV file
+- `nodes`: a node spell table to read too: onset, terminus and vertex.id (or node, name, id); other columns are time-varying node values. Nodes it leaves out are on all the time
+- `directed`: true makes the edges directed
+
+Example: makeFromSpells("edge_spells.csv", "vertex_spells.csv")
+
+### `makeFromWaves(waves, start=0)`
+
+Combine several networks (panel waves) into one dynamic network,
+as networkDynamic(network.list=): wave k (from 0) is the spell
+[start + k, start + k + 1), so each edge's range says in which waves
+it was there; makeSnapshots, spellDurations, temporalReach and
+tergm then read the waves. Each wave is a saved state or a graph
+file (any format makeFromFile reads); nodes match by name. Node and
+edge fields keep their values from the last wave they are in. Nodes
+get ranges only when some wave lacks them.
+
+**Arguments**
+
+- `waves`: a list of saved states' names or file names, in order
+- `start`: the time of the first wave
+
+Example: makeFromWaves(["wave1.csv", "wave2.csv", "wave3.csv"])
+
 ### `plotSpells(of='edges', elements=None, start=None, end=None)`
 
 A timeline of spells (ndtv's timeline): a row per edge or node
@@ -12494,7 +12600,7 @@ prints the mean and plots a histogram.
 
 Example: spellDurations("spells"); mean(edge_duration)
 
-### `spellTable(of='edges', start=None, end=None)`
+### `spellTable(of='edges', start=None, end=None, filename=None)`
 
 A row per spell, as networkDynamic's as.data.frame: onset,
 terminus, the edge's two nodes (or the node), duration, and whether
@@ -12507,6 +12613,7 @@ to the window. A range lo-hi is the spell [lo, hi), lasting hi - lo.
 - `of`: "edges" or "nodes"
 - `start`: the window's start (default: the first onset of any range)
 - `end`: the window's end (default: the last terminus)
+- `filename`: also writes the table as CSV with networkDynamic's column names (onset, terminus, tail, head or vertex.id, onset.censored, terminus.censored, duration, edge.id), which makeFromSpells reads
 
 Example: spellTable() >> table
 
@@ -13797,6 +13904,14 @@ stateGallery()
 ```python
 makeSnapshots(step=1)
 makeSnapshots(step=5, window=5, rule='all')
+```
+
+**Dynamic network from a spell table or waves**
+
+```python
+makeFromSpells('edge_spells.csv', 'vertex_spells.csv')
+makeFromWaves(['w1', 'w2', 'w3'])
+spellTable(filename='spells.csv')
 ```
 
 **How long ties last (spells)**
@@ -15290,6 +15405,13 @@ reverseEdges()
 toUndirected('sum')
 ```
 
+**Load a statnet example dataset (R's data())**
+
+```python
+loadStatnetData('faux.mesa.high')
+ergm('edges + nodematch(Grade)')
+```
+
 **Fit an ERGM (is it homophily?)**
 
 ```python
@@ -15330,6 +15452,7 @@ ergmDiagnostics(f)
 ```python
 f = ergm('sum + nonzero + nodematch(club) + transitiveweights', response='weight', reference='Poisson')
 ergmGOF(f)
+simulateERGM('sum + nonzero', coef=[0.3, -1], response='weight', count=1000, monitor='transitiveweights')
 ```
 
 **ERGM formulas as code: keep, change, count**
@@ -15410,6 +15533,14 @@ ergmGOF(f)
 f = ergmm(euclidean(d=2, G=3) + rreceiver)
 pieChart([latent_p0, latent_p1, latent_p2])
 ergmDiagnostics(f)
+```
+
+**Box plots and density curves**
+
+```python
+t = simulateEGP(edges + triangle, coef=[-2, 0.1], events=150, checkpoints=25, runs=25, save=false)
+plotBox(t, ['edges', 'triangle'], by='events')
+plotDensity(t, 'edges')
 ```
 
 **ERGM GOF plot (statnet's plot(gof))**

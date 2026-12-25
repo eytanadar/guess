@@ -318,7 +318,7 @@ def install(session):
         from types import SimpleNamespace
 
         from .layouts import _bfs_hops, _dijkstra_all, _pmds_embed, _stress_fast_gen
-        from .outformats import Formatted, to_format
+        from .outformats import Rows, to_format
         keys = states_order(states)
         if not keys:
             raise GuessError("layoutStates: no saved states yet (saveState(name) saves one)")
@@ -466,11 +466,11 @@ def install(session):
             moved = round(float(np.mean([np.hypot(*(pos[n] - prev[n])) for n in both])), 1) if both else None
             rows.append({"state": key, "nodes": len(vs), "moved": moved})
             prev = pos
-        return Formatted(rows, to_format(session, "table"))
+        return Rows(rows, to_format(session, "table"))
 
     def layout_each(keys, layout):
         """layoutStates(layout=...): the layout run in each state, seeded with the last positions."""
-        from .outformats import Formatted, to_format
+        from .outformats import Rows, to_format
         run = layout
         if isinstance(layout, str):
             run = session.ns.get(layout) or session.ns.get(layout + "Layout")
@@ -496,7 +496,7 @@ def install(session):
         finally:
             loadState("_layoutStates_now")
             states.pop("_layoutStates_now", None)
-        return Formatted(rows, to_format(session, "table"))
+        return Rows(rows, to_format(session, "table"))
 
     def states_order(names):
         if names is None:

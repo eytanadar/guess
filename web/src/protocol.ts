@@ -403,6 +403,8 @@ export type FromWorker =
   | { type: "image"; key: string; url: string }
   /** b64: binary content (exportSHP's zip), base64; text is then empty */
   | { type: "download"; name: string; text: string; b64?: string }
+  /** loadStatnetData() downloaded a dataset into upload/: the page keeps it, as an upload */
+  | { type: "keepFile"; name: string; b64: string }
   /** the installed extensions changed: the page keeps them (py/guess/extensions.py) */
   | { type: "extensions"; list: unknown[] }
   /** connectAssistant(): open (or close) the MCP bridge's WebSocket */

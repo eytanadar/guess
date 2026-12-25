@@ -1,0 +1,7 @@
+{
+  "guess-app": 1,
+  "name": "ERGM Workbench",
+  "description": "Fit exponential random graph models by pointing and clicking, as in statnet's statnetWeb: data, descriptives, model, goodness of fit and simulation.",
+  "console": "toggle",
+  "script": "main.gy"
+}

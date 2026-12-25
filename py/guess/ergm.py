@@ -110,6 +110,39 @@ class Term:
     def one(self, A, i, j, directed):
         raise NotImplementedError
 
+    def fast(self, G):
+        """A function (i, j) -> the change (a list) read from G's bit rows (Bits), or None:
+        the sampler then calls one()."""
+        return None
+
+
+class Bits:
+    """The network as Python-int bit rows, kept by the sampler as it toggles: out[a] has
+    bit b for a->b, inn[b] bit a (undirected: the same list). Popcounts of ANDs give
+    degrees and shared partners far faster than numpy calls on one dyad."""
+
+    def __init__(self, A, directed):
+        n = len(A)
+        self.n, self.directed = n, directed
+        self.out = [int.from_bytes(np.packbits(r, bitorder="little").tobytes(), "little") for r in A > 0]
+        self.inn = ([int.from_bytes(np.packbits(r, bitorder="little").tobytes(), "little") for r in A.T > 0]
+                    if directed else self.out)
+
+    def flip(self, i, j):
+        self.out[i] ^= 1 << j
+        if self.directed:
+            self.inn[j] ^= 1 << i
+        else:
+            self.out[j] ^= 1 << i
+
+
+def _bits_of(x):
+    """The set bits of x, low to high."""
+    while x:
+        low = x & -x
+        yield low.bit_length() - 1
+        x ^= low
+
 
 class Edges(Term):
     dependent = False
@@ -120,6 +153,10 @@ class Edges(Term):
     def one(self, A, i, j, directed):
         return np.ones(1)
 
+    def fast(self, G):
+        one = [1.0]
+        return lambda i, j: one
+
 
 class Mutual(Term):
     def all(self, A, directed):
@@ -127,6 +164,10 @@ class Mutual(Term):
 
     def one(self, A, i, j, directed):
         return np.array([A[j, i]])
+
+    def fast(self, G):
+        out = G.out
+        return lambda i, j: [float(out[j] >> i & 1)]
 
 
 class Triangle(Term):
@@ -141,6 +182,13 @@ class Triangle(Term):
             return np.array([A[i] @ A[j] + A[:, i] @ A[:, j] + A[i] @ A[:, j] + A[j] @ A[:, i]])
         return np.array([A[i] @ A[j]])
 
+    def fast(self, G):
+        o, n_ = G.out, G.inn
+        if G.directed:
+            return lambda i, j: [float((o[i] & o[j]).bit_count() + (n_[i] & n_[j]).bit_count()
+                                       + (o[i] & n_[j]).bit_count() + (o[j] & n_[i]).bit_count())]
+        return lambda i, j: [float((o[i] & o[j]).bit_count())]
+
 
 class TTriple(Term):
     def all(self, A, directed):
@@ -149,6 +197,11 @@ class TTriple(Term):
     def one(self, A, i, j, directed):
         return np.array([A[i] @ A[j] + A[:, i] @ A[:, j] + A[i] @ A[:, j]])
 
+    def fast(self, G):
+        o, n_ = G.out, G.inn
+        return lambda i, j: [float((o[i] & o[j]).bit_count() + (n_[i] & n_[j]).bit_count()
+                                   + (o[i] & n_[j]).bit_count())]
+
 
 class CTriple(Term):
     def all(self, A, directed):
@@ -156,6 +209,10 @@ class CTriple(Term):
 
     def one(self, A, i, j, directed):
         return np.array([A[j] @ A[:, i]])
+
+    def fast(self, G):
+        o, n_ = G.out, G.inn
+        return lambda i, j: [float((o[j] & n_[i]).bit_count())]
 
 
 class NodeTerm(Term):
@@ -192,6 +249,19 @@ class NodeTerm(Term):
         if self.which == "out":
             return out
         return out + self._side(np.array(A[j].sum()), None if w is None else w[j])
+
+    def fast(self, G):
+        T = self.f(np.arange(G.n + 1)).tolist()                 # T[d]: the change at degree d
+        w = None if self.mask is None else np.asarray(self.mask, float).tolist()
+        o, n_ = G.out, G.inn
+
+        def side(v, d):
+            return T[d] if w is None else [x * w[v] for x in T[d]]
+        if self.which == "in":
+            return lambda i, j: side(j, n_[j].bit_count())
+        if self.which == "out":
+            return lambda i, j: side(i, o[i].bit_count())
+        return lambda i, j: [a + b for a, b in zip(side(i, o[i].bit_count()), side(j, o[j].bit_count()))]
 
 
 class KStar(NodeTerm):
@@ -334,6 +404,42 @@ class SharedPartners(Term):
         kind = self.kind if directed else "OTP"
         return {"OTP": A[i] @ A[:, j], "ITP": A[j] @ A[:, i], "OSP": A[i] @ A[j], "ISP": A[:, i] @ A[:, j]}[kind]
 
+    def fast(self, G):
+        """one() from bit rows: the dyads that gain a partner are those of _pairs, as
+        (c, b) or (b, c) for b in a candidate set, kept to ties (esp) or non-ties (nsp)."""
+        F = np.atleast_2d(np.asarray(self.f(np.arange(G.n + 2, dtype=float)), float).T).T
+        dF, F = (F[1:] - F[:-1]).tolist(), F.tolist()
+        o, n_ = G.out, G.inn
+        kind = self.kind if G.directed else "OTP"
+        own, items, m = self._self, self.items, len(F[0])
+        sp = {"OTP": lambda a, b: (o[a] & n_[b]).bit_count(), "ITP": lambda a, b: (o[b] & n_[a]).bit_count(),
+              "OSP": lambda a, b: (o[a] & o[b]).bit_count(), "ISP": lambda a, b: (n_[a] & n_[b]).bit_count()}[kind]
+
+        def groups(i, j):                    # (candidates, c, pairs are (c, b) rather than (b, c))
+            if kind == "OTP":
+                return (o[j] & ~(1 << i), i, True), (n_[i] & ~(1 << j), j, False)
+            if kind == "ITP":
+                return (o[j] & ~(1 << i), i, False), (n_[i] & ~(1 << j), j, True)
+            x = n_[j] & ~(1 << i) if kind == "OSP" else o[i] & ~(1 << j)
+            c = i if kind == "OSP" else j
+            return (x, c, True), (x, c, False)
+
+        def ch(i, j):
+            s = []
+            for cand, c, first in groups(i, j):
+                if items != "dsp":           # the dyad (c, b) or (b, c) must be tied (esp) or not (nsp)
+                    tied = o[c] if first else n_[c]
+                    cand = cand & (tied if items == "esp" else ~tied)
+                s += [sp(c, b) if first else sp(b, c) for b in _bits_of(cand)]
+            base = F[sp(i, j)]
+            if m == 1:
+                return [own * base[0] + sum(dF[x][0] for x in s)]
+            out = [own * v for v in base]
+            for x in s:
+                out = [a + b for a, b in zip(out, dF[x])]
+            return out
+        return ch
+
 
 def _sp_counts(ks):
     ks = np.asarray(ks, float)
@@ -368,6 +474,15 @@ class TwoPaths(Term):
         m2 = A[j].sum() + A[:, i].sum() - 2 * A[j, i]
         tt = TTriple.one(self, A, i, j, directed)[0]
         return np.array([m2 if self.closed is None else tt if self.closed else m2 - tt], float)
+
+    def fast(self, G):
+        o, n_, tt = G.out, G.inn, TTriple.fast(self, G)
+
+        def ch(i, j):
+            m2 = o[j].bit_count() + n_[i].bit_count() - 2 * (o[j] >> i & 1)
+            t = tt(i, j)[0] if self.closed is not None else 0
+            return [float(m2 if self.closed is None else t if self.closed else m2 - t)]
+        return ch
 
 
 class ClosedTies(Term):
@@ -404,6 +519,10 @@ class ClosedTies(Term):
                              + np.count_nonzero(m & (r == a))])
         return np.array([float(r[j] > 0) + np.count_nonzero((A[i] * A[j] > 0) & (r == a))
                          + np.count_nonzero((A[:, i] * A[:, j] > 0) & (c == a))])
+
+    def fast(self, G):                                # ties with a two-path: esp with f(s) = [s > 0]
+        kind = "ITP" if self.cyclical and G.directed else "OTP"
+        return SharedPartners(self.names, "esp", lambda s: (np.asarray(s) > 0)[..., None] * 1.0, kind).fast(G)
 
 
 def _triad_type(code):
@@ -579,6 +698,12 @@ class Stacked(Term):
     def one(self, A, i, j, directed):
         return np.concatenate([np.atleast_1d(t.one(A, i, j, directed)) for t in self.parts], -1)
 
+    def fast(self, G):
+        fs = [t.fast(G) for t in self.parts]
+        if None in fs:
+            return None
+        return lambda i, j: [x for f in fs for x in f(i, j)]
+
     def empty(self, n):
         return np.concatenate([t.empty(n) for t in self.parts])
 
@@ -665,6 +790,9 @@ class Curved(Term):
 
     def one(self, A, i, j, directed):
         return self.base.one(A, i, j, directed)
+
+    def fast(self, G):
+        return self.base.fast(G)
 
     def _w(self, d):
         d = min(d, 30.0)
@@ -767,8 +895,8 @@ def egp_log_rates(process, D, on, e_, q, form=None, diss=None):
     absent ties and the rest for present ones; diss: a CDCSTERGM's log dissolution rate
     (formation gains it too, so the equilibrium is the formula's ERGM)."""
     if form is not None:
-        return np.where(on, -(D[:, ~form] @ e_[~form]), D[:, form] @ e_[form])
-    d = D @ e_
+        return np.where(on, -_lin(D[:, ~form], e_[~form]), _lin(D[:, form], e_[form]))
+    d = _lin(D, e_)                                   # a -inf statistic forbids the toggles that change it
     d = np.where(on, -d, d)                           # q(b) - q(a): the potential the toggle gains
     if diss is not None:
         return np.where(on, diss, d + diss)
@@ -783,15 +911,18 @@ def egp_log_rates(process, D, on, e_, q, form=None, diss=None):
     return d                                          # CTERGM
 
 
-def egp_run(rates, terms, A, s, e_, directed, rng, until, by_time, marks, record=False):
+def egp_run(rates, terms, A, s, e_, directed, rng, until, by_time, marks, record=False, free=None):
     """One trajectory from network A (statistics s): the next toggle comes after an
     exponential wait at the total rate, picked in proportion to its rate (Gillespie).
     rates(D, on, q) gives the log hazards; until: the end time (by_time) or event count;
     marks: checkpoint times or counts, ascending. Returns ([(time, events, network,
-    statistics)] at each mark, [(time, i, j)] toggles if record, end time)."""
+    statistics)] at each mark, [(time, i, j)] toggles if record, end time, whether it stopped
+    because no dyad could toggle (every rate 0)). free: the
+    dyads that may toggle (a two-mode network's), default all."""
     A, s = A.copy(), np.array(s, float)
     n = len(A)
-    ii, jj = np.nonzero(~np.eye(n, dtype=bool) if directed else np.triu(np.ones((n, n), bool), 1))
+    ii, jj = np.nonzero((~np.eye(n, dtype=bool) if directed else np.triu(np.ones((n, n), bool), 1))
+                        & (True if free is None else free))
     dep = any(t.dependent for t in terms)
 
     def change():
@@ -802,15 +933,20 @@ def egp_run(rates, terms, A, s, e_, directed, rng, until, by_time, marks, record
     while True:
         if k % 2000 == 0:
             check_time()
-        L = rates(D, A[ii, jj] > 0, float(s @ e_))
+        L = rates(D, A[ii, jj] > 0, float(_lin(s[None, :], e_)[0]))
         top = L.max() if len(L) else -np.inf
-        w = np.exp(L - top) if np.isfinite(top) else np.zeros(len(L))
-        W = w.sum()
-        nt = t + rng.exponential() * math.exp(-top - math.log(W)) if W > 0 else math.inf
+        if top == np.inf:                             # a tie a -inf term forbids goes at once
+            w, W = (L == np.inf).astype(float), 1.0
+            nt = t
+        else:
+            w = np.exp(L - top) if np.isfinite(top) else np.zeros(len(L))
+            W = w.sum()
+            nt = t + rng.exponential() * math.exp(-top - math.log(W)) if W > 0 else math.inf
         while m < len(marks) and (marks[m] < nt if by_time else marks[m] <= k):
             out.append((float(marks[m]) if by_time else t, k, A.copy(), s.copy()))
             m += 1
         if (nt > until if by_time else k >= until) or not math.isfinite(nt):
+            stuck = not math.isfinite(nt)
             break
         d = min(int(np.searchsorted(np.cumsum(w), rng.random() * W, side="right")), len(w) - 1)
         i, j = int(ii[d]), int(jj[d])
@@ -824,7 +960,7 @@ def egp_run(rates, terms, A, s, e_, directed, rng, until, by_time, marks, record
             log.append((t, i, j))
         if dep:
             D = change()
-    return out, log, (float(until) if by_time else t)
+    return out, log, (float(until) if by_time else t), stuck
 
 
 # ---- ergm's operator terms (ergm 4; Krivitsky, Hunter, Morris & Klumb 2023) ------------
@@ -936,24 +1072,78 @@ class Sub(Term):
 
 
 class Summed(Term):
-    """Sum(terms, label, weights=): one statistic, the weighted sum of the terms' statistics."""
+    """Sum(formulas, label, weights=): W @ the terms' statistics, a statistic per row of W."""
 
-    def __init__(self, names, bases, w):
+    def __init__(self, names, bases, W):
         super().__init__(names)
-        self.bases, self.w = bases, w
+        self.bases, self.W = bases, W
         self.dependent = any(b.dependent for b in bases)
 
     def all(self, A, directed):
-        return np.concatenate([b.all(A, directed) for b in self.bases], -1) @ self.w[:, None]
+        return np.concatenate([b.all(A, directed) for b in self.bases], -1) @ self.W.T
 
     def one(self, A, i, j, directed):
-        return np.array([np.concatenate([b.one(A, i, j, directed) for b in self.bases]) @ self.w])
+        return np.concatenate([b.one(A, i, j, directed) for b in self.bases]) @ self.W.T
 
     def empty(self, n):
-        return np.array([np.concatenate([b.empty(n) for b in self.bases]) @ self.w])
+        return self.W @ np.concatenate([b.empty(n) for b in self.bases])
 
 
-OPERATORS = ("F", "S", "Symmetrize", "Sum", ":")
+class Produced(Term):
+    """Prod(formulas, label, powers=): prod_k s_k^W[r, k] of the terms' statistics s (at least 0),
+    a statistic per row of W. Not additive over ties, so a change needs the network's own
+    statistics: kept from the last call and moved by the few dyads changed since."""
+
+    def __init__(self, names, bases, W):
+        super().__init__(names)
+        self.bases, self.W = bases, W
+        self.dependent = True
+        self._A = self._s = None
+
+    def _p(self, s):
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return np.prod(np.power(s[..., None, :], self.W), -1)
+
+    def _one(self, A, i, j, directed):
+        return np.concatenate([b.one(A, i, j, directed) for b in self.bases])
+
+    def _stats(self, A, directed):
+        """The bases' absolute statistics of A."""
+        n = len(A)
+        if self._A is None or self._A.shape != A.shape or np.count_nonzero(self._A != A) > 40:
+            L, s = np.zeros_like(A, float), np.concatenate([b.empty(n) for b in self.bases])
+        else:
+            L, s = self._A.copy(), self._s.copy()
+        diff = L != A
+        ii, jj = np.nonzero(diff if directed else np.triu(diff | diff.T, 1))
+        for i, j in zip(ii.tolist(), jj.tolist()):
+            on = A[i, j] != 0
+            L[i, j] = 0
+            if not directed:
+                L[j, i] = 0
+            d = self._one(L, i, j, directed)
+            s = s + d if on else s - d
+            if on:
+                L[i, j] = 1
+                if not directed:
+                    L[j, i] = 1
+        self._A, self._s = L, s
+        return s
+
+    def all(self, A, directed):
+        D = np.concatenate([b.all(A, directed) for b in self.bases], -1)
+        s0 = self._stats(A, directed) - (A != 0)[..., None] * D           # each dyad's tie taken out
+        return self._p(s0 + D) - self._p(s0)
+
+    def one(self, A, i, j, directed):
+        s = self._stats(A, directed)
+        return self._p(s + self._one(A, i, j, directed)) - self._p(s)
+
+    def empty(self, n):
+        return self._p(np.concatenate([b.empty(n) for b in self.bases]))
+
+
+OPERATORS = ("F", "S", "Symmetrize", "Sum", "Prod", ":")
 
 
 def _operator_terms(t, graph, nodes, directed, values, relation, mode1):
@@ -1034,18 +1224,72 @@ def _operator_terms(t, graph, nodes, directed, values, relation, mode1):
         terms = inner(t.args[0], sub_nodes, directed and nt is None, sub_values,
                       sub_relation if relation is not None else None, m1)
         return [_wrapped(b, p, lambda b: Sub(p, b, idx, nt, n)) for b in terms]
-    # Sum
-    if len(t.args) not in (1, 2) or set(t.kw) - {"weights"}:
-        raise GuessError('Sum takes terms and a label, e.g. Sum(edges + mutual, "EdgesAndMutual"), weights=[1, 1]')
-    bases = inner(t.args[0])
-    if any(isinstance(b, Curved) for b in bases):
-        raise GuessError("Sum: give the curved terms a decay, e.g. gwesp(0.5)")
-    k = sum(len(b.names) for b in bases)
-    w = np.asarray(t.kw.get("weights", [1] * k), float).ravel()
-    if len(w) != k:
-        raise GuessError(f"Sum: {k} statistics but {len(w)} weights")
-    label = str(t.args[1]) if len(t.args) == 2 else "+".join(nm for b in bases for nm in b.names)
-    return [Summed([f"Sum~{label}"], bases, w)]
+    return _combined(t, inner)
+
+
+def _combined(t, inner):
+    """Sum and Prod: formulas (one, or a list whose statistics combine elementwise) mapped by
+    weights= (Sum) or powers= (Prod), as statnet's left-hand sides of the formulas."""
+    prod = t.name == "Prod"
+    kw, op = ("powers", "*") if prod else ("weights", "+")
+    if len(t.args) not in (1, 2) or set(t.kw) - {kw}:
+        raise GuessError(f'{t.name} takes terms and a label, e.g. {t.name}(edges + mutual, "EM"), '
+                         f'{t.name}([edges + mutual, triangle + asymmetric], "x"), {kw}=[1, 2]')
+    many = isinstance(t.args[0], list)
+    forms = t.args[0] if many else [t.args[0]]
+    groups = [inner(as_formula(f)) for f in forms]
+    if any(isinstance(b, Curved) for bs in groups for b in bs):
+        raise GuessError(f"{t.name}: give the curved terms a decay, e.g. gwesp(0.5)")
+    sizes = [sum(len(b.names) for b in bs) for bs in groups]
+    names = [nm for bs in groups for b in bs for nm in b.names]
+    w = t.kw.get(kw)
+
+    def matrix(x, k, what):
+        """x as a matrix on k statistics: None the identity, a number times it, a list its
+        diagonal (one per statistic), a list of lists itself."""
+        if x is None or (isinstance(x, (int, float)) and not isinstance(x, bool)):
+            return np.eye(k) * (1 if x is None else x)
+        M = np.asarray(x, float)
+        if M.ndim == 1 and len(M) == k:
+            return np.diag(M)
+        if M.ndim == 2 and M.shape[1] == k:
+            return M
+        raise GuessError(f"{t.name}: {what} {x!r} doesn't fit {k} statistics (a number, {k} numbers, "
+                         f"or rows of {k})")
+    if many:
+        ws = [None] * len(forms) if w is None else w
+        if not isinstance(ws, list) or len(ws) != len(forms):
+            raise GuessError(f"{t.name}: with {len(forms)} formulas, {kw}= has one entry per formula")
+        Ms = [matrix(x, k, kw) for x, k in zip(ws, sizes)]
+        if len({M.shape[0] for M in Ms}) != 1:
+            raise GuessError(f"{t.name}: the formulas give different numbers of statistics "
+                             f"({', '.join(str(M.shape[0]) for M in Ms)})")
+        W = np.hstack(Ms)
+    else:
+        k = sizes[0]
+        preset = {"sum": 1, "prod": 1, "mean": 1 / k, "geomean": 1 / k}
+        if isinstance(w, str):
+            if w not in (("prod", "geomean") if prod else ("sum", "mean")):
+                raise GuessError(f'{t.name}: {kw}= as a word is ' + ('"prod" or "geomean"' if prod else '"sum" or "mean"'))
+            W = np.full((1, k), preset[w])
+        elif w is None or (isinstance(w, list) and not any(isinstance(x, list) for x in w)):
+            # one formula: one statistic (statnet's "sum" ~ / "prod" ~ formula); a list weighs each term
+            W = np.ones((1, k)) if w is None else np.asarray(w, float)[None, :]
+            if W.shape[1] != k:
+                raise GuessError(f"{t.name}: {k} statistics but {W.shape[1]} {kw}")
+        else:
+            W = matrix(w, k, kw)
+    label = t.args[1] if len(t.args) == 2 else None
+    m = len(W)
+    if isinstance(label, list):
+        if len(label) != m:
+            raise GuessError(f"{t.name}: {m} statistics but {len(label)} labels")
+        labels = [str(x) for x in label]
+    elif label is not None:
+        labels = [str(label)] if m == 1 else [f"{label}{r + 1}" for r in range(m)]
+    else:
+        labels = [op.join(nm for nm, x in zip(names, row) if x) for row in W]
+    return [(Produced if prod else Summed)([f"{t.name}~{x}" for x in labels], [b for bs in groups for b in bs], W)]
 
 
 # ---- several networks and layers (ergm.multi) -------------------------------------------
@@ -1372,7 +1616,11 @@ def _net_terms(f, k, graph, nodes, directed, values, relation, multi):
 
     def sub_values(nm, numeric):
         v = values(nm, numeric)
-        return v[idx] if isinstance(v, np.ndarray) else [v[i] for i in idx]
+        if isinstance(v, np.ndarray):
+            return v[idx]
+        out = _NetValues(v[i] for i in idx)
+        out.levels = _levels(v)            # factor levels come from every network, as R's levels=I(all)
+        return out
 
     def sub_relation(x, attr):
         return np.asarray(relation(x, attr), float)[np.ix_(idx, idx)]
@@ -1552,6 +1800,9 @@ class VTransitive(Term):
             Y[j, i] = old
         return np.array([after - before])
 
+    def chain(self, Y, th, directed):
+        return _TransChain(self, Y, th, directed) if np.all(np.isfinite(th)) else _VChain(self, th, directed)
+
 
 class VCovar(Term):
     """nodecovar (undirected), nodeocovar, nodeicovar: for each node, the products of its
@@ -1667,18 +1918,98 @@ class _CovarChain:
         return np.array([self.s - self.s0])
 
 
-class VBinary(Term):
-    """B(term): a binary term of the network of nonzero values."""
+class _TransChain:
+    """VTransitive from sparse running state: Z (Y, or Y transposed for cyclicalweights) as
+    dicts of nonzero values by row (zo) and column (zi), and c_ab = combine over k of
+    twopath(Z_ak, Z_kb), kept where nonzero. Changing Z_pq changes only c_pb, b out of q,
+    and c_aq, a into p; each is recounted over its few shared k. Values are at least 0,
+    so a zero value adds nothing."""
 
-    def __init__(self, names, base):
+    def __init__(self, t, Y, th, directed):
+        n = len(Y)
+        self.t, self.directed, self.th, self.n = t, directed, float(th[0]), n
+        Z = (Y.T if t.cyc else Y).astype(float)
+        self.zo = [{b: Z[a, b] for b in np.flatnonzero(Z[a]).tolist() if b != a} for a in range(n)]
+        self.zi = [{a: Z[a, b] for a in np.flatnonzero(Z[:, b]).tolist() if a != b} for b in range(n)]
+        self.tp = min if t.tp is np.minimum else lambda x, y: math.sqrt(x * y)
+        self.aff = min if t.aff is np.minimum else lambda x, y: math.sqrt(x * y)
+        self.C = {}
+        for a in range(n):
+            P = t.tp(Z[a][:, None], Z)
+            row = P.max(0) if t.comb == "max" else P.sum(0)
+            row[a] = 0
+            self.C.update(((a, b), row[b]) for b in np.flatnonzero(row).tolist())
+        self.s0 = self.s = float(t.stat(Y, directed)[0])
+
+    def _c(self, a, b):
+        za, zb = self.zo[a], self.zi[b]
+        if len(zb) < len(za):
+            za, zb = zb, za
+        v = [self.tp(self.zo[a][k], self.zi[b][k]) for k in za if k in zb]
+        return (max(v) if self.t.comb == "max" else sum(v)) if v else 0.0
+
+    def _set(self, p, q, v):
+        if v:
+            self.zo[p][q] = self.zi[q][p] = v
+        else:
+            self.zo[p].pop(q, None)
+            self.zi[q].pop(p, None)
+
+    def _entries(self, i, j):                         # the entries of Z that y_ij is
+        if not self.directed:
+            return (i, j), (j, i)
+        return ((j, i),) if self.t.cyc else ((i, j),)
+
+    def score(self, Y, i, j, old, new):
+        E = self._entries(i, j)
+        hit = {(i, j)}                                 # pairs whose c can change (and i, j's own y)
+        for p, q in E:
+            hit.update((p, b) for b in self.zo[q])
+            hit.update((a, q) for a in self.zi[p])
+        if not self.directed:
+            hit = {(a, b) if a < b else (b, a) for a, b in hit}
+        for p, q in E:
+            self._set(p, q, new)
+        d, newC, me = 0.0, [], (i, j) if self.directed or i < j else (j, i)
+        for a, b in hit:
+            if a == b:
+                continue
+            y = Y.item(a, b)
+            c_new = self._c(a, b)
+            newC.append(((a, b), c_new))
+            d += self.aff(new if (a, b) == me else y, c_new) - self.aff(y, self.C.get((a, b), 0.0))
+        for p, q in E:
+            self._set(p, q, old)
+        self.pending, self.d = newC, d
+        return self.th * d
+
+    def accept(self, i, j, old, new):
+        for p, q in self._entries(i, j):
+            self._set(p, q, new)
+        for k, c in self.pending:
+            if c:
+                self.C[k] = c
+            else:
+                self.C.pop(k, None)
+        self.s += self.d
+
+    def moved(self, Y):
+        return np.array([self.s - self.s0])
+
+
+class VBinary(Term):
+    """B(term, form): a binary term of the network of dyads that pass test (default: nonzero)."""
+
+    def __init__(self, names, base, test=None):
         super().__init__(names)
         self.base = base
         self.dependent = base.dependent
+        self.test = test or (lambda y: np.asarray(y) != 0)
 
     def stat(self, Y, directed):
         A = np.zeros(Y.shape)
         s = np.zeros(len(self.names))
-        ii, jj = np.nonzero((Y != 0) & _pairs(len(Y), directed))
+        ii, jj = np.nonzero(self.test(Y) & _pairs(len(Y), directed))
         for i, j in zip(ii.tolist(), jj.tolist()):
             s += self.base.one(A, i, j, directed)
             A[i, j] = 1
@@ -1687,14 +2018,15 @@ class VBinary(Term):
         return s
 
     def change(self, Y, i, j, v, directed):
-        if (Y[i, j] != 0) == (v != 0):
+        was, now = self.test(np.array([Y[i, j], v], float))
+        if was == now:
             return np.zeros(len(self.names))
-        A = (Y != 0).astype(float)
+        A = self.test(Y).astype(float)
         A[i, j] = 0
         if not directed:
             A[j, i] = 0
         ch = self.base.one(A, i, j, directed)
-        return ch if v != 0 else -ch
+        return ch if now else -ch
 
 
 def coef_names(terms):
@@ -1832,6 +2164,16 @@ def parse(formula, graph, nodes, directed, values=None, relation=None, mode1=Non
             head = repr(t)
             named = msg.startswith((t.name, head)) or f"'{t.name}'" in msg or t.name in ("offset", "B")
             raise GuessError(msg if named else f"{head}: {msg}") from None
+    seen = set()                     # a name that comes again gets .1, .2, ... (R's make.unique)
+    for t in terms:
+        names = list(t.names)
+        for k, nm in enumerate(names):
+            c = 0
+            while names[k] in seen and not isinstance(t, Curved):
+                c += 1
+                names[k] = f"{nm}.{c}"
+            seen.add(names[k])
+        t.names = names
     return terms
 
 
@@ -1942,7 +2284,7 @@ KEYWORDS = {"nodematch": ("diff", "levels"), **{t: ("levels",) for t in _FACTOR}
             **{t: ("type",) for t in ("esp", "dsp", "nsp")},
             **{t: ("type", "fixed", "cutoff") for t in ("gwesp", "gwdsp", "gwnsp")},
             **{t: ("fixed", "cutoff") for t in ("gwdegree", "gwidegree", "gwodegree", "gwb1degree", "gwb2degree")},
-            **{t: ("to",) for t in ("degrange", "idegrange", "odegrange")}, "Sum": ("weights",),
+            **{t: ("to",) for t in ("degrange", "idegrange", "odegrange")}, "Sum": ("weights",), "Prod": ("powers",),
             "L": ("Ls",), "CMBL": ("Ls",), "mutualL": ("Ls",), "twostarL": ("Ls", "type", "distinct"), "N": ("lm",)}
 
 
@@ -1963,7 +2305,14 @@ def _lab(v):
     return f"{v:g}" if isinstance(v, float) else str(v)
 
 
+class _NetValues(list):
+    """One network's values of a node field, with the levels of the field over all networks."""
+    levels = None
+
+
 def _levels(v):
+    if getattr(v, "levels", None) is not None:
+        return v.levels
     return sorted({x for x in v if x is not None}, key=lambda x: (str(type(x)), x))
 
 
@@ -2365,7 +2714,7 @@ nodecovar: valued: covariance of a node's values; center=true, transform="sqrt"
 nodeocovar: valued: covariance of a node's out-values (directed)
 nodeicovar: valued: covariance of a node's in-values (directed)
 offset(term): the term with its coefficient fixed at offsetCoef= instead of estimated
-B(terms): valued: binary terms counted on the network of nonzero values, e.g. B(edges + mutual)
+B(terms, form): valued: binary terms counted on the network of nonzero values, e.g. B(edges + mutual); form a valued 0/1 term counts the dyads it passes instead, B(edges, atleast(2)), or "sum" weighs dyad-independent terms by the values
 rank.deference: ranks (reference="CompleteOrder"; higher values preferred): i ranks j over k but j ranks k over i (negative: mutuality)
 rank.nonconformity(to, par): ranks: i ranks j over k but another ego l ranks k over j; to="all" (default), "localAND" (only when i ranks l over both), "local1", "local2", "thresholds" (par: values l reaches in i's ranking, e.g. [4, 12]), "geometric" (par to the number of alters i ranks above l)
 rank.inconsistency(x): ranks: pairs of alters ranked the other way round in x (another ranking: an edge field); weights= (n x n x n, or a function of three nodes), wtcenter=true
@@ -2379,7 +2728,8 @@ Change(terms): tergm: the terms counted on the dyads that changed (y0 xor y1)
 F(terms, filter): the terms counted only on dyads that pass a filter, e.g. F(edges, absdiff(grade) < 1), F(triangle, not nodematch(group))
 S(terms, nodes): the terms counted on the subgraph of some nodes, e.g. S(edges + mutual, group == "Turks"); S(terms, tails, heads): on the bipartite ties from tails to heads
 Symmetrize(terms, rule): undirected terms counted on a directed network made undirected: "weak" (either way), "strong" (both), "upper", "lower"
-Sum(terms, label): one statistic, the sum of the terms' statistics; weights= weighs them
+Sum(terms, label): one statistic, the sum of the terms' statistics; weights= weighs them ([1, 2]), "mean", or a matrix (a list of rows) for a statistic per row; a list of formulas, Sum([edges + mutual, triangle + asymmetric], label), adds them elementwise, weights= then one per formula (a number, a list or a matrix)
+Prod(terms, label): one statistic, the product of the terms' statistics (each at least 0); powers= raises them ([1, 2]), "geomean", or a matrix of powers for a statistic per row; a list of formulas multiplies them elementwise, powers= then one per formula
 L(terms, layers): multilayer (ergm(..., layers=field)): the terms on a layer or a logical one, e.g. L(edges, friends), L(mutual, advice & friends); a list of layers sums them; L(terms) on every layer
 CMBL(layers): multilayer: Conway-Maxwell-Binomial dependence, the sum over dyads of log(E!(R-E)!/R!), E of the R layers tied; CMBL() over every layer
 mutualL(layers): multilayer: ties in one layer reciprocated in another, mutualL([advice, friends]) (directed)
@@ -2491,18 +2841,38 @@ def _vterm(name, args, values, nodes, directed, kw=None, relation=None, mode1=No
 
 
 def _b_terms(t, graph, nodes, directed, values, relation, mode1, valued):
-    """B(formula, form="nonzero"): binary terms of the network of nonzero values."""
+    """B(formula, form): binary terms of the network of nonzero values (form "nonzero"), of
+    the dyads a valued 0/1 term counts (form atleast(2), ininterval(1, 3), ...), or, for
+    dyad-independent terms, each dyad's covariate times its value (form "sum")."""
     if not valued:
         raise GuessError("B(...) is for valued models: ergm(..., response=field)")
-    if len(t.args) != 1 or set(t.kw) - {"form"} or t.kw.get("form", "nonzero") != "nonzero":
-        # shortcut: only form="nonzero"; add form=~ininterval(...) etc. if asked
-        raise GuessError('B takes binary terms and form="nonzero", e.g. B(edges + mutual)')
-    out = []
-    for b in parse(t.args[0], graph, nodes, directed, values, relation, mode1):
-        if isinstance(b, Curved):
-            raise GuessError("B(...): give the curved terms a decay, e.g. B(gwesp(0.5))")
-        out.append(VBinary([f"B(nonzero)~{nm}" for nm in b.names], b))
-    return out
+    if len(t.args) not in (1, 2) or set(t.kw) - {"form"} or (len(t.args) == 2 and "form" in t.kw):
+        raise GuessError('B takes binary terms and a form: "nonzero" (the default), "sum", or a valued term '
+                         'counting 0 or 1 per dyad, e.g. B(edges + mutual, atleast(2))')
+    form = t.args[1] if len(t.args) == 2 else t.kw.get("form", "nonzero")
+    bases = parse(t.args[0], graph, nodes, directed, values, relation, mode1)
+    if any(isinstance(b, Curved) for b in bases):
+        raise GuessError("B(...): give the curved terms a decay, e.g. B(gwesp(0.5))")
+    if form == "sum":
+        Z = np.zeros((len(nodes),) * 2)
+        out = []
+        for b in bases:
+            if b.dependent:
+                raise GuessError(f'B(..., "sum") takes dyad-independent terms, not {b.names[0]}')
+            out.append(VDyadic([f"B(sum)~{nm}" for nm in b.names], lambda y: y, b.all(Z, directed)))
+        return out
+    if form == "nonzero":
+        test, lab = None, "nonzero"
+    else:
+        f = parse(form, graph, nodes, directed, values, relation, mode1, valued=True) if not isinstance(form, str) else []
+        ok = len(f) == 1 and isinstance(f[0], VDyadic) and f[0].M is None and f[0].f(np.zeros(1))[0] == 0
+        if not ok:
+            raise GuessError(f'B(..., form): form is "nonzero", "sum" or one valued term that counts 0 or 1 per '
+                             f'dyad and 0 for a 0 value (atleast(k), atmost(k), greaterthan(k), equalto(k), '
+                             f'ininterval(a, b)), not {form!r}')
+        fn = f[0].f
+        test, lab = (lambda y: fn(np.asarray(y, float)) != 0), repr(form)
+    return [VBinary([f"B({lab})~{nm}" for nm in b.names], b, test) for b in bases]
 
 
 # ---- one network to fit ------------------------------------------------------------
@@ -2533,6 +2903,14 @@ class Problem:
 
     def change_one(self, A, i, j):
         return np.concatenate([t.one(A, i, j, self.directed) for t in self.terms])
+
+    def changer(self, A, G):
+        """change_one for the sampler: terms with a fast() read G (Bits, kept equal to A),
+        the rest call one() on A."""
+        fs = [t.fast(G) or (lambda i, j, t=t: t.one(A, i, j, self.directed).tolist()) for t in self.terms]
+        if len(fs) == 1:
+            return fs[0]
+        return lambda i, j: [x for f in fs for x in f(i, j)]
 
     def stats(self, y=None):
         """The statistics of y (default: the observed network), relative to the empty network.
@@ -2677,6 +3055,16 @@ def _scorer(theta):
     return score
 
 
+def _list_scorer(theta):
+    """_scorer for changes given as lists."""
+    theta = np.asarray(theta, float)
+    if np.isfinite(theta).all():
+        th = theta.tolist()
+        return lambda ch: sum([a * b for a, b in zip(th, ch)])
+    score = _scorer(theta)
+    return lambda ch: score(np.array(ch, float))
+
+
 def _degree_state(problem, A):
     if problem.bounds is None:
         return None
@@ -2705,19 +3093,24 @@ def _bd_apply(problem, deg, toggles):
         deg[1 if problem.directed else 0][j] += s
 
 
-def simulate(problem, theta, steps, rng, start=None, every=0):
+TRI_FOCUS = 0.25        # statnet's triadic hint: how often the proposal picks a dyad with a shared partner
+
+
+def simulate(problem, theta, steps, rng, start=None, every=0, cap=None):
     """Metropolis-Hastings from `start` (default: the observed network) with the problem's
-    proposal: tie / no-tie over the free dyads (Morris, Handcock & Hunter 2008), or swaps
-    that keep the tie count or the degrees. theta: the statistics' weights (eta). Returns
-    (network, statistic changes from start) and, with every > 0, the changes after each
-    `every` steps."""
+    proposal: tie / no-tie over the free dyads (Morris, Handcock & Hunter 2008), mixed, as
+    statnet's default (SPDyad), with a quarter of picks among the dyads that have a shared
+    partner (Wang & Atchade 2013; directed: a two-path i->k->j), or swaps that keep the tie
+    count or the degrees. theta: the statistics' weights (eta). Returns (network, statistic
+    changes from start) and, with every > 0, the changes after each `every` steps. cap: stop
+    with DEGENERATE once the free ties outnumber it (statnet's density guard, checked as it goes)."""
     if isinstance(problem, ValuedProblem):
         return _simulate_valued(problem, theta, steps, rng, start, every)
     if problem.proposal != "tnt":
         return _simulate_swaps(problem, theta, steps, rng, start, every)
     A = (problem.y if start is None else start).copy()
     directed = problem.directed
-    score = _scorer(np.asarray(theta, float))
+    score = _list_scorer(theta)
     deg = _degree_state(problem, A)
     fi, fj = np.nonzero(problem.free)
     N = len(fi)
@@ -2728,43 +3121,93 @@ def simulate(problem, theta, steps, rng, start=None, every=0):
     for d in np.flatnonzero(A[fi, fj]).tolist():
         index[(fi[d], fj[d])] = len(ties)
         ties.append((int(fi[d]), int(fj[d])))
-    delta = np.zeros(problem.k)
+    # sp lists the free dyads with a shared partner (k with i-k-j; directed i->k->j), counted
+    # from G's bit rows as needed; Python lists and dicts: the loop is per toggle
+    free = problem.free if directed else problem.free | problem.free.T
+    n = len(A)
+    if N == (n * (n - 1) if directed else n * (n - 1) // 2):
+        free = None                                   # every dyad is free
+    G = Bits(A, directed)
+    o, n_ = G.out, G.inn
+    change = problem.changer(A, G)
+    sp_index, sp = {}, []
+    for a in range(n):
+        reach = 0                                     # the ends of two-paths from a
+        for k in _bits_of(o[a]):
+            reach |= o[k]
+        for b in _bits_of(reach & ~(1 << a)):
+            if (directed or a < b) and (free is None or free[a, b]):
+                sp_index[(a, b)] = len(sp)
+                sp.append((a, b))
+
+    def touched(i, j):
+        """The dyads whose shared partners the tie i, j adds to (or takes from)."""
+        if directed:                                  # i->j->k and k->i->j
+            return [(i, k) for k in _bits_of(o[j]) if k != i] + [(k, j) for k in _bits_of(n_[i]) if k != j]
+        return ([(i, k) if i < k else (k, i) for k in _bits_of(o[j]) if k != i] +
+                [(j, k) if j < k else (k, j) for k in _bits_of(o[i]) if k != j])
+
+    def sp_set(d, on):
+        if on:
+            sp_index[d] = len(sp)
+            sp.append(d)
+        else:
+            x = sp_index.pop(d)
+            last = sp.pop()
+            if x < len(sp):
+                sp[x] = last
+                sp_index[last] = x
+
+    def q(e, m, in_sp, remove):
+        """The chance of proposing this toggle with e free ties and m shared-partner dyads."""
+        tnt = (0.5 / e + 0.5 / N) if remove else (0.5 / N if e > 0 else 1 / N)
+        return tnt if m == 0 else (1 - TRI_FOCUS) * tnt + TRI_FOCUS * in_sp / m
     out = []
-    u = rng.random(steps)
-    pick = rng.random(steps)
-    dyads = rng.integers(N, size=steps)
+    u = rng.random(steps).tolist()
+    pick = rng.random(steps).tolist()
+    dyads = rng.integers(N, size=steps).tolist()
+    fi, fj = fi.tolist(), fj.tolist()
+    delta = [0.0] * problem.k                         # a list: numpy is slow one small vector at a time
     for s in range(steps):
         if s % 20000 == 0:
             check_time()
-        e = len(ties)
-        if pick[s] < 0.5 and e:
+        e, m, r = len(ties), len(sp), pick[s]
+        if m:
+            r = (r - TRI_FOCUS) / (1 - TRI_FOCUS)
+        if r < 0:
+            i, j = sp[int(u[s] * m) % m]
+        elif r < 0.5 and e:
             i, j = ties[int(u[s] * e) % e]
         else:
             d = dyads[s]
-            i, j = int(fi[d]), int(fj[d])
-        on = A[i, j] == 1
+            i, j = fi[d], fj[d]
+        on = G.out[i] >> j & 1 == 1
         if deg is not None and not _bd_ok(problem, deg, [(i, j, not on)]):
             if every and (s + 1) % every == 0:
-                out.append(delta.copy())
+                out.append(np.array(delta))
             continue
         if on:
             A[i, j] = 0
             if not directed:
                 A[j, i] = 0
-        ch = problem.change_one(A, i, j)
-        if on:                                        # remove: q(forward) uses e ties, the reverse e - 1
-            fwd = 0.5 / e + 0.5 / N
-            rev = 0.5 / N if e - 1 > 0 else 1 / N
-            logr = -score(ch) + math.log(rev / fwd)
+            G.flip(i, j)
+        pairs = touched(i, j)
+        # the free dyads that lose (gain) their only shared partner: none but i, j's (G lacks i, j now)
+        hit = [(a, b) for a, b in pairs if not o[a] & n_[b] and (free is None or free[a, b])]
+        m2 = m - len(hit) if on else m + len(hit)
+        in_sp = (i, j) in sp_index
+        ch = change(i, j)
+        if on:
+            logr = -score(ch) + math.log(q(e - 1, m2, in_sp, False) / q(e, m, in_sp, True))
         else:
-            fwd = 0.5 / N if e > 0 else 1 / N
-            rev = 0.5 / (e + 1) + 0.5 / N
-            logr = score(ch) + math.log(rev / fwd)
+            logr = score(ch) + math.log(q(e + 1, m2, in_sp, True) / q(e, m, in_sp, False))
         if logr >= 0 or rng.random() < math.exp(logr):
             if deg is not None:
                 _bd_apply(problem, deg, [(i, j, not on)])
+            for d in hit:
+                sp_set(d, not on)
             if on:
-                delta -= ch
+                delta = [a - b for a, b in zip(delta, ch)]
                 k = index.pop((i, j))
                 last = ties.pop()
                 if k < len(ties):
@@ -2774,16 +3217,20 @@ def simulate(problem, theta, steps, rng, start=None, every=0):
                 A[i, j] = 1
                 if not directed:
                     A[j, i] = 1
-                delta += ch
+                G.flip(i, j)
+                delta = [a + b for a, b in zip(delta, ch)]
                 index[(i, j)] = len(ties)
                 ties.append((i, j))
+                if cap is not None and len(ties) > cap:
+                    raise GuessError(DEGENERATE.format("complete"))
         elif on:
             A[i, j] = 1
             if not directed:
                 A[j, i] = 1
+            G.flip(i, j)
         if every and (s + 1) % every == 0:
-            out.append(delta.copy())
-    return A, delta, out
+            out.append(np.array(delta))
+    return A, np.array(delta), out
 
 
 def _simulate_valued(problem, theta, steps, rng, start, every):
@@ -2957,10 +3404,12 @@ def sample_stats(problems, theta, samples, interval, burnin, rng, guard=False):
     guard: stop with DEGENERATE if a chain piles up near the empty or complete network."""
     total = np.zeros((samples, problems[0].k))
     for p in problems:
-        A, d0, _ = simulate(p, theta, burnin, rng)
+        # binary chains stop as soon as they pass _guard's tie count, as statnet's density guard
+        cap = 20 * max(float(p.y[p.free].sum()), 5) if guard and not isinstance(p, ValuedProblem) else None
+        A, d0, _ = simulate(p, theta, burnin, rng, cap=cap)
         if guard:
             _guard(p, A)
-        A, _, rows = simulate(p, theta, samples * interval, rng, start=A, every=interval)
+        A, _, rows = simulate(p, theta, samples * interval, rng, start=A, every=interval, cap=cap)
         if guard:
             _guard(p, A)
         total += d0 + np.array(rows)
@@ -3183,13 +3632,14 @@ def bridge_loglik(problems, e, e0, ll0, samples, interval, burnin, rng, bridges=
     own MLE (Hunter & Handcock 2006, section 4.3; Gelman & Meng 1998).
     log kappa(e) - log kappa(e0) is the integral over t in [0, 1] of
     (e - e0) . E_{e0 + t (e - e0)}[g], taken at the midpoints of `bridges` steps."""
-    e = np.where(np.isfinite(e), e, 0.0)            # -inf: statistics no tie changes, always 0
+    held = np.where(~np.isfinite(e) & (e == e0), e, 0.0)   # -inf (inf) in both: those toggles never happen
+    e = np.where(np.isfinite(e), e, 0.0)            # -inf in e alone: statistics no tie changes, always 0
     e0 = np.where(np.isfinite(e0), e0, 0.0)
     total = 0.0
     state = [(p.y, np.zeros(p.k)) for p in problems]  # each chain goes on from the last bridge
     for b in range(bridges):
         check_time()
-        t = e0 + (b + 0.5) / bridges * (e - e0)
+        t = e0 + (b + 0.5) / bridges * (e - e0) + held
         mean = np.zeros(problems[0].k)
         for c, p in enumerate(problems):
             A, moved = state[c]
@@ -3304,7 +3754,7 @@ class Fit:
         self.coef = dict(zip(names, map(float, self.theta)))
         self.se = {nm: (None if f else float(e)) for nm, e, f in zip(names, se, self.fixed)}
         self.loglik = loglik
-        k = int((~self.fixed).sum())
+        k = int((~self.fixed & np.isfinite(self.theta)).sum())     # as statnet: -inf / inf coefficients don't count
         self.aic = None if loglik is None else -2 * loglik + 2 * k
         self.bic = None if loglik is None or not nobs else -2 * loglik + k * math.log(nobs)
         self.table = [{"term": nm, "estimate": round(float(t), 4), "std.error": None if f else round(float(e), 4),
@@ -3320,8 +3770,12 @@ class Fit:
             z = "" if r["z"] is None else f"{r['z']:.2f}"
             p = "" if r["p"] is None else ("<0.0001" if r["p"] < 1e-4 else f"{r['p']:.4f}")
             stars = "" if r["p"] is None else "***" if r["p"] < .001 else "**" if r["p"] < .01 else "*" if r["p"] < .05 else ""
-            se = "fixed" if r["std.error"] is None else f"{r['std.error']:.4f}"
-            lines.append(f"{r['term']:{w}}{r['estimate']:>10.4f}{se:>11}{z:>9}{p:>9} {stars}")
+            est = r["estimate"]
+            if not math.isfinite(est):
+                est, se = ("-Inf" if est < 0 else "Inf"), "NA"
+            else:
+                est, se = f"{est:.4f}", "fixed" if r["std.error"] is None else f"{r['std.error']:.4f}"
+            lines.append(f"{r['term']:{w}}{est:>10}{se:>11}{z:>9}{p:>9} {stars}")
         if self.aic is not None:
             lines += ["", f"log-likelihood {self.loglik:.2f}, AIC {self.aic:.2f}"
                       + ("" if self.bic is None else f", BIC {self.bic:.2f}")]
@@ -3381,8 +3835,9 @@ _DEGENERATE = ("the simulated networks don't vary", "looks degenerate")
 
 def _mcmc_fit(problems, theta, samples, interval, burnin, rng, maxit, mest, cond, obs, say, how):
     """mcmc_mle from theta, and if it doesn't converge (or degenerates), again with
-    Hummel stepping from the same start."""
-    start = theta.copy()
+    Hummel stepping from the same start (unless maxit was given)."""
+    start, retry = theta.copy(), maxit is None       # a maxit= the user gives caps the whole fit
+    maxit = 20 if maxit is None else int(maxit)
     res, err = None, None
     try:
         res = mcmc_mle(problems, theta, samples, interval, burnin, rng, maxit, mest, cond, obs, say=say)
@@ -3390,11 +3845,11 @@ def _mcmc_fit(problems, theta, samples, interval, burnin, rng, maxit, mest, cond
         if not any(m in str(e) for m in _DEGENERATE):
             raise
         err = e
-    if res is None or not res[3]:                   # fall back on stepping from the same start
+    if retry and (res is None or not res[3]):        # fall back on stepping from the same start
         if say:
             say("trying again with Hummel stepping")
         try:
-            res2 = mcmc_mle(problems, start, samples, interval, burnin, rng, max(maxit, 30), mest, cond, obs,
+            res2 = mcmc_mle(problems, start, samples, interval, burnin, rng, 30, mest, cond, obs,
                             stepping=True, say=say)
             if res is None or res2[3]:
                 res = res2
@@ -3402,6 +3857,8 @@ def _mcmc_fit(problems, theta, samples, interval, burnin, rng, maxit, mest, cond
         except GuessError as e:
             if not any(m in str(e) for m in _DEGENERATE) or res is None:
                 raise err or e
+    if res is None:
+        raise err
     return res
 
 
@@ -3430,7 +3887,7 @@ def _given(names, fixed, theta, offsetCoef, init):
 
 
 def _estimate(problems, estimate, samples, interval, burnin, seed, offsetCoef=None, init=None, target=None,
-              maxit=20, verbose=False, loglik=True):
+              maxit=None, verbose=False, loglik=True):
     """The fit of the problems' model, a dict: theta, cov, method, notes, loglik, fixed
     (offsets), nobs, and for MCMC fits samples (the last iteration's statistics) and
     observed. A statistic no tie can change (nodematch for a value only one node has)
@@ -3457,11 +3914,26 @@ def _estimate(problems, estimate, samples, interval, burnin, seed, offsetCoef=No
     dead = ~Xt.any(0) & ~fixed & ~decay
     if curved:                                       # a curved term whose counts never change: its decay too
         dead[1:] |= decay[1:] & dead[:-1]
-    first = ~fixed & ~dead & ~decay
+    # a dyad-independent statistic at its smallest (largest) attainable value: every dyad that would
+    # raise (lower) it is empty. statnet fixes its coefficient at -inf (inf) and fits the rest
+    extreme = np.zeros(p)
+    if not any(q.missing.any() for q in problems):
+        ci = si = 0
+        for t in terms:
+            if not (t.dependent or t.offset or isinstance(t, Curved)):
+                for c in range(len(t.names)):
+                    x = X[:, si + c]
+                    up, down = ((x > 0) & (y == 1)) | ((x < 0) & (y == 0)), ((x > 0) & (y == 0)) | ((x < 0) & (y == 1))
+                    extreme[ci + c] = 0 if not x.any() else -1 if not up.any() else 1 if not down.any() else 0
+            ci, si = ci + len(t.coef_names), si + len(t.names)
+    extreme = extreme * ~dead
+    theta[extreme != 0] = extreme[extreme != 0] * np.inf
+    held = fixed | (extreme != 0)
+    first = ~held & ~dead & ~decay
     off = None
     keep = np.ones(len(y), bool)
-    if fixed.any():
-        off = _lin(X, eta(terms, np.where(fixed, theta, 0.0)))
+    if held.any():
+        off = _lin(X, eta(terms, np.where(held, theta, 0.0)))
         if np.any(np.isnan(off)):
             raise GuessError("offsets of inf and -inf meet on the same dyads: the model has no networks")
         if np.any((off == -np.inf) & (y == 1)) or np.any((off == np.inf) & (y == 0)):
@@ -3483,6 +3955,11 @@ def _estimate(problems, estimate, samples, interval, burnin, seed, offsetCoef=No
         th = th.copy()
         th[dead] = -np.inf
         cv[dead, :], cv[:, dead] = np.nan, np.nan
+        for sign, which in ((-1, "smallest"), (1, "largest")):
+            if (extreme == sign).any():
+                notes.append(f"{', '.join(n for n, x in zip(names, extreme) if x == sign)}: the observed statistic "
+                             f"is at its {which} attainable value, so its coefficient is fixed at "
+                             f"{'-' if sign < 0 else ''}Inf, as statnet does.")
         if dead.any():
             notes.append(f"{', '.join(n for n, d in zip(names, dead) if d)}: no tie can change this statistic "
                          "(e.g. a value only one node has), so its estimate is -inf.")
@@ -3519,7 +3996,7 @@ def _estimate(problems, estimate, samples, interval, burnin, seed, offsetCoef=No
     cond = [q.restricted(q.missing) for q in problems] if any(q.missing.any() for q in problems) else None
     rng = np.random.default_rng(seed)
     theta[dead] = -np.inf
-    mest = ~fixed & ~dead
+    mest = ~held & ~dead
     how = []
     if isinstance(init, str) and init.upper() == "CD":
         theta = cd_start(problems, theta, mest, samples, rng, obs=obs, say=say)
@@ -3539,11 +4016,12 @@ def _estimate(problems, estimate, samples, interval, burnin, seed, offsetCoef=No
     if loglik and not cond and not constrained and np.all(np.isfinite(theta[fixed])):
         # the reference: the dyad-independent terms alone, whose MLE and log-likelihood are exact
         indep = np.array([not t.dependent for t in terms for _ in t.coef_names]) & ~dead
-        th0 = np.where(indep & fixed, theta, 0.0)
+        th0 = np.where(indep & held, theta, 0.0)
         off0 = _lin(X, eta(terms, th0))
-        if (indep & ~fixed).any():
-            t0, _, ll0, _ = _mple(Xt[:, indep & ~fixed], y, off0)
-            th0[indep & ~fixed] = t0
+        if (indep & ~held).any():
+            k0 = np.isfinite(off0)
+            t0, _, ll0, _ = _mple(Xt[k0][:, indep & ~held], y[k0], off0[k0])
+            th0[indep & ~held] = t0
         else:
             q = 1 / (1 + np.exp(-off0))
             ll0 = float(np.sum(y * np.log(q) + (1 - y) * np.log(1 - q)))
@@ -3557,7 +4035,7 @@ def _estimate(problems, estimate, samples, interval, burnin, seed, offsetCoef=No
     return done(theta, cov, method, ll)
 
 
-def _estimate_valued(problems, samples, interval, burnin, seed, offsetCoef=None, init=None, maxit=20,
+def _estimate_valued(problems, samples, interval, burnin, seed, offsetCoef=None, init=None, maxit=None,
                      verbose=False, loglik=True):
     """A valued model's fit, as _estimate returns it: exact when every term is
     dyad-independent, else by MCMC MLE. There is no MPLE, so the start is the exact fit of
@@ -3640,8 +4118,8 @@ def _exact_valued(problems, theta, fixed, iterations=100):
         rows, obs = [], []                  # per free dyad: each term's covariates; its value's index
         for q in problems:
             ii, jj = np.nonzero(q.free)
-            cols = [np.ones((len(ii), 1)) if t.M is None else t.M[ii, jj] if isinstance(t, VDyadic)
-                    else t.base.all(np.zeros(q.y.shape), q.directed)[ii, jj] for t in terms]
+            cols = [t.base.all(np.zeros(q.y.shape), q.directed)[ii, jj] if isinstance(t, VBinary)
+                    else np.ones((len(ii), 1)) if t.M is None else t.M[ii, jj] for t in terms]
             rows.append(np.hstack(cols))
             obs.append((q.y[ii, jj] - ref.lo).astype(int))
         X, ob = np.vstack(rows), np.concatenate(obs)
@@ -3650,7 +4128,7 @@ def _exact_valued(problems, theta, fixed, iterations=100):
         F, at = [], 0                       # G[group, value, statistic]
         for t in terms:
             k = len(t.names)
-            fv = t.f(vals) if isinstance(t, VDyadic) else (vals != 0).astype(float)
+            fv = t.f(vals) if isinstance(t, VDyadic) else t.test(vals).astype(float)
             F.append(fv[None, :, None] * U[:, None, at:at + k])
             at += k
         G = np.concatenate(F, 2)
@@ -3902,12 +4380,20 @@ def install(session):
             if (A * ~same).any():
                 raise GuessError(f"networks={f.name}: some ties join nodes of different networks")
             return A, same, Multi(f.name, nets=[(lab, np.flatnonzero(code == k)) for k, lab in enumerate(labels)])
-        f = as_field(g, layers, "layers=", kinds=(EDGE,))
         idx = {v: i for i, v in enumerate(nodes)}
-        edges = [(e, f.get(e)) for e in g._edges_list() if f.get(e) is not None]
-        names = _levels([v for _e, v in edges])
-        if not names:
-            raise GuessError(f"layers={f.name}: no edge has a value")
+        if isinstance(layers, (list, tuple)):       # 0/1 edge fields, a layer each (Lazega's advice, friendship, ...)
+            fs = [as_field(g, x, "layers=", kinds=(EDGE,)) for x in layers]
+            if len(fs) < 2:
+                raise GuessError("layers= takes one edge field whose values are the layers, or a list of 0/1 fields")
+            field, names = None, [x.name for x in fs]
+            edges = [(e, x.name) for x in fs for e in g._edges_list() if x.get(e) not in (None, 0, False, "", "0")]
+        else:
+            f = as_field(g, layers, "layers=", kinds=(EDGE,))
+            field = f.name
+            edges = [(e, f.get(e)) for e in g._edges_list() if f.get(e) is not None]
+            names = _levels([v for _e, v in edges])
+        if not edges:
+            raise GuessError(f"layers={field or ', '.join(names)}: no edge is in a layer")
         B = np.zeros((len(names) * n,) * 2)
         for e, v in edges:
             i, j, o = idx.get(e._n1), idx.get(e._n2), names.index(v) * n
@@ -3917,19 +4403,20 @@ def install(session):
             if not (directed and e._directed):
                 B[o + j, o + i] = 1
         free = np.kron(np.eye(len(names)), np.ones((n, n))) > 0
-        return B, free, Multi(f.name, layers=names, n=n)
+        return B, free, Multi(field, layers=names, n=n)
 
     def multi_title(multi):
         if multi is None:
             return ""
         if multi.layers is not None:
-            return f"\n{len(multi.layers)} layers of {multi.field}: {', '.join(map(str, multi.layers))}"
+            return (f"\n{len(multi.layers)} layers of {multi.field or 'edge fields'}: "
+                    f"{', '.join(map(str, multi.layers))}")
         return f"\n{len(multi.nets)} networks of {multi.field}: {', '.join(str(k) for k, _i in multi.nets)}"
 
     @cmd
     @takes_formula(formula="terms", constraints="constraints")
     def ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None,
-             constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=20, verbose=False,
+             constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=None, verbose=False,
              loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600):
         """Fits an exponential random graph model to the graph: how likely each
         tie is given the rest of the network and the nodes' fields. A positive
@@ -4036,9 +4523,9 @@ def install(session):
                        {"edges": -2})
             target     fit to these statistics instead of the network's:
                        one per statistic (a list) or {"edges": 40}
-            maxit      the most MCMC iterations; if they don't converge
-                       from the MPLE, the fit tries again with Hummel,
-                       Hunter & Handcock's (2012) stepping
+            maxit      the most MCMC iterations; by default 20, and if
+                       they don't converge from the MPLE, up to 30 more
+                       with Hummel, Hunter & Handcock's (2012) stepping
             verbose    true prints a line per MCMC iteration
             loglik     false skips the log-likelihood (AIC, BIC) of a fit
                        by MCMC, which takes 16 more samples (bridge
@@ -4071,7 +4558,10 @@ def install(session):
             layers     a multilayer model (Krivitsky, Koehly & Marcum 2020;
                        statnet's ergm.multi): the edge field whose values
                        are the layers (relation = advice, friends, ...),
-                       one network per value on the same nodes. Terms
+                       one network per value on the same nodes, or a list
+                       of 0/1 edge fields, a layer each (layers=[advice,
+                       friendship, cowork], as loadStatnetData("Lazega")
+                       gives them). Terms
                        inside L(terms, layer) count on one layer, e.g.
                        L(edges, friends), or on a logical one: advice &
                        friends (both), advice | friends (either), advice &
@@ -4160,6 +4650,23 @@ def install(session):
             raise GuessError(f"some ties join two nodes with the same {f.name}: not a two-mode network")
         return mode1[:, None] != mode1[None, :], mode1       # only ties between the modes can form
 
+    def valued_net(g, nodes, directed, response, what):
+        """(the edge field, the valued network Y) of response=; parallel edges add up."""
+        from .model import EDGE, as_field
+        f = as_field(g, response, f"{what}(..., response=)", kinds=(EDGE,))
+        idx = {v: i for i, v in enumerate(nodes)}
+        Y = np.zeros((len(nodes), len(nodes)))
+        for e in g._edges_list():
+            i, j, v = idx.get(e._n1), idx.get(e._n2), f.get(e)
+            if i is None or j is None or i == j:
+                continue
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                raise GuessError(f"{what}(..., response={f.name}): every edge needs a number ({v!r} isn't one)")
+            Y[i, j] += v
+            if not (directed and e._directed):
+                Y[j, i] += v
+        return f, Y
+
     def valued_ergm(formula, response, reference, estimate, samples, interval, burnin, seed, bipartite,
                     constraints, offsetCoef, missing, init, target, maxit, verbose, loglik, timeout):
         from .model import EDGE, as_field
@@ -4171,18 +4678,7 @@ def install(session):
             raise GuessError('a valued model has no pseudo-likelihood: estimate="MLE" (MCMC) only')
         ref = read_reference("Poisson" if reference is None else reference)
         g, nodes, _, directed = network()
-        f = as_field(g, response, "ergm(..., response=)", kinds=(EDGE,))
-        idx = {v: i for i, v in enumerate(nodes)}
-        Y = np.zeros((len(nodes), len(nodes)))
-        for e in g._edges_list():
-            i, j, v = idx.get(e._n1), idx.get(e._n2), f.get(e)
-            if i is None or j is None or i == j:
-                continue
-            if isinstance(v, bool) or not isinstance(v, (int, float)):
-                raise GuessError(f"ergm(..., response={f.name}): every edge needs a number ({v!r} isn't one)")
-            Y[i, j] += v                                # parallel edges add up
-            if not (directed and e._directed):
-                Y[j, i] += v
+        f, Y = valued_net(g, nodes, directed, response, "ergm")
         free, mode1 = np.ones_like(Y, bool), None
         if bipartite is not None:
             free, mode1 = two_mode(g, nodes, Y != 0, bipartite)
@@ -4516,24 +5012,39 @@ def install(session):
         if not isinstance(fit, Fit):
             raise GuessError("give the result of ergm(...) or tergm(...)")
 
-    def as_fit(fit, coef, what):
-        """fit itself, or a model with given coefficients (a formula and coef=) as a fit."""
+    def as_fit(fit, coef, what, response=None, reference=None):
+        """fit itself, or a model with given coefficients (a formula and coef=; valued with
+        response= and reference=) as a fit."""
         if coef is None:
             if isinstance(fit, (Formula, FTerm, str)):
                 raise GuessError(f"{what}(formula) needs the coefficients: coef=[...], one per term's statistic")
+            if response is not None or reference is not None:
+                raise GuessError(f"response= and reference= go with {what}(formula, coef=[...]); a fit has its own")
             _check_fit(fit)
             return fit
         if isinstance(fit, Fit):
             raise GuessError(f"coef= is for {what}(formula, coef=[...]); a fit has its own coefficients")
+        if response is None and reference is not None:
+            raise GuessError("reference= is for valued models: give the edge field with response=")
         model = as_formula(fit)
         g, nodes, A, directed = network()
-        terms = parse(model, g, nodes, directed, relation=relation(nodes))
+        valued = response is not None
+        if valued:
+            ref = read_reference("Poisson" if reference is None else reference)
+            f, A = valued_net(g, nodes, directed, response, what)
+        terms = parse(model, g, nodes, directed, relation=relation(nodes), valued=valued)
         names = coef_names(terms)
         theta = _coef_vector(coef, names)
-        prob = Problem(A, np.ones_like(A, bool), terms, directed)
+        if valued:
+            prob = ValuedProblem(A, np.ones_like(A, bool), terms, directed, ref)
+            ref.check(A, prob.free)
+        else:
+            prob = Problem(A, np.ones_like(A, bool), terms, directed)
         out = Fit(f"ERGM: {model} (given coefficients)", names, theta, np.zeros((len(names), len(names))),
                   "given coefficients", [], [("ergm", prob)], fixed=np.ones(len(names), bool))
-        out.nodes, out.directed, out.mcmc = nodes, directed, mcmc_defaults(len(nodes), 0, None, None)
+        if valued:
+            out.response, out.reference = f.name, ref.name
+        out.nodes, out.directed, out.mcmc = nodes, directed, mcmc_defaults(len(nodes), 0, None, None, valued)
         out.eta, out.statnames, out.model = eta(terms, theta), [nm for t in terms for nm in t.names], model
         out.samples = out.observed = None
         return out
@@ -4616,7 +5127,8 @@ def install(session):
             bipartite  for two-mode terms, the node field saying which side
                        each node is on (as in ergm)
             layers     for multilayer terms (L, CMBL, mutualL, twostarL), the
-                       edge field whose values are the layers (as in ergm)
+                       edge field whose values are the layers, or a list of
+                       0/1 edge fields (as in ergm)
             networks   for N(...), the node field saying which network each
                        node is in (as in ergm)
 
@@ -4641,8 +5153,8 @@ def install(session):
             nodes = sorted(sn.nodes, key=lambda n: n._id)
             A = _adjacency(nodes, [(e._n1, e._n2, e._directed) for e in sn.shown_edges()], directed)
             rows.append({"state": st, **stats_of(formula, g, nodes, A, directed, state_values(g, sn, nodes))})
-        from .outformats import Formatted, to_format
-        return Formatted(rows, to_format(session, "table"))
+        from .outformats import Rows, to_format
+        return Rows(rows, to_format(session, "table"))
 
     def state_values(g, s0, nodes):
         """A node field's values as saved in state s0 (temporal models read fields there)."""
@@ -4708,8 +5220,8 @@ def install(session):
         print(f"{len(rows)} statistics over {len(fit.waves)} transitions compared with {samples} simulated steps "
               f"each; " + (f"{len(bad)} outside the model's range: {', '.join(bad[:8])}{' ...' if len(bad) > 8 else ''}"
                            if bad else "none outside the model's range"))
-        from .outformats import Formatted, to_format
-        return Formatted(rows, to_format(session, "table"))
+        from .outformats import Rows, to_format
+        return Rows(rows, to_format(session, "table"))
 
     def gof_chart(rows, title):
         """statnet's plot(gof): per panel (model, degree, esp, distance, or a tergm wave),
@@ -4816,8 +5328,8 @@ def install(session):
                 gof_chart(rows, "Goodness of fit")
             for r in rows:
                 del r["_sims"]
-            from .outformats import Formatted, to_format
-            return Formatted(rows, to_format(session, "table"))
+            from .outformats import Rows, to_format
+            return Rows(rows, to_format(session, "table"))
         prob = fit.parts[0][1]
         _, interval, burnin = fit.mcmc
         rng = np.random.default_rng(seed)
@@ -4875,8 +5387,8 @@ def install(session):
             gof_chart(rows, "Goodness of fit")
         for r in rows:
             del r["_sims"]
-        from .outformats import Formatted, to_format
-        return Formatted(rows, to_format(session, "table"))
+        from .outformats import Rows, to_format
+        return Rows(rows, to_format(session, "table"))
 
     @cmd
     def ergmDiagnostics(fit, chart=True, top=8):
@@ -4922,8 +5434,8 @@ def install(session):
         print(f"{len(S)} networks sampled at the final estimates"
               + (f"; effective sample sizes {min(r['ess'] for r in live):.0f} to {max(r['ess'] for r in live):.0f}"
                  if live else "") + (f"; charts for the first {drawn} statistics" if chart and drawn < len(live) else ""))
-        from .outformats import Formatted, to_format
-        return Formatted(rows, to_format(session, "table"))
+        from .outformats import Rows, to_format
+        return Rows(rows, to_format(session, "table"))
 
     def transition(bases, e_, y0, directed, steps, rng):
         """y1 drawn from a tergm given y0: bases [(operator, term)], e_ their statistics'
@@ -4967,6 +5479,10 @@ def install(session):
         g = session.graph
         n = len(nodes)
         idx = {v: i for i, v in enumerate(nodes)}
+        if multi is not None and multi.layers is not None and multi.field is None:
+            # shortcut: layers from several 0/1 fields aren't written back; write each field's ties if asked
+            raise GuessError("a model whose layers= are several edge fields can't put its networks on the graph: "
+                             "draw them with count= for a table of their statistics")
         lf = g.edge_schema.get(multi.field) if multi is not None and multi.layers is not None else None
         if multi is not None and multi.layers is not None and lf is None:
             raise GuessError(f"the edge field {multi.field!r} is gone; fit again")
@@ -5050,8 +5566,9 @@ def install(session):
         return int(x) if float(x).is_integer() else round(float(x), 6)
 
     @cmd
-    @takes_formula(fit="terms")
-    def simulateERGM(fit, seed=0, coef=None, count=1, save=None, popsize=None):
+    @takes_formula(fit="terms", monitor="terms", constraints="constraints")
+    def simulateERGM(fit, seed=0, coef=None, count=1, save=None, popsize=None, response=None, reference=None,
+                     monitor=None, constraints=None):
         """Replaces the graph's edges with a network drawn from the fitted
         model, keeping the nodes and their positions, so you can see what the
         model thinks networks like this look like; undo() brings the real
@@ -5075,10 +5592,27 @@ def install(session):
             popsize  for an ergmEgo fit, the size of the population to
                      draw (default its pseudo-population's); such a fit
                      always returns the table of statistics
+            response   with a formula and coef=, an edge field of counts:
+                       a valued model, as ergm(..., response=); the draws'
+                       values go in that field
+            reference  with response=, the reference measure, as in ergm
+                       ("Poisson" by default, "Binomial(3)", ...)
+            monitor    more terms to count on each draw, columns after the
+                       model's (valued terms for a valued model, e.g.
+                       transitiveweights); gives the table as count= does
+            constraints  more constraints on the draws, as in ergm(...,
+                         constraints=), on top of the fit's: "edges"
+                         keeps the graph's tie count, "degrees" every
+                         degree (binary ergm fits)
 
-        Example: simulateERGM(edges + triangle, coef=[-2, 0.3])"""
-        fit = as_fit(fit, coef, "simulateERGM")
+        Example: simulateERGM(edges + triangle, coef=[-2, 0.3])
+        Example: simulateERGM("sum + nonzero", coef=[0.3, -1], response="nominations", count=1000, monitor="transitiveweights")"""
+        fit = as_fit(fit, coef, "simulateERGM", response, reference)
         if fit.parts[0][0] == "ego":
+            if constraints is not None:
+                raise GuessError("constraints= isn't available for an ergmEgo fit")
+            if monitor is not None:
+                raise GuessError("monitor= isn't available for an ergmEgo fit")
             if save:
                 raise GuessError("an ergmEgo fit's population isn't the graph's nodes: save= isn't available")
             from .ergmego import draws
@@ -5087,8 +5621,8 @@ def install(session):
                     for k, s in enumerate(S)]
             print(f"{int(count)} network{'s' if count != 1 else ''} of {N} nodes drawn; the ego data's statistics "
                   f"at that size: " + ", ".join(f"{nm} {fit.m[nm] * N / fit.ppopsize:.4g}" for nm in fit.statnames[1:]))
-            from .outformats import Formatted, to_format
-            return Formatted(rows, to_format(session, "table"))
+            from .outformats import Rows, to_format
+            return Rows(rows, to_format(session, "table"))
         if popsize is not None:
             raise GuessError("popsize= is for ergmEgo fits")
         g = session.graph
@@ -5103,28 +5637,44 @@ def install(session):
                 raise GuessError(f"the edge field {fit.response!r} is gone; fit again")
         if not temporal and [n for n in fit.nodes] != g._nodes_list():
             raise GuessError("the graph's nodes have changed since the fit; fit again")
-        if count != 1 or save:
+        prob = None if temporal else fit.parts[0][1]
+        if constraints is not None:
+            if temporal or valued:
+                raise GuessError("constraints= is for binary ergm fits (and formulas with coef=)")
+            cfree, proposal, bounds = read_constraints(
+                constraints, prob.y, fit.nodes, fit.directed,
+                lambda name, numeric: _values(g, fit.nodes, name, numeric), relation(fit.nodes), prob.missing)
+            prob = Problem(prob.y, prob.free & cfree, prob.terms, prob.directed, proposal, bounds, prob.missing)
+        if count != 1 or save or monitor is not None:
             if temporal:
                 raise GuessError("for a tergm fit, simulateTERGM(fit, steps=) draws several steps")
             if int(count) < 1:
                 raise GuessError("count= is how many networks to draw: 1 or more")
-            prob, save = fit.parts[0][1], "sim" if save is True else save
+            save = "sim" if save is True else save
+            mon = [] if monitor is None else parse(monitor, g, fit.nodes, fit.directed, relation=relation(fit.nodes),
+                                                   valued=valued)
+            mnames = [nm for t in mon for nm in t.names]
+            if set(mnames) & set(fit.statnames):
+                raise GuessError(f"monitor= repeats the model's statistics: {', '.join(set(mnames) & set(fit.statnames))}")
             A, moved, _ = simulate(prob, fit.eta, burnin, rng)
             obs, rows, nets = prob.stats(), [], []
             for k in range(int(count)):
                 A, d, _ = simulate(prob, fit.eta, interval, rng, start=A)
                 moved = moved + d
-                rows.append({"draw": k + 1, **{nm: _value(v) for nm, v in zip(fit.statnames, obs + moved)}})
+                ms = (ValuedProblem(A, prob.free, mon, fit.directed, prob.reference).stats() if valued
+                      else abs_stats(mon, A, fit.directed)) if mon else []
+                rows.append({"draw": k + 1, **{nm: _value(v) for nm, v in zip(fit.statnames, obs + moved)},
+                             **{nm: _value(v) for nm, v in zip(mnames, ms)}})
                 if save:
                     nets.append(A.copy())
             if save:
                 save_nets(nets, [f"{save}{k}" for k in range(1, int(count) + 1)], fit.nodes, fit.directed, fld,
                           getattr(fit, "multi", None))
             print(f"{int(count)} networks drawn" + (f"; saved as states {save}1 to {save}{int(count)}" if save else ""))
-            from .outformats import Formatted, to_format
-            return Formatted(rows, to_format(session, "table"))
+            from .outformats import Rows, to_format
+            return Rows(rows, to_format(session, "table"))
         if not temporal:
-            A, _, _ = simulate(fit.parts[0][1], fit.eta, burnin, rng)
+            A, _, _ = simulate(prob, fit.eta, burnin, rng)
             nodes, directed = fit.nodes, fit.directed
         else:
             g_, nodes, y0, directed = network(fit.directed)
@@ -5212,12 +5762,13 @@ def install(session):
                 spells.setdefault(p, []).append((a, int(steps) + 1))
             write_spells(spells, nodes, directed, shown, int(steps) + 1)
         print(f"{len(rows)} steps simulated" + (f"; saved as states {save}1 to {save}{len(rows)}" if save and rows else ""))
-        from .outformats import Formatted, to_format
-        return Formatted(rows, to_format(session, "table"))
+        from .outformats import Rows, to_format
+        return Rows(rows, to_format(session, "table"))
 
-    def egp_model(formula, coef, process, rate, duration, what):
+    def egp_model(formula, coef, process, rate, duration, what, bipartite=None):
         """An ERGM generating process on the graph: (nodes, A, directed, shown edges, terms,
-        statistics' names, weights, rates(D, on, q), its process name)."""
+        statistics' names, weights, rates(D, on, q), its process name, a two-mode network's
+        first-mode mask or None)."""
         if isinstance(formula, Fit):
             if hasattr(formula, "ops"):
                 raise GuessError(f"{what}: a tergm fit's coefficients are per discrete step; give the "
@@ -5235,6 +5786,11 @@ def install(session):
         directed = any(e._directed for e in shown)
         A = _adjacency(nodes, [(e._n1, e._n2, e._directed) for e in shown], directed)
         f, rel = as_formula(formula), relation(nodes)
+        mode1 = None
+        if bipartite is not None:
+            if directed:
+                raise GuessError("two-mode (bipartite) processes are for undirected networks")
+            mode1 = two_mode(g, nodes, A, bipartite)[1]
         ops = tergm_ops(f) if any(t.name in TERGM_OPS for t in f) else None
         want = "CSTERGM" if ops else "CDCSTERGM" if duration is not None else process or "LERGM"
         if (want not in EGP_PROCESSES and not ops and duration is None) or process not in (None, want):
@@ -5244,9 +5800,9 @@ def install(session):
             if duration is not None or any(k not in SEPARABLE for k, _ in ops):
                 raise GuessError(f"{what}: a continuum STERGM joins Form(...) with Persist(...) or Diss(...) "
                                  "(no duration=, Cross or Change)")
-            terms = [op_term(k, b) for k, f_ in ops for b in parse(f_, g, nodes, directed, relation=rel)]
+            terms = [op_term(k, b) for k, f_ in ops for b in parse(f_, g, nodes, directed, relation=rel, mode1=mode1)]
         else:
-            terms = parse(f, g, nodes, directed, relation=rel)
+            terms = parse(f, g, nodes, directed, relation=rel, mode1=mode1)
         names = coef_names(terms)
         e_ = eta(terms, _coef_vector(coef, names))
         form = np.array([op_kind(t) == "Form" for t in terms for _ in t.names], bool) if ops else None
@@ -5257,7 +5813,7 @@ def install(session):
             raise GuessError("rate= scales how fast the process runs: a number above 0")
         lr = math.log(float(rate))
         return (nodes, A, directed, shown, terms, [nm for t in terms for nm in t.names], e_,
-                lambda D, on, q: egp_log_rates(want, D, on, e_, q, form, diss) + lr, want)
+                lambda D, on, q: egp_log_rates(want, D, on, e_, q, form, diss) + lr, want, mode1)
 
     def abs_stats(terms, A, directed):
         """The statistics of A as statnet's summary() counts them (from the empty network's)."""
@@ -5267,7 +5823,8 @@ def install(session):
     @cmd
     @takes_formula(formula="terms", monitor="terms")
     def simulateEGP(formula, coef=None, time=None, events=None, process=None, rate=1, duration=None,
-                    checkpoints=1, logSpaced=False, runs=1, monitor=None, save=True, ranges=False, seed=0):
+                    checkpoints=1, logSpaced=False, runs=1, monitor=None, save=True, ranges=False, seed=0,
+                    bipartite=None):
         """Runs an ERGM generating process from the graph (Butts 2023, as
         ergmgp's simEGP and simEGPTraj): in continuous time, one tie forms
         or dissolves at a time, each pair of nodes at a rate set by the
@@ -5321,10 +5878,15 @@ def install(session):
                          makeSnapshots, temporalReach, plotSpells and
                          showTime read the history
             seed         random seed
+            bipartite    for a two-mode network, the node field saying which
+                         side each node is on (as in ergm): only ties
+                         between the sides form, and two-mode terms
+                         (b1star, gwb1degree, ...) can be used
 
         Example: simulateEGP(edges + esp(0), coef=[-2, 0.5], time=100, checkpoints=10, ranges=true)"""
-        nodes, A, directed, shown, terms, statnames, e_, rates, proc = egp_model(
-            formula, coef, process, rate, duration, "simulateEGP")
+        nodes, A, directed, shown, terms, statnames, e_, rates, proc, mode1 = egp_model(
+            formula, coef, process, rate, duration, "simulateEGP", bipartite)
+        free = None if mode1 is None else mode1[:, None] != mode1[None, :]
         if (time is None) == (events is None):
             raise GuessError("simulateEGP: give time= (how long to run) or events= (how many toggles)")
         by_time = time is not None
@@ -5336,13 +5898,15 @@ def install(session):
         marks = (until + 1) ** (k / K) - 1 if logSpaced else until * k / K
         marks = [0] + (list(marks) if by_time else sorted(set(np.rint(marks).astype(int).tolist())))
         rel = relation(nodes)
-        mon = [] if monitor is None else parse(as_formula(monitor), session.graph, nodes, directed, relation=rel)
+        mon = [] if monitor is None else parse(as_formula(monitor), session.graph, nodes, directed, relation=rel,
+                                               mode1=mode1)
         mnames = [nm for t in mon for nm in t.names]
         s0 = abs_stats(terms, A, directed)
         rng = np.random.default_rng(seed)
         rows, nets, log, end = [], [], [], 0.0
         for r in range(int(runs)):
-            snaps, lg, T = egp_run(rates, terms, A, s0, e_, directed, rng, until, by_time, marks, ranges and r == 0)
+            snaps, lg, T, stuck = egp_run(rates, terms, A, s0, e_, directed, rng, until, by_time, marks,
+                                          ranges and r == 0, free)
             for t, ev, A_, s_ in snaps:
                 rows.append({**({"run": r + 1} if int(runs) > 1 else {}), "time": round(t, 6), "events": ev,
                              **{nm: _value(v) for nm, v in zip(statnames, s_)},
@@ -5362,15 +5926,18 @@ def install(session):
             for p, a in onset.items():
                 spells.setdefault(p, []).append((a, end))
             write_spells(spells, nodes, directed, shown, end)
+        if stuck:
+            print("the process stopped early: no dyad can toggle (every rate is 0: do -inf coefficients forbid every "
+                  "change?)")
         print(f"{proc}: {int(runs)} run{'s' if int(runs) > 1 else ''} to time {end:g}, {rows[-1]['events']} toggles"
               + (" in the last" if int(runs) > 1 else "")
               + (f"; checkpoints saved as states {save}1 to {save}{len(nets)}" if save and nets else ""))
-        from .outformats import Formatted, to_format
-        return Formatted(rows, to_format(session, "table"))
+        from .outformats import Rows, to_format
+        return Rows(rows, to_format(session, "table"))
 
     @cmd
     @takes_formula(formula="terms")
-    def egpHazard(formula, coef=None, process=None, rate=1, duration=None, toggles="all"):
+    def egpHazard(formula, coef=None, process=None, rate=1, duration=None, toggles="all", bipartite=None):
         """The rate at which each pair of nodes would toggle next (form or
         end its tie) under an ERGM generating process, from the graph as it
         is (ergmgp's EGPHazard). Returns a table, fastest first: from, to,
@@ -5387,19 +5954,22 @@ def install(session):
                       simulateEGP
             toggles   "all" pairs, "edges" (ties that would end) or
                       "nulls" (ties that would form)
+            bipartite  for a two-mode network, the node field saying which
+                       side each node is on: only pairs across the sides
 
         Example: egpHazard(edges + esp(0), coef=[-1.5, 0.3]) >> table"""
         if toggles not in ("all", "edges", "nulls"):
             raise GuessError('toggles is "all", "edges" or "nulls"')
-        nodes, A, directed, _shown, terms, _names, _e, rates, _proc = egp_model(
-            formula, coef, process, rate, duration, "egpHazard")
+        nodes, A, directed, _shown, terms, _names, _e, rates, _proc, mode1 = egp_model(
+            formula, coef, process, rate, duration, "egpHazard", bipartite)
         n = len(nodes)
-        ii, jj = np.nonzero(~np.eye(n, dtype=bool) if directed else np.triu(np.ones((n, n), bool), 1))
+        ii, jj = np.nonzero((~np.eye(n, dtype=bool) if directed else np.triu(np.ones((n, n), bool), 1))
+                            & (True if mode1 is None else mode1[:, None] != mode1[None, :]))
         D = np.concatenate([t.all(A, directed) for t in terms], -1)[ii, jj]
         on = A[ii, jj] > 0
         L = rates(D, on, float(abs_stats(terms, A, directed) @ _e))
         keep = {"all": np.ones_like(on), "edges": on, "nulls": ~on}[toggles]
         rows = [{"from": nodes[ii[d]], "to": nodes[jj[d]], "formation": not on[d], "logHazard": round(float(L[d]), 6)}
                 for d in np.flatnonzero(keep)[np.argsort(-L[keep], kind="stable")].tolist()]
-        from .outformats import Formatted, to_format
-        return Formatted(rows, to_format(session, "table"))
+        from .outformats import Rows, to_format
+        return Rows(rows, to_format(session, "table"))
