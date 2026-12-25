@@ -89,15 +89,18 @@ Status: `[ ]` todo · `[x]` done · `[~]` in progress
   baseline (NMI between two runs on the same state) that says which changes are noise.
 - [~] **9. Event timeline.** Nodes as rows, time across, edges as marks (needs a time field, as
   makeSnapshots). `plotSpells` draws ranges this way; point events from a time field are left.
-- [ ] **17. Spell import.** A spell table (onset, terminus, tail, head) or a list of waves straight into
-  ranges (today `addRange` in a loop); GEXF spells.
+- [~] **17. Spell import.** A spell table (onset, terminus, tail, head) or a list of waves straight into
+  ranges (today `addRange` in a loop); GEXF spells. Done 2026-12-25: networkDynamic objects from R files
+  (`makeFromRData`) bring their spells as ranges.
 - [ ] **18. Proximity timeline** (ndtv): nodes as lines whose vertical gaps track graph distance per slice
   (1-D MDS per state, aligned).
 - [ ] **4b. Radial child order.** recenter keeps each node's children in the same angular order (Yee).
 
 ### Later
-- [ ] **19. Time-varying attributes.** A value per spell on one element (networkDynamic's TEAs,
-  `when.*.attrs.match`); per-state fields cover animation today.
+- [x] **19. Time-varying attributes.** A value per spell on one element (networkDynamic's TEAs,
+  `when.*.attrs.match`); per-state fields cover animation today. Done 2026-12-25: `addTimed`, `getTimed`;
+  `showTime` and `makeSnapshots(rule="earliest"/"latest"/"all")` set the values (match networkDynamic);
+  saved with the graph. Left: `when.*.attrs.match`; undo of the spells themselves.
 - [ ] **10. Ego timeline (1.5D).** A node's contacts along a time axis at first contact.
 - [ ] **3. Coherent group motion.** `morph(s, groups=field)`: each group moves rigidly first, then settles.
 - [ ] **5. Staggered starts, duration scaled by motion, optional trails.**

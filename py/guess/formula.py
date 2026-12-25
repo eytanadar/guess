@@ -32,6 +32,9 @@ def takes_formula(**spec):
 def names(kind="terms"):
     """The term names a formula of this kind knows (and the wrappers offset, B, Dyads)."""
     from . import ergm
+    if kind == "latent":                        # ergmm: ergm's terms and the latent ones
+        from .ergmm import LATENT_DOCS
+        return {**ergm.TERM_DOCS, **LATENT_DOCS}
     return ergm.CONSTRAINT_DOCS if kind == "constraints" else ergm.TERM_DOCS
 
 
@@ -71,6 +74,23 @@ def strip_tilde(node):
         while isinstance(getattr(cur, attr), ast.UnaryOp) and isinstance(getattr(cur, attr).op, ast.Invert):
             setattr(cur, attr, getattr(cur, attr).operand)
         cur = getattr(cur, attr)
+
+
+def undot(node, known):
+    """node (an ast term, changed in place) with a dotted term name (ergm.rank's
+    rank.deference, which Python reads as an attribute) as one name."""
+    import ast
+
+    def dotted(x):
+        if isinstance(x, ast.Name):
+            return x.id
+        base = isinstance(x, ast.Attribute) and dotted(x.value)
+        return f"{base}.{x.attr}" if base else None
+    if isinstance(node, ast.Attribute) and dotted(node) in known:
+        return ast.copy_location(ast.Name(dotted(node), ast.Load()), node)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and dotted(node.func) in known:
+        node.func = ast.copy_location(ast.Name(dotted(node.func), ast.Load()), node.func)
+    return node
 
 
 _WORDS = {"true": True, "false": False, "True": True, "False": False, "inf": math.inf, "Inf": math.inf}

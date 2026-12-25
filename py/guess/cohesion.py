@@ -1061,8 +1061,9 @@ def install(session):
         from .timeline import _inside, duration, to_time
         gr = g()
         states = getattr(gr, "states", None) or {}
-        if time is None and before in states and after in states:
-            sides = [gr.state_lookup(s).shown_edges() for s in (before, after)]
+        by_text = {str(k): k for k in states}      # makeSnapshots names states 0, 1, ...: "0" means the same
+        if time is None and str(before) in by_text and str(after) in by_text:
+            sides = [gr.state_lookup(by_text[str(s)]).shown_edges() for s in (before, after)]
         else:
             when, dates = _timing(time, "tieChange")
             w = None if width is None else (duration(width) if dates else float(width))

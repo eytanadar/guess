@@ -76,7 +76,8 @@ _AMBIGUOUS = {"", ".xml", ".txt", ".tab", ".json", ".owl", ".rdf", ".dat", ".tsv
 
 _PACKED = {".gz": "gzip", ".bz2": "bz2", ".xz": "lzma"}
 _ADDS = {".clu": "readPartition", ".vec": "readVector", ".per": "readPermutation", ".cls": "readCluster"}
-_BINARY = {".xlsx": "makeFromExcel", ".xlsm": "makeFromExcel", ".xpt": "makeFromCSV", ".cys": "makeFromCYS", ".gephi": "makeFromGephi"}
+_BINARY = {".xlsx": "makeFromExcel", ".xlsm": "makeFromExcel", ".xpt": "makeFromCSV", ".cys": "makeFromCYS", ".gephi": "makeFromGephi",
+           ".rda": "makeFromRData", ".rdata": "makeFromRData", ".rds": "makeFromRData"}
 
 
 def zip_graphs(path):

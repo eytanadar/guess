@@ -7,8 +7,12 @@ import random
 
 import pytest
 
+from pathlib import Path
+
 from guess import Session
 from tests.test_gython import Recorder
+
+DATA = Path(__file__).resolve().parents[2] / "cookbooks" / "data"
 
 
 def _s():
@@ -106,7 +110,7 @@ def test_wheel_matches_tsna():
         names = val(s, f"makeSnapshots(step=3, window=3, rule='{rule}', start=0, end=18)")
         assert [len(st(n).shown_edges()) for n in names] == edges
         assert [len(st(n).shown_nodes()) for n in names] == nodes
-    assert not s.run("makeSnapshots(rule='earliest')")
+    assert not s.run("makeSnapshots(rule='first')")
 
 
 def test_reach_over_spells_matches_brute_force():
@@ -200,3 +204,13 @@ def test_timeline_charts():
     c = s.rec.of("chart")[-1]
     assert c["title"] == "Transmission timeline" and len(c["series"]) == 9
     assert c["series"][0]["points"] == [[0, 0]] and c["series"][-1]["points"] == [[7, 7], [8, 8]]
+
+
+def test_tie_change_takes_snapshot_names_as_text():
+    s = Session(emit=lambda m: None)
+    s.run(f"makeFromGDF({str(DATA / 'sampson.gdf')!r})")
+    s.run("for e in g.edges:\n    for k, wave in enumerate([e.like1, e.like2, e.like3]):\n        if wave:\n            addRange(e, (k, k + 1))")
+    s.run("makeSnapshots(step=1)")
+    for a, b in [(0, 1), ("0", "1")]:
+        s.run(f"ch = tieChange({a!r}, {b!r})")
+        assert [len(s.ns["ch"][k]) for k in ("formed", "dissolved", "kept")] == [22, 20, 35]

@@ -141,6 +141,9 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
                    for k, snap in (() if subset else g.states.items())],
         "ranges": [["n", nidx[id(x)], iv] if isinstance(x, Node) else ["e", eidx[id(x)], iv]
                    for x, iv in g.ranges.items() if id(x) in nidx or id(x) in eidx],
+        "timed": [["n", nidx[id(x)], f, [[a, b, _jsonable(v)] for a, b, v in sp]] if isinstance(x, Node)
+                  else ["e", eidx[id(x)], f, [[a, b, _jsonable(v)] for a, b, v in sp]]
+                  for x, fs in getattr(g, "timed", {}).items() if id(x) in nidx or id(x) in eidx for f, sp in fs.items()],
         "bends": [[eidx[id(e)], pts] for e, pts in g.bends.items() if id(e) in eidx],
         "messages": [{"nodes": [nidx[id(n)] for n in m._nodes], "edges": [eidx[id(e)] for e in m._edges],
                       **{k: v for k, v in m._look.items() if v is not None}}
@@ -167,6 +170,7 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
     }
     if subset:
         data["ranges"] = []
+        data["timed"] = []
         for n_rec in data["nodes"]:
             n_rec["alive"] = True
     return data
@@ -226,6 +230,9 @@ def load(session, data):
         g.bends[edges[i]] = [tuple(p) for p in pts]
     for kind, i, iv in data.get("ranges", []):
         g.ranges[elem(kind, i)] = [tuple(p) for p in iv]
+    g.timed = {}
+    for kind, i, f, sp in data.get("timed", []):
+        g.timed.setdefault(elem(kind, i), {})[f] = [tuple(p) for p in sp]
     deleted = {(k, i) for k, i in data.get("deleted", [])}
     gone = [e for i, (e, rec) in enumerate(zip(edges, data["edges"])) if not rec["alive"]]
     gone += [n for i, (n, rec) in enumerate(zip(nodes, data["nodes"])) if not rec["alive"]]

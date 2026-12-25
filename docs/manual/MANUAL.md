@@ -466,6 +466,7 @@ and Unix `.Z` files aren't read: unpack those first.
 | `.csv`, `.tsv` | edge table, node table, adjacency matrix or list (as Gephi reads them) | `makeFromCSV("edges.csv", "nodes.csv")` |
 | `.txt` | an edge list split by spaces (`a b` or `a b weight` per line, `#` comments; SNAP), or any of the above | `makeFromFile("edges.txt")` |
 | `.xpt` | SAS transport file (version 5): read as a table, edges or node fields | `makeFromCSV("nodes.xpt", id="row")` |
+| `.rda`, `.RData`, `.rds` | R's saved data: a statnet network (networkDynamic's spells as ranges, its time-varying attributes as timed fields) or a square matrix; a data frame comes back as a table | `makeFromRData("f.rda", "net")` |
 | `.guess` | a saved GUESS session | `makeFromSession("s.guess")` |
 | `.py` | a Gython script (it runs) | `execfile("s.py")` |
 | `.png`, `.jpg`, … | an image, for a background or node images | `setBackgroundImage("map.png")` |
@@ -2929,7 +2930,7 @@ makeFromGDF("sample.gdf")                 # back to the sample graph
 as a string, `ergm("edges + nodematch(club) + gwesp(0.5)")`; both give the
 same formula and the same fit. Inside a model call (the formula arguments
 of `ergm`, `tergm`, `ergmStats`, `ergmGOF`, `simulateERGM`,
-`simulateTERGM`, `simulateEGP`, `egpHazard`, `ergmEgo` and `model(...)`) a name or call joined by `+` is a statnet term, even when the
+`simulateTERGM`, `simulateEGP`, `egpHazard`, `ergmEgo`, `bergm`, `ergmm` and `model(...)`) a name or call joined by `+` is a statnet term, even when the
 same word is a field or a command elsewhere: `degree(1)` is the term (not
 the field `degree`) and `density` the term (not the command); the first
 time a term hides something a note says so. Inside a term's parentheses
@@ -2980,6 +2981,31 @@ makeFromGDF("karate.gdf")                 # weight: contexts two members share
 f = ergm("sum + nonzero + nodematch(club)", response="weight", samples=200)
 f.coef["nodematch.sum.club"]              # stronger ties within a club
 makeFromGDF("sample.gdf")
+```
+
+**Rankings (ergm.rank).** When each node ranks all the others, as the 17
+men of Newcomb's fraternity did week by week, `reference="CompleteOrder"`
+models the rankings (Krivitsky & Butts 2017): every ego's complete order
+of its alters is equally likely when the coefficients are 0. Higher values
+mean preferred (R's `descrank`; `newcomb.gdf` stores 1 for the first
+choice, so turn it round first). `rank.deference` counts an ego ranking j
+over k while j ranks k over the ego, `rank.nonconformity` an ego
+disagreeing with another about a pair (`"localAND"`: only with egos it
+ranks above both, `"local1"`, `"local2"`, `"thresholds"`, `"geometric"`),
+`rank.inconsistency(x)` pairs ranked the other way round in another
+ranking (last week's), and `rank.edgecov(x)` and `rank.nodeicov(field)`
+covariates. The fit is by MCMC, swapping two alters of one ego.
+
+```python
+makeFromGDF("newcomb.gdf")
+Edge.pref = 0
+for e in g.edges: e.pref = 17 - e.rank0
+ergmStats(rank.deference + rank.nonconformity("localAND"), response=pref)
+makeFromGDF("sample.gdf")
+```
+
+```{.python .norun}
+f = ergm(rank.deference + rank.nonconformity("localAND"), response=pref, reference="CompleteOrder")
 ```
 
 **ERGMs from ego data.** A survey that asks each respondent (an ego)
@@ -3058,6 +3084,21 @@ ties. `covariates=[office, seniority]` adds "same value" (text fields) or
 into `latent_group`, a two-step stand-in for Handcock, Raftery and
 Tantrum's (2007) clustered model. The standard errors hold the positions
 fixed, so they are too small; there is no MCMC.
+
+**Bayesian latent space models and ERGMs.** `ergmm(euclidean(d=2, G=3) +
+rreceiver)` is latentnet's model: positions, clusters and random sender,
+receiver or sociality effects (`rsender`, `rreceiver`, `rsociality`) fitted
+together by MCMC with latentnet's priors, beside any dyad-independent ERGM
+terms (`nodematch(group)`). `response=nominations, family="binomial",
+trials=3` or `family="Poisson"` model counts. It prints the posterior means,
+sds and 95% intervals, stores the mean positions in `latent0`, `latent1`
+and, with clusters, each node's membership probabilities in `latent_p0`,
+`latent_p1`, ... (`pieChart([latent_p0, latent_p1, latent_p2])` draws the
+pies). `bergm(edges + kstar(2))` is a Bayesian ERGM (Caimo & Friel 2011, as
+statnet's Bergm): it samples the coefficients' posterior under a normal
+prior (`priorMean=`, `priorSD=`) with several chains; `ergmGOF(fit)`
+simulates each network from its own posterior draw. For both,
+`ergmDiagnostics(fit)` draws the posterior traces.
 
 **Social relations model.** `socialRelations()` splits every ordered pair's
 value y_ij (1/0 for a tie, or an edge weight with `weight=`) into a group
@@ -4890,6 +4931,12 @@ closed intervals, so at exactly a spell's end they still show it.
 - `makeSnapshots()` with no field slices the ranges into states, `step=`
   apart: each shows what is on at its time or, with `window=`, during
   [t, t + window) (`rule="all"`: on throughout).
+- `addTimed(v1, "status", "ill", (3, 8))` gives a field a value for a
+  time (networkDynamic's time-varying attributes): `showTime` and
+  `makeSnapshots` set the field to the value in force (the field's default
+  outside), over a window the earliest one (`rule="latest"` the latest,
+  `rule="all"` only one lasting all of it); `getTimed(v1, "status", 5)`
+  reads it.
 - `temporalReach(v1)`, `temporalPath` and `temporalCentrality` without a
   time field travel over spells (tsna's tPath and tReach): `stepTime=` is
   how long each hop takes, `backward=true` finds who could have reached
@@ -4900,6 +4947,8 @@ closed intervals, so at exactly a spell's end they still show it.
 
 ```python
 spellDurations("nodes")          # v1 is on 1..5, v2 at 3 and over 7..9
+addTimed(v1, "status", "ill", (3, 8))
+getTimed(v1, "status", 5)        # "ill"
 ```
 
 ```{.python .norun}

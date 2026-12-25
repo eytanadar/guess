@@ -159,7 +159,8 @@ def install(session):
                     "2021-03-04" or "2021-03-04 18:00"
             field   a numeric or date field (or its name): show the elements
                     whose value is <= t. Default: the elements whose ranges
-                    contain t (elements without ranges stay visible)
+                    contain t (elements without ranges stay visible), with
+                    timed fields (addTimed) set to their values at t
             window  with a field, show only values within the last window
                     before t (for dates in days, or "12h", "30min", "2w",
                     "3mo", "1y"; default: everything up to t)
@@ -204,6 +205,8 @@ def install(session):
         for e in g._edges_list():
             iv = g.ranges.get(e)
             e.visible = e._n1.visible and e._n2.visible and (True if iv is None else _inside(iv, t))
+        from .ranges import apply_timed
+        apply_timed(g, t)
 
     session.register_command("showTime", showTime)
 

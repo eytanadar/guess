@@ -16,14 +16,14 @@ morning.
 
 | workshop | steps | before (OK/P/G) | after (OK/P/G) | end to end? | what is left |
 |---|---|---|---|---|---|
-| Intro to SNA tools | 31 | 28 / 0 / 1 | 28 / 0 / 1 | yes but step 14 | the R `.Rdata` reader (or ship contig/mids 1993) |
+| Intro to SNA tools | 31 | 28 / 0 / 1 | 28 / 0 / 1 | yes (step 14 since 2026-12-25: `makeFromRData`) | none |
 | statnetWeb | n/a | | | n/a (an app; plan step 9) | the app itself |
 | Intro to ERGMs | 22 | 13 / 2 / 5 | 19 / 2 / 0 | yes, with `highschool-SIMULATED.gdf` for faux.mesa.high | faux.magnolia.high; a density guard (a degenerate fit runs on for minutes) |
 | Advanced ERGMs | 27 | 19 / 3 / 5 | 24 / 2 / 1 | no: step 27 | cohab (over 3000 nodes, SAN, `strat`); `Prod` and a `Sum` weight matrix; the Goeyvaerts data |
 | ERGMs from egocentric data | 17 | 13 / 4 / 0 | 14 / 3 / 0 | yes, on our synthetic school | faux.mesa/magnolia; a Bernoulli-graph overlay on the degree plot |
-| Valued ERGMs | 27 | 4 / 7 / 14 | 14 / 8 / 3 | the ergm.count half, yes; ergm.rank and latentnet, no | valued simulation at chosen coefficients, `B(..., atleast(k))`, `monitor=`, speed of larger valued fits; ergm.rank; latentnet's families, random effects and posterior |
-| Temporal exploration (ndtv, tsna) | 45 | 27 / 11 / 5 | 28 / 12 / 3 | no | four datasets; a spell-table/wave loader and time-varying attributes; proximity timeline; diffusion over time-varying contacts |
-| Intro to TERGMs | 34 | 25 / 5 / 4 | 29 / 4 / 1 | yes but step 6 (moodyContactSim) | a statistics overlay in animations, a proximity timeline, FRS trees by hand; the `tieChange` bug (gap 29) |
+| Valued ERGMs | 27 | 4 / 7 / 14 | 14 / 8 / 3 | the ergm.count half and (since 2026-12-25, `ergmm`) the latentnet half, yes; ergm.rank too (2026-12-25) | valued simulation at chosen coefficients, `B(..., atleast(k))`, `monitor=`, speed of larger valued fits |
+| Temporal exploration (ndtv, tsna) | 45 | 27 / 11 / 5 | 28 / 12 / 3 | no | four datasets; a spell-table/wave loader (time-varying attributes done 2026-12-25); proximity timeline; diffusion over time-varying contacts |
+| Intro to TERGMs | 34 | 25 / 5 / 4 | 29 / 4 / 1 | yes but step 6 (moodyContactSim) | a statistics overlay in animations, a proximity timeline, FRS trees by hand |
 | ERGM generating processes (ergmgp) | 28 | 15 / 12 / 0 | 23 / 4 / 0 | yes, with stand-ins | faux.desert.high; a bipartite constraint for the processes; box plots |
 | Relational events (relevent) | 22 | 18 / 3 / 1 | 18 / 3 / 1 | yes but step 22 | time-varying covariates; box and density charts; event lists to graphs by hand |
 | In-silico REM experiments | 15 | 10 / 3 / 2 | 11 / 3 / 1 | yes but step 15 | time-varying covariates; box and density charts |
@@ -43,22 +43,22 @@ core step). Numbers refer to the table below.
    in-silico box plots, the valued simulation's density plot.
 3. **Dynamic import and time-varying attributes (gap 8's remainder), 6 steps:**
    a spell-table loader (onset, terminus, tail, head), a list of waves to
-   states, TEAs and their per-slice aggregation.
+   states. TEAs and their per-slice aggregation: done 2026-12-25 (`addTimed`,
+   `makeSnapshots(rule="earliest"/"latest")`; networkDynamic files via `makeFromRData`).
 4. **Valued ERGM leftovers (gap 4's remainder), 6 steps (1 B):** simulating a
    valued model from chosen coefficients (`response=`/`reference=` on
    `simulateERGM(formula, coef=)`), `B(terms, atleast(k))`, `monitor=` on
-   simulation, speed of larger valued fits, ergm.rank (B).
-5. **latentSpace extensions (gap 19), 5 steps (2 B):** binomial and Poisson
-   families, random effects, a Bayesian posterior.
+   simulation, speed of larger valued fits; ergm.rank done 2026-12-25.
+5. **latentSpace extensions (gap 19):** done 2026-12-25 (`ergmm`).
 6. **Animation overlays (gap 13's remainder), 4 steps:** a proximity
    timeline, a live statistics overlay (`show.stats`); FRS trees are drawn
    by hand (2 more steps).
 7. **Time-varying REM covariates (gap 3's remainder), 2 steps (2 B).**
 8. **Diffusion over time-varying contacts (gap 28, new), 2 steps.**
 9. **Bipartite constraint in `simulateEGP` (gap 9's remainder), 2 steps.**
-10. **`tieChange` on range snapshots (gap 29, bug), 2 steps.**
+10. **`tieChange` on range snapshots (gap 29, bug):** fixed 2026-12-25.
 11. One step each: `Prod` and a `Sum` weight matrix (gap 10), more than 3000
-    nodes with SAN (gap 22, B), the `.Rdata` reader (gap 24), a density
+    nodes with SAN (gap 22, B), a density
     guard (gap 21), a Bernoulli-graph degree overlay (ego).
 
 ## Gaps, ranked
@@ -71,11 +71,11 @@ audits below); B marks gaps that block a core part of a workshop.
 | 1 | **Workshop datasets** as small derived files with citations: full Florentine (16 families, marriage + business, wealth, priorates), Sampson's monks (3 waves), faux.mesa/magnolia/dixon/desert.high (synthetic; check terms), Coleman, newcomb, emon, karate's faction.id/role, the WTC police calls and classroom data (check sources) | ~30 (B) | new | mostly done 2026-12-24: `florentine-business.gdf` (16 families with Pucci, `wealth`; priorates left out, see cookbooks/data/README.md), `coleman.gdf`, `newcomb.gdf`, `emon.gdf`, `wtc-police-calls.gdf`, `mcfarland-classroom.gdf`, and our own `highschool-SIMULATED.gdf` (`make_school.py`) in place of faux.mesa.high; tests in `py/tests/test_workshop_data.py`. Left: faux.magnolia/dixon/desert.high look-alikes, Goeyvaerts, cohab, `makeSample()` entries; and for the temporal workshops short.stergm.sim, moodyContactSim, McFarland cls33 spells, windsurfers, msm.sim. Re-audit 2026-12-25: `florentine.gdf` plus `addNode("Pucci", wealth=3)` is R's flomarriage (edges -1.609); `karate.gdf` has `factionid` and `role`; 12 steps still wait on data |
 | 2 | **Formula statistics without fitting** (`summary(net ~ terms)`): `ergmStats(formula)` for the graph or each saved state | ~30 | new | done 2026-12-24 (`ergmStats(formula, states=, response=, bipartite=)`; MODEL_DSL_PLAN step 3) |
 | 3 | **REM simulation**: from a fit or given coefficients, new covariates, continuing an observed sequence | ~20 (B) | 4b | done 2026-12-24: `simulateEvents(fit or terms, coef=, prefix=, until=)`, covariates from node fields; left: time-varying covariates |
-| 4 | **Valued ERGMs** (ergm.count): edge-field response, reference measures, valued terms, simulation, GOF | ~12 (B) | 3 | done for counts (2026-12-24): `ergm(..., response=, reference=)`; left: `B()` with a threshold `form=`, ranks (ergm.rank); re-audit 2026-12-25: also simulating a valued model at chosen coefficients (`simulateERGM(formula, coef=)` takes no `response=`/`reference=`), `monitor=`, and speed (karate `sum + nonzero + nodefactor + absdiffcat + nodecovar` ran over 15 minutes) |
+| 4 | **Valued ERGMs** (ergm.count): edge-field response, reference measures, valued terms, simulation, GOF | ~12 (B) | 3 | done for counts (2026-12-24): `ergm(..., response=, reference=)`; left: `B()` with a threshold `form=`, ranks (ergm.rank); re-audit 2026-12-25: also simulating a valued model at chosen coefficients (`simulateERGM(formula, coef=)` takes no `response=`/`reference=`) and `monitor=`; speed fixed 2026-12-25 (that karate model now 13 s) |
 | 5 | **REM terms**: participation shifts, recency, NTDegRec, sender/receiver covariates, fixed coefficients; `pShiftCount` | ~15 (B) | 4b | done 2026-12-24: rem.dyad's terms by name (all but OSPSnd and the group P-shifts), `fixed=`, `pShiftCount` |
 | 6 | **Multi-step TERGM simulation** with tracked statistics, saved as states or time ranges; simulation from a formula and coefficients; several networks at once with a statistics table | ~13 (B) | 4 | done 2026-12-24: `simulateTERGM(fit or formula, steps=, coef=, monitor=, ranges=)` saves states and/or time ranges (spells) and returns the statistics per step; `simulateERGM(fit, count=)`; left: EpiModel's dissolution approximation |
 | 7 | **REM timed likelihood and diagnostics**: exact timing, BIC/AICc, covariance, residuals, ranks, prediction rates | ~11 (B) | 4b | done 2026-12-24: `ordinal=False` with `end=`; AICc, BIC, `cov`, `residuals`, `ranks`, `predicted`, `match` |
-| 8 | **Time ranges as spells**: durations, `makeSnapshots` from ranges (interval, window, rule), temporal paths and reachability over ranges, forward reachable sets, time-varying attributes, spell import (wave lists, spell tables) | ~30 | new (DYNAMIC_PLAN) | done 2026-12-24 (DYNAMIC_PLAN item 16): ranges read as spells [onset, terminus); `spellTable`, `spellDurations(of=edges/spells/dyads/ties/nodes, counts=, start=, end=)`; `makeSnapshots(step=, window=, rule=any/all, start=, end=)` from ranges; `temporalReach/temporalPath/temporalCentrality` over spells with `stepTime=` and `backward=`; matches tsna/networkDynamic on three networks. Left: time-varying attributes, a spell-table/wave-list loader (today `addRange` in a loop); 6 steps (re-audit 2026-12-25) |
+| 8 | **Time ranges as spells**: durations, `makeSnapshots` from ranges (interval, window, rule), temporal paths and reachability over ranges, forward reachable sets, time-varying attributes, spell import (wave lists, spell tables) | ~30 | new (DYNAMIC_PLAN) | done 2026-12-24 (DYNAMIC_PLAN item 16): ranges read as spells [onset, terminus); `spellTable`, `spellDurations(of=edges/spells/dyads/ties/nodes, counts=, start=, end=)`; `makeSnapshots(step=, window=, rule=any/all, start=, end=)` from ranges; `temporalReach/temporalPath/temporalCentrality` over spells with `stepTime=` and `backward=`; matches tsna/networkDynamic on three networks. Time-varying attributes done 2026-12-25 (`addTimed`, `getTimed`, `makeSnapshots(rule=earliest/latest)`). Left: a spell-table/wave-list loader (today `addRange` in a loop; R networkDynamic files load with `makeFromRData`) |
 | 9 | **ergmgp process simulation** (LERGM, CTERGM, CSTERGM, ...), dyad hazards | ~11 (B) | new (was "not planned") | done 2026-12-25: `simulateEGP(formula or fit, coef=, time= or events=, process=LERGM/CRSAOM/CI/DS/CTERGM, duration=, checkpoints=, logSpaced=, runs=, monitor=, save=, ranges=)`, `Form(...) + Persist/Diss(...)` as the continuum STERGM (CDC/CFC as special cases), `egpHazard(..., toggles=)`; hazards equal ergmgp's for all processes, equilibria match ergm; left: an event-log table (spells give it), EGPRateEst (a loop over `runs=`), a bipartite constraint (2 steps) |
 | 10 | **Operator terms**: `F`, `S`, `Symmetrize`, `:`/`*` interactions, `Sum`/`Prod`, `nodecov(~x^2)` | 8 (B) | 2 | done 2026-12-24 except `Prod` and `Sum` with a weight matrix: `F(edges, absdiff(grade) < 1)`, `S(edges + mutual, group == "Turks")`, `S(cycle(4), tails, heads)`, `Symmetrize(terms, "strong")`, `a:b`, `a*b`, `Sum(terms, label, weights=)`, `nodecov(wealth^2)`; statistics and fits match ergm 4.12 |
 | 11 | **tergm operators** Diss, Cross, Change; Form-only fits; EGMME and offsets | ~12 (B) | 4, 2 | done 2026-12-24, EGMME 2026-12-25 (`tergm(..., estimate="EGMME", targets=, target=)`, separable models): `tergm(Form(...) + Persist(...))`, Diss, Cross, Change, one-operator fits, `offset()` with `offsetCoef=`; `ergmGOF(tergm fit)` per wave |
@@ -86,17 +86,17 @@ audits below); B marks gaps that block a core part of a workshop.
 | 16 | **Multilayer and multi-network ERGMs** (L, CMBL, Networks/N, gofN) | 6 (B) | 5 | done 2026-12-25: `ergm(..., layers=relation)` with `L`, layer logic, `CMBL`, `mutualL`, `twostarL`; `ergm(..., networks=field)` with `N(terms, ~lm)`; `ergmGOF` per network (gofN); left: the Goeyvaerts data, gofN's autoplot |
 | 17 | **MCMC diagnostics** (trace, density, autocorrelation) | 3 | 2 | done 2026-12-24 (`ergmDiagnostics`) |
 | 18 | **GOF**: box-plot chart; the model's own terms as rows | 3 | new | done 2026-12-25: model terms as rows; `ergmGOF(fit, chart=true)` draws statnet's panels (boxes of the simulated values, the observed as a line) |
-| 19 | **latentSpace extensions**: Poisson/binomial, random effects, Bayesian posterior | 2 | 8 | open |
+| 19 | **latentSpace extensions**: Poisson/binomial, random effects, Bayesian posterior | 2 | 8 | done 2026-12-25: `ergmm` (clusters, `rsender`/`rreceiver`/`rsociality`, binomial and Poisson, posterior, pies via `latent_p0..`); left: Procrustes alignment across models |
 | 20 | **User-defined terms**: `registerTerm(name, stat, change=None)` in Python | 1 workshop (B) | new (was "not planned") | done 2026-12-25: by name in strings and code, with arguments (a field arrives as an array of its values) and keyword options; fits, statistics, simulation, GOF |
 | 21 | **Small terms and options**: `transitiveties`, `cyclicalties`, `mm`, `levels2=`, `absdiff(pow=)`, `triangles` alias, `gwesp(fixed=true)` accepted, `degree(k, by=)`, `levels=-LARGEST`, `target=`, `init=`, control options | ~10 | 1, 2 | done 2026-12-25 but some control options: `transitiveties`, `cyclicalties`, `mm`, `levels2=` (`mm`, `nodemix`), `absdiff(pow=)`, `degree`/`idegree`/`odegree(k, by=)`, `levels=-LARGEST`/`SMALLEST` (statistics match ergm 4.12), with `triangles`, `gwesp(fixed=true)`, `target=`, `init=`, `maxit=`/`verbose=` (2026-12-24); left: a density guard and effectiveSize, `degree(by=, homophily=true)`, `mm` of two fields or a formula, `levels2=` as a matrix |
 | 22 | **Large networks** (over 3000 nodes; cohab is 50,000) | 1 (B) | new | open |
 | 23 | **Statistics over time** for any measure (transitivity, triad census per slice) | 7 | new | done 2026-12-24: `statsOverTime(states=..., measures=[transitivity, lambda: triadCensus(show=false), "edges + mutual"])`: any command, function or ergm formula per state (tSnaStats, tErgmStats) |
-| 24 | **SNA odds and ends**: dyad census, sna's reciprocity, copy a layout between graphs, R `.Rdata` reader | 4 | 7 | done 2026-12-25 but the `.Rdata` reader: `dyadCensus()`, `reciprocity("dyadic")` (also `dyadic.nonnull`, `edgewise`, `edgewise.lrr`, `correlation`; match sna), `copyLayout(graph)` |
+| 24 | **SNA odds and ends**: dyad census, sna's reciprocity, copy a layout between graphs, R `.Rdata` reader | 4 | 7 | done 2026-12-25, the `.Rdata` reader too (`makeFromRData`): `dyadCensus()`, `reciprocity("dyadic")` (also `dyadic.nonnull`, `edgewise`, `edgewise.lrr`, `correlation`; match sna), `copyLayout(graph)` |
 | 25 | **Cosmetic**: mp4/GIF movies, layout choice in `layoutStates` | 3 | n/a | done 2026-12-25: `startMovie(fps, "m.gif")` (animated GIF) or `"m.mp4"` (where the browser records MP4, else WebM); `layoutStates(layout=kkLayout)`, `layoutStates(weight=w, similarity=true)` |
 | 26 | **Bug: hidden edges in saved states** counted as ties by `tergm`, `tieChange` and others | 6 | n/a | fixed 2026-12-24 for `tergm` (its fits on `makeSnapshots` states match R); `tieChange` still miscounts, see 29 |
 | 27 | **Box-plot and density charts** (`plotBox`, `plotDensity`) | 7 | new | open (re-audit 2026-12-25) |
 | 28 | **Diffusion over time-varying contacts** (rumour spreading over slices; a stochastic transmission tree) | 2 | new | open |
-| 29 | **Bug: `tieChange` on `makeSnapshots` states from ranges** counts no dissolutions: Sampson waves 1 to 2 give "22 formed, 0 dissolved, 55 kept" (truth 22, 20, 35; `ergmStats(states=)` and `tergm` on the same states are right) | 2 | n/a | open (found 2026-12-25) |
+| 29 | **Bug: `tieChange` on `makeSnapshots` states from ranges** counts no dissolutions: Sampson waves 1 to 2 give "22 formed, 0 dissolved, 55 kept" (truth 22, 20, 35; `ergmStats(states=)` and `tergm` on the same states are right) | 2 | n/a | fixed 2026-12-25 (state names matched) |
 
 Notes from the audits:
 - `subgraph(relation == "friends")` drops nodes with no friendship ties
@@ -169,7 +169,7 @@ can't open `.Rdata`.
 | 11 | default plot with labels; circle layout; sna's "target" layout | GUI; `circleLayout()`; `concentricLayout(degree)` | OK |
 | 12 | colour nodes by `female`, set size | `colorize(female)`, `g.nodes.width = ...` | OK |
 | 13 | edge width from an edge attribute | `g.edges.width = ...` per edge from `question` | OK |
-| 14 | load `.Rdata` (`contig_1993`, `mids_1993`) | none | GAP PARTIAL: no R data reader. Ship the two networks as files, or read `.rda` (e.g. with pyreadr) |
+| 14 | load `.Rdata` (`contig_1993`, `mids_1993`) | `makeFromRData("introToSNAinR.Rdata", "contig_1993")` (square matrices load as adjacency) | OK (2026-12-25; not run on the workshop file itself) |
 | 15 | plot without arrows, label size and colour, hide isolates | `(degree == 0).visible = False`; label styling in the GUI | OK / COSMETIC |
 | 16 | reuse one network's coordinates for another (contiguity layout for MIDs) | `copyLayout("contiguity")` (by node name; 2026-12-25) | OK |
 | 17 | interactive layout editing, then save the coordinates | drag in the GUI; positions persist | OK (better than R) |
@@ -386,9 +386,10 @@ workarounds or missing options. COSMETIC = R plotting or plumbing that doesn't m
 **Summary (re-audit 2026-12-25):** the ergm.count half runs: `ergm(..., response=, reference=)` with the valued
 terms, GOF, diagnostics and simulation; statistics and fits match ergm.count on Sampson and the karate club.
 Left: simulating a valued model from coefficients you choose (the reference-distribution demos), `B()`'s
-threshold form, `monitor=` on simulation, ergm.rank, and every latentnet extension (gap 19). The full karate
-model (`sum + nonzero + nodefactor + absdiffcat + nodecovar`) ran over 15 minutes without finishing; R takes
-seconds.
+threshold form, `monitor=` on simulation; ergm.rank is done (3b, 2026-12-25) and the latentnet half runs with `ergmm` (gap 19,
+2026-12-25). Speed fixed 2026-12-25: the full karate model (`sum + nonzero + nodefactor + absdiffcat + nodecovar`)
+now converges in 13 s (it ran over 15 minutes before; R's own fit of it warns "nonidentifiable" and doesn't
+finish).
 
 **Datasets:**
 - Sampson's monks: `cookbooks/data/sampson.gdf` (`like1`-`like3`, `nominations` = their sum, `group`).
@@ -410,21 +411,21 @@ seconds.
 | Binomial(3) fit | `sum + nodematch(group, diff, form="sum")`: within-group tie strength | `ergm("sum + nodematch(group, diff=true, form='sum')", response="nominations", reference="Binomial(3)")` | OK |
 | MCMC diagnostics | Trace and autocorrelation plots | `ergmDiagnostics(fit)` | OK |
 | Valued GOF | Goodness of fit of the valued model | `ergmGOF(fit)`: model statistics, then degrees, ESP and distances of the nonzero network | OK |
-| Poisson fit (karate) | `sum + nodefactor(leader)` with contexts as counts | `ergm("sum + nodefactor(leader)", response="weight")` (-1.217, 1.433; R -1.220, 1.431; 60 s) | OK |
+| Poisson fit (karate) | `sum + nodefactor(leader)` with contexts as counts | `ergm("sum + nodefactor(leader)", response="weight")` (-1.221, 1.439, exact in under 0.1 s; R -1.220, 1.431) | OK |
 | Zero inflation | Add `nonzero` to separate "any tie" from "how strong" | `+ nonzero` (Sampson `sum + nonzero + mutual(form='min')` matches R) | OK |
 | Equivalent forms | `form="nonzero"` versions and the `B()` operator (binary terms applied to a valued net) | `form="nonzero"`, `B(edges + mutual)` | OK |
 | Threshold terms | `B(~edges, ~atleast(k))` and a DiscUnif fit recovering the value proportions | `B(edges, atleast(2))` is refused; the valued term `atleast(2)` gives the same statistic (50); `reference="DiscUnif(0, 3)"` fits | PARTIAL (gap 4) |
 | Valued dyad-dependent terms | `mutual("min")`, `transitiveweights`, `cyclicalweights` | `mutual(form='min')`, `transitiveweights('min','max','min')`, `cyclicalweights(...)` (47, 96, 84, as R) | OK |
-| Covariates on counts | `absdiffcat`, `nodecovar(center, transform="sqrt")` under Poisson | `absdiffcat(factionid)`, `nodecovar(center=true, transform='sqrt')` (statistics equal R's); the full five-term fit didn't finish in 15 minutes | PARTIAL (speed) |
+| Covariates on counts | `absdiffcat`, `nodecovar(center, transform="sqrt")` under Poisson | `absdiffcat(factionid)`, `nodecovar(center=true, transform='sqrt')` (statistics equal R's); `sum + nodecovar(center=true, transform='sqrt')` −1.018, 3.462 (R −1.024, 3.479); the full five-term fit converges in 13 s (2026-12-25) | OK |
 | Simulate + monitor | Simulate 1000 networks' statistics, monitoring an extra statistic (`transitiveweights`); Monte Carlo p-value; density plot | `simulateERGM(fit, count=1000)` (model statistics); no `monitor=`: `save=true` then `ergmStats(..., states=, response=)`; no density chart | PARTIAL |
-| ergm.rank: CompleteOrder | Fit rank-order data (Newcomb) with `rank.nonconformity`, `rank.deference` | none; Newcomb data in `newcomb.gdf` (2026-12-24) | BLOCKER (G8) |
+| ergm.rank: CompleteOrder | Fit rank-order data (Newcomb) with `rank.nonconformity`, `rank.deference` | `ergm(rank.deference + rank.nonconformity("localAND"), response=pref, reference="CompleteOrder")` on `newcomb.gdf` (pref = 17 - rank) | OK (2026-12-25; matches ergm.rank) |
 | latentnet covariate-only | `ergmm(nodematch(group, diff))` compared with `ergm(edges + nodematch(group, diff=TRUE))` | `ergm("edges + nodematch(group, diff=true)")` (exact MLE, dyad-independent) | OK |
-| Latent clusters | `euclidean(d=2, G=3)`: positions plus 3 clusters, Bayesian | `latentSpace(dims=2, groups=3)` (MLE plus two-stage Gaussian clustering; hard assignment, no posterior) | PARTIAL (G7) |
-| Random receiver effect | `+ rreceiver` | none | PARTIAL (G7) |
-| latentnet MCMC diagnostics | Posterior traces | none (no posterior) | PARTIAL (G7, G5) |
-| Pie plot, aligned | Cluster-membership pies, Procrustes-aligned across models | pie node styles exist; only hard memberships; `morph(..., align=true)` aligns layouts | COSMETIC (G7) |
-| Valued latent: binomial | `ergmm(..., response="nominations", family="binomial", trials=3)` | `latentSpace` is binary only | BLOCKER (G7) |
-| Valued latent: Poisson + sociality | `nodefactor(leader) + euclidean(d=2, G=2) + rsociality`, Poisson family | none | BLOCKER (G7) |
+| Latent clusters | `euclidean(d=2, G=3)`: positions plus 3 clusters, Bayesian | `ergmm(euclidean(d=2, G=3))` (2026-12-25; same clusters as latentnet on Sampson) | OK |
+| Random receiver effect | `+ rreceiver` | `ergmm(euclidean(d=2, G=3) + rreceiver)` (2026-12-25) | OK |
+| latentnet MCMC diagnostics | Posterior traces | `ergmDiagnostics(fit)` of an ergmm fit (2026-12-25) | OK |
+| Pie plot, aligned | Cluster-membership pies, Procrustes-aligned across models | `pieChart([latent_p0, latent_p1, latent_p2])` after ergmm (2026-12-25); `morph(..., align=true)` aligns layouts | OK (COSMETIC) |
+| Valued latent: binomial | `ergmm(..., response="nominations", family="binomial", trials=3)` | `ergmm(euclidean(d=2, G=3), response=nominations, family="binomial", trials=3)` (2026-12-25) | OK |
+| Valued latent: Poisson + sociality | `nodefactor(leader) + euclidean(d=2, G=2) + rsociality`, Poisson family | `ergmm(nodefactor(leader) + euclidean(d=2, G=2) + rsociality, response=weight, family="Poisson")` (2026-12-25; its intercept mixes slowly: use a long burnin) | OK |
 
 ---
 
@@ -544,8 +545,7 @@ Counts are the table rows above that cite the gap: rows marked BLOCKER / all row
    Small: `Problem.stats()` and `simulate()` already exist.
 5. **G7: latentSpace extensions (latentnet).** 2 BLOCKER / 6 rows. Poisson and binomial families for
    valued ties; sender, receiver and sociality random effects; a Bayesian MCMC posterior with soft cluster
-   memberships (the pies). Families and random effects extend the likelihood; the posterior is plan
-   step 8.
+   memberships (the pies). Done 2026-12-25: `ergmm` (plan step 8).
 6. **G10: Dyad hazards and rates (EGPHazard, EGPRateEst).** 2 BLOCKER / 3 rows. The hazard is cheap:
    per-dyad change statistics x coefficients from `Problem.change_all`, as a pair table or edge field.
    Rate estimation needs G2.
@@ -556,7 +556,7 @@ Counts are the table rows above that cite the gap: rows marked BLOCKER / all row
    `registerTerm(name, stat, change=None)` that takes Python functions of the adjacency matrix, with the
    change statistic computed as stat(with tie) - stat(without) when none is given. Python speed is fine
    for teaching-sized networks. Today, `edgecov(matrix)` covers terms that don't depend on other ties.
-9. **G8: Rank-order ERGMs (ergm.rank).** 1 BLOCKER / 1 row. The CompleteOrder reference,
+9. **G8: Rank-order ERGMs (ergm.rank).** Done 2026-12-25. 1 BLOCKER / 1 row. The CompleteOrder reference,
    `rank.nonconformity` and `rank.deference`, and the Newcomb data. Needs G1's valued machinery first; low
    priority, as the plan says.
 10. **G12: Workshop datasets.** 1 BLOCKER (Newcomb, with G8) / 8 rows, and every workshop needs one.
@@ -630,7 +630,7 @@ Datasets:
 | 13 | Label edges with their spells | `getRange(e)` into a label field | OK |
 | 14 | Build a dynamic network from a list of matrices (t0, t1, t2) | load each wave, then `remove()`/`addEdge` and `saveState` by script; no "list of networks → states" loader | PARTIAL |
 | 15 | Build one from a spell table (onset, terminus, tail, head) | `makeFromCSV` plus `addRange` in a loop; no spell-table loader | PARTIAL |
-| 16 | compute.animation with slice.par (interval, aggregate.dur, rule) | `makeSnapshots(step=, window=, rule="any"/"all", start=, end=)` over ranges | OK (2026-12-24; earliest/latest pick TEA values, which GUESS lacks) |
+| 16 | compute.animation with slice.par (interval, aggregate.dur, rule) | `makeSnapshots(step=, window=, rule="any"/"all", start=, end=)` over ranges | OK (2026-12-24; earliest/latest pick timed values since 2026-12-25) |
 | 17 | Read the computed coordinates at a time | `loadState(t)`, then `n.x`/`n.y`, or `x[state]` | OK |
 | 18 | Tween frames and render options | `morph(duration=)` | OK |
 | 19 | Layout algorithm for the animation (Kamada-Kawai, MDSJ, Graphviz dot/neato, fixed coordinates) | `layoutStates(layout=kkLayout)` runs any layout in each state, from the last positions (2026-12-25); `revealUpTo` gives fixed coordinates | OK |
@@ -645,7 +645,7 @@ Datasets:
 | 28 | Save the movie as mp4, GIF or LaTeX; d3 options | `startMovie(fps, "m.gif")` or `"m.mp4"` (MP4 where the browser records it; 2026-12-25), `exportHTML(states=True)` | OK (no LaTeX) |
 | 29 | Windsurfers: vertex spells, network size per day, daily density, 1- and 7-day aggregations | node `addRange`, `makeSnapshots(step=1, window=7)`, `statsOverTime(states=true, measures=["nodes", "density"])` | BLOCKER (data), then OK |
 | 30 | vertexDuration histogram | `spellDurations("nodes")` | OK (2026-12-24) |
-| 31 | Time-varying attributes (activate.edge/vertex.attribute, when.*.attrs.match) | per-state field values (`saveState`; `field[state]`); no attribute spells on one element and no "when does x match" query | PARTIAL |
+| 31 | Time-varying attributes (activate.edge/vertex.attribute, when.*.attrs.match) | `addTimed(v, "status", value, (lo, hi))`, `getTimed`; `showTime`/`makeSnapshots` set the values; no "when does x match" query | OK (2026-12-25; match networkDynamic) but the query |
 | 32 | Size, colour or width by a TEA in the animation | set fields per state, then `morph` | OK (per state) |
 | 33 | Styling computed per slice (e.g. betweenness per slice) | `analyzeStates(betweenness)`, then size by it per state | OK |
 | 34 | Edge-age colour effect | script per state | COSMETIC |

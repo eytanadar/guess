@@ -878,7 +878,10 @@ def install(session):
                     reaches after its time (ndtv's aggregate.dur); None takes
                     the moment itself
             rule    over ranges with a window: "any" shows what is on at some
-                    time in the slice, "all" only what is on throughout it
+                    time in the slice, "all" only what is on throughout it;
+                    timed fields (addTimed) take the earliest value in the
+                    slice, with "all" only one lasting all of it, and with
+                    "earliest" or "latest" (shown as "any") that value
             start   over ranges: the first state's time (default: the first
                     onset)
             end     over ranges: no state at or after this time (default:
@@ -887,8 +890,8 @@ def install(session):
         Example: makeSnapshots(year); makeSnapshots(step=1, window=3, rule="all")"""
         import math
         gr = g()
-        if rule not in ("any", "all"):
-            raise GuessError('makeSnapshots: rule is "any" or "all"')
+        if rule not in ("any", "all", "earliest", "latest"):
+            raise GuessError('makeSnapshots: rule is "any", "all", "earliest" or "latest"')
         if time is None:
             return spell_snapshots(gr, step, steps, window, rule, start, end)
         if rule != "any" or start is not None or end is not None:
@@ -942,7 +945,7 @@ def install(session):
         return names
 
     def spell_snapshots(gr, step, steps, window, rule, start, end):
-        from .ranges import _alive, spell_on, spell_window
+        from .ranges import _alive, apply_timed, spell_on, spell_window
         lo, hi = spell_window(gr, start, end)
         if step is not None:
             d = float(step)
@@ -959,12 +962,14 @@ def install(session):
         w = None if window is None else float(window)
         nodes, edges = gr._nodes_list(), gr._edges_list()
         names = []
+        shown = "all" if rule == "all" else "any"
         for T in cuts:
             hi_t = None if w is None else T + w
             for v in nodes:
-                v.visible = spell_on(gr.ranges.get(v), T, hi_t, rule)
+                v.visible = spell_on(gr.ranges.get(v), T, hi_t, shown)
             for e in edges:
-                e.visible = e._n1.visible and e._n2.visible and spell_on(gr.ranges.get(e), T, hi_t, rule)
+                e.visible = e._n1.visible and e._n2.visible and spell_on(gr.ranges.get(e), T, hi_t, shown)
+            apply_timed(gr, T, hi_t, rule)
             name = int(T) if float(T).is_integer() else round(T, 4)
             session.ns["saveState"](name)
             names.append(name)

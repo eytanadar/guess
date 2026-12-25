@@ -16,6 +16,12 @@ Ranges as spells (networkDynamic's onset and terminus; tsna's durations):
     spellDurations("edges")   time each edge is on (or "spells", "dyads", "ties", "nodes")
     plotSpells()              a timeline with a row per edge and a bar per spell
 
+Time-varying values (networkDynamic's TEAs): a field's value on one element for a spell.
+
+    addTimed(v1, "status", "ill", (3, 8))    v1.status is "ill" over [3, 8)
+    getTimed(v1, "status", 5)                "ill"; getTimed(v1, "status") lists the spells
+    showTime(5), makeSnapshots(step=1)        set each timed field to its value then
+
 The spell commands, makeSnapshots(), temporalReach() and the other temporal
 paths read a range lo-hi as the spell [lo, hi): it starts at lo and has ended
 by hi, so "1-3" lasts 2 and a tie on at steps 1 and 2 is "1-3", as in
@@ -151,6 +157,43 @@ def spell_on(iv, lo, hi=None, rule="any"):
     return any((a < hi and b > lo) or (a == b and lo <= a < hi) for a, b in iv)
 
 
+def timed_value(spells, lo, hi=None, rule="any"):
+    """The value of [(onset, terminus, value), ...] (in onset order) at time lo, or over
+    [lo, hi): the earliest there ("any", "earliest"), the latest, or with "all" the one
+    lasting the whole window (networkDynamic's rules). None when there is none."""
+    hits = [v for a, b, v in spells if spell_on([(a, b)], lo, hi, "all" if rule == "all" else "any")]
+    return (hits[-1] if rule == "latest" else hits[0]) if hits else None
+
+
+def _cut(spells, iv):
+    """[(onset, terminus, value)] without the times of the spells iv."""
+    out = []
+    for a, b, v in spells:
+        if a == b:
+            out += [] if spell_on(iv, a) else [(a, b, v)]
+            continue
+        parts = [(a, b)]
+        for lo, hi in iv:
+            if lo < hi:
+                parts = [p for x, y in parts for p in ((x, min(y, lo)), (max(x, hi), y)) if p[0] < p[1]]
+        out += [(x, y, v) for x, y in parts]
+    return out
+
+
+def apply_timed(graph, lo, hi=None, rule="any"):
+    """Set every timed field (addTimed) to its value at lo or over [lo, hi); the field's
+    default where none is in force."""
+    for e, fields in graph.timed.items():
+        if not _alive(graph, e):
+            continue
+        schema = graph.node_schema if isinstance(e, Node) else graph.edge_schema
+        for name, spells in fields.items():
+            f = schema.get(name)
+            if f is not None:
+                v = timed_value(spells, lo, hi, rule)
+                f.set(e, f.default if v is None else v)
+
+
 def spell_window(graph, start=None, end=None):
     """The observation window (start, end): by default from the first onset to the last
     terminus of any node or edge."""
@@ -183,6 +226,9 @@ def _alive(graph, e):
 def install(session):
     g = session.graph
     g.ranges = {}
+    # element -> {field: [(onset, terminus, value)]}, in onset order, not overlapping
+    # shortcut: undo doesn't restore these (only the field values they set); add them to the undo snapshot if asked
+    g.timed = {}
 
     def addRange(obj, spec):
         """Attaches an existence range to nodes or edges, adding to any range
@@ -204,6 +250,46 @@ def install(session):
         Arguments:
             obj  the node or edge"""
         return fmt(g.ranges.get(obj, []))
+
+    def addTimed(obj, field, value, spec):
+        """Gives a field a value on nodes or edges for a time (networkDynamic's
+        activate.vertex.attribute): the value holds over each spell [onset,
+        terminus) of spec, replacing earlier values over that time. showTime(t)
+        and makeSnapshots set the field to the value in force; at other times
+        the field has its default. Saved with the graph.
+
+        Arguments:
+            obj    a node, an edge, or a set or list of them
+            field  the field's name (made if missing, typed by the value)
+            value  the value over that time
+            spec   when: a (onset, terminus) pair, a number (an instant), a
+                   string like "1-3,5-8" or a list of these
+
+        Example: addTimed(v1, "status", "ill", (3, 8))"""
+        from .model import _infer_type
+        name = getattr(field, "name", field)
+        iv = parse(spec)
+        for e in elements_of(obj):
+            if not isinstance(e, (Node, Edge)):
+                continue
+            schema = g.node_schema if isinstance(e, Node) else g.edge_schema
+            if name not in schema:
+                (g.addNodeField if isinstance(e, Node) else g.addEdgeField)(name, _infer_type(value), None)
+            old = g.timed.setdefault(e, {}).get(name, [])
+            g.timed[e][name] = sorted(_cut(old, iv) + [(lo, hi, value) for lo, hi in iv], key=lambda s: s[:2])
+
+    def getTimed(obj, field, at=None):
+        """A field's timed value on a node or edge at a time (addTimed), or
+        with no time all of its spells as (onset, terminus, value).
+
+        Arguments:
+            obj    the node or edge
+            field  the field (or its name)
+            at     the time (default: list every spell)
+
+        Example: getTimed(v1, "status", 5)"""
+        spells = g.timed.get(obj, {}).get(getattr(field, "name", field), [])
+        return list(spells) if at is None else timed_value(spells, float(at))
 
     def mk(op, name, doc):
         def fn(spec):
@@ -362,6 +448,8 @@ def install(session):
     session.register_command("plotSpells", plotSpells)
     session.register_command("addRange", addRange)
     session.register_command("getRange", getRange)
+    session.register_command("addTimed", addTimed)
+    session.register_command("getTimed", getTimed)
     mk("rcontains", "searchContains", "Nodes and edges whose range contains the given range.")
     mk("roverlaps", "searchOverlap", "Nodes and edges whose range overlaps the given range.")
     mk("rcontained", "searchContained", "Nodes and edges whose range lies inside the given range.")

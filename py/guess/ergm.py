@@ -32,7 +32,9 @@ Term names and labels follow statnet's so results can be compared.
 """
 import ast
 import math
+import time
 from collections import defaultdict
+from contextlib import contextmanager
 
 import numpy as np
 
@@ -41,9 +43,32 @@ import re
 
 from .formula import FILTER_OPS, TERGM_OPS, Expr, Formula, Ref, as_formula, takes_formula, term_wrappers
 from .formula import Term as FTerm
-from .model import GuessError, check_time
+from .model import GuessError
+from .model import check_time as session_time
 
 MAX_NODES = 3000
+DEADLINE = [None]          # (time.monotonic() to stop at, seconds): ergm(timeout=)
+
+
+def check_time():
+    """The session's time limit (setTimeLimit), then ergm(timeout=)'s."""
+    session_time()
+    d = DEADLINE[0]
+    if d is not None and time.monotonic() > d[0]:
+        raise GuessError(f"the fit ran past timeout={d[1]:g} seconds without converging: the model may be "
+                         "near-degenerate or the network large; try gwesp instead of triangle, fewer terms, "
+                         "smaller samples=, or a longer timeout= (None: no limit)")
+
+
+@contextmanager
+def deadline(timeout):
+    if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0):
+        raise GuessError("timeout should be a number of seconds (or None: no limit)")
+    DEADLINE[0] = None if timeout is None else (time.monotonic() + timeout, timeout)
+    try:
+        yield
+    finally:
+        DEADLINE[0] = None
 
 
 # ---- terms -------------------------------------------------------------------------
@@ -1467,6 +1492,9 @@ class VDyadic(Term):
         a, b = self.f(np.array([Y[i, j], v], float))
         return (b - a) * (np.ones(1) if self.M is None else self.M[i, j])
 
+    def chain(self, Y, th, directed):
+        return _DyadicChain(self, Y, th, directed) if np.all(np.isfinite(th)) else _VChain(self, th, directed)
+
 
 _MUTUAL = {"min": np.minimum, "nabsdiff": lambda a, b: -np.abs(a - b), "product": np.multiply,
            "geometric": lambda a, b: np.sqrt(a * b)}
@@ -1546,12 +1574,97 @@ class VCovar(Term):
         return np.array([tot / (1 if directed else 2) / max(n - 2, 1)])
 
     def change(self, Y, i, j, v, directed):
-        # shortcut: recomputes the whole statistic (n^2 per proposal); make it local if big valued fits get slow
-        Z = Y.copy()
-        Z[i, j] = v
-        if not directed:
-            Z[j, i] = v
-        return self.stat(Z, directed) - self.stat(Y, directed)
+        c = _CovarChain(self, Y, np.ones(1), directed)
+        return np.array([c.score(Y, i, j, Y[i, j], v)])
+
+    def chain(self, Y, th, directed):
+        return _CovarChain(self, Y, th, directed) if np.all(np.isfinite(th)) else _VChain(self, th, directed)
+
+
+# The valued sampler scores a proposal with one chain per term: score(Y, i, j, old, new)
+# gives theta . change for dyad i, j going from old to new (Y still holds old); accept()
+# follows an accepted move; moved(Y) is the statistics' change since the chain began.
+
+class _VChain:
+    """Any valued term: its own change, dotted with theta."""
+
+    def __init__(self, t, th, directed):
+        self.t, self.dot, self.directed = t, _scorer(th), directed
+        self.acc = np.zeros(len(t.names))
+
+    def score(self, Y, i, j, old, new):
+        self.ch = self.t.change(Y, i, j, new, self.directed)
+        return self.dot(self.ch)
+
+    def accept(self, i, j, old, new):
+        self.acc += self.ch
+
+    def moved(self, Y):
+        return self.acc.copy()
+
+
+class _DyadicChain:
+    """VDyadic: theta . M[i, j] (f(new) - f(old)), with theta . M taken once and f's
+    change memoized; its statistic is cheap to recount whole."""
+
+    def __init__(self, t, Y, th, directed):
+        self.t, self.directed, self.memo = t, directed, {}
+        self.W = (t.M @ th).tolist() if t.M is not None else None
+        self.th = float(th[0])
+        self.s0 = t.stat(Y, directed)
+
+    def score(self, Y, i, j, old, new):
+        d = self.memo.get((old, new))
+        if d is None:
+            a, b = self.t.f(np.array([old, new], float))
+            d = self.memo[(old, new)] = float(b - a)
+        return d * (self.th if self.W is None else self.W[i][j])
+
+    accept = None
+
+    def moved(self, Y):
+        return self.t.stat(Y, self.directed) - self.s0
+
+
+class _CovarChain:
+    """VCovar from running sums: with R_r the sum of node r's (transformed) values, P the
+    sum of R_r^2, Q the sum of squared values, mu the mean value (0 uncentered) and m = n - 1,
+    the statistic is (P - Q - n m (m - 1) mu^2) / (n - 2) (halved undirected), so a move
+    needs only the one or two R_r it touches."""
+
+    def __init__(self, t, Y, th, directed):
+        n = len(Y)
+        T = np.sqrt(Y) if t.sqrt else Y.astype(float)
+        T = np.where(np.eye(n, dtype=bool), 0.0, T)
+        self.R = (T.T if t.which == "in" else T).sum(1).tolist()
+        self.P, self.Q, self.tot = float(np.dot(self.R, self.R)), float((T * T).sum()), float(T.sum())
+        self.sqrt, self.inn, self.center, self.directed = t.sqrt, t.which == "in", t.center, directed
+        self.n, self.th = n, float(th[0])
+        self.div = (1 if directed else 2) * max(n - 2, 1)
+        self.s0 = self.s = self._stat(self.P, self.Q, self.tot)
+
+    def _stat(self, P, Q, tot):
+        n, m = self.n, self.n - 1
+        mu = tot / (n * m) if self.center else 0.0
+        return (P - Q - n * m * (m - 1) * mu * mu) / self.div
+
+    def score(self, Y, i, j, old, new):
+        a, b = (math.sqrt(old), math.sqrt(new)) if self.sqrt else (old, new)
+        ds, R = b - a, self.R
+        rows = (j,) if self.inn else (i,) if self.directed else (i, j)
+        P = self.P + sum((R[r] + ds) ** 2 - R[r] ** 2 for r in rows)
+        self.new = (rows, ds, P, self.Q + len(rows) * (b * b - a * a), self.tot + len(rows) * ds)
+        self.d = self._stat(*self.new[2:]) - self.s
+        return self.th * self.d
+
+    def accept(self, i, j, old, new):
+        rows, ds, self.P, self.Q, self.tot = self.new
+        self.s += self.d
+        for r in rows:
+            self.R[r] += ds
+
+    def moved(self, Y):
+        return np.array([self.s - self.s0])
 
 
 class VBinary(Term):
@@ -1765,6 +1878,9 @@ def term_options(name, kind="terms", valued=None):
                 "Dyads": ("fix", "vary")}.get(name, ())
     if name == "B":
         return ("form",)
+    if kind == "latent" and name in ("euclidean", "rsender", "rreceiver", "rsociality"):
+        from .ergmm import LATENT_KEYWORDS
+        return LATENT_KEYWORDS.get(name, ())
     if name in USER_TERMS:                    # the stat function's keyword parameters
         import inspect
         return tuple(p.name for p in inspect.signature(USER_TERMS[name][0]).parameters.values()
@@ -1775,6 +1891,8 @@ def term_options(name, kind="terms", valued=None):
 def _read_term(t):
     """(name, args, keywords) of one term of a formula; a term or formula as an
     argument (offset(edges), B(edges + mutual)) is read as one."""
+    from .formula import undot
+    t = undot(t, TERM_DOCS)
     if isinstance(t, ast.Name):
         return t.id, [], {}
     if not (isinstance(t, ast.Call) and isinstance(t.func, ast.Name) and all(k.arg for k in t.keywords)):
@@ -2158,16 +2276,18 @@ VTERMS = ("sum, nonzero (edges is nonzero), atleast(k), atmost(k), greaterthan(k
           "transitiveweights(twopath, combine, affect), cyclicalweights(twopath, combine, affect), nodecovar, "
           "nodeocovar, nodeicovar, B(term), and with form=\"sum\" (default) or \"nonzero\": nodematch, "
           "nodemix, nodefactor, nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff, absdiffcat, "
-          "edgecov, sender, receiver")
+          "edgecov, sender, receiver; with reference=\"CompleteOrder\": rank.deference, rank.nonconformity(to, par), "
+          "rank.inconsistency(x), rank.edgecov(x), rank.nodeicov(field)")
 _VFORM = ("nodematch", "nodemix", "nodefactor", "nodeifactor", "nodeofactor", "nodecov", "nodeicov", "nodeocov",
           "absdiff", "absdiffcat", "edgecov", "sender", "receiver")
 _WEIGHTS = ("twopath", "combine", "affect")
 VKEYWORDS = {"sum": ("pow",), "equalto": ("tolerance",), "ininterval": ("open",), "mutual": ("form",),
              "transitiveweights": _WEIGHTS, "cyclicalweights": _WEIGHTS,
              **{t: ("center", "transform") for t in ("nodecovar", "nodeocovar", "nodeicovar")},
-             **{t: ("form",) for t in _VFORM}}
+             **{t: ("form",) for t in _VFORM}, "rank.inconsistency": ("weights", "wtcenter")}
 VTERM_NAMES = ("sum", "nonzero", "atleast", "atmost", "greaterthan", "equalto", "ininterval", "CMP",
-               "transitiveweights", "cyclicalweights", "nodecovar", "nodeocovar", "nodeicovar")
+               "transitiveweights", "cyclicalweights", "nodecovar", "nodeocovar", "nodeicovar", "rank.deference",
+               "rank.nonconformity", "rank.inconsistency", "rank.edgecov", "rank.nodeicov")
 
 
 # what each term counts (hover help inside model calls, help(ergm.gwesp)); its names come from here
@@ -2246,6 +2366,11 @@ nodeocovar: valued: covariance of a node's out-values (directed)
 nodeicovar: valued: covariance of a node's in-values (directed)
 offset(term): the term with its coefficient fixed at offsetCoef= instead of estimated
 B(terms): valued: binary terms counted on the network of nonzero values, e.g. B(edges + mutual)
+rank.deference: ranks (reference="CompleteOrder"; higher values preferred): i ranks j over k but j ranks k over i (negative: mutuality)
+rank.nonconformity(to, par): ranks: i ranks j over k but another ego l ranks k over j; to="all" (default), "localAND" (only when i ranks l over both), "local1", "local2", "thresholds" (par: values l reaches in i's ranking, e.g. [4, 12]), "geometric" (par to the number of alters i ranks above l)
+rank.inconsistency(x): ranks: pairs of alters ranked the other way round in x (another ranking: an edge field); weights= (n x n x n, or a function of three nodes), wtcenter=true
+rank.edgecov(x): ranks: the tendency to rank j high when x is high for i, j
+rank.nodeicov(field): ranks: the tendency to rank nodes high by a numeric node field
 Form(terms): tergm: the terms counted on the ties of either wave (y0 | y1): how ties form
 Persist(terms): tergm: the terms counted on the ties of both waves (y0 & y1): how ties last
 Diss(terms): tergm: minus Persist's statistics: how ties dissolve
@@ -2348,6 +2473,9 @@ def _vterm(name, args, values, nodes, directed, kw=None, relation=None, mode1=No
         center = choice("center", kw.get("center", False), (True, False))
         tr = choice("transform", kw.get("transform", "identity"), ("identity", "sqrt"))
         return VCovar([name], "in" if name == "nodeicovar" else "out", center, tr == "sqrt")
+    if name.startswith("rank."):
+        from .ergmrank import rank_term
+        return rank_term(name, args, kw, values, nodes, directed, relation)
     if name in _VFORM:
         form = choice("form", kw.pop("form", "sum"), ("sum", "nonzero"))
         t = _term(name, args, values, nodes, directed, kw, relation, mode1)
@@ -2442,12 +2570,12 @@ class Reference:
             raise GuessError(f"the {self.name} reference needs whole numbers from {span} as values")
 
 
-REFERENCES = 'Poisson, Binomial(trials), Geometric, DiscUnif(a, b)'
+REFERENCES = 'Poisson, Binomial(trials), Geometric, DiscUnif(a, b), CompleteOrder'
 
 
 def read_reference(spec):
     """reference= as statnet writes it: "Poisson", "Binomial(3)" or "Binomial(trials=3)",
-    "Geometric", "DiscUnif(0, 3)" (case ignored)."""
+    "Geometric", "DiscUnif(0, 3)", "CompleteOrder" (case ignored)."""
     text = str(spec).strip().lstrip("~").strip()
     try:
         name, args, kw = _read_term(ast.parse(text, mode="eval").body)
@@ -2466,6 +2594,9 @@ def read_reference(spec):
     if name == "discunif" and len(args) == 2 and whole and args[0] < args[1] and not kw:
         a, b = args
         return Reference(f"DiscUnif({a}, {b})", a, b, lambda y: 0.0)
+    if name == "completeorder" and not args and not kw:
+        from .ergmrank import OrderReference
+        return OrderReference()
     raise GuessError(f"reference should be one of {REFERENCES}, e.g. \"Binomial(3)\" (trials a whole number)")
 
 
@@ -2663,7 +2794,27 @@ def _simulate_valued(problem, theta, steps, rng, start, every):
     acceptance ratio has h(new) / h(old) beside the model's (Krivitsky 2012)."""
     Y = (problem.y if start is None else start).astype(float)
     ref, directed = problem.reference, problem.directed
-    score = _scorer(np.asarray(theta, float))
+    if ref.name == "CompleteOrder":
+        from .ergmrank import simulate_order
+        return simulate_order(problem, theta, steps, rng, start, every, _scorer(np.asarray(theta, float)))
+    theta = np.asarray(theta, float)
+    chains, at = [], 0
+    for t in problem.terms:
+        th = theta[at:at + len(t.names)]
+        chains.append(t.chain(Y, th, directed) if hasattr(t, "chain") else _VChain(t, th, directed))
+        at += len(t.names)
+    movers = [c for c in chains if c.accept is not None]
+
+    def moved():
+        return np.concatenate([c.moved(Y) for c in chains])
+
+    logh = {}
+
+    def lh(v):
+        r = logh.get(v)
+        if r is None:
+            r = logh[v] = ref.logh(v)
+        return r
     fi, fj = np.nonzero(problem.free)
     N = len(fi)
     delta = np.zeros(problem.k)
@@ -2685,6 +2836,8 @@ def _simulate_valued(problem, theta, steps, rng, start, every):
         jump = rng.integers(ref.lo, ref.hi, size=steps)     # another value: skip over the current one
     else:
         jump = rng.geometric(0.5, size=steps) * np.where(rng.random(steps) < 0.5, -1, 1)
+    # Python numbers: numpy scalars are slow one at a time
+    fi, fj, dyads, pick, u, w, jump = (x.tolist() for x in (fi, fj, dyads, pick, u, w, jump))
     for s in range(steps):
         if s % 20000 == 0:
             check_time()
@@ -2692,19 +2845,22 @@ def _simulate_valued(problem, theta, steps, rng, start, every):
         if pick[s] < 0.5 and e:
             i, j = nz[int(w[s] * e) % e]
         else:
-            i, j = int(fi[dyads[s]]), int(fj[dyads[s]])
-        old = Y[i, j]
+            i, j = fi[dyads[s]], fj[dyads[s]]
+        old = Y.item(i, j)
         new = float(jump[s] + (jump[s] >= old)) if bounded else old + jump[s]
         if ref.lo <= new <= ref.hi:
-            ch = problem.change_value(Y, i, j, new)
-            e2 = e + (new != 0) - (old != 0)
-            logr = (score(ch) + ref.logh(new) - ref.logh(old)
-                    + math.log(pick_p(e2, new != 0) / pick_p(e, old != 0)))
+            logr = 0.0
+            for c in chains:
+                logr += c.score(Y, i, j, old, new)
+            logr += lh(new) - lh(old)
+            if old == 0 or new == 0:                   # else the pick chances cancel
+                logr += math.log(pick_p(e + (new != 0) - (old != 0), new != 0) / pick_p(e, old != 0))
             if logr >= 0 or u[s] < math.exp(logr):
                 Y[i, j] = new
                 if not directed:
                     Y[j, i] = new
-                delta += ch
+                for c in movers:
+                    c.accept(i, j, old, new)
                 if old == 0 and new != 0:
                     index[(i, j)] = len(nz)
                     nz.append((i, j))
@@ -2715,8 +2871,8 @@ def _simulate_valued(problem, theta, steps, rng, start, every):
                         nz[k] = last
                         index[last] = k
         if every and (s + 1) % every == 0:
-            out.append(delta.copy())
-    return Y, delta, out
+            out.append(moved())
+    return Y, moved(), out
 
 
 def _simulate_swaps(problem, theta, steps, rng, start, every):
@@ -2796,14 +2952,36 @@ def _simulate_swaps(problem, theta, steps, rng, start, every):
     return A, delta, out
 
 
-def sample_stats(problems, theta, samples, interval, burnin, rng):
-    """samples x k statistics (summed over the problems), relative to the observed networks."""
+def sample_stats(problems, theta, samples, interval, burnin, rng, guard=False):
+    """samples x k statistics (summed over the problems), relative to the observed networks.
+    guard: stop with DEGENERATE if a chain piles up near the empty or complete network."""
     total = np.zeros((samples, problems[0].k))
     for p in problems:
         A, d0, _ = simulate(p, theta, burnin, rng)
-        _, _, rows = simulate(p, theta, samples * interval, rng, start=A, every=interval)
+        if guard:
+            _guard(p, A)
+        A, _, rows = simulate(p, theta, samples * interval, rng, start=A, every=interval)
+        if guard:
+            _guard(p, A)
         total += d0 + np.array(rows)
     return total
+
+
+DEGENERATE = ("the model looks degenerate: its simulated networks pile up near the {} network, far from the "
+              "observed one, so the fit can't converge. Replace triangle by gwesp(0.5, fixed=true) (kstar by "
+              "gwdegree), drop terms, or hold the tie count with constraints=\"edges\"")
+
+
+def _guard(p, A):
+    """Like statnet's density guard: a chain with over 20 times the observed ties (or total
+    value), nearly every free dyad tied, or almost none of many observed ties."""
+    free = p.free
+    obs, now, full = float(p.y[free].sum()), float(A[free].sum()), int(free.sum())
+    binary = not isinstance(p, ValuedProblem)
+    if now > 20 * max(obs, 5) or (binary and now >= 0.95 * full and obs < 0.5 * full):
+        raise GuessError(DEGENERATE.format("complete" if binary else "largest-valued"))
+    if obs >= 100 and now < obs / 20:
+        raise GuessError(DEGENERATE.format("empty"))
 
 
 # ---- MCMC maximum likelihood --------------------------------------------------------
@@ -2858,7 +3036,7 @@ def mcmc_mle(problems, theta, samples, interval, burnin, rng, maxit=20, est=None
 
     def draw(th):
         e = eta(terms, th)
-        G = sample_stats(problems, e, samples, interval, burnin, rng)
+        G = sample_stats(problems, e, samples, interval, burnin, rng, guard=True)
         H = (sample_stats(cond, e, samples, interval, burnin, rng) if cond else
              np.zeros((1, k)) if obs is None else np.asarray(obs, float)[None, :])
         return G, H
@@ -2924,7 +3102,9 @@ def mcmc_mle(problems, theta, samples, interval, burnin, rng, maxit=20, est=None
         C0 = np.cov(Gt.T).reshape(q, q) + 1e-9 * np.eye(q)
         gap = Gt.mean(0) - target
         far = math.sqrt(max(float(gap @ np.linalg.solve(C0, gap)), 0.0))
-        gamma = _hull_gamma(Gt, target) if stepping else (min(1.0, 2.0 / far) if far > 0 else 0.0)
+        gamma = _hull_gamma(Gt, target)
+        if not stepping:                    # also within two standard deviations of the sample
+            gamma = min(gamma, 2.0 / far if far > 0 else 0.0)
         Hp = H + (1 - gamma) * (mean - H.mean(0))
         # converged when the observed network sits well inside the sample twice running
         inside = inside + 1 if far <= 2.0 else 0
@@ -3196,7 +3376,7 @@ def _lin(X, e):
     return out
 
 
-_DEGENERATE = "the simulated networks don't vary"
+_DEGENERATE = ("the simulated networks don't vary", "looks degenerate")
 
 
 def _mcmc_fit(problems, theta, samples, interval, burnin, rng, maxit, mest, cond, obs, say, how):
@@ -3207,7 +3387,7 @@ def _mcmc_fit(problems, theta, samples, interval, burnin, rng, maxit, mest, cond
     try:
         res = mcmc_mle(problems, theta, samples, interval, burnin, rng, maxit, mest, cond, obs, say=say)
     except GuessError as e:
-        if _DEGENERATE not in str(e):
+        if not any(m in str(e) for m in _DEGENERATE):
             raise
         err = e
     if res is None or not res[3]:                   # fall back on stepping from the same start
@@ -3220,7 +3400,7 @@ def _mcmc_fit(problems, theta, samples, interval, burnin, rng, maxit, mest, cond
                 res = res2
                 how.append("Hummel stepping")
         except GuessError as e:
-            if _DEGENERATE not in str(e) or res is None:
+            if not any(m in str(e) for m in _DEGENERATE) or res is None:
                 raise err or e
     return res
 
@@ -3379,11 +3559,12 @@ def _estimate(problems, estimate, samples, interval, burnin, seed, offsetCoef=No
 
 def _estimate_valued(problems, samples, interval, burnin, seed, offsetCoef=None, init=None, maxit=20,
                      verbose=False, loglik=True):
-    """A valued model's fit by MCMC MLE, as _estimate returns it. There is no MPLE, so the
-    start is contrastive divergence from the reference's own fit of the mean value (the
-    sum coefficient; the others 0), or init=. The log-likelihood is, as statnet reports
-    it, relative to theta = 0 (the reference measure itself), bridged from there; not
-    for Geometric, which has no model at 0."""
+    """A valued model's fit, as _estimate returns it: exact when every term is
+    dyad-independent, else by MCMC MLE. There is no MPLE, so the start is the exact fit of
+    the dyad-independent terms (the others 0), or init= ("CD": contrastive divergence from
+    the reference's own fit of the mean value, the sum coefficient). The log-likelihood
+    is, as statnet reports it, relative to theta = 0 (the reference measure itself),
+    bridged from there; not for Geometric, which has no model at 0."""
     terms = problems[0].terms
     names = coef_names(terms)
     p = len(names)
@@ -3395,13 +3576,29 @@ def _estimate_valued(problems, samples, interval, burnin, seed, offsetCoef=None,
     rng = np.random.default_rng(seed)
     free_vals = np.concatenate([q.y[q.free] for q in problems])
     how, notes = [], []
+    if not any(t.dependent for t in terms) and np.all(np.isfinite(theta[fixed])):
+        r = _exact_valued(problems, theta, fixed)
+        if r is not None:
+            return r
     if not start_given:
         if "sum" in names and not fixed[names.index("sum")]:
             m = min(max(free_vals.mean(), 1e-3), (ref.hi - 1e-3) if math.isfinite(ref.hi) else math.inf)
             theta[names.index("sum")] = {"Poisson": math.log(m), "Geometric": math.log(m / (1 + m))}.get(
                 ref.name, math.log(m / (ref.hi - m)) if ref.name.startswith("Binomial") else 0.0)
-        theta = cd_start(problems, theta, ~fixed, samples, rng, say=say)
-        how.append("contrastive divergence start")
+        indep = np.array([not t.dependent for t in terms for _ in t.coef_names])
+        r = None
+        if indep.any() and not (isinstance(init, str) and init.upper() == "CD"):
+            # as the binary MPLE start: the dyad-independent terms' exact fit, the others 0
+            # (contrastive divergence can land in a far, heavy-valued phase MCMC can't leave)
+            part = [ValuedProblem(q.y, q.free, [t for t in terms if not t.dependent], q.directed, ref)
+                    for q in problems]
+            r = _exact_valued(part, theta[indep], fixed[indep])
+        if r is not None:
+            theta[indep] = r["theta"]
+            how.append("start: the dyad-independent terms' exact fit")
+        else:
+            theta = cd_start(problems, theta, ~fixed, samples, rng, say=say)
+            how.append("contrastive divergence start")
     theta, cq, it, ok, est_, G = _mcmc_fit(problems, theta, samples, interval, burnin, rng, maxit, ~fixed, None,
                                            None, say, how)
     cov = np.full((p, p), np.nan)
@@ -3420,6 +3617,93 @@ def _estimate_valued(problems, samples, interval, burnin, seed, offsetCoef=None,
               + f"), {ref.name} reference")
     return {"theta": theta, "cov": cov, "method": method, "notes": notes, "loglik": ll, "fixed": fixed,
             "nobs": len(free_vals), "samples": G + observed, "observed": observed,
+            "statnames": [nm for t in terms for nm in t.names]}
+
+
+def _exact_valued(problems, theta, fixed, iterations=100):
+    """A dyad-independent valued model's exact MLE (no MCMC): each dyad's value has its own
+    distribution, h(v) exp(theta . g_d(v)) / Z_d, and dyads with the same covariates share
+    it, so Newton's method runs over those groups and values. The support is cut where
+    the distribution has no mass left (unbounded references). None (the caller fits by
+    MCMC instead) for a term it can't tabulate or when Newton doesn't settle (an estimate
+    off at infinity)."""
+    terms, ref = problems[0].terms, problems[0].reference
+    names = coef_names(terms)
+    if not all(isinstance(t, (VDyadic, VBinary)) for t in terms):
+        return None
+    top = max(float(q.y[q.free].max(initial=0)) for q in problems)
+    hi = ref.hi if math.isfinite(ref.hi) else 4 * top + 30
+    theta, est = theta.copy(), ~fixed
+    while True:
+        vals = np.arange(ref.lo, hi + 1, dtype=float)
+        logh = np.array([ref.logh(v) for v in vals])
+        rows, obs = [], []                  # per free dyad: each term's covariates; its value's index
+        for q in problems:
+            ii, jj = np.nonzero(q.free)
+            cols = [np.ones((len(ii), 1)) if t.M is None else t.M[ii, jj] if isinstance(t, VDyadic)
+                    else t.base.all(np.zeros(q.y.shape), q.directed)[ii, jj] for t in terms]
+            rows.append(np.hstack(cols))
+            obs.append((q.y[ii, jj] - ref.lo).astype(int))
+        X, ob = np.vstack(rows), np.concatenate(obs)
+        U, grp, cnt = np.unique(X, axis=0, return_inverse=True, return_counts=True)
+        grp = grp.ravel()
+        F, at = [], 0                       # G[group, value, statistic]
+        for t in terms:
+            k = len(t.names)
+            fv = t.f(vals) if isinstance(t, VDyadic) else (vals != 0).astype(float)
+            F.append(fv[None, :, None] * U[:, None, at:at + k])
+            at += k
+        G = np.concatenate(F, 2)
+        if G.size > 2e7:
+            return None                     # too many covariate groups to tabulate: MCMC
+        gobs = G[grp, ob].sum(0)
+
+        def fit_at(th):
+            L = G @ th + logh
+            m = L.max(1, keepdims=True)
+            P = np.exp(L - m)
+            Z = P.sum(1, keepdims=True)
+            P /= Z
+            E = np.einsum("pv,pvk->pk", P, G)
+            D = G - E[:, None, :]
+            C = np.einsum("pvk,pvl->kl", D * (cnt[:, None] * P)[:, :, None], D)
+            ll = float(th @ gobs - cnt @ (np.log(Z[:, 0]) + m[:, 0]))
+            return ll, gobs - cnt @ E, C, P[:, -1]
+
+        ll, g, C, tail = fit_at(theta)
+        for _ in range(iterations):
+            Ce = C[np.ix_(est, est)]
+            if np.any(np.diag(Ce) <= 1e-12):
+                return None                 # a statistic the model can't vary: MCMC says why
+            step = np.linalg.solve(Ce, g[est])
+            for _ in range(40):
+                th2 = theta.copy()
+                th2[est] += step
+                r2 = fit_at(th2)
+                if r2[0] >= ll - 1e-10:
+                    break
+                step /= 2
+            theta, (ll, g, C, tail) = th2, r2
+            if np.max(np.abs(step)) < 1e-9:
+                break
+        else:
+            return None
+        if math.isfinite(ref.hi) or tail.max() < 1e-12:
+            break
+        if hi > 4000:
+            return None
+        hi *= 2                              # mass left at the cut: widen the support and refit
+    cov = np.full((len(names), len(names)), np.nan)
+    cov[np.ix_(est, est)] = np.linalg.inv(C[np.ix_(est, est)])
+    notes = []
+    loglik = None
+    if ref.proper:
+        loglik = ll - fit_at(np.zeros(len(theta)))[0]
+        notes.append("The log-likelihood is relative to the reference measure (every coefficient 0), as statnet "
+                     "gives it: compare it only between models with the same reference.")
+    return {"theta": theta, "cov": cov, "notes": notes, "loglik": loglik, "fixed": fixed, "nobs": len(ob),
+            "method": f"maximum likelihood (the terms are dyad-independent: exact, without MCMC), {ref.name} "
+                      "reference", "samples": None, "observed": sum(q.stats() for q in problems),
             "statnames": [nm for t in terms for nm in t.names]}
 
 
@@ -3646,7 +3930,7 @@ def install(session):
     @takes_formula(formula="terms", constraints="constraints")
     def ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None,
              constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=20, verbose=False,
-             loglik=True, response=None, reference=None, layers=None, networks=None):
+             loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600):
         """Fits an exponential random graph model to the graph: how likely each
         tie is given the rest of the network and the nodes' fields. A positive
         estimate means networks with more of that statistic are more likely
@@ -3760,7 +4044,8 @@ def install(session):
                        by MCMC, which takes 16 more samples (bridge
                        sampling)
             response   an edge field of counts: fits a valued ERGM
-                       (Krivitsky 2012) to its values (no edge: 0) by MCMC,
+                       (Krivitsky 2012) to its values (no edge: 0), exactly
+                       when every term is dyad-independent, else by MCMC,
                        with the valued terms sum, nonzero (edges is
                        nonzero), atleast(k), atmost(k), greaterthan(k),
                        equalto(k, tolerance=0), ininterval(lower, upper,
@@ -3811,6 +4096,11 @@ def install(session):
                        N(mutual, ~0 + factor(network)) (one coefficient
                        per network). ergmGOF(fit) checks each network
                        (statnet's gofN)
+            timeout    the most seconds the fit may take (default 600;
+                       None: no limit): a fit that hasn't converged by then
+                       stops with an error. A model whose simulated
+                       networks fill up (or empty out) stops sooner, with
+                       a message saying it looks degenerate
 
         Example: ergm("edges + nodematch(dept) + gwesp(0.5)", constraints="bd(maxout=5)")"""
         formula = as_formula(formula)
@@ -3823,7 +4113,7 @@ def install(session):
             raise GuessError("a multi-network model (networks=) isn't for two-mode networks yet")
         if response is not None:
             return valued_ergm(formula, response, reference, estimate, samples, interval, burnin, seed, bipartite,
-                               constraints, offsetCoef, missing, init, target, maxit, verbose, loglik)
+                               constraints, offsetCoef, missing, init, target, maxit, verbose, loglik, timeout)
         if reference is not None:
             raise GuessError("reference= is for valued models: give the edge field with response=")
         g, nodes, A, directed = network()
@@ -3843,8 +4133,9 @@ def install(session):
             constraints, A, nodes, directed, lambda name, numeric: _values(g, nodes, name, numeric), rel, miss, mode1)
         prob = Problem(A, free & cfree, terms, directed, proposal, bounds, miss)
         samples, interval, burnin = mcmc_defaults(len(A), samples, interval, burnin)
-        r = _estimate([prob], estimate, samples, interval, burnin, seed, offsetCoef, init, target, maxit, verbose,
-                      loglik)
+        with deadline(timeout):
+            r = _estimate([prob], estimate, samples, interval, burnin, seed, offsetCoef, init, target, maxit, verbose,
+                          loglik)
         title = (f"ERGM: {formula}\n{len(nodes)} nodes, {int(A.sum() if directed else A.sum() / 2)} ties, "
                  f"{'directed' if directed else 'undirected'}"
                  + (f", {int(prob.missing.sum())} dyads missing" if prob.missing.any() else "")
@@ -3870,7 +4161,7 @@ def install(session):
         return mode1[:, None] != mode1[None, :], mode1       # only ties between the modes can form
 
     def valued_ergm(formula, response, reference, estimate, samples, interval, burnin, seed, bipartite,
-                    constraints, offsetCoef, missing, init, target, maxit, verbose, loglik):
+                    constraints, offsetCoef, missing, init, target, maxit, verbose, loglik, timeout):
         from .model import EDGE, as_field
         for name, v in (("missing", missing), ("target", target)):
             if v is not None:
@@ -3907,7 +4198,8 @@ def install(session):
         prob = ValuedProblem(Y, free & cfree, terms, directed, ref)
         ref.check(Y, prob.free)
         samples, interval, burnin = mcmc_defaults(len(nodes), samples, interval, burnin, valued=True)
-        r = _estimate_valued([prob], samples, interval, burnin, seed, offsetCoef, init, maxit, verbose, loglik)
+        with deadline(timeout):
+            r = _estimate_valued([prob], samples, interval, burnin, seed, offsetCoef, init, maxit, verbose, loglik)
         m = _pairs(len(Y), directed)
         title = (f"ERGM: {formula}\n{len(nodes)} nodes, {int((Y[m] != 0).sum())} nonzero ties, "
                  f"{'directed' if directed else 'undirected'}; values: {f.name}, {ref.name} reference"
@@ -4481,8 +4773,9 @@ def install(session):
         ("<state> Form~edges"). Returns the table.
 
         Arguments:
-            fit      the result of ergm(...) or tergm(...), or a model
-                     formula with coef=
+            fit      the result of ergm(...), bergm(...) (each network
+                     from its own posterior draw, as Bergm's bgof) or
+                     tergm(...), or a model formula with coef=
             samples  how many networks to simulate
             seed     random seed for the simulation
             coef     the coefficients of a formula given as fit, one per
@@ -4530,9 +4823,14 @@ def install(session):
         rng = np.random.default_rng(seed)
         A, moved, _ = simulate(prob, fit.eta, burnin, rng)
         sims, stats = [], []
+        draws = getattr(fit, "draws", None)
+        draws = None if draws is None else draws.reshape(-1, draws.shape[-1])
         for _ in range(int(samples)):
-            A, d, _ = simulate(prob, fit.eta, interval, rng, start=A)
-            moved = moved + d
+            if draws is not None:                      # bergm: each network from its own posterior draw (bgof)
+                A, moved, _ = simulate(prob, draws[rng.integers(len(draws))], burnin, rng)
+            else:
+                A, d, _ = simulate(prob, fit.eta, interval, rng, start=A)
+                moved = moved + d
             sims.append(A.copy())
             stats.append(moved.copy())
         # the model's own statistics first (they should fit: the MLE matches them on average)
@@ -4592,11 +4890,14 @@ def install(session):
         and a density chart per statistic. Returns the table.
 
         Arguments:
-            fit    the result of ergm(...) or tergm(...) fitted by MCMC
+            fit    the result of ergm(...) or tergm(...) fitted by MCMC, or
+                   of bergm(...) or ergmm(...) (the posterior's traces)
             chart  false skips the charts
             top    the most statistics to chart (the table has all)
 
         Example: ergmDiagnostics(fit)"""
+        if hasattr(fit, "diagnostics"):                # bergm and ergmm fits: posterior traces
+            return fit.diagnostics(session, chart, top)
         _check_fit(fit)
         S = getattr(fit, "samples", None)
         if S is None:

@@ -16,7 +16,8 @@ Re-rank after each piece.
 | ergm.count | `ergm(..., response=, reference=)` (step 3) |
 | ergm.ego, egor | `egoSample`, `egoData`, `egoDegrees`, `egoMixing`, `ergmEgo` (step 6) |
 | tergm | `tergm` with Form, Persist, Diss, Cross, Change (Krivitsky & Handcock 2014; step 4), `simulateTERGM`, `ergmGOF` of a tergm fit |
-| latentnet | `latentSpace` (Hoff, Raftery & Handcock; `groups=` for the cluster model) |
+| latentnet | `ergmm` (Bayesian: `euclidean(d, G)` clusters, `rsender`/`rreceiver`/`rsociality`, Bernoulli/binomial/Poisson; step 8); `latentSpace` (maximum likelihood) |
+| Bergm | `bergm` (exchange algorithm; `ergmGOF` is bgof; step 8) |
 | relevent | `relationalEvents` (Butts 2008; rem.dyad's terms, ordinal and temporal likelihoods; step 4b), `simulateEvents`, `pShiftCount` (tsna) |
 | networkDynamic, tsna, ndtv | time ranges and saved states, `temporalPath`, `temporalReach`, `temporalCentrality`, `temporalMotifs`, `morph`, `startMovie` |
 | statnetWeb | GUESS's own interface; a statnetWeb-style app is step 9 |
@@ -129,10 +130,18 @@ on karate didn't mix either). Change statistics of `nodecovar` and
 `transitiveweights` are computed over the affected rows (n^2 per
 proposal), fine to a few hundred nodes.
 
-### 3b. Ranks (ergm.rank)
-ergm.rank's terms for rank-order data (Krivitsky & Butts 2017): the
-`CompleteOrder` reference, `rank.inconsistency`, `rank.deference`,
-`rank.nonconformity`, `rank.edgecov`; the Newcomb data. Not started.
+### 3b. Ranks (ergm.rank): done 2026-12-25
+`ergm(..., response=field, reference="CompleteOrder")` with `rank.deference`,
+`rank.nonconformity(to, par)` (all, localAND, local1, local2, thresholds,
+geometric), `rank.inconsistency(x, weights=, wtcenter=)`, `rank.edgecov(x)`,
+`rank.nodeicov(field)` (py/guess/ergmrank.py; Krivitsky & Butts 2017). Higher
+values are preferred (R's descrank). MCMC swaps two alters of one ego; changes
+are counted over that ego's row. Dotted term names now read in formulas.
+`ergmStats` equals ergm.rank 4.1.2's summary() on Newcomb exactly; the week-0
+and week-1 fits are within R's standard errors (tests/test_ergm_rank.py); a
+17-node fit takes about a minute, as in R.
+Left: `wtname=` (R ignores it in names); one field in `rank.nodeicov`; ties in
+a ranking (CompleteOrder needs complete orders).
 
 ### 4. tergm beyond formation/persistence: done (2026-12-24)
 - tergm 4's operators in formula form: `tergm(Form(...) + Persist(...),
@@ -245,9 +254,19 @@ variants, `gtrans` options, conditional uniform graphs (`rguman`: fixed dyad
 census). Skip 3D plots.
 
 ### 8. Bayesian versions
-- latentnet's MCMC posterior (positions with uncertainty), if `latentSpace`
-  is maximum likelihood only (check)
-- Bayesian ERGM (Bergm: exchange algorithm, Caimo & Friel 2011)
+- latentnet's MCMC posterior: done 2026-12-25, `ergmm(euclidean(d=2, G=3) +
+  rreceiver)` (py/guess/ergmm.py): dyad-independent ergm terms, clusters,
+  sender/receiver/sociality random effects, Bernoulli, binomial and Poisson
+  ties, latentnet's default priors; Procrustes-aligned positions, Stephens'
+  relabelling, membership probabilities in `latent_p0..` for `pieChart`;
+  `ergmDiagnostics` draws the traces. Posterior means match latentnet 2.12
+  (tests/test_ergmm.py). Left: dyad-dependent terms, the normal family,
+  `gof.ergmm`, MKL positions
+- Bayesian ERGM: done 2026-12-25, `bergm(formula, priorMean=, priorSD=)`
+  (py/guess/bergm.py): Caimo & Friel's exchange algorithm with adaptive
+  direction sampling; `ergmGOF(fit)` simulates from posterior draws (bgof),
+  `ergmDiagnostics(fit)` draws the traces. Posteriors match Bergm 6.0
+  (tests/test_bergm.py). Left: curved terms and offsets
 - btergm (bootstrap TERGM, Leifeld, Cranmer & Desmarais 2018)
 
 ### 9. A statnetWeb-style app (after 1 to 8)
@@ -261,7 +280,9 @@ coefficient table), MCMC diagnostics, goodness of fit, simulation
 - MCMC diagnostics: keep the sampled statistics during fitting and chart
   their traces and densities (also in step 2)
 - an `ergmGOF` box-plot chart (simulated against observed): done 2026-12-25, `ergmGOF(fit, chart=true)`
-- optional: an R `.rda` reader for statnetWeb users' own data
+- optional: an R `.rda` reader for statnetWeb users' own data: done 2026-12-25,
+  `makeFromRData(file, name)` (networks, networkDynamic spells and time-varying
+  attributes, square matrices, data frames as tables; tests/test_rdata.py)
 
 ### ergmgp (ERGM generating processes): done 2026-12-25
 `simulateEGP` and `egpHazard` (STATNET_WORKSHOPS gap 9): continuous-time

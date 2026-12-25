@@ -485,6 +485,8 @@ class _Transformer(ast.NodeTransformer):
     def _formula(self, e, kind):
         """e in term position: terms become __gterm__ calls; anything else is ordinary code."""
         from .formula import names, term_wrappers
+        from .formula import undot
+        e = undot(e, names(kind))
         if isinstance(e, ast.BinOp) and isinstance(e.op, (ast.Add, ast.Sub, ast.Mult, ast.Pow)):   # a*b, a:b
             return ast.copy_location(ast.BinOp(left=self._formula(e.left, kind), op=e.op,
                                                right=self._formula(e.right, kind)), e)

@@ -21,6 +21,7 @@ small networks whose results you can compare with the literature:
 | `karate.gdf` | Zachary's karate club: 34 members of a university club that split in two after a dispute between the instructor (`m1`) and the club's officer (`m34`). `club` says which side each joined; `factionid` (−2 to 2) and `role` are from Zachary's paper. Edge `weight` is the number of contexts in which two members met. |
 | `florentine.gdf` | Marriage ties among 15 leading families of Renaissance Florence (Padgett and Ansell 1993). `wealth` is each family's wealth in thousands of lira (Breiger and Pattison 1986). |
 | `sampson.gdf` | Sampson's 18 novices in a monastery: whom each liked most at three times (`like1`–`like3`), `nominations` (how many times, 1–3), and `group` (Loyal, Turks, Outcasts). Directed. |
+| `newcomb.gdf` | Newcomb's fraternity (Newcomb 1961; Nordlie 1958): 17 men in a University of Michigan house, fall 1956, who ranked each other every week. One directed edge per ordered pair, with edge fields `rank0` to `rank15` (week 9 missing; 1 is the first choice). |
 | `highschool-SIMULATED.gdf` | **Simulated**: 200 students in a made-up school, with `grade` (7–12), `sex` and `race`, from a model with homophily and friends of friends (`make_school.py`). For learning ERGMs, not for findings. |
 | `southern-women.gdf` | Davis, Gardner and Gardner's two-mode data: 18 women and the 14 social events (`E1`–`E14`) each attended. `kind` is `woman` or `event`. |
 | `adamic-glance.gdf` | Links among 40 influential US political blogs in 2004, with each blog's `leaning`. Directed. |
@@ -2014,11 +2015,11 @@ limit. Each term then nudges the counts:
 
 - `sum` adds up the counts; its coefficient shifts every pair's expected
   count.
-- `nonzero` counts the pairs that met at all. At −4.17, it says many more
+- `nonzero` counts the pairs that met at all. At −4.15, it says many more
   pairs never met than a Poisson count would give: most members simply
   never crossed paths.
-- `nodematch(club)` adds up the counts within each faction. At 0.78,
-  members of the same faction share about e^0.78^ ≈ 2.2 times as many
+- `nodematch(club)` adds up the counts within each faction. At 0.77,
+  members of the same faction share about e^0.77^ ≈ 2.2 times as many
   contexts as members of different factions.
 
 Does the model reproduce the club? `ergmGOF` simulates counts from it and
@@ -2045,10 +2046,10 @@ v2
 ```
 
 With a binomial reference the coefficients are log-odds of a nomination
-at any one time. Between groups, −2.68 means about a 6% chance
-(e^−2.68^ / (1 + e^−2.68^)). Within a group, add the group's term: the
+at any one time. Between groups, −2.69 means about a 6% chance
+(e^−2.69^ / (1 + e^−2.69^)). Within a group, add the group's term: the
 Loyal opposition named each other about 39% of the time, the Turks 47%
-and the Outcasts 55%. The three groups Sampson saw are real, and the
+and the Outcasts 56%. The three groups Sampson saw are real, and the
 Outcasts, the smallest, were the closest.
 
 **How it works.** Krivitsky (2012) extends the ERGM from ties to counts:
@@ -2406,6 +2407,115 @@ interaction; slices like `x[1:3]` are unaffected.
 (ERGM)](#is-it-homophily-or-just-friends-of-friends-ergm-advanced) and
 [How do ties form, and how long do they last?
 (TERGM)](#how-do-ties-form-and-how-long-do-they-last-tergm-advanced).
+
+## How sure are we about an ERGM? (Bayesian ERGM) [Advanced]{.level}
+
+**You have** a small network and an ERGM. **You want** to know not just
+the best estimate of each coefficient but the range of values the data
+allow, without leaning on large-sample approximations.
+
+::: ingredients
+**Ingredients:** `florentine.gdf` · `bergm` · `ergmDiagnostics` · `ergmGOF`
+:::
+
+Fifteen families and twenty marriages are not much data. A Bayesian fit
+(Caimo and Friel 2011, statnet's Bergm) gives a whole distribution for
+each coefficient, a *posterior*, from a prior (by default a wide normal
+around 0) and the data:
+
+```python
+makeFromGDF("florentine.gdf")
+b = bergm(edges + gwesp(0.5), iterations=300, seed=1)
+b
+```
+
+The posterior mean for `edges` is −1.54, with 95% of the posterior
+between −2.32 and −0.76. For `gwesp` it is −0.03, between −0.62 and
+0.54: the marriages give no sign of a pull toward triangles, either way.
+`ergm` gives nearly the same point estimates (−1.47 and 0.03); what
+`bergm` adds is a range that doesn't assume a large sample.
+
+```python
+ergmDiagnostics(b)
+ergmGOF(b)
+```
+
+`ergmDiagnostics` draws each chain's trace and the posterior densities:
+the chains should overlap and wander without trend. `ergmGOF` simulates
+each network from a different posterior draw, so its ranges carry the
+uncertainty in the coefficients too.
+
+**How it works.** The likelihood of an ERGM can't be computed, so
+ordinary Bayesian samplers can't be used. The *exchange algorithm*
+proposes new coefficients, simulates a network from them, and accepts
+or rejects by comparing that network's statistics with the observed
+ones; the unknown constants cancel. Several chains help each other
+propose (adaptive direction sampling). An acceptance rate of about 0.2
+is healthy.
+
+**Variations.** `priorMean=[-1, 0]` and `priorSD=[2, 1]` set an
+informative prior. `iterations=1000` (the default) gives smoother
+posteriors and takes a few minutes here. `simulateERGM(b)` simulates at
+the posterior mean.
+
+**Pitfalls.** It is slow: each step simulates a network. Curved terms
+with an estimated decay and offsets aren't supported yet. Check the
+trace plots before reading the numbers.
+
+## When people rank each other (rank ERGM) [Advanced]{.level}
+
+**You have** rankings: each person put everyone else in order. **You
+want** to know what shapes the orders: do people rank the same way as
+each other, and do they rank those who rank them highly?
+
+::: ingredients
+**Ingredients:** `newcomb.gdf` · `ergmStats` · `ergm(reference="CompleteOrder")`
+:::
+
+Newcomb (1961) housed 17 men who had not met in a university house and
+had each rank all the others every week. `newcomb.gdf` holds the ranks
+as edge fields `rank0` (week 0) to `rank15`, with 1 the first choice.
+statnet's ergm.rank (Krivitsky and Butts 2017) models a whole set of
+rankings. It reads higher values as preferred, so turn the ranks round
+first:
+
+```python
+makeFromGDF("newcomb.gdf")
+Edge.pref = 0
+for e in g.edges:
+    e.pref = 17 - e.rank0
+ergmStats(rank.deference + rank.nonconformity("localAND"), response=pref)
+```
+
+`rank.deference` counts *unreturned* preference: i ranks j above k, but j
+ranks k above i. There are 844 such triples in week 0.
+`rank.nonconformity("localAND")` counts disagreement with people one
+likes: i ranks j above k, while l, whom i ranks above both, puts k
+above j. There are 4305. Fit them:
+
+```python
+r0 = ergm(rank.deference + rank.nonconformity("localAND"), response=pref, reference="CompleteOrder")
+r0
+```
+
+Both are negative (−0.16 and −0.019). Already in the first week, the men
+tended to rank highly those who ranked them highly, and to agree with
+the men they liked about everyone else.
+
+**How it works.** `reference="CompleteOrder"` says each person's values
+are a complete ranking. The fit samples other rankings by swapping two
+people in one person's order, and finds the coefficients under which
+the observed rankings are typical.
+
+**Variations.** Week 1 with week 0 as a baseline: set `e.pref1 = 17 -
+e.rank1` and add `rank.inconsistency(pref)`, which counts the pairs whose
+order changed. `rank.edgecov` and `rank.nodeicov` bring in covariates.
+`rank.nonconformity("all")`, `"local1"`, `"local2"` and
+`"thresholds"` are other ways of counting disagreement.
+
+**Pitfalls.** Each person must rank everyone (a complete order). The
+fit takes about half a minute for 17 people and grows quickly with
+size.
 
 ## Is this pattern more than chance? [Intermediate]{.level}
 
@@ -4017,6 +4127,52 @@ networks (500 nodes) take several seconds, and the fit may stop before it
 fully converges.
 
 # Case studies
+
+## Groups and positions with uncertainty (latentnet) [Advanced]{.level}
+
+**You have** a network that seems to fall into groups. **You want**
+positions and groups for each node with a measure of how sure they are,
+and a model that allows some nodes to be more popular than others.
+
+::: ingredients
+**Ingredients:** `sampson.gdf` · `ergmm`
+:::
+
+`latentSpace` (above) finds the most likely positions. `ergmm`, after
+statnet's latentnet (Handcock, Raftery and Tantrum 2007), samples them
+in a Bayesian model: nodes sit in a space, ties are likelier between
+nearby nodes, and the positions come from a mix of clusters.
+
+```python
+makeFromGDF("sampson.gdf")
+lat = ergmm(euclidean(2, G=3) + rreceiver, seed=1)
+lat
+latent_group >> color
+```
+
+`euclidean(2, G=3)` asks for two dimensions and three clusters;
+`rreceiver` gives each monk his own popularity, so a monk named by many
+doesn't have to sit in the middle. The clusters recover Sampson's
+groups exactly: the 7 Young Turks, the 7 Loyal opposition and the 4
+Outcasts, though the model was never told them. The receiver variance,
+1.04, says popularity differs a good deal between monks.
+
+**How it works.** The model is fitted by Markov chain Monte Carlo: each
+monk's position, the coefficients, cluster memberships and variances
+are updated in turn. Positions are rotated to match between draws, and
+cluster labels are matched so they mean the same thing throughout.
+`latent_p0`, `latent_p1`, ... hold each node's probability of belonging
+to each cluster: `pieChart([latent_p0, latent_p1, latent_p2])` shows
+how sure each assignment is.
+
+**Variations.** `rsender` and `rsociality` are other random effects.
+Counts work too: `ergmm(euclidean(2, G=3), response=nominations,
+family="binomial", trials=3)`. Add ordinary terms such as
+`nodematch(group)` to model a known group directly. `ergmDiagnostics(lat)`
+shows the traces.
+
+**Pitfalls.** Cluster labels are arbitrary: compare memberships, not
+numbers. Only dyad-independent terms can be added.
 
 ## Case study: the karate club split [Intermediate]{.level}
 
