@@ -439,7 +439,7 @@ def _call_param(session, code, a):
     ctx = _call_context(code[:a])
     if not ctx:
         return None
-    func, arg, k = ctx
+    func, arg, k = ctx[:3]
     fn = session.ns.get(func)
     m = re.match(r"\s*([A-Za-z_]\w*)\s*=(?!=)", arg)
     if m:

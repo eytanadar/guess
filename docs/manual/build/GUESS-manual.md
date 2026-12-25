@@ -97,7 +97,10 @@ in `upload/` and is kept in the browser, so a later visit can read it again
 (`makeFromPajek("upload/foo.net")`) until you remove it here or *Start
 fresh*. Files your code writes stay in the tab's memory only. The desktop
 app reads files from your disk, so it keeps uploads by their name alone
-and only until you close it.
+and only until you close it. Either name works in both: `"upload/foo.net"`
+and `"foo.net"` find the same uploaded file, so code written in the browser
+runs in the desktop app and the other way round (a file of your own or a
+bundled dataset already called `foo.net` keeps that short name).
 
 If you want to run your own copy, on a laptop with no network or on your
 group's web server, see [Deploying GUESS](#deploying-guess).
@@ -461,6 +464,8 @@ and Unix `.Z` files aren't read: unpack those first.
 | `.tlp` | Tulip | `makeFromTLP("f.tlp")` |
 | `.dl` | UCINET DL | `makeFromDL("f.dl")` |
 | `.csv`, `.tsv` | edge table, node table, adjacency matrix or list (as Gephi reads them) | `makeFromCSV("edges.csv", "nodes.csv")` |
+| `.txt` | an edge list split by spaces (`a b` or `a b weight` per line, `#` comments; SNAP), or any of the above | `makeFromFile("edges.txt")` |
+| `.xpt` | SAS transport file (version 5): read as a table, edges or node fields | `makeFromCSV("nodes.xpt", id="row")` |
 | `.guess` | a saved GUESS session | `makeFromSession("s.guess")` |
 | `.py` | a Gython script (it runs) | `execfile("s.py")` |
 | `.png`, `.jpg`, … | an image, for a background or node images | `setBackgroundImage("map.png")` |
@@ -1997,6 +2002,13 @@ dept.distinct                         # the departments, in that order
 dept >> color(palette="pajek", order="count")   # this time only: the largest first
 ```
 
+Whole-number classes colored with `"pajek"` get Pajek's color for their
+number, as Pajek draws a partition (class 0 cyan, 1 yellow, 2 lime green),
+whichever classes there are. `order="rank"` sorts them and starts at the
+palette's first color instead: with classes 7 to 10,
+`cls >> color(palette="pajek", order="rank")` makes 7 cyan, 8 yellow and so
+on. For other palettes `"rank"` is the same as `"value"`.
+
 The order is saved with the session. A binned field (`degree.bin(5)`)
 already has one, its bins from low to high.
 
@@ -2080,7 +2092,7 @@ palettes()                              # every palette, with a preview of each
 | sequential | `Blues`, `Greens`, `Greys`, `Oranges`, `Purples`, `Reds`, `BuGn`, `BuPu`, `GnBu`, `OrRd`, `PuBu`, `PuBuGn`, `PuRd`, `RdPu`, `YlGn`, `YlGnBu`, `YlOrBr`, `YlOrRd`; `viridis`, `inferno`, `magma`, `plasma`, `plasma_mid`, `cividis`, `turbo`, `warm`, `cool`, `cubehelix`; Vega's `tealblues`, `teals`, `browns`, `warmgreys`, `goldgreen`, `goldorange`, `goldred`, `lightgreyred`, `lightgreyteal`, `lightmulti`, `lightorange`, `lighttealblue`, `darkblue`, `darkgold`, `darkgreen`, `darkmulti`, `darkred` |
 | diverging | `BrBG`, `PRGn`, `PiYG`, `PuOr`, `RdBu`, `RdGy`, `RdYlBu`, `RdYlGn`, `Spectral`, `blueorange` |
 | cyclical | `rainbow`, `sinebow` |
-| categorical | `category10`, `tableau10`, `observable10`, `Accent`, `Dark2`, `Paired`, `Pastel1`, `Pastel2`, `Set1`, `Set2`, `Set3`, `category20`, `category20b`, `category20c`, `tableau20`; `pajek` (Pajek's 40 partition colors, in Pajek's order) |
+| categorical | `category10`, `tableau10`, `observable10`, `Accent`, `Dark2`, `Paired`, `Pastel1`, `Pastel2`, `Set1`, `Set2`, `Set3`, `category20`, `category20b`, `category20c`, `tableau20`; `pajek` (Pajek's 40 partition colors, in Pajek's order; a whole-number field gets the color of each class's number, as Pajek draws a partition: class 0 cyan, 1 yellow, 2 lime green) |
 
 Names ignore case, so `"rdbu"` is `"RdBu"`. Vega's long names work too
 (`"redblue"`, `"yellowgreenblue"`), as do matplotlib's `"tab10"` and
@@ -2748,29 +2760,154 @@ rest of the network. The formula is written as in statnet's `ergm`, terms
 joined with `+`: `edges`, `mutual`, `triangle`, `ttriple`, `ctriple`,
 `kstar(k)`, `istar(k)`, `ostar(k)`, `gwesp(decay)`, `gwdegree(decay)`,
 `gwidegree`, `gwodegree`, `degree(k)`, `isolates`, `nodematch(field)`,
-`nodecov(field)`, `nodeicov`, `nodeocov`, `absdiff(field)` and
-`nodefactor(field)`. `sender` and `receiver` give every node but the first
+`nodecov(field)`, `nodeicov`, `nodeocov`, `absdiff(field)`,
+`nodefactor(field)` and `edgecov(relation)`, and also:
+
+- dyad-independent: `density`, `asymmetric`, `nodemix(field)` (one term per
+  pair of values, the first pair the baseline), `nodeifactor`, `nodeofactor`,
+  `absdiffcat(field)`, `dyadcov(relation)` (directed: `mutual`, `utri`,
+  `ltri` parts);
+- degrees: `idegree(k)`, `odegree(k)`, `degrange(from, to)`, `idegrange`,
+  `odegrange`, `concurrent` (a list such as `degree([1, 2])` gives one term
+  each);
+- shared partners and triads: `esp(k)`, `dsp(k)`, `nsp(k)`, `gwdsp(decay)`,
+  `gwnsp(decay)`, `m2star`, `transitive`, `intransitive`, `cycle(k)`,
+  `triadcensus`, `balance`. On directed networks the shared-partner terms
+  take `type="OTP"` (the default), `"ITP"`, `"OSP"` or `"ISP"`, e.g.
+  `gwesp(0.5, type="OSP")`. statnet's `transitive` and `intransitive` count
+  two-paths i→j→k closed (or not) by i→k, and GUESS matches those numbers;
+- two-mode networks, with `ergm(formula, bipartite=kind)` naming the field
+  that says which side each node is on (the first mode is its first value):
+  `b1factor`, `b2factor`, `b1cov`, `b2cov`, `b1star(k)`, `b2star(k)`,
+  `gwb1degree(decay)`, `gwb2degree(decay)`. Only ties between the modes vary.
+
+Factor terms (`nodefactor`, `nodeifactor`, `nodeofactor`, `nodemix`,
+`nodematch`, `b1factor`, `b2factor`) take `levels=[...]`, the values to
+keep; `levels=-1` drops the first value (statnet's default) and
+`levels=true` keeps them all. `nodematch(field, diff=true)`
+gives each value its own homophily term (`nodematch.grade.7`, ...); a value
+no tie could match (a group of one) gets −∞, as in statnet. `edgecov` takes
+a value for every pair of nodes: another graph's name (its ties, nodes
+matched by name), `edgecov(clubs, "overlap")` for one of its edge fields, an
+edge field of this graph, or a matrix from `readMatrix`. On directed
+networks `gwesp` counts transitive shared partners (statnet's OTP,
+`gwesp.OTP.fixed.0.5`). `sender` and `receiver` give every node but the first
 its own out-tie and in-tie effect, so `"edges + sender + receiver + mutual"`
 is Holland & Leinhardt's p1 model (directed networks, up to 200 nodes;
 coefficients `sender.<node>`, `receiver.<node>`). When no term depends on other ties the fit is an exact
 logistic regression; otherwise it's by MCMC maximum likelihood
-(`estimate="MPLE"` for the faster pseudo-likelihood). `ergmGOF(fit)`
-compares networks simulated from the model with the real one on degrees,
-shared partners and distances; `simulateERGM(fit)` replaces the edges with a
-simulated network (`undo()` brings them back). `tergm(formation,
+(`estimate="MPLE"` for the faster pseudo-likelihood); a fit by MCMC
+reports its log-likelihood, AIC and BIC by bridge sampling (Hunter &
+Handcock 2006; `loglik=false` skips it). If the MCMC doesn't converge from
+the MPLE, `ergm` tries again with Hummel, Hunter & Handcock's stepping;
+`init="CD"` starts from contrastive divergence instead, `init=[...]` or
+`init={"edges": -2}` from given coefficients, `target=[...]` fits to given
+statistics instead of the network's, `maxit=` caps the iterations and
+`verbose=true` prints each one.
+
+More of statnet's estimation options:
+
+- `constraints=`, statnet's constraints joined by `+` (as code or a string): `"edges"` (the tie
+  count is fixed), `"degrees"` (every degree), `"bd(maxout=3)"` (degree
+  bounds: `maxout`, `maxin`, `minout`, `minin`), `"blockdiag(dept)"`,
+  `"blocks(dept, levels2=[[a, b]])"`, `"fixallbut(x)"` (only the dyads of
+  relation `x` vary), `"Dyads(fix=nodematch(dept))"` or `Dyads(vary=...)`,
+  `"egocentric(field)"` and `"observed"`. A statistic the constraints hold
+  constant gets 0, as in statnet; simulations keep the constraints;
+- `offset(term)` fixes a coefficient at its value in `offsetCoef=`;
+  `offsetCoef="-inf"` forbids the statistic (`offset(triangle)`: no
+  triangles at all). Offsets print as "fixed";
+- `missing=` marks ties nobody observed: an edge field (edges where it is
+  true, or has no value, mark their pair unobserved) or the nodes whose ties
+  are unknown. The MPLE leaves those pairs out; the MLE samples them,
+  conditional on the observed ties (Handcock & Gile 2010);
+- curved terms: `gwesp(0.5)` and the other gw terms hold the decay fixed
+  (`fixed=true` may be written out); `gwesp(fixed=false)` or `gwesp()`
+  estimate it too (coefficients `gwesp` and `gwesp.decay`; the number, if
+  given, is where it starts). `triangles` is `triangle`.
+
+`ergmDiagnostics(fit)` checks the MCMC as statnet's `mcmc.diagnostics`: for
+each statistic of the last sample, the observed value, the sample's mean,
+spread, autocorrelation and effective size, with a trace and a density
+chart (the sample itself is `fit.samples`, columns `fit.statnames`).
+`ergmGOF(fit)` compares networks simulated from the model with the real one
+on the model's own statistics, then on degrees, shared partners and
+distances; `simulateERGM(fit)` replaces the edges with a simulated network
+(`undo()` brings them back). Both also take a formula with given
+coefficients, `simulateERGM(edges + triangle, coef=[-2, 0.3])`.
+`ergmStats(formula)` gives a formula's observed statistics without fitting
+(statnet's `summary(net ~ ...)`), for the graph or, with `states=[...]`,
+for each saved state. `tergm(formation,
 persistence, states)` fits a separable temporal ERGM to saved states: one
 model for ties that form, one for ties that last. Written from the
 published methods (Hunter & Handcock 2006; Snijders et al. 2006; Morris,
-Handcock & Hunter 2008; Hummel, Hunter & Handcock 2012; Krivitsky &
-Handcock 2014), up to 3000 nodes; estimates match statnet's on its test
+Handcock & Hunter 2008; Hummel, Hunter & Handcock 2012; Handcock & Gile
+2010; Krivitsky & Handcock 2014), up to 3000 nodes; estimates match statnet's on its test
 networks.
 
 ```python
 makeFromGDF("karate.gdf")
-f = ergm("edges + nodematch(club) + gwesp(0.5)")
+f = ergm(edges + nodematch(club) + gwesp(0.5))
 f.coef["nodematch.club"]                  # homophily once closure is allowed for
 ergmGOF(f)                                # what the model misses
 makeFromGDF("sample.gdf")                 # back to the sample graph
+```
+
+**Formulas are objects.** The formula can be written as code, as above, or
+as a string, `ergm("edges + nodematch(club) + gwesp(0.5)")`; both give the
+same formula and the same fit. Inside a model call (the formula arguments
+of `ergm`, `tergm`, `ergmStats`, `ergmGOF`, `simulateERGM`, and
+`model(...)`) a name or call joined by `+` is a statnet term, even when the
+same word is a field or a command elsewhere: `degree(1)` is the term (not
+the field `degree`) and `density` the term (not the command); the first
+time a term hides something a note says so. Inside a term's parentheses
+names are ordinary code again, fields first: `nodecov(degree)` is the
+degree field. A variable holding a formula keeps its meaning. The fit
+keeps its formula as `f.model`, which prints as the string and can be
+changed as R's `update()` does:
+
+```python
+makeFromGDF("karate.gdf")
+base = model(edges + nodematch(club))     # a formula kept for later
+f = ergm(base + nodefactor(club))
+f2 = ergm(f.model - nodefactor(club))     # drop a term
+ergmStats(f.model + triangle + kstar(2))  # the statistics, no fit
+ergm.gwesp(0.5)                           # a term written outside a model call
+makeFromGDF("sample.gdf")
+```
+
+`constraints=` is written the same way, `constraints=bd(maxout=3) + edges`.
+Misspelt terms and options are reported with the term's name (`unknown
+term 'nodmatch'; did you mean nodematch?`, `gwesp has no option typ=`;
+options are checked before the line runs), and the console's completion
+offers term names inside model calls and fields inside a term's
+parentheses; hovering a term shows what it counts.
+
+**Valued ERGMs (counts).** When ties carry counts (contexts shared, times
+named), `ergm(formula, response=field)` models the values themselves
+(Krivitsky 2012, statnet's ergm.count). `reference=` says how a dyad's
+value is distributed when every coefficient is 0: `"Poisson"` (the
+default), `"Binomial(3)"` (at most 3), `"Geometric"` or `"DiscUnif(0, 3)"`.
+`sum` plays the part of `edges` for the values and `nonzero` counts the
+ties (extra zeros). `atleast(k)`, `atmost(k)`, `equalto(k)` and
+`ininterval(a, b)` count values in a range. `mutual(form="min")` measures
+reciprocity, `transitiveweights` (directed: also `cyclicalweights`)
+closure, and `nodecovar` how much some nodes have stronger ties overall.
+`nodematch`, `nodefactor`, `nodecov`, `absdiff`, `edgecov` and the other
+dyad-independent terms take `form="sum"` (the values) or
+`form="nonzero"`, and `B(terms)` applies binary terms to the network of
+nonzero ties. There is no pseudo-likelihood for counts, so the fit is by
+MCMC from a contrastive-divergence start. Its log-likelihood is measured
+from the reference model, as statnet reports it, so compare it only
+between models with the same reference. `ergmGOF` checks the model's own
+statistics, then the degrees, shared partners and distances of the
+nonzero ties. `simulateERGM` writes simulated counts into the field.
+
+```python
+makeFromGDF("karate.gdf")                 # weight: contexts two members share
+f = ergm("sum + nonzero + nodematch(club)", response="weight", samples=200)
+f.coef["nodematch.sum.club"]              # stronger ties within a club
+makeFromGDF("sample.gdf")
 ```
 
 **Latent space models.** `latentSpace()` gives every node a position in an
@@ -3234,7 +3371,10 @@ blockDensity(dept, permutations=200)
 - *Node-level tests.* `nodeTTest(y, group)` compares two groups' means,
   `nodeAnova(y, group)` several groups (F and r²), and
   `nodeRegression(y, [x1, ...])` regresses a node field on others. The
-  p-values come from shuffling y among the nodes.
+  p-values come from shuffling y among the nodes. With `logistic=true` a
+  yes/no field (0/1 or true/false) is the outcome of a logistic regression,
+  as SAS's PROC LOGISTIC or R's `glm` fit it: coefficients, standard errors,
+  Wald p-values, odds ratios, AIC and McFadden's r².
 - *Network autocorrelation.* `autocorrelation(field)` gives Moran's I (above
   −1/(n−1) when tied nodes are alike) and Geary's C (below 1 when they are
   alike). `joinCounts(field)` is `mixingMatrix(field)` with the counts expected
@@ -3243,8 +3383,11 @@ blockDensity(dept, permutations=200)
   on others plus the average of each node's neighbours' values (a network
   autocorrelation model, fitted by maximum likelihood). rho says how
   strongly a value leans towards the neighbours'; `model="error"` lets the
-  unexplained parts be shared along ties instead (lambda). It tests both
-  against ordinary regression. A large rho means tied nodes resemble each
+  unexplained parts be shared along ties instead (lambda), and
+  `model="both"` fits both at once, as R's `lnam` does with two weight
+  matrices; `errors=` gives the second (another graph's name, an edge field
+  or a matrix: e.g. friends for the influence, shared clubs for the
+  errors). It tests each against ordinary regression. A large rho means tied nodes resemble each
   other; it can't tell influence from people choosing similar partners.
 - *Density by groups.* `blockDensity(field)` prints the density of ties within
   and between groups, beside the whole network's density, and tests whether
@@ -3820,6 +3963,8 @@ the modularity:
 | `labelPropagationClusters(field)` | very fast; given a field, spreads its values to the nodes without one |
 | `eigenvectorClusters()`, `fluidClusters(count)`, `voronoiClusters()` | spectral; exactly `count` groups; around central nodes (the groups' `.seeds`) |
 | `spinglassClusters()`, `optimalClusters()`, `cohesiveBlocks()` | small graphs: signed networks; the exact optimum; nested cohesive groups |
+| `factions(count)` | UCINET's FACTIONS: exactly `count` groups as near as possible to cliques with no ties between them; prints the fit (correlation with that ideal) and the errors |
+| `crowds()` | Moody's CROWDS (2001): starting groups from averaging random positions over neighbours, then node moves and merges that raise modularity; finds the number of groups itself |
 
 ```python
 makeFromGDF("sample.gdf")
@@ -7716,15 +7861,20 @@ colorize(field, start, middle, end) makes a gradient over the sorted
 values. colorize(field, {"dept1": red, "dept2": blue}) colors the
 listed values (as field >> color({...}) does); the rest keep their
 color. Classes take colors in the field's order (dept.order =
-["dept3", "dept1"], "value", "text"; the largest group first when it
-has none).
+["dept3", "dept1"], "value", "text", "rank"; the largest group first
+when it has none).
 
 **Arguments**
 
 - `field`: the node or edge field to color by
 - `palette`: a palette name (see palettes): a categorical one ("Set2", "tableau10") gives the largest group its first color; a sequential or diverging one ("Blues", "viridis", "RdBu") runs over the sorted values; "distinct" treats any field, numbers included, as classes, each value its own color. colorize(field, "Set2") is the same
 - `transform`: for numbers: "linear", "log", "sqrt" or "rank" (default: chosen from the values)
-- `order`: the class order for this call, as for the field's order: a list of values, "value" or "text"
+- `order`: the class order for this call, as for the field's order: a list of values, "value", "text" or "rank" (sorted, the palette's colors from its first; with "pajek", whole-number classes otherwise get the color of their number)
+
+With "pajek", whole-number classes get Pajek's color for their number,
+as Pajek draws a partition (class 0 cyan, 1 yellow, 2 lime green, ...),
+whichever classes there are; order="rank" gives the smallest class
+the first color instead.
 
 Example: colorize(dept, "pajek", order="value")
 
@@ -8377,7 +8527,7 @@ over all sets tested). Returns all rows as dicts, best first.
 - `smallest`: skip sets with fewer background members than this
 - `show`: false prints nothing (just returns the rows)
 
-### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0)`
+### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=20, verbose=False, loglik=True, response=None, reference=None)`
 
 Fits an exponential random graph model to the graph: how likely each
 tie is given the rest of the network and the nodes' fields. A positive
@@ -8390,32 +8540,81 @@ others; see the manual), up to 3000 nodes.
 
 **Arguments**
 
-- `formula`: the model's terms joined by +, named as in statnet's ergm: edges, mutual, sender, receiver, triangle, ttriple, ctriple, kstar(k), istar(k), ostar(k), gwesp(decay), gwdegree(decay), gwidegree(decay), gwodegree(decay), degree(k), isolates, nodematch(field), nodecov(field), nodeicov(field), nodeocov(field), absdiff(field), nodefactor(field). sender and receiver give each node (but the first) its own out-tie and in-tie effect, so "edges + sender + receiver + mutual" is Holland & Leinhardt's p1 model (directed networks, up to 200 nodes)
+- `formula`: the model's terms joined by +, named as in statnet's ergm: edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, intransitive, m2star, cycle(k), triadcensus, balance, kstar(k), istar(k), ostar(k), degree(k), idegree(k), odegree(k), degrange(from, to), idegrange, odegrange, concurrent, isolates, gwdegree(decay), gwidegree, gwodegree, esp(k), dsp(k), nsp(k), gwesp(decay), gwdsp(decay), gwnsp(decay), nodematch(field), nodemix(field), nodefactor(field), nodeifactor, nodeofactor, nodecov(field), nodeicov, nodeocov, absdiff(field), absdiffcat(field), edgecov(x), dyadcov(x), and for two-mode networks b1factor(field), b2factor, b1cov(field), b2cov, b1star(k), b2star(k), gwb1degree(decay), gwb2degree. k may be a list, e.g. esp([0, 1, 2]), for one term each. nodematch(field, diff=true) gives each value its own homophily term. Factor terms (nodefactor, nodeifactor, nodeofactor, nodemix, nodematch, b1factor, b2factor) take levels=[values to keep]; levels=-1 drops the first value, levels=true keeps all. On directed networks the shared-partner terms (esp, dsp, nsp, gwesp, gwdsp, gwnsp) count partners k of i->j with i->k->j (type="OTP", the default), or type="ITP" (j->k->i), "OSP" (i->k, j->k), "ISP" (k->i, k->j). transitive and intransitive count two-paths i->j->k closed or not by i->k, as statnet computes them. edgecov(x) and dyadcov(x) are a value for each pair of nodes, given as qapRegression takes a relation (an edge field, another graph's name, a matrix), or edgecov(graph, field) for an edge field of another graph. sender and receiver give each node (but the first) its own out-tie and in-tie effect, so "edges + sender + receiver + mutual" is Holland & Leinhardt's p1 model (directed networks, up to 200 nodes). offset(term) fixes a term's coefficient at its value in offsetCoef, e.g. "offset(edges) + triangle". gwesp(0.5) and the other gw terms hold the decay fixed; gwesp(0.5, fixed=false) or gwesp() estimate it too (coefficients gwesp and gwesp.decay, a curved model; 0.5 is then the starting value; cutoff= caps the counts, 30 by default). triangles is triangle
 - `estimate`: "MPLE" (pseudo-likelihood, fast; the exact MLE when no term depends on other ties) or "MLE" (by MCMC); default: "MLE" when a term depends on other ties, else "MPLE"
 - `samples`: how many simulated networks each MCMC step uses
 - `interval`: how many tie toggles between simulated networks (default: from the number of node pairs)
 - `burnin`: how many toggles before the first simulated network (default: from the number of node pairs)
 - `seed`: random seed for the MCMC
+- `bipartite`: for a two-mode network, the node field saying which side each node is on (its first value is statnet's first mode, as in twoModeStats); only ties between the sides vary
+- `constraints`: which networks the model ranges over, as statnet's constraints joined by +: "edges" (the tie count is fixed), "degrees" (every degree is fixed), "bd(maxout=3)" (degrees bounded: maxout, maxin, minout, minin; undirected networks use the out ones), "blockdiag(dept)" (only ties within a group vary), "blocks(dept, levels2=[[a, b]])" (ties between those values stay as observed), "fixallbut(x)" (only the dyads of relation x vary), "Dyads(fix=nodematch(dept))" or "Dyads(vary=...)" (dyad-independent terms say which dyads vary), "egocentric(field)" (dyads of nodes where field is true stay as observed), "observed" (missing dyads stay empty). Statistics a constraint holds constant get 0, as in statnet
+- `offsetCoef`: the coefficients of the offset(...) terms, in order: a number or a list; -inf forbids the statistic (no network has more than the least possible), inf forces it
+- `missing`: the ties nobody observed (statnet's NA edges): an edge field, whose edges with the value true or no value mark their pair of nodes unobserved (they aren't ties), or nodes whose ties are unknown (directed: the ties they send). The MPLE leaves those dyads out and the MLE samples them (Handcock & Gile 2010)
+- `init`: where the MCMC starts: "MPLE" (default), "CD" (contrastive divergence), or the starting coefficients (a list in the fit's order, or {"edges": -2})
+- `target`: fit to these statistics instead of the network's: one per statistic (a list) or {"edges": 40}
+- `maxit`: the most MCMC iterations; if they don't converge from the MPLE, the fit tries again with Hummel, Hunter & Handcock's (2012) stepping
+- `verbose`: true prints a line per MCMC iteration
+- `loglik`: false skips the log-likelihood (AIC, BIC) of a fit by MCMC, which takes 16 more samples (bridge sampling)
+- `response`: an edge field of counts: fits a valued ERGM (Krivitsky 2012) to its values (no edge: 0) by MCMC, with the valued terms sum, nonzero (edges is nonzero), atleast(k), atmost(k), greaterthan(k), equalto(k, tolerance=0), ininterval(lower, upper, open=[true, true]), CMP, mutual(form="min") (also "nabsdiff", "product", "geometric"), transitiveweights(twopath, combine, affect) and cyclicalweights (twopath "min" or "geomean", combine "max" or "sum", affect "min" or "geomean"), nodecovar, nodeocovar, nodeicovar (center=true, transform="sqrt"), B(terms) for binary terms of the network of nonzero values, and nodematch, nodemix, nodefactor, nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff, absdiffcat, edgecov, sender, receiver with form="sum" (the values, default) or form="nonzero". Constraints that fix dyads work; missing=, target= and the edges, degrees and bd constraints don't yet
+- `reference`: a valued model's reference measure, the distribution of a dyad's value when every coefficient is 0: "Poisson" (default), "Binomial(3)" (3 trials), "Geometric" or "DiscUnif(0, 3)"
 
-Example: ergm("edges + nodematch(dept) + gwesp(0.5)")
+Example: ergm("edges + nodematch(dept) + gwesp(0.5)", constraints="bd(maxout=5)")
 
-### `ergmGOF(fit, samples=50, seed=0)`
+### `ergmDiagnostics(fit, chart=True, top=8)`
+
+Checks the MCMC behind an ERGM fit, as statnet's mcmc.diagnostics:
+for each statistic of the last iteration's sample of networks, its
+observed value, the sample mean and spread, the lag-1
+autocorrelation and the effective sample size (how many independent
+networks the correlated sample is worth). A good fit's sample
+centres on the observed values; a trace that drifts or a small
+effective size asks for more interval= or burnin=. Draws a trace
+and a density chart per statistic. Returns the table.
+
+**Arguments**
+
+- `fit`: the result of ergm(...) or tergm(...) fitted by MCMC
+- `chart`: false skips the charts
+- `top`: the most statistics to chart (the table has all)
+
+Example: ergmDiagnostics(fit)
+
+### `ergmGOF(fit, samples=50, seed=0, coef=None)`
 
 Checks an ERGM fit (Hunter, Goodreau & Handcock 2008): it simulates
-networks from the fitted model and compares them with the observed one
+networks from the fitted model (within its constraints) and compares
+them with the observed one: first on the model's own statistics
+("model edges", ...), which a converged fit reproduces on average, then
 on the degree distribution, edgewise shared partners (ESP) and geodesic
-distances, statistics the model wasn't fitted to. Each row gives the
+distances, statistics the model wasn't fitted to (for a valued fit,
+of the network of nonzero values). Each row gives the
 observed count, the simulated mean and middle 95%, and a p-value: small
 p (and observed outside the range) marks where the model misses.
 Returns the table.
 
 **Arguments**
 
-- `fit`: the result of ergm(...) (not tergm)
+- `fit`: the result of ergm(...) (not tergm), or a model formula with coef=
 - `samples`: how many networks to simulate
 - `seed`: random seed for the simulation
+- `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
 
 Example: ergmGOF(fit)
+
+### `ergmStats(formula, states=None, response=None, bipartite=None)`
+
+The observed statistics of a model formula, without fitting it (as
+statnet's summary(net ~ terms)): for the graph, or for each saved
+state. Returns {statistic: value}, or a table with a row per state.
+
+**Arguments**
+
+- `formula`: the terms, as in ergm
+- `states`: saved states' names (saveState): a row for each
+- `response`: an edge field of counts: the statistics of valued terms (as ergm's response=)
+- `bipartite`: for two-mode terms, the node field saying which side each node is on (as in ergm)
+
+Example: ergmStats(edges + triangle + nodematch(club))
 
 ### `estimateGraphon(k=None, show=True)`
 
@@ -10201,7 +10400,7 @@ becomes the label when there is no Label column.
 
 **Arguments**
 
-- `filename`: path of the CSV/TSV file (an .xlsx is passed to makeFromExcel)
+- `filename`: path of the CSV/TSV file (an .xlsx is passed to makeFromExcel); a SAS transport file (.xpt) is read as a table too, with N1/N2, from/to or ego/alter as its first two columns taken as source and target
 - `nodes`: path of a node table (Id[, Label, ...]) to read too
 - `directed`: true makes edges without a Type column directed; false (the default) leaves them undirected
 - `source`: column holding each edge's source, by header or number from 0
@@ -10209,11 +10408,13 @@ becomes the label when there is no Label column.
 - `interaction`: column holding the type of interaction (stored in the edge field `interaction`)
 - `weight`: column holding the edge weight
 - `header`: false reads a table without a header row (columns col1, col2, ...; source=0, target=1 pick them)
-- `id`: in a node table, the column (header or number) that holds the nodes' names; "Tri-R Pueblo" also matches the node Tri_R_Pueblo
+- `id`: in a node table, the column (header or number) that holds the nodes' names; "Tri-R Pueblo" also matches the node Tri_R_Pueblo; "row": row 1 is node 1, row 2 node 2, ... (when the edges number the table's rows)
 
 Example: makeFromCSV("edges.csv", "nodes.csv")
 Example: makeFromCSV("ppi.tsv", source="gene_a", target="gene_b", interaction="type")
 Example: makeFromCSV("sites.csv", id="Site")
+Example: makeFromCSV("nodes.xpt", id="NID")
+Example: makeFromCSV("s_nodes.xpt", id="row")
 
 ### `makeFromDL(filename)`
 
@@ -11138,6 +11339,22 @@ isn't changed.
 
 Example: missingData(betweenness)
 
+### `model(formula)`
+
+A model formula kept for later: inside model(...) and the formula
+arguments of ergm, tergm, ergmStats, ergmGOF and simulateERGM, names
+are statnet's terms (degree is the term degree(k), not the field;
+inside a term's parentheses names are fields again). Formulas add
+(m + mutual) and drop terms (fit.model - mutual), as R's update();
+printed, a formula reads back the same: ergm(str(m)) is ergm(m).
+Outside a model call, write a term as ergm.gwesp(0.5).
+
+**Arguments**
+
+- `formula`: the terms joined by +, or a formula string
+
+Example: m = model(edges + nodematch(club))
+
 ### `modularityVitality(field, weight=None, name='vitality')`
 
 How much each node adds to the modularity of a grouping (Magelinski,
@@ -11418,7 +11635,7 @@ nodes. Returns a table of distance, K, low, high and pattern
 
 Example: networkK("crashes.csv", [100, 200, 400, 800], simulations=199) >> table
 
-### `networkRegression(y, predictors, model='lag', weight=None, normalize=True)`
+### `networkRegression(y, predictors, model='lag', weight=None, normalize=True, errors=None)`
 
 Regress a node field on other numeric node fields while letting
 nodes influence their neighbours (a network autocorrelation model).
@@ -11433,11 +11650,13 @@ regression.
 
 - `y`: the numeric node field to explain
 - `predictors`: a list of numeric node fields to explain it with
-- `model`: "lag" (network effects): y = rho W y + X b + e, where W y is the average of a node's neighbours' y; rho > 0 means nodes resemble those they are tied to beyond what the predictors explain. "error" (network disturbances): the errors are correlated through the ties instead (lambda). "both" fits both terms, which are hard to tell apart with one W, so treat it with care
+- `model`: "lag" (network effects): y = rho W y + X b + e, where W y is the average of a node's neighbours' y; rho > 0 means nodes resemble those they are tied to beyond what the predictors explain. "error" (network disturbances): the errors are correlated through the ties instead (lambda). "both" fits both terms, which are hard to tell apart with one W, so give the error term its own ties with errors= (the model R's sna::lnam fits with W1 and W2)
 - `weight`: edge field to use as tie strengths (default: every tie 1)
 - `normalize`: false keeps raw sums of neighbours instead of averages (rows of nodes with no ties stay zero)
+- `errors`: the ties that carry the error term ("error" and "both" models; default: the same as the lag term): "edges", an edge field (as tie strengths), the name of another graph of the session (nodes matched by name) or a matrix (communication(...), readMatrix(...)); normalize applies to it too
 
-Example: networkRegression(wealth, [degree], model="lag")
+Example: networkRegression(wealth, [degree], model="lag"),
+networkRegression(wealth, [degree], model="both", errors="friends")
 
 ### `networkStability(boots=200, seed=0)`
 
@@ -11511,7 +11730,7 @@ prints the nodes and returns rows (node, kind, predictability,
 accuracy, marginal) for >> table. In-sample, so somewhat
 optimistic.
 
-### `nodeRegression(y, predictors, permutations=1000, seed=0)`
+### `nodeRegression(y, predictors, permutations=1000, seed=0, logistic=False)`
 
 Regress a numeric node field on others (ordinary least squares).
 p-values come from shuffling y among the nodes, as UCINET's
@@ -11519,14 +11738,25 @@ node-level regression does. Nodes missing a value are left out.
 Prints and returns the coefficients, standardized coefficients,
 p-values and R².
 
+With logistic=true, y is a 0/1 outcome and the model is a logistic
+regression fitted by maximum likelihood, reported as SAS PROC
+LOGISTIC and R's glm do: coefficients with standard errors, Wald z
+and p, odds ratios, log-likelihood, AIC and McFadden's R². Those
+p-values come from the normal distribution, not from shuffles, so
+permutations and seed are not used. When a predictor separates the
+0s from the 1s perfectly the estimates have no finite value; the
+result then carries a "note" and no standard errors or p-values.
+
 **Arguments**
 
-- `y`: the numeric node field to explain
+- `y`: the numeric node field to explain (0/1 or true/false when logistic)
 - `predictors`: a list of numeric node fields
 - `permutations`: how many shuffles for the p-values
 - `seed`: random seed, for repeatable results
+- `logistic`: true fits a logistic regression for a 0/1 y
 
-Example: nodeRegression(betweenness, [degree, age])
+Example: nodeRegression(betweenness, [degree, age]),
+nodeRegression(fights, [female, grade], logistic=true)
 
 ### `nodeTTest(y, group, permutations=1000, seed=0)`
 
@@ -12967,20 +13197,23 @@ nodes (it keeps every pair's score).
 - `iterations`: how many times to repeat the update (default 10: the scores are then within decay^11, about 0.09 at 0.8, of their limit, and the order settles sooner)
 - `name`: node field for the scores, when node is given (default "simrank")
 
-### `simulateERGM(fit, seed=0)`
+### `simulateERGM(fit, seed=0, coef=None)`
 
 Replaces the graph's edges with a network drawn from the fitted
 model, keeping the nodes and their positions, so you can see what the
 model thinks networks like this look like; undo() brings the real
-edges back. For a tergm(...) fit it draws the next step from the
-current graph: ties form and persist by the fitted models.
+edges back. The fit's constraints hold (fixed degrees stay fixed). For a tergm(...) fit it draws the next step from the
+current graph: ties form and persist by the fitted models. For a
+valued fit (response=) the simulated values go in that edge field;
+dyads drawn as 0 have no edge.
 
 **Arguments**
 
-- `fit`: the result of ergm(...) or tergm(...)
+- `fit`: the result of ergm(...) or tergm(...), or a model formula with coef=
 - `seed`: random seed for the simulation
+- `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
 
-Example: simulateERGM(fit)
+Example: simulateERGM(edges + triangle, coef=[-2, 0.3])
 
 ### `situationAwareness(interaction=None, proximity=None, similarity=None, alpha=1.0, beta=1.0, delta=1.0, gamma=1.0, mu=1.0, agent='agent', name='awareness')`
 
@@ -14822,12 +15055,49 @@ with identical profiles always end up together.
 - `iterations`: the most rounds of correlating per split
 - `name`: the node field that gets each node's position (0 = largest)
 
+### `crowds(seed=0, name='crowd')`
+
+Find dense peer groups the way Moody's CROWDS does (Moody 2001,
+"Peer influence groups: identifying dense clusters in large
+networks"), without being told how many. First every node gets random
+positions that are averaged with its neighbours' a few times
+(recursive neighbourhood means), so tightly tied nodes end up close
+together, and nearby nodes form starting groups. Then nodes move to a
+neighbouring group, and groups merge, whenever that raises the
+modularity, until nothing does. Directions and weights are ignored.
+Prints the number of groups and the modularity. Returns the groups.
+
+**Arguments**
+
+- `seed`: random seed, for repeatable results
+- `name`: the node field that gets each node's group (0 = largest)
+
 ### `cyclicity()`
 
 cyclicity(): the share of two-step paths i -> j -> k (i and k
 different) that lead back, k -> i: high when ties go round in cycles,
 0 in a pure hierarchy. Undirected edges count both ways. Compare
 transitivity(directed=true), the share closed forwards by i -> k.
+
+### `factions(count=4, restarts=10, seed=0, name='faction')`
+
+Split the nodes into a given number of groups that are as close as
+possible to the ideal of factions, every group fully tied inside and
+no ties between groups, as UCINET's FACTIONS does. The fit is the
+correlation between the ties and that ideal pattern over all pairs of
+nodes (1 = perfect factions); a tabu search moves one node at a time
+to the group that raises it most, and the best of several random
+starts is kept. Prints the fit and the errors (missing ties inside
+groups plus ties between them). Ties count as present or absent;
+on a directed graph each direction is its own pair. Returns the
+groups; showMatrix(order=faction) shows the blocks.
+
+**Arguments**
+
+- `count`: how many groups
+- `restarts`: how many random starts (the best is kept)
+- `seed`: random seed, for repeatable results
+- `name`: the node field that gets each node's group (0 = largest)
 
 ### `hierarchicalClusters(similarity='structural', linkage='average', count=4, name='hclust_class')`
 
@@ -17707,7 +17977,8 @@ file's extension or, when the extension doesn't say (.xml, .txt, .json,
 PSI-MI TAB, SIF or CSV in .txt; Cytoscape.js JSON or CX in .json. A Pajek
 .clu, .vec, .per or .cls adds a field to the current graph instead
 (readPartition, ...). Compressed files (.gz, .bz2, .xz, .zip) are unpacked
-first. A zip with an __init__.gy is a project: openProject runs it.
+first. A SAS transport file (.xpt) is read by makeFromCSV. A zip with an
+__init__.gy is a project: openProject runs it.
 Opening a file in the page (File -> Open, or dropping it) does this.
 
 **Arguments**
@@ -20362,6 +20633,14 @@ cyclicity()
 reciprocity(method='dyad')
 ```
 
+**Factions and crowds (UCINET, Moody)**
+
+```python
+factions(4)
+crowds()
+compareClusters(crowd, faction)
+```
+
 **Positions: CONCOR, REGE, hierarchical clustering**
 
 ```python
@@ -21113,11 +21392,18 @@ joinCounts(dept)
 blockDensity(dept)
 ```
 
+**A yes/no outcome from node measures (logistic)**
+
+```python
+nodeRegression(fought, [female, grade, degree], logistic=true)
+```
+
 **Does a node follow its neighbours? (network autocorrelation model)**
 
 ```python
 networkRegression(seniority, [age])
 networkRegression(seniority, [age], model='error')
+networkRegression(seniority, [age], model='both', errors='clubs')
 ```
 
 **Bicliques, power graphs, matchings, driver nodes**
@@ -21205,6 +21491,50 @@ toUndirected('sum')
 ```python
 f = ergm('edges + nodematch(dept) + gwesp(0.5)')
 ergmGOF(f)
+```
+
+**ERGM: homophily per group, a pairwise covariate**
+
+```python
+ergm('edges + mutual + nodematch(grade, diff=true) + edgecov(clubs)')
+```
+
+**ERGM: degrees, shared partners, triads, two-mode**
+
+```python
+ergm('edges + gwesp(0.5, type="OSP") + idegree([0, 1]) + nodemix(dept)')
+ergm('edges + b1factor(kind) + gwb2degree(0.5)', bipartite=kind)
+```
+
+**ERGM: constraints, offsets, missing ties**
+
+```python
+ergm('edges + gwesp(0.5)', constraints='degrees')
+ergm('offset(edges) + triangle', offsetCoef=[-1.5])
+ergm('edges + nodematch(dept)', missing=unobserved)
+```
+
+**ERGM: estimate the gwesp decay, check the MCMC**
+
+```python
+f = ergm('edges + gwesp(fixed=false)', init='CD', verbose=true)
+ergmDiagnostics(f)
+```
+
+**ERGM for counts (valued ties)**
+
+```python
+f = ergm('sum + nonzero + nodematch(club) + transitiveweights', response='weight', reference='Poisson')
+ergmGOF(f)
+```
+
+**ERGM formulas as code: keep, change, count**
+
+```python
+m = model(edges + nodematch(dept))
+f = ergm(m + gwesp(0.5))
+ergm(f.model - gwesp(0.5) + triangle)
+ergmStats(edges + triangle + kstar(2))
 ```
 
 **Model ties forming and lasting (TERGM)**
@@ -21385,6 +21715,13 @@ makeFromFile('network.xml')
 
 ```python
 makeFromCSV('ppi.tsv', source='gene_a', target='gene_b', interaction='type')
+```
+
+**Read SAS transport files (.xpt)**
+
+```python
+makeFromFile('edges.xpt')
+makeFromCSV('nodes.xpt', id='row')
 ```
 
 **Open a Cytoscape SIF file**

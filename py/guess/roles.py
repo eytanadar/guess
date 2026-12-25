@@ -195,7 +195,7 @@ def install(session):
 
         for s in (states or list(gr.states)):
             snap = gr.state_lookup(s)
-            add(f"state {s!r}", _adjacency(list(snap.nodes), ((e._n1, e._n2) for e in snap.edges)), state=s)
+            add(f"state {s!r}", _adjacency(snap.shown_nodes(), ((e._n1, e._n2) for e in snap.shown_edges())), state=s)
         if models:
             from .algorithms import _nx
             nx = _nx()

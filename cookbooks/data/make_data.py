@@ -34,17 +34,32 @@ def relabel(G, name):
     return H
 
 
+# Zachary (1977): each member's faction, -2 (strongly Mr Hi's) to 2 (strongly the officers'), 0 neutral
+KARATE_FACTION = [-2, -2, -2, -2, -2, -2, -2, -2, 1, 0, -2, -2, -1, -1, 2, 1, 0, -1, 0, -1, 2, -1, 2, 1, 1,
+                  2, 2, 2, 2, 2, 2, 2, 2, 2]
+# Breiger and Pattison (1986): wealth in thousands of lira, about 1427
+FLORENTINE_WEALTH = dict(Acciaiuoli=10, Albizzi=36, Barbadori=55, Bischeri=44, Castellani=20, Ginori=32,
+                         Guadagni=8, Lamberteschi=42, Medici=103, Pazzi=48, Peruzzi=49, Pucci=3, Ridolfi=27,
+                         Salviati=10, Strozzi=146, Tornabuoni=48)
+
+
 def karate():
     G = nx.karate_club_graph()
     H = relabel(G, lambda v: f"m{v + 1}")
     for v in H:
+        i = int(v[1:])
         H.nodes[v]["label"] = v[1:]
         H.nodes[v]["club"] = "Mr Hi" if H.nodes[v]["club"] == "Mr. Hi" else "Officer"
+        H.nodes[v]["factionid"] = KARATE_FACTION[i - 1]
+        H.nodes[v]["role"] = {1: "instructor", 34: "president"}.get(i, "member")
     return H
 
 
 def florentine():
-    return relabel(nx.florentine_families_graph(), ident)
+    H = relabel(nx.florentine_families_graph(), ident)
+    for v in H:
+        H.nodes[v]["wealth"] = FLORENTINE_WEALTH[v]
+    return H
 
 
 def southern_women():

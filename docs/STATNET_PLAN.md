@@ -12,12 +12,13 @@ Re-rank after each piece.
 |---|---|
 | network | graphs with node and edge fields |
 | sna | centralities (lazy fields), `brokerage`, `krackhardt`, `triadCensus`, `cugTest`, `qapCorrelation`, `qapRegression` (netlm/netlogit), `networkRegression` (lnam, lag/error/both), `nodeRegression` (OLS and logistic), structural equivalence (`hierarchicalClusters`, `rege`), `blockmodel`, `concor`, random graphs (`make*Random`) |
-| ergm | `ergm` (MPLE, MCMC MLE), `ergmGOF`, `simulateERGM`; terms: edges, mutual, sender, receiver, triangle, ttriple, ctriple, kstar, istar, ostar, gwesp, gwdegree, gwidegree, gwodegree, degree, isolates, nodematch, nodecov, nodeicov, nodeocov, absdiff, nodefactor |
+| ergm | `ergm` (MPLE, MCMC MLE, two-mode with `bipartite=`), `ergmGOF`, `simulateERGM`; terms: edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, intransitive, m2star, cycle, triadcensus, balance, kstar, istar, ostar, degree, idegree, odegree, degrange, idegrange, odegrange, concurrent, isolates, gwdegree, gwidegree, gwodegree, esp, dsp, nsp, gwesp, gwdsp, gwnsp (directed types OTP, ITP, OSP, ISP), nodematch, nodemix, nodefactor, nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff, absdiffcat, edgecov, dyadcov, b1factor, b2factor, b1cov, b2cov, b1star, b2star, gwb1degree, gwb2degree; `levels=` on factor terms |
+| ergm.count | `ergm(..., response=, reference=)` (step 3) |
 | tergm | `tergm` (separable formation/persistence, Krivitsky & Handcock 2014) |
 | latentnet | `latentSpace` (Hoff, Raftery & Handcock; `groups=` for the cluster model) |
 | relevent | `relationalEvents` (Butts 2008) |
 | networkDynamic, tsna, ndtv | time ranges and saved states, `temporalPath`, `temporalReach`, `temporalCentrality`, `temporalMotifs`, `morph`, `startMovie` |
-| statnetWeb | GUESS's own interface |
+| statnetWeb | GUESS's own interface; a statnetWeb-style app is step 9 |
 
 Added in the Moody workshop batch (2026-12-24): `nodematch(field, diff=true)`,
 `edgecov(relation)` and `edgecov(graph, "field")`, directed `gwesp` (OTP);
@@ -27,42 +28,104 @@ terms no tie can change get -inf as in statnet; `nodeRegression(logistic=true)`;
 
 ## Pieces, in a suggested order
 
-### 1. More ERGM terms (the ones people use)
-statnet's "ERGM terms cross-reference" vignette lists about 150. The common
-ones still missing:
-- dyad-independent: `nodemix`, `nodeifactor`, `nodeofactor`, `absdiffcat`,
-  `dyadcov`, `asymmetric`, `density`
-- degree: `idegree(k)`, `odegree(k)`, `degrange`, `idegrange`, `odegrange`,
-  `concurrent`, `gwidegree`/`gwodegree` with `fixed=false` (see 2)
-- triads and paths: `esp(k)`, `dsp(k)`, `nsp(k)`, `gwdsp`, `gwnsp`,
-  `transitive`, `intransitive`, `cycle(k)`, `m2star`, `triadcensus`, `balance`,
-  the other directed shared-partner types (ITP, OSP, ISP; OTP is done) for
-  `dgwesp`/`dgwdsp`
-- bipartite: `b1factor`, `b2factor`, `b1cov`, `b2cov`, `b1star`, `b2star`,
-  `gwb1degree`, `gwb2degree`
-- `levels=` on factor terms (which values to keep)
-Each needs an exact change statistic (check against the brute-force
-difference on small random graphs) and an MPLE comparison with R.
+### 1. More ERGM terms: done (2026-12-24)
+All the terms listed in the old step 1 are in (see the table above), each with
+an exact change statistic checked by brute force and statistics and MPLEs
+matched against ergm 4.12 (`tests/test_ergm_more_terms.py`). Found on the way:
+statnet's `transitive` and `intransitive` count two-paths i->j->k closed (or
+not) by i->k, not the triad types its help page names; GUESS matches the
+numbers. Left out (small, add if asked): the RTP shared-partner type; the
+`by=`/`homophily=` options of the degree terms; `levels2=` on `nodemix`;
+`levels=` on `absdiffcat` and `triadcensus`; `asymmetric(attr)`; directed
+semicycles (`cycle(k, semi=TRUE)`); `b1degree`/`b2degree` and other bipartite
+terms not listed here. `gwidegree`/`gwodegree` with `fixed=false` belong to
+step 2 (curved terms).
 
-### 2. ERGM estimation features
-- curved terms: estimate the decay of `gwesp`/`gwdegree` (fixed=false)
-- constraints: fixed degrees (`degrees`), bounded degrees (`bd`), fixed edge
-  count, blocks and `fixallbut` (only some dyads vary)
-- `offset()` terms (a coefficient fixed by the user)
-- missing ties (dyads with no observation), as statnet's NA edges
-- MCMC diagnostics: trace and autocorrelation of the statistics (a chart)
-- harder starting points: stepping (Hummel, Hunter & Handcock 2012) and
-  contrastive divergence
-- log-likelihood and AIC for dyad-dependent models (bridge sampling)
-- the workshop's `ttriple` model is degenerate: statnet stops on it too
-  (edges explode by iteration 2); GUESS now reports "did not converge"
+### 2. ERGM estimation features: done (2026-12-24)
+All in `ergm` (tests in `tests/test_ergm_estimation.py`, each matched against
+ergm 4.12):
+- constraints= in statnet's spelling: `edges` (a tie and a non-tie swap),
+  `degrees` (double edge swaps; directed: alternating rectangles), `bd(...)`
+  (degree bounds by rejection), `blockdiag`, `blocks(field, levels2=[[a, b]])`,
+  `fixallbut(x)`, `Dyads(fix=, vary=)`, `egocentric(field)`, `observed`;
+  statistics held constant get 0 with a note, as statnet; `simulateERGM` and
+  `ergmGOF` keep the constraints
+- `offset(term)` with `offsetCoef=` (also -inf / inf), shown as fixed
+- missing ties (`missing=` an edge field or nodes): MPLE without those dyads,
+  MCMC MLE with the conditional sampler (Handcock & Gile 2010)
+- MCMC diagnostics: `fit.samples`, `ergmDiagnostics(fit)` (ESS,
+  autocorrelation, trace and density charts); `ergmGOF` rows for the model's
+  own statistics
+- curved gwesp/gwdsp/gwnsp/gwdegree/gwidegree/gwodegree/gwb1degree/gwb2degree
+  with `fixed=false` (or no decay): coefficients `gwesp` and `gwesp.decay`;
+  `fixed=true` accepted; `triangles` alias
+- Hummel stepping as the fallback when the MLE doesn't converge;
+  `init="CD"`, `init=` coefficients, `target=`, `maxit=`, `verbose=`
+- log-likelihood, AIC and BIC for dyad-dependent fits by path sampling from
+  the dyad-independent model's exact likelihood (16 bridges; `loglik=false`
+  skips it)
 
-### 3. Valued ERGMs (ergm.count, ergm.rank)
-- counts: Poisson and binomial reference measures; terms `sum`, `nonzero`,
-  `atleast(k)`, `transitiveweights`, `nodecovar`, valued `nodematch`
-  (Krivitsky 2012)
-- ranks: ergm.rank's terms for rank-order data (Krivitsky & Butts 2017);
-  lower priority
+Left out (small, add if asked): `blocks`' `levels=` and numeric `levels2`;
+`egocentric(direction=)`; `bd(attribs=)`; the log-likelihood with missing
+ties, with `edges`/`degrees`/`bd` constraints and with infinite offsets
+(statnet computes the first; the others are ill-defined there too);
+`offsetCoef=` for `tergm`; the curved terms other than undirected `gwesp`
+are checked for names and change statistics but not matched against R
+estimates. The convex-hull test in stepping uses 400 random directions
+instead of a linear program (no scipy).
+
+### 3. Valued ERGMs (ergm.count): done for counts (2026-12-24)
+`ergm(formula, response=field, reference=...)` (Krivitsky 2012; tests in
+`tests/test_ergm_valued.py`, statistics matched against ergm.count 4.1.3):
+- references `Poisson` (default), `Binomial(trials)`, `Geometric`,
+  `DiscUnif(a, b)`
+- terms `sum` (`pow=`), `nonzero` (`edges` is `nonzero`, as statnet),
+  `atleast`, `atmost`, `greaterthan`, `equalto(k, tolerance=)`,
+  `ininterval(a, b, open=)`, `CMP`, `mutual(form=)` (min, nabsdiff,
+  product, geometric), `transitiveweights` and `cyclicalweights` (twopath,
+  combine, affect), `nodecovar`/`nodeocovar`/`nodeicovar` (`center=`,
+  `transform=`), `B(terms)` (binary terms of the nonzero ties), and
+  `form="sum"`/`"nonzero"` on nodematch, nodemix, nodefactor,
+  nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff,
+  absdiffcat, edgecov, sender, receiver; statnet's names
+- MCMC MLE only (no MPLE for counts), from contrastive divergence; the
+  sampler picks dyads as TNT does and moves values by a symmetric random
+  walk (bounded supports: uniformly); default interval two sweeps of the
+  dyads; log-likelihood bridged from the reference model, relative to it
+  as statnet reports it (none for Geometric)
+- `simulateERGM` writes the response field, `ergmGOF` adds the model's
+  statistics to degree/ESP/distance of the nonzero ties,
+  `ergmDiagnostics` works unchanged; `bipartite=` and the dyad-fixing
+  constraints work
+
+Matched against R (seed 1, defaults): karate (`weight` = contexts),
+Poisson, `sum + nonzero + nodematch(club)` and `sum + nonzero +
+transitiveweights`; Sampson (`nominations`), Binomial(3), `sum +
+nodematch(group, diff=true, form="sum")` with and without `mutual(form="min")
++ transitiveweights + cyclicalweights`: every estimate within 0.25 SE of
+statnet's, SEs within 12%, log-likelihoods within 4. The workshop's zach
+model (`nonzero + sum + nodefactor(role) + absdiffcat(faction.id) +
+nodecovar(center, sqrt)`) doesn't converge in statnet either (60
+iterations); simulating at statnet's coefficients gives the same sums
+(about 1100) in both, so the samplers agree there.
+
+Left out (small, add if asked): `missing=`, `target=` and the `edges`,
+`degrees`, `bd` constraints for valued fits; `B()` with a threshold
+`form=` (e.g. `~atleast(2)`); `sum(pow=)`-style options on other terms;
+`nodeiocovar`, `nodesqrtcovar`, `nodeosqrtcovar`/`nodeisqrtcovar`
+(deprecated aliases); `ergmGOF` on value distributions (statnet's valued
+GOF is model statistics only); simulating from given coefficients without
+a fit (gap 3 of the workshops); transitiveweights assumes values of at
+least 0 (a DiscUnif with negative values would be wrong there); CMP models
+are often degenerate (statnet's fit of `sum + nonzero + nodecovar + CMP`
+on karate didn't mix either). Change statistics of `nodecovar` and
+`transitiveweights` are computed over the affected rows (n^2 per
+proposal), fine to a few hundred nodes.
+
+### 3b. Ranks (ergm.rank)
+ergm.rank's terms for rank-order data (Krivitsky & Butts 2017): the
+`CompleteOrder` reference, `rank.inconsistency`, `rank.deference`,
+`rank.nonconformity`, `rank.edgecov`; the Newcomb data. Not started.
 
 ### 4. tergm beyond formation/persistence
 - tergm 4's operators: `Cross()`, `Change()`, `Diss()` and `Persist()`
@@ -93,6 +156,21 @@ census). Skip 3D plots.
 - Bayesian ERGM (Bergm: exchange algorithm, Caimo & Friel 2011)
 - btergm (bootstrap TERGM, Leifeld, Cranmer & Desmarais 2018)
 
-### Not planned
-ergmgp (ERGM generating processes), ergm.userterms (a template for C terms),
-statnetWeb (GUESS is the interface).
+### 9. A statnetWeb-style app (after 1 to 8)
+A point-and-click ERGM workbench as a GUESS app (a fourth example app in
+`web/public/apps/`), with statnetWeb's tabs: data (Excel, Pajek, CSV,
+sample networks), network plot, descriptives (`plotDistrib`,
+`mixingMatrix`, centralities), null models (`cugTest`), model fitting
+(a term picker that builds the formula, plus an editable formula box and a
+coefficient table), MCMC diagnostics, goodness of fit, simulation
+(`simulateERGM`) and downloads. Needs first:
+- MCMC diagnostics: keep the sampled statistics during fitting and chart
+  their traces and densities (also in step 2)
+- an `ergmGOF` box-plot chart (simulated against observed)
+- optional: an R `.rda` reader for statnetWeb users' own data
+
+### Not planned yet
+ergmgp (ERGM generating processes) and user-defined terms (ergm.userterms):
+each has a workshop, so see [STATNET_WORKSHOPS.md](STATNET_WORKSHOPS.md)
+(gaps 9 and 20), which also tracks the gaps the plan's steps don't cover
+(datasets, formula statistics, relational-event models, time spells).

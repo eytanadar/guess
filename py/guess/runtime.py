@@ -1,6 +1,7 @@
 """Runtime helpers that compiled Gython code calls (see compiler.py)."""
 import operator
 
+from . import formula
 from .model import Edge, Field, GSet, GuessError, Node, ValueList, _like_regex, elements_of
 
 _AUG = {
@@ -274,4 +275,6 @@ HELPERS = {
     "__gisub__": gisub,
     "__autocall__": autocall,
     "__gfield__": gfield,
+    "__gterm__": formula.gterm,
+    "__garg__": formula.garg,
 }

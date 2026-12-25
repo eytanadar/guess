@@ -1,0 +1,108 @@
+nodedef> name VARCHAR(256),group VARCHAR(256),cloisterville BOOLEAN
+John Bosco,Turks,true
+Gregory,Turks,true
+Basil,Outcasts,true
+Peter,Loyal,true
+Bonaventure,Loyal,true
+Berthold,Loyal,false
+Mark,Turks,true
+Victor,Loyal,false
+Ambrose,Loyal,false
+Romauld,Loyal,false
+Louis,Loyal,false
+Winfrid,Turks,false
+Amand,Outcasts,false
+Hugh,Turks,false
+Boniface,Turks,false
+Albert,Turks,false
+Elias,Outcasts,false
+Simplicius,Outcasts,false
+edgedef> node1 VARCHAR(256),node2 VARCHAR(256),directed BOOLEAN,nominations INT,like1 BOOLEAN,like2 BOOLEAN,like3 BOOLEAN
+Albert,Boniface,true,1,false,false,true
+Albert,Gregory,true,3,true,true,true
+Albert,John Bosco,true,1,true,false,false
+Albert,Mark,true,3,true,true,true
+Albert,Winfrid,true,1,false,true,false
+Amand,Bonaventure,true,3,true,true,true
+Amand,Mark,true,3,true,true,true
+Amand,Simplicius,true,3,true,true,true
+Ambrose,Albert,true,1,true,false,false
+Ambrose,Bonaventure,true,3,true,true,true
+Ambrose,Victor,true,3,true,true,true
+Ambrose,Winfrid,true,2,false,true,true
+Basil,Amand,true,1,false,false,true
+Basil,Elias,true,3,true,true,true
+Basil,Gregory,true,1,true,false,false
+Basil,John Bosco,true,3,true,true,true
+Basil,Simplicius,true,2,false,true,true
+Berthold,Ambrose,true,3,true,true,true
+Berthold,Bonaventure,true,1,false,false,true
+Berthold,John Bosco,true,2,true,true,false
+Berthold,Peter,true,3,true,true,true
+Bonaventure,Amand,true,1,true,false,false
+Bonaventure,Ambrose,true,1,false,false,true
+Bonaventure,John Bosco,true,1,false,true,false
+Bonaventure,Louis,true,3,true,true,true
+Bonaventure,Peter,true,3,true,true,true
+Boniface,Bonaventure,true,1,false,true,false
+Boniface,Gregory,true,3,true,true,true
+Boniface,Hugh,true,2,true,true,false
+Boniface,John Bosco,true,2,true,true,false
+Boniface,Mark,true,1,false,false,true
+Boniface,Winfrid,true,1,false,false,true
+Elias,Amand,true,1,true,false,false
+Elias,Basil,true,3,true,true,true
+Elias,Gregory,true,2,false,true,true
+Elias,Simplicius,true,3,true,true,true
+Gregory,Boniface,true,1,false,true,false
+Gregory,Hugh,true,1,true,false,false
+Gregory,John Bosco,true,3,true,true,true
+Gregory,Mark,true,3,true,true,true
+Gregory,Winfrid,true,2,false,true,true
+Hugh,Boniface,true,3,true,true,true
+Hugh,Gregory,true,1,false,true,false
+Hugh,John Bosco,true,3,true,true,true
+Hugh,Louis,true,1,true,false,false
+Hugh,Winfrid,true,3,true,true,true
+John Bosco,Basil,true,2,true,false,true
+John Bosco,Bonaventure,true,2,true,true,false
+John Bosco,Gregory,true,1,false,true,false
+John Bosco,Hugh,true,2,true,false,true
+John Bosco,Victor,true,1,false,true,false
+John Bosco,Winfrid,true,1,false,false,true
+Louis,Albert,true,1,false,true,false
+Louis,Bonaventure,true,3,true,true,true
+Louis,Hugh,true,2,true,false,true
+Louis,Peter,true,1,false,true,false
+Louis,Victor,true,2,true,false,true
+Mark,Albert,true,3,true,true,true
+Mark,Gregory,true,3,true,true,true
+Mark,John Bosco,true,1,false,true,false
+Mark,Victor,true,1,true,false,false
+Mark,Winfrid,true,1,false,false,true
+Peter,Berthold,true,3,true,true,true
+Peter,Bonaventure,true,3,true,true,true
+Peter,Louis,true,2,false,true,true
+Peter,Romauld,true,1,true,false,false
+Romauld,Amand,true,2,false,true,true
+Romauld,Ambrose,true,1,false,false,true
+Romauld,Bonaventure,true,2,false,true,true
+Romauld,Hugh,true,1,true,false,false
+Romauld,Peter,true,3,true,true,true
+Romauld,Victor,true,1,true,false,false
+Simplicius,Amand,true,1,false,true,false
+Simplicius,Basil,true,1,false,false,true
+Simplicius,Elias,true,2,false,true,true
+Simplicius,Gregory,true,3,true,true,true
+Simplicius,John Bosco,true,1,true,false,false
+Simplicius,Mark,true,1,true,false,false
+Victor,Ambrose,true,2,true,false,true
+Victor,Berthold,true,2,false,true,true
+Victor,Gregory,true,1,true,false,false
+Victor,John Bosco,true,1,true,false,false
+Victor,Peter,true,2,false,true,true
+Victor,Romauld,true,1,false,true,false
+Winfrid,Gregory,true,3,true,true,true
+Winfrid,Hugh,true,2,true,true,false
+Winfrid,John Bosco,true,3,true,true,true
+Winfrid,Mark,true,1,false,false,true

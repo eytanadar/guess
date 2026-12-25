@@ -18,8 +18,9 @@ small networks whose results you can compare with the literature:
 
 | file | what it is |
 |---|---|
-| `karate.gdf` | Zachary's karate club: 34 members of a university club that split in two after a dispute between the instructor (`m1`) and the club's officer (`m34`). `club` says which side each joined. Edge `weight` is the number of contexts in which two members met. |
-| `florentine.gdf` | Marriage ties among 15 leading families of Renaissance Florence (Padgett). |
+| `karate.gdf` | Zachary's karate club: 34 members of a university club that split in two after a dispute between the instructor (`m1`) and the club's officer (`m34`). `club` says which side each joined; `factionid` (−2 to 2) and `role` are from Zachary's paper. Edge `weight` is the number of contexts in which two members met. |
+| `florentine.gdf` | Marriage ties among 15 leading families of Renaissance Florence (Padgett and Ansell 1993). `wealth` is each family's wealth in thousands of lira (Breiger and Pattison 1986). |
+| `sampson.gdf` | Sampson's 18 novices in a monastery: whom each liked most at three times (`like1`–`like3`), `nominations` (how many times, 1–3), and `group` (Loyal, Turks, Outcasts). Directed. |
 | `southern-women.gdf` | Davis, Gardner and Gardner's two-mode data: 18 women and the 14 social events (`E1`–`E14`) each attended. `kind` is `woman` or `event`. |
 | `adamic-glance.gdf` | Links among 40 influential US political blogs in 2004, with each blog's `leaning`. Directed. |
 | `sample.gdf` | GUESS's own example: an organization of 402 employees in departments (`dept`), with communication frequency (`freq`) on the ties. |
@@ -1239,6 +1240,25 @@ has 11, almost exactly the ten classes (NMI 0.99). Use it instead of one
 `zoomGroups(louvainLevels(resolution=0.2))` draws the grades and opens
 them into classes as you zoom in.
 
+Two older methods, from UCINET and from school studies, are here under
+their usual names:
+
+```python
+makeFromGDF("karate.gdf")
+factions(2)
+compareClusters(faction, club)
+crowds()
+compareClusters(crowd, club)
+```
+
+`factions(2)` asks for exactly two groups that are as close as possible to
+two cliques with no ties between them. It puts 32 of the 34 members on the
+side they joined, though its fit is low (0.31): real factions are far from
+complete. `crowds()` follows Moody's CROWDS, built to find peer groups in
+large school networks. It decides the number of groups itself (4 here,
+modularity 0.42) and splits each side of the club in two, with one
+member of Mr Hi's side grouped with the officer's.
+
 **See also.** [Case study: the karate club split](#case-study-the-karate-club-split-intermediate), [Test a model of positions (generalized blockmodeling)](#test-a-model-of-positions-generalized-blockmodeling-advanced) and [*Kitchen: Communities*](GUESS-for-core.html#communities-basic).
 
 ## Which community method should I trust? [Intermediate]{.level}
@@ -1376,8 +1396,8 @@ fits it, and who goes where.
 ```python
 makeFromGDF("karate.gdf")
 frLayout()
-factions = blockmodel(model=[["den", "nul"], ["nul", "den"]], density=0.25, restarts=20, name="faction")
-factions
+sides = blockmodel(model=[["den", "nul"], ["nul", "den"]], density=0.25, restarts=20, name="faction")
+sides
 faction >> color
 (faction == 0).size = 14
 ```
@@ -1615,17 +1635,18 @@ alone:
 ```python
 makeFromGDF("karate.gdf")
 club >> color
-f1 = ergm("edges + nodematch(club)")
+f1 = ergm(edges + nodematch(club))
 f1
 ```
 
 `nodematch.club` is about 2.1 on the log-odds scale: a tie between two
 members of the same faction has about e^2.1^ ≈ 8 times the odds of one across.
 Now add triangle closure. `gwesp(0.5)` rewards ties that close triangles,
-with diminishing returns for each further shared friend:
+with diminishing returns for each further shared friend. `f1.model` is
+the first model's formula, so add the term to it:
 
 ```python
-f2 = ergm("edges + nodematch(club) + gwesp(0.5)")
+f2 = ergm(f1.model + gwesp(0.5))
 f2
 ```
 
@@ -1634,7 +1655,10 @@ looked like "like links to like" was friends of friends meeting. Homophily
 is still large and significant once closure is allowed for.
 
 **How it works.** `ergm` reads a formula of terms, as statnet's `ergm`
-does. Terms like `edges` and `nodematch` depend only on the two people, so
+does. Inside `ergm(...)` the names are statnet's terms; inside a term's
+parentheses they are your fields again (`club`). The same formula can be
+given as a string, `ergm("edges + nodematch(club) + gwesp(0.5)")`, with
+the same result. Terms like `edges` and `nodematch` depend only on the two people, so
 the fit is an ordinary logistic regression and is exact. Terms like `gwesp`
 depend on other ties, so `ergm` simulates networks by MCMC and adjusts the
 estimates until the simulated networks match the observed one on every
@@ -1677,7 +1701,13 @@ matrix from `readMatrix`.
 more ties?), `absdiff(field)` (do similar ages link?), `nodefactor(field)`
 (are some groups more active?). For directed ties, `mutual` (reciprocity)
 and `ttriple` (transitive closure); `gwesp` then counts transitive shared
-partners (a friend's friend you also name, statnet's OTP). `estimate="MPLE"` is faster but its
+partners (a friend's friend you also name, statnet's OTP; `type="ITP"`
+counts cyclic ones, see [*Organizations: Does advice run down the
+hierarchy?*](GUESS-for-organizations.html#does-advice-run-down-the-hierarchy-advanced)).
+For a two-mode network (people and events), name the field that tells the
+two kinds apart: `ergm("edges + gwb1degree(0.5) + gwb2degree(0.5)",
+bipartite=kind)`; only ties between the kinds can vary, and `b1star(k)`,
+`b2factor(field)` and the like describe each side. `estimate="MPLE"` is faster but its
 standard errors are too small when ties depend on each other. For a network
 observed at several times, save each wave with `saveState` and fit
 `tergm("edges + nodematch(club)", "edges", ["w1", "w2", "w3"])`: one model
@@ -1689,9 +1719,220 @@ for which ties form, one for which ties last. To see the waves,
 complete network (*degeneracy*): `ergm` then says so. `gwesp` with a
 moderate decay (0.25 to 1) is much better behaved than `triangle`. The
 estimates come from simulation, so they move a little between seeds
-(`seed=`). Before trusting a model, check `ergmGOF`.
+(`seed=`). Before trusting a model, check `ergmGOF`; to choose between
+models and check the simulation, see [Which ERGM fits better, and can I
+trust it?](#which-ergm-fits-better-and-can-i-trust-it-advanced).
 
 **See also.** [Do like link to like?](#do-like-link-to-like-basic) and [*Kitchen: Compare with a random network*](GUESS-for-core.html#compare-with-a-random-network-intermediate).
+
+## Which ERGM fits better, and can I trust it? [Advanced]{.level}
+
+**You have** a network and more than one ERGM that might explain it.
+**You want** to choose between the models, check that the simulation
+behind a fit did its job, and fit a model when some ties were never
+recorded.
+
+::: ingredients
+**Ingredients:** `florentine.gdf` · `ergm` · `ergmDiagnostics`
+:::
+
+These steps follow statnet's introductory ERGM workshop, on the same data:
+marriages among leading Florentine families around 1430, with each
+family's wealth. Padgett's data has a sixteenth family, the Pucci, who
+married into none of the others. Add them, so the model sees every pair
+of families:
+
+```python
+makeFromGDF("florentine.gdf")
+addNode("Pucci", wealth=3);
+ergmStats(edges + triangle + nodecov(wealth))
+m1 = ergm(edges)
+m1
+```
+
+`ergmStats` counts a formula's statistics without fitting anything
+(statnet's `summary(flomarriage ~ ...)`): 20 marriages, 3 triangles, and
+2168 for wealth summed over both families of each marriage. These are the
+numbers a fitted model must reproduce.
+
+With `edges` alone every pair has the same chance of a marriage. The
+estimate, −1.61, is that chance on the log-odds scale:
+e^−1.61^ / (1 + e^−1.61^) ≈ 0.17, which is 20 marriages out of 120 pairs.
+Now try two ideas, one at a time: marriages close triangles (`triangle`),
+or rich families marry more (`nodecov(wealth)`):
+
+```python
+m2 = ergm(m1.model + triangle)
+m3 = ergm(m1.model + nodecov(wealth))
+[{"model": str(m.model), "AIC": round(m.aic, 1), "BIC": round(m.bic, 1)} for m in (m1, m2, m3)] >> table
+m2
+```
+
+In `m2`, the triangle coefficient, 0.16, is small next to its standard
+error (0.54), and the model's AIC (112.1) is worse than the plain random
+graph's (110.1): closure adds nothing here. Wealth does: in `m3` each
+extra thousand lira raises the log-odds of a marriage by 0.0105
+(p = 0.02), and the AIC falls to 107.1. A lower AIC is a better trade between fit and
+the number of terms, so of these three, wealth is the model to keep.
+BIC charges more for each term and only just prefers it (112.7 against
+112.9): with 16 families, the evidence for wealth is real but modest.
+
+**Check the simulation.** `edges` and `nodecov` depend only on the two
+families, so `m1` and `m3` are exact logistic regressions. `triangle`
+depends on other marriages, so `m2` was fitted by simulating networks.
+Check that the simulated networks are centred on the observed one:
+
+```python
+ergmDiagnostics(m2)
+```
+
+The table gives each statistic's observed value, the sample's mean and
+spread, and the *effective sample size*: how many independent networks
+the correlated sample is worth (here about 230 to 280 of 500). The charts
+show each statistic's trace over the sample and its spread, with the
+observed value dashed. A trace that wanders off, or an effective size of
+a few dozen, means the estimates can't be trusted yet: fit again with a
+larger `interval=` or `burnin=`.
+
+**Missing ties.** Suppose the records of the Pazzi and the Salviati were
+lost, so nobody knows whom they married. Leaving those families out would
+change the network; treating their pairs as non-marriages would bias
+the estimates down. `missing=` marks their pairs as unobserved instead:
+
+```python
+ergm(m3.model, missing=[Pazzi, Salviati])
+```
+
+The fit uses only the 91 pairs that were observed (29 are missing), and
+the wealth effect, 0.0099, is close to the full data's. Its
+log-likelihood and AIC describe fewer pairs, so don't compare them with
+`m3`'s.
+
+**How it works.** AIC is −2 × log-likelihood + 2 × the number of
+coefficients. For dyad-independent models the log-likelihood is exact;
+for the rest, `ergm` estimates it by *bridge sampling*: it simulates at
+points between a model it knows exactly and the fitted one, and adds up
+the differences. `loglik=false` skips that step when you only want the
+estimates. With missing ties the estimates follow Handcock and Gile
+(2010): the simulation fills in the missing pairs as it goes.
+
+**Variations.** `constraints=` limits which networks the model compares
+the observed one with. `ergm(triangle + nodecov(wealth),
+constraints=edges)` compares only networks with 20 marriages, so no
+`edges` term is needed. `constraints=degrees` keeps every family's degree, and
+`bd(maxout=3)` caps degrees. `offset(term)` with `offsetCoef=` fixes a
+coefficient instead of estimating it; `-inf` forbids a structure
+outright. `gwesp(fixed=false)` estimates the decay along with the other
+coefficients.
+
+**Pitfalls.** AIC compares models fitted to the same network and the
+same pairs, so don't use it across different data. The AIC of a
+simulated fit is itself an estimate: differences of one or two points
+can change between seeds.
+
+**See also.** [Is it homophily, or just friends of friends?
+(ERGM)](#is-it-homophily-or-just-friends-of-friends-ergm-advanced) and
+[*Organizations: Does advice run down the
+hierarchy?*](GUESS-for-organizations.html#does-advice-run-down-the-hierarchy-advanced).
+
+## When ties are counts (valued ERGM) [Advanced]{.level}
+
+**You have** ties that come with a count: how many times two people met,
+how many emails they swapped, how often one named the other. **You want**
+a model of the counts, not just of whether a tie is there, without
+throwing the numbers away.
+
+::: ingredients
+**Ingredients:** `karate.gdf`, `sampson.gdf` · `ergm` · `ergmGOF`
+:::
+
+These steps follow statnet's workshop on valued ERGMs, on the same two
+networks. In Zachary's karate club, an edge's `weight` is the number of
+contexts, from 1 to 7, in which two members met (karate classes,
+tournaments and a campus bar among them). `response=` names the field to model;
+pairs with no edge count as 0:
+
+```python
+makeFromGDF("karate.gdf")
+v1 = ergm(sum + nonzero + nodematch(club), response="weight")
+v1
+```
+
+A count model needs a *reference*: what the counts would look like with
+no structure at all. The default is Poisson, for counts with no upper
+limit. Each term then nudges the counts:
+
+- `sum` adds up the counts; its coefficient shifts every pair's expected
+  count.
+- `nonzero` counts the pairs that met at all. At −4.17, it says many more
+  pairs never met than a Poisson count would give: most members simply
+  never crossed paths.
+- `nodematch(club)` adds up the counts within each faction. At 0.78,
+  members of the same faction share about e^0.78^ ≈ 2.2 times as many
+  contexts as members of different factions.
+
+Does the model reproduce the club? `ergmGOF` simulates counts from it and
+compares their non-zero ties with the club's:
+
+```python
+ergmGOF(v1)
+```
+
+It misses the highest degrees (16 and 17 for the instructor and the
+president, 12 for member 33) and the counts of shared partners. Nothing in the model makes some members much more active than
+others, or makes friends of friends meet.
+
+**Bounded counts.** Sampson asked 18 novices in a monastery, at three
+times, to name the three others they liked most. `nominations` is how many
+of the three times one monk named another, so it can't exceed 3. That is a
+binomial count with 3 trials:
+
+```python
+makeFromGDF("sampson.gdf")
+group >> color
+v2 = ergm("sum + nodematch(group, diff=true, form='sum')", response="nominations", reference="Binomial(3)")
+v2
+```
+
+With a binomial reference the coefficients are log-odds of a nomination
+at any one time. Between groups, −2.68 means about a 6% chance
+(e^−2.68^ / (1 + e^−2.68^)). Within a group, add the group's term: the
+Loyal opposition named each other about 39% of the time, the Turks 47%
+and the Outcasts 55%. The three groups Sampson saw are real, and the
+Outcasts, the smallest, were the closest.
+
+**How it works.** Krivitsky (2012) extends the ERGM from ties to counts:
+the probability of a whole set of counts is the reference distribution
+reweighted by e^(coefficients · statistics)^. There's no logistic-regression
+shortcut for counts, so every fit is by MCMC: the sampler raises or
+lowers one pair's count at a time and the estimates are adjusted until
+the simulated statistics match the observed ones. The fit starts from a
+quick approximation (contrastive divergence), as statnet does. The
+log-likelihood is measured against the reference, so compare AICs only
+between models with the same reference.
+
+**Variations.** `reference="Binomial(8)"` for counts capped at 8,
+`"Geometric"` for counts with many small values, `"DiscUnif(0, 5)"` for
+ratings. `transitiveweights` is the counts' version of triangle closure:
+strong ties to a common friend make a strong tie more likely. In
+Sampson, `mutual(form='min')` rewards liking that is returned and
+`cyclicalweights` liking that runs round a cycle. `atleast(2)` counts the
+pairs with 2 or more, and `form="nonzero"` on `nodematch`, `nodefactor`
+and the like counts ties instead of adding up their values. A term such as
+`B(gwesp(0.5))` in the formula puts any binary term on the non-zero ties. `simulateERGM(v1)` writes
+simulated counts into `weight`.
+
+**Pitfalls.** Count fits are slower than binary ones: the models here
+take seconds, and `transitiveweights` on karate about two minutes. A model
+with too many structural terms can fail to mix, in statnet as well as here:
+when `ergm` says the fit did not converge, drop a term or check
+`ergmDiagnostics`. `missing=` and the `edges` and `degrees` constraints
+don't work with counts yet.
+
+**See also.** [Is it homophily, or just friends of friends?
+(ERGM)](#is-it-homophily-or-just-friends-of-friends-ergm-advanced) and
+[Which ERGM fits better, and can I trust
+it?](#which-ergm-fits-better-and-can-i-trust-it-advanced).
 
 ## Is this pattern more than chance? [Intermediate]{.level}
 

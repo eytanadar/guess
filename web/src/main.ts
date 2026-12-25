@@ -1303,7 +1303,7 @@ const assistantLink = new AssistantLink({
       return docs[want] ?? `No command named ${want}. Close matches: ` +
         Object.keys(docs).filter((k) => k.toLowerCase().includes(want.toLowerCase())).slice(0, 12).join(", ");
     }
-    return Object.entries(docs).sort(([a], [b]) => a.localeCompare(b))
+    return Object.entries(docs).filter(([k]) => !k.startsWith("__")).sort(([a], [b]) => a.localeCompare(b))
       .map(([, d]) => { const [sig, ...rest] = d.split("\n"); return `${sig} — ${(rest.join(" ").trim().split(/(?<=\.)\s/)[0] || "").slice(0, 160)}`; })
       .join("\n");
   },

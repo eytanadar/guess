@@ -25,6 +25,13 @@ class Snapshot:
         self.nodes = {n: dict(n._vals) for n in graph._nodes_list()}
         self.edges = {e: dict(e._vals) for e in graph._edges_list()}
 
+    def shown_nodes(self):
+        """The nodes there in this state: hidden ones (showTime, makeSnapshots) are not."""
+        return [n for n, v in self.nodes.items() if v.get("visible", True)]
+
+    def shown_edges(self):
+        return [e for e, v in self.edges.items() if v.get("visible", True)]
+
     def values_for(self, elem):
         table = self.nodes if isinstance(elem, Node) else self.edges
         return table.get(elem)

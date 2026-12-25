@@ -570,6 +570,184 @@ def install(session):
         return store_partition(gr, [[nodes[i] for i in b] for b in blocks], name, "position")
 
     @cmd
+    def factions(count=4, restarts=10, seed=0, name="faction"):
+        """Split the nodes into a given number of groups that are as close as
+        possible to the ideal of factions, every group fully tied inside and
+        no ties between groups, as UCINET's FACTIONS does. The fit is the
+        correlation between the ties and that ideal pattern over all pairs of
+        nodes (1 = perfect factions); a tabu search moves one node at a time
+        to the group that raises it most, and the best of several random
+        starts is kept. Prints the fit and the errors (missing ties inside
+        groups plus ties between them). Ties count as present or absent;
+        on a directed graph each direction is its own pair. Returns the
+        groups; showMatrix(order=faction) shows the blocks.
+
+        Arguments:
+            count     how many groups
+            restarts  how many random starts (the best is kept)
+            seed      random seed, for repeatable results
+            name      the node field that gets each node's group (0 = largest)"""
+        gr = g()
+        nodes = gr._nodes_list()
+        n, k = len(nodes), int(count)
+        if not 2 <= k <= n:
+            raise GuessError(f"factions: count is from 2 to the number of nodes ({n}), not {count!r}")
+        A = (_matrix(gr, nodes) > 0).astype(float)
+        np.fill_diagonal(A, 0)
+        directed = any(e.directed for e in gr._edges_list())
+        if not directed:
+            A = np.maximum(A, A.T)
+        S = A + A.T if directed else A             # ties between a node and each other node, both ways
+        f = 2 if directed else 1                   # pairs per pair of nodes
+        N = f * n * (n - 1) / 2                    # pairs
+        T = A.sum() if directed else A.sum() / 2   # ties
+
+        def fit(W, P):
+            den = T * (N - T) * P * (N - P)
+            return (N * W - T * P) / math.sqrt(den) if den > 0 else -1.0
+
+        rng = np.random.default_rng(int(seed))
+        best = None
+        for _ in range(max(1, int(restarts))):
+            part = rng.permutation(np.arange(n) % k)                  # every group starts nonempty
+            H = np.zeros((n, k))
+            H[np.arange(n), part] = 1
+            C = S @ H                                                  # C[v, h]: ties between v and group h
+            size = H.sum(0)
+            W = (C * H).sum() / 2                                      # ties inside groups
+            P = f * (size * (size - 1) / 2).sum()                      # pairs inside groups
+            cur = fit(W, P)
+            here = (cur, part.copy())
+            tabu = np.zeros(n, int)
+            tenure = max(2, min(7, n // 4))
+            stale, it = 0, 0
+            while stale < 2 * n and it < 50 * n:
+                it += 1
+                own = C[np.arange(n), part]
+                dW = C - own[:, None]                                  # move v to h: ties gained minus lost
+                dP = f * (size[None, :] - (size[part] - 1)[:, None])
+                cand = np.full((n, k), -np.inf)
+                ok = (tabu <= it) & (size[part] > 1)                   # no group left empty
+                for h in range(k):
+                    m = ok & (part != h)
+                    if m.any():
+                        Wn, Pn = W + dW[m, h], P + dP[m, h]
+                        den = T * (N - T) * Pn * (N - Pn)
+                        cand[m, h] = np.where(den > 0, (N * Wn - T * Pn) / np.sqrt(np.where(den > 0, den, 1)), -1.0)
+                if not np.isfinite(cand).any():
+                    break
+                v, h = np.unravel_index(np.argmax(cand), cand.shape)
+                old = part[v]
+                W += dW[v, h]
+                P += dP[v, h]
+                C[:, h] += S[:, v]
+                C[:, old] -= S[:, v]
+                size[h] += 1
+                size[old] -= 1
+                part[v] = h
+                tabu[v] = it + tenure                                  # it can't move straight back
+                cur = cand[v, h]
+                if cur > here[0] + 1e-12:
+                    here, stale = (cur, part.copy()), 0
+                else:
+                    stale += 1
+            if best is None or here[0] > best[0]:
+                best = here
+        r, part = best
+        same = part[:, None] == part[None, :]
+        np.fill_diagonal(same, False)
+        if directed:
+            inside, between = int(((1 - A) * same).sum()), int((A * ~same).sum())
+        else:
+            up = np.triu(np.ones((n, n), bool), 1)
+            inside, between = int(((1 - A) * same * up).sum()), int((A * ~same * up).sum())
+        print(f"factions: {k} groups, fit {r:.3f} (correlation with the ideal), {inside + between} errors: "
+              f"{inside} missing ties inside groups, {between} ties between groups")
+        return store_partition(gr, [[nodes[i] for i in np.nonzero(part == c)[0]] for c in range(k)], name, "faction")
+
+    @cmd
+    def crowds(seed=0, name="crowd"):
+        """Find dense peer groups the way Moody's CROWDS does (Moody 2001,
+        "Peer influence groups: identifying dense clusters in large
+        networks"), without being told how many. First every node gets random
+        positions that are averaged with its neighbours' a few times
+        (recursive neighbourhood means), so tightly tied nodes end up close
+        together, and nearby nodes form starting groups. Then nodes move to a
+        neighbouring group, and groups merge, whenever that raises the
+        modularity, until nothing does. Directions and weights are ignored.
+        Prints the number of groups and the modularity. Returns the groups.
+
+        Arguments:
+            seed  random seed, for repeatable results
+            name  the node field that gets each node's group (0 = largest)"""
+        gr = g()
+        nodes = gr._nodes_list()
+        n = len(nodes)
+        A = (_matrix(gr, nodes) > 0).astype(float)
+        np.fill_diagonal(A, 0)
+        A = np.maximum(A, A.T)
+        deg = A.sum(1)
+        m = deg.sum() / 2
+        if m == 0:
+            raise GuessError("crowds needs ties")
+        rng = np.random.default_rng(int(seed))
+        # recursive neighbourhood means: each node's value becomes the mean of its own and its neighbours'
+        X = rng.random((n, 10))
+        M = (A + np.eye(n)) / (deg + 1)[:, None]
+        for _ in range(5):
+            X = M @ X
+        X = (X - X.mean(0)) / (X.std(0) + 1e-12)
+        # starting groups: k-means on those positions, small ones (merging joins them; nothing splits them)
+        k = max(2, min(n, n // 3, int(round(3 * math.sqrt(n)))))
+        cent = X[rng.choice(n, k, replace=False)]
+        for _ in range(30):
+            lab = ((X[:, None, :] - cent[None]) ** 2).sum(2).argmin(1)
+            cent = np.array([X[lab == c].mean(0) if (lab == c).any() else cent[c] for c in range(k)])
+        part = lab.copy()
+
+        def climb(part):
+            # node moves and group merges that raise modularity, until none does
+            while True:
+                moved = False
+                tot = np.bincount(part, weights=deg, minlength=part.max() + 1).astype(float)
+                for v in rng.permutation(n):
+                    nb = np.nonzero(A[v])[0]
+                    if not len(nb):
+                        continue
+                    links = np.bincount(part[nb], minlength=len(tot)).astype(float)
+                    c = part[v]
+                    tot[c] -= deg[v]
+                    gain = links - tot * deg[v] / (2 * m)          # joining each group (up to a constant)
+                    cands = np.unique(part[nb])
+                    to = cands[np.argmax(gain[cands])]
+                    if gain[to] > gain[c] + 1e-12:
+                        part[v], moved = to, True
+                        c = to
+                    tot[c] += deg[v]
+                while True:                                         # merge the best pair while that helps
+                    ids = np.unique(part)
+                    H = (part[:, None] == ids[None, :]).astype(float)
+                    L = H.T @ A @ H                                 # L[a, b]: ties between groups a and b
+                    d = H.T @ deg
+                    G = L / m - np.outer(d, d) / (2 * m * m)        # gain of merging a and b
+                    np.fill_diagonal(G, -np.inf)
+                    a, b = np.unravel_index(np.argmax(G), G.shape)
+                    if G[a, b] <= 1e-12:
+                        break
+                    part[part == ids[b]] = ids[a]
+                    moved = True
+                if not moved:
+                    return part
+
+        part = climb(part)
+        _, part = np.unique(part, return_inverse=True)
+        H = (part[:, None] == np.arange(part.max() + 1)[None, :]).astype(float)
+        q = float(np.trace(H.T @ A @ H) / (2 * m) - ((H.T @ deg) ** 2).sum() / (4 * m * m))
+        print(f"crowds: {part.max() + 1} groups, modularity {q:.3f}")
+        return store_partition(gr, [[nodes[i] for i in np.nonzero(part == c)[0]] for c in range(part.max() + 1)],
+                               name, "crowd")
+
+    @cmd
     def rege(node=None, iterations=3, name="rege"):
         """Score how regularly equivalent each pair of nodes is (REGE, White
         and Reitz 1983): two nodes are alike when they have ties of the same
@@ -839,7 +1017,7 @@ def install(session):
         gr = g()
         states = getattr(gr, "states", None) or {}
         if time is None and before in states and after in states:
-            sides = [list(gr.state_lookup(s).edges) for s in (before, after)]
+            sides = [gr.state_lookup(s).shown_edges() for s in (before, after)]
         else:
             when, dates = _timing(time, "tieChange")
             w = None if width is None else (duration(width) if dates else float(width))

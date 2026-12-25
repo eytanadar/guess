@@ -224,7 +224,7 @@ export class Console {
     this.out.addEventListener("mouseover", (ev) => {
       const fn = (ev.target as HTMLElement).closest<HTMLElement>(".fn");
       const peek = fn ? null : this.peekAt(ev.target as HTMLElement);
-      if (!peek) this.host.doc(fn ? fn.textContent : null, fn ? ev : null);
+      if (!peek) this.host.doc(fn ? fn.dataset.doc ?? fn.textContent : null, fn ? ev : null);
       this.setPeek(peek, ev);
       this.onOver(ev);
       this.previewRow((ev.target as HTMLElement).closest("tr"));
@@ -373,7 +373,7 @@ export class Console {
         const w = view.state.wordAt(pos);
         if (!w) return null;
         const name = view.state.sliceDoc(w.from, w.to);
-        const doc = this.docs[name];
+        const doc = this.termDoc(view.state.sliceDoc(0, w.from), name) ?? this.docs[name];
         if (!doc || view.state.sliceDoc(w.from - 1, w.from) === ".") return null;
         return {
           pos: w.from, end: w.to, above: true,
@@ -384,6 +384,21 @@ export class Console {
     ];
   }
 
+  /** A term's doc when `name` at `pos` is in term position of a model call (ergm(edges + gwesp(0.5))):
+   *  inside the model command or offset/B/Dyads, not inside a term's own parentheses. */
+  private termDoc(before: string, name: string): string | undefined {
+    const doc = this.docs[`ergm.${name}`];
+    if (!doc) return undefined;
+    const models = new Set((this.docs.__formula_commands__ ?? "").split(" "));
+    let text = before.slice(-3000);
+    for (let call = enclosingCall(text); call; call = enclosingCall(text)) {
+      if (models.has(call.name)) return doc;
+      if (!["offset", "B", "Dyads"].includes(call.name)) return undefined;
+      text = text.slice(0, text.length - call.offsetFromEnd - call.name.length);
+    }
+    return undefined;
+  }
+
   /** Parameter hints: inside `name(`, show its signature with the current argument in bold. */
   private signatureHelp(): Extension {
     const compute = (state: EditorState): Tooltip | null => {
@@ -391,10 +406,10 @@ export class Console {
       if (!sel.empty || !this.typingHelp) return null;
       const call = enclosingCall(state.sliceDoc(Math.max(0, sel.head - 3000), sel.head));
       if (!call) return null;
-      const doc = this.docs[call.name];
+      const open = sel.head - call.offsetFromEnd;
+      const doc = this.termDoc(state.sliceDoc(0, open - call.name.length), call.name) ?? this.docs[call.name];
       if (!doc) return null;
       const sig = doc.split("\n")[0];
-      const open = sel.head - call.offsetFromEnd;
       return {
         pos: open, above: true, strictSide: true, arrow: false,
         create: () => ({ dom: sigDom(sig, call.name, call.arg, call.keyword) }),
@@ -1438,7 +1453,10 @@ export class Console {
     const recent: string[] = [];   // the last two tokens that aren't spaces
     highlightCode(code, tree, classHighlighter, (text, classes) => {
       const span = el("span", classes || "tok");
-      if (classes && text in this.docs && classes.includes("variableName")) span.classList.add("fn");
+      if (classes && classes.includes("variableName") && this.termDoc(code.slice(0, pos), text)) {
+        span.classList.add("fn");                 // an ERGM term inside a model call: its doc, not the field's values
+        span.dataset.doc = `ergm.${text}`;
+      } else if (classes && text in this.docs && classes.includes("variableName")) span.classList.add("fn");
       span.dataset.from = String(pos);
       span.textContent = text;
       line.append(span);

@@ -24,6 +24,9 @@ Stage 2 (AST):
   * top-level expressions   -> ``__display__(value)`` (interactive echo);
                                ``x.field`` -> ``__display_attr__(x, "field")``
   * rebinding a protected name (``g = 5``) at module scope is a compile error
+  * the formula arguments of model commands (formula.takes_formula): a name or call in
+    term position -> ``__gterm__(kind, name, lambda: name, src, *args)`` (the term, unless
+    the name holds a formula); a bare name as a term's argument -> ``__garg__``
 """
 import ast
 import io
@@ -452,7 +455,66 @@ class _Transformer(ast.NodeTransformer):
             return ast.copy_location(_call("__gfield__", self.visit(expr.value), ast.Constant(expr.attr)), expr)
         return self.visit(expr)
 
+    # ---- model formulas (docs/MODEL_DSL_PLAN.md) ------------------------------------
+    def _formula_call(self, node, spec):
+        node.func = self.visit(node.func)
+        kinds = {pos: kind for pos, kind in spec.values() if pos is not None}
+        node.args = [self._formula(a, kinds[i]) if i in kinds and not isinstance(a, ast.Starred) else self.visit(a)
+                     for i, a in enumerate(node.args)]
+        for k in node.keywords:
+            k.value = self._formula(k.value, spec[k.arg][1]) if k.arg in spec else self.visit(k.value)
+        return node
+
+    def _formula(self, e, kind):
+        """e in term position: terms become __gterm__ calls; anything else is ordinary code."""
+        from .formula import names, term_wrappers
+        if isinstance(e, ast.BinOp) and isinstance(e.op, (ast.Add, ast.Sub)):
+            return ast.copy_location(ast.BinOp(left=self._formula(e.left, kind), op=e.op,
+                                               right=self._formula(e.right, kind)), e)
+        if isinstance(e, ast.UnaryOp) and isinstance(e.op, ast.Invert):        # R's ~
+            return self._formula(e.operand, kind)
+        if isinstance(e, ast.Name) and isinstance(e.ctx, ast.Load) and not _is_marker(e):
+            return ast.copy_location(_call("__gterm__", ast.Constant(kind), ast.Constant(e.id),
+                                           _thunk(ast.Name(e.id, ast.Load())), ast.Constant(None)), e)
+        from .formula import FORMULA_COMMANDS
+        if not (isinstance(e, ast.Call) and isinstance(e.func, ast.Name)) or e.func.id in FORMULA_COMMANDS:
+            return self.visit(e)                           # ordinary code; model(...) inside has its own rule
+        name, src, known = e.func.id, ast.unparse(e), names(kind)
+        inner = term_wrappers(kind).get(name, ())          # offset(term), B(terms), Dyads(fix=terms)
+        args = [self._formula(a, "terms") if "*" in inner else self._arg(a) if name in known else self.visit(a)
+                for a in e.args]
+        kws = []
+        for k in e.keywords:
+            if name in known and k.arg is not None:
+                self._check_option(name, kind, k)
+            v = (self._formula(k.value, "terms") if k.arg in inner else self._arg(k.value) if name in known
+                 else self.visit(k.value))
+            kws.append(ast.keyword(arg=k.arg, value=v))
+        call = _call("__gterm__", ast.Constant(kind), ast.Constant(name), _thunk(ast.Name(name, ast.Load())),
+                     ast.Constant(src), *args)
+        call.keywords = kws
+        return ast.copy_location(call, e)
+
+    def _arg(self, a):
+        if isinstance(a, ast.Name) and isinstance(a.ctx, ast.Load) and not _is_marker(a):
+            return ast.copy_location(_call("__garg__", ast.Constant(a.id), _thunk(ast.Name(a.id, ast.Load()))), a)
+        return self.visit(a)
+
+    def _check_option(self, name, kind, k):
+        from .formula import term_wrappers
+        from .ergm import term_options
+        allowed = term_options(name, kind)
+        if k.arg not in allowed and k.arg not in term_wrappers(kind).get(name, ()):
+            err = GythonSyntaxError(f"{name} has no option {k.arg}=" + (f"; options: {', '.join(allowed)}"
+                                                                         if allowed else "; it takes no options"))
+            err.lineno, err.offset = getattr(k, "lineno", None), getattr(k, "col_offset", 0) + 1
+            raise err
+
     def visit_Call(self, node):
+        from .formula import FORMULA_COMMANDS
+        spec = isinstance(node.func, ast.Name) and FORMULA_COMMANDS.get(node.func.id)
+        if spec:
+            return self._formula_call(node, spec)
         if isinstance(node.func, ast.Name) and node.func.id == "print":
             node.args = [self._field_read(a) for a in node.args]
             node.keywords = [self.visit(k) for k in node.keywords]

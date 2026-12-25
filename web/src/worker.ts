@@ -239,7 +239,7 @@ function streamControl(m: { op: string; id?: string; url?: string }) {
     streams.delete(id);
     flushStreams();
     py!.globals.set("__sid", id);
-    py!.globals.set("__serr", error ?? null);
+    py!.globals.set("__serr", error);
     py!.runPython("from guess import streaming as __st\n__st.end(session, __sid, __serr)");
   };
   if (/^wss?:/.test(url)) {
@@ -305,7 +305,7 @@ function handle(msg: ToWorker) {
     case "run": {
       runningCell = true;
       const go = () => {
-        session.current_cell = msg.cell ?? null;
+        session.current_cell = msg.cell;   // undefined becomes None (null would be jsnull, not None)
         session.quiet_next = !!msg.quiet;
         let ok = false;
         try {

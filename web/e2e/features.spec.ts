@@ -333,6 +333,12 @@ test("help, palette, data table, style and filter panels, parameter hints", asyn
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("resize(freq, 1, ");
   await expect(page.locator(".cm-sig-param.active")).toHaveText("largest=None");
+  // inside a model call, a term's own signature (degree is the ERGM term here, not the field)
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("ergm(edges + degree(");
+  await expect(page.locator(".cm-sig-param.active")).toHaveText("k");
+  await run(page, "model(edges + degree(1))");
+  await expect(cells.last().locator('.fn[data-doc="ergm.degree"]')).toHaveCount(1);   // hover shows the term
   // errors: summary, suggestion, line
   await run(page, "a1 = 1\ncolorize(dpet)");
   await expect(cells.last().locator(".error-summary")).toContainText("did you mean 'dept'");

@@ -2,10 +2,11 @@
 
 | file | source | notes |
 |---|---|---|
-| `karate.gdf` | W. W. Zachary, "An information flow model for conflict and fission in small groups", *J. Anthropological Research* 33 (1977). Via networkx. | nodes `m1`–`m34` (label = Zachary's number); `club`; edge `weight` = contexts shared |
-| `florentine.gdf` | J. F. Padgett and C. K. Ansell, "Robust action and the rise of the Medici, 1400–1434", *AJS* 98 (1993). Marriage ties, via networkx. | the isolated Pucci family is not included |
+| `karate.gdf` | W. W. Zachary, "An information flow model for conflict and fission in small groups", *J. Anthropological Research* 33 (1977). Via networkx. | nodes `m1`–`m34` (label = Zachary's number); `club`; `factionid` (−2 strongly Mr Hi's to 2 strongly the officers', 0 neutral) and `role` (`instructor`, `president`, `member`) from Zachary's paper; edge `weight` = contexts shared (1–7) |
+| `florentine.gdf` | J. F. Padgett and C. K. Ansell, "Robust action and the rise of the Medici, 1400–1434", *AJS* 98 (1993). Marriage ties, via networkx. `wealth` (thousands of lira, about 1427) from R. L. Breiger and P. E. Pattison, "Cumulated social roles: the duality of persons and their algebras", *Social Networks* 8 (1986). | the isolated Pucci family (wealth 3) is not included |
 | `southern-women.gdf` | A. Davis, B. B. Gardner and M. R. Gardner, *Deep South* (1941). Via networkx. | nodes are women (first names) and events `E1`–`E14`; `kind` |
 | `lesmis.gdf` | D. E. Knuth, *The Stanford GraphBase* (1993): co-appearances of characters in *Les Misérables*. Via networkx. | edge `weight` = chapters together |
+| `sampson.gdf` | S. F. Sampson, *A Novitiate in a Period of Change*, PhD thesis, Cornell (1968); groups as in R. L. Breiger, S. A. Boorman and P. Arabie, "An algorithm for clustering relational data", *J. Mathematical Psychology* 12 (1975). | 18 novices; `group` (`Loyal`, `Turks`, `Outcasts`), `cloisterville` (attended the minor seminary); directed liking (each monk's top three) at three times, `like1`–`like3`, and `nominations` = how many of the three |
 | `friends.csv`, `friends-nodes.csv` | made up for the cookbooks | a small edge table with duplicates and a self-loop, and a node table |
 | `org-training.csv` | made up for the cookbooks | a training plan for `makeSample("org")`: `person`, `skill`, `hours`; one skill (`cloud`) is new |
 | `../../gdfs/sample.gdf` | GUESS's example organization | |

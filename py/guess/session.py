@@ -1133,6 +1133,9 @@ class Session:
         Inside a call it also offers the function's keyword names (`palette=`)
         and, after `palette=` or an opening quote, the values in self.choices."""
         call = _call_context(text)
+        terms = self._formula_completions(text, call)
+        if terms is not None:
+            return terms
         from . import channels
         if call and re.search(r">>\s*(?:Node\.|Edge\.)?" + re.escape(call[0]) + r"$", text[:text.rfind(call[0] + "(") + len(call[0])]):
             ch = channels.as_channel(self.ns.get(call[0])) or channels.as_channel(getattr(self.ns.get("Node"), call[0], None))
@@ -1165,6 +1168,57 @@ class Session:
                 out["items"] = kws + [i for i in out["items"] if i + "=" not in kws]
             return out
         return self._names(text)
+
+    def _formula_completions(self, text, call):
+        """Inside a model call (docs/MODEL_DSL_PLAN.md): term names in term position;
+        node fields, then the term's options, inside a term's parentheses. None elsewhere."""
+        from .formula import FORMULA_COMMANDS, names, term_wrappers
+        from .ergm import term_options
+
+        def kind_of(c):          # the formula kind of argument c, or None
+            if not c:
+                return None
+            spec = FORMULA_COMMANDS.get(c[0])
+            if spec is None:
+                return None
+            kw = re.match(r"\s*([A-Za-z_]\w*)\s*=(?!=)", c[1])
+            if kw:
+                return spec.get(kw.group(1), (None, None))[1]
+            return next((k for pos, k in spec.values() if pos == c[2]), None)
+
+        def outer(c):
+            return _call_context(text[:c[3]])
+
+        chain, c = [], call
+        while c and c[0] not in FORMULA_COMMANDS and len(chain) < 4:
+            chain.append(c)
+            c = outer(c)
+        kind = kind_of(c)
+        if kind is None:
+            return None
+        # every call between the model command and the cursor must be a wrapper (offset, B, Dyads)
+        if any(x[0] not in term_wrappers(kind) and x[0] not in term_wrappers("terms") for x in chain[1:]):
+            return None
+        word = re.search(r"([A-Za-z_]\w*)?$", text).group(1) or ""
+        if chain and chain[0][0] in names(kind) and chain[0][0] not in term_wrappers(kind):
+            term, arg = chain[0][0], chain[0][1]
+            if re.match(r"\s*[A-Za-z_]\w*\s*=(?!=)", arg) or not re.match(r"\s*[A-Za-z_]*$", arg):
+                return None                       # after diff= or inside arithmetic: ordinary completion
+            g = self.graph
+            schemas = [g.node_schema] + ([g.edge_schema] if term in ("edgecov", "dyadcov", "fixallbut") else [])
+            fields = sorted(n for sch in schemas for n, f in sch.items() if n.startswith(word) and not f.visual)
+            opts = [o + "=" for o in term_options(term, kind) if o.startswith(word)]
+            if chain[0][2]:                       # past the first argument: options first
+                fields, opts = opts, fields
+            rest = [i for i in self._names(text)["items"] if i not in fields]
+            return {"prefix": word, "items": list(dict.fromkeys(fields + opts + rest))[:200]}
+        if chain and chain[0][0] in term_wrappers(kind):
+            kind = "terms"
+        tail = (chain[0] if chain else c)[1]
+        if not re.search(r"(?:^|[+\-(~=,])\s*[A-Za-z_]*$", tail):
+            return None
+        found = [n for n in names(kind) if n.startswith(word)]
+        return {"prefix": word, "items": found + [i for i in self._names(text)["items"] if i not in found][:200]}
 
     def _channel_completions(self, ch, arg, text):
         """Inside size(…), color(…) after >>: that channel's options, and their values."""
@@ -1534,14 +1588,18 @@ class Session:
         """name -> 'signature\ndoc' for every system command (for hover help)."""
         import inspect
         out = {}
-        for name, (obj, kind) in self.system.items():
-            if kind != "command" or not callable(obj):
-                continue
+        commands = [(n, o) for n, (o, kind) in self.system.items() if kind == "command" and callable(o)]
+        commands += [(n, o) for n, o in self.ns.items() if hasattr(o, "formula_args") and n not in self.system]
+        for name, obj in commands:
             try:
                 sig = str(inspect.signature(obj))
             except (TypeError, ValueError):
                 sig = "(...)"
             out[name] = f"{name}{sig}\n{inspect.getdoc(obj) or ''}".strip()
+        from . import ergm, formula
+        for name, doc in ergm.TERM_DOCS.items():      # hover on a term inside a model call (console.ts)
+            out[f"ergm.{name}"] = f"{doc.split(':')[0]}\nERGM term: {doc.split(': ', 1)[1]}"
+        out["__formula_commands__"] = " ".join(formula.FORMULA_COMMANDS)
         return out
 
     def dispatch(self, target, name, value=None):
@@ -2968,8 +3026,8 @@ def _first_line(src):
 
 
 def _call_context(text):
-    """(function name, current argument's text, its position) for the innermost
-    call still open at the end of `text`, or None."""
+    """(function name, current argument's text, its position, where the name starts)
+    for the innermost call still open at the end of `text`, or None."""
     stack, q, i = [], None, 0
     while i < len(text):
         c = text[i]
@@ -3000,7 +3058,7 @@ def _call_context(text):
     if not m:
         return None
     arg = text[(commas[-1] if commas else start) + 1:]
-    return m.group(1), arg, len(commas)
+    return m.group(1), arg, len(commas), m.start(1)
 
 
 def _signature(fn):

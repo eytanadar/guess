@@ -58,3 +58,19 @@ def test_a_field_names_a_state_and_the_session_still_saves(s):
 def test_a_number_and_its_text_name_the_same_state(s):
     assert s.run("saveState(1999)\nsaveState('2000')\nloadState('1999')\nloadState(2000)\nmorph('1999', 0)")
     assert not s.run("loadState('1998')")
+
+
+def test_hidden_edges_in_a_saved_state_are_not_ties():
+    # makeSnapshots and showTime hide edges; tieChange and tergm must not count them
+    from guess import Session
+    s = Session(lambda m: None)
+    assert s.run('makeSample("karate")\naddEdgeField("t", INTEGER, 1)')
+    es = s.graph._edges_list()
+    for i, e in enumerate(es):
+        e.t = 1 + i % 3
+    assert s.run("names = makeSnapshots(t, window=2)")      # each tie lasts two steps
+    names = s.ns["names"]
+    r = s.ns["tieChange"](names[0], names[1])
+    assert r is not None
+    assert s.run(f"f = tergm('edges', 'edges', {names!r})")
+    assert all(abs(v) < 20 for v in s.ns["f"].coef.values())

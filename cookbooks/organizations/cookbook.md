@@ -270,6 +270,52 @@ asks whom in this firm is not in the chart.
 
 **See also.** [*SNA: Does one relation predict another? (QAP)*](GUESS-for-sna.html#does-one-relation-predict-another-qap-advanced).
 
+## Does advice run down the hierarchy? [Advanced]{.level}
+
+**You want** to know whether advice in a firm has a direction: whether it
+flows from senior to junior along chains that never loop back, or goes
+round in circles among peers.
+
+::: ingredients
+**Ingredients:** `org-hightech.gdf` · `ergm`
+:::
+
+```python
+makeFromGDF("org-hightech.gdf")
+remove(relation != "advice");
+f = ergm(edges + mutual + gwesp(0.5, type="OTP") + gwesp(0.5, type="ITP") + nodeifactor(level) + nodematch(dept))
+f
+```
+
+**How it works.** In a directed network, two people who both ask a third
+can be linked by that third in different ways. A *transitive* partner
+(`OTP`) closes a chain i → k → j with a direct tie i → j: if I ask you and
+you ask her, I ask her too. A *cyclic* partner (`ITP`) closes j → k → i
+with i → j, so the three asks go round in a circle. A hierarchy has many
+of the first and few of the second.
+
+That is what the 21 managers show. Transitive closure is positive (1.08,
+p = 0.009) and cyclic closure strongly negative (−0.56, p < 0.001): advice
+runs along chains and almost never loops back. Vice presidents (level 2)
+are asked more than managers (1.19, p < 0.001); the president, a single
+person, can't be told apart from the managers (p = 0.15). Asking back (mutual, 0.78) is still
+common, and once the structure is accounted for, sharing a department adds
+little (0.29, p = 0.24). The estimates come from simulation and move a
+little between seeds; the signs and sizes above hold across them.
+
+**Variations.** `type="OSP"` (two people who ask the same person) and
+`type="ISP"` (two people asked by the same person) measure shared
+sources and shared audiences. `transitive` and `intransitive` count
+closed and open two-paths directly. For a model of who asks whom across
+ranks with no dependence between ties, `nodemix(level)` gives a term for
+every pair of levels (the first is the baseline), and is exact.
+
+**Pitfalls.** The two closure terms are correlated; read them together.
+With 21 people, the fit takes a few seconds; on networks of thousands it
+takes minutes. Check the fit with `ergmGOF(f)`.
+
+**See also.** [*SNA: Is it homophily, or just friends of friends? (ERGM)*](GUESS-for-sna.html#is-it-homophily-or-just-friends-of-friends-ergm-advanced).
+
 ## Who emails whom next? [Advanced]{.level}
 
 **You want** to know why each email went to the person it did. Was it

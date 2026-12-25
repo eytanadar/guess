@@ -527,8 +527,8 @@ def install(session):
             numeric = all(_num(s) is not None for s in names)
             for i, s in enumerate(names):
                 snap = gr.state_lookup(s)
-                snaps.append((_num(s) if numeric else i + 1, s, list(snap.nodes),
-                              [(e._n1, e._n2) for e in snap.edges]))
+                snaps.append((_num(s) if numeric else i + 1, s, snap.shown_nodes(),
+                              [(e._n1, e._n2) for e in snap.shown_edges()]))
             xlabel = "state"
             col = "state"
         else:
@@ -752,7 +752,7 @@ def install(session):
             gs = defaultdict(set)
             for v, vals in snap.nodes.items():
                 val = vals.get(fname, f.default)
-                if val is not None:
+                if val is not None and vals.get("visible", True):
                     gs[val].add(v)
             groups.append(dict(gs))
         ids, rows = track(groups, float(threshold))
