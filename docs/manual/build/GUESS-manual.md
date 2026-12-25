@@ -2826,6 +2826,31 @@ More of statnet's estimation options:
   estimate it too (coefficients `gwesp` and `gwesp.decay`; the number, if
   given, is where it starts). `triangles` is `triangle`.
 
+statnet's operator terms count other terms on another network:
+
+- `F(terms, filter)` counts the terms only on the pairs a dyad-independent
+  filter passes: `F(edges, absdiff(grade) < 1)`, `F(edges,
+  nodefactor(group, levels="Turks") == 2)`, `F(triangle, not
+  nodematch(group))`; a filter without a comparison means "not 0"
+  (statnet's `!` is `not`, though strings take `!` too);
+- `S(terms, nodes)` counts them on the subgraph of some nodes,
+  `S(edges + mutual, group == "Turks")`; `S(terms, tails, heads)` on the
+  two-mode network of ties from the tails to the heads (no node in both),
+  `S(cycle(4), group != "Turks", group == "Turks")`;
+- `Symmetrize(terms, rule)` counts undirected terms on a directed network
+  made undirected: `"weak"` (a tie either way), `"strong"` (both ways),
+  `"upper"` or `"lower"` (the tie from the earlier or later node);
+- `a:b` is the interaction of two dyad-independent terms (each pair of
+  their statistics multiplied, `nodefactor.grade.8:nodefactor.sex.M`) and
+  `a*b` is `a + b + a:b`;
+- `Sum(terms, "label")` is one statistic, the sum of the terms'
+  statistics (`weights=[...]` weighs them).
+
+A term's field may be an expression of fields, worked out node by node:
+`nodecov(wealth^2)` (`^` is a power, as in R), `nodefactor(group !=
+"Turks")`. Operators nest (`Symmetrize(S(...), "weak")`) and work inside
+`offset(...)` and tergm's operators.
+
 `ergmDiagnostics(fit)` checks the MCMC as statnet's `mcmc.diagnostics`: for
 each statistic of the last sample, the observed value, the sample's mean,
 spread, autocorrelation and effective size, with a trace and a density
@@ -2834,12 +2859,29 @@ chart (the sample itself is `fit.samples`, columns `fit.statnames`).
 on the model's own statistics, then on degrees, shared partners and
 distances; `simulateERGM(fit)` replaces the edges with a simulated network
 (`undo()` brings them back). Both also take a formula with given
-coefficients, `simulateERGM(edges + triangle, coef=[-2, 0.3])`.
+coefficients, `simulateERGM(edges + triangle, coef=[-2, 0.3])`;
+`simulateERGM(fit, count=100)` draws 100 networks instead, leaves the graph
+alone and returns a table of their statistics (`save=true` also keeps each
+as a state, `sim1`, `sim2`, ...).
 `ergmStats(formula)` gives a formula's observed statistics without fitting
 (statnet's `summary(net ~ ...)`), for the graph or, with `states=[...]`,
-for each saved state. `tergm(formation,
-persistence, states)` fits a separable temporal ERGM to saved states: one
-model for ties that form, one for ties that last. Written from the
+for each saved state.
+
+`tergm` fits a temporal ERGM to saved states, one transition at a time,
+with tergm 4's operators: `Form(...)` counts its terms on the ties of either
+wave (how ties form), `Persist(...)` on the ties of both (how they last),
+`Diss(...)` is minus `Persist` (dissolution), `Cross(...)` counts on the
+later wave and `Change(...)` on the dyads that changed. So
+`tergm(Form(edges + mutual) + Persist(edges), states=["w1", "w2", "w3"])`
+is a separable model (formation and persistence fitted apart, as the older
+`tergm(formation, persistence, states)` call still does), `tergm(Form(edges),
+...)` fits formation alone and `tergm(Cross(edges + mutual) + Change(edges),
+...)` one joint model. `offset(...)` inside an operator, with `offsetCoef=`,
+fixes a coefficient. `simulateTERGM(fit, steps=100, monitor=edges + mutual)`
+runs a fit (or a formula with `coef=`) forward from the graph, saves each
+step as a state (`sim1`, ...) and returns the model's and the monitor's
+statistics per step; `ergmGOF(fit)` of a tergm fit simulates each observed
+transition again from the wave before it. Written from the
 published methods (Hunter & Handcock 2006; Snijders et al. 2006; Morris,
 Handcock & Hunter 2008; Hummel, Hunter & Handcock 2012; Handcock & Gile
 2010; Krivitsky & Handcock 2014), up to 3000 nodes; estimates match statnet's on its test
@@ -2856,8 +2898,8 @@ makeFromGDF("sample.gdf")                 # back to the sample graph
 **Formulas are objects.** The formula can be written as code, as above, or
 as a string, `ergm("edges + nodematch(club) + gwesp(0.5)")`; both give the
 same formula and the same fit. Inside a model call (the formula arguments
-of `ergm`, `tergm`, `ergmStats`, `ergmGOF`, `simulateERGM`, and
-`model(...)`) a name or call joined by `+` is a statnet term, even when the
+of `ergm`, `tergm`, `ergmStats`, `ergmGOF`, `simulateERGM`,
+`simulateTERGM` and `model(...)`) a name or call joined by `+` is a statnet term, even when the
 same word is a field or a command elsewhere: `degree(1)` is the term (not
 the field `degree`) and `density` the term (not the command); the first
 time a term hides something a note says so. Inside a term's parentheses
@@ -3744,7 +3786,20 @@ Leskovec et al.; BSD license), ported to Python:
   `stats=` picks terms. With `controls=k`, or automatically on big logs,
   each event is compared with k sampled pairs instead (case-control
   sampling): similar estimates, wider errors. Past events count equally,
-  with no decay.
+  with no decay. relevent's terms are there too, by their rem.dyad names:
+  participation shifts (`"PSAB-BA"`, B answers A at once; `PSAB-BY`,
+  `PSAB-AY`, ...), recency (`RRecSnd`, `RSndSnd`), normalised degrees
+  (`NIDSnd`, `NTDegRec`, ...), `FrPSndSnd`, two-paths, `"CovSnd(x)"`,
+  `CovRec`, `CovInt`, `CovEvent` and fixed effects `FESnd`. `ordinal=False`
+  uses the exact times as well (add `"intercept"` for the base rate;
+  `end=` closes the observation), `fixed={term: value}` holds a
+  coefficient, and the result carries AIC, AICc, BIC, the covariance
+  matrix, each event's deviance residual and rank, and how often the
+  likeliest pair was right (`fit["match"]`). `simulateEvents(fit)` draws a
+  new sequence, with `coef={"PSAB-BA": 0}` to knock a term out, node
+  fields changed first for an intervention, or `prefix=` to continue
+  observed events; given a list of terms and `coef=` it needs no data.
+  `pShiftCount(time)` counts Gibson's participation shifts.
 - `sharedItemGroups(field, members, items)`: groups of members who all share
   the same items (accounts on the same phones and addresses), the maximal
   complete two-mode cores (trawling). `signedTriads()` counts the triangles
@@ -8590,11 +8645,13 @@ distances, statistics the model wasn't fitted to (for a valued fit,
 of the network of nonzero values). Each row gives the
 observed count, the simulated mean and middle 95%, and a p-value: small
 p (and observed outside the range) marks where the model misses.
-Returns the table.
+For a tergm fit it draws each observed transition again from the wave
+before it and compares the model's statistics, a row per transition
+("<state> Form~edges"). Returns the table.
 
 **Arguments**
 
-- `fit`: the result of ergm(...) (not tergm), or a model formula with coef=
+- `fit`: the result of ergm(...) or tergm(...), or a model formula with coef=
 - `samples`: how many networks to simulate
 - `seed`: random seed for the simulation
 - `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
@@ -13197,7 +13254,7 @@ nodes (it keeps every pair's score).
 - `iterations`: how many times to repeat the update (default 10: the scores are then within decay^11, about 0.09 at 0.8, of their limit, and the order settles sooner)
 - `name`: node field for the scores, when node is given (default "simrank")
 
-### `simulateERGM(fit, seed=0, coef=None)`
+### `simulateERGM(fit, seed=0, coef=None, count=1, save=None)`
 
 Replaces the graph's edges with a network drawn from the fitted
 model, keeping the nodes and their positions, so you can see what the
@@ -13205,15 +13262,40 @@ model thinks networks like this look like; undo() brings the real
 edges back. The fit's constraints hold (fixed degrees stay fixed). For a tergm(...) fit it draws the next step from the
 current graph: ties form and persist by the fitted models. For a
 valued fit (response=) the simulated values go in that edge field;
-dyads drawn as 0 have no edge.
+dyads drawn as 0 have no edge. With count= above 1 (or save=) it
+draws several networks instead, leaves the graph as it is and returns
+a table of each one's model statistics.
 
 **Arguments**
 
 - `fit`: the result of ergm(...) or tergm(...), or a model formula with coef=
 - `seed`: random seed for the simulation
 - `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
+- `count`: how many networks to draw (ergm fits): above 1, a table of their statistics instead of replacing the graph
+- `save`: true saves draw k as state simk (a name instead of sim: that name and k)
 
 Example: simulateERGM(edges + triangle, coef=[-2, 0.3])
+
+### `simulateTERGM(fit, steps=10, coef=None, monitor=None, save=True, seed=0)`
+
+Runs a temporal ERGM forward from the graph, one step at a time:
+each step draws the next network from the one before by the model's
+operators (Form, Persist, Diss, Cross, Change; see tergm). Each step
+is saved as a state (sim1, sim2, ...) for loadState, morph and
+stateGallery; the graph itself stays as it is. Returns a table with a
+row per step: the model's statistics for that step's transition, then
+the monitor terms counted on the step's network.
+
+**Arguments**
+
+- `fit`: the result of tergm(...), or a tergm formula with coef=, e.g. Form(edges + mutual) + Persist(edges)
+- `steps`: how many steps to simulate
+- `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"Form~edges": -3, ...})
+- `monitor`: terms to count on each step's network, e.g. edges + mutual (an operator counts across the step: Form(edges))
+- `save`: true saves step k as state simk; a name saves it as that name and k; false saves none
+- `seed`: random seed for the simulation
+
+Example: simulateTERGM(Form(edges) + Persist(edges), coef=[-2.5, 0.7], steps=100, monitor=edges)
 
 ### `situationAwareness(interaction=None, proximity=None, similarity=None, alpha=1.0, beta=1.0, delta=1.0, gamma=1.0, mu=1.0, agent='agent', name='awareness')`
 
@@ -13716,28 +13798,34 @@ author -> parent, which pass news from the parent.
 
 Example: temporalReach(v1, time, end="1d", maxWait="2h")
 
-### `tergm(formation, persistence, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0)`
+### `tergm(formation, persistence=None, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0, offsetCoef=None)`
 
-Fits a separable temporal ERGM (Krivitsky & Handcock 2014) to a
-network saved at several moments (saveState): one model for which ties
-form between one moment and the next (Form~ terms, fitted on the dyads
-that were not tied) and one for which ties persist (Persist~ terms, on
-the dyads that were). Each transition counts; node fields are read at
-the start of each. Returns the fit; simulateERGM(fit) draws the next
-step from the current graph.
+Fits a temporal ERGM to a network saved at several moments
+(saveState), one transition at a time (Krivitsky & Handcock 2014,
+with tergm 4's operators). The model joins operators, each with its
+own terms: Form(...) counts them on the ties of either wave (how ties
+form), Persist(...) on the ties of both waves (how ties last),
+Diss(...) is minus Persist (how ties dissolve), Cross(...) counts them
+on the later wave and Change(...) on the dyads that changed. Form,
+Persist and Diss fit apart (formation on the dyads that were not
+tied, persistence on those that were); Cross and Change make one joint
+fit. Each transition counts; node fields are read at the start of
+each. Returns the fit (fit.model is its formula); simulateTERGM(fit)
+runs it forward and ergmGOF(fit) compares each wave with simulations.
 
 **Arguments**
 
-- `formation`: the terms for ties forming, as in ergm's formula
-- `persistence`: the terms for ties persisting, as in ergm's formula
+- `formation`: the model: operators joined by +, e.g. Form(edges + mutual) + Persist(edges); or the formation terms alone, with persistence's next
+- `persistence`: the persistence terms, when formation holds the formation terms alone: tergm(f, p) is tergm(Form(f) + Persist(p))
 - `states`: the saved states' names in time order, at least two (default: all, in the order saved)
 - `estimate`: "MPLE" or "MLE", as in ergm
 - `samples`: how many simulated networks each MCMC step uses
 - `interval`: how many tie toggles between simulated networks (default: from the number of node pairs)
 - `burnin`: how many toggles before the first simulated network (default: from the number of node pairs)
 - `seed`: random seed for the MCMC
+- `offsetCoef`: the coefficients of offset(...) terms in the formula's order, e.g. Persist(offset(edges)) with offsetCoef=[2]
 
-Example: tergm("edges + nodematch(dept)", "edges", ["s1", "s2", "s3"])
+Example: tergm(Form(edges + nodematch(dept)) + Persist(edges), states=["s1", "s2", "s3"])
 
 ### `timeLimit(seconds)`
 
@@ -21540,7 +21628,21 @@ ergmStats(edges + triangle + kstar(2))
 **Model ties forming and lasting (TERGM)**
 
 ```python
-tergm('edges + nodematch(dept)', 'edges', ['t1', 't2'])
+f = tergm(Form(edges + nodematch(dept)) + Persist(edges), states=['t1', 't2', 't3'])
+ergmGOF(f)
+```
+
+**Simulate a TERGM forward**
+
+```python
+simulateTERGM(f, steps=100, monitor=edges + mutual)
+simulateTERGM(Form(edges) + Persist(edges), coef=[-2.5, 0.7], steps=100)
+```
+
+**Draw many networks from an ERGM**
+
+```python
+simulateERGM(f, count=100)
 ```
 
 **Nodes that play the same role**

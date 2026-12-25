@@ -2,8 +2,9 @@
 
 Status: steps 1-5 built 2026-12-24 (option A with option B), plus
 `constraints=` written as a formula and `offset(term)` in object form from
-step 6. Step 6's operator terms (F, Sum/Prod, interactions) and step 7 are
-not started. See "Built" at the end.
+step 6. Step 6's operator terms (F, S, Symmetrize, Sum, interactions,
+field expressions) built 2026-12-24; Prod and step 7 are not started. See
+"Built" at the end.
 
 ## Why
 
@@ -168,7 +169,25 @@ through the same parser, so the string and object forms can't drift.
   states=, response=, bipartite=)`, `model(formula)` (not a protected
   name, so scripts keep their own `model = ...`). `ergm.<term>` is a Term
   anywhere (`help(ergm.gwesp)` shows what it counts). Fits keep
-  `fit.model` (ergm; tergm keeps `fit.formulas`).
+  `fit.model` (ergm and, since 2026-12-24, tergm: `Form(...) + Persist(...)`;
+  `fit.formulas` stays as the operators' inner formulas).
+- 2026-12-24 (STATNET_PLAN step 4): tergm's operators `Form`, `Persist`,
+  `Diss`, `Cross`, `Change` are term wrappers (`formula.TERGM_OPS`; their
+  argument is a formula), so `tergm(Form(edges + mutual) + Persist(edges))`
+  scopes as a model; `simulateTERGM(fit, monitor=)` takes formulas in both
+  arguments.
+- 2026-12-24 (step 6): operator terms `F(terms, filter)`, `S(terms, nodes)`
+  / `S(terms, tails, heads)`, `Symmetrize(terms, rule)`, `Sum(terms, label,
+  weights=)`, interactions `a:b` and `a*b`, and field expressions as term
+  arguments (`nodecov(wealth^2)`). In code, the token stage writes `:` inside
+  a model command's parentheses as `**` (outside a lambda, list or dict), so
+  `a:b` is `Term.__pow__`; `a*b` is `a + b + a:b`. A comparison or `not` in
+  term position is `__gcmp__` (F's filter, a Term named `==`, `not`, ...); an
+  expression in argument position is `__gexpr__`, an `Expr` (worked out per
+  node) when it reads a field or an unbound name, else its value. Strings
+  take R's spellings (`:`, `!`, `~` before an argument) through the same
+  objects. Terms in ergm.py: `Filtered`, `Symmetrized`, `Sub`, `Summed`
+  (interactions are a `Dyadic`).
 - Editor: `Session.completions` offers terms in term position and node
   fields (edge fields for edgecov/dyadcov/fixallbut), then the term's
   options, inside a term's parentheses; `command_docs` adds `ergm.<term>`
@@ -177,14 +196,18 @@ through the same parser, so the string and object forms can't drift.
 
 Left:
 
-- step 6 operators (`F`, `Sum`/`Prod`, `:` interactions), step 7.
+- step 6: `Prod`, `Sum` with a weight matrix (several statistics), R's
+  two-sided `S(terms, tails ~ heads)` (written `S(terms, tails, heads)`),
+  interactions of dyad-dependent terms (statnet's `interact.dependent=`);
+  step 7.
 - the `…` argument panel doesn't list a term's options yet (completion
   does).
 - errors raised when the line runs (unknown terms, fields) point at the
   line, not the term's columns; only unknown options are found at compile
   time with a column.
-- `simulateERGM(formula, coef=)` draws one network (no `count=`).
-- arithmetic in a term's argument (`nodecov(age / 10)`) is ordinary code,
-  but a field divided by a number isn't defined in Gython, so it fails as it
-  would anywhere; make a field first (`Node.age10 = ...`).
+- ~~`simulateERGM(formula, coef=)` draws one network (no `count=`)~~:
+  `count=` done 2026-12-24 (a statistics table; `save=` keeps the draws as
+  states).
+- ~~arithmetic on a field in a term's argument (`nodecov(age / 10)`) fails~~: done
+  2026-12-24, it's a field expression worked out node by node.
 - the shadowing note is once per process, not per session.

@@ -35,7 +35,9 @@ from collections import defaultdict
 import numpy as np
 
 from . import runtime
-from .formula import Formula, Ref, as_formula, takes_formula
+import re
+
+from .formula import FILTER_OPS, TERGM_OPS, Expr, Formula, Ref, as_formula, takes_formula, term_wrappers
 from .formula import Term as FTerm
 from .model import GuessError, check_time
 
@@ -66,6 +68,11 @@ class Term:
     def eta(self, p):
         """The statistics' weights (canonical parameters) from the term's coefficients."""
         return p
+
+    def empty(self, n):
+        """The statistics of the empty network on n nodes (observed statistics are changes from it)."""
+        base = getattr(self, "base", None)
+        return base.empty(n) if base is not None else np.zeros(len(self.names))
 
     def jac(self, p):
         return np.eye(len(p))
@@ -198,6 +205,10 @@ class Degree(NodeTerm):
         lo = np.array([r[0] for r in self.ranges], float)
         hi = np.array([r[1] for r in self.ranges], float)
         return ((lo <= d + 1) & (d + 1 < hi)).astype(float) - ((lo <= d) & (d < hi))
+
+    def empty(self, n):
+        count = n if self.mask is None else float(np.sum(self.mask))
+        return np.array([count * (lo <= 0 < hi) for lo, hi in self.ranges], float)
 
 
 def _matmul_last(X, Y):
@@ -528,6 +539,300 @@ class Curved(Term):
         return np.stack([w, p[0] * dw if np.isfinite(p[0]) else 0 * dw], 1)
 
 
+class Op(Term):
+    """A tergm operator on a term for a transition y0 -> y1, y1 the network that varies
+    (Krivitsky & Handcock 2014; tergm 4's operators): Form counts the term on y0 | y1,
+    Persist on y0 & y1, Diss minus Persist, Cross on y1, Change on y0 xor y1. With y0
+    None the problem's network already is the one counted (the separable fits, where
+    Form varies the dyads y0 lacks and Persist those it has), so only Diss's sign applies."""
+
+    def __init__(self, kind, base, y0=None):
+        super().__init__([f"{kind}~{nm}" for nm in base.names])
+        self.kind, self.base, self.y0 = kind, base, y0
+        self.dependent, self.offset = base.dependent, base.offset
+        self.sign = -1.0 if kind == "Diss" else 1.0
+
+    def _net(self, A):
+        """The network the term counts, and the weight (per dyad, or one number) by which a
+        tie added to y1 moves its statistics: 0 where it doesn't change that network."""
+        y0, k = self.y0, self.kind
+        if y0 is None or k == "Cross":
+            return A, self.sign
+        if k == "Form":
+            return np.maximum(y0, A), 1.0 - y0
+        if k == "Change":                       # adding a tie y0 has takes one away from the changes
+            return np.abs(A - y0), 1.0 - 2 * y0
+        return np.minimum(y0, A), self.sign * y0
+
+    def all(self, A, directed):
+        N, w = self._net(A)
+        return self.base.all(N, directed) * (w[..., None] if np.ndim(w) else w)
+
+    # shortcut: the counted network is rebuilt for every toggle (n^2); keep it updated if big networks are slow
+    def one(self, A, i, j, directed):
+        if self.y0 is None or self.kind == "Cross":
+            out = self.base.one(A, i, j, directed)
+            return -out if self.kind == "Diss" else out
+        N, w = self._net(A)
+        if not w[i, j]:
+            return np.zeros(len(self.names))
+        if self.kind == "Change":               # N has y0's tie at i, j: count from without it
+            N[i, j] = 0
+            if not directed:
+                N[j, i] = 0
+        return w[i, j] * self.base.one(N, i, j, directed)
+
+
+def op_term(kind, t, y0=None):
+    """t under a tergm operator; a curved term keeps its decay outside the operator."""
+    if isinstance(t, Curved):
+        return Curved(f"{kind}~{t.label}", Op(kind, t.base, y0), t.decay)
+    return Op(kind, t, y0)
+
+
+def op_kind(t):
+    return (t.base if isinstance(t, Curved) else t).kind
+
+
+def tergm_ops(formula, plain=None):
+    """[(operator, its formula)] of a tergm formula, Form(...) + Persist(...); with plain,
+    a term outside the operators is counted on y1 under that name (monitor=)."""
+    out = []
+    for t in as_formula(formula):
+        if t.name in TERGM_OPS and len(t.args) == 1 and not t.kw:
+            out.append((t.name, as_formula(t.args[0])))
+        elif plain is not None:
+            out.append((plain, Formula([t])))
+        else:
+            raise GuessError(f"a tergm formula joins operators, e.g. Form(edges + mutual) + Persist(edges) "
+                             f"(also Diss, Cross, Change); {t!r} isn't one")
+    return out
+
+
+SEPARABLE = ("Form", "Persist", "Diss")
+
+
+# ---- ergm's operator terms (ergm 4; Krivitsky, Hunter, Morris & Klumb 2023) ------------
+# Each counts its inner term on another network made from A: F on the ties a dyad-level
+# filter passes, Symmetrize on an undirected version of a directed A, S on an induced (or
+# bipartite) subgraph. A toggle changes that network at most at one dyad, so the change is
+# the inner term's change there (0 where the toggle doesn't reach it).
+
+def _wrapped(t, prefix, make):
+    """make(t) with its statistics' names prefixed; a curved term keeps its decay outside."""
+    if isinstance(t, Curved):
+        return Curved(prefix + t.label, make(t.base), t.decay)
+    return make(t)
+
+
+class Filtered(Term):
+    """F(term, filter): the term on the ties of the dyads where mask is 1."""
+
+    def __init__(self, prefix, base, mask):
+        super().__init__([prefix + nm for nm in base.names])
+        self.base, self.M, self.dependent = base, mask.astype(float), base.dependent
+
+    def all(self, A, directed):
+        return self.base.all(A * self.M, directed) * self.M[..., None]
+
+    # shortcut: the filtered network is rebuilt for every toggle (n^2); keep it updated if big networks are slow
+    def one(self, A, i, j, directed):
+        if not self.M[i, j]:
+            return np.zeros(len(self.names))
+        return self.base.one(A * self.M if self.dependent else A, i, j, directed)
+
+
+SYMMETRIZE = ("weak", "strong", "upper", "lower")
+
+
+class Symmetrized(Term):
+    """Symmetrize(term, rule): the undirected term on i--j for i->j or j->i (weak), both
+    (strong), i->j with i < j (upper) or with i > j (lower)."""
+
+    def __init__(self, prefix, base, rule):
+        super().__init__([prefix + nm for nm in base.names])
+        self.base, self.rule, self.dependent = base, rule, base.dependent
+
+    def _sym(self, A):
+        r = self.rule
+        if r in ("weak", "strong"):
+            return (np.maximum if r == "weak" else np.minimum)(A, A.T)
+        U = np.triu(A, 1) if r == "upper" else np.tril(A, -1)
+        return U + U.T
+
+    def _reaches(self, A, i, j):
+        """Whether i->j alone decides the undirected tie i--j."""
+        r = self.rule
+        return (A[j, i] == 0 if r == "weak" else A[j, i] == 1 if r == "strong" else (i < j) == (r == "upper"))
+
+    def all(self, A, directed):
+        n = len(A)
+        w = {"weak": 1 - A.T, "strong": A.T, "upper": np.triu(np.ones((n, n)), 1),
+             "lower": np.tril(np.ones((n, n)), -1)}[self.rule]
+        return self.base.all(self._sym(A), False) * w[..., None]
+
+    def one(self, A, i, j, directed):
+        if not self._reaches(A, i, j):
+            return np.zeros(len(self.names))
+        return self.base.one(self._sym(A) if self.dependent else A, i, j, False)
+
+
+class Sub(Term):
+    """S(term, nodes) / S(term, tails, heads): the term on the subgraph induced by idx, or
+    on the bipartite network of ties from the first nt nodes of idx to the rest."""
+
+    def __init__(self, prefix, base, idx, nt, n):
+        super().__init__([prefix + nm for nm in base.names])
+        self.base, self.idx, self.nt, self.dependent = base, idx, nt, base.dependent
+        self.pos = np.full(n, -1)
+        self.pos[idx] = np.arange(len(idx))
+
+    def empty(self, n):
+        return self.base.empty(len(self.idx))
+
+    def _sub(self, A):
+        if self.nt is None:
+            return A[np.ix_(self.idx, self.idx)]
+        T, H, nt = self.idx[:self.nt], self.idx[self.nt:], self.nt
+        B = np.zeros((len(self.idx),) * 2)
+        B[:nt, nt:] = A[np.ix_(T, H)]
+        B[nt:, :nt] = B[:nt, nt:].T
+        return B
+
+    def all(self, A, directed):
+        C = self.base.all(self._sub(A), directed and self.nt is None)
+        out = np.zeros(A.shape + (C.shape[-1],))
+        if self.nt is None:
+            out[np.ix_(self.idx, self.idx)] = C
+            return out
+        T, H, nt = self.idx[:self.nt], self.idx[self.nt:], self.nt
+        out[np.ix_(T, H)] = C[:nt, nt:]
+        if not directed:
+            out[np.ix_(H, T)] = C[nt:, :nt]
+        return out
+
+    def one(self, A, i, j, directed):
+        a, b, nt = self.pos[i], self.pos[j], self.nt
+        if nt is not None and not directed and b < nt <= a:
+            a, b = b, a
+        if a < 0 or b < 0 or (nt is not None and not a < nt <= b):     # outside, or not a tail--head tie
+            return np.zeros(len(self.names))
+        return self.base.one(self._sub(A), a, b, directed and self.nt is None)
+
+
+class Summed(Term):
+    """Sum(terms, label, weights=): one statistic, the weighted sum of the terms' statistics."""
+
+    def __init__(self, names, bases, w):
+        super().__init__(names)
+        self.bases, self.w = bases, w
+        self.dependent = any(b.dependent for b in bases)
+
+    def all(self, A, directed):
+        return np.concatenate([b.all(A, directed) for b in self.bases], -1) @ self.w[:, None]
+
+    def one(self, A, i, j, directed):
+        return np.array([np.concatenate([b.one(A, i, j, directed) for b in self.bases]) @ self.w])
+
+    def empty(self, n):
+        return np.array([np.concatenate([b.empty(n) for b in self.bases]) @ self.w])
+
+
+OPERATORS = ("F", "S", "Symmetrize", "Sum", ":")
+
+
+def _operator_terms(t, graph, nodes, directed, values, relation, mode1):
+    n, name = len(nodes), t.name
+    Z = np.zeros((n, n))
+
+    def inner(f, nodes_=nodes, directed_=directed, values_=values, relation_=relation, mode1_=mode1):
+        return parse(f, graph, nodes_, directed_, values_, relation_, mode1_)
+
+    def independent(terms, what):
+        for x in terms:
+            if x.dependent or isinstance(x, Curved):
+                raise GuessError(f"{what} takes dyad-independent terms (nodematch, nodefactor, absdiff, edgecov, ...), "
+                                 f"not {x.names[0]}")
+        return np.concatenate([x.all(Z, directed) for x in terms], -1), [nm for x in terms for nm in x.names]
+
+    if name == ":":
+        (Ma, na), (Mb, nb) = (independent(inner(x), "an interaction a:b") for x in t.args)
+        M = (Ma[..., None, :] * Mb[..., :, None]).reshape(n, n, -1)        # a's statistics vary fastest, as R
+        return [Dyadic([f"{x}:{y}" for y in nb for x in na], M)]
+    if name == "F":
+        if len(t.args) != 2 or t.kw:
+            raise GuessError("F takes terms and a filter, e.g. F(edges + mutual, absdiff(grade) < 1) "
+                             "or F(triangle, not nodematch(group))")
+        filt = t.args[1]
+        ft = filt.args[0] if isinstance(filt, FTerm) and filt.name in FILTER_OPS else filt
+        V, nm = independent(inner(ft), "F's filter")
+        if V.shape[-1] != 1:
+            raise GuessError(f"F's filter should have one statistic; {ft!r} has {len(nm)} ({', '.join(nm)})")
+        V = V[..., 0]
+        if filt is ft:                          # statnet: a filter without a comparison is term != 0
+            mask = V != 0
+        elif filt.name == "not":
+            mask = V == 0
+        else:
+            x = filt.args[1]
+            if not isinstance(x, (int, float)) or isinstance(x, bool):
+                raise GuessError(f"F's filter compares with a number, not {x!r}")
+            mask = {"==": V == x, "!=": V != x, "<": V < x, ">": V > x, "<=": V <= x, ">=": V >= x}[filt.name]
+        return [_wrapped(b, f"F({filt!r})~", lambda b: Filtered(f"F({filt!r})~", b, mask)) for b in inner(t.args[0])]
+    if name == "Symmetrize":
+        rule = str(t.args[1]) if len(t.args) == 2 else "weak"
+        if len(t.args) not in (1, 2) or t.kw or rule not in SYMMETRIZE:
+            raise GuessError(f'Symmetrize takes terms and a rule, e.g. Symmetrize(edges, "strong"); rules: '
+                             f'{", ".join(SYMMETRIZE)}')
+        if not directed:
+            raise GuessError("Symmetrize is for directed networks")
+        p = f"Symmetrize({rule})~"
+        return [_wrapped(b, p, lambda b: Symmetrized(p, b, rule)) for b in inner(t.args[0], directed_=False)]
+    if name == "S":
+        if len(t.args) not in (2, 3) or t.kw:
+            raise GuessError('S takes terms and the nodes, e.g. S(edges + mutual, group == "Turks"), or the tails '
+                             'and heads of a bipartite subgraph, S(cycle(4), group != "Turks", group == "Turks")')
+        if mode1 is not None:
+            raise GuessError("S isn't for two-mode networks")       # shortcut: one-mode only; add if asked
+        sets = []
+        for e in t.args[1:]:
+            if not isinstance(e, Ref):
+                raise GuessError(f'S: say which nodes with a field or an expression, e.g. group == "Turks", not {e!r}')
+            sets.append(np.array([bool(x) for x in _node_values(values, Expr(e), False, n)]))
+        tails, heads = sets[0], sets[-1]
+        if (tails == heads).all():
+            idx, nt = np.flatnonzero(tails), None
+        elif not (tails & heads).any():
+            idx, nt = np.concatenate([np.flatnonzero(tails), np.flatnonzero(heads)]), int(tails.sum())
+        else:
+            raise GuessError("S: the tails and the heads should be the same nodes or share none")
+        sub_nodes = [nodes[k] for k in idx]
+
+        def sub_values(nm, numeric):
+            v = values(nm, numeric)
+            return v[idx] if isinstance(v, np.ndarray) else [v[k] for k in idx]
+
+        def sub_relation(x, attr):
+            return np.asarray(relation(x, attr), float)[np.ix_(idx, idx)]
+        m1 = None if nt is None else np.arange(len(idx)) < nt
+        p = f"S({', '.join(map(repr, t.args[1:]))})~"
+        terms = inner(t.args[0], sub_nodes, directed and nt is None, sub_values,
+                      sub_relation if relation is not None else None, m1)
+        return [_wrapped(b, p, lambda b: Sub(p, b, idx, nt, n)) for b in terms]
+    # Sum
+    if len(t.args) not in (1, 2) or set(t.kw) - {"weights"}:
+        raise GuessError('Sum takes terms and a label, e.g. Sum(edges + mutual, "EdgesAndMutual"), weights=[1, 1]')
+    bases = inner(t.args[0])
+    if any(isinstance(b, Curved) for b in bases):
+        raise GuessError("Sum: give the curved terms a decay, e.g. gwesp(0.5)")
+    k = sum(len(b.names) for b in bases)
+    w = np.asarray(t.kw.get("weights", [1] * k), float).ravel()
+    if len(w) != k:
+        raise GuessError(f"Sum: {k} statistics but {len(w)} weights")
+    label = str(t.args[1]) if len(t.args) == 2 else "+".join(nm for b in bases for nm in b.names)
+    return [Summed([f"Sum~{label}"], bases, w)]
+
+
 # ---- valued terms (Krivitsky 2012) ----------------------------------------------------
 # A valued model's term gives its statistic of a valued network Y (stat) and the change
 # when dyad i, j takes the value v (change; Y still holds the old value). Undirected Y is
@@ -716,25 +1021,66 @@ def _values(graph, nodes, name, numeric):
     return vals
 
 
+_MATH = {f: getattr(math, f) for f in ("log", "exp", "sqrt")} | {"abs": abs, "true": True, "false": False}
+
+
+def _node_values(values, field, numeric, n):
+    """A node field's values, or an expression's (nodecov(wealth^2)) worked out node by node."""
+    if not isinstance(field, Expr):
+        return values(str(field), numeric)
+    tree = ast.parse(field, mode="eval")
+    for x in ast.walk(tree):
+        if isinstance(x, ast.BinOp) and isinstance(x.op, ast.BitXor):     # R's ^
+            x.op = ast.Pow()
+    names = {x.id for x in ast.walk(tree) if isinstance(x, ast.Name)} - set(_MATH)
+    cols = {nm: values(nm, False) for nm in names}
+    code = compile(tree, "<formula>", "eval")
+    try:
+        out = [eval(code, {"__builtins__": {}, **_MATH}, {nm: cols[nm][k] for nm in names}) for k in range(n)]
+        return np.array(out, float) if numeric else out
+    except Exception as e:
+        raise GuessError(f"can't work out {field} for every node ({e})") from None
+
+
 def read_formula(text):
     """A formula string as a Formula: "edges + nodematch(dept)" (R's ~ in front is ignored)."""
     if not isinstance(text, str) or not text.strip():
         raise GuessError('a model is a formula, e.g. edges + nodematch(dept) + gwesp(0.5)')
+    # R's spellings: a:b is the interaction (** here), !x is not x, and a leading ~ only marks a formula
+    text = re.sub(r'("[^"]*"|\'[^\']*\')|(:)|!(?!=)|(?:^|(?<=[(,=]))\s*~',
+                  lambda m: m.group(1) or (" ** " if m.group(2) else " not " if m.group(0) == "!" else ""),
+                  text.strip())
     try:
-        tree = ast.parse(text.strip().lstrip("~").strip(), mode="eval").body
+        tree = ast.parse(text.strip(), mode="eval").body
     except SyntaxError:
         raise GuessError(f"can't read the formula {text!r}") from None
     return as_formula(_formula_of(tree))
 
 
+_CMP = {ast.Eq: "==", ast.NotEq: "!=", ast.Lt: "<", ast.Gt: ">", ast.LtE: "<=", ast.GtE: ">="}
+
+
 def _formula_of(t):
-    if isinstance(t, ast.BinOp) and isinstance(t.op, (ast.Add, ast.Sub)):
+    if isinstance(t, ast.BinOp) and isinstance(t.op, (ast.Add, ast.Sub, ast.Mult, ast.Pow)):
         left, right = as_formula(_formula_of(t.left)), _formula_of(t.right)
-        return left + right if isinstance(t.op, ast.Add) else left - right
+        return {ast.Add: left.__add__, ast.Sub: left.__sub__, ast.Mult: left.__mul__,
+                ast.Pow: left.__pow__}[type(t.op)](right)
     if isinstance(t, ast.UnaryOp) and isinstance(t.op, ast.Invert):     # B(~edges), Dyads(fix=~nodematch(x))
         return _formula_of(t.operand)
+    if isinstance(t, ast.UnaryOp) and isinstance(t.op, ast.Not):        # F(edges, not nodematch(x))
+        return FTerm("not", [_one_term(t.operand)])
+    if isinstance(t, ast.Compare) and len(t.ops) == 1 and type(t.ops[0]) in _CMP:     # F(edges, absdiff(x) < 1)
+        v = _read_term(ast.Call(ast.Name("c"), [t.comparators[0]], []))[1][0]
+        return FTerm(_CMP[type(t.ops[0])], [_one_term(t.left), v])
     name, args, kw = _read_term(t)
     return FTerm(name, args, kw)
+
+
+def _one_term(t):
+    f = as_formula(_formula_of(t))
+    if len(f) != 1:
+        raise GuessError(f"a filter compares one term with a number, e.g. absdiff(grade) < 1, not {ast.unparse(t)!r}")
+    return f.terms[0]
 
 
 def parse(formula, graph, nodes, directed, values=None, relation=None, mode1=None, valued=False):
@@ -764,6 +1110,17 @@ def _build(t, graph, nodes, directed, values, relation, mode1, valued):
         if len(inner) != 1:
             raise GuessError("offset takes one term, e.g. offset(edges); its coefficient comes from offsetCoef=")
         t = inner[0]
+    if t.name in FILTER_OPS:
+        raise GuessError(f"{t!r} is a filter: write it inside F, e.g. F(edges, {t!r})")
+    if t.name in OPERATORS:
+        if valued:
+            raise GuessError(f"{t.name if t.name != ':' else 'a:b'} is for binary models")
+        out = _operator_terms(t, graph, nodes, directed, values, relation, mode1)
+        for term in out:
+            term.offset = off
+        return out
+    if t.name in TERGM_OPS:
+        raise GuessError(f"{t.name}(...) is a tergm operator: tergm({t.name}(...) + ...) or simulateTERGM")
     if t.name == "B":
         out = _b_terms(t, graph, nodes, directed, values, relation, mode1, valued)
         for term in out:
@@ -811,10 +1168,33 @@ def _read_term(t):
             v = arg(a.operand)
             if isinstance(v, (int, float)) and not isinstance(v, bool):
                 return -v
-        if isinstance(a, (ast.Call, ast.BinOp)) or (isinstance(a, ast.UnaryOp) and isinstance(a.op, ast.Invert)):
-            return _formula_of(a)
+        if isinstance(a, (ast.Call, ast.BinOp, ast.Compare, ast.BoolOp)) or isinstance(a, ast.UnaryOp):
+            if formula:
+                return _formula_of(a)
+            if any(isinstance(x, ast.Name) for x in ast.walk(a)):        # nodecov(wealth^2): fields, node by node
+                return Expr(_unparse_expr(a))
+            if not isinstance(a, ast.Call):
+                return eval(compile(ast.Expression(a), "<formula>", "eval"), {"__builtins__": {}})
         raise GuessError(f"can't read the term {ast.unparse(t)!r}")
-    return t.func.id, [arg(a) for a in t.args], {k.arg: arg(k.value) for k in t.keywords}
+    wrap = term_wrappers().get(t.func.id) or term_wrappers("constraints").get(t.func.id, ())
+    args, kw = [], {}
+    for k, a in enumerate(t.args):
+        formula = "*" in wrap or k in wrap
+        args.append(arg(a))
+    for k in t.keywords:
+        formula = k.arg in wrap
+        kw[k.arg] = arg(k.value)
+    return t.func.id, args, kw
+
+
+def _unparse_expr(a):
+    """An expression's text, without R's ~ (which Python reads as part of the expression)."""
+    class Strip(ast.NodeTransformer):
+        def visit_UnaryOp(self, node):
+            node = self.generic_visit(node)
+            return node.operand if isinstance(node.op, ast.Invert) else node
+    import copy
+    return ast.unparse(Strip().visit(copy.deepcopy(a)))
 
 
 _FACTOR = ("nodefactor", "nodeifactor", "nodeofactor", "nodemix", "b1factor", "b2factor")
@@ -822,7 +1202,7 @@ KEYWORDS = {"nodematch": ("diff", "levels"), **{t: ("levels",) for t in _FACTOR}
             **{t: ("type",) for t in ("esp", "dsp", "nsp")},
             **{t: ("type", "fixed", "cutoff") for t in ("gwesp", "gwdsp", "gwnsp")},
             **{t: ("fixed", "cutoff") for t in ("gwdegree", "gwidegree", "gwodegree", "gwb1degree", "gwb2degree")},
-            **{t: ("to",) for t in ("degrange", "idegrange", "odegrange")}}
+            **{t: ("to",) for t in ("degrange", "idegrange", "odegrange")}, "Sum": ("weights",)}
 
 
 TERMS = ("edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, "
@@ -1026,7 +1406,7 @@ def _term(name, args, values, nodes, directed, kw=None, relation=None, mode1=Non
         need(1, f"a node field, e.g. {name}(dept)")
         field = str(args[0])
         numeric = name in ("nodecov", "nodeicov", "nodeocov", "absdiff", "absdiffcat", "b1cov", "b2cov")
-        v = values(field, numeric)
+        v = _node_values(values, args[0], numeric, n)
         levels = kw.get("levels")
         if name == "nodematch":
             diff = kw.get("diff", False)
@@ -1195,7 +1575,16 @@ nodecovar: valued: covariance of a node's values; center=true, transform="sqrt"
 nodeocovar: valued: covariance of a node's out-values (directed)
 nodeicovar: valued: covariance of a node's in-values (directed)
 offset(term): the term with its coefficient fixed at offsetCoef= instead of estimated
-B(terms): valued: binary terms counted on the network of nonzero values, e.g. B(edges + mutual)"""
+B(terms): valued: binary terms counted on the network of nonzero values, e.g. B(edges + mutual)
+Form(terms): tergm: the terms counted on the ties of either wave (y0 | y1): how ties form
+Persist(terms): tergm: the terms counted on the ties of both waves (y0 & y1): how ties last
+Diss(terms): tergm: minus Persist's statistics: how ties dissolve
+Cross(terms): tergm: the terms counted on the later wave: a cross-sectional model of each wave
+Change(terms): tergm: the terms counted on the dyads that changed (y0 xor y1)
+F(terms, filter): the terms counted only on dyads that pass a filter, e.g. F(edges, absdiff(grade) < 1), F(triangle, not nodematch(group))
+S(terms, nodes): the terms counted on the subgraph of some nodes, e.g. S(edges + mutual, group == "Turks"); S(terms, tails, heads): on the bipartite ties from tails to heads
+Symmetrize(terms, rule): undirected terms counted on a directed network made undirected: "weak" (either way), "strong" (both), "upper", "lower"
+Sum(terms, label): one statistic, the sum of the terms' statistics; weights= weighs them"""
 TERM_DOCS = {line.split(":")[0].split("(")[0]: line for line in _DOCS.splitlines()}
 
 CONSTRAINT_DOCS = {line.split(":")[0].split("(")[0]: line for line in """\
@@ -1426,19 +1815,28 @@ def _logistic(X, y, w, off=None):
     the linear predictor: (theta, covariance, loglik, separated)."""
     k = X.shape[1]
     off = 0.0 if off is None else off
+
+    def loglik(th):
+        p = np.clip(1 / (1 + np.exp(-np.clip(X @ th + off, -50, 50))), 1e-300, 1 - 1e-16)
+        return float(np.sum(w * (y * np.log(p) + (1 - y) * np.log(1 - p))))
     theta = np.zeros(k)
     H = np.eye(k)
+    ll = loglik(theta)
     for _ in range(100):
         p = 1 / (1 + np.exp(-np.clip(X @ theta + off, -50, 50)))
         g = X.T @ (w * (y - p))
         H = X.T @ (X * (w * p * (1 - p))[:, None]) + 1e-9 * np.eye(k)
         step = np.linalg.solve(H, g)
-        theta += step
+        # a full Newton step can overshoot far from 0 (an offset puts the start there): halve it until it helps
+        for _h in range(30):
+            new = loglik(theta + step)
+            if new >= ll - 1e-9:
+                break
+            step = step / 2
+        theta, ll = theta + step, new
         if np.max(np.abs(step), initial=0) < 1e-10:
             break
-    p = np.clip(1 / (1 + np.exp(-np.clip(X @ theta + off, -50, 50))), 1e-300, 1 - 1e-16)
-    ll = float(np.sum(w * (y * np.log(p) + (1 - y) * np.log(1 - p))))
-    return theta, np.linalg.pinv(H), ll, bool(np.any(np.abs(theta) > 25))
+    return theta, np.linalg.pinv(H), loglik(theta), bool(np.any(np.abs(theta) > 25))
 
 
 def _mple(X, y, off=None):
@@ -2092,6 +2490,16 @@ def _numbers(v, count, what):
     return np.array(out)
 
 
+def _coef_vector(coef, names):
+    """Given coefficients (a list, or {name: value} naming every one) in the model's order."""
+    if isinstance(coef, dict):
+        missing = [nm for nm in names if nm not in coef]
+        if missing or set(coef) - set(names):
+            raise GuessError(f"coef: give every coefficient ({', '.join(names)})")
+        coef = [coef[nm] for nm in names]
+    return _numbers(coef, len(names), f"coef (one value per coefficient: {', '.join(names)})")
+
+
 def _lin(X, e):
     """X @ e where e may hold -inf or inf (counted only where X isn't 0)."""
     fin = np.isfinite(e)
@@ -2536,6 +2944,13 @@ def install(session):
                        edgecov(x), dyadcov(x), and for two-mode networks
                        b1factor(field), b2factor, b1cov(field), b2cov,
                        b1star(k), b2star(k), gwb1degree(decay), gwb2degree.
+                       Operators: F(terms, filter) counts terms on the
+                       dyads a filter passes (absdiff(grade) < 1, not
+                       nodematch(group)); S(terms, group == "a") on a
+                       subgraph; Symmetrize(terms, "weak") on a directed
+                       network made undirected; a:b and a*b interact
+                       dyad-independent terms; Sum(terms, label). A
+                       field expression is a covariate: nodecov(wealth^2).
                        k may be a list, e.g. esp([0, 1, 2]), for one term
                        each. nodematch(field, diff=true) gives each value
                        its own homophily term. Factor terms (nodefactor,
@@ -2776,18 +3191,28 @@ def install(session):
 
     @cmd
     @takes_formula(formation="terms", persistence="terms")
-    def tergm(formation, persistence, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0):
-        """Fits a separable temporal ERGM (Krivitsky & Handcock 2014) to a
-        network saved at several moments (saveState): one model for which ties
-        form between one moment and the next (Form~ terms, fitted on the dyads
-        that were not tied) and one for which ties persist (Persist~ terms, on
-        the dyads that were). Each transition counts; node fields are read at
-        the start of each. Returns the fit; simulateERGM(fit) draws the next
-        step from the current graph.
+    def tergm(formation, persistence=None, states=None, estimate=None, samples=500, interval=None, burnin=None,
+              seed=0, offsetCoef=None):
+        """Fits a temporal ERGM to a network saved at several moments
+        (saveState), one transition at a time (Krivitsky & Handcock 2014,
+        with tergm 4's operators). The model joins operators, each with its
+        own terms: Form(...) counts them on the ties of either wave (how ties
+        form), Persist(...) on the ties of both waves (how ties last),
+        Diss(...) is minus Persist (how ties dissolve), Cross(...) counts them
+        on the later wave and Change(...) on the dyads that changed. Form,
+        Persist and Diss fit apart (formation on the dyads that were not
+        tied, persistence on those that were); Cross and Change make one joint
+        fit. Each transition counts; node fields are read at the start of
+        each. Returns the fit (fit.model is its formula); simulateTERGM(fit)
+        runs it forward and ergmGOF(fit) compares each wave with simulations.
 
         Arguments:
-            formation    the terms for ties forming, as in ergm's formula
-            persistence  the terms for ties persisting, as in ergm's formula
+            formation    the model: operators joined by +, e.g.
+                         Form(edges + mutual) + Persist(edges); or the
+                         formation terms alone, with persistence's next
+            persistence  the persistence terms, when formation holds the
+                         formation terms alone: tergm(f, p) is
+                         tergm(Form(f) + Persist(p))
             states       the saved states' names in time order, at least two
                          (default: all, in the order saved)
             estimate     "MPLE" or "MLE", as in ergm
@@ -2797,53 +3222,99 @@ def install(session):
             burnin       how many toggles before the first simulated network
                          (default: from the number of node pairs)
             seed         random seed for the MCMC
+            offsetCoef   the coefficients of offset(...) terms in the
+                         formula's order, e.g. Persist(offset(edges)) with
+                         offsetCoef=[2]
 
-        Example: tergm("edges + nodematch(dept)", "edges", ["s1", "s2", "s3"])"""
-        formation, persistence = as_formula(formation), as_formula(persistence)
+        Example: tergm(Form(edges + nodematch(dept)) + Persist(edges), states=["s1", "s2", "s3"])"""
+        if isinstance(persistence, (list, tuple)) and states is None:      # tergm(model, ["s1", "s2"])
+            persistence, states = None, persistence
+        if persistence is None:
+            ops = tergm_ops(formation)
+        else:
+            ops = [("Form", as_formula(formation)), ("Persist", as_formula(persistence))]
         g = session.graph
         names_ = list(states) if states is not None else list(g.states)
         if len(names_) < 2:
             raise GuessError("tergm needs at least two saved states (saveState(...)) in time order")
         snaps = [g.state_lookup(s) for s in names_]
         directed = any(e._directed for sn in snaps for e in sn.shown_edges())
-        form, pers = [], []
-        for s0, s1 in zip(snaps, snaps[1:]):
+        sep = all(k in SEPARABLE for k, _ in ops)
+        form, pers, joint, waves = [], [], [], []
+        n_form = n_pers = 0
+        for st, s0, s1 in zip(names_[1:], snaps, snaps[1:]):
             nodes = sorted(set(s0.nodes) & set(s1.nodes), key=lambda n: n._id)
             if len(nodes) > MAX_NODES:
                 raise GuessError(f"ERGMs here handle up to {MAX_NODES} nodes")
             y0 = _adjacency(nodes, [(e._n1, e._n2, e._directed) for e in s0.shown_edges()], directed)
             y1 = _adjacency(nodes, [(e._n1, e._n2, e._directed) for e in s1.shown_edges()], directed)
-
-            values = state_values(g, s0, nodes)
-            form.append(Problem(np.maximum(y0, y1), y0 == 0, parse(formation, g, nodes, directed, values, relation(nodes)), directed))
-            pers.append(Problem(np.minimum(y0, y1), y0 == 1, parse(persistence, g, nodes, directed, values, relation(nodes)), directed))
-        n = max(len(p.y) for p in form)
+            values, rel = state_values(g, s0, nodes), relation(nodes)
+            bases = [(k, b) for k, f in ops for b in parse(f, g, nodes, directed, values, rel)]
+            waves.append((st, nodes, y0, y1, bases))
+            ties = int(y0.sum()) // (1 if directed else 2)
+            n_pers += ties
+            n_form += len(nodes) * (len(nodes) - 1) // (1 if directed else 2) - ties
+            if sep:
+                terms = [op_term(k, b) for k, b in bases]
+                ft, pt = [t for t in terms if op_kind(t) == "Form"], [t for t in terms if op_kind(t) != "Form"]
+                if ft:
+                    form.append(Problem(np.maximum(y0, y1), y0 == 0, ft, directed))
+                if pt:
+                    pers.append(Problem(np.minimum(y0, y1), y0 == 1, pt, directed))
+            else:
+                joint.append(Problem(y1, np.ones_like(y1, bool), [op_term(k, b, y0) for k, b in bases], directed))
+        n = max(len(w[1]) for w in waves)
         samples, interval, burnin = mcmc_defaults(n, samples, interval, burnin)
-        rf = _estimate(form, estimate, samples, interval, burnin, seed)
-        rp = _estimate(pers, estimate, samples, interval, burnin, seed + 1)
-        names = [f"Form~{nm}" for nm in coef_names(form[0].terms)] + \
-                [f"Persist~{nm}" for nm in coef_names(pers[0].terms)]
-        k_f = len(rf["theta"])
-        cov = np.zeros((len(names), len(names)))
-        cov[:k_f, :k_f], cov[k_f:, k_f:] = rf["cov"], rp["cov"]
-        m_f, m_p = rf["method"], rp["method"]
-        method = m_f if m_f == m_p else f"formation: {m_f}; persistence: {m_p}"
-        title = (f"STERGM: formation {formation}; persistence {persistence}\n"
-                 f"{len(snaps) - 1} transitions between states {', '.join(map(repr, names_))}")
-        ll = None if rf["loglik"] is None or rp["loglik"] is None else rf["loglik"] + rp["loglik"]
-        notes = list(dict.fromkeys(rf["notes"] + rp["notes"]))
-        fit = Fit(title, names, np.concatenate([rf["theta"], rp["theta"]]), cov, method, notes,
-                  [("form", form), ("persist", pers)], ll, np.concatenate([rf["fixed"], rp["fixed"]]),
-                  rf["nobs"] + rp["nobs"])
-        e_f, e_p = eta(form[0].terms, rf["theta"]), eta(pers[0].terms, rp["theta"])
-        fit.directed, fit.mcmc, fit.formulas = directed, (samples, interval, burnin), (formation, persistence)
-        fit.eta, fit.k_f = np.concatenate([e_f, e_p]), len(e_f)
-        fit.statnames = ([f"Form~{nm}" for t in form[0].terms for nm in t.names]
-                         + [f"Persist~{nm}" for t in pers[0].terms for nm in t.names])
-        fit.samples = fit.observed = None
-        if rf.get("samples") is not None and rp.get("samples") is not None:
-            fit.samples = np.hstack([rf["samples"], rp["samples"]])
-            fit.observed = np.concatenate([rf["observed"], rp["observed"]])
+        terms0 = [op_term(k, b) for k, b in waves[0][4]]
+        names = coef_names(terms0)
+        if sep:
+            # separable: formation and persistence are two independent fits; their parts go back in formula order
+            cg = np.array([op_kind(t) == "Form" for t in terms0 for _ in t.coef_names], bool)
+            sg = np.array([op_kind(t) == "Form" for t in terms0 for _ in t.names], bool)
+            fixed0 = np.array([t.offset for t in terms0 for _ in t.coef_names], bool)
+            if offsetCoef is not None and not fixed0.any():
+                raise GuessError("offsetCoef= gives the coefficients of offset(...) terms, and the formula has none")
+            oc = None if offsetCoef is None else _numbers(offsetCoef, int(fixed0.sum()), "offsetCoef")
+
+            def part(probs, m, sd):
+                if not probs:
+                    return None
+                return _estimate(probs, estimate, samples, interval, burnin, sd,
+                                 offsetCoef=None if oc is None or not (fixed0 & m).any() else oc[m[fixed0]])
+            rf, rp = part(form, cg, seed), part(pers, ~cg, seed + 1)
+            p = len(names)
+            theta, cov, fixed = np.zeros(p), np.zeros((p, p)), np.zeros(p, bool)
+            S, O = np.zeros((samples, len(sg))), np.zeros(len(sg))
+            ll, notes, methods = 0.0, [], []
+            for r, m, ms, free in ((rf, cg, sg, n_form), (rp, ~cg, ~sg, n_pers)):
+                if r is None:                  # no terms: each of these dyads changes with chance 1/2
+                    ll = None if ll is None else ll + free * math.log(0.5)
+                    continue
+                theta[m], cov[np.ix_(m, m)], fixed[m] = r["theta"], r["cov"], r["fixed"]
+                ll = None if ll is None or r["loglik"] is None else ll + r["loglik"]
+                notes, methods = notes + r["notes"], methods + [r["method"]]
+                if r.get("samples") is None:
+                    S = None
+                elif S is not None:
+                    S[:, ms], O[ms] = r["samples"], r["observed"]
+            notes = list(dict.fromkeys(notes))
+            method = methods[0] if len(set(methods)) == 1 else f"formation: {methods[0]}; persistence: {methods[1]}"
+            O = None if S is None else O
+            parts = [("form", form), ("persist", pers)]
+        else:
+            r = _estimate(joint, estimate, samples, interval, burnin, seed, offsetCoef=offsetCoef)
+            theta, cov, fixed, ll, notes, method = r["theta"], r["cov"], r["fixed"], r["loglik"], r["notes"], r["method"]
+            S, O = r.get("samples"), r.get("observed")
+            parts = [("tergm", joint)]
+        model = Formula([FTerm(k, [f]) for k, f in ops])
+        where = f"{len(snaps) - 1} transitions between states {', '.join(map(repr, names_))}"
+        title = (f"STERGM: formation {ops[0][1]}; persistence {ops[1][1]}\n{where}" if persistence is not None
+                 else f"TERGM: {model}\n{where}")
+        fit = Fit(title, names, theta, cov, method, notes, parts, ll, fixed, n_form + n_pers)
+        fit.directed, fit.mcmc, fit.model, fit.ops = directed, (samples, interval, burnin), model, ops
+        fit.formulas = tuple(f for _, f in ops)
+        fit.eta, fit.statnames, fit.waves = eta(terms0, theta), [nm for t in terms0 for nm in t.names], waves
+        fit.samples, fit.observed = S, O
         return fit
 
     def _check_fit(fit):
@@ -2863,12 +3334,7 @@ def install(session):
         g, nodes, A, directed = network()
         terms = parse(model, g, nodes, directed, relation=relation(nodes))
         names = coef_names(terms)
-        if isinstance(coef, dict):
-            missing = [nm for nm in names if nm not in coef]
-            if missing or set(coef) - set(names):
-                raise GuessError(f"coef: give every coefficient ({', '.join(names)})")
-            coef = [coef[nm] for nm in names]
-        theta = _numbers(coef, len(names), f"coef (one value per coefficient: {', '.join(names)})")
+        theta = _coef_vector(coef, names)
         prob = Problem(A, np.ones_like(A, bool), terms, directed)
         out = Fit(f"ERGM: {model} (given coefficients)", names, theta, np.zeros((len(names), len(names))),
                   "given coefficients", [], [("ergm", prob)], fixed=np.ones(len(names), bool))
@@ -2955,7 +3421,10 @@ def install(session):
         prob = (ValuedProblem(Y, free, terms, directed, read_reference("Poisson")) if valued
                 else Problem(Y, free, terms, directed))
         names = [nm for t in terms for nm in t.names]
-        return {nm: (int(v) if float(v).is_integer() else round(float(v), 6)) for nm, v in zip(names, prob.stats())}
+        s = prob.stats()
+        if not valued:                       # absolute values, as statnet's summary(): degree(0) counts isolates
+            s = s + np.concatenate([t.empty(len(nodes)) for t in terms])
+        return {nm: (int(v) if float(v).is_integer() else round(float(v), 6)) for nm, v in zip(names, s)}
 
     def stats_now(formula, response, bipartite):
         g, nodes, A, directed = network()
@@ -2977,6 +3446,34 @@ def install(session):
         mode1 = two_mode(g, nodes, Y != 0, bipartite)[1] if bipartite is not None else None
         return stats_of(formula, g, nodes, Y, directed, mode1=mode1, valued=response is not None)
 
+    def gof_row(label, o, col):
+        """[a GOF table row for observed o against simulated col], or [] when neither varies from 0."""
+        if o == 0 and not col.any():
+            return []
+        p = min(1.0, 2 * min((col <= o + 1e-9).mean(), (col >= o - 1e-9).mean()))
+        return [{"statistic": label, "observed": round(float(o), 4),
+                 "simulated": round(float(col.mean()), 2), "low": round(float(np.percentile(col, 2.5)), 4),
+                 "high": round(float(np.percentile(col, 97.5)), 4), "p": round(float(p), 3)}]
+
+    def tergm_gof(fit, samples, seed):
+        """Each observed transition of a tergm fit against one-step simulations from the
+        wave before it, on the model's statistics: rows "<state> <statistic>"."""
+        rng = np.random.default_rng(seed)
+        burnin = fit.mcmc[2]
+        rows = []
+        for st, nodes, y0, y1, bases in fit.waves:
+            obs = op_stats(bases, y0, y1, fit.directed)
+            sims = [op_stats(bases, y0, transition(bases, fit.eta, y0, fit.directed, burnin, rng), fit.directed)
+                    for _ in range(int(samples))]
+            for nm, o in obs.items():
+                rows += gof_row(f"{st} {nm}", o, np.array([s_[nm] for s_ in sims], float))
+        bad = [r["statistic"] for r in rows if r["p"] < 0.05]
+        print(f"{len(rows)} statistics over {len(fit.waves)} transitions compared with {samples} simulated steps "
+              f"each; " + (f"{len(bad)} outside the model's range: {', '.join(bad[:8])}{' ...' if len(bad) > 8 else ''}"
+                           if bad else "none outside the model's range"))
+        from .outformats import Formatted, to_format
+        return Formatted(rows, to_format(session, "table"))
+
     @cmd
     @takes_formula(fit="terms")
     def ergmGOF(fit, samples=50, seed=0, coef=None):
@@ -2989,11 +3486,13 @@ def install(session):
         of the network of nonzero values). Each row gives the
         observed count, the simulated mean and middle 95%, and a p-value: small
         p (and observed outside the range) marks where the model misses.
-        Returns the table.
+        For a tergm fit it draws each observed transition again from the wave
+        before it and compares the model's statistics, a row per transition
+        ("<state> Form~edges"). Returns the table.
 
         Arguments:
-            fit      the result of ergm(...) (not tergm), or a model formula
-                     with coef=
+            fit      the result of ergm(...) or tergm(...), or a model
+                     formula with coef=
             samples  how many networks to simulate
             seed     random seed for the simulation
             coef     the coefficients of a formula given as fit, one per
@@ -3001,8 +3500,10 @@ def install(session):
 
         Example: ergmGOF(fit)"""
         fit = as_fit(fit, coef, "ergmGOF")
+        if hasattr(fit, "ops"):
+            return tergm_gof(fit, samples, seed)
         if fit.parts[0][0] != "ergm":
-            raise GuessError("ergmGOF checks ergm(...) fits")
+            raise GuessError("ergmGOF checks ergm(...) and tergm(...) fits")
         prob = fit.parts[0][1]
         _, interval, burnin = fit.mcmc
         rng = np.random.default_rng(seed)
@@ -3016,15 +3517,7 @@ def install(session):
         # the model's own statistics first (they should fit: the MLE matches them on average)
         obs = prob.stats()
         S = obs + np.array(stats)
-        rows = []
-        for c, nm in enumerate(fit.statnames):
-            col, o = S[:, c], obs[c]
-            if o == 0 and not col.any():
-                continue
-            p = min(1.0, 2 * min((col <= o + 1e-9).mean(), (col >= o - 1e-9).mean()))
-            rows.append({"statistic": f"model {nm}", "observed": round(float(o), 4),
-                         "simulated": round(float(col.mean()), 2), "low": round(float(np.percentile(col, 2.5)), 4),
-                         "high": round(float(np.percentile(col, 97.5)), 4), "p": round(float(p), 3)})
+        rows = [r for c, nm in enumerate(fit.statnames) for r in gof_row(f"model {nm}", obs[c], S[:, c])]
         y, nodes = prob.y, fit.nodes
         if isinstance(prob, ValuedProblem):            # the structure statistics are of the nonzero ties
             y, sims = (y != 0).astype(float), [(A != 0).astype(float) for A in sims]
@@ -3096,68 +3589,217 @@ def install(session):
         from .outformats import Formatted, to_format
         return Formatted(rows, to_format(session, "table"))
 
-    @cmd
-    @takes_formula(fit="terms")
-    def simulateERGM(fit, seed=0, coef=None):
-        """Replaces the graph's edges with a network drawn from the fitted
-        model, keeping the nodes and their positions, so you can see what the
-        model thinks networks like this look like; undo() brings the real
-        edges back. The fit's constraints hold (fixed degrees stay fixed). For a tergm(...) fit it draws the next step from the
-        current graph: ties form and persist by the fitted models. For a
-        valued fit (response=) the simulated values go in that edge field;
-        dyads drawn as 0 have no edge.
+    def transition(bases, e_, y0, directed, steps, rng):
+        """y1 drawn from a tergm given y0: bases [(operator, term)], e_ their statistics'
+        weights. A separable model draws formation and persistence apart; dyads that no
+        term covers change with chance 1/2, as the model says."""
+        if not all(k in SEPARABLE for k, _ in bases):
+            prob = Problem(y0, np.ones_like(y0, bool), [op_term(k, b, y0) for k, b in bases], directed)
+            return simulate(prob, e_, steps, rng)[0]
+        terms = [op_term(k, b) for k, b in bases]
+        sg = np.array([op_kind(t) == "Form" for t in terms for _ in t.names], bool)
 
-        Arguments:
-            fit   the result of ergm(...) or tergm(...), or a model formula
-                  with coef=
-            seed  random seed for the simulation
-            coef  the coefficients of a formula given as fit, one per
-                  statistic (a list, or {"edges": -2, ...})
+        def draw(ts, w, free):
+            if ts:
+                return simulate(Problem(y0, free, ts, directed), w, steps, rng)[0]
+            U = (rng.random(y0.shape) < 0.5) & free
+            if not directed:
+                U = np.triu(U, 1)
+                U = U | U.T
+            np.fill_diagonal(U, False)
+            return np.where(free, U, y0).astype(float)
+        yp = draw([t for t in terms if op_kind(t) == "Form"], e_[sg], y0 == 0)
+        ym = draw([t for t in terms if op_kind(t) != "Form"], e_[~sg], y0 == 1)
+        return np.maximum(ym, yp * (1 - y0))           # ties that persisted, and new ones
 
-        Example: simulateERGM(edges + triangle, coef=[-2, 0.3])"""
-        fit = as_fit(fit, coef, "simulateERGM")
+    def op_stats(bases, y0, y1, directed, plain=None):
+        """{name: value} of each term under its operator for y0 -> y1; operator `plain`
+        counts on y1 under the term's own name (monitor=)."""
+        out = {}
+        for k, b in bases:
+            N = (y1 if k in (plain, "Cross") else np.maximum(y0, y1) if k == "Form"
+                 else np.abs(y1 - y0) if k == "Change" else np.minimum(y0, y1))
+            v = Problem(N, np.ones_like(N, bool), [b], directed).stats() * (-1 if k == "Diss" else 1)
+            for nm, x in zip(b.names, v):
+                out[nm if k == plain else f"{k}~{nm}"] = int(x) if float(x).is_integer() else round(float(x), 6)
+        return out
+
+    def put(A, nodes, directed, fld=None):
+        """Makes the graph's edges network A, keeping the edges it shares (fld: the edge
+        field of a valued network's values); returns (kept, added)."""
         g = session.graph
-        rng = np.random.default_rng(seed)
-        _, interval, burnin = fit.mcmc
-        if fit.parts[0][0] == "ergm":
-            prob = fit.parts[0][1]
-            if [n for n in fit.nodes] != g._nodes_list():
-                raise GuessError("the graph's nodes have changed since the fit; fit again")
-            A, _, _ = simulate(prob, fit.eta, burnin, rng)
-            nodes, directed = fit.nodes, fit.directed
-        else:
-            g_, nodes, y0, directed = network(fit.directed)
-            f_terms = parse(fit.formulas[0], g, nodes, directed, relation=relation(nodes))
-            p_terms = parse(fit.formulas[1], g, nodes, directed, relation=relation(nodes))
-            yp, _, _ = simulate(Problem(y0, y0 == 0, f_terms, directed), fit.eta[:fit.k_f], burnin, rng)
-            ym, _, _ = simulate(Problem(y0, y0 == 1, p_terms, directed), fit.eta[fit.k_f:], burnin, rng)
-            A = np.maximum(ym, yp * (1 - y0))           # ties that persisted, and new ones
-        valued = isinstance(fit.parts[0][1], ValuedProblem)
-        if valued:
-            fld = g.edge_schema.get(fit.response)
-            if fld is None:
-                raise GuessError(f"the edge field {fit.response!r} is gone; fit again")
+        idx = {v: i for i, v in enumerate(nodes)}
         keep, done = [], set()
         for e in g._edges_list():
-            i, j = nodes.index(e._n1), nodes.index(e._n2)
+            i, j = idx[e._n1], idx[e._n2]
             if not A[i, j]:
                 continue
-            if valued:                                  # one edge per dyad carries its value
+            if fld is not None:                         # one edge per dyad carries its value
                 key = (i, j) if directed else (min(i, j), max(i, j))
                 if key in done:
                     continue
                 done.add(key)
                 fld.set(e, float(A[i, j]))             # the field's type converts it
             keep.append(e)
-        g.remove([e for e in g._edges_list() if e not in set(keep)])
-        have = {(min(nodes.index(e._n1), nodes.index(e._n2)), max(nodes.index(e._n1), nodes.index(e._n2)))
-                if not directed else (nodes.index(e._n1), nodes.index(e._n2)) for e in keep}
+        kept = set(keep)
+        g.remove([e for e in g._edges_list() if e not in kept])
+        have = {(idx[e._n1], idx[e._n2]) if directed else (min(idx[e._n1], idx[e._n2]), max(idx[e._n1], idx[e._n2]))
+                for e in keep}
         ii, jj = np.nonzero(A if directed else np.triu(A, 1))
         added = 0
         for i, j in zip(ii.tolist(), jj.tolist()):
             if (i, j) not in have:
                 e = g.addEdge(nodes[i], nodes[j], directed)
-                if valued:
+                if fld is not None:
                     fld.set(e, float(A[i, j]))
                 added += 1
-        print(f"simulated network: {len(keep) + added} ties ({len(keep)} kept, {added} new); undo() goes back")
+        return len(keep), added
+
+    def save_nets(nets, names, nodes, directed, fld=None):
+        """Saves each network as a state; the graph goes back as it was. Hidden edges
+        (showTime, makeSnapshots) are no ties, so they go first."""
+        g = session.graph
+        save, load = session.ns["saveState"], session.ns["loadState"]
+        save("_simulate_now")
+        try:
+            g.remove([e for e in g._edges_list() if not e._vals.get("visible", True)])
+            for A, nm in zip(nets, names):
+                put(A, nodes, directed, fld)
+                save(nm)
+        finally:
+            load("_simulate_now")
+            g.states.pop("_simulate_now", None)
+
+    def _value(x):
+        return int(x) if float(x).is_integer() else round(float(x), 6)
+
+    @cmd
+    @takes_formula(fit="terms")
+    def simulateERGM(fit, seed=0, coef=None, count=1, save=None):
+        """Replaces the graph's edges with a network drawn from the fitted
+        model, keeping the nodes and their positions, so you can see what the
+        model thinks networks like this look like; undo() brings the real
+        edges back. The fit's constraints hold (fixed degrees stay fixed). For a tergm(...) fit it draws the next step from the
+        current graph: ties form and persist by the fitted models. For a
+        valued fit (response=) the simulated values go in that edge field;
+        dyads drawn as 0 have no edge. With count= above 1 (or save=) it
+        draws several networks instead, leaves the graph as it is and returns
+        a table of each one's model statistics.
+
+        Arguments:
+            fit    the result of ergm(...) or tergm(...), or a model formula
+                   with coef=
+            seed   random seed for the simulation
+            coef   the coefficients of a formula given as fit, one per
+                   statistic (a list, or {"edges": -2, ...})
+            count  how many networks to draw (ergm fits): above 1, a table
+                   of their statistics instead of replacing the graph
+            save   true saves draw k as state simk (a name instead of sim:
+                   that name and k)
+
+        Example: simulateERGM(edges + triangle, coef=[-2, 0.3])"""
+        fit = as_fit(fit, coef, "simulateERGM")
+        g = session.graph
+        rng = np.random.default_rng(seed)
+        _, interval, burnin = fit.mcmc
+        temporal = hasattr(fit, "ops")
+        valued = not temporal and isinstance(fit.parts[0][1], ValuedProblem)
+        fld = None
+        if valued:
+            fld = g.edge_schema.get(fit.response)
+            if fld is None:
+                raise GuessError(f"the edge field {fit.response!r} is gone; fit again")
+        if not temporal and [n for n in fit.nodes] != g._nodes_list():
+            raise GuessError("the graph's nodes have changed since the fit; fit again")
+        if count != 1 or save:
+            if temporal:
+                raise GuessError("for a tergm fit, simulateTERGM(fit, steps=) draws several steps")
+            if int(count) < 1:
+                raise GuessError("count= is how many networks to draw: 1 or more")
+            prob, save = fit.parts[0][1], "sim" if save is True else save
+            A, moved, _ = simulate(prob, fit.eta, burnin, rng)
+            obs, rows, nets = prob.stats(), [], []
+            for k in range(int(count)):
+                A, d, _ = simulate(prob, fit.eta, interval, rng, start=A)
+                moved = moved + d
+                rows.append({"draw": k + 1, **{nm: _value(v) for nm, v in zip(fit.statnames, obs + moved)}})
+                if save:
+                    nets.append(A.copy())
+            if save:
+                save_nets(nets, [f"{save}{k}" for k in range(1, int(count) + 1)], fit.nodes, fit.directed, fld)
+            print(f"{int(count)} networks drawn" + (f"; saved as states {save}1 to {save}{int(count)}" if save else ""))
+            from .outformats import Formatted, to_format
+            return Formatted(rows, to_format(session, "table"))
+        if not temporal:
+            A, _, _ = simulate(fit.parts[0][1], fit.eta, burnin, rng)
+            nodes, directed = fit.nodes, fit.directed
+        else:
+            g_, nodes, y0, directed = network(fit.directed)
+            bases = [(k, b) for k, f in fit.ops for b in parse(f, g, nodes, directed, relation=relation(nodes))]
+            A = transition(bases, fit.eta, y0, directed, burnin, rng)
+        kept, added = put(A, nodes, directed, fld)
+        print(f"simulated network: {kept + added} ties ({kept} kept, {added} new); undo() goes back")
+
+    @cmd
+    @takes_formula(fit="terms", monitor="terms")
+    def simulateTERGM(fit, steps=10, coef=None, monitor=None, save=True, seed=0):
+        """Runs a temporal ERGM forward from the graph, one step at a time:
+        each step draws the next network from the one before by the model's
+        operators (Form, Persist, Diss, Cross, Change; see tergm). Each step
+        is saved as a state (sim1, sim2, ...) for loadState, morph and
+        stateGallery; the graph itself stays as it is. Returns a table with a
+        row per step: the model's statistics for that step's transition, then
+        the monitor terms counted on the step's network.
+
+        Arguments:
+            fit      the result of tergm(...), or a tergm formula with coef=,
+                     e.g. Form(edges + mutual) + Persist(edges)
+            steps    how many steps to simulate
+            coef     the coefficients of a formula given as fit, one per
+                     statistic (a list, or {"Form~edges": -3, ...})
+            monitor  terms to count on each step's network, e.g.
+                     edges + mutual (an operator counts across the step:
+                     Form(edges))
+            save     true saves step k as state simk; a name saves it as that
+                     name and k; false saves none
+            seed     random seed for the simulation
+
+        Example: simulateTERGM(Form(edges) + Persist(edges), coef=[-2.5, 0.7], steps=100, monitor=edges)"""
+        g = session.graph
+        nodes = g._nodes_list()
+        if len(nodes) > MAX_NODES:
+            raise GuessError(f"ERGMs here handle up to {MAX_NODES} nodes (this graph has {len(nodes)})")
+        shown = [e for e in g._edges_list() if e._vals.get("visible", True)]
+        if coef is None:
+            if not hasattr(fit, "ops"):
+                raise GuessError("simulateTERGM takes a tergm(...) fit, or a tergm formula with coef=[...], "
+                                 "e.g. simulateTERGM(Form(edges) + Persist(edges), coef=[-2.5, 0.7])")
+            ops, directed = fit.ops, fit.directed
+        elif isinstance(fit, Fit):
+            raise GuessError("coef= is for simulateTERGM(formula, coef=[...]); a fit has its own coefficients")
+        else:
+            ops, directed = tergm_ops(fit), any(e._directed for e in shown)
+        y0 = _adjacency(nodes, [(e._n1, e._n2, e._directed) for e in shown], directed)
+        rel = relation(nodes)
+        bases = [(k, b) for k, f in ops for b in parse(f, g, nodes, directed, relation=rel)]
+        terms = [op_term(k, b) for k, b in bases]
+        e_ = fit.eta if coef is None else eta(terms, _coef_vector(coef, coef_names(terms)))
+        if len(e_) != sum(len(t.names) for t in terms):
+            raise GuessError("the graph's fields have changed since the fit (other values, other statistics); fit again")
+        mon = [] if monitor is None else [(k, b) for k, f in tergm_ops(monitor, plain="")
+                                          for b in parse(f, g, nodes, directed, relation=rel)]
+        burnin = mcmc_defaults(len(nodes), 0, None, None)[2] if coef is not None else fit.mcmc[2]
+        rng = np.random.default_rng(seed)
+        save = "sim" if save is True else save
+        rows, nets = [], []
+        for t in range(1, int(steps) + 1):
+            y1 = transition(bases, e_, y0, directed, burnin, rng)
+            rows.append({"step": t, **op_stats(bases, y0, y1, directed), **op_stats(mon, y0, y1, directed, plain="")})
+            if save:
+                nets.append(y1)
+            y0 = y1
+        if save:
+            save_nets(nets, [f"{save}{t}" for t in range(1, len(nets) + 1)], nodes, directed)
+        print(f"{len(rows)} steps simulated" + (f"; saved as states {save}1 to {save}{len(rows)}" if save and rows else ""))
+        from .outformats import Formatted, to_format
+        return Formatted(rows, to_format(session, "table"))

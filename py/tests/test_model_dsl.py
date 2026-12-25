@@ -158,5 +158,5 @@ def test_docs_have_the_terms(s):
 def test_every_term_name_is_documented():
     import re
     from guess import ergm
-    listed = {t.split("(")[0].strip() for t in re.split(r",(?![^()]*\))", ergm.TERMS)} | set(ergm.VTERM_NAMES) | {"triangles", "offset", "B"}
+    listed = {t.split("(")[0].strip() for t in re.split(r",(?![^()]*\))", ergm.TERMS)} | set(ergm.VTERM_NAMES) | {"triangles", "offset", "B"} | set(ergm.TERGM_OPS) | set(ergm.OPERATORS[:-1])
     assert listed == set(ergm.TERM_DOCS)

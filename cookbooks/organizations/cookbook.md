@@ -350,6 +350,101 @@ instead of all 870, which is how long logs stay fast. The estimates are
 close (inertia 0.86, reciprocity 1.08, same team 1.30) with wider standard
 errors.
 
+## What if nobody wrote back? [Advanced]{.level}
+
+**You have** a log of who emailed whom, and when. **You want** to know
+which habits drive the conversation, how well a model of them predicts
+the next email, and what the log would look like if one habit
+disappeared.
+
+::: ingredients
+**Ingredients:** `emails-SIMULATED.gdf` · `pShiftCount` · `relationalEvents` · `simulateEvents`
+:::
+
+These steps follow statnet's relevent workshops, on the simulated email
+log from [Who emails whom next?](#who-emails-whom-next-advanced). Start
+with what happens from one email to the next. Gibson's *participation
+shifts* label each pair of consecutive emails: AB-BA is B answering A
+straight away, AB-AY is A writing on to someone new, AB-XY is two other
+people:
+
+```python
+makeFromGDF("emails-SIMULATED.gdf")
+pShiftCount(day)
+```
+
+283 emails answer the one just before (AB-BA), far more than chance
+among 870 possible pairs. Now model the habits, with relevent's terms:
+
+```python
+fit = relationalEvents(day, stats=["PSAB-BA", "RRecSnd", "RSndSnd", "OTPSnd"])
+```
+
+- `PSAB-BA`, an immediate reply, multiplies the rate of the reply email by
+  4.3.
+- `RRecSnd` is *recency*: writing to whoever wrote to you most recently.
+  It's measured on a scale from 0 to 1, so its multiplier, 16, is for the
+  most recent correspondent against one who never wrote.
+- `RSndSnd` is the same for whom you wrote to most recently (13).
+- `OTPSnd`, 1.27 for each shared contact: A writes to B more if A wrote to
+  people who wrote to B.
+
+How good is the model at guessing? For each email it ranks all 870 pairs
+by their rate. The result has the share of emails where its top pair was
+right:
+
+```python
+fit["match"]
+```
+
+It names the right sender and receiver a quarter of the time (0.25), the
+right sender 27% of the time and the right receiver 33%. Picking at
+random would be right once in 870.
+
+**An experiment.** Simulate the log again from the fit, then knock out
+the immediate reply and see how much conversation is left. `replies`
+counts emails that answer the one before:
+
+```python
+def replies(ev):
+    return sum(1 for a, b in zip(ev, ev[1:]) if (b[0], b[1]) == (a[1], a[0]))
+base = [replies(simulateEvents(fit, seed=k)) for k in range(10)]
+no_reply = [replies(simulateEvents(fit, coef={"PSAB-BA": 0}, seed=k)) for k in range(10)]
+neither = [replies(simulateEvents(fit, coef={"PSAB-BA": 0, "RRecSnd": 0}, seed=k)) for k in range(10)]
+[("fitted", sum(base) / 10), ("no immediate reply", sum(no_reply) / 10), ("no reply, no recency", sum(neither) / 10)] >> table(columns=["model", "replies"])
+```
+
+With the fitted habits, a simulated log has about 188 immediate replies,
+fewer than the real 283: the model misses some of what keeps exchanges
+going. Without the immediate reply, about 51 remain, carried by recency,
+since people still answer whoever wrote to them last, only later. Take
+recency away as well and replies all but vanish (1.3): in this office,
+quick replies come from these two habits and nothing else.
+
+**How it works.** A relational event model (Butts 2008) treats each
+email as the next of many possible events, each happening at a rate that
+depends on the history so far. `relationalEvents` fits the coefficients by
+maximum likelihood; with only the order of the emails, as here, each email
+is a choice among all pairs. `ordinal=False` uses the times too, so a
+quiet spell also counts as evidence. `simulateEvents` runs the same rates
+forward, one event at a time, with whatever coefficients you give it.
+
+**Variations.** `simulateEvents(fit, prefix=first, until=50)` continues an
+observed log (`first`, a list of `(sender, receiver, time)`) from where it
+stops. `CovSnd(x)`, `CovRec(x)` and `CovInt(x)` add numeric node fields;
+simulation reads them when it runs, so change a field and simulate again
+to test an intervention. `fixed={"PSAB-BA": 0}` fits with a coefficient
+held. The seven-term model `["PSAB-BA", "PSAB-BY", "PSAB-XA", "RRecSnd",
+"RSndSnd", "OTPSnd", "NTDegRec"]` adds popularity among receivers and
+lowers the BIC from 9042 to 8418; `fit["bic"]` compares models fitted to
+the same log.
+
+**Pitfalls.** Simulated logs vary a lot from run to run: average over
+several seeds, as above, before comparing. Recency and reply terms
+overlap (both say "answer people who wrote to you"), so knocking out one
+leaves the other to carry some of its weight. Emails with the same time
+all see the history before any of them.
+
 ## Who sees the organization as it is? [Advanced]{.level}
 
 **You have** each person's view of the whole network. **You want** to know

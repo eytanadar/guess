@@ -12,6 +12,9 @@ from .model import Field, GuessError
 # command name -> {argument name: (position or None, "terms" or "constraints")}; set by takes_formula
 FORMULA_COMMANDS = {}
 
+TERGM_OPS = ("Form", "Persist", "Diss", "Cross", "Change")      # tergm's operators: their argument is a formula
+FILTER_OPS = ("==", "!=", "<", ">", "<=", ">=", "not")          # F(term, filter): a term compared with a number
+
 
 def takes_formula(**spec):
     """Marks a command's arguments that hold a model formula, e.g.
@@ -33,8 +36,11 @@ def names(kind="terms"):
 
 
 def term_wrappers(kind="terms"):
-    """Terms whose arguments are formulas: name -> which ("*" the positional ones)."""
-    return {"Dyads": ("*", "fix", "vary")} if kind == "constraints" else {"offset": ("*",), "B": ("*",)}
+    """Terms whose arguments are formulas: name -> which ("*" the positional ones, a number one of them)."""
+    if kind == "constraints":
+        return {"Dyads": ("*", "fix", "vary")}
+    return {"offset": ("*",), "B": ("*",), "F": ("*",), "S": (0,), "Symmetrize": (0,), "Sum": (0,),
+            **{op: ("*",) for op in TERGM_OPS}}
 
 
 class Ref(str):
@@ -43,6 +49,12 @@ class Ref(str):
 
     def __repr__(self):
         return str(self)
+
+
+class Expr(Ref):
+    """An expression of node fields as a term's argument, statnet's nodecov(~wealth^2) or
+    S(edges, group == "Turks"): worked out node by node when the model runs (^ is a power)."""
+    __slots__ = ()
 
 
 _WORDS = {"true": True, "false": False, "True": True, "False": False, "inf": math.inf, "Inf": math.inf}
@@ -85,6 +97,12 @@ class Term:
         return checked(Term(self.name, args, kw), "terms" if self.name in names("terms") else "constraints")
 
     def __repr__(self):
+        if self.name == ":":
+            return ":".join(map(repr, self.args))
+        if self.name == "not":
+            return f"not {self.args[0]!r}"
+        if self.name in FILTER_OPS:
+            return f"{self.args[0]!r} {self.name} {_fmt(self.args[1])}"
         parts = [_fmt(a) for a in self.args] + [None if _fmt(v) is None else f"{k}={_fmt(v)}" for k, v in self.kw.items()]
         if None in parts:
             return self.src or f"{self.name}(...)"
@@ -104,6 +122,12 @@ class Term:
 
     def __sub__(self, other):
         return Formula([self]) - other
+
+    def __mul__(self, other):
+        return Formula([self]) * other
+
+    def __pow__(self, other):                   # a:b (the compiler and the string reader write : as **)
+        return Formula([self]) ** other
 
 
 class Formula:
@@ -125,6 +149,14 @@ class Formula:
             if t not in self.terms:
                 raise GuessError(f"{t!r} isn't a term of {self!r} (terms are joined with +; - drops one)")
         return Formula([t for t in self.terms if t not in drop])
+
+    def __pow__(self, other):
+        """statnet's a:b, the interaction (one term for each pair)."""
+        return Formula([Term(":", [a, b]) for a in self.terms for b in as_formula(other).terms])
+
+    def __mul__(self, other):
+        """statnet's a*b: a + b + a:b."""
+        return self + other + self ** other
 
     def __eq__(self, other):
         return isinstance(other, Formula) and self.terms == other.terms
@@ -210,3 +242,26 @@ def garg(name, value):
         return value()
     except NameError:
         return Ref(name)
+
+
+def gcmp(op, term, value=None):
+    """A comparison in term position (the compiler writes these), F's filter:
+    nodefactor(group) == 2, not nodematch(group)."""
+    if isinstance(term, Formula) and len(term) == 1:
+        term = term.terms[0]
+    if not isinstance(term, Term):
+        raise GuessError(f"a filter compares one term with a number, e.g. F(edges, absdiff(grade) < 1), not {term!r}")
+    return Term(op, [term] if op == "not" else [term, value])
+
+
+def gexpr(src, value, *names):
+    """An expression as a term's argument (the compiler writes these): an Expr when it reads
+    a node field (or a name nothing has), as nodecov(wealth^2); otherwise its value."""
+    for name, get in names:
+        try:
+            v = get()
+        except NameError:
+            return Expr(src)
+        if isinstance(v, Field):
+            return Expr(src)
+    return value()

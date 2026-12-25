@@ -108,8 +108,10 @@ def rewrite_tokens(source):
                 if t.type not in (tokenize.COMMENT, tokenize.NL)]
     except (tokenize.TokenError, SyntaxError, IndentationError):
         return source  # let the parser report the problem
+    from .formula import FORMULA_COMMANDS
     edits = []  # (start(row,col), end(row,col), text)
     depth = 0
+    model = []      # per open bracket: inside a model call's parentheses, where a:b is statnet's interaction
     in_def = False
     i = 0
     n = len(toks)
@@ -123,8 +125,13 @@ def rewrite_tokens(source):
             s = t.string
             if s in _OPEN:
                 depth += 1
+                model.append(s == "(" and (bool(model) and model[-1] or prev is not None and
+                                           prev.type == tokenize.NAME and prev.string in FORMULA_COMMANDS))
             elif s in _CLOSE:
                 depth = max(0, depth - 1)
+                model = model[:-1]
+            elif s == ":" and model and model[-1]:
+                edits.append((t.start, t.end, "inter"))
             elif s == ":" and depth == 0:
                 in_def = False
             elif s == "->" and not in_def:
@@ -141,6 +148,8 @@ def rewrite_tokens(source):
                     continue
             elif s == "?":
                 edits.append((t.start, t.end, "any"))
+        elif t.type == tokenize.NAME and t.string == "lambda" and model:
+            model[-1] = False
         elif t.type == tokenize.NAME and t.string in WORD_OPS:
             if _ends_operand(prev) and _starts_operand(nxt):
                 op = "roverlaps" if t.string == "roverlap" else t.string
@@ -152,7 +161,7 @@ def rewrite_tokens(source):
     for (srow, scol), (erow, ecol), op in reversed(edits):
         assert srow == erow
         line = lines[srow - 1]
-        lines[srow - 1] = line[:scol] + f" is {_MARKER_FOR[op]} is " + line[ecol:]
+        lines[srow - 1] = line[:scol] + (" ** " if op == "inter" else f" is {_MARKER_FOR[op]} is ") + line[ecol:]
     return "".join(lines)
 
 
@@ -166,6 +175,22 @@ def _call(name, *args):
 
 def _is_marker(node):
     return isinstance(node, ast.Name) and node.id in MARKERS
+
+
+_CMP = {ast.Eq: "==", ast.NotEq: "!=", ast.Lt: "<", ast.Gt: ">", ast.LtE: "<=", ast.GtE: ">="}
+
+
+class _StripTilde(ast.NodeTransformer):
+    """R's ~ before a covariate expression (nodecov(~wealth^2)) is only a marker."""
+
+    def visit_UnaryOp(self, node):
+        node = self.generic_visit(node)
+        return node.operand if isinstance(node.op, ast.Invert) else node
+
+
+def _copy(node):
+    import copy
+    return copy.deepcopy(node)
 
 
 _NO_THUNK = (ast.NamedExpr, ast.Yield, ast.YieldFrom, ast.Await)
@@ -468,11 +493,16 @@ class _Transformer(ast.NodeTransformer):
     def _formula(self, e, kind):
         """e in term position: terms become __gterm__ calls; anything else is ordinary code."""
         from .formula import names, term_wrappers
-        if isinstance(e, ast.BinOp) and isinstance(e.op, (ast.Add, ast.Sub)):
+        if isinstance(e, ast.BinOp) and isinstance(e.op, (ast.Add, ast.Sub, ast.Mult, ast.Pow)):   # a*b, a:b
             return ast.copy_location(ast.BinOp(left=self._formula(e.left, kind), op=e.op,
                                                right=self._formula(e.right, kind)), e)
         if isinstance(e, ast.UnaryOp) and isinstance(e.op, ast.Invert):        # R's ~
             return self._formula(e.operand, kind)
+        if kind == "terms" and isinstance(e, ast.UnaryOp) and isinstance(e.op, ast.Not):     # F's filter
+            return ast.copy_location(_call("__gcmp__", ast.Constant("not"), self._formula(e.operand, kind)), e)
+        if kind == "terms" and isinstance(e, ast.Compare) and len(e.ops) == 1 and type(e.ops[0]) in _CMP:
+            return ast.copy_location(_call("__gcmp__", ast.Constant(_CMP[type(e.ops[0])]),
+                                           self._formula(e.left, kind), self.visit(e.comparators[0])), e)
         if isinstance(e, ast.Name) and isinstance(e.ctx, ast.Load) and not _is_marker(e):
             return ast.copy_location(_call("__gterm__", ast.Constant(kind), ast.Constant(e.id),
                                            _thunk(ast.Name(e.id, ast.Load())), ast.Constant(None)), e)
@@ -481,8 +511,8 @@ class _Transformer(ast.NodeTransformer):
             return self.visit(e)                           # ordinary code; model(...) inside has its own rule
         name, src, known = e.func.id, ast.unparse(e), names(kind)
         inner = term_wrappers(kind).get(name, ())          # offset(term), B(terms), Dyads(fix=terms)
-        args = [self._formula(a, "terms") if "*" in inner else self._arg(a) if name in known else self.visit(a)
-                for a in e.args]
+        args = [self._formula(a, "terms") if "*" in inner or i in inner else self._arg(a) if name in known
+                else self.visit(a) for i, a in enumerate(e.args)]
         kws = []
         for k in e.keywords:
             if name in known and k.arg is not None:
@@ -498,6 +528,12 @@ class _Transformer(ast.NodeTransformer):
     def _arg(self, a):
         if isinstance(a, ast.Name) and isinstance(a.ctx, ast.Load) and not _is_marker(a):
             return ast.copy_location(_call("__garg__", ast.Constant(a.id), _thunk(ast.Name(a.id, ast.Load()))), a)
+        names = sorted({n.id for n in ast.walk(a) if isinstance(n, ast.Name) and not _is_marker(n)})
+        if isinstance(a, (ast.BinOp, ast.Compare, ast.UnaryOp, ast.BoolOp)) and names and _thunkable(a):
+            # nodecov(wealth^2): an expression of fields is worked out node by node; of variables, it's code
+            src = ast.unparse(_StripTilde().visit(_copy(a)))
+            pairs = [ast.Tuple(elts=[ast.Constant(n), _thunk(ast.Name(n, ast.Load()))], ctx=ast.Load()) for n in names]
+            return ast.copy_location(_call("__gexpr__", ast.Constant(src), _thunk(self.visit(a)), *pairs), a)
         return self.visit(a)
 
     def _check_option(self, name, kind, k):

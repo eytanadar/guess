@@ -277,4 +277,6 @@ HELPERS = {
     "__gfield__": gfield,
     "__gterm__": formula.gterm,
     "__garg__": formula.garg,
+    "__gcmp__": formula.gcmp,
+    "__gexpr__": formula.gexpr,
 }

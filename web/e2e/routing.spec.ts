@@ -25,6 +25,14 @@ test("routeEdges draws edges around a node in the way, and a drag routes them ag
   expect(b0.length).toBeGreaterThanOrEqual(4);
   expect(b0.some((v, k) => k % 2 === 1 && Math.abs(v - 10) > 10)).toBe(true);
   // drag d up into the row's way: the cell that moves it routes the edges again
+  const dAt = () => page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const d = [...r.nodes.values()].find((n: any) => n.name === "d");
+    return JSON.stringify(r.toScreen(d.x, d.y));
+  });
+  let last = "";       // center() animates the view: wait for d to stop moving on screen
+  await expect.poll(async () => { const now = await dAt(), same = now === last; last = now; return same; },
+    { timeout: 10000, intervals: [200] }).toBe(true);
   const at = await page.evaluate(() => {
     const r = (window as any).__guess.renderer;
     const d = [...r.nodes.values()].find((n: any) => n.name === "d");

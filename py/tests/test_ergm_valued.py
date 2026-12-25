@@ -3,6 +3,7 @@
 estimates are compared within about two standard errors."""
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -10,6 +11,8 @@ import pytest
 from guess.ergm import ValuedProblem, parse, read_reference, simulate
 from guess.model import GuessError
 from tests.test_small_batch import _s, ev
+
+DATA = Path(__file__).resolve().parents[2] / "cookbooks" / "data"   # absolute: other tests change the directory
 
 VD = """0 0 2 0 1 1 0
 2 0 2 0 2 3 1
@@ -136,7 +139,7 @@ def test_sampler_draws_the_reference_distribution(ref, theta, mean, var):
 
 
 def karate(s):
-    assert s.run("makeFromGDF('../cookbooks/data/karate.gdf')"), s.rec.of("error")
+    assert s.run(f"makeFromGDF({str(DATA / 'karate.gdf')!r})"), s.rec.of("error")
 
 
 def test_poisson_sum_recovers_log_mean():
@@ -167,7 +170,7 @@ def test_binomial_fit_matches_statnet_on_sampson():
     reference=~Binomial(3)): -2.6904 (0.1667), 2.2433 (0.2634), 2.9435 (0.3773), 2.5584 (0.2362);
     log-likelihood 293.6."""
     s = _s()
-    assert s.run("makeFromGDF('../cookbooks/data/sampson.gdf')"), s.rec.of("error")
+    assert s.run(f"makeFromGDF({str(DATA / 'sampson.gdf')!r})"), s.rec.of("error")
     fit = ev(s, 'ergm("sum + nodematch(group, diff=true, form=\'sum\')", response="nominations", '
                 'reference="Binomial(3)", seed=1)')
     for name, (est, se) in {"sum": (-2.6904, 0.1667), "nodematch.sum.group.Loyal": (2.2433, 0.2634),

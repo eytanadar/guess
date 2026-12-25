@@ -14,9 +14,9 @@ Re-rank after each piece.
 | sna | centralities (lazy fields), `brokerage`, `krackhardt`, `triadCensus`, `cugTest`, `qapCorrelation`, `qapRegression` (netlm/netlogit), `networkRegression` (lnam, lag/error/both), `nodeRegression` (OLS and logistic), structural equivalence (`hierarchicalClusters`, `rege`), `blockmodel`, `concor`, random graphs (`make*Random`) |
 | ergm | `ergm` (MPLE, MCMC MLE, two-mode with `bipartite=`), `ergmGOF`, `simulateERGM`; terms: edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, intransitive, m2star, cycle, triadcensus, balance, kstar, istar, ostar, degree, idegree, odegree, degrange, idegrange, odegrange, concurrent, isolates, gwdegree, gwidegree, gwodegree, esp, dsp, nsp, gwesp, gwdsp, gwnsp (directed types OTP, ITP, OSP, ISP), nodematch, nodemix, nodefactor, nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff, absdiffcat, edgecov, dyadcov, b1factor, b2factor, b1cov, b2cov, b1star, b2star, gwb1degree, gwb2degree; `levels=` on factor terms |
 | ergm.count | `ergm(..., response=, reference=)` (step 3) |
-| tergm | `tergm` (separable formation/persistence, Krivitsky & Handcock 2014) |
+| tergm | `tergm` with Form, Persist, Diss, Cross, Change (Krivitsky & Handcock 2014; step 4), `simulateTERGM`, `ergmGOF` of a tergm fit |
 | latentnet | `latentSpace` (Hoff, Raftery & Handcock; `groups=` for the cluster model) |
-| relevent | `relationalEvents` (Butts 2008) |
+| relevent | `relationalEvents` (Butts 2008; rem.dyad's terms, ordinal and temporal likelihoods; step 4b), `simulateEvents`, `pShiftCount` (tsna) |
 | networkDynamic, tsna, ndtv | time ranges and saved states, `temporalPath`, `temporalReach`, `temporalCentrality`, `temporalMotifs`, `morph`, `startMovie` |
 | statnetWeb | GUESS's own interface; a statnetWeb-style app is step 9 |
 
@@ -64,12 +64,18 @@ ergm 4.12):
 - log-likelihood, AIC and BIC for dyad-dependent fits by path sampling from
   the dyad-independent model's exact likelihood (16 bridges; `loglik=false`
   skips it)
+- operator terms (2026-12-24, `tests/test_ergm_operators.py`): `F(terms,
+  filter)`, `S(terms, nodes)` and `S(terms, tails, heads)`,
+  `Symmetrize(terms, rule)`, `Sum(terms, label, weights=)`, interactions
+  `a:b` / `a*b` of dyad-independent terms, field expressions
+  (`nodecov(wealth^2)`); not `Prod`. They rebuild the counted network per
+  toggle (n^2), as tergm's operators do
 
 Left out (small, add if asked): `blocks`' `levels=` and numeric `levels2`;
 `egocentric(direction=)`; `bd(attribs=)`; the log-likelihood with missing
 ties, with `edges`/`degrees`/`bd` constraints and with infinite offsets
 (statnet computes the first; the others are ill-defined there too);
-`offsetCoef=` for `tergm`; the curved terms other than undirected `gwesp`
+the curved terms other than undirected `gwesp`
 are checked for names and change statistics but not matched against R
 estimates. The convex-hull test in stepping uses 400 random directions
 instead of a linear program (no scipy).
@@ -127,11 +133,69 @@ ergm.rank's terms for rank-order data (Krivitsky & Butts 2017): the
 `CompleteOrder` reference, `rank.inconsistency`, `rank.deference`,
 `rank.nonconformity`, `rank.edgecov`; the Newcomb data. Not started.
 
-### 4. tergm beyond formation/persistence
-- tergm 4's operators: `Cross()`, `Change()`, `Diss()` and `Persist()`
-  (already the second), and simulating many steps forward with fixed or
-  target statistics (EpiModel's use)
-- dynamic network GOF over the observed spells
+### 4. tergm beyond formation/persistence: done (2026-12-24)
+- tergm 4's operators in formula form: `tergm(Form(...) + Persist(...),
+  states=[...])`, `Diss()` (minus Persist), `Cross()` (the later wave),
+  `Change()` (y0 xor y1); Form-only and Persist-only fits (the dyads left out
+  change with chance 1/2, as in R's log-likelihood). Form/Persist/Diss fit
+  apart (separable); any Cross or Change makes one joint fit over all dyads.
+  The old `tergm(form, persist, states)` call is `Form(form) + Persist(persist)`
+  with the same numbers. Fits keep `fit.model`.
+- `offset(...)` inside an operator with `offsetCoef=` (step 2's leftover).
+- `simulateTERGM(fit or formula, steps=, coef=, monitor=, save=, seed=)`:
+  one transition per step from the graph; a table of the model's operator
+  statistics and the monitor terms per step; steps saved as states
+  (`sim1`, ...), the graph left as it was.
+- dynamic GOF: `ergmGOF(tergm fit)` draws each observed transition again
+  from the wave before it and compares the model's statistics per wave.
+- `simulateERGM(fit, count=, save=)`: several draws as a statistics table.
+- Matched against R tergm 4.2.2 on Sampson's three waves: CMPLE to 5
+  decimals for Form/Persist/Diss/Cross/Change mixes; CMLE within MCMC error;
+  simulated equilibria (edges, mutual) within a few percent.
+- Also fixed: the MPLE's Newton steps now halve when they overshoot (an
+  offset far from 0 made `ergm(offset(edges) + mutual)` diverge).
+
+Left: EGMME (fitting from one cross-section with target statistics) and
+EpiModel's edges-dissolution approximation (`duration=`; today by hand:
+`Persist~edges = log(D - 1)`, adjust Form's edges coefficient); simulated
+steps as spells with durations (`simulateTERGM` saves states, not time
+ranges); `monitor=` statistics only, no tracked spells; per-step MCMC is
+the fit's burnin (no `time.burnin`/`time.interval` options); GOF on the
+model's statistics only (no degree/ESP rows per wave); operators nested in
+`offset(...)` (write the offset inside); operator terms rebuild the
+counted network per toggle (n^2), fine to a few hundred nodes.
+
+### 4b. Relational events (relevent): done (2026-12-24)
+Covers STATNET_WORKSHOPS gaps 3, 5 and 7 (the relevent and in-silico
+workshops), from Butts 2008 and Gibson 2003.
+- rem.dyad's terms in `relationalEvents(stats=[...])`, by relevent's
+  names: P-shifts PSAB-BA/BY/XA/XB/XY/AY; RRecSnd, RSndSnd; NIDSnd,
+  NIDRec, NODSnd, NODRec, NTDegSnd, NTDegRec; FrPSndSnd, FrRecSnd; OTPSnd,
+  ITPSnd, ISPSnd; `CovSnd(x)`, `CovRec(x)`, `CovInt(x)`, `CovEvent(w)`;
+  FESnd/FERec/FEInt; `intercept`; `fixed={term: value}` (offsets). The old
+  five terms and `covariates=` are unchanged, numbers included.
+- the temporal likelihood (`ordinal=False`, `start=`, `end=`), with
+  relevent's constant-rate null deviance.
+- AIC, AICc, BIC, the covariance matrix, deviance residuals, observed
+  ranks, the predicted pair and predicted.match.
+- `simulateEvents(fit or terms, events=, coef=, prefix=, nodes=, until=,
+  seed=)`: from a fit or a model with no data; covariates read from node
+  fields at call time (interventions); continuing an observed prefix.
+- `pShiftCount(events)` (tsna's): Gibson's 13 counts.
+- Matched against R relevent 1.2.1 on a simulated 150-event sequence:
+  every term alone (both likelihoods) and two workshop-shaped models,
+  coefficients, SEs, deviance, AICc, BIC, residuals, ranks and
+  predicted.match to 4 decimals; simulated sequences agree with
+  simulate.rem.dyad's (reply rate, waiting times, sender mix).
+
+Left: time-varying covariates (relevent's m x p x n arrays; today change
+a field between `simulateEvents` calls with `prefix=`); OSPSnd (no
+definition matched R's numbers); events to or from the group (A0/B0
+P-shifts, NA receivers); `conditioned.obs`; redraw.timing/redraw.events;
+same-time events see the history before all of them (relevent takes rows
+one at a time); Bayesian fits (BPM, BSIR); turning simulated sequences
+into a graph is by hand (edges from the list); no boxplot or density
+chart (STATNET_WORKSHOPS gap 21); the workshop data (gap 1).
 
 ### 5. Several networks or layers (ergm.multi)
 - one ERGM fitted to a sample of networks (pooled, with network-level
@@ -173,4 +237,4 @@ coefficient table), MCMC diagnostics, goodness of fit, simulation
 ergmgp (ERGM generating processes) and user-defined terms (ergm.userterms):
 each has a workshop, so see [STATNET_WORKSHOPS.md](STATNET_WORKSHOPS.md)
 (gaps 9 and 20), which also tracks the gaps the plan's steps don't cover
-(datasets, formula statistics, relational-event models, time spells).
+(datasets, formula statistics, time spells).

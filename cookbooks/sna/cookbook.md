@@ -1710,8 +1710,9 @@ bipartite=kind)`; only ties between the kinds can vary, and `b1star(k)`,
 `b2factor(field)` and the like describe each side. `estimate="MPLE"` is faster but its
 standard errors are too small when ties depend on each other. For a network
 observed at several times, save each wave with `saveState` and fit
-`tergm("edges + nodematch(club)", "edges", ["w1", "w2", "w3"])`: one model
-for which ties form, one for which ties last. To see the waves,
+`tergm(Form(edges + nodematch(club)) + Persist(edges), ["w1", "w2", "w3"])`:
+one model for which ties form, one for which ties last (see [How do ties
+form, and how long do they last?](#how-do-ties-form-and-how-long-do-they-last-tergm-advanced)). To see the waves,
 `layoutStates()` lays them out so nodes stay put from wave to wave, and
 `stateGallery()` shows them in a row, with new ties marked in green.
 
@@ -1933,6 +1934,172 @@ don't work with counts yet.
 (ERGM)](#is-it-homophily-or-just-friends-of-friends-ergm-advanced) and
 [Which ERGM fits better, and can I trust
 it?](#which-ergm-fits-better-and-can-i-trust-it-advanced).
+
+## How do ties form, and how long do they last? (TERGM) [Advanced]{.level}
+
+**You have** the same network observed at several times. **You want** to
+know what makes new ties appear and what keeps old ones, as separate
+questions, and to run the network forward to see where it is heading.
+
+::: ingredients
+**Ingredients:** `sampson.gdf` · `saveState` · `tergm` · `ergmGOF` · `simulateTERGM`
+:::
+
+These steps follow statnet's workshop on temporal ERGMs. Sampson asked the
+novices of a monastery, three times over a year, to name the three
+others they liked most. `like1`, `like2` and `like3` say which ties were
+named each time. Save each time as a state:
+
+```python
+makeFromGDF("sampson.gdf")
+saveState("all")
+for k, wave in enumerate([like1, like2, like3], 1):
+    loadState("all")
+    remove(wave == false);
+    saveState("w%d" % k)
+```
+
+A separable temporal ERGM (Krivitsky and Handcock 2014) asks two questions
+about each step from one time to the next. `Form(...)` models which of the
+missing ties appear; `Persist(...)` models which of the existing ties last:
+
+```python
+loadState("all")
+f = tergm(Form(edges + mutual) + Persist(edges), states=["w1", "w2", "w3"])
+f
+```
+
+Each coefficient is a log-odds. In formation, −3.10 means a monk who
+didn't name another at one time named him at the next with about a 4%
+chance. `mutual`, 2.05, says liking was returned: if the other monk
+already named him, the chance rose to about 26%. In persistence, 0.71
+means a liking tie lasted to the next time with about a 67% chance. The
+two parts are fitted separately, so a term can matter for one and not the
+other.
+
+Does the model reproduce the changes it was fitted to?
+
+```python
+ergmGOF(f)
+```
+
+For each step it draws the next time again from the one before, 50
+times, and compares the ties formed and kept with what Sampson saw.
+Every p is above 0.6: the model is consistent with both steps. To see
+where the monastery was heading, run it forward from the last time:
+
+```python
+loadState("w3")
+simulateTERGM(f, steps=10, monitor=edges + mutual)
+```
+
+Each row is one simulated step: the ties formed and kept, and the
+`monitor=` statistics of the whole network. The steps are saved as states
+`sim1` to `sim10`, so `stateGallery()` shows them side by side. Run it
+for `steps=1000` and the count settles at around 62 liking ties, more
+than the 56 Sampson saw at the end.
+
+**How it works.** A tie can only form where there was none, and only
+last where there was one. `tergm` fits formation on the pairs without a
+tie at the earlier time and persistence on the pairs with one, each as an
+ERGM; the earlier network is fixed. `simulateTERGM` applies both at each
+step: it draws which empty pairs fill and which ties drop.
+
+**Variations.** `Diss(edges)` models dissolution instead of persistence
+(the same model, with the sign flipped). `Cross(...)` fits the networks
+at each time as cross-sections, and `Change(...)` models which pairs
+change at all; with either, `tergm` fits everything jointly. A
+one-operator model such as `tergm(Form(edges), ["w1", "w2", "w3"])`
+fits only formation. `offset(...)` inside an operator, with
+`offsetCoef=`, fixes a coefficient, for example a tie duration you
+already know: a mean duration of D steps is `Persist~edges` = log(D − 1).
+`simulateTERGM(Form(edges) + Persist(edges), coef=[-2.5, 0.7], steps=50)`
+runs a model you write yourself, without fitting it.
+`tergm("edges + mutual", "edges", ["w1", "w2", "w3"])`, the older form,
+still works.
+
+**Pitfalls.** The states must hold the same nodes. A tie hidden in a
+state (filtered out) counts as no tie. Fits that use `Cross` or `Change`
+are by simulation over all pairs at once and move a little between
+seeds; raise `samples=` (4000, say) before quoting their numbers.
+
+**See also.** [Is it homophily, or just friends of friends?
+(ERGM)](#is-it-homophily-or-just-friends-of-friends-ergm-advanced) and
+[When ties are counts (valued ERGM)](#when-ties-are-counts-valued-ergm-advanced).
+
+## Count a pattern only where it matters (ERGM operators) [Advanced]{.level}
+
+**You have** an ERGM term that counts something across the whole network.
+**You want** it counted only in one part: ties among one group, triangles
+outside a clique, reciprocated pairs only.
+
+::: ingredients
+**Ingredients:** `sampson.gdf` · `ergmStats` · `ergm`
+:::
+
+*Operator terms* take other terms and change where they count. These steps
+follow statnet's workshop on them, on Sampson's monks (a tie is one monk
+naming another among those he liked most, at any of the three times;
+`group` is the faction Sampson saw):
+
+```python
+makeFromGDF("sampson.gdf")
+ergmStats(nodematch(group) + F(edges, nodefactor(group, levels="Turks") == 2) + F(ttriple, not nodefactor(cloisterville)) + Symmetrize(edges, "strong"))
+```
+
+- `nodematch(group)`: 63 of the 88 ties stay within a faction.
+- `F(term, filter)` counts the term only on pairs that pass the filter.
+  `nodefactor(group, levels="Turks") == 2` keeps pairs where both monks
+  are Turks: 30 ties.
+- `not nodefactor(cloisterville)` keeps pairs where neither came from the
+  minor seminary at Cloisterville; 12 transitive triples lie entirely among
+  them.
+- `Symmetrize(term, rule)` counts the term on an undirected version of the
+  network. `"strong"` keeps a tie only if both monks named each other: 28
+  pairs. `"weak"` keeps it if either did, and `"upper"` and `"lower"` use
+  one direction.
+
+Now a model. Is reciprocity different among the Turks? `S(terms, nodes)`
+counts terms on the subgraph of the nodes that pass a test:
+
+```python
+t = ergm(edges + mutual + S(edges + mutual, group == "Turks"))
+t
+```
+
+Overall, a returned tie raises the log-odds by 2.40. Among the Turks, ties
+are far more likely (+2.55), but returning one adds less: −1.92 on top
+of 2.40, about 0.5 in all (p = 0.07 for the difference). The Turks liked
+each other so widely that a tie in one direction says little about the
+other.
+
+**How it works.** An operator builds a new term from old ones. `F` and
+`S` run the inner term on a smaller network: the ties on pairs that pass
+the filter, or the ties among the chosen nodes. `Symmetrize` runs it on
+an undirected network made from the directed one. The change statistics
+come from the inner term on that network, so any term works inside, and
+dyad-dependent ones are fitted by MCMC as usual.
+
+**Variations.** `a:b` multiplies two dyad-independent terms (statnet's
+interaction): `nodeofactor(group):nodeifactor(group)` gives a statistic
+for each pair of factions; `a*b` is `a + b + a:b`. `Sum(edges + mutual,
+"label")` adds terms into one statistic. Field expressions work as
+covariates: `nodecov(wealth^2)` on the Florentine families tests whether
+the wealth effect levels off (it doesn't detectably: −0.00004, p = 0.68, with the Pucci added as
+in [Which ERGM fits better?](#which-ergm-fits-better-and-can-i-trust-it-advanced)),
+and `nodefactor(wealth > 50)` splits rich from poor. In a string formula,
+statnet's spellings work too: `'F(~edges, ~!nodefactor(~group != "Turks"))'`.
+In code, write `not` for R's `!`.
+
+**Pitfalls.** The filter in `F` must be a dyad-independent term
+(`nodematch`, `nodefactor`, `absdiff`, a comparison of one). Interactions
+take dyad-independent terms only. Inside a model call, `:` means
+interaction; slices like `x[1:3]` are unaffected.
+
+**See also.** [Is it homophily, or just friends of friends?
+(ERGM)](#is-it-homophily-or-just-friends-of-friends-ergm-advanced) and
+[How do ties form, and how long do they last?
+(TERGM)](#how-do-ties-form-and-how-long-do-they-last-tergm-advanced).
 
 ## Is this pattern more than chance? [Intermediate]{.level}
 

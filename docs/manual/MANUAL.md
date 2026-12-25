@@ -2826,6 +2826,31 @@ More of statnet's estimation options:
   estimate it too (coefficients `gwesp` and `gwesp.decay`; the number, if
   given, is where it starts). `triangles` is `triangle`.
 
+statnet's operator terms count other terms on another network:
+
+- `F(terms, filter)` counts the terms only on the pairs a dyad-independent
+  filter passes: `F(edges, absdiff(grade) < 1)`, `F(edges,
+  nodefactor(group, levels="Turks") == 2)`, `F(triangle, not
+  nodematch(group))`; a filter without a comparison means "not 0"
+  (statnet's `!` is `not`, though strings take `!` too);
+- `S(terms, nodes)` counts them on the subgraph of some nodes,
+  `S(edges + mutual, group == "Turks")`; `S(terms, tails, heads)` on the
+  two-mode network of ties from the tails to the heads (no node in both),
+  `S(cycle(4), group != "Turks", group == "Turks")`;
+- `Symmetrize(terms, rule)` counts undirected terms on a directed network
+  made undirected: `"weak"` (a tie either way), `"strong"` (both ways),
+  `"upper"` or `"lower"` (the tie from the earlier or later node);
+- `a:b` is the interaction of two dyad-independent terms (each pair of
+  their statistics multiplied, `nodefactor.grade.8:nodefactor.sex.M`) and
+  `a*b` is `a + b + a:b`;
+- `Sum(terms, "label")` is one statistic, the sum of the terms'
+  statistics (`weights=[...]` weighs them).
+
+A term's field may be an expression of fields, worked out node by node:
+`nodecov(wealth^2)` (`^` is a power, as in R), `nodefactor(group !=
+"Turks")`. Operators nest (`Symmetrize(S(...), "weak")`) and work inside
+`offset(...)` and tergm's operators.
+
 `ergmDiagnostics(fit)` checks the MCMC as statnet's `mcmc.diagnostics`: for
 each statistic of the last sample, the observed value, the sample's mean,
 spread, autocorrelation and effective size, with a trace and a density
@@ -2834,12 +2859,29 @@ chart (the sample itself is `fit.samples`, columns `fit.statnames`).
 on the model's own statistics, then on degrees, shared partners and
 distances; `simulateERGM(fit)` replaces the edges with a simulated network
 (`undo()` brings them back). Both also take a formula with given
-coefficients, `simulateERGM(edges + triangle, coef=[-2, 0.3])`.
+coefficients, `simulateERGM(edges + triangle, coef=[-2, 0.3])`;
+`simulateERGM(fit, count=100)` draws 100 networks instead, leaves the graph
+alone and returns a table of their statistics (`save=true` also keeps each
+as a state, `sim1`, `sim2`, ...).
 `ergmStats(formula)` gives a formula's observed statistics without fitting
 (statnet's `summary(net ~ ...)`), for the graph or, with `states=[...]`,
-for each saved state. `tergm(formation,
-persistence, states)` fits a separable temporal ERGM to saved states: one
-model for ties that form, one for ties that last. Written from the
+for each saved state.
+
+`tergm` fits a temporal ERGM to saved states, one transition at a time,
+with tergm 4's operators: `Form(...)` counts its terms on the ties of either
+wave (how ties form), `Persist(...)` on the ties of both (how they last),
+`Diss(...)` is minus `Persist` (dissolution), `Cross(...)` counts on the
+later wave and `Change(...)` on the dyads that changed. So
+`tergm(Form(edges + mutual) + Persist(edges), states=["w1", "w2", "w3"])`
+is a separable model (formation and persistence fitted apart, as the older
+`tergm(formation, persistence, states)` call still does), `tergm(Form(edges),
+...)` fits formation alone and `tergm(Cross(edges + mutual) + Change(edges),
+...)` one joint model. `offset(...)` inside an operator, with `offsetCoef=`,
+fixes a coefficient. `simulateTERGM(fit, steps=100, monitor=edges + mutual)`
+runs a fit (or a formula with `coef=`) forward from the graph, saves each
+step as a state (`sim1`, ...) and returns the model's and the monitor's
+statistics per step; `ergmGOF(fit)` of a tergm fit simulates each observed
+transition again from the wave before it. Written from the
 published methods (Hunter & Handcock 2006; Snijders et al. 2006; Morris,
 Handcock & Hunter 2008; Hummel, Hunter & Handcock 2012; Handcock & Gile
 2010; Krivitsky & Handcock 2014), up to 3000 nodes; estimates match statnet's on its test
@@ -2856,8 +2898,8 @@ makeFromGDF("sample.gdf")                 # back to the sample graph
 **Formulas are objects.** The formula can be written as code, as above, or
 as a string, `ergm("edges + nodematch(club) + gwesp(0.5)")`; both give the
 same formula and the same fit. Inside a model call (the formula arguments
-of `ergm`, `tergm`, `ergmStats`, `ergmGOF`, `simulateERGM`, and
-`model(...)`) a name or call joined by `+` is a statnet term, even when the
+of `ergm`, `tergm`, `ergmStats`, `ergmGOF`, `simulateERGM`,
+`simulateTERGM` and `model(...)`) a name or call joined by `+` is a statnet term, even when the
 same word is a field or a command elsewhere: `degree(1)` is the term (not
 the field `degree`) and `density` the term (not the command); the first
 time a term hides something a note says so. Inside a term's parentheses
@@ -3744,7 +3786,20 @@ Leskovec et al.; BSD license), ported to Python:
   `stats=` picks terms. With `controls=k`, or automatically on big logs,
   each event is compared with k sampled pairs instead (case-control
   sampling): similar estimates, wider errors. Past events count equally,
-  with no decay.
+  with no decay. relevent's terms are there too, by their rem.dyad names:
+  participation shifts (`"PSAB-BA"`, B answers A at once; `PSAB-BY`,
+  `PSAB-AY`, ...), recency (`RRecSnd`, `RSndSnd`), normalised degrees
+  (`NIDSnd`, `NTDegRec`, ...), `FrPSndSnd`, two-paths, `"CovSnd(x)"`,
+  `CovRec`, `CovInt`, `CovEvent` and fixed effects `FESnd`. `ordinal=False`
+  uses the exact times as well (add `"intercept"` for the base rate;
+  `end=` closes the observation), `fixed={term: value}` holds a
+  coefficient, and the result carries AIC, AICc, BIC, the covariance
+  matrix, each event's deviance residual and rank, and how often the
+  likeliest pair was right (`fit["match"]`). `simulateEvents(fit)` draws a
+  new sequence, with `coef={"PSAB-BA": 0}` to knock a term out, node
+  fields changed first for an intervention, or `prefix=` to continue
+  observed events; given a list of terms and `coef=` it needs no data.
+  `pShiftCount(time)` counts Gibson's participation shifts.
 - `sharedItemGroups(field, members, items)`: groups of members who all share
   the same items (accounts on the same phones and addresses), the maximal
   complete two-mode cores (trawling). `signedTriads()` counts the triangles

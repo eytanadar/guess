@@ -5,6 +5,7 @@ this table holds the rest, so one test (test_choices) can check that every
 parameter with fixed options offers them.
 """
 from .model import NODE
+from .relevents import ENDO
 
 TRANSFORMS = ["linear", "log", "sqrt", "rank"]
 OVERLAP = ["prism", "true", "false", "scale", "compress", "vpsc", "ortho", "voronoi"]
@@ -91,7 +92,7 @@ FIXED = {
     "predictLinks.method": LINK_METHODS + ["l3", "sinh"],
     "edgeBoostClusters.method": ["louvain", "leiden", "infomap", "walktrap", "labelpropagation"],
     "edgeBoostClusters.link": ["common", "jaccard", "adamic_adar", "local_path"],
-    "relationalEvents.stats": ["inertia", "reciprocity", "senderOut", "receiverIn", "transitivity"],
+    "relationalEvents.stats": [*ENDO, "intercept", "FESnd", "FERec", "FEInt"],      # plus CovSnd(x) and the like
     "imputeTies.method": ["reconstruct", "preferential", "model"],
     "scaleUp.method": ["ratio", "mean"],
     "networkDensity.kernel": ["quartic", "epanechnikov", "triangle", "uniform"],

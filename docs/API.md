@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (431)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (434)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -1774,7 +1774,7 @@ others; see the manual), up to 3000 nodes.
 
 **Arguments**
 
-- `formula`: the model's terms joined by +, named as in statnet's ergm: edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, intransitive, m2star, cycle(k), triadcensus, balance, kstar(k), istar(k), ostar(k), degree(k), idegree(k), odegree(k), degrange(from, to), idegrange, odegrange, concurrent, isolates, gwdegree(decay), gwidegree, gwodegree, esp(k), dsp(k), nsp(k), gwesp(decay), gwdsp(decay), gwnsp(decay), nodematch(field), nodemix(field), nodefactor(field), nodeifactor, nodeofactor, nodecov(field), nodeicov, nodeocov, absdiff(field), absdiffcat(field), edgecov(x), dyadcov(x), and for two-mode networks b1factor(field), b2factor, b1cov(field), b2cov, b1star(k), b2star(k), gwb1degree(decay), gwb2degree. k may be a list, e.g. esp([0, 1, 2]), for one term each. nodematch(field, diff=true) gives each value its own homophily term. Factor terms (nodefactor, nodeifactor, nodeofactor, nodemix, nodematch, b1factor, b2factor) take levels=[values to keep]; levels=-1 drops the first value, levels=true keeps all. On directed networks the shared-partner terms (esp, dsp, nsp, gwesp, gwdsp, gwnsp) count partners k of i->j with i->k->j (type="OTP", the default), or type="ITP" (j->k->i), "OSP" (i->k, j->k), "ISP" (k->i, k->j). transitive and intransitive count two-paths i->j->k closed or not by i->k, as statnet computes them. edgecov(x) and dyadcov(x) are a value for each pair of nodes, given as qapRegression takes a relation (an edge field, another graph's name, a matrix), or edgecov(graph, field) for an edge field of another graph. sender and receiver give each node (but the first) its own out-tie and in-tie effect, so "edges + sender + receiver + mutual" is Holland & Leinhardt's p1 model (directed networks, up to 200 nodes). offset(term) fixes a term's coefficient at its value in offsetCoef, e.g. "offset(edges) + triangle". gwesp(0.5) and the other gw terms hold the decay fixed; gwesp(0.5, fixed=false) or gwesp() estimate it too (coefficients gwesp and gwesp.decay, a curved model; 0.5 is then the starting value; cutoff= caps the counts, 30 by default). triangles is triangle
+- `formula`: the model's terms joined by +, named as in statnet's ergm: edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, intransitive, m2star, cycle(k), triadcensus, balance, kstar(k), istar(k), ostar(k), degree(k), idegree(k), odegree(k), degrange(from, to), idegrange, odegrange, concurrent, isolates, gwdegree(decay), gwidegree, gwodegree, esp(k), dsp(k), nsp(k), gwesp(decay), gwdsp(decay), gwnsp(decay), nodematch(field), nodemix(field), nodefactor(field), nodeifactor, nodeofactor, nodecov(field), nodeicov, nodeocov, absdiff(field), absdiffcat(field), edgecov(x), dyadcov(x), and for two-mode networks b1factor(field), b2factor, b1cov(field), b2cov, b1star(k), b2star(k), gwb1degree(decay), gwb2degree. Operators: F(terms, filter) counts terms on the dyads a filter passes (absdiff(grade) < 1, not nodematch(group)); S(terms, group == "a") on a subgraph; Symmetrize(terms, "weak") on a directed network made undirected; a:b and a*b interact dyad-independent terms; Sum(terms, label). A field expression is a covariate: nodecov(wealth^2). k may be a list, e.g. esp([0, 1, 2]), for one term each. nodematch(field, diff=true) gives each value its own homophily term. Factor terms (nodefactor, nodeifactor, nodeofactor, nodemix, nodematch, b1factor, b2factor) take levels=[values to keep]; levels=-1 drops the first value, levels=true keeps all. On directed networks the shared-partner terms (esp, dsp, nsp, gwesp, gwdsp, gwnsp) count partners k of i->j with i->k->j (type="OTP", the default), or type="ITP" (j->k->i), "OSP" (i->k, j->k), "ISP" (k->i, k->j). transitive and intransitive count two-paths i->j->k closed or not by i->k, as statnet computes them. edgecov(x) and dyadcov(x) are a value for each pair of nodes, given as qapRegression takes a relation (an edge field, another graph's name, a matrix), or edgecov(graph, field) for an edge field of another graph. sender and receiver give each node (but the first) its own out-tie and in-tie effect, so "edges + sender + receiver + mutual" is Holland & Leinhardt's p1 model (directed networks, up to 200 nodes). offset(term) fixes a term's coefficient at its value in offsetCoef, e.g. "offset(edges) + triangle". gwesp(0.5) and the other gw terms hold the decay fixed; gwesp(0.5, fixed=false) or gwesp() estimate it too (coefficients gwesp and gwesp.decay, a curved model; 0.5 is then the starting value; cutoff= caps the counts, 30 by default). triangles is triangle
 - `estimate`: "MPLE" (pseudo-likelihood, fast; the exact MLE when no term depends on other ties) or "MLE" (by MCMC); default: "MLE" when a term depends on other ties, else "MPLE"
 - `samples`: how many simulated networks each MCMC step uses
 - `interval`: how many tie toggles between simulated networks (default: from the number of node pairs)
@@ -1824,11 +1824,13 @@ distances, statistics the model wasn't fitted to (for a valued fit,
 of the network of nonzero values). Each row gives the
 observed count, the simulated mean and middle 95%, and a p-value: small
 p (and observed outside the range) marks where the model misses.
-Returns the table.
+For a tergm fit it draws each observed transition again from the wave
+before it and compares the model's statistics, a row per transition
+("<state> Form~edges"). Returns the table.
 
 **Arguments**
 
-- `fit`: the result of ergm(...) (not tergm), or a model formula with coef=
+- `fit`: the result of ergm(...) or tergm(...), or a model formula with coef=
 - `samples`: how many networks to simulate
 - `seed`: random seed for the simulation
 - `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
@@ -5520,6 +5522,22 @@ covers.
 - `show`: true draws the power nodes
 - `name`: node field to number each node's power node in
 
+### `pShiftCount(events)`
+
+Counts Gibson's (2003) participation shifts: how each event
+follows the one before. After A -> B the next event can be B -> A
+(AB-BA, turn receiving), B -> Y (AB-BY), X -> A or X -> B (AB-XA,
+AB-XB, turn usurping), X -> Y (AB-XY) or A -> Y (AB-AY, turn
+continuing); a repeat of A -> B is no shift. Shifts to or from the
+group ("0") need events without a receiver, so they stay 0 here.
+Returns {shift: count} in Gibson's order.
+
+**Arguments**
+
+- `events`: an edge field of times, a list of (sender, receiver, time) or a CSV file, as relationalEvents takes them
+
+Example: pShiftCount(time)
+
 ### `publicGoodsEquilibrium(method='specialized', order='degree', start=None, delta=1.0, trials=0, seed=0, name='invests')`
 
 Who invests and who free-rides when effort benefits the neighbours, as
@@ -5724,7 +5742,7 @@ edge. In Edit mode, dragging an edge's end runs it.
 
 Example: reconnectEdge(e, bob, jane)
 
-### `relationalEvents(events, stats=None, covariates=None, controls=None, seed=0)`
+### `relationalEvents(events, stats=None, covariates=None, controls=None, seed=0, ordinal=True, fixed=None, start=None, end=None)`
 
 Fits a relational event model (Butts 2008): why the next event (an
 email, call or message) went from this sender to this receiver rather
@@ -5732,29 +5750,52 @@ than any other pair. Every ordered pair of nodes that takes part in
 some event could have been next; each term below raises or lowers a
 pair's chance, counted over the events strictly before. Prints and
 returns coefficients, standard errors, z, p and exp(coef), the factor
-by which one unit of the term multiplies a pair's rate.
+by which one unit of the term multiplies a pair's rate; AIC, AICc and
+BIC; and, using all pairs, each event's deviance residual and rank
+(1: the model's likeliest pair) and how often the likeliest pair had
+the right sender and receiver.
 
 **Arguments**
 
 - `events`: an edge field of times (numbers or dates): the edges are the events, sender -> receiver; or a list of (sender, receiver, time); or a CSV file of sender,receiver,time rows
-- `stats`: a term name or a list of them, from the table below (default: all)
+- `stats`: a term name or a list of them, from the table below (default: the first five)
 - `covariates`: node fields: a numeric field adds "sender x" and "receiver x" terms, any other adds "same x" (1 when both ends share the value)
-- `controls`: compare each event with this many pairs drawn at random instead of all n(n-1) (case-control sampling: the same coefficients with wider errors); default: all pairs, or sampling chosen for you on big data
+- `controls`: compare each event with this many pairs drawn at random instead of all n(n-1) (case-control sampling: the same coefficients with wider errors); default: all pairs, or sampling chosen for you on big data; ordinal fits only
 - `seed`: random seed for the sampled pairs
+- `ordinal`: true (the default) uses only the order of events; false also uses the waiting times between them (add the "intercept" term for the base rate)
+- `fixed`: {term: coefficient} for terms held at a value instead of fitted
+- `start`: with ordinal=false, when observation began (default: 0, or the first event when times are dates)
+- `end`: with ordinal=false, when observation ended (default: the last event)
 
-Terms:
+Terms (i sends to j; counts are of the events before):
 
 ```
-inertia       i has sent to j before (habit)
-reciprocity   j has sent to i before (returning the favour)
-senderOut     i has sent many events (busy senders)
-receiverIn    j has received many (popular receivers)
-transitivity  how many k with i -> k -> j (a friend's contact)
+inertia       i has sent to j, log(1 + count)
+reciprocity   j has sent to i, log(1 + count)
+senderOut     i has sent, log(1 + count)
+receiverIn    j has received, log(1 + count)
+transitivity  how many k with i -> k -> j, log(1 + count)
+PSAB-BA       the last event was j -> i: an answer (participation
+              shifts after A -> B, X and Y others: PSAB-BY,
+              PSAB-XA, PSAB-XB, PSAB-XY, PSAB-AY)
+RRecSnd       1 / j's rank among those who sent to i, latest first
+RSndSnd       1 / j's rank among those i sent to, latest first
+NIDSnd        events i received / all events (NIDRec: j received;
+              NODSnd, NODRec: sent; NTDegSnd, NTDegRec: both / 2)
+FrPSndSnd     share of i's events sent to j
+FrRecSnd      share of i's received events that came from j
+              (these shares are 1/(n - 1) before there are any)
+OTPSnd        sum over k of the smaller of count(i -> k) and
+              count(k -> j) (ITPSnd: j -> k -> i; ISPSnd: k -> i
+              and k -> j)
+intercept     1 for every pair (the base rate; ordinal=false)
+CovSnd(x)     node field x of i (CovRec(x): of j; CovInt(x): i's
+              plus j's; CovEvent(w): edge field w of an i -> j edge)
+FESnd         a term per sender but the first (FERec, FEInt)
 ```
 
-Counts enter as log(1 + count).
 
-Example: relationalEvents(time, covariates=["dept"])
+Example: relationalEvents(time, stats=["CovInt(icr)", "PSAB-BA", "RRecSnd"])
 
 ### `reloadExtensions()`
 
@@ -6431,7 +6472,7 @@ nodes (it keeps every pair's score).
 - `iterations`: how many times to repeat the update (default 10: the scores are then within decay^11, about 0.09 at 0.8, of their limit, and the order settles sooner)
 - `name`: node field for the scores, when node is given (default "simrank")
 
-### `simulateERGM(fit, seed=0, coef=None)`
+### `simulateERGM(fit, seed=0, coef=None, count=1, save=None)`
 
 Replaces the graph's edges with a network drawn from the fitted
 model, keeping the nodes and their positions, so you can see what the
@@ -6439,15 +6480,63 @@ model thinks networks like this look like; undo() brings the real
 edges back. The fit's constraints hold (fixed degrees stay fixed). For a tergm(...) fit it draws the next step from the
 current graph: ties form and persist by the fitted models. For a
 valued fit (response=) the simulated values go in that edge field;
-dyads drawn as 0 have no edge.
+dyads drawn as 0 have no edge. With count= above 1 (or save=) it
+draws several networks instead, leaves the graph as it is and returns
+a table of each one's model statistics.
 
 **Arguments**
 
 - `fit`: the result of ergm(...) or tergm(...), or a model formula with coef=
 - `seed`: random seed for the simulation
 - `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
+- `count`: how many networks to draw (ergm fits): above 1, a table of their statistics instead of replacing the graph
+- `save`: true saves draw k as state simk (a name instead of sim: that name and k)
 
 Example: simulateERGM(edges + triangle, coef=[-2, 0.3])
+
+### `simulateEvents(model, events=None, coef=None, prefix=None, nodes=None, until=None, seed=None)`
+
+Simulates a relational event sequence from a relationalEvents fit,
+or from terms with coefficients you choose (a model without data).
+Each step draws the next pair with chance proportional to exp(b . x),
+the statistics counted over every event so far, after a waiting time
+with rate the sum of exp(b . x) (after an ordinal fit only the order
+means much). Node and edge covariates are read from the graph's
+fields now, so change a field to simulate an intervention. Returns
+the events as (sender, receiver, time), prefix included.
+
+**Arguments**
+
+- `model`: a relationalEvents result, or a term or list of terms as relationalEvents' stats= takes them
+- `events`: how many new events to draw (default: as many as the fitted data had)
+- `coef`: coefficients: {term: value} replacing some of the fit's (unnamed terms of a list are 0), or a list in the terms' order
+- `prefix`: observed events (as relationalEvents takes them) to continue: kept as they are, new events follow
+- `nodes`: the nodes taking part (nodes or names); default: the fit's, else every node in the graph
+- `until`: stop at this time instead of after `events` events
+- `seed`: random seed
+
+Example: simulateEvents(fit, coef={"PSAB-BA": 0}, seed=1)
+
+### `simulateTERGM(fit, steps=10, coef=None, monitor=None, save=True, seed=0)`
+
+Runs a temporal ERGM forward from the graph, one step at a time:
+each step draws the next network from the one before by the model's
+operators (Form, Persist, Diss, Cross, Change; see tergm). Each step
+is saved as a state (sim1, sim2, ...) for loadState, morph and
+stateGallery; the graph itself stays as it is. Returns a table with a
+row per step: the model's statistics for that step's transition, then
+the monitor terms counted on the step's network.
+
+**Arguments**
+
+- `fit`: the result of tergm(...), or a tergm formula with coef=, e.g. Form(edges + mutual) + Persist(edges)
+- `steps`: how many steps to simulate
+- `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"Form~edges": -3, ...})
+- `monitor`: terms to count on each step's network, e.g. edges + mutual (an operator counts across the step: Form(edges))
+- `save`: true saves step k as state simk; a name saves it as that name and k; false saves none
+- `seed`: random seed for the simulation
+
+Example: simulateTERGM(Form(edges) + Persist(edges), coef=[-2.5, 0.7], steps=100, monitor=edges)
 
 ### `situationAwareness(interaction=None, proximity=None, similarity=None, alpha=1.0, beta=1.0, delta=1.0, gamma=1.0, mu=1.0, agent='agent', name='awareness')`
 
@@ -6950,28 +7039,34 @@ author -> parent, which pass news from the parent.
 
 Example: temporalReach(v1, time, end="1d", maxWait="2h")
 
-### `tergm(formation, persistence, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0)`
+### `tergm(formation, persistence=None, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0, offsetCoef=None)`
 
-Fits a separable temporal ERGM (Krivitsky & Handcock 2014) to a
-network saved at several moments (saveState): one model for which ties
-form between one moment and the next (Form~ terms, fitted on the dyads
-that were not tied) and one for which ties persist (Persist~ terms, on
-the dyads that were). Each transition counts; node fields are read at
-the start of each. Returns the fit; simulateERGM(fit) draws the next
-step from the current graph.
+Fits a temporal ERGM to a network saved at several moments
+(saveState), one transition at a time (Krivitsky & Handcock 2014,
+with tergm 4's operators). The model joins operators, each with its
+own terms: Form(...) counts them on the ties of either wave (how ties
+form), Persist(...) on the ties of both waves (how ties last),
+Diss(...) is minus Persist (how ties dissolve), Cross(...) counts them
+on the later wave and Change(...) on the dyads that changed. Form,
+Persist and Diss fit apart (formation on the dyads that were not
+tied, persistence on those that were); Cross and Change make one joint
+fit. Each transition counts; node fields are read at the start of
+each. Returns the fit (fit.model is its formula); simulateTERGM(fit)
+runs it forward and ergmGOF(fit) compares each wave with simulations.
 
 **Arguments**
 
-- `formation`: the terms for ties forming, as in ergm's formula
-- `persistence`: the terms for ties persisting, as in ergm's formula
+- `formation`: the model: operators joined by +, e.g. Form(edges + mutual) + Persist(edges); or the formation terms alone, with persistence's next
+- `persistence`: the persistence terms, when formation holds the formation terms alone: tergm(f, p) is tergm(Form(f) + Persist(p))
 - `states`: the saved states' names in time order, at least two (default: all, in the order saved)
 - `estimate`: "MPLE" or "MLE", as in ergm
 - `samples`: how many simulated networks each MCMC step uses
 - `interval`: how many tie toggles between simulated networks (default: from the number of node pairs)
 - `burnin`: how many toggles before the first simulated network (default: from the number of node pairs)
 - `seed`: random seed for the MCMC
+- `offsetCoef`: the coefficients of offset(...) terms in the formula's order, e.g. Persist(offset(edges)) with offsetCoef=[2]
 
-Example: tergm("edges + nodematch(dept)", "edges", ["s1", "s2", "s3"])
+Example: tergm(Form(edges + nodematch(dept)) + Persist(edges), states=["s1", "s2", "s3"])
 
 ### `timeLimit(seconds)`
 
@@ -13468,6 +13563,24 @@ relationalEvents(day, covariates=["team"])
 relationalEvents("events.csv", controls=20)
 ```
 
+**Relational events: relevent's terms, timing, diagnostics**
+
+```python
+fit = relationalEvents(day, stats=["CovInt(icr)", "PSAB-BA", "PSAB-BY", "RRecSnd", "NTDegRec"])
+relationalEvents(day, stats=["intercept", "CovSnd(female)"], ordinal=False)
+fit["ranks"]; fit["match"]; fit["bic"]
+pShiftCount(day)
+```
+
+**Simulate relational events (in-silico experiments)**
+
+```python
+sim = simulateEvents(fit, seed=1)
+simulateEvents(fit, coef={"PSAB-BA": 0})
+simulateEvents(fit, prefix=firstHalf, until=50)
+simulateEvents(["PSAB-BA", "RRecSnd"], coef=[2, 1], events=100)
+```
+
 **Social relations model (sender, receiver, relationship variance)**
 
 ```python
@@ -14771,10 +14884,31 @@ ergm(f.model - gwesp(0.5) + triangle)
 ergmStats(edges + triangle + kstar(2))
 ```
 
+**ERGM operators: filters, subgraphs, interactions**
+
+```python
+ergmStats(F(edges, absdiff(grade) < 1) + S(edges + mutual, group == 'Turks'))
+ergm(edges + mutual + Symmetrize(absdiff(grade), 'strong') + nodefactor(grade):nodefactor(sex))
+```
+
 **Model ties forming and lasting (TERGM)**
 
 ```python
-tergm('edges + nodematch(dept)', 'edges', ['t1', 't2'])
+f = tergm(Form(edges + nodematch(dept)) + Persist(edges), states=['t1', 't2', 't3'])
+ergmGOF(f)
+```
+
+**Simulate a TERGM forward**
+
+```python
+simulateTERGM(f, steps=100, monitor=edges + mutual)
+simulateTERGM(Form(edges) + Persist(edges), coef=[-2.5, 0.7], steps=100)
+```
+
+**Draw many networks from an ERGM**
+
+```python
+simulateERGM(f, count=100)
 ```
 
 **Nodes that play the same role**

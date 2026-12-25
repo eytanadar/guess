@@ -17,10 +17,10 @@ covers them, or "new". Update the status column as pieces land.
 | ERGMs from egocentric data | descriptives only | ego/alter input and ergm.ego fitting |
 | Valued ERGMs | count models run (plan step 3) | `B(~edges, ~atleast(k))`'s threshold form, simulating from given coefficients, ergm.rank, valued latentnet |
 | Temporal exploration (ndtv, tsna) | snapshots and animation run | durations, spells, timelines, paths over time ranges |
-| Intro to TERGMs | Form + Persist on panels only | Diss/Cross/Change, multi-step simulation, EGMME |
+| Intro to TERGMs | operators, CMLE, multi-step simulation and dynamic GOF run (plan step 4) | EGMME, durations from simulated spells, `cyclicalties`/`transitiveties` |
 | ERGM generating processes (ergmgp) | blocked | continuous-time process simulation |
-| Relational events (relevent) | mostly blocked | REM terms, timed likelihood, diagnostics |
-| In-silico REM experiments | blocked | REM simulation |
+| Relational events (relevent) | runs once its data is added (plan step 4b) | WTC and Class data; boxplot and density charts; time-varying covariates |
+| In-silico REM experiments | runs once its data is added (plan step 4b) | data; simulated sequences to graphs by hand; boxplot chart |
 | Custom terms (ergm.userterms) | blocked | user-defined terms |
 
 ## Gaps, ranked
@@ -32,15 +32,15 @@ audits below); B marks gaps that block a core part of a workshop.
 |---|---|---|---|---|
 | 1 | **Workshop datasets** as small derived files with citations: full Florentine (16 families, marriage + business, wealth, priorates), Sampson's monks (3 waves), faux.mesa/magnolia/dixon/desert.high (synthetic; check terms), Coleman, newcomb, emon, karate's faction.id/role, the WTC police calls and classroom data (check sources) | ~30 (B) | new | open |
 | 2 | **Formula statistics without fitting** (`summary(net ~ terms)`): `ergmStats(formula)` for the graph or each saved state | ~30 | new | done 2026-12-24 (`ergmStats(formula, states=, response=, bipartite=)`; MODEL_DSL_PLAN step 3) |
-| 3 | **REM simulation**: from a fit or given coefficients, new covariates, continuing an observed sequence | ~20 (B) | new | open |
+| 3 | **REM simulation**: from a fit or given coefficients, new covariates, continuing an observed sequence | ~20 (B) | 4b | done 2026-12-24: `simulateEvents(fit or terms, coef=, prefix=, until=)`, covariates from node fields; left: time-varying covariates |
 | 4 | **Valued ERGMs** (ergm.count): edge-field response, reference measures, valued terms, simulation, GOF | ~12 (B) | 3 | done for counts (2026-12-24): `ergm(..., response=, reference=)`; left: `B()` with a threshold `form=`, ranks (ergm.rank) |
-| 5 | **REM terms**: participation shifts, recency, NTDegRec, sender/receiver covariates, fixed coefficients; `pShiftCount` | ~15 (B) | new | open |
-| 6 | **Multi-step TERGM simulation** with tracked statistics, saved as states or time ranges; simulation from a formula and coefficients; several networks at once with a statistics table | ~13 (B) | 4 | open |
-| 7 | **REM timed likelihood and diagnostics**: exact timing, BIC/AICc, covariance, residuals, ranks, prediction rates | ~11 (B) | new | open |
+| 5 | **REM terms**: participation shifts, recency, NTDegRec, sender/receiver covariates, fixed coefficients; `pShiftCount` | ~15 (B) | 4b | done 2026-12-24: rem.dyad's terms by name (all but OSPSnd and the group P-shifts), `fixed=`, `pShiftCount` |
+| 6 | **Multi-step TERGM simulation** with tracked statistics, saved as states or time ranges; simulation from a formula and coefficients; several networks at once with a statistics table | ~13 (B) | 4 | done 2026-12-24 except time ranges: `simulateTERGM(fit or formula, steps=, coef=, monitor=)` saves states and returns the statistics per step; `simulateERGM(fit, count=)`; left: spells/durations, EpiModel's dissolution approximation |
+| 7 | **REM timed likelihood and diagnostics**: exact timing, BIC/AICc, covariance, residuals, ranks, prediction rates | ~11 (B) | 4b | done 2026-12-24: `ordinal=False` with `end=`; AICc, BIC, `cov`, `residuals`, `ranks`, `predicted`, `match` |
 | 8 | **Time ranges as spells**: durations, `makeSnapshots` from ranges (interval, window, rule), temporal paths and reachability over ranges, forward reachable sets, time-varying attributes, spell import (wave lists, spell tables) | ~30 | new (DYNAMIC_PLAN) | open |
 | 9 | **ergmgp process simulation** (LERGM, CTERGM, CSTERGM, ...), dyad hazards | ~11 (B) | new (was "not planned") | open |
-| 10 | **Operator terms**: `F`, `S`, `Symmetrize`, `:`/`*` interactions, `Sum`/`Prod`, `nodecov(~x^2)` | 8 (B) | 2 | open |
-| 11 | **tergm operators** Diss, Cross, Change; Form-only fits; EGMME and offsets | ~12 (B) | 4, 2 | open |
+| 10 | **Operator terms**: `F`, `S`, `Symmetrize`, `:`/`*` interactions, `Sum`/`Prod`, `nodecov(~x^2)` | 8 (B) | 2 | done 2026-12-24 except `Prod` and `Sum` with a weight matrix: `F(edges, absdiff(grade) < 1)`, `S(edges + mutual, group == "Turks")`, `S(cycle(4), tails, heads)`, `Symmetrize(terms, "strong")`, `a:b`, `a*b`, `Sum(terms, label, weights=)`, `nodecov(wealth^2)`; statistics and fits match ergm 4.12 |
+| 11 | **tergm operators** Diss, Cross, Change; Form-only fits; EGMME and offsets | ~12 (B) | 4, 2 | done 2026-12-24 except EGMME: `tergm(Form(...) + Persist(...))`, Diss, Cross, Change, one-operator fits, `offset()` with `offsetCoef=`; `ergmGOF(tergm fit)` per wave |
 | 12 | **ergm.ego**: ego/alter tables, population scaling, pseudo-population fit, resampling | 7 (B) | 6 | open |
 | 13 | **Timeline charts** (spell timeline, proximity, transmission) | 9 | new (DYNAMIC_PLAN item 9) | open |
 | 14 | **Constraints** (fixed edges, Dyads, blocks, bd, degrees) | 4 (B) | 2 | done 2026-12-24 (STATNET_PLAN step 2) |
@@ -194,7 +194,7 @@ constraints, operator terms (`F`, `S`, `Symmetrize`, `Sum`/`Prod`,
 interactions), joint models of many networks (`Networks`/`N`, `gofN`),
 missing-data observation constraints, multilayer terms (`Layer`, `L`, `CMBL`,
 `mutualL`, `twostarL`), and fitting to target statistics on a 50,000-node
-pseudo-population. GUESS has none of these. What works: the plain terms and
+pseudo-population. GUESS has the operator terms (built 2026-12-24); see the rows for the rest. What works: the plain terms and
 the law-firm data (as `org-lawfirm.gdf`).
 
 Datasets: `faux.mesa.high`, `faux.dixon.high` (simulated, ergm); `coleman`
@@ -214,13 +214,13 @@ from ergm). GUESS has only Lazega.
 | 5 | check `edges` against a hand logit | `ergm("edges")` and Python | OK |
 | 6 | `constraints = ~Dyads(vary=~nodematch(Semester))`; `~blocks(Semester, levels2=...)` | none | GAP BLOCKER (constraints) |
 | 7 | Sampson plot with composite labels (number, group initial, name) | set `label` in a loop | OK; data gap |
-| 8 | the `F()` filter operator: a term counted only on dyads that pass a filter (`nodefactor==2`, `absdiff(Grade)<1`, `!nodefactor(~group!="Turks")`, ttriple outside cloisterville) | none | GAP BLOCKER (operator terms) |
-| 9 | `Symmetrize(~edges, "strong"/"weak")` with `mutual`/`edges` | none (`mutual` alone works) | GAP BLOCKER (operator) |
-| 10 | `S()` subgraph operator: `edges + mutual` inside the Turks; `cycle(4)` between two groups | none | GAP BLOCKER (operator) |
-| 11 | faux.dixon.high `edges + mutual + absdiff(grade) + Symmetrize(~absdiff(grade), "strong")` | everything but `Symmetrize` | GAP BLOCKER (operator); data gap |
-| 12 | interactions `nodefactor(Grade):nodefactor(Sex)`, `*`; `nodecov(wealth):nodecov(wealth)`; `nodecov(~wealth^2)` | none ("can't read the formula"). Workaround: a derived field (`wealth2`) with `nodecov`, or `edgecov(matrix)` built in Python | GAP PARTIAL |
+| 8 | the `F()` filter operator: a term counted only on dyads that pass a filter (`nodefactor==2`, `absdiff(Grade)<1`, `!nodefactor(~group!="Turks")`, ttriple outside cloisterville) | `ergmStats(F(edges, nodefactor(group, levels="Turks") == 2) + F(edges, not nodefactor(group != "Turks")) + F(ttriple, nodefactor(cloisterville) == 0))` (30, 30, 12 as R; strings take `!` and `~` too) | OK (2026-12-24); faux.mesa.high data gap |
+| 9 | `Symmetrize(~edges, "strong"/"weak")` with `mutual`/`edges` | `ergmStats(Symmetrize(edges, "strong") + mutual)` (28, 28), `"weak"` 60 | OK (2026-12-24) |
+| 10 | `S()` subgraph operator: `edges + mutual` inside the Turks; `cycle(4)` between two groups | `ergm(edges + mutual + S(edges + mutual, group == "Turks"))`; `S(cycle(4), group != "Turks", group == "Turks")` (3; 5 under `Symmetrize(..., "weak")`) | OK (2026-12-24); R's `tails ~ heads` is two arguments |
+| 11 | faux.dixon.high `edges + mutual + absdiff(grade) + Symmetrize(~absdiff(grade), "strong")` | `ergm(edges + mutual + absdiff(grade) + Symmetrize(absdiff(grade), "strong"))` | OK (2026-12-24); data gap |
+| 12 | interactions `nodefactor(Grade):nodefactor(Sex)`, `*`; `nodecov(wealth):nodecov(wealth)`; `nodecov(~wealth^2)` | `nodefactor(Grade, levels=true):nodefactor(Sex)`, `edges + nodefactor(Grade)*nodefactor(Sex)`; florentine `nodecov(wealth):nodecov(wealth) + nodecov(wealth^2)` (284058, 187814 as R) | OK (2026-12-24); dyad-independent terms only, as ergm's default |
 | 13 | `nodeifactor(group, levels=TRUE)` | `ergm("... + nodeifactor(group, levels=true)")` | OK |
-| 14 | `Sum()`/`Prod()` operators: weighted sums and products of statistics | none | GAP PARTIAL (arithmetic on statistics; would need the statistics command) |
+| 14 | `Sum()`/`Prod()` operators: weighted sums and products of statistics | `Sum(edges + mutual, "EdgesAndMutual")` (116), `Sum(nodeifactor(group, levels=true), "nf.L_T", weights=[1, 0, 1])`; no `Prod` | PARTIAL (`Prod` and a weight matrix left) |
 | 15 | `For()` loops in formulas | build the formula string in Python: `" + ".join(f"nodematch(group, diff=true, levels=['{v}'])" for v in groups)` | OK |
 | 16 | `absdiff(attr, pow=k)` | none ("absdiff has no option pow="); workaround `edgecov(matrix)` | GAP PARTIAL |
 | 17 | Goeyvaerts: a list of household networks with network attributes (weekday, included); filter and tabulate them | several graphs as tabs (`newGraph`, `use`), but no network-level fields or list operations | GAP PARTIAL; data gap |
@@ -266,8 +266,8 @@ steps).
    (already there) and prints the names and values. Simulated networks could
    reuse it.
 3. **Operator terms `F`, `S`, `Symmetrize`, interactions `:`/`*`,
-   `Sum`/`Prod`, formula covariates `nodecov(~expr)` (8 steps, 5 B):** to
-   build, a recursive formula parser, plus wrappers whose change statistic
+   `Sum`/`Prod`, formula covariates `nodecov(~expr)` (8 steps, 5 B):**
+   built 2026-12-24 except `Prod` (see gap 10). The plan was a recursive formula parser, plus wrappers whose change statistic
    is the inner term's change on a filtered or transformed dyad set (`F`: mask;
    `S`: induced subgraph; `Symmetrize`: change on the symmetrized network).
    Products of statistics need a non-local change (statistic before and
@@ -543,7 +543,7 @@ BLOCKER (a core step can't be done) · COSMETIC (R plumbing or plot styling).
 - **Snapshots:** `saveState`, `loadState`, `morph`, `layoutStates`, `stateGallery` (the filmstrip), `exportHTML(states=True)` (an animated HTML player) and `startMovie` (WebM only).
 - **From time fields:** `makeSnapshots(time, step, window)` needs an edge or node time field and does not read ranges. `revealUpTo` and `showTime(t, field, window)` also work from fields.
 - **Point-event paths:** `temporalReach`, `temporalPath` and `temporalCentrality` treat each edge as an event at one time, from an edge field. They don't read ranges or spells.
-- **Models:** `tergm(form, persist, states)` (CMLE-style STERGM, Form and Persist only), `simulateERGM(tergmFit)` (one step) and `relationalEvents` (ordinal conditional logit, five endogenous terms plus covariates, no simulation).
+- **Models:** `tergm(form, persist, states)` (CMLE-style STERGM, Form and Persist only), `simulateERGM(tergmFit)` (one step) and `relationalEvents` (ordinal conditional logit, five endogenous terms plus covariates, no simulation). Since plan step 4b (2026-12-24): relevent's terms, the temporal likelihood, diagnostics, `simulateEvents` and `pShiftCount`; the relevent tables below are updated.
 - **Loading:** `makeFromPajek` reads Pajek time intervals into ranges. GEXF spells are ignored (gexf.py: "Dynamic content ... is ignored"). R `.RData` files can't be read.
 - **Bug found (verified in a session):** a state saved after `showTime(t)` or by `makeSnapshots` keeps the hidden edges. `tergm` and `tieChange` then count those edges as present. In the session, makeSnapshots with `window=1` gave "0 formed, 0 dissolved, 31 kept", and tergm gave Form/Persist estimates of about ±29 with SE 31000. Building each wave with `remove()` and then `saveState` gives correct fits.
 
@@ -618,9 +618,9 @@ Datasets:
 
 Summary: a Form + Persist CMLE fit on panel waves works, after building the waves with `remove()` (see the bug). Everything else is missing:
 
-- the Diss, Cross and Change operators;
-- EGMME and offsets;
-- multi-step simulation with monitored statistics;
+- the Diss, Cross and Change operators (done 2026-12-24);
+- EGMME (offsets done 2026-12-24);
+- multi-step simulation with monitored statistics (done 2026-12-24: `simulateTERGM`);
 - the ergm statistics summary (`summary(formula)`, `tErgmStats`);
 - spell durations;
 - the `cyclicalties` and `transitiveties` terms;
@@ -649,23 +649,23 @@ Datasets:
 | 10 | NetSeries (panel container) | states | OK |
 | 11 | Draw a cyclical and a transitive triad with fixed coordinates | `addNode` with x and y set | OK |
 | 12 | Form(edges+mutual+cyclicalties+transitiveties) + Persist(same), CMLE | `tergm("edges+mutual+...", ...)`: `cyclicalties` and `transitiveties` are not terms | BLOCKER (two terms) |
-| 13 | Cross(...) + Change(...) CMLE | no Cross or Change operator | BLOCKER |
+| 13 | Cross(...) + Change(...) CMLE | `tergm(Cross(...) + Change(...), states=[...])` | OK (2026-12-24) |
 | 14 | EGMME: fit Form(edges+gwesp) + Persist(offset(edges)) from one cross-section, with targets and an SA progress plot | no EGMME, no `offset()`, no targets | BLOCKER |
 | 15 | mcmc.diagnostics plots | no trace or autocorrelation chart (STATNET_PLAN step 2) | BLOCKER |
-| 16 | simulate(egmme.fit, time.slices = 1000) | `simulateERGM(fit)` is one step; a loop of 1000 with `saveState` per step is slow and records no spells | PARTIAL |
+| 16 | simulate(egmme.fit, time.slices = 1000) | `simulateTERGM(fit, steps=1000)` (about 20 s on 18 nodes); no EGMME fit, no spells | PARTIAL |
 | 17 | Animate 25 slices with show.stats and vertex size by log(wealth) | states + `morph`; no live statistics overlay; wealth missing | PARTIAL |
-| 18 | Compare target statistics with the simulated mean; plot the statistics over time | no monitored statistics from simulation | BLOCKER |
+| 18 | Compare target statistics with the simulated mean; plot the statistics over time | `simulateTERGM(..., monitor=)` table, then `plotLine` | OK (2026-12-24) |
 | 19 | Mean duration from the simulated spells (direct vs edgeDuration) | no spells from a simulation, no durations | BLOCKER |
 | 20 | Get the formation coefficients from an ERGM fit, adjust them by −log(100) | `ergm(...)` then `fit.coef` | OK |
-| 21 | Simulate 10,000 slices from a formula with user coefficients, Form+Persist vs Form+Diss | no "simulate from a formula and coefficients" (hack: overwrite `fit.theta`); no Diss; no monitoring | BLOCKER |
-| 22 | Compare equilibrium statistics and durations, Persist vs Diss | follows from 19 and 21 | BLOCKER |
+| 21 | Simulate 10,000 slices from a formula with user coefficients, Form+Persist vs Form+Diss | `simulateTERGM(Form(...) + Diss(...), coef=[...], steps=, monitor=)` (slow at 10,000) | OK (2026-12-24) |
+| 22 | Compare equilibrium statistics and durations, Persist vs Diss | statistics from 21; durations need spells (19) | PARTIAL |
 | 23 | Formation, dissolution and edge counts between two waves (tEdgeFormation/Dissolution) | `tieChange("w1","w2")` | OK (with states built by removal) |
 | 24 | Hand-computed form/diss/cross/change probabilities (xor network, dyad count) | from the `tieChange` counts plus n(n−1) | OK (arithmetic) |
-| 25 | Form(~edges) CMLE fit | `tergm("edges", <persist>)`; Form can't be fitted alone (a persistence formula is required) | PARTIAL |
-| 26 | Simulate 1000 steps from the form fit, monitor edges, line plot against the target | loop of `simulateERGM` + `len(g.edges)` + `plotLine` | PARTIAL (slow, no `nw.start`/`monitor` options) |
-| 27 | Diss(~edges) fit and simulation | Diss = Persist with the sign flipped (for edges, coef_Diss = −coef_Persist); not offered | PARTIAL |
-| 28 | Cross(~edges) fit and simulation | for 2 waves this equals `ergm("edges")` on wave 2; pooled over more waves it is missing | PARTIAL |
-| 29 | Change(~edges) fit and simulation | `ergm` on a hand-built xor network (dyad-independent terms only) | PARTIAL |
+| 25 | Form(~edges) CMLE fit | `tergm(Form(edges), states=[...])` | OK (2026-12-24) |
+| 26 | Simulate 1000 steps from the form fit, monitor edges, line plot against the target | `simulateTERGM(fit, steps=1000, monitor=edges)` from the graph (`loadState` the start) + `plotLine` | OK (2026-12-24) |
+| 27 | Diss(~edges) fit and simulation | `tergm(Diss(edges), ...)`, `simulateTERGM` | OK (2026-12-24) |
+| 28 | Cross(~edges) fit and simulation | `tergm(Cross(edges), ...)` (pooled over waves 2..T), `simulateTERGM` | OK (2026-12-24) |
+| 29 | Change(~edges) fit and simulation | `tergm(Change(edges), ...)`, `simulateTERGM` | OK (2026-12-24) |
 | 30 | exp(coef) vs hand-computed odds; table of equilibrium edge counts | `fit.coef` plus arithmetic | OK |
 | 31 | short.stergm.sim: FRS from every node (16×16 tdist matrix), FRS sizes, distinct times | `temporalReach` in a loop over nodes (`arrival`) after expanding spells; or `temporalCentrality` | PARTIAL |
 | 32 | Networks at key times with fixed coordinates | `showTime(t)` (positions fixed) or `sideBySide` | OK |
@@ -683,6 +683,8 @@ Summary: GUESS's `relationalEvents` fits an ordinal REM with inertia, reciprocit
 
 It also needs things GUESS lacks entirely: the timed (interval) likelihood, BIC/AICc, residuals and ranks, simulation from a fit or from user coefficients, and time-varying covariates.
 
+Update (2026-12-24, STATNET_PLAN step 4b): all of these but time-varying covariates are built; the table shows what is left.
+
 Datasets:
 
 | Dataset | In GUESS? | Source |
@@ -694,50 +696,50 @@ Datasets:
 |---|---|---|---|
 | 1 | Load the event lists and covariates | CSV of sender,receiver,time plus node fields; no RData reader | BLOCKER (data) |
 | 2 | Event list → valued sociomatrix; plot with width by count and colour by ICR | `makeFromCSV` with events as edges, `simplify(combine="sum")`, `colorize` | OK |
-| 3 | Model 1: CovInt(ICR), one coefficient on sender + receiver ICR | numeric covariate → separate sender and receiver terms; no single "either end" term | PARTIAL |
-| 4 | Model 2: CovSnd + CovRec (ICR); BIC comparison | `relationalEvents(time, stats=[], covariates=["icr"])`; gives AIC, not BIC (BIC by hand from `logLik`) | PARTIAL |
-| 5 | Wald test of equal coefficients from the covariance matrix | no covariance matrix is returned (only the SEs) | PARTIAL |
-| 6 | Model 3: + PSAB-BA (participation shift: B answers A right away) | GUESS `reciprocity` = log(1 + past j→i count), not the immediate shift | BLOCKER |
-| 7 | Model 4: + PSAB-BY, PSAB-AY | — | BLOCKER |
-| 8 | Model 5: + RRecSnd, RSndSnd (recency) | — | BLOCKER |
-| 9 | Model 6: + NTDegRec (normalised received degree) | `receiverIn` is log(1 + count), close but not the same | PARTIAL |
-| 10 | Deviance residuals, hist, compare with the null; surprising events | — | BLOCKER |
-| 11 | Surprising events as a network, overlaid with colour by share surprising | follows from 10 | BLOCKER |
-| 12 | Observed rank of each event; ECDF "classification accuracy"; predicted.match (sender and receiver right) | — | BLOCKER |
-| 13 | simulate(fit) a new event sequence | — | BLOCKER |
-| 14 | Knock-out experiment: simulate with AB-BA = 0, 6 reps, correlation of betweenness with ICR, boxplot | no simulation; `betweenness` and the correlation are fine; no boxplot chart | BLOCKER |
-| 15 | Class: timed (interval) REM with an intercept, CovSnd (ordinal = FALSE) | only the ordinal likelihood; an intercept cancels out of it | BLOCKER |
-| 16 | Events per minute vs 20·19·exp(coef) | needs 15 | BLOCKER |
-| 17 | Class models 2–6: sender and receiver covariates chosen separately, + recency + P-shifts, AICc | covariates always add both sender and receiver; no recency or P-shifts; no AICc | BLOCKER |
-| 18 | Waiting-time interpretations from the coefficients (1/rate) | needs 15 | BLOCKER |
-| 19 | Class residuals, ranks, predicted.match, surprising-event network | needs 10–12 | BLOCKER |
-| 20 | Simulate Class; "anarchy" counterfactual (teacher covariate zeroed); plot 3 networks; degree densities | no simulation; no density chart (plotHistogram only) | BLOCKER |
-| 21 | Model skeleton with no data (rem.dyad(NULL)), simulate 100 events with chosen coefficients, edgewise reciprocity | no simulation from user coefficients; `reciprocity()` is fine | BLOCKER |
-| 22 | Time-varying covariate (100×10×1 array), simulate, plot inter-event times with a smoother | no time-varying covariates, no simulation | BLOCKER |
+| 3 | Model 1: CovInt(ICR), one coefficient on sender + receiver ICR | `stats=["CovInt(icr)"]` | OK |
+| 4 | Model 2: CovSnd + CovRec (ICR); BIC comparison | `stats=["CovSnd(icr)", "CovRec(icr)"]`; `fit["bic"]` | OK |
+| 5 | Wald test of equal coefficients from the covariance matrix | `fit["cov"]` and Python for the Wald test | OK |
+| 6 | Model 3: + PSAB-BA (participation shift: B answers A right away) | `"PSAB-BA"` | OK |
+| 7 | Model 4: + PSAB-BY, PSAB-AY | `"PSAB-BY"`, `"PSAB-AY"` | OK |
+| 8 | Model 5: + RRecSnd, RSndSnd (recency) | `"RRecSnd"`, `"RSndSnd"` | OK |
+| 9 | Model 6: + NTDegRec (normalised received degree) | `"NTDegRec"` | OK |
+| 10 | Deviance residuals, hist, compare with the null; surprising events | `fit["residuals"]`, `plotHistogram` | OK |
+| 11 | Surprising events as a network, overlaid with colour by share surprising | edges of the surprising events by hand from `fit["residuals"]` | PARTIAL |
+| 12 | Observed rank of each event; ECDF "classification accuracy"; predicted.match (sender and receiver right) | `fit["ranks"]`, `fit["match"]`, `fit["predicted"]`; ECDF by hand | OK |
+| 13 | simulate(fit) a new event sequence | `simulateEvents(fit)` | OK |
+| 14 | Knock-out experiment: simulate with AB-BA = 0, 6 reps, correlation of betweenness with ICR, boxplot | `simulateEvents(fit, coef={"PSAB-BA": 0})`; graph from the list by hand; no boxplot chart | PARTIAL |
+| 15 | Class: timed (interval) REM with an intercept, CovSnd (ordinal = FALSE) | `ordinal=False` with `"intercept"`, `"CovSnd(x)"`, `end=` | OK |
+| 16 | Events per minute vs 20·19·exp(coef) | from the intercept and `exp` | OK |
+| 17 | Class models 2–6: sender and receiver covariates chosen separately, + recency + P-shifts, AICc | CovSnd/CovRec apart, recency, P-shifts, `fit["aicc"]` | OK |
+| 18 | Waiting-time interpretations from the coefficients (1/rate) | from the coefficients | OK |
+| 19 | Class residuals, ranks, predicted.match, surprising-event network | as 10–12 | OK |
+| 20 | Simulate Class; "anarchy" counterfactual (teacher covariate zeroed); plot 3 networks; degree densities | `simulateEvents` after setting the teacher field to 0; no density chart | PARTIAL |
+| 21 | Model skeleton with no data (rem.dyad(NULL)), simulate 100 events with chosen coefficients, edgewise reciprocity | `simulateEvents([terms], coef=[...], events=100)` | OK |
+| 22 | Time-varying covariate (100×10×1 array), simulate, plot inter-event times with a smoother | no time-varying covariates (a field changed between `simulateEvents(prefix=)` calls comes close) | BLOCKER |
 
 #### 4. relevent in-silico experiments workshop
 
-Summary: this workshop is almost entirely "fit a REM, then simulate under altered coefficients or covariates, replicated". Without REM simulation (plus the missing terms above), every experiment is blocked. The replication loops, betweenness/degree correlations and t-tests are easy in Python inside GUESS.
+Summary: this workshop is almost entirely "fit a REM, then simulate under altered coefficients or covariates, replicated". Without REM simulation (plus the missing terms above), every experiment is blocked. (Built 2026-12-24 as `simulateEvents`; left: the data, time-varying covariates and a boxplot chart.) The replication loops, betweenness/degree correlations and t-tests are easy in Python inside GUESS.
 
 Datasets: the same WTC and Class data, from `in_silico_experiments_tutorial.RData`; not in GUESS.
 
 | step | what it does | GUESS | status |
 |---|---|---|---|
 | 1 | Load events and covariates; plot the valued networks | CSV + `simplify` + `colorize` | BLOCKER (data), then OK |
-| 2 | Fit the full WTC model (CovInt, 3 P-shifts, 2 recency terms, NTDegRec) | terms missing | BLOCKER |
-| 3 | Rank histogram, ECDF, predicted.match | — | BLOCKER |
-| 4 | Fit the full Class model (timed; CovSnd/CovRec; recency; P-shifts) | timed likelihood and terms missing | BLOCKER |
-| 5 | Class ranks, ECDF, predicted.match | — | BLOCKER |
-| 6 | Simulate from the WTC fit | — | BLOCKER |
-| 7 | Knock-out: 25 reps × {ICR-only, full, AB-BA = 0}; betweenness–ICR correlation; boxplot; t-tests | no simulation or boxplot; correlation and t-test via numpy/scipy are OK | BLOCKER |
-| 8 | Knock-up/down: AB-BA × 1.5^(−3..3), 25 reps | no simulation with changed coefficients | BLOCKER |
-| 9 | Communication volume by role and gender, observed vs 25 simulated (boxplot + points) | no simulation | BLOCKER |
-| 10 | Treatment sweep: add a gender contrast term with coefficients −2..2, mean volumes, line plot | no simulation; adding a covariate with a fixed (unfitted) coefficient isn't possible | BLOCKER |
-| 11 | Anarchy counterfactual; 3 network plots; degree density | no simulation | BLOCKER |
-| 12 | Vary the number of ICRs (covariate intervention), share of degree held by ICRs | no simulation with a new covariate vector | BLOCKER |
-| 13 | Teacher removal: simulate the second half conditional on the observed first 25 minutes (edgelist = prefix), coefficient −50 for the removed teacher | no simulation conditioned on a prefix | BLOCKER |
-| 14 | Model skeleton + simulate with chosen coefficients | — | BLOCKER |
-| 15 | Time-varying covariate simulation; inter-event time plot | — | BLOCKER |
+| 2 | Fit the full WTC model (CovInt, 3 P-shifts, 2 recency terms, NTDegRec) | `relationalEvents(..., stats=["CovInt(icr)", "PSAB-BA", "PSAB-BY", "PSAB-AY", "RRecSnd", "RSndSnd", "NTDegRec"])` | OK |
+| 3 | Rank histogram, ECDF, predicted.match | `fit["ranks"]`, `fit["match"]` | OK |
+| 4 | Fit the full Class model (timed; CovSnd/CovRec; recency; P-shifts) | `ordinal=False` and the terms | OK |
+| 5 | Class ranks, ECDF, predicted.match | as 3 | OK |
+| 6 | Simulate from the WTC fit | `simulateEvents(fit)` | OK |
+| 7 | Knock-out: 25 reps × {ICR-only, full, AB-BA = 0}; betweenness–ICR correlation; boxplot; t-tests | simulation; graph from the list by hand; no boxplot; t-tests via numpy | PARTIAL |
+| 8 | Knock-up/down: AB-BA × 1.5^(−3..3), 25 reps | `coef={"PSAB-BA": b * 1.5**k}` | OK |
+| 9 | Communication volume by role and gender, observed vs 25 simulated (boxplot + points) | simulation; no boxplot | PARTIAL |
+| 10 | Treatment sweep: add a gender contrast term with coefficients −2..2, mean volumes, line plot | a term in the list with `coef=` | OK |
+| 11 | Anarchy counterfactual; 3 network plots; degree density | simulation; no density chart | PARTIAL |
+| 12 | Vary the number of ICRs (covariate intervention), share of degree held by ICRs | change the `icr` field, then `simulateEvents` | OK |
+| 13 | Teacher removal: simulate the second half conditional on the observed first 25 minutes (edgelist = prefix), coefficient −50 for the removed teacher | `simulateEvents(fit, prefix=first25, until=...)` with the teacher's coefficient −50 | OK |
+| 14 | Model skeleton + simulate with chosen coefficients | `simulateEvents([terms], coef=...)` | OK |
+| 15 | Time-varying covariate simulation; inter-event time plot | no time-varying covariates | BLOCKER |
 
 ---
 
@@ -747,11 +749,11 @@ Each count is the number of steps above (BLOCKER or PARTIAL) where the gap is a 
 
 | # | Gap | Steps | Kind | What building it would take |
 |---|---|---|---|---|
-| 1 | **REM simulation** (from a fit, from user coefficients or a skeleton, with new covariates, conditional on an observed prefix) | 20 | BLOCKER | A sampler for the next event: draw a pair ∝ exp(b·x), plus an exponential waiting time when timed; update the endogenous statistics incrementally (reuse `endogenous()`); return an event list or new edges with a time field. Options: `coef=`, `covariates=`, `prefix=`, `nsim=`. |
-| 2 | **REM terms**: participation shifts AB-BA/AB-BY/AB-AY, recency RRecSnd/RSndSnd, NTDegRec, CovInt, sender-only and receiver-only covariates, fixed-coefficient (offset) terms | 14 | BLOCKER | Add statistics to `endogenous()`: last-event state for P-shifts, recency ranks per sender, normalised degree. Covariates as `{"sender": [...], "receiver": [...], "either": [...]}`. Write from Butts 2008 and Gibson 2003. |
+| 1 | **REM simulation** (done 2026-12-24, plan step 4b) (from a fit, from user coefficients or a skeleton, with new covariates, conditional on an observed prefix) | 20 | BLOCKER | A sampler for the next event: draw a pair ∝ exp(b·x), plus an exponential waiting time when timed; update the endogenous statistics incrementally (reuse `endogenous()`); return an event list or new edges with a time field. Options: `coef=`, `covariates=`, `prefix=`, `nsim=`. |
+| 2 | **REM terms** (done 2026-12-24, plan step 4b): participation shifts AB-BA/AB-BY/AB-AY, recency RRecSnd/RSndSnd, NTDegRec, CovInt, sender-only and receiver-only covariates, fixed-coefficient (offset) terms | 14 | BLOCKER | Add statistics to `endogenous()`: last-event state for P-shifts, recency ranks per sender, normalised degree. Covariates as `{"sender": [...], "receiver": [...], "either": [...]}`. Write from Butts 2008 and Gibson 2003. |
 | 3 | **ERGM statistics without fitting** (`summary(formula)`, `tErgmStats` over states/time, monitored statistics during simulation, `show.stats` in animations) | 12 | PARTIAL/BLOCKER | Expose the term parser's `stats(y)` as `ergmStats(formula, states=)` returning a row per state; have simulation record them. |
 | 4 | **Multi-step TERGM simulation** (time.slices = N, monitor, nw.start, output saved as states or spells; simulate from a formula with user coefficients) | 11 | BLOCKER | A loop around the existing one-step `simulate` inside ergm.py (no per-step Python graph edits), recording toggles as spells/ranges or states, with `coef=` to skip fitting. |
-| 5 | **REM diagnostics and likelihood options**: timed (interval) likelihood with an intercept, BIC/AICc, the covariance matrix, deviance residuals, observed ranks, predicted.match | 11 | BLOCKER | Timed likelihood = conditional logit + exponential waiting-time term (Butts 2008, eq. for interval data). Residuals and ranks fall out of the per-event probabilities already computed in `conditional_logit`. |
+| 5 | **REM diagnostics and likelihood options** (done 2026-12-24, plan step 4b): timed (interval) likelihood with an intercept, BIC/AICc, the covariance matrix, deviance residuals, observed ranks, predicted.match | 11 | BLOCKER | Timed likelihood = conditional logit + exponential waiting-time term (Butts 2008, eq. for interval data). Residuals and ranks fall out of the per-event probabilities already computed in `conditional_logit`. |
 | 6 | **Spell durations** (edgeDuration by spells or edges, tiedDuration, vertexDuration, aggregate activity.duration) | 9 | PARTIAL | A small command over `addRange` ranges: per-edge, per-spell and per-node durations with censoring at the observation window, as a table plus histogram. |
 | 7 | **Dynamic-network import** (list of networks → states; spell tables onset/terminus/tail/head; vertex spells; TEA columns; GEXF spells; RData) | 9 | PARTIAL | `makeFromSpells(edges.csv, nodes.csv)` → `addRange`; `makeStates([files])` building each wave by removal; read GEXF `<spells>` and `start`/`end`. RData probably via a converter script, not in-app. |
 | 8 | **Temporal paths on spell (interval) data** (tPath/tReach with graph.step.time on ranges; FRS matrix for all nodes; plotPaths overlay) | 9 | PARTIAL | Let `events_of()` read ranges: an edge is usable at any t in its spell, with a step-time cost per hop. Add `temporalReach(all=True)` returning the tdist matrix. |
@@ -765,7 +767,7 @@ Each count is the number of steps above (BLOCKER or PARTIAL) where the gap is a 
 | 16 | **Missing workshop datasets** (samplk, short.stergm.sim, moodyContactSim, flobusiness+wealth, McFarland cls33, windsurfers, msm.sim, WTC, Class) | 12 (loads) | BLOCKER (data) | Add small derived CSV/GDF files to cookbooks/data (check licences; most are in GPL R packages, so recreate them from the original publications, e.g. Sampson 1968, Padgett, Freeman's windsurfers, McFarland, Butts 2008 WTC). Simulated ones can be regenerated by GUESS once gap 4 exists. |
 | 17 | **ERGM terms `cyclicalties` and `transitiveties`** | 2 | BLOCKER | Two change statistics in ergm.py (ties in at least one cyclic or transitive triad), checked by brute force as in step 1 of STATNET_PLAN. |
 | 18 | **Stochastic diffusion over a temporal network** (rumour sim over time-varying contacts; stochastic transmission tree) | 2 | PARTIAL | `spread(..., time=field or ranges)` stepping through slices, recording `reached_by`/`arrival` as temporalReach does. |
-| 19 | **Participation-shift census** (pShiftCount) | 1 (+ REM terms) | BLOCKER (small) | Gibson's 13 P-shift types over an event list; shares code with gap 2. |
+| 19 | **Participation-shift census** (pShiftCount; done 2026-12-24) | 1 (+ REM terms) | BLOCKER (small) | Gibson's 13 P-shift types over an event list; shares code with gap 2. |
 | 20 | **Animation export and layout choice** (mp4/GIF movies, per-frame styling functions, per-state layout algorithm, weights as similarity or distance in `layoutStates`) | 6 | COSMETIC | `startMovie` gives WebM and `exportHTML(states=True)` gives a player. Optionally `layoutStates(layout=fn, weight=)`. |
 | 21 | **Charts: boxplot and density curves** | 5 | COSMETIC | `plotBox(lists)` and `plotDensity(values)`: Vega-Lite marks. |
 
