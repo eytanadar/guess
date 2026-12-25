@@ -87,7 +87,11 @@ export async function toPS(pngDataUrl: string, eps: boolean): Promise<Blob> {
 /** A GIF of the view: 6x6x6 color cube plus grays (no dithering), LZW-compressed. */
 export async function toGIF(pngDataUrl: string): Promise<Blob> {
   const { width: w, height: h, data } = await pixels(pngDataUrl);
-  // palette: 216-color cube + 40 grays
+  return gif([gifIndexes(data, w * h)], w, h, 0);
+}
+
+const PALETTE = (() => {
+  // 216-color cube + 40 grays
   const pal = new Uint8Array(256 * 3);
   let k = 0;
   for (let r = 0; r < 6; r++) for (let g = 0; g < 6; g++) for (let b = 0; b < 6; b++) {
@@ -97,8 +101,14 @@ export async function toGIF(pngDataUrl: string): Promise<Blob> {
     const v = Math.round((i + 1) * 255 / 41);
     pal[k++] = v; pal[k++] = v; pal[k++] = v;
   }
-  const idx = new Uint8Array(w * h);
-  for (let p = 0; p < w * h; p++) {
+  return pal;
+})();
+
+/** RGBA pixels as indexes into PALETTE. */
+export function gifIndexes(data: Uint8ClampedArray, count: number): Uint8Array {
+  const pal = PALETTE;
+  const idx = new Uint8Array(count);
+  for (let p = 0; p < count; p++) {
     const r = data[p * 4], g = data[p * 4 + 1], b = data[p * 4 + 2];
     const cube = Math.round(r / 51) * 36 + Math.round(g / 51) * 6 + Math.round(b / 51);
     let best = cube;
@@ -112,21 +122,36 @@ export async function toGIF(pngDataUrl: string): Promise<Blob> {
     }
     idx[p] = best;
   }
-  const lzw = lzwEncode(idx, 8);
+  return idx;
+}
+
+/** A GIF of frames (PALETTE indexes, w x h each); more than one loops forever, delay in 1/100 s. */
+export function gif(frames: Uint8Array[], w: number, h: number, delay: number): Blob {
   const out: number[] = [];
   const push16 = (v: number) => out.push(v & 255, (v >> 8) & 255);
-  out.push(...bytes("GIF89a"));
+  const pushAll = (a: ArrayLike<number>) => { for (let i = 0; i < a.length; i++) out.push(a[i]); };
+  pushAll(bytes("GIF89a"));
   push16(w); push16(h);
   out.push(0xf7, 0, 0);                         // global color table, 256 entries
-  for (const v of pal) out.push(v);
-  out.push(0x2c); push16(0); push16(0); push16(w); push16(h); out.push(0);
-  out.push(8);                                  // LZW minimum code size
-  for (let i = 0; i < lzw.length; i += 255) {
-    const n = Math.min(255, lzw.length - i);
-    out.push(n);
-    for (let j = 0; j < n; j++) out.push(lzw[i + j]);
+  pushAll(PALETTE);
+  if (frames.length > 1) {                      // NETSCAPE2.0: loop forever
+    out.push(0x21, 0xff, 11);
+    pushAll(bytes("NETSCAPE2.0"));
+    out.push(3, 1, 0, 0, 0);
   }
-  out.push(0, 0x3b);
+  for (const idx of frames) {
+    if (frames.length > 1) { out.push(0x21, 0xf9, 4, 0); push16(delay); out.push(0, 0); }
+    out.push(0x2c); push16(0); push16(0); push16(w); push16(h); out.push(0);
+    out.push(8);                                // LZW minimum code size
+    const lzw = lzwEncode(idx, 8);
+    for (let i = 0; i < lzw.length; i += 255) {
+      const n = Math.min(255, lzw.length - i);
+      out.push(n);
+      for (let j = 0; j < n; j++) out.push(lzw[i + j]);
+    }
+    out.push(0);
+  }
+  out.push(0x3b);
   return new Blob([new Uint8Array(out)], { type: "image/gif" });
 }
 

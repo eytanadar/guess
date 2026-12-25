@@ -9,14 +9,14 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (434)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (436)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
-- [More measures: Katz, prestige, bridging, cliques, MDS, k-brace; field tools and generators](#more-measures-katz-prestige-bridging-cliques-mds-k-brace;-field-tools-and-generators) (13)
+- [More measures: Katz, prestige, bridging, cliques, MDS, k-brace; field tools and generators](#more-measures-katz-prestige-bridging-cliques-mds-k-brace;-field-tools-and-generators) (14)
 - [More clustering: Chinese Whispers, MCL, DBSCAN, MCODE, overlapping communities](#more-clustering-chinese-whispers-mcl-dbscan-mcode-overlapping-communities) (10)
 - [Comparing layers (multiplex), edge curvature, how sure a centrality ranking is](#comparing-layers-multiplex-edge-curvature-how-sure-a-centrality-ranking-is) (2)
-- [Structure: bridges, cut nodes, backbones, directed graphs, mixing, comparing partitions](#structure-bridges-cut-nodes-backbones-directed-graphs-mixing-comparing-partitions) (16)
+- [Structure: bridges, cut nodes, backbones, directed graphs, mixing, comparing partitions](#structure-bridges-cut-nodes-backbones-directed-graphs-mixing-comparing-partitions) (17)
 - [Cohesive subgroups, Krackhardt hierarchy, CONCOR/REGE positions, line graphs, sliding windows](#cohesive-subgroups-krackhardt-hierarchy-concor/rege-positions-line-graphs-sliding-windows) (17)
 - [Centralization, reach, power and group centrality; ego-network composition (UCINET)](#centralization-reach-power-and-group-centrality;-ego-network-composition-ucinet) (6)
 - [networkx bridge and sample graphs](#networkx-bridge-and-sample-graphs) (4)
@@ -44,7 +44,7 @@ Commands can be called without parentheses when they take no arguments
 - [Biology formats: PSI-MI (MITAB, XML), SBML, BioPAX, KEGG KGML, WikiPathways GPML](#biology-formats-psi-mi-mitab-xml-sbml-biopax-kegg-kgml-wikipathways-gpml) (7)
 - [Import and export: Excel, RDF, Bluesky, JSON, KML, shapefiles, standalone HTML](#import-and-export-excel-rdf-bluesky-json-kml-shapefiles-standalone-html) (8)
 - [States and morphing](#states-and-morphing) (18)
-- [Ranges (existence intervals)](#ranges-existence-intervals) (6)
+- [Ranges (existence intervals)](#ranges-existence-intervals) (9)
 - [Charts](#charts) (12)
 - [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (29)
 - [Sessions and apps](#sessions-and-apps) (3)
@@ -1813,7 +1813,7 @@ and a density chart per statistic. Returns the table.
 
 Example: ergmDiagnostics(fit)
 
-### `ergmGOF(fit, samples=50, seed=0, coef=None)`
+### `ergmGOF(fit, samples=50, seed=0, coef=None, chart=False)`
 
 Checks an ERGM fit (Hunter, Goodreau & Handcock 2008): it simulates
 networks from the fitted model (within its constraints) and compares
@@ -1834,8 +1834,9 @@ before it and compares the model's statistics, a row per transition
 - `samples`: how many networks to simulate
 - `seed`: random seed for the simulation
 - `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
+- `chart`: true also draws statnet's GOF plot: a panel per kind of statistic, the simulated values as boxes and the observed ones as a black line through them
 
-Example: ergmGOF(fit)
+Example: ergmGOF(fit, chart=true)
 
 ### `ergmStats(formula, states=None, response=None, bipartite=None)`
 
@@ -4398,22 +4399,27 @@ Up to about a million edges in a few seconds.
 
 Example: makeRMat(1000, 5000)
 
-### `makeSnapshots(time, step=None, steps=10, window=None)`
+### `makeSnapshots(time=None, step=None, steps=10, window=None, rule='any', start=None, end=None)`
 
 Turn timestamped data into saved states, one per step of time, ready
 for layoutStates, stateGallery, morph and trackCommunities. Each state
 is saved under its time and shows only what is there then (the rest
 hidden); the graph is left showing the last one. Returns the state
-names.
+names. With no time field it slices the ranges (addRange) read as
+spells [onset, terminus), as ndtv's slice.par: the state at t shows
+what is on at t, or with window= what is on in [t, t + window).
 
 **Arguments**
 
-- `time`: an edge field (each edge happens at its time; a node is there from its first edge) or a node field (an edge once both its ends are)
-- `step`: the time between states (a number, or for dates a number of days or "12h", "2w", "3mo", "1y"). Default: even steps from the first time to the last
+- `time`: an edge field (each edge happens at its time; a node is there from its first edge) or a node field (an edge once both its ends are). Default: the nodes' and edges' ranges as spells (an edge shows when both its ends do; elements without ranges always show)
+- `step`: the time between states (a number, or for dates a number of days or "12h", "2w", "3mo", "1y"). Default: even steps from the first time to the last (over ranges: each time something starts or ends, up to steps of them)
 - `steps`: how many even steps, when step isn't given
-- `window`: how long an edge stays after its time (same units as step): window=step gives disjoint slices; None keeps everything so far (a growing network). A node shows while it has an edge in the window (or, for a node field, its time is in it)
+- `window`: how long an edge stays after its time (same units as step): window=step gives disjoint slices; None keeps everything so far (a growing network). A node shows while it has an edge in the window (or, for a node field, its time is in it). Over ranges: how far each slice reaches after its time (ndtv's aggregate.dur); None takes the moment itself
+- `rule`: over ranges with a window: "any" shows what is on at some time in the slice, "all" only what is on throughout it
+- `start`: over ranges: the first state's time (default: the first onset)
+- `end`: over ranges: no state at or after this time (default: the last terminus)
 
-Example: makeSnapshots(year)
+Example: makeSnapshots(year); makeSnapshots(step=1, window=3, rule="all")
 
 ### `match(pattern, without=None, limit=10000, distinct=True, **conditions)`
 
@@ -5456,6 +5462,15 @@ the states. A node not shown in a state has no point there.
 
 Example: plotTrajectory(v1)
 
+### `plotTransmission()`
+
+Draws the last temporalReach as a transmission timeline (tsna's
+transmissionTimeline): each node reached at its arrival time (across)
+and generation (hops from the source, up), with a line from the node
+it got it from. Pointing at a line highlights its node.
+
+Example: temporalReach(v1); plotTransmission()
+
 ### `plotUpset(*sets, max=40, title=None)`
 
 Draw an UpSet plot in the dock: how many nodes (or edges) have each
@@ -5742,7 +5757,31 @@ edge. In Edit mode, dragging an edge's end runs it.
 
 Example: reconnectEdge(e, bob, jane)
 
-### `relationalEvents(events, stats=None, covariates=None, controls=None, seed=0, ordinal=True, fixed=None, start=None, end=None)`
+### `registerTerm(name, stat, change=None)`
+
+Adds your own ERGM term (as statnet's ergm.userterms): after
+registerTerm("mindegree", f), ergm(edges + mindegree(2)) fits it,
+and ergmStats, ergmGOF and simulateERGM use it too. stat(A)
+gives the statistic (a number, or a list of numbers for several) of
+the network with adjacency matrix A (numpy, rows and columns in the
+graph's node order, symmetric if undirected); the term's arguments
+follow A (a field named without quotes arrives as an array of its
+values, node by node; keyword parameters with defaults become
+options). Without change= each tie's effect is found by working out
+stat with and without it, slow on big graphs; change(A, i, j, ...)
+gives it directly: the change in the statistics when the tie i -> j
+(both ways if undirected) is added to A, which lacks it. stat's
+docstring is the term's help. Registering a name again replaces it.
+
+**Arguments**
+
+- `name`: the term's name, used in formulas
+- `stat`: function(A, args...): the statistic(s) of A
+- `change`: function(A, i, j, args...): the change from adding the tie i -> j (optional)
+
+Example: registerTerm("mindegree", lambda A, k: (A.sum(1) >= k).sum())
+
+### `relationalEvents(events, stats=None, covariates=None, controls=None, seed=0, ordinal=True, fixed=None, start=None, end=None, nodes=None)`
 
 Fits a relational event model (Butts 2008): why the next event (an
 email, call or message) went from this sender to this receiver rather
@@ -5766,6 +5805,7 @@ the right sender and receiver.
 - `fixed`: {term: coefficient} for terms held at a value instead of fitted
 - `start`: with ordinal=false, when observation began (default: 0, or the first event when times are dates)
 - `end`: with ordinal=false, when observation ended (default: the last event)
+- `nodes`: who could send or receive: "all" for every node of the graph, as R's rem.dyad(n=), or a list of nodes; default: those in some event
 
 Terms (i sends to j; counts are of the events before):
 
@@ -6517,7 +6557,7 @@ the events as (sender, receiver, time), prefix included.
 
 Example: simulateEvents(fit, coef={"PSAB-BA": 0}, seed=1)
 
-### `simulateTERGM(fit, steps=10, coef=None, monitor=None, save=True, seed=0)`
+### `simulateTERGM(fit, steps=10, coef=None, monitor=None, save=True, seed=0, ranges=False)`
 
 Runs a temporal ERGM forward from the graph, one step at a time:
 each step draws the next network from the one before by the model's
@@ -6535,6 +6575,7 @@ the monitor terms counted on the step's network.
 - `monitor`: terms to count on each step's network, e.g. edges + mutual (an operator counts across the step: Form(edges))
 - `save`: true saves step k as state simk; a name saves it as that name and k; false saves none
 - `seed`: random seed for the simulation
+- `ranges`: true also writes the history on the graph as ranges (spells, as tergm's networkDynamic output): the start network is time 0 and step k the spell [k, k + 1); each tie gets an edge (new ties a new one) whose range says when it was on, edges never on get an empty range, and every node the range 0 to steps + 1. It replaces the graph's ranges; then spellDurations, makeSnapshots, temporalReach and plotSpells read the history
 
 Example: simulateTERGM(Form(edges) + Persist(edges), coef=[-2.5, 0.7], steps=100, monitor=edges)
 
@@ -6778,7 +6819,7 @@ diameter often shrinks). Direction is ignored. Returns the rows.
 
 - `time`: a numeric or date field: an edge field (an edge counts from its time, a node from its first edge) or a node field (a node counts from its time, an edge once both ends are there). Default: existence ranges (addRange; a range's start is when an element appears), or else the saved states
 - `steps`: how many times to measure at
-- `measures`: the measures, a list or one name: "nodes", "edges", "density", "giant" (share of nodes in the largest connected piece), "diameter" (effective diameter: hops within which 90% of connected pairs lie; from 200 sampled nodes on snapshots over 400 nodes) and "clustering" (average local clustering)
+- `measures`: the measures, a list or one name: "nodes", "edges", "density", "giant" (share of nodes in the largest connected piece), "diameter" (effective diameter: hops within which 90% of connected pairs lie; from 200 sampled nodes on snapshots over 400 nodes) and "clustering" (average local clustering). Also any command or function of no arguments giving a number or {name: number} (transitivity, lambda: triadCensus(show=false)), run on what each step shows (shownOnly; blank where it fails), and model formulas ("edges + mutual"), counted by ergmStats (tsna's tSnaStats, tErgmStats)
 - `states`: measure saved states instead: true for every saved state, or a list of names such as [1999, 2000]
 - `show`: false prints and plots nothing (just returns the rows)
 
@@ -6942,21 +6983,24 @@ A version is left out when its networks have no ties.
 - `resource`: the class name of resources
 - `relation`: only ties with this relation value count, or a dict by block, e.g. {"AA": "advice"} (A agent, T task, K knowledge, R resource: only advice ties between agents, every tie in the other blocks); default: every tie
 
-### `temporalCentrality(time, start=None, end=None, direction=None, kind='foremost', maxWait=None)`
+### `temporalCentrality(time=None, start=None, end=None, direction=None, kind='foremost', maxWait=None, stepTime=0)`
 
 Measures every node by time-respecting journeys, stored in three
 fields. Prints the mean temporal and static reach. A node met late in
 the data has little time left, so its numbers are low: compare nodes
-that were active over the same period, or set start.
+that were active over the same period, or set start. With no time
+field it reads the edges' ranges as spells (see temporalReach;
+temporal_reach + 1 is tsna's tReach).
 
 **Arguments**
 
-- `time`: the edge field of times (numbers or dates): each edge is an event at its time
+- `time`: the edge field of times (numbers or dates): each edge is an event at its time. Default: the edges' ranges as spells [onset, terminus) (addRange)
 - `start`: when to start, a time like the edges' (default: the first event)
 - `end`: when to stop, a time like the edges', or for dates also a length after the start such as "1d" (default: the last event)
 - `direction`: "out" passes things along each edge from its first node to its second, "in" the other way, "both" either way; default: directed edges one way, undirected both
 - `kind`: which journeys count: "foremost" (earliest arrival); "fastest" (closeness becomes 1 - (arrival - departure) / (end - start)); "shortest" (fewest contacts; closeness becomes the mean of 1 / hops)
 - `maxWait`: the longest anything can wait at a node in between before it moves on (for dates a number of days or a length such as "12h"; otherwise in the times' own units); default: no limit
+- `stepTime`: over spells: how long each step takes (tsna's graph.step.time)
 
 Fields:
 
@@ -6995,28 +7039,30 @@ same time are taken in edge order. Returns the grid as 6 lists of 6
 counts (grid[i-1][j-1] is M i,j). SNAP's fast counting algorithms:
 time grows roughly with the number of edges, plus triangles.
 
-### `temporalPath(source, target, time, start=None, end=None, direction=None, kind='foremost', maxWait=None)`
+### `temporalPath(source, target, time=None, start=None, end=None, direction=None, kind='foremost', maxWait=None, stepTime=0)`
 
 A journey from source to target through contacts in time order (see
 temporalReach): its edges, in order, or an empty list when the target
 can't be reached. Each edge's time is later than the one before. The
 list's label gives when the journey leaves and arrives, how long it
-takes and its hops.
+takes and its hops. With no time field it reads the edges' ranges as
+spells (see temporalReach).
 
 **Arguments**
 
 - `source`: the node it starts from
 - `target`: the node it ends at
-- `time`: the edge field of times (numbers or dates): each edge is an event at its time
+- `time`: the edge field of times (numbers or dates): each edge is an event at its time. Default: the edges' ranges as spells [onset, terminus) (addRange)
 - `start`: when to start, a time like the edges' (default: the first event)
 - `end`: when to stop, a time like the edges', or for dates also a length after the start such as "1d" (default: the last event)
 - `direction`: "out" passes things along each edge from its first node to its second, "in" the other way, "both" either way; default: directed edges one way, undirected both
 - `kind`: "foremost" arrives earliest; "fastest" takes the least time from its first contact to its last, even if it leaves later; "shortest" uses the fewest contacts
 - `maxWait`: the longest anything can wait at a node in between before it moves on (for dates a number of days or a length such as "12h"; otherwise in the times' own units); default: no limit
+- `stepTime`: over spells: how long each step takes (tsna's graph.step.time)
 
 Example: temporalPath(v1, v5, time, kind="fastest", maxWait=2)
 
-### `temporalReach(source, time, start=None, end=None, direction=None, maxWait=None)`
+### `temporalReach(source, time=None, start=None, end=None, direction=None, maxWait=None, stepTime=0, backward=False)`
 
 Asks whom a node could reach through contacts that happen in time
 order: v1 meets b, then b meets c later, and so on. Stores, for every
@@ -7026,18 +7072,24 @@ unreached), prints how many it reaches against how many a static path
 reaches, and returns the nodes reached, earliest first. maxWait models
 a rumour that goes stale or an infection that clears; the source
 itself may wait as long as it likes. direction="in" suits reply edges
-author -> parent, which pass news from the parent.
+author -> parent, which pass news from the parent. With no time field
+it reads the edges' ranges as spells (tsna's tPath): an edge passes
+things on at any time while it is on; backward=true stores instead
+`departure` (the latest time each node could set out and still reach
+the source by end) and `passes_to` (the next node on the way).
 
 **Arguments**
 
 - `source`: the node it starts from
-- `time`: the edge field of times (numbers or dates): each edge is an event at its time
+- `time`: the edge field of times (numbers or dates): each edge is an event at its time. Default: the edges' ranges as spells [onset, terminus) (addRange)
 - `start`: when to start, a time like the edges' (default: the first event)
-- `end`: when to stop, a time like the edges', or for dates also a length after the start such as "1d" (default: the last event)
+- `end`: when to stop, a time like the edges', or for dates also a length after the start such as "1d" (default: the last event; over spells, forward: no end)
 - `direction`: "out" passes things along each edge from its first node to its second, "in" the other way, "both" either way; default: directed edges one way, undirected both
 - `maxWait`: the longest anything can wait at a node in between before it moves on (for dates a number of days or a length such as "12h"; otherwise in the times' own units); default: no limit
+- `stepTime`: over spells: how long each step takes (tsna's graph.step.time); the edge must stay on that long
+- `backward`: over spells: true finds who could reach the source by end, latest departure first (tsna's bkwd paths)
 
-Example: temporalReach(v1, time, end="1d", maxWait="2h")
+Example: temporalReach(v1, time, end="1d", maxWait="2h"); temporalReach(v1, stepTime=1)
 
 ### `tergm(formation, persistence=None, states=None, estimate=None, samples=500, interval=None, burnin=None, seed=0, offsetCoef=None)`
 
@@ -7797,6 +7849,20 @@ Manager). Nodes with no match keep their color. One undo step.
 
 Example: copyColors("other")
 
+### `copyLayout(fromGraph, field='name')`
+
+Gives each node the position of the matching node in another graph
+of this session (as sna's coord= reuse: the same people in the same
+places across two relations). Nodes with no match keep their place.
+One undo step.
+
+**Arguments**
+
+- `fromGraph`: name of the other graph to take positions from
+- `field`: node field that must match between the two graphs
+
+Example: copyLayout("contiguity")
+
 ### `evaluateLinks(method='adamic_adar', hide=0.1, seed=0, show=True, fields=None)`
 
 Tests how well predictLinks would have done: it hides a share of the
@@ -8237,6 +8303,13 @@ what depends on it, or what it leads to).
 
 - `node`: the node to start from
 
+### `dyadCensus()`
+
+Counts the pairs of nodes tied both ways (mutual), one way
+(asymmetric) and not at all (null), as sna's dyad.census; an
+undirected edge counts as a mutual pair. Returns {"mutual",
+"asymmetric", "null"}.
+
 ### `feedbackEdges()`
 
 feedbackEdges(): directed edges that close cycles (back edges of a
@@ -8309,7 +8382,7 @@ tie returned). Undirected edges are left out.
 
 **Arguments**
 
-- `method`: "arc" counts edges; "dyad" counts pairs instead: mutual pairs / pairs with any tie (a -> b, b -> a is one mutual pair, where by edges it is two returned edges); "node" stores each node's share of its partners with whom ties go both ways in a node field
+- `method`: "arc" counts edges; "dyad" counts pairs instead: mutual pairs / pairs with any tie (a -> b, b -> a is one mutual pair, where by edges it is two returned edges); "node" stores each node's share of its partners with whom ties go both ways in a node field; or sna's grecip measures (undirected edges count as mutual pairs): "dyadic" (pairs tied both ways or not at all / all pairs, sna's default), "dyadic.nonnull" (as "dyad"), "edgewise" (as "arc"), "edgewise.lrr" (log of edgewise / density), "correlation" (of i -> j with j -> i over ordered pairs)
 - `by`: a node field (e.g. dept): returns a dict of the reciprocity inside each group (method "arc" or "dyad")
 - `name`: the node field method="node" writes
 
@@ -10661,13 +10734,15 @@ Repeated names get -2, -3, ... added.
 
 ### `startMovie(fps=30, filename='guess.webm')`
 
-Records the display (graph canvas) as a WebM video until stopMovie().
+Records the display (graph canvas) as a video until stopMovie():
+WebM, MP4 (where the browser can record it; else WebM) or an
+animated GIF (at most 25 frames a second, 800 pixels wide).
 Everything shown (layouts, morphs, edits, panning) is captured.
 
 **Arguments**
 
 - `fps`: frames per second (default 30)
-- `filename`: the video's name, ending in .webm (default guess.webm)
+- `filename`: the video's name, ending in .webm, .mp4 or .gif (default guess.webm)
 
 ### `stopImages()`
 
@@ -11919,7 +11994,7 @@ The current nodeDisappearBy fraction (see setNodeDisappearBy).
 
 Names of the saved states.
 
-### `layoutStates(states=None, stability=0.5, online=False, groups=None, seed=0)`
+### `layoutStates(states=None, stability=0.5, online=False, groups=None, seed=0, layout=None, weight=None, similarity=False)`
 
 Lays out every saved state again so that a sequence reads well: the
 states as a whole are laid out once, then each state on its own, pulled
@@ -11935,6 +12010,9 @@ nodes and how far they moved, on average, from the state before.
 - `online`: true lays out the states one after another instead, each starting where the one before left off and pulled toward it, the harder the longer a node has been there (a new node starts among its neighbors): for long sequences or ones still growing, and graphs too big to lay out all at once
 - `groups`: a node field naming each node's group (best one from trackCommunities, e.g. community_track): each group gets one place for the whole sequence and pulls its members toward it, so a node that changes group visibly moves (not with online=true)
 - `seed`: random seed, for a repeatable layout
+- `layout`: a layout command (or its name, "kamadaKawai") run in each state on its own instead, starting from where the state before left each node; stability, online and groups don't apply
+- `weight`: an edge field of lengths for the built-in layout (default: every edge one hop)
+- `similarity`: true reads weight as closeness instead: length 1 / weight, so heavier ties pull nodes closer
 
 ### `loadState(state)`
 
@@ -12071,6 +12149,22 @@ The range of a node or edge as a string, e.g. "1,5-10,20".
 
 - `obj`: the node or edge
 
+### `plotSpells(of='edges', elements=None, start=None, end=None)`
+
+A timeline of spells (ndtv's timeline): a row per edge or node
+across time, with a bar for each spell, in the element's color.
+Pointing at a bar highlights its element in the graph. Rows go in
+order of first onset. An instant (a range lo-lo) is a dot.
+
+**Arguments**
+
+- `of`: "edges", "nodes" or "both" (nodes first)
+- `elements`: just these nodes or edges (default: all with ranges)
+- `start`: the window's start (default: the first onset)
+- `end`: the window's end (default: the last terminus)
+
+Example: plotSpells("both")
+
 ### `searchContained(spec)`
 
 Nodes and edges whose range lies inside the given range.
@@ -12102,6 +12196,43 @@ Nodes and edges whose range overlaps the given range.
 **Arguments**
 
 - `spec`: the range to compare with: a string like "1,5-10,20", a number, a (low, high) pair, or a list of these
+
+### `spellDurations(of='edges', counts=False, start=None, end=None, direction=None, show=True)`
+
+How long ties or nodes are on, from their ranges read as spells
+(tsna's edgeDuration, tiedDuration and vertexDuration). Spells are cut
+to the window, so durations of spells that are censored (on at its
+start or end) are lower bounds. Returns the values; for edges, ties
+and nodes also stores them in a field (edge_duration, tied_duration,
+node_duration; with counts, edge_spells, tied_spells, node_spells),
+prints the mean and plots a histogram.
+
+**Arguments**
+
+- `of`: what to measure: "edges" (each edge's total time on), "spells" (each spell), "dyads" (each pair of nodes, adding up parallel edges), "ties" (each node's total time tied, over its edges) or "nodes" (each node's own ranges)
+- `counts`: true counts spells instead of adding up their time
+- `start`: the window's start (default: the first onset of any range)
+- `end`: the window's end (default: the last terminus)
+- `direction`: for "ties" with directed edges: "out" (the default), "in" or "both"
+- `show`: false prints and plots nothing
+
+Example: spellDurations("spells"); mean(edge_duration)
+
+### `spellTable(of='edges', start=None, end=None)`
+
+A row per spell, as networkDynamic's as.data.frame: onset,
+terminus, the edge's two nodes (or the node), duration, and whether
+the spell is censored, that is, reaches the start or end of the
+window and may have begun earlier or gone on later. Spells are cut
+to the window. A range lo-hi is the spell [lo, hi), lasting hi - lo.
+
+**Arguments**
+
+- `of`: "edges" or "nodes"
+- `start`: the window's start (default: the first onset of any range)
+- `end`: the window's end (default: the last terminus)
+
+Example: spellTable() >> table
 
 ## Charts
 
@@ -13372,6 +13503,8 @@ stateGallery()
 
 ```python
 layoutStates(stability=0.5)
+layoutStates(layout=kkLayout)
+layoutStates(weight=calls, similarity=true)
 stateGallery()
 ```
 
@@ -13381,6 +13514,29 @@ stateGallery()
 makeSnapshots(year, step=1)
 layoutStates()
 stateGallery()
+```
+
+**States from ranges (spells)**
+
+```python
+makeSnapshots(step=1)
+makeSnapshots(step=5, window=5, rule='all')
+```
+
+**How long ties last (spells)**
+
+```python
+spellDurations('spells')
+spellDurations('ties')
+spellTable() >> table
+plotSpells('both')
+```
+
+**Any measure over time**
+
+```python
+makeSnapshots(step=1)
+statsOverTime(states=true, measures=[transitivity, 'edges + mutual'])
 ```
 
 **How communities change over time**
@@ -13568,6 +13724,7 @@ relationalEvents("events.csv", controls=20)
 ```python
 fit = relationalEvents(day, stats=["CovInt(icr)", "PSAB-BA", "PSAB-BY", "RRecSnd", "NTDegRec"])
 relationalEvents(day, stats=["intercept", "CovSnd(female)"], ordinal=False)
+relationalEvents(day, nodes="all")
 fit["ranks"]; fit["match"]; fit["bic"]
 pShiftCount(day)
 ```
@@ -13980,6 +14137,21 @@ cyclicity()
 reciprocity(method='dyad')
 ```
 
+**Same people, same places in another graph**
+
+```python
+copyLayout('friends')
+copyColors('friends')
+```
+
+**Dyad census and sna's reciprocity (grecip)**
+
+```python
+dyadCensus()
+reciprocity('dyadic')
+reciprocity('edgewise.lrr')
+```
+
 **Factions and crowds (UCINET, Moody)**
 
 ```python
@@ -14166,6 +14338,15 @@ temporalMotifs(time, 3600)
 temporalReach(v1, time, end='1d', maxWait='6h')
 temporalPath(v1, v2, time, kind='fastest')
 temporalCentrality(time)
+```
+
+**Paths over spells (tsna)**
+
+```python
+temporalReach(v1, stepTime=1)
+temporalReach(v1, backward=true)
+plotTransmission()
+temporalCentrality()
 ```
 
 **Adoption thresholds and diffusion curves**
@@ -14902,7 +15083,29 @@ ergmGOF(f)
 
 ```python
 simulateTERGM(f, steps=100, monitor=edges + mutual)
-simulateTERGM(Form(edges) + Persist(edges), coef=[-2.5, 0.7], steps=100)
+simulateTERGM(Form(edges) + Persist(edges), coef=[-2.5, 0.7], steps=100, ranges=true)
+spellDurations('spells')
+```
+
+**Your own ERGM term (ergm.userterms)**
+
+```python
+registerTerm('mindegree', lambda A, k: (A.sum(1) >= k).sum())
+ergm(edges + mindegree(2))
+```
+
+**ERGM GOF plot (statnet's plot(gof))**
+
+```python
+ergmGOF(f, chart=true)
+```
+
+**ERGM: transitive ties, mixing cells, degree by group**
+
+```python
+ergm('edges + mutual + transitiveties + cyclicalties')
+ergmStats('mm(grade, levels2=true) + degree([0, 1], by=sex) + absdiff(age, pow=2)')
+ergm('edges + nodefactor(race, levels=-LARGEST)')
 ```
 
 **Draw many networks from an ERGM**
@@ -15256,6 +15459,7 @@ graphevents.clickNode = lambda n: center([n] + n.getNeighbors())
 startMovie(30, 'run.webm')
 gemLayout()
 stopMovie()
+startMovie(10, 'run.gif')
 ```
 
 **Save an image per step, as one zip**

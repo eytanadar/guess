@@ -891,7 +891,7 @@ export class Dock {
     if (c.kind === "line") {
       // the series key goes in rows above the plot, never over the data
       const keyPos: [number, number][] = [];
-      const keyed = (c.series ?? []).filter((s) => !s.line && s.name);    // scatter reference lines have no key
+      const keyed = c.nokey ? [] : (c.series ?? []).filter((s) => !s.line && s.name);    // scatter reference lines have no key
       if (keyed.length > 1) {                                   // one series: the axis label says it
         let kx = 40, ky = 9;
         for (const s of keyed) {

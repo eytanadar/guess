@@ -343,6 +343,42 @@ class TwoPaths(Term):
         return np.array([m2 if self.closed is None else tt if self.closed else m2 - tt], float)
 
 
+class ClosedTies(Term):
+    """transitiveties: ties i->j with a two-path i->k->j; cyclicalties: ties i->j with a
+    two-path j->k->i (undirected: ties in a triangle, both). Adding i->j counts it (if it
+    closes such a path) and every tie it newly closes: i->b and a->j (transitive) or j->b
+    and a->i (cyclical), each only if no other two-path closed it."""
+
+    def __init__(self, names, cyclical):
+        super().__init__(names)
+        self.cyclical = cyclical
+
+    def all(self, A, directed):
+        cyc = self.cyclical and directed
+        P = A @ A
+        own = (P.T if cyc else P) > 0
+        out = own.astype(float)
+        for k, off in ((0, 1 - A), (1, A)):            # two-paths now, less the one through i->j if it's there
+            if cyc:                                   # ties j->b closed by b->i->j; ties b->i by i->j->b
+                W = (P == k) * A.T
+                c = A.T @ W + W @ A.T
+            else:                                     # ties i->b closed by i->j->b; ties a->j by a->i->j
+                W = (P == k) * A
+                c = W @ A.T + A.T @ W
+            out += off * c
+        return out[..., None]
+
+    def one(self, A, i, j, directed):
+        a = A[i, j]                                   # the two-paths through i->j itself, if it's there
+        r, c = A[i] @ A, A @ A[:, j]                  # two-paths from i, and into j
+        if self.cyclical and directed:                # b with j->b->i: ties j->b (b->i->j), b->i (i->j->b)
+            m = (A[j] * A[:, i]) > 0
+            return np.array([float(A[j] @ A[:, i] > 0) + np.count_nonzero(m & (c == a))
+                             + np.count_nonzero(m & (r == a))])
+        return np.array([float(r[j] > 0) + np.count_nonzero((A[i] * A[j] > 0) & (r == a))
+                         + np.count_nonzero((A[:, i] * A[:, j] > 0) & (c == a))])
+
+
 def _triad_type(code):
     """The triad type (0..15, in the order of TRIAD_TYPES) of three nodes 0, 1, 2 whose
     arcs are the bits of code: 0->1, 1->0, 0->2, 2->0, 1->2, 2->1 (Holland & Leinhardt)."""
@@ -500,6 +536,84 @@ class Dyadic(Term):
 
     def one(self, A, i, j, directed):
         return self.M[i, j]
+
+
+class Stacked(Term):
+    """Several terms as one (degree(k, by=field): one Degree per value)."""
+
+    def __init__(self, parts):
+        super().__init__([nm for t in parts for nm in t.names])
+        self.parts = parts
+        self.dependent = any(t.dependent for t in parts)
+
+    def all(self, A, directed):
+        return np.concatenate([t.all(A, directed) for t in self.parts], -1)
+
+    def one(self, A, i, j, directed):
+        return np.concatenate([np.atleast_1d(t.one(A, i, j, directed)) for t in self.parts], -1)
+
+    def empty(self, n):
+        return np.concatenate([t.empty(n) for t in self.parts])
+
+
+class UserTerm(Term):
+    """A term from registerTerm: stat(A, *args, **kw) gives the statistic(s) of adjacency
+    matrix A; change(A, i, j, *args, **kw), if given, the change when the tie i->j (and
+    j->i, undirected) is added to A, which lacks it; otherwise that change is found by
+    working out stat with and without the tie."""
+
+    def __init__(self, names, stat, change, args, kw, n):
+        super().__init__(names)
+        self.stat, self.change, self.args, self.kw = stat, change, args, kw
+        self.base_stats = self._call(stat, np.zeros((n, n)))
+
+    def _call(self, fn, A, *ij):
+        try:
+            v = fn(A, *ij, *self.args, **self.kw)
+        except GuessError:
+            raise
+        except Exception as e:
+            raise GuessError(f"{self.names[0]}: {getattr(fn, '__name__', 'the function')} failed: "
+                             f"{type(e).__name__}: {e}") from None
+        out = np.atleast_1d(np.asarray(v, float)).ravel()
+        if hasattr(self, "base_stats") and len(out) != len(self.base_stats):
+            raise GuessError(f"{self.names[0]} gave {len(out)} numbers, not {len(self.base_stats)}")
+        return out
+
+    def empty(self, n):
+        return self.base_stats
+
+    def all(self, A, directed):
+        # shortcut: n^2 calls of one(); vectorize (or let registerTerm take an all=) if big graphs need it
+        n = len(A)
+        out = np.zeros((n, n, len(self.names)))
+        for i in range(n):
+            check_time()
+            for j in range(n) if directed else range(i + 1, n):
+                if i != j:
+                    out[i, j] = self.one(A, i, j, directed)
+                    if not directed:
+                        out[j, i] = out[i, j]
+        return out
+
+    def one(self, A, i, j, directed):
+        old = A[i, j], A[j, i]
+        try:
+            A[i, j] = 0
+            if not directed:
+                A[j, i] = 0
+            if self.change is not None:
+                return self._call(self.change, A, i, j)
+            before = self._call(self.stat, A)
+            A[i, j] = 1
+            if not directed:
+                A[j, i] = 1
+            return self._call(self.stat, A) - before
+        finally:
+            A[i, j], A[j, i] = old
+
+
+USER_TERMS = {}       # name -> (stat, change); registerTerm fills it
 
 
 class Curved(Term):
@@ -1146,6 +1260,10 @@ def term_options(name, kind="terms", valued=None):
                 "Dyads": ("fix", "vary")}.get(name, ())
     if name == "B":
         return ("form",)
+    if name in USER_TERMS:                    # the stat function's keyword parameters
+        import inspect
+        return tuple(p.name for p in inspect.signature(USER_TERMS[name][0]).parameters.values()
+                     if p.default is not p.empty)
     return KEYWORDS.get(name, ()) + (VKEYWORDS.get(name, ()) if valued is not False else ())
 
 
@@ -1197,8 +1315,10 @@ def _unparse_expr(a):
     return ast.unparse(Strip().visit(copy.deepcopy(a)))
 
 
-_FACTOR = ("nodefactor", "nodeifactor", "nodeofactor", "nodemix", "b1factor", "b2factor")
+_FACTOR = ("nodefactor", "nodeifactor", "nodeofactor", "b1factor", "b2factor")
 KEYWORDS = {"nodematch": ("diff", "levels"), **{t: ("levels",) for t in _FACTOR},
+            **{t: ("levels", "levels2") for t in ("nodemix", "mm")}, "absdiff": ("pow",),
+            **{t: ("by",) for t in ("degree", "idegree", "odegree")},
             **{t: ("type",) for t in ("esp", "dsp", "nsp")},
             **{t: ("type", "fixed", "cutoff") for t in ("gwesp", "gwdsp", "gwnsp")},
             **{t: ("fixed", "cutoff") for t in ("gwdegree", "gwidegree", "gwodegree", "gwb1degree", "gwb2degree")},
@@ -1206,10 +1326,10 @@ KEYWORDS = {"nodematch": ("diff", "levels"), **{t: ("levels",) for t in _FACTOR}
 
 
 TERMS = ("edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, "
-         "intransitive, m2star, cycle(k), triadcensus, balance, kstar(k), istar(k), ostar(k), degree(k), idegree(k), odegree(k), "
+         "intransitive, transitiveties, cyclicalties, m2star, cycle(k), triadcensus, balance, kstar(k), istar(k), ostar(k), degree(k), idegree(k), odegree(k), "
          "degrange(from, to), idegrange(from, to), odegrange(from, to), concurrent, isolates, gwdegree(decay), "
          "gwidegree(decay), gwodegree(decay), esp(k), dsp(k), nsp(k), gwesp(decay), gwdsp(decay), gwnsp(decay), "
-         "nodematch(field, diff=false), nodemix(field), nodefactor(field), nodeifactor(field), nodeofactor(field), "
+         "nodematch(field, diff=false), nodemix(field), mm(field), nodefactor(field), nodeifactor(field), nodeofactor(field), "
          "nodecov(field), nodeicov(field), nodeocov(field), absdiff(field), absdiffcat(field), edgecov(x), "
          "dyadcov(x), b1factor(field), b2factor(field), b1cov(field), b2cov(field), b1star(k), b2star(k), gwb1degree(decay), "
          "gwb2degree(decay)")
@@ -1226,14 +1346,19 @@ def _levels(v):
     return sorted({x for x in v if x is not None}, key=lambda x: (str(type(x)), x))
 
 
-def _keep(name, lv, levels, drop_first):
+def _keep(name, lv, levels, drop_first, v=()):
     """The levels a factor term keeps: by default all, or all but the first (the baseline);
-    levels= a list of values, true (all), or negative numbers (statnet's: drop those
-    positions, -1 the first)."""
+    levels= a list of values, true (all), negative numbers (statnet's: drop those
+    positions, -1 the first), or LARGEST / SMALLEST (the value most or fewest of the
+    values v have; -LARGEST drops it)."""
     if levels is None:
         return lv[1:] if drop_first else lv
     if levels is True:
         return lv
+    if isinstance(levels, Ref) and str(levels).lstrip("-") in ("LARGEST", "SMALLEST"):
+        counts = [sum(x == lev for x in v) for lev in lv]
+        pick = lv[(np.argmax if "LARGEST" in levels else np.argmin)(counts)]
+        return [x for x in lv if (x == pick) != levels.startswith("-")]
     sel = levels if isinstance(levels, list) else [levels]
     if sel and all(isinstance(x, int) and not isinstance(x, bool) and x < 0 for x in sel):
         drop = {-x - 1 for x in sel}
@@ -1242,6 +1367,22 @@ def _keep(name, lv, levels, drop_first):
         if x not in lv:
             raise GuessError(f"{name}: no node has the value {x!r} (values: {', '.join(map(repr, lv))})")
     return [x for x in lv if x in sel]
+
+
+def _cells(name, cells, levels2):
+    """The mixing cells levels2= keeps: by default all but the first; true all; numbers
+    pick positions from 1 (negative ones drop them), as statnet's."""
+    if levels2 is None:
+        return cells[1:]
+    if levels2 is True:
+        return cells
+    sel = levels2 if isinstance(levels2, list) else [levels2]
+    if not sel or not all(isinstance(x, int) and not isinstance(x, bool) and x != 0 for x in sel) or \
+            len({x > 0 for x in sel}) > 1:
+        raise GuessError(f"{name}: levels2 should be true or positions of cells, e.g. levels2=[-1, -2]")
+    if sel[0] < 0:
+        return [c for k, c in enumerate(cells) if -(k + 1) not in sel]
+    return [cells[x - 1] for x in sel if x <= len(cells)]
 
 
 def _term(name, args, values, nodes, directed, kw=None, relation=None, mode1=None):
@@ -1315,6 +1456,9 @@ def _term(name, args, values, nodes, directed, kw=None, relation=None, mode1=Non
         need(0, "no arguments")
         only("directed")
         return (TTriple if name == "ttriple" else CTriple)([name])
+    if name in ("transitiveties", "cyclicalties"):
+        need(0, "no arguments")
+        return ClosedTies([name], name == "cyclicalties")
     if name in ("transitive", "intransitive", "m2star"):
         need(0, "no arguments")
         only("directed")
@@ -1386,7 +1530,13 @@ def _term(name, args, values, nodes, directed, kw=None, relation=None, mode1=Non
             return Degree([name], [(0, 1) if name == "isolates" else (2, math.inf)])
         need(1, f"a degree, e.g. {name}(1) or {name}([1, 2])")
         k = ks(args[0])
-        return Degree([f"{name}{x}" for x in k], [(x, x + 1) for x in k], which)
+        by = kw.get("by")
+        if by is None:
+            return Degree([f"{name}{x}" for x in k], [(x, x + 1) for x in k], which)
+        bv = _node_values(values, by, False, n)       # one statistic per value and degree, as statnet's by=
+        lab = {"degree": "deg", "idegree": "ideg", "odegree": "odeg"}[name]
+        return Stacked([Degree([f"{lab}{x}.{by}.{_lab(lev)}" for x in k], [(x, x + 1) for x in k], which,
+                               np.array([y == lev for y in bv], float)) for lev in _levels(bv)])
     if name in ("degrange", "idegrange", "odegrange"):
         only("undirected" if name == "degrange" else "directed")
         if len(args) not in (1, 2) or (len(args) == 2 and "to" in kw):
@@ -1402,7 +1552,7 @@ def _term(name, args, values, nodes, directed, kw=None, relation=None, mode1=Non
         return Degree([f"{label}{a}+" if b == math.inf else f"{label}{a}to{b}" for a, b in pairs], pairs,
                       {"degrange": "both", "idegrange": "in", "odegrange": "out"}[name])
     if name in ("nodematch", "nodecov", "nodeicov", "nodeocov", "absdiff", "absdiffcat", "nodefactor", "nodeifactor",
-                "nodeofactor", "nodemix", "b1factor", "b2factor", "b1cov", "b2cov"):
+                "nodeofactor", "nodemix", "mm", "b1factor", "b2factor", "b1cov", "b2cov"):
         need(1, f"a node field, e.g. {name}(dept)")
         field = str(args[0])
         numeric = name in ("nodecov", "nodeicov", "nodeocov", "absdiff", "absdiffcat", "b1cov", "b2cov")
@@ -1412,7 +1562,7 @@ def _term(name, args, values, nodes, directed, kw=None, relation=None, mode1=Non
             diff = kw.get("diff", False)
             if diff not in (True, False):
                 raise GuessError("nodematch: diff should be true or false")
-            keep = _keep(name, _levels(v), levels, False)
+            keep = _keep(name, _levels(v), levels, False, v)
             mats = [np.array([x == lev for x in v], float) for lev in keep]
             if diff:
                 return Dyadic([f"nodematch.{field}.{_lab(lev)}" for lev in keep],
@@ -1422,7 +1572,7 @@ def _term(name, args, values, nodes, directed, kw=None, relation=None, mode1=Non
             lv = _levels(v)
             if levels is None and len(lv) < 2:
                 raise GuessError(f"{name}({field}) needs at least two values")
-            keep = _keep(name, lv, levels, True)       # the first level is the baseline, as in statnet
+            keep = _keep(name, lv, levels, True, v)    # the first level is the baseline, as in statnet
             if name in ("nodeifactor", "nodeofactor"):
                 only("directed")
             mats = []
@@ -1435,22 +1585,28 @@ def _term(name, args, values, nodes, directed, kw=None, relation=None, mode1=Non
             if not mats:
                 raise GuessError(f"{name}({field}): levels= leaves no values")
             return Dyadic([f"{name}.{field}.{_lab(lev)}" for lev in keep], np.stack(mats, -1))
-        if name == "nodemix":
-            keep = _keep(name, _levels(v), levels, False)
+        if name in ("nodemix", "mm"):
+            keep = _keep(name, _levels(v), levels, False, v)
             code = {lev: k for k, lev in enumerate(keep)}
             c = np.array([code.get(x, -1) for x in v])
-            # every pair of values (undirected: unordered), column by column as statnet; the first is the baseline
+            # every pair of values (undirected: unordered), column by column as statnet; levels2= picks
+            # cells by position (default: all but the first, the baseline)
             L = len(keep)
-            cells = [(r, col) for col in range(L) for r in range(L if directed else col + 1)][1:]
+            cells = _cells(name, [(r, col) for col in range(L) for r in range(L if directed else col + 1)],
+                           kw.get("levels2"))
             if not cells:
-                raise GuessError(f"nodemix({field}) needs at least two values")
+                raise GuessError(f"{name}({field}) needs at least two values")
             ci, cj = c[:, None], c[None, :]
             mats = [((ci == r) & (cj == col)) | (((ci == col) & (cj == r)) if not directed else False)
                     for r, col in cells]
-            return Dyadic([f"mix.{field}.{_lab(keep[r])}.{_lab(keep[col])}" for r, col in cells],
+            label = ((lambda a, b: f"mix.{field}.{a}.{b}") if name == "nodemix" else
+                     (lambda a, b: f"mm[{field}={a},{field}={b}]"))
+            return Dyadic([label(_lab(keep[r]), _lab(keep[col])) for r, col in cells],
                           np.stack(mats, -1).astype(float))
         if name == "absdiff":
-            return Dyadic([f"absdiff.{field}"], np.abs(v[:, None] - v[None, :])[..., None])
+            pw = float(number(kw.get("pow", 1), "pow"))
+            return Dyadic([f"absdiff.{field}" if pw == 1 else f"absdiff{pw:g}.{field}"],
+                          (np.abs(v[:, None] - v[None, :]) ** pw)[..., None])
         if name == "absdiffcat":
             D = np.abs(v[:, None] - v[None, :])
             diffs = sorted(set(D[~np.eye(n, dtype=bool)].tolist()) - {0.0})
@@ -1481,6 +1637,14 @@ def _term(name, args, values, nodes, directed, kw=None, relation=None, mode1=Non
         if not directed:
             return Dyadic([label], (np.triu(X, 1) + np.triu(X, 1).T)[..., None])
         return DyadCov([f"{label}.mutual", f"{label}.utri", f"{label}.ltri"], X)
+    if name in USER_TERMS:
+        stat, change = USER_TERMS[name]
+        vals = [np.array(values(str(a), False)) if isinstance(a, Ref) else a for a in args]   # a field: its values
+        label = name + "".join(f".{_lab(a)}" for a in args)
+        t = UserTerm([label], stat, change, vals, kw, n)
+        k = len(t.base_stats)
+        t.names = [label] if k == 1 else [f"{label}.{c + 1}" for c in range(k)]
+        return t
     if name in VTERM_NAMES:
         raise GuessError(f"{name} is a term for valued networks: give the edge field with ergm(..., response=field)")
     raise GuessError(f"unknown term {name!r}; terms: {TERMS}")
@@ -1517,6 +1681,8 @@ ttriple: transitive triples i->j, j->k, i->k (directed)
 ctriple: cyclic triples i->j->k->i (directed)
 transitive: two-paths i->j->k closed by i->k (directed)
 intransitive: two-paths i->j->k not closed by i->k (directed)
+transitiveties: ties i->j with a two-path i->k->j (undirected: ties in a triangle)
+cyclicalties: ties i->j with a two-path j->k->i (undirected: ties in a triangle)
 m2star: mixed two-stars, two-paths i->j->k (directed)
 cycle(k): cycles of length k (a number or a list)
 triadcensus: the triad census, one statistic per type but the empty one
@@ -1524,9 +1690,9 @@ balance: balanced triads
 kstar(k): k-stars, nodes with k ties counted every way
 istar(k): in-k-stars (directed)
 ostar(k): out-k-stars (directed)
-degree(k): nodes of degree k (a number or a list), e.g. degree(1) or degree([0, 1])
-idegree(k): nodes of in-degree k (directed)
-odegree(k): nodes of out-degree k (directed)
+degree(k): nodes of degree k (a number or a list), e.g. degree(1) or degree([0, 1]); by=field counts each value apart
+idegree(k): nodes of in-degree k (directed); by=
+odegree(k): nodes of out-degree k (directed); by=
 degrange(from, to): nodes with degree from from up to (not including) to
 idegrange(from, to): nodes with in-degree in [from, to) (directed)
 odegrange(from, to): nodes with out-degree in [from, to) (directed)
@@ -1541,15 +1707,16 @@ nsp(k): unconnected pairs that share k partners; type= as esp
 gwesp(decay): geometrically weighted edgewise shared partners (closure); fixed=false estimates the decay; type= as esp
 gwdsp(decay): geometrically weighted dyadwise shared partners; fixed=, type= as gwesp
 gwnsp(decay): geometrically weighted non-edgewise shared partners; fixed=, type= as gwesp
-nodematch(field): ties within the same value of a node field (homophily); diff=true gives each value its own; levels=
-nodemix(field): ties for each pair of values (the first is the baseline); levels=
+nodematch(field): ties within the same value of a node field (homophily); diff=true gives each value its own; levels= (values, true, -1 to drop the first, LARGEST or -LARGEST, SMALLEST)
+nodemix(field): ties for each pair of values (the first is the baseline); levels=, levels2= (true: every pair; numbers: positions of pairs, negative to drop)
+mm(field): nodemix with statnet 4's names, mm[field=a,field=b]; levels=, levels2=
 nodefactor(field): ties of nodes with each value (the first is the baseline); levels=
 nodeifactor(field): in-ties of nodes with each value (directed); levels=
 nodeofactor(field): out-ties of nodes with each value (directed); levels=
 nodecov(field): the sum of a numeric field over each tie's two ends
 nodeicov(field): a numeric field of each tie's receiver (directed)
 nodeocov(field): a numeric field of each tie's sender (directed)
-absdiff(field): the absolute difference of a numeric field across each tie
+absdiff(field): the absolute difference of a numeric field across each tie; pow= raises it to a power
 absdiffcat(field): ties for each absolute difference of a field
 edgecov(x): the sum of a dyadic covariate over the ties: x a relation (an edge field, another graph, a matrix), or edgecov(graph, field)
 dyadcov(x): a dyadic covariate split into mutual and one-way parts (statnet's dyadcov)
@@ -2416,7 +2583,7 @@ def _rows(key, o, S, labels):
         p = min(1.0, 2 * min((col <= o[c]).mean(), (col >= o[c]).mean()))
         rows.append({"statistic": f"{key} {lab}", "observed": int(o[c]), "simulated": round(float(col.mean()), 2),
                      "low": float(np.percentile(col, 2.5)), "high": float(np.percentile(col, 97.5)),
-                     "p": round(p, 3)})
+                     "p": round(p, 3), "_sims": col.tolist()})
     return rows
 
 
@@ -3368,6 +3535,45 @@ def install(session):
         setattr(ergm, _name, _t)      # ergm.edges, ergm.gwesp(0.5): terms written anywhere
 
     @cmd
+    def registerTerm(name, stat, change=None):
+        """Adds your own ERGM term (as statnet's ergm.userterms): after
+        registerTerm("mindegree", f), ergm(edges + mindegree(2)) fits it,
+        and ergmStats, ergmGOF and simulateERGM use it too. stat(A)
+        gives the statistic (a number, or a list of numbers for several) of
+        the network with adjacency matrix A (numpy, rows and columns in the
+        graph's node order, symmetric if undirected); the term's arguments
+        follow A (a field named without quotes arrives as an array of its
+        values, node by node; keyword parameters with defaults become
+        options). Without change= each tie's effect is found by working out
+        stat with and without it, slow on big graphs; change(A, i, j, ...)
+        gives it directly: the change in the statistics when the tie i -> j
+        (both ways if undirected) is added to A, which lacks it. stat's
+        docstring is the term's help. Registering a name again replaces it.
+
+        Arguments:
+            name    the term's name, used in formulas
+            stat    function(A, args...): the statistic(s) of A
+            change  function(A, i, j, args...): the change from adding the
+                    tie i -> j (optional)
+
+        Example: registerTerm("mindegree", lambda A, k: (A.sum(1) >= k).sum())"""
+        name = str(name)
+        if not name.isidentifier():
+            raise GuessError(f"registerTerm: {name!r} isn't a name a formula can use")
+        if name in TERM_DOCS and name not in USER_TERMS or name in VTERM_NAMES or name in OPERATORS:
+            raise GuessError(f"registerTerm: {name} is a built-in term; pick another name")
+        for fn, what in ((stat, "stat"), (change, "change")):
+            if fn is not None and not callable(fn):
+                raise GuessError(f"registerTerm: {what} should be a function")
+        USER_TERMS[name] = (stat, change)
+        import inspect
+        doc = (inspect.getdoc(stat) or "").split("\n")[0] or "a term added with registerTerm"
+        TERM_DOCS[name] = f"{name}: {doc}"
+        t = FTerm(name)
+        t.__doc__ = TERM_DOCS[name]
+        setattr(ergm, name, t)
+
+    @cmd
     @takes_formula(formula="terms")
     def ergmStats(formula, states=None, response=None, bipartite=None):
         """The observed statistics of a model formula, without fitting it (as
@@ -3453,7 +3659,8 @@ def install(session):
         p = min(1.0, 2 * min((col <= o + 1e-9).mean(), (col >= o - 1e-9).mean()))
         return [{"statistic": label, "observed": round(float(o), 4),
                  "simulated": round(float(col.mean()), 2), "low": round(float(np.percentile(col, 2.5)), 4),
-                 "high": round(float(np.percentile(col, 97.5)), 4), "p": round(float(p), 3)}]
+                 "high": round(float(np.percentile(col, 97.5)), 4), "p": round(float(p), 3),
+                 "_sims": col.tolist()}]
 
     def tergm_gof(fit, samples, seed):
         """Each observed transition of a tergm fit against one-step simulations from the
@@ -3474,9 +3681,31 @@ def install(session):
         from .outformats import Formatted, to_format
         return Formatted(rows, to_format(session, "table"))
 
+    def gof_chart(rows, title):
+        """statnet's plot(gof): per panel (model, degree, esp, distance, or a tergm wave),
+        the simulated values as a box per statistic and the observed ones as a line."""
+        data = []
+        for k, r in enumerate(rows):
+            panel, _sp, lab = r["statistic"].partition(" ")
+            data += [{"panel": panel, "statistic": lab, "order": k, "simulated": v} for v in r["_sims"]]
+            data.append({"panel": panel, "statistic": lab, "order": k, "observed": r["observed"]})
+        x = {"field": "statistic", "type": "ordinal", "sort": {"field": "order"}, "title": None}
+        spec = {"$schema": "https://vega.github.io/schema/vega-lite/v6.json", "data": {"values": data},
+                "facet": {"field": "panel", "type": "nominal", "sort": {"field": "order"}, "title": None},
+                "columns": 2, "resolve": {"scale": {"x": "independent", "y": "independent"}},
+                "spec": {"width": 260, "height": 180, "layer": [
+                    {"transform": [{"filter": "isValid(datum.simulated)"}],
+                     "mark": {"type": "boxplot", "extent": "min-max", "color": "#888"},
+                     "encoding": {"x": x, "y": {"field": "simulated", "type": "quantitative", "title": None}}},
+                    {"transform": [{"filter": "isValid(datum.observed)"}],
+                     "mark": {"type": "line", "point": {"color": "black"}, "color": "black"},
+                     "encoding": {"x": x, "y": {"field": "observed", "type": "quantitative"},
+                                  "tooltip": [{"field": "statistic"}, {"field": "observed"}]}}]}}
+        session.vega_out(spec, title)
+
     @cmd
     @takes_formula(fit="terms")
-    def ergmGOF(fit, samples=50, seed=0, coef=None):
+    def ergmGOF(fit, samples=50, seed=0, coef=None, chart=False):
         """Checks an ERGM fit (Hunter, Goodreau & Handcock 2008): it simulates
         networks from the fitted model (within its constraints) and compares
         them with the observed one: first on the model's own statistics
@@ -3497,11 +3726,19 @@ def install(session):
             seed     random seed for the simulation
             coef     the coefficients of a formula given as fit, one per
                      statistic (a list, or {"edges": -2, ...})
+            chart    true also draws statnet's GOF plot: a panel per kind of
+                     statistic, the simulated values as boxes and the
+                     observed ones as a black line through them
 
-        Example: ergmGOF(fit)"""
+        Example: ergmGOF(fit, chart=true)"""
         fit = as_fit(fit, coef, "ergmGOF")
         if hasattr(fit, "ops"):
-            return tergm_gof(fit, samples, seed)
+            out = tergm_gof(fit, samples, seed)
+            if chart:
+                gof_chart(out.value, "Goodness of fit")
+            for r in out.value:
+                del r["_sims"]
+            return out
         if fit.parts[0][0] != "ergm":
             raise GuessError("ergmGOF checks ergm(...) and tergm(...) fits")
         prob = fit.parts[0][1]
@@ -3542,6 +3779,10 @@ def install(session):
         print(f"{len(rows)} statistics compared with {samples} simulated networks; "
               + (f"{len(bad)} outside the model's range: {', '.join(bad[:8])}{' ...' if len(bad) > 8 else ''}"
                  if bad else "none outside the model's range"))
+        if chart:
+            gof_chart(rows, "Goodness of fit")
+        for r in rows:
+            del r["_sims"]
         from .outformats import Formatted, to_format
         return Formatted(rows, to_format(session, "table"))
 
@@ -3655,6 +3896,28 @@ def install(session):
                 added += 1
         return len(keep), added
 
+    def tie_pairs(A, directed):
+        return [(int(i), int(j)) for i, j in zip(*np.nonzero(A if directed else np.triu(A, 1)))]
+
+    def write_spells(spells, nodes, directed, shown, end):
+        """The simulated history as ranges: an edge per tie (the graph's own where it has
+        one), the others an empty range, every node on from 0 to end."""
+        g = session.graph
+        idx = {v: i for i, v in enumerate(nodes)}
+        have = {}
+        for e in shown:
+            i, j = idx[e._n1], idx[e._n2]
+            have.setdefault((i, j) if directed else (min(i, j), max(i, j)), e)
+        g.ranges.clear()
+        for e in g._edges_list():
+            g.ranges[e] = []
+        for (i, j), iv in spells.items():
+            e = have.get((i, j)) or g.addEdge(nodes[i], nodes[j], directed)
+            g.ranges[e] = [(float(a), float(b)) for a, b in iv]
+        for v in nodes:
+            g.ranges[v] = [(0.0, float(end))]
+        print(f"ranges written: {len(spells)} ties over 0..{end} (spells [onset, terminus))")
+
     def save_nets(nets, names, nodes, directed, fld=None):
         """Saves each network as a state; the graph goes back as it was. Hidden edges
         (showTime, makeSnapshots) are no ties, so they go first."""
@@ -3742,7 +4005,7 @@ def install(session):
 
     @cmd
     @takes_formula(fit="terms", monitor="terms")
-    def simulateTERGM(fit, steps=10, coef=None, monitor=None, save=True, seed=0):
+    def simulateTERGM(fit, steps=10, coef=None, monitor=None, save=True, seed=0, ranges=False):
         """Runs a temporal ERGM forward from the graph, one step at a time:
         each step draws the next network from the one before by the model's
         operators (Form, Persist, Diss, Cross, Change; see tergm). Each step
@@ -3763,6 +4026,14 @@ def install(session):
             save     true saves step k as state simk; a name saves it as that
                      name and k; false saves none
             seed     random seed for the simulation
+            ranges   true also writes the history on the graph as ranges
+                     (spells, as tergm's networkDynamic output): the start
+                     network is time 0 and step k the spell [k, k + 1); each
+                     tie gets an edge (new ties a new one) whose range says
+                     when it was on, edges never on get an empty range, and
+                     every node the range 0 to steps + 1. It replaces the
+                     graph's ranges; then spellDurations, makeSnapshots,
+                     temporalReach and plotSpells read the history
 
         Example: simulateTERGM(Form(edges) + Persist(edges), coef=[-2.5, 0.7], steps=100, monitor=edges)"""
         g = session.graph
@@ -3792,14 +4063,24 @@ def install(session):
         rng = np.random.default_rng(seed)
         save = "sim" if save is True else save
         rows, nets = [], []
+        onset, spells = ({p: 0 for p in tie_pairs(y0, directed)} if ranges else {}), {}
         for t in range(1, int(steps) + 1):
             y1 = transition(bases, e_, y0, directed, burnin, rng)
             rows.append({"step": t, **op_stats(bases, y0, y1, directed), **op_stats(mon, y0, y1, directed, plain="")})
             if save:
                 nets.append(y1)
+            if ranges:
+                for p in tie_pairs(y1 > y0, directed):
+                    onset[p] = t
+                for p in tie_pairs(y0 > y1, directed):
+                    spells.setdefault(p, []).append((onset.pop(p), t))
             y0 = y1
         if save:
             save_nets(nets, [f"{save}{t}" for t in range(1, len(nets) + 1)], nodes, directed)
+        if ranges:
+            for p, a in onset.items():
+                spells.setdefault(p, []).append((a, int(steps) + 1))
+            write_spells(spells, nodes, directed, shown, int(steps) + 1)
         print(f"{len(rows)} steps simulated" + (f"; saved as states {save}1 to {save}{len(rows)}" if save and rows else ""))
         from .outformats import Formatted, to_format
         return Formatted(rows, to_format(session, "table"))

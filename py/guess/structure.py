@@ -987,7 +987,12 @@ def install(session):
                     pairs / pairs with any tie (a -> b, b -> a is one mutual
                     pair, where by edges it is two returned edges); "node"
                     stores each node's share of its partners with whom ties go
-                    both ways in a node field
+                    both ways in a node field; or sna's grecip measures
+                    (undirected edges count as mutual pairs): "dyadic" (pairs
+                    tied both ways or not at all / all pairs, sna's default),
+                    "dyadic.nonnull" (as "dyad"), "edgewise" (as "arc"),
+                    "edgewise.lrr" (log of edgewise / density),
+                    "correlation" (of i -> j with j -> i over ordered pairs)
             by      a node field (e.g. dept): returns a dict of the reciprocity
                     inside each group (method "arc" or "dyad")
             name    the node field method="node" writes"""
@@ -999,6 +1004,16 @@ def install(session):
         if G.number_of_edges() == 0:
             raise GuessError("no directed edges")
         return float(nx.reciprocity(G))
+
+    @cmd
+    def dyadCensus():
+        """Counts the pairs of nodes tied both ways (mutual), one way
+        (asymmetric) and not at all (null), as sna's dyad.census; an
+        undirected edge counts as a mutual pair. Returns {"mutual",
+        "asymmetric", "null"}."""
+        from .cohesion import dyad_census
+        m, a, n = dyad_census(g())
+        return {"mutual": m, "asymmetric": a, "null": n}
 
     @cmd
     def transitivity(directed=False):

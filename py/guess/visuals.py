@@ -1574,14 +1574,17 @@ def install(session):
     recording = {"on": False}
 
     def startMovie(fps=30, filename="guess.webm"):
-        """Records the display (graph canvas) as a WebM video until stopMovie().
+        """Records the display (graph canvas) as a video until stopMovie():
+        WebM, MP4 (where the browser can record it; else WebM) or an
+        animated GIF (at most 25 frames a second, 800 pixels wide).
         Everything shown (layouts, morphs, edits, panning) is captured.
 
         Arguments:
             fps       frames per second (default 30)
-            filename  the video's name, ending in .webm (default guess.webm)"""
+            filename  the video's name, ending in .webm, .mp4 or .gif
+                      (default guess.webm)"""
         name = os.path.basename(str(filename))
-        if not name.lower().endswith(".webm"):
+        if not name.lower().endswith((".webm", ".mp4", ".gif")):
             name = os.path.splitext(name)[0] + ".webm"
         recording["on"] = True
         session.emit({"type": "movie", "op": "start", "fps": int(fps), "name": name})

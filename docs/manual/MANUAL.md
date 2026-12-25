@@ -2246,7 +2246,9 @@ however many edits came before. If you assign to one yourself
 Whole-graph measures are commands: `density()` (linked ordered pairs over
 n(n−1) when edges are directed), `diameter()`,
 `averagePathLength()`, `averageClustering()`, `transitivity()`,
-`assortativity()` (do hubs link to hubs?), `reciprocity()` (directed edges),
+`assortativity()` (do hubs link to hubs?), `reciprocity()` (directed edges;
+also sna's measures, `reciprocity("dyadic")` and others), `dyadCensus()`
+(mutual, asymmetric and null pairs),
 `triadCensus()` (the 16 directed triad types, counted with Batagelj and
 Mrvar's 2001 algorithm: about a second for 100,000 nodes;
 `triadCensus(method="networkx")` counts with networkx instead, as a check;
@@ -2776,6 +2778,8 @@ joined with `+`: `edges`, `mutual`, `triangle`, `ttriple`, `ctriple`,
   take `type="OTP"` (the default), `"ITP"`, `"OSP"` or `"ISP"`, e.g.
   `gwesp(0.5, type="OSP")`. statnet's `transitive` and `intransitive` count
   two-paths i→j→k closed (or not) by i→k, and GUESS matches those numbers;
+  `transitiveties` and `cyclicalties` count the ties closed by a two-path
+  i→k→j (or j→k→i);
 - two-mode networks, with `ergm(formula, bipartite=kind)` naming the field
   that says which side each node is on (the first mode is its first value):
   `b1factor`, `b2factor`, `b1cov`, `b2cov`, `b1star(k)`, `b2star(k)`,
@@ -2783,8 +2787,14 @@ joined with `+`: `edges`, `mutual`, `triangle`, `ttriple`, `ctriple`,
 
 Factor terms (`nodefactor`, `nodeifactor`, `nodeofactor`, `nodemix`,
 `nodematch`, `b1factor`, `b2factor`) take `levels=[...]`, the values to
-keep; `levels=-1` drops the first value (statnet's default) and
-`levels=true` keeps them all. `nodematch(field, diff=true)`
+keep; `levels=-1` drops the first value (statnet's default),
+`levels=true` keeps them all and `levels=-LARGEST` drops the most common
+value (`LARGEST` keeps only it; also `SMALLEST`). `nodemix` and `mm` (the
+same statistics under statnet 4's names, `mm[grade=7,grade=8]`) take
+`levels2=true` for every pair of values or positions of pairs
+(`levels2=[-1, -2]` drops the first two). `absdiff(age, pow=2)` squares the
+difference, and `degree(k, by=sex)` (also `idegree`, `odegree`) counts the
+nodes of each value apart. `nodematch(field, diff=true)`
 gives each value its own homophily term (`nodematch.grade.7`, ...); a value
 no tie could match (a group of one) gets −∞, as in statnet. `edgecov` takes
 a value for every pair of nodes: another graph's name (its ties, nodes
@@ -2857,7 +2867,8 @@ spread, autocorrelation and effective size, with a trace and a density
 chart (the sample itself is `fit.samples`, columns `fit.statnames`).
 `ergmGOF(fit)` compares networks simulated from the model with the real one
 on the model's own statistics, then on degrees, shared partners and
-distances; `simulateERGM(fit)` replaces the edges with a simulated network
+distances (`chart=true` draws statnet's GOF plot: boxes of the simulated
+values with the observed ones as a line); `simulateERGM(fit)` replaces the edges with a simulated network
 (`undo()` brings them back). Both also take a formula with given
 coefficients, `simulateERGM(edges + triangle, coef=[-2, 0.3])`;
 `simulateERGM(fit, count=100)` draws 100 networks instead, leaves the graph
@@ -2866,6 +2877,11 @@ as a state, `sim1`, `sim2`, ...).
 `ergmStats(formula)` gives a formula's observed statistics without fitting
 (statnet's `summary(net ~ ...)`), for the graph or, with `states=[...]`,
 for each saved state.
+`registerTerm("mindegree", lambda A, k: (A.sum(1) >= k).sum())` adds a term
+of your own (as statnet's ergm.userterms): a function of the adjacency
+matrix (numpy, in node order) and the term's arguments, used by name in any
+formula, `ergm(edges + mindegree(2))`. Each tie's effect is worked out by
+counting with and without it; `change=` gives a faster change statistic.
 
 `tergm` fits a temporal ERGM to saved states, one transition at a time,
 with tergm 4's operators: `Form(...)` counts its terms on the ties of either
@@ -3722,7 +3738,10 @@ Leskovec et al.; BSD license), ported to Python:
   instead, with no explanation.
 - `statsOverTime(field)`: nodes, edges, density, giant component, effective
   diameter and clustering as the network grows along a time field (or over
-  saved states), with the densification exponent. `hopPlot()` and
+  saved states), with the densification exponent. `measures=` also takes
+  any command or function (`transitivity`, `lambda: triadCensus(show=false)`),
+  run on what each state shows, and model formulas (`"edges + mutual"`)
+  counted per saved state (tsna's tSnaStats and tErgmStats). `hopPlot()` and
   `effectiveDiameter()` measure how quickly the network is reached in hops.
 - `temporalMotifs(time, delta)`: the 36 patterns of three time-stamped events
   among two or three nodes within `delta` (Paranjape et al.): ping-pongs,
@@ -3743,7 +3762,8 @@ Leskovec et al.; BSD license), ported to Python:
   `temporalCentrality(time)` stores every node's `temporal_reach`,
   `temporal_closeness` and `temporal_betweenness`, and compares the reach
   with static paths over the same contacts; `kind=` and `maxWait=` work as
-  for `temporalPath`.
+  for `temporalPath`. Without a time field all three travel over the edges'
+  ranges as spells (section 11.2).
 - `makeForestFire(n)`: the forest fire model of growing networks;
   `sampleGraph(n, method=)` opens a sample of a large graph in a new tab
   (forest fire, random walk, nodes, edges, and the survey schemes
@@ -3800,6 +3820,8 @@ Leskovec et al.; BSD license), ported to Python:
   fields changed first for an intervention, or `prefix=` to continue
   observed events; given a list of terms and `coef=` it needs no data.
   `pShiftCount(time)` counts Gibson's participation shifts.
+  `nodes="all"` puts every node of the graph in the risk set, not only
+  those in some event, as relevent's `rem.dyad(n=)`.
 - `sharedItemGroups(field, members, items)`: groups of members who all share
   the same items (accounts on the same phones and addresses), the maximal
   complete two-mode cores (trawling). `signedTriads()` counts the triangles
@@ -4106,7 +4128,8 @@ makeFromGDF("sample.gdf")
 Three field tools: `castField(score, INTEGER)` changes a field's type and
 converts its values; `showOnly(readNames("keep.txt"))` keeps the nodes
 listed in a file (one name per line); `copyColors("other")` copies node
-colors, matched by name, from another graph of the session (section 10).
+colors, matched by name, from another graph of the session (section 10),
+and `copyLayout("other")` copies positions.
 
 Other structural commands:
 
@@ -4440,7 +4463,8 @@ stopImages()
 
 A name used twice gets `-2`, `-3` and so on added. Every export format works,
 including `exportSVG`. For a movie of the display as it changes, use
-`startMovie(30, "m.webm")` and `stopMovie()`.
+`startMovie(30, "m.webm")` and `stopMovie()` (a name ending in `.gif`
+gives an animated GIF, `.mp4` an MP4 where the browser can record one).
 
 **A page anyone can open.** `exportHTML("graph.html")` writes the graph as
 one web page with nothing else to install: open it from disk, email it or put
@@ -4610,6 +4634,10 @@ morph(1999)                       # every node back, in its new place
 where the one before left off; a node is held in place more firmly the
 longer it has been there, and a newcomer starts among its neighbors. Use it
 for long sequences or a network that is still growing.
+`layoutStates(layout=kkLayout)` runs a layout of your choice in each state
+instead, starting from where the state before left each node, and
+`layoutStates(weight=calls, similarity=true)` reads an edge field as
+closeness (without `similarity=true`, as lengths).
 
 `layoutStates(groups=community_track)` gives each group one place for the
 whole sequence (best with the ids from `trackCommunities`) and pulls its
@@ -4762,6 +4790,45 @@ plays through them (by the minute, hour, day or week for dates, depending on
 the span), labeling each step with its date.
 
 ![showTime(1995, 'year', 5): only nodes from 1991–1995 are shown.](img/timeline.png)
+
+**Ranges as spells.** statnet's networkDynamic calls a range a *spell* and
+reads it as half-open: an edge on from 1 to 3 is there at 1 and 2 but not at
+3, and lasts 2 (a range 3-3 is an instant). The commands below read ranges
+the same way; `showTime`, the range queries above and the timeline keep
+closed intervals, so at exactly a spell's end they still show it.
+
+- `spellTable()` lists the spells: onset, terminus, the edge's nodes,
+  duration, and whether each is *censored*, that is, runs into the start or
+  end of the observation window (by default the first onset to the last
+  terminus; `start=` and `end=` set it), so it may have begun earlier or
+  gone on later. Spells are cut to the window.
+- `spellDurations(of)` gives how long each edge (`"edges"`), spell, pair of
+  nodes (`"dyads"`), node's ties (`"ties"`) or node (`"nodes"`) is on
+  (tsna's edgeDuration, tiedDuration and vertexDuration), stores it in a
+  field such as `edge_duration`, and draws a histogram; `counts=true`
+  counts spells instead.
+- `plotSpells()` draws a timeline: a row per edge (`"nodes"`, `"both"`) and
+  a bar per spell.
+- `makeSnapshots()` with no field slices the ranges into states, `step=`
+  apart: each shows what is on at its time or, with `window=`, during
+  [t, t + window) (`rule="all"`: on throughout).
+- `temporalReach(v1)`, `temporalPath` and `temporalCentrality` without a
+  time field travel over spells (tsna's tPath and tReach): `stepTime=` is
+  how long each hop takes, `backward=true` finds who could have reached
+  `v1` in time, and `plotTransmission()` draws the last reach as a
+  transmission timeline.
+- `simulateTERGM(..., ranges=true)` writes a simulated history as spells.
+
+```python
+spellDurations("nodes")          # v1 is on 1..5, v2 at 3 and over 7..9
+```
+
+```{.python .norun}
+makeSnapshots(step=1, window=3)  # ndtv's slice.par(interval=1, aggregate.dur=3)
+statsOverTime(states=true, measures=[transitivity, "edges + triangle"])
+temporalReach(v1, stepTime=1)
+plotTransmission()
+```
 
 ## 11.3 Messages
 

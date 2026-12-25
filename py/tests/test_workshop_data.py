@@ -78,6 +78,9 @@ def test_wtc_police_calls():
     # rem.dyad on those 35 gives 2.5810 (on all 37, as in the workshop: 2.1045)
     out = val(s, 'relationalEvents(order, stats=["CovInt(icr)"])')
     assert coefs(out)["CovInt(icr)"] == pytest.approx(2.5810, abs=1e-3)
+    out = val(s, 'relationalEvents(order, stats=["CovInt(icr)"], nodes="all")')      # all 37, as the workshop
+    assert coefs(out)["CovInt(icr)"] == pytest.approx(2.1045, abs=1e-3)
+    assert out["bic"] == pytest.approx(6200.17, abs=0.01)
 
 
 def test_mcfarland_classroom():

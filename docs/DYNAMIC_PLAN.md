@@ -62,11 +62,21 @@ Status: `[ ]` todo · `[x]` done · `[~]` in progress
 - [x] **8. `plotFlow(field)`.** New chart kind "flow" (alluvial): column per state, bar per group (top 12 +
   "(other)"), bands for members moving; colours from the live graph (colorize after trackCommunities);
   linked hover/click; Vega-Lite export as stacked bars. Lives in the chart dock (right), not under the strip.
+- [x] **16. Ranges as spells** (statnet's ndtv/tsna workshops; STATNET_WORKSHOPS gaps 8, 13, 23). A range
+  lo-hi is the spell [lo, hi) as in networkDynamic (lasts hi - lo; lo-lo an instant); `showTime` and the
+  range queries keep closed intervals. `spellTable()`, `spellDurations(of=edges/spells/dyads/ties/nodes,
+  counts=)` (tsna's edgeDuration, tiedDuration, vertexDuration; cut at the window, touching it = censored);
+  `makeSnapshots(step=, window=, rule=any/all, start=, end=)` over ranges (ndtv's slice.par);
+  `temporalReach/Path/Centrality` over spells with `stepTime=` and `backward=` (tPath, tReach);
+  `statsOverTime(measures=[command, function, "formula"])` per state (tSnaStats, tErgmStats);
+  `plotSpells()` (spell timeline) and `plotTransmission()` (line chart series with `nokey`);
+  `simulateTERGM(..., ranges=true)`. Not done: proximity timeline, time-varying attributes on one
+  element, a spell-table/wave-list loader.
 - [x] **4. Polar morph + `recenter(v)`.** `morph(s, path="polar", center=v)`: radius/angle interpolated about
   a moving centre. `recenter(v)`: radial tree around v, the new focus takes the old one's place on screen
   and the old focus keeps its bearing (Yee et al. 2001). Not done: keeping child order between trees.
 
-### Next (re-ranked after items 1–5)
+### Next (re-ranked after item 16)
 - [x] **7. `layoutStates(groups=field)`.** Each group's home = mean of its members' union positions;
   anchors = halfway between a node's union position and its group's home. Groups ~35% tighter
   (sample graph, louvain tracked). Not with online=true.
@@ -77,11 +87,17 @@ Status: `[ ]` todo · `[x]` done · `[~]` in progress
   0.96–0.98 → 0.97–0.98 (sample graph, 30 edges hidden per step).
 - [~] **13. Partition stability.** clusterStates reports consecutive NMI per state. Not done: the
   baseline (NMI between two runs on the same state) that says which changes are noise.
-- [ ] **9. Event timeline.** Nodes as rows, time across, edges as marks (needs a time field, as
-  makeSnapshots).
+- [~] **9. Event timeline.** Nodes as rows, time across, edges as marks (needs a time field, as
+  makeSnapshots). `plotSpells` draws ranges this way; point events from a time field are left.
+- [ ] **17. Spell import.** A spell table (onset, terminus, tail, head) or a list of waves straight into
+  ranges (today `addRange` in a loop); GEXF spells.
+- [ ] **18. Proximity timeline** (ndtv): nodes as lines whose vertical gaps track graph distance per slice
+  (1-D MDS per state, aligned).
 - [ ] **4b. Radial child order.** recenter keeps each node's children in the same angular order (Yee).
 
 ### Later
+- [ ] **19. Time-varying attributes.** A value per spell on one element (networkDynamic's TEAs,
+  `when.*.attrs.match`); per-state fields cover animation today.
 - [ ] **10. Ego timeline (1.5D).** A node's contacts along a time axis at first contact.
 - [ ] **3. Coherent group motion.** `morph(s, groups=field)`: each group moves rigidly first, then settles.
 - [ ] **5. Staggered starts, duration scaled by motion, optional trails.**
@@ -109,3 +125,14 @@ Status: `[ ]` todo · `[x]` done · `[~]` in progress
   border / red ghosts) and a fix: numbered states (1999) never drew on the right (the display asks for
   "1999"); session._state_named; `plotFlow(side="bottom")` full-width under the strip; figures
   docs/manual/img/dynamic.png and cookbooks/core/img/app-through-time.png.
+- 2026-12-24 Item 16 (spells). Files: ranges.py (spell_on, spell_window, clipped, spellTable,
+  spellDurations, plotSpells), temporalpaths.py (spell_foremost: Dijkstra on arrival times;
+  backward = forward in reversed time), snaptime.py (spell_snapshots, statsOverTime custom measures:
+  callables in shownOnly, formulas by one ergmStats(states=) call), ergm.py (simulateTERGM ranges=),
+  dock.ts/vegalite.ts (`nokey`). Tests: py/tests/test_spells.py, e2e "plotSpells draws a bar per spell".
+  Matched R networkDynamic 0.12.0/tsna on the wheel (durations, tPath fwd/bkwd with step 0 and 1,
+  tReach, network.extract at/any/all, tErgmStats, triad census), a tergm simulation (16 nodes, 25
+  slices) and Sampson's three waves (tPath's tdist and previous vectors equal). Found:
+  statsOverTime(states=) skipped a state whose node and edge counts equaled the one before (right
+  for growth only); fixed. tsna's tPath checks `wait + step > terminus` against absolute time; GUESS
+  checks departure + step <= terminus (equal on integer data).

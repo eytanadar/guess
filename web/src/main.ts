@@ -19,7 +19,7 @@ import { icon, iconizeToolbar } from "./icons";
 import { fastTips } from "./fasttips";
 import { ARROWHEADS, BRUSH_FIELDS, BRUSH_TYPE, PropsPanel, SHAPES, shapeName, type Brush } from "./props";
 import { loadStamps, saveStamps, STAMP_FIELDS, type Stamp } from "./stamps";
-import { toGIF, toPDF, toPS } from "./rasterexport";
+import { gif, gifIndexes, toGIF, toPDF, toPS } from "./rasterexport";
 import { FONT_NOTE_EVENT, svgToPDF } from "./svgpdf";
 import { arrange, legendBlock, legendMark, SIZE as LEGEND_TEXT, type LegendSide } from "./legendsvg";
 import { isZip, makeZip, uniqueName } from "./zip";
@@ -3947,7 +3947,8 @@ $("#export-notebook").addEventListener("click", () => void exportNotebook());
 $("#export-report").addEventListener("click", () => void exportReport());
 
 // ---- movies (startMovie / stopMovie) ---------------------------------------------------
-let recorder: { rec: MediaRecorder; chunks: Blob[]; name: string } | null = null;
+// WebM or MP4 through MediaRecorder; GIF from frames grabbed off the canvas's stream.
+let recorder: { stop: (save: boolean) => void } | null = null;
 
 function startMovie(fps: number, name: string) {
   stopMovie(false);
@@ -3956,28 +3957,76 @@ function startMovie(fps: number, name: string) {
     term.error("This browser cannot record video.");
     return;
   }
-  const type = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t));
-  const rec = new MediaRecorder(canvas.captureStream(fps), type ? { mimeType: type } : undefined);
-  const chunks: Blob[] = [];
-  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  recorder = { rec, chunks, name };
-  rec.start(250);
+  const stream = canvas.captureStream(fps);
+  if (/\.gif$/i.test(name)) {
+    recorder = gifRecorder(stream, fps, name);
+  } else {
+    const mp4 = /\.mp4$/i.test(name);
+    const types = mp4 ? ["video/mp4;codecs=avc1", "video/mp4"] : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+    let type = types.find((t) => MediaRecorder.isTypeSupported(t));
+    if (mp4 && !type) {
+      name = name.replace(/\.mp4$/i, ".webm");
+      type = ["video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t));
+      term.error(`This browser cannot record MP4; recording ${name} instead.`);
+    }
+    const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const chunks: Blob[] = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.start(250);
+    recorder = {
+      stop: (save) => {
+        rec.onstop = () => {
+          if (save) download(name, new Blob(chunks, { type: (type ?? "video/webm").split(";")[0] }));
+          status.textContent = "";
+        };
+        rec.stop();
+      },
+    };
+  }
   status.textContent = "● recording";
+}
+
+/** Frames of the stream, quantized as they come, written as one looping GIF at the end.
+ *  shortcut: frames kept in memory at up to 800 px wide; stream them to a worker if long GIFs are wanted */
+function gifRecorder(stream: MediaStream, fps: number, name: string): { stop: (save: boolean) => void } {
+  const video = document.createElement("video");
+  video.muted = true;
+  video.srcObject = stream;
+  void video.play();
+  const c = document.createElement("canvas");
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  const frames: Uint8Array[] = [];
+  const rate = Math.min(fps, 25);              // GIF players round delays under 2/100 s up
+  const timer = setInterval(() => {
+    if (!video.videoWidth) return;
+    if (!frames.length) {
+      const k = Math.min(1, 800 / video.videoWidth);
+      c.width = Math.round(video.videoWidth * k);
+      c.height = Math.round(video.videoHeight * k);
+    }
+    ctx.drawImage(video, 0, 0, c.width, c.height);
+    frames.push(gifIndexes(ctx.getImageData(0, 0, c.width, c.height).data, c.width * c.height));
+  }, 1000 / rate);
+  return {
+    stop: (save) => {
+      clearInterval(timer);
+      stream.getTracks().forEach((t) => t.stop());
+      if (save && frames.length) download(name, gif(frames, c.width, c.height, Math.round(100 / rate)));
+      status.textContent = "";
+    },
+  };
 }
 
 function stopMovie(save = true) {
   const r = recorder;
   if (!r) return;
   recorder = null;
-  r.rec.onstop = () => {
-    if (save) download(r.name, new Blob(r.chunks, { type: "video/webm" }));
-    status.textContent = "";
-  };
-  r.rec.stop();
+  r.stop(save);
 }
 
 const BLOB_EXT: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/svg+xml": ".svg", "image/gif": ".gif",
-  "application/pdf": ".pdf", "application/postscript": ".eps", "application/json": ".json", "text/html": ".html", "video/webm": ".webm" };
+  "application/pdf": ".pdf", "application/postscript": ".eps", "application/json": ".json", "text/html": ".html", "video/webm": ".webm",
+  "video/mp4": ".mp4" };
 
 /** Save blob as `name`; a name ending in .zip gets a zip holding the file
  *  (named without the .zip: "fig.svg.zip" holds fig.svg, "fig.zip" fig.<its type>). */

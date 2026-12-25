@@ -59,20 +59,21 @@ function vertical(c: ChartMsg): Record<string, unknown> {
       };
     case "line": {
       const scale = (log?: boolean, range?: [number, number]) => ({ ...(log ? { type: "log" } : {}), ...(range ? { domain: range } : { zero: false }) });
-      const rows = (c.series ?? []).flatMap((s) => s.points.map(([x, y], i) => ({
+      const rows = (c.series ?? []).flatMap((s, k) => s.points.map(([x, y], i) => ({
         series: s.name, x, y, color: hex(s.colors?.[i] ?? s.color), ...(s.labels?.[i] ? { label: s.labels[i] } : {}),
+        ...(c.nokey ? { k } : {}),
       })));
       const x = { field: "x", type: "quantitative", title: c.xlabel || null, scale: scale(c.logX, c.xRange) };
       const y = { field: "y", type: "quantitative", title: c.ylabel || null, scale: scale(c.logY, c.yRange) };
       const names = (c.series ?? []).map((s) => s.name), colours = (c.series ?? []).map((s) => hex(s.color));
-      const seriesColour = { field: "series", type: "nominal", scale: { domain: names, range: colours }, legend: names.length > 1 ? {} : null };
+      const seriesColour = { field: "series", type: "nominal", scale: { domain: names, range: colours }, legend: names.length > 1 && !c.nokey ? {} : null };
       const lines = (c.series ?? []).filter((s) => !c.scatter || s.line).map((s) => s.name);
       const layer: Record<string, unknown>[] = [];
       if (lines.length) {
         layer.push({
           transform: [{ filter: { field: "series", oneOf: lines } }],
           mark: { type: "line", point: !!c.dots },
-          encoding: { x, y, color: seriesColour, strokeDash: { field: "series", type: "nominal", legend: null,
+          encoding: { x, y, color: seriesColour, ...(c.nokey ? { detail: { field: "k", type: "nominal" } } : {}), strokeDash: { field: "series", type: "nominal", legend: null,
             scale: { domain: names, range: (c.series ?? []).map((s) => (s.dash ? [4, 3] : [1, 0])) } } },
         });
       }

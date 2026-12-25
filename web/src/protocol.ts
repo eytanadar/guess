@@ -297,6 +297,8 @@ export interface ChartMsg {
   logX?: boolean; logY?: boolean; horizontal?: boolean;
   /** line charts: a dot at each point */
   dots?: boolean;
+  /** line charts: no series key (plotSpells: a series per spell, named by its element) */
+  nokey?: boolean;
   /** matrix (showMatrix): row/column node names and ids, cells [row, col, value, edge id],
    *  each row's group (order= field) for separators, and whether values are weights */
   labels?: string[]; ids?: number[]; cells?: [number, number, number, number][]; groups?: string[]; weighted?: boolean;

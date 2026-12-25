@@ -710,33 +710,61 @@ def install(session):
             field      node field that must match between the two graphs
 
         Example: copyColors("other")"""
-        ws = getattr(session, "workspaces", None)
-        src = str(fromGraph)
-        if ws is None or src not in ws["stored"]:
-            if ws is not None and src == ws["current"]:
-                raise GuessError(f"{src!r} is the graph you're in; copyColors takes colors from another one")
-            names = [ws["current"], *ws["stored"]] if ws else []
-            raise GuessError(f"no graph {src!r} (graphs: {', '.join(map(repr, names))})")
+        src, f, recs = other_nodes(fromGraph, field, "copyColors", "colors")
         g = gr()
-        f = field_of(field, (NODE,), "copyColors")
-        data = ws["stored"][src]
         default = g.node_schema["color"].default      # a color never set is the default
-        colours = {}
-        for rec in data.get("nodes", []):
-            if not rec.get("alive", True):
-                continue
-            key = rec.get("name") if f.name == "name" else (rec.get("vals") or {}).get(f.name)
-            col = (rec.get("vals") or {}).get("color", default)
-            if key is not None and col is not None:
-                colours[str(key)] = col
+        colours = {k: v.get("color", default) for k, v in recs.items()}
         cf = g.node_schema["color"]
         done = 0
         for n in g._nodes_list():
             v = f.get(n)
-            if v is not None and str(v) in colours:
+            if v is not None and colours.get(str(v)) is not None:
                 cf.set(n, colours[str(v)])
                 done += 1
         print(f"colored {done} of {len(g._nodes)} nodes from {src!r}")
+
+    def other_nodes(fromGraph, field, who, what):
+        """(name, matching field, {key: stored values}) of another graph's live nodes."""
+        ws = getattr(session, "workspaces", None)
+        src = str(fromGraph)
+        if ws is None or src not in ws["stored"]:
+            if ws is not None and src == ws["current"]:
+                raise GuessError(f"{src!r} is the graph you're in; {who} takes {what} from another one")
+            names = [ws["current"], *ws["stored"]] if ws else []
+            raise GuessError(f"no graph {src!r} (graphs: {', '.join(map(repr, names))})")
+        f = field_of(field, (NODE,), who)
+        out = {}
+        for rec in ws["stored"][src].get("nodes", []):
+            if not rec.get("alive", True):
+                continue
+            vals = rec.get("vals") or {}
+            key = rec.get("name") if f.name == "name" else vals.get(f.name)
+            if key is not None:
+                out[str(key)] = vals
+        return src, f, out
+
+    @cmd
+    def copyLayout(fromGraph, field="name"):
+        """Gives each node the position of the matching node in another graph
+        of this session (as sna's coord= reuse: the same people in the same
+        places across two relations). Nodes with no match keep their place.
+        One undo step.
+
+        Arguments:
+            fromGraph  name of the other graph to take positions from
+            field      node field that must match between the two graphs
+
+        Example: copyLayout("contiguity")"""
+        src, f, recs = other_nodes(fromGraph, field, "copyLayout", "positions")
+        g = gr()
+        done = 0
+        for n in g._nodes_list():
+            v = f.get(n)
+            rec = recs.get(str(v)) if v is not None else None
+            if rec is not None and "x" in rec and "y" in rec:
+                n.x, n.y = rec["x"], rec["y"]
+                done += 1
+        print(f"moved {done} of {len(g._nodes)} nodes to their places in {src!r}")
 
     # ---- generators ----------------------------------------------------------------
     def make_from(G, label, positions=None):

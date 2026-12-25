@@ -6,6 +6,8 @@
     bob[1999].jobfunc          a field value in a saved state
     freq[2000] > freq[1999]    edges whose freq grew between the states
 """
+import math
+
 from .model import Edge, Field, GSet, GuessError, Node
 
 
@@ -276,7 +278,8 @@ def install(session):
         for n, (x, y) in zip(now, P):
             n.x, n.y = float(x), float(y)
 
-    def layoutStates(states=None, stability=0.5, online=False, groups=None, seed=0):
+    def layoutStates(states=None, stability=0.5, online=False, groups=None, seed=0, layout=None, weight=None,
+                     similarity=False):
         """Lays out every saved state again so that a sequence reads well: the
         states as a whole are laid out once, then each state on its own, pulled
         toward that shared layout (Foresighted Layout with Tolerance, Diehl and
@@ -302,9 +305,19 @@ def install(session):
                        one place for the whole sequence and pulls its members
                        toward it, so a node that changes group visibly moves
                        (not with online=true)
-            seed       random seed, for a repeatable layout"""
+            seed       random seed, for a repeatable layout
+            layout     a layout command (or its name, "kamadaKawai") run in
+                       each state on its own instead, starting from where
+                       the state before left each node; stability, online
+                       and groups don't apply
+            weight     an edge field of lengths for the built-in layout
+                       (default: every edge one hop)
+            similarity  true reads weight as closeness instead: length
+                        1 / weight, so heavier ties pull nodes closer"""
         import numpy as np
-        from .layouts import _bfs_hops, _pmds_embed, _stress_fast_gen
+        from types import SimpleNamespace
+
+        from .layouts import _bfs_hops, _dijkstra_all, _pmds_embed, _stress_fast_gen
         from .outformats import Formatted, to_format
         keys = states_order(states)
         if not keys:
@@ -320,23 +333,49 @@ def install(session):
                              + ("" if online else " (online=true lays out one state at a time)"))
         if not union:
             raise GuessError("layoutStates: the states have no visible nodes")
+        if layout is not None:
+            if weight is not None:
+                raise GuessError("layoutStates: weight= is for the built-in layout; give it to yours, "
+                                 "e.g. layout=lambda: sgdLayout(weight=w)")
+            return layout_each(keys, layout)
         rng = np.random.default_rng(seed)
+        wname = None if weight is None else str(getattr(weight, "name", weight))
+        if wname is not None and wname not in g.edge_schema:
+            raise GuessError(f"layoutStates: no edge field {wname!r}")
+
+        def length(v):
+            w = v.get(wname)
+            w = abs(float(w)) if isinstance(w, (int, float)) and not isinstance(w, bool) and w else 1.0
+            return 1 / w if similarity else w
 
         def pairs(sn, idx):
-            return {(idx[e._n1], idx[e._n2]) for e, v in sn.edges.items() if v.get("visible", True)
-                    and e._n1 in idx and e._n2 in idx and e._n1 is not e._n2}
+            """{(i, j): edge length} of the state's shown edges among idx's nodes."""
+            out = {}
+            for e, v in sn.edges.items():
+                if v.get("visible", True) and e._n1 in idx and e._n2 in idx and e._n1 is not e._n2:
+                    ij = (idx[e._n1], idx[e._n2])
+                    out[ij] = min(out.get(ij, np.inf), 1.0 if wname is None else length(v))
+            return out
 
         def stress(k, prs, X0, anchor=None, weight=0.0):
             if k < 2:
                 return np.zeros((k, 2)) if X0 is None else X0
             p = np.array(sorted(prs), np.intp).reshape(-1, 2)
             a, b = np.concatenate([p[:, 0], p[:, 1]]), np.concatenate([p[:, 1], p[:, 0]])
-            o = np.lexsort((b, a))
-            ind = b[o]
-            indptr = np.zeros(k + 1, np.intp)
-            np.cumsum(np.bincount(a, minlength=k), out=indptr[1:])
-            D = _bfs_hops(indptr, ind, k, np.arange(k)).astype(float)
-            D[D < 0] = D.max() + 1                        # apart components: one hop past the diameter
+            if wname is None:
+                o = np.lexsort((b, a))
+                ind = b[o]
+                indptr = np.zeros(k + 1, np.intp)
+                np.cumsum(np.bincount(a, minlength=k), out=indptr[1:])
+                D = _bfs_hops(indptr, ind, k, np.arange(k)).astype(float)
+                D[D < 0] = D.max() + 1                    # apart components: one hop past the diameter
+            else:
+                # shortcut: pure-Python Dijkstra from every node; fine for hundreds of nodes, slow for thousands
+                lens = np.array([prs[ij] for ij in sorted(prs)], float)
+                lens = lens / np.median(lens) if len(lens) else lens      # median tie: one hop
+                D = _dijkstra_all(SimpleNamespace(n=k, src=p[:, 0], dst=p[:, 1], weight=lens), list(range(k)))
+                fin = D[np.isfinite(D)]
+                D[~np.isfinite(D)] = (fin.max() if len(fin) else 0) + 1
             X = _pmds_embed(D, rng) if X0 is None else X0.copy()
             w = st if np.ndim(weight) == 0 else weight[:, None]
             for X in _stress_fast_gen(X, D, a, b, np.zeros(k, bool), rng):
@@ -349,7 +388,11 @@ def install(session):
             R = np.zeros((len(union), 2))                 # where each node was last (filled state by state)
             age = np.zeros(len(union))
         else:
-            R = stress(len(union), set().union(*(pairs(sn, uidx) for sn in snaps)), None)
+            every = {}
+            for sn in snaps:
+                for ij, d in pairs(sn, uidx).items():
+                    every[ij] = min(every.get(ij, np.inf), d)
+            R = stress(len(union), every, None)
         # pixels per hop and the center: from the states as they are now
         lens, cs = [], []
         for sn, vs in zip(snaps, vis):
@@ -423,6 +466,36 @@ def install(session):
             moved = round(float(np.mean([np.hypot(*(pos[n] - prev[n])) for n in both])), 1) if both else None
             rows.append({"state": key, "nodes": len(vs), "moved": moved})
             prev = pos
+        return Formatted(rows, to_format(session, "table"))
+
+    def layout_each(keys, layout):
+        """layoutStates(layout=...): the layout run in each state, seeded with the last positions."""
+        from .outformats import Formatted, to_format
+        run = layout
+        if isinstance(layout, str):
+            run = session.ns.get(layout) or session.ns.get(layout + "Layout")
+        if not callable(run):
+            raise GuessError(f"layoutStates: layout= is a layout command or its name, not {layout!r}")
+        saveState("_layoutStates_now")
+        rows, prev = [], {}
+        try:
+            for k in keys:
+                loadState(k)
+                with _ShownOnly():
+                    for n in g._nodes_list():
+                        if n in prev:
+                            n.x, n.y = prev[n]
+                    run()
+                    pos = {n: (n.x, n.y) for n in g._nodes_list()}
+                saveState(k)
+                both = [n for n in pos if n in prev]
+                moved = (round(sum(math.hypot(pos[n][0] - prev[n][0], pos[n][1] - prev[n][1]) for n in both)
+                               / len(both), 1) if both else None)
+                rows.append({"state": k, "nodes": len(pos), "moved": moved})
+                prev.update(pos)
+        finally:
+            loadState("_layoutStates_now")
+            states.pop("_layoutStates_now", None)
         return Formatted(rows, to_format(session, "table"))
 
     def states_order(names):

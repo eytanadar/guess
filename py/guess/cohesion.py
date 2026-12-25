@@ -178,10 +178,55 @@ def two_paths(gr):
     return total, trans, cyc
 
 
+GRECIP = ("dyadic", "dyadic.nonnull", "edgewise", "edgewise.lrr", "correlation")
+
+
+def dyad_census(gr):
+    """(mutual, asymmetric, null) pairs of distinct nodes; an undirected edge is mutual."""
+    arcs = set()
+    for e in gr._edges_list():
+        if e._n1 is not e._n2:
+            arcs.add((e._n1, e._n2))
+            if not e._directed:
+                arcs.add((e._n2, e._n1))
+    mutual = sum((b, a) in arcs for a, b in arcs) // 2
+    asym = len(arcs) - 2 * mutual
+    n = len(gr._nodes)
+    return mutual, asym, n * (n - 1) // 2 - mutual - asym
+
+
+def grecip(gr, method):
+    """sna's grecip measures (Butts, sna docs): dyadic (M + N) / all pairs, dyadic.nonnull
+    M / (M + A), edgewise 2M / (2M + A), edgewise.lrr log(edgewise / density), correlation
+    of y_ij with y_ji over ordered pairs."""
+    m, a, nul = dyad_census(gr)
+    pairs = m + a + nul
+    if not pairs:
+        raise GuessError("reciprocity needs at least two nodes")
+    if method == "dyadic":
+        return (m + nul) / pairs
+    if not m + a:
+        raise GuessError("no edges")
+    if method == "dyadic.nonnull":
+        return m / (m + a)
+    edgewise = 2 * m / (2 * m + a)
+    if method == "edgewise":
+        return edgewise
+    if method == "edgewise.lrr":
+        return math.log(edgewise / ((2 * m + a) / (2 * pairs))) if m else float("-inf")
+    # correlation over the 2 * pairs ordered pairs: (1, 1) twice per mutual, (1, 0) and (0, 1) per asymmetric
+    p = (2 * m + a) / (2 * pairs)
+    var = p * (1 - p)
+    return (2 * m / (2 * pairs) - p * p) / var if var else float("nan")
+
+
 def reciprocity_by(gr, method, by, name):
     """reciprocity(method=, by=): see structure.reciprocity."""
+    if method in GRECIP and by is None:
+        return grecip(gr, method)
     if method not in ("arc", "dyad", "node"):
-        raise GuessError('method should be "arc", "dyad" or "node"')
+        raise GuessError('method should be "arc", "dyad", "node", or one of sna\'s: ' + ", ".join(map(repr, GRECIP))
+                         + " (these take no by=)")
     arcs = {(e._n1, e._n2) for e in gr._edges_list() if e._directed and e._n1 is not e._n2}
     if not arcs:
         raise GuessError("no directed edges")

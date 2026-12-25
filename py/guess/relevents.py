@@ -323,7 +323,7 @@ def install(session):
 
     @cmd
     def relationalEvents(events, stats=None, covariates=None, controls=None, seed=0, ordinal=True,
-                         fixed=None, start=None, end=None):
+                         fixed=None, start=None, end=None, nodes=None):
         """Fits a relational event model (Butts 2008): why the next event (an
         email, call or message) went from this sender to this receiver rather
         than any other pair. Every ordered pair of nodes that takes part in
@@ -360,6 +360,9 @@ def install(session):
                         0, or the first event when times are dates)
             end         with ordinal=false, when observation ended (default:
                         the last event)
+            nodes       who could send or receive: "all" for every node of
+                        the graph, as R's rem.dyad(n=), or a list of nodes;
+                        default: those in some event
 
         Terms (i sends to j; counts are of the events before):
           inertia       i has sent to j, log(1 + count)
@@ -390,6 +393,12 @@ def install(session):
         stats = list(STATS) if stats is None else [stats] if isinstance(stats, str) else list(stats)
         ev = read_events(gr, events)
         names = sorted({a for a, _, _ in ev} | {b for _, b, _ in ev})
+        if nodes is not None:
+            given = {v._name for v in gr._nodes_list()} if isinstance(nodes, str) and nodes == "all" else {
+                x._name if isinstance(x, Node) else str(x) for x in nodes}
+            if not set(names) <= given:
+                raise GuessError(f"relationalEvents: nodes= leaves out {sorted(set(names) - given)[0]!r}, who takes part")
+            names = sorted(given)
         idx = {x: i for i, x in enumerate(names)}
         n, E = len(names), len(ev)
         if n < 3:

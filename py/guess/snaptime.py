@@ -480,6 +480,34 @@ def install(session):
             gr.state_lookup(s)                   # a clear error for unknown names
         return names
 
+    def _custom(custom, state, ns, es, names):
+        """Each custom measure on what a step shows: a saved state (loaded), or the nodes
+        ns and edges es (shown, the rest hidden). names collects the columns."""
+        from .outformats import Formatted
+        gr = g()
+        if state is not False:
+            session.ns["loadState"](state)
+        else:
+            on_n, on_e = set(ns), set(es)
+            for v in gr._nodes_list():
+                v.visible = v in on_n
+            for e in gr._edges_list():
+                e.visible = e in on_e
+        out = {}
+        with session.ns["shownOnly"]():
+            for k, m in enumerate(custom):
+                try:
+                    v = m()
+                except GuessError:              # undefined on this step (transitivity with no two-paths): blank
+                    v = None
+                name = getattr(m, "__name__", "")
+                name = name if name.isidentifier() else f"measure{k + 1}"
+                v = v.value if isinstance(v, Formatted) else v
+                for c, x in (v.items() if isinstance(v, dict) else [(name, v)]):
+                    out[str(c)] = round(x, 6) if isinstance(x, float) else x
+                    names[str(c)] = True
+        return out
+
     def _plot(data, title, xlabel, ylabel, **kw):
         session.ns["plotLine"](data, title=title, xlabel=xlabel, ylabel=ylabel, **kw)
 
@@ -504,19 +532,29 @@ def install(session):
                       connected piece), "diameter" (effective diameter: hops
                       within which 90% of connected pairs lie; from 200
                       sampled nodes on snapshots over 400 nodes) and
-                      "clustering" (average local clustering)
+                      "clustering" (average local clustering). Also any
+                      command or function of no arguments giving a number
+                      or {name: number} (transitivity, lambda:
+                      triadCensus(show=false)), run on what each step shows
+                      (shownOnly; blank where it fails), and model formulas ("edges + mutual"),
+                      counted by ergmStats (tsna's tSnaStats, tErgmStats)
             states    measure saved states instead: true for every saved
                       state, or a list of names such as [1999, 2000]
             show      false prints and plots nothing (just returns the rows)
 
         Example: statsOverTime(year)"""
         gr = g()
-        if isinstance(measures, str):
+        if isinstance(measures, str) or callable(measures) or not isinstance(measures, (list, tuple)):
             measures = [measures]
-        measures = [str(m) for m in measures]
-        bad = [m for m in measures if m not in MEASURES]
+        from .formula import Formula, Term
+        custom = [m for m in measures if not (isinstance(m, str) and m in MEASURES)]
+        formulas = [m for m in custom if isinstance(m, (str, Formula, Term))]
+        custom = [m for m in custom if m not in formulas]
+        bad = [m for m in custom if not callable(m)]
         if bad:
-            raise GuessError(f"unknown measure {bad[0]!r}: use {', '.join(MEASURES)}")
+            raise GuessError(f"unknown measure {bad[0]!r}: use {', '.join(MEASURES)}, a command, a function or a "
+                             "model formula")
+        measures = [m for m in measures if isinstance(m, str) and m in MEASURES]
         snaps = []                                # (x, label, nodes, edges as (n1, n2) objects)
         xlabel = "time"
         if states is not None or (time is None and not gr.ranges):
@@ -527,10 +565,13 @@ def install(session):
             numeric = all(_num(s) is not None for s in names)
             for i, s in enumerate(names):
                 snap = gr.state_lookup(s)
-                snaps.append((_num(s) if numeric else i + 1, s, snap.shown_nodes(),
-                              [(e._n1, e._n2) for e in snap.shown_edges()]))
+                snaps.append((_num(s) if numeric else i + 1, s, snap.shown_nodes(), snap.shown_edges()))
             xlabel = "state"
             col = "state"
+        elif formulas:
+            raise GuessError(f"statsOverTime: {str(formulas[0])!r} is not one of {', '.join(MEASURES)}; model formulas "
+                             "are counted on saved states: makeSnapshots(...), then statsOverTime(states=true, "
+                             "measures=\"edges + mutual\")")
         else:
             nodes, edges = gr._nodes_list(), gr._edges_list()
             if time is None:
@@ -565,31 +606,46 @@ def install(session):
                 cuts = [lo + (hi - lo) * k / (int(steps) - 1) for k in range(int(steps))] if steps > 1 else [hi]
             for T in cuts:
                 ns = [v for v in nodes if tn.get(v) is not None and tn[v] <= T]
-                es = [(e._n1, e._n2) for e in edges if te.get(e) is not None and te[e] <= T]
+                es = [e for e in edges if te.get(e) is not None and te[e] <= T]
                 if dates:
                     x, label = 1970 + T / YEAR, fmt_time(T, bool(T % 86400))
                 else:
                     x, label = T, (int(T) if float(T).is_integer() else round(T, 4))
                 snaps.append((x, label, ns, es))
             col = "time"
-        rows, xs = [], []
-        for x, label, ns, es in snaps:
-            if rows and len(ns) == rows[-1].get("_n") and len(es) == rows[-1].get("_m"):
-                continue                       # nothing new since the last step
-            idx = {v: i for i, v in enumerate(ns)}
-            pairs = _simple((idx[a], idx[b]) for a, b in es if a in idx and b in idx)
-            r = {col: label}
-            r.update(snapshot_stats(len(ns), len(es), pairs, measures))
+        rows, xs, extra = [], [], {}
+        if custom:
+            session.ns["saveState"]("_statsOverTime_now")
+        try:
+            for x, label, ns, es in snaps:
+                if col != "state" and rows and len(ns) == rows[-1].get("_n") and len(es) == rows[-1].get("_m"):
+                    continue                       # growing: nothing new since the last step
+                idx = {v: i for i, v in enumerate(ns)}
+                pairs = _simple((idx[e._n1], idx[e._n2]) for e in es if e._n1 in idx and e._n2 in idx)
+                r = {col: label}
+                r.update(snapshot_stats(len(ns), len(es), pairs, measures))
+                if custom:
+                    r.update(_custom(custom, col == "state" and label, ns, es, extra))
+                r["_n"], r["_m"] = len(ns), len(es)
+                rows.append(r)
+                xs.append(x)
+        finally:
+            if custom:
+                session.ns["loadState"]("_statsOverTime_now")
+                gr.states.pop("_statsOverTime_now", None)
+        for m in formulas:                 # one call over all states: directed or not as the whole sequence
+            for r, got in zip(rows, session.ns["ergmStats"](m, states=[r["state"] for r in rows]).value):
+                got.pop("state")
+                r.update(got)
+                extra.update(dict.fromkeys(got, True))
+        for r in rows:
+            label = r[col]
             if col == "state":
                 r["_run"] = {col: f"morph({label!r})\ncenter()"}
             elif time is not None:
                 r["_run"] = {col: f"showTime({label!r}, {getattr(time, 'name', time)})"}
             else:
                 r["_run"] = {col: f"showTime({label!r})"}
-            r["_n"], r["_m"] = len(ns), len(es)
-            rows.append(r)
-            xs.append(x)
-        for r in rows:
             r.pop("_n"), r.pop("_m")
         fit = densification(rows) if "nodes" in measures and "edges" in measures else None
         if show:
@@ -615,6 +671,11 @@ def install(session):
             if "diameter" in measures:
                 _plot([(x, r["diameter"]) for x, r in zip(xs, rows)], "Effective diameter over time", xlabel,
                       "effective diameter (hops)", dots=True)
+            nums = [c for c in extra if all(isinstance(r.get(c), (int, float)) and not isinstance(r.get(c), bool)
+                                            for r in rows)]
+            if nums:
+                _plot({c: [(x, r[c]) for x, r in zip(xs, rows)] for c in nums}, "Measures over time", xlabel, "value",
+                      dots=True)
         from .outformats import Formatted, to_format
         return Formatted(rows, to_format(session, "table"))
 
@@ -789,30 +850,49 @@ def install(session):
                   "Community sizes across states", "state", "nodes", dots=True)
         return [{k: v for k, v in r.items() if not k.startswith("_") and k != "step"} for r in rows]
 
-    def makeSnapshots(time, step=None, steps=10, window=None):
+    def makeSnapshots(time=None, step=None, steps=10, window=None, rule="any", start=None, end=None):
         """Turn timestamped data into saved states, one per step of time, ready
         for layoutStates, stateGallery, morph and trackCommunities. Each state
         is saved under its time and shows only what is there then (the rest
         hidden); the graph is left showing the last one. Returns the state
-        names.
+        names. With no time field it slices the ranges (addRange) read as
+        spells [onset, terminus), as ndtv's slice.par: the state at t shows
+        what is on at t, or with window= what is on in [t, t + window).
 
         Arguments:
             time    an edge field (each edge happens at its time; a node is
                     there from its first edge) or a node field (an edge once
-                    both its ends are)
+                    both its ends are). Default: the nodes' and edges'
+                    ranges as spells (an edge shows when both its ends do;
+                    elements without ranges always show)
             step    the time between states (a number, or for dates a number
                     of days or "12h", "2w", "3mo", "1y"). Default: even steps
-                    from the first time to the last
+                    from the first time to the last (over ranges: each time
+                    something starts or ends, up to steps of them)
             steps   how many even steps, when step isn't given
             window  how long an edge stays after its time (same units as
                     step): window=step gives disjoint slices; None keeps
                     everything so far (a growing network). A node shows
                     while it has an edge in the window (or, for a node field,
-                    its time is in it)
+                    its time is in it). Over ranges: how far each slice
+                    reaches after its time (ndtv's aggregate.dur); None takes
+                    the moment itself
+            rule    over ranges with a window: "any" shows what is on at some
+                    time in the slice, "all" only what is on throughout it
+            start   over ranges: the first state's time (default: the first
+                    onset)
+            end     over ranges: no state at or after this time (default:
+                    the last terminus)
 
-        Example: makeSnapshots(year)"""
+        Example: makeSnapshots(year); makeSnapshots(step=1, window=3, rule="all")"""
         import math
         gr = g()
+        if rule not in ("any", "all"):
+            raise GuessError('makeSnapshots: rule is "any" or "all"')
+        if time is None:
+            return spell_snapshots(gr, step, steps, window, rule, start, end)
+        if rule != "any" or start is not None or end is not None:
+            raise GuessError("makeSnapshots: rule=, start= and end= are for ranges (leave out the time field)")
         f = _field(gr, time, "makeSnapshots")
         nodes, edges = gr._nodes_list(), gr._edges_list()
         read, dates = _reader(f, f.elements())
@@ -858,6 +938,37 @@ def install(session):
             session.ns["saveState"](name)
             names.append(name)
         print(f"{len(names)} states saved, {names[0]} to {names[-1]}: layoutStates() lays them out, "
+              f"stateGallery() shows them")
+        return names
+
+    def spell_snapshots(gr, step, steps, window, rule, start, end):
+        from .ranges import _alive, spell_on, spell_window
+        lo, hi = spell_window(gr, start, end)
+        if step is not None:
+            d = float(step)
+            if d <= 0:
+                raise GuessError("makeSnapshots: step= must be more than 0")
+            cuts = [lo + k * d for k in range(max(1, math.ceil((hi - lo) / d - 1e-9)))]
+        else:
+            pool = sorted({t for e, iv in gr.ranges.items() if _alive(gr, e) for p in iv for t in p if lo <= t < hi}
+                          or {lo})
+            k = max(1, int(steps))
+            cuts = pool if len(pool) <= k else [lo + (hi - lo) * i / k for i in range(k)]
+        if len(cuts) > 500:
+            raise GuessError(f"makeSnapshots: {len(cuts)} states is too many; use a bigger step=")
+        w = None if window is None else float(window)
+        nodes, edges = gr._nodes_list(), gr._edges_list()
+        names = []
+        for T in cuts:
+            hi_t = None if w is None else T + w
+            for v in nodes:
+                v.visible = spell_on(gr.ranges.get(v), T, hi_t, rule)
+            for e in edges:
+                e.visible = e._n1.visible and e._n2.visible and spell_on(gr.ranges.get(e), T, hi_t, rule)
+            name = int(T) if float(T).is_integer() else round(T, 4)
+            session.ns["saveState"](name)
+            names.append(name)
+        print(f"{len(names)} states saved, {names[0]} to {names[-1]} (ranges as spells): layoutStates() lays them out, "
               f"stateGallery() shows them")
         return names
 

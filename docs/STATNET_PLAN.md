@@ -12,7 +12,7 @@ Re-rank after each piece.
 |---|---|
 | network | graphs with node and edge fields |
 | sna | centralities (lazy fields), `brokerage`, `krackhardt`, `triadCensus`, `cugTest`, `qapCorrelation`, `qapRegression` (netlm/netlogit), `networkRegression` (lnam, lag/error/both), `nodeRegression` (OLS and logistic), structural equivalence (`hierarchicalClusters`, `rege`), `blockmodel`, `concor`, random graphs (`make*Random`) |
-| ergm | `ergm` (MPLE, MCMC MLE, two-mode with `bipartite=`), `ergmGOF`, `simulateERGM`; terms: edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, intransitive, m2star, cycle, triadcensus, balance, kstar, istar, ostar, degree, idegree, odegree, degrange, idegrange, odegrange, concurrent, isolates, gwdegree, gwidegree, gwodegree, esp, dsp, nsp, gwesp, gwdsp, gwnsp (directed types OTP, ITP, OSP, ISP), nodematch, nodemix, nodefactor, nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff, absdiffcat, edgecov, dyadcov, b1factor, b2factor, b1cov, b2cov, b1star, b2star, gwb1degree, gwb2degree; `levels=` on factor terms |
+| ergm | `ergm` (MPLE, MCMC MLE, two-mode with `bipartite=`), `ergmGOF`, `simulateERGM`; terms: edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, intransitive, transitiveties, cyclicalties, m2star, cycle, triadcensus, balance, kstar, istar, ostar, degree, idegree, odegree, degrange, idegrange, odegrange, concurrent, isolates, gwdegree, gwidegree, gwodegree, esp, dsp, nsp, gwesp, gwdsp, gwnsp (directed types OTP, ITP, OSP, ISP), nodematch, nodemix, mm, nodefactor, nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff, absdiffcat, edgecov, dyadcov, b1factor, b2factor, b1cov, b2cov, b1star, b2star, gwb1degree, gwb2degree; `levels=` on factor terms (also `-LARGEST`), `levels2=`, `absdiff(pow=)`, `degree(k, by=)`; your own with `registerTerm` |
 | ergm.count | `ergm(..., response=, reference=)` (step 3) |
 | tergm | `tergm` with Form, Persist, Diss, Cross, Change (Krivitsky & Handcock 2014; step 4), `simulateTERGM`, `ergmGOF` of a tergm fit |
 | latentnet | `latentSpace` (Hoff, Raftery & Handcock; `groups=` for the cluster model) |
@@ -157,13 +157,14 @@ ergm.rank's terms for rank-order data (Krivitsky & Butts 2017): the
 
 Left: EGMME (fitting from one cross-section with target statistics) and
 EpiModel's edges-dissolution approximation (`duration=`; today by hand:
-`Persist~edges = log(D - 1)`, adjust Form's edges coefficient); simulated
-steps as spells with durations (`simulateTERGM` saves states, not time
-ranges); `monitor=` statistics only, no tracked spells; per-step MCMC is
+`Persist~edges = log(D - 1)`, adjust Form's edges coefficient); per-step MCMC is
 the fit's burnin (no `time.burnin`/`time.interval` options); GOF on the
 model's statistics only (no degree/ESP rows per wave); operators nested in
 `offset(...)` (write the offset inside); operator terms rebuild the
 counted network per toggle (n^2), fine to a few hundred nodes.
+Done since (2026-12-24, DYNAMIC_PLAN item 16): `simulateTERGM(..., ranges=true)`
+writes the steps as spells (the start network at 0, step k [k, k + 1)), so
+`spellDurations`, `makeSnapshots`, `temporalReach` and `plotSpells` read them.
 
 ### 4b. Relational events (relevent): done (2026-12-24)
 Covers STATNET_WORKSHOPS gaps 3, 5 and 7 (the relevent and in-silico
@@ -230,11 +231,10 @@ coefficient table), MCMC diagnostics, goodness of fit, simulation
 (`simulateERGM`) and downloads. Needs first:
 - MCMC diagnostics: keep the sampled statistics during fitting and chart
   their traces and densities (also in step 2)
-- an `ergmGOF` box-plot chart (simulated against observed)
+- an `ergmGOF` box-plot chart (simulated against observed): done 2026-12-25, `ergmGOF(fit, chart=true)`
 - optional: an R `.rda` reader for statnetWeb users' own data
 
 ### Not planned yet
-ergmgp (ERGM generating processes) and user-defined terms (ergm.userterms):
-each has a workshop, so see [STATNET_WORKSHOPS.md](STATNET_WORKSHOPS.md)
-(gaps 9 and 20), which also tracks the gaps the plan's steps don't cover
+ergmgp (ERGM generating processes): it has a workshop, so see [STATNET_WORKSHOPS.md](STATNET_WORKSHOPS.md)
+(gap 9; user-defined terms, gap 20, are built: `registerTerm`), which also tracks the gaps the plan's steps don't cover
 (datasets, formula statistics, time spells).

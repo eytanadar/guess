@@ -26,6 +26,9 @@ and one simulated company:
 |---|---|
 | `org-hightech.gdf` | Krackhardt's high-tech managers (1987): the 21 managers of a small West Coast firm that made high-tech equipment. Three directed relations in the edge field `relation`: `advice` (from the one asking to the one asked), `friends` and `reports` (the chart). Node fields `age`, `tenure` (years with the firm), `level` and `title` (president, vice president, manager), `dept` (A–E). Nodes are `m1`–`m21`, the study's own numbers. |
 | `org-hightech-perceptions.csv` | The same study's *cognitive social structure*: every manager was also asked about every other pair ("does 12 go to 5 for advice?"). One row per tie that a `perceiver` said exists (`Source`, `Target`, `relation`): 3,525 rows. |
+| `emon.gdf` | Drabek and colleagues' (1981) search-and-rescue organizations in seven US emergencies, in one file: node field `network` (`Texas`, `MtStHelens`, ...), `sponsorship`, `location` (`L` local, `NL` from outside, `B` both), `command_rank`, `decision_rank` and staff counts; directed edges with `frequency` of contact (1 continuously to 4 about daily). |
+| `wtc-police-calls.gdf` | Butts, Petrescu-Prahova and Cross (2007): 481 radio calls among 37 responders on police radio channels during the World Trade Center attack, one directed edge per call with its `order`; node field `icr` (1 for the three in institutional coordinating roles). |
+| `mcfarland-classroom.gdf` | Bender-deMoll and McFarland (2006): 691 remarks in one class, one directed edge each with the `minute` it was made (observation ends at 50.92); node fields `teacher` and `female` (0 or 1). |
 | `org-lawfirm.gdf` | Lazega's law firm (2001): the 71 attorneys of a New England corporate law firm in 1991, 36 partners and 35 associates in three offices. Directed `relation`s `advice`, `friends` and `cowork`. Node fields `status`, `gender`, `office`, `seniority`, `age`, `practice` (litigation or corporate), `school`. Nodes are `a1`–`a71`. |
 | `org-company-SIMULATED.gdf` | A **simulated** company of 55 invented people in six departments, with the work around them: 10 tasks, 14 kinds of knowledge and 6 resources (`nodeclass`), and ties `reports_to`, `advice`, `friendship`, `assigned`, `knows`, `has`, `needs` and `precedes` (`relation`). Planted in it are a silo, a hidden broker, a key person and more, recorded in `planted`. Data on who knows what and who does what are rarely published; simulated data let the recipes prove they find what was planted. |
 | `org-company-training-SIMULATED.csv` | A training plan for that company: `person`, `skill`, `hours`. |
@@ -316,6 +319,50 @@ takes minutes. Check the fit with `ergmGOF(f)`.
 
 **See also.** [*SNA: Is it homophily, or just friends of friends? (ERGM)*](GUESS-for-sna.html#is-it-homophily-or-just-friends-of-friends-ergm-advanced).
 
+## Who works with whom in a disaster? [Intermediate]{.level}
+
+**You have** the organizations that responded to an emergency and who
+worked with whom. **You want** to know what brought organizations
+together: being local, or being the same kind of agency.
+
+::: ingredients
+**Ingredients:** `emon.gdf` · `colorize` · `ergm`
+:::
+
+Drabek and colleagues (1981) studied the search-and-rescue
+organizations in seven emergencies in the United States. `emon.gdf`
+holds all seven; `network` says which. statnet's workshops use the
+response to the 1975 Texas floods. Keep that one:
+
+```python
+makeFromGDF("emon.gdf")
+remove(network != "Texas");
+sponsorship >> color
+e1 = ergm("edges + nodematch(location) + nodefactor(sponsorship)")
+e1
+```
+
+25 organizations, 186 directed working ties. `location` says whether
+an organization was local (`L`), from outside (`NL`) or both (`B`).
+Organizations from the same place were more likely to work together:
++0.47 on the log-odds scale (p = 0.03), about 1.6 times the odds. Who
+sponsored them (city, county, state, federal or private) made no clear
+difference to how many ties they had.
+
+**How it works.** `nodematch(location)` counts the ties between
+organizations with the same location; `nodefactor(sponsorship)` counts
+each sponsor type's ties, against the first type as the baseline. Both
+depend only on the two organizations, so the fit is a logistic
+regression over all 600 ordered pairs.
+
+**Variations.** The other six emergencies: `remove(network !=
+"MtStHelens")` and the like. Edge `frequency` says how often two
+organizations were in contact (1 continuously, 4 about once a day):
+`remove(frequency > 2)` keeps the frequent contacts only. `command_rank`
+and `decision_rank` rate each organization's part in running the
+response; some are missing, so drop those organizations (`remove(command_rank
+== None)`) before using them in a model.
+
 ## Who emails whom next? [Advanced]{.level}
 
 **You want** to know why each email went to the person it did. Was it
@@ -443,6 +490,76 @@ the same log.
 several seeds, as above, before comparing. Recency and reply terms
 overlap (both say "answer people who wrote to you"), so knocking out one
 leaves the other to carry some of its weight. Emails with the same time
+all see the history before any of them.
+
+## Who talks next, on a radio channel or in a classroom? [Advanced]{.level}
+
+**You have** a record of who spoke to whom, in order (and perhaps when).
+**You want** to know whether a few people run the conversation because
+of their role, or whether ordinary habits of conversation explain it.
+
+::: ingredients
+**Ingredients:** `wtc-police-calls.gdf`, `mcfarland-classroom.gdf` · `relationalEvents`
+:::
+
+These are the two datasets of statnet's relevent workshop. The first is
+481 radio calls among 37 responders on police radio channels during the
+World Trade Center attack (Butts, Petrescu-Prahova and Cross 2007), in the order they
+were made. Three of them held institutional coordinating roles (`icr`):
+
+```python
+makeFromGDF("wtc-police-calls.gdf")
+w1 = relationalEvents(order, stats=["CovInt(icr)"], nodes="all")
+```
+
+`CovInt(icr)` asks whether calls involving the coordinators were more
+common: much more, ×8.2 on the rate. `nodes="all"` keeps every responder
+in the set of possible callers and receivers, including two who never
+called or were called, as statnet does. Now add habits of conversation:
+
+```python
+w6 = relationalEvents(order, stats=["CovInt(icr)", "PSAB-BA", "PSAB-BY", "PSAB-AY", "RRecSnd", "RSndSnd", "NTDegRec"], nodes="all")
+w6["match"]
+```
+
+Answering a call right away (`PSAB-BA`) multiplies its rate by about 200;
+handing on to someone else (`PSAB-BY`, ×6.4) and calling again
+(`PSAB-AY`, ×5.2) matter too, as do recency and how often someone has
+been called (`NTDegRec`). With them in the model, the coordinators'
+effect falls from ×8.2 to ×2.0: most of their prominence came from being
+answered and called back. The BIC falls from 6200 to 2319, and the model
+names the right caller and receiver of the next call 68% of the time.
+
+The second is a classroom: 691 remarks among two teachers and 18
+students over 51 minutes (Bender-deMoll and McFarland 2006), with
+the time of each. `ordinal=false` uses the times, so a quiet stretch
+counts as evidence too; `end=` is when observation stopped:
+
+```python
+makeFromGDF("mcfarland-classroom.gdf")
+c6 = relationalEvents(minute, stats=["intercept", "CovSnd(teacher)", "CovRec(teacher)", "RRecSnd", "RSndSnd", "PSAB-BA", "PSAB-AY", "PSAB-BY"], ordinal=false, end=50.92)
+```
+
+The teachers spoke more (×3.5 as speakers) but were addressed less
+(×0.47). A reply to the last speaker (×102) and a speaker going on to
+someone else (×18) were the strongest habits. `intercept` is the base
+rate for one pair, e^−4.98^ ≈ 0.007 remarks a minute; across all 380
+ordered pairs, about 2.6 a minute before the other effects.
+
+**How it works.** As in [What if nobody wrote
+back?](#what-if-nobody-wrote-back-advanced), each event is the next of
+many possible ones, each happening at a rate set by the history so far.
+With `ordinal=true` (the default) only the order counts; with
+`ordinal=false` the waiting times count too, so the rates are per minute
+and `intercept` sets their level.
+
+**Variations.** `simulateEvents(c6, seed=1)` replays the class from the
+model; `simulateEvents(c6, coef={"PSAB-BA": 0})` asks what it would look
+like if no one answered right away. `pShiftCount(order)` counts the
+participation shifts that the `PSAB` terms model.
+
+**Pitfalls.** The classroom times were nudged slightly in the original
+data to separate remarks at the same moment. Events with the same time
 all see the history before any of them.
 
 ## Who sees the organization as it is? [Advanced]{.level}

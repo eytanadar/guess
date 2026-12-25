@@ -416,3 +416,15 @@ test("an image export named .zip downloads as a zip holding the image", async ({
     expect(f.data.toString("latin1").startsWith(head)).toBe(true);
   }
 });
+
+test("plotSpells draws a bar per spell with no key; pointing at one highlights its edge", async ({ page }) => {
+  await boot(page);
+  await run(page, "e1 = g.edges[0]\naddRange(e1, (1, 3)); addRange(e1, (5, 8)); addRange(g.edges[1], (2, 6))\nplotSpells()");
+  const panel = page.locator(".panel", { has: page.locator("header", { hasText: "Spell timeline" }) });
+  const hits = panel.locator("polyline.line-hit");
+  await expect(hits).toHaveCount(3);
+  await expect(panel.locator("rect[width='8'][height='3']")).toHaveCount(0);     // no series key
+  await hits.first().dispatchEvent("mouseenter");
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hl.edges.size)).toBe(1);
+  expect(await lastError(page)).toBeNull();
+});

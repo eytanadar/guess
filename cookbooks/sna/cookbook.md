@@ -21,6 +21,7 @@ small networks whose results you can compare with the literature:
 | `karate.gdf` | Zachary's karate club: 34 members of a university club that split in two after a dispute between the instructor (`m1`) and the club's officer (`m34`). `club` says which side each joined; `factionid` (−2 to 2) and `role` are from Zachary's paper. Edge `weight` is the number of contexts in which two members met. |
 | `florentine.gdf` | Marriage ties among 15 leading families of Renaissance Florence (Padgett and Ansell 1993). `wealth` is each family's wealth in thousands of lira (Breiger and Pattison 1986). |
 | `sampson.gdf` | Sampson's 18 novices in a monastery: whom each liked most at three times (`like1`–`like3`), `nominations` (how many times, 1–3), and `group` (Loyal, Turks, Outcasts). Directed. |
+| `highschool-SIMULATED.gdf` | **Simulated**: 200 students in a made-up school, with `grade` (7–12), `sex` and `race`, from a model with homophily and friends of friends (`make_school.py`). For learning ERGMs, not for findings. |
 | `southern-women.gdf` | Davis, Gardner and Gardner's two-mode data: 18 women and the 14 social events (`E1`–`E14`) each attended. `kind` is `woman` or `event`. |
 | `adamic-glance.gdf` | Links among 40 influential US political blogs in 2004, with each blog's `leaning`. Directed. |
 | `sample.gdf` | GUESS's own example: an organization of 402 employees in departments (`dept`), with communication frequency (`freq`) on the ties. |
@@ -1671,7 +1672,9 @@ ergmGOF(f2)
 
 `ergmGOF` simulates 50 networks from the model and compares their degree
 distribution, edgewise shared partners and distances with the club's. Rows
-with a small p are what the model misses. Here it's the two highest
+with a small p are what the model misses; `ergmGOF(f2, chart=true)` draws
+them as statnet's box plots, the observed values as a line over the
+simulated ones. Here it's the two highest
 degrees, 16 and 17: the instructor and the administrator. No term in the
 model makes two people that central. To see what the model thinks a
 network like this looks like, draw one, then go back:
@@ -1707,7 +1710,9 @@ hierarchy?*](GUESS-for-organizations.html#does-advice-run-down-the-hierarchy-adv
 For a two-mode network (people and events), name the field that tells the
 two kinds apart: `ergm("edges + gwb1degree(0.5) + gwb2degree(0.5)",
 bipartite=kind)`; only ties between the kinds can vary, and `b1star(k)`,
-`b2factor(field)` and the like describe each side. `estimate="MPLE"` is faster but its
+`b2factor(field)` and the like describe each side. A statistic GUESS doesn't have can be
+added in Python: `registerTerm("mindegree", lambda A, k: (A.sum(1) >= k).sum())`
+makes `mindegree(2)` usable in any formula. `estimate="MPLE"` is faster but its
 standard errors are too small when ties depend on each other. For a network
 observed at several times, save each wave with `saveState` and fit
 `tergm(Form(edges + nodematch(club)) + Persist(edges), ["w1", "w2", "w3"])`:
@@ -1725,6 +1730,72 @@ models and check the simulation, see [Which ERGM fits better, and can I
 trust it?](#which-ergm-fits-better-and-can-i-trust-it-advanced).
 
 **See also.** [Do like link to like?](#do-like-link-to-like-basic) and [*Kitchen: Compare with a random network*](GUESS-for-core.html#compare-with-a-random-network-intermediate).
+
+## Friends at school: grade, race, and friends of friends [Advanced]{.level}
+
+**You have** a school friendship network with students' grade, race and
+sex. **You want** to know which of them friendships follow, group by
+group, and whether the answer holds once friends of friends are allowed
+for.
+
+::: ingredients
+**Ingredients:** `highschool-SIMULATED.gdf` · `ergm`
+:::
+
+statnet's workshops use a school network simulated from real data. Its
+licence keeps it out of GUESS, so ours is simulated too, from a model we
+chose (see `make_school.py`): 200 students, 316 friendships. Because we
+know the model that made it, we can check whether `ergm` finds it again.
+Start as the workshop does, with homophily for each grade and race
+separately:
+
+```python
+makeFromGDF("highschool-SIMULATED.gdf")
+grade >> color
+s1 = ergm("edges + nodefactor(grade) + nodematch(grade, diff=true) + nodefactor(race) + nodematch(race, diff=true)")
+s1
+```
+
+`nodefactor` asks whether some groups make more friends overall; none
+clearly does. `nodematch(..., diff=true)` asks, group by group, how much
+more likely a friendship is within the group. Every grade keeps to
+itself strongly (2.9 to 3.7 on the log-odds scale). Black and Hispanic
+students do too (1.37 and 1.55). The `Other` row reads −22 with an
+enormous standard error: no two students in that group are friends, so
+the best estimate is minus infinity, and GUESS stops at a large negative
+number. statnet reports −Inf for the same reason.
+
+Now the model that made the network, with friends of friends:
+
+```python
+s2 = ergm(edges + nodematch(grade) + nodematch(race) + nodematch(sex) + gwesp(0.5))
+s2
+```
+
+The script that simulated the school used 2.4 for the same grade, 0.9
+for the same race, 0.5 for the same sex and 0.9 for `gwesp(0.5)`.
+`ergm` recovers 2.57, 0.85, 0.60 and 0.82, each within about one
+standard error. The model with `gwesp` also has a much lower AIC (2293
+against 2461), even with fewer terms: closure explains structure that
+homophily alone cannot.
+
+**How it works.** `nodematch(grade, diff=true)` has one statistic per
+grade, the number of friendships within it, so each grade gets its own
+coefficient. `nodefactor(grade)` counts each grade's friendships
+(the first grade is the baseline). Together they separate "this group
+makes many friends" from "this group's friends are each other".
+
+**Variations.** `mixingMatrix(grade)` shows the counts behind the model.
+`nodematch(race, diff=true, levels=-LARGEST)` and the like drop a level.
+`ergmGOF(s2)` checks the model against the degree distribution and
+shared partners. The workshop's next step, a model on a much larger
+school, takes minutes here: see the pitfalls in [Is it homophily, or
+just friends of friends?](#is-it-homophily-or-just-friends-of-friends-ergm-advanced).
+
+**Pitfalls.** This network is simulated. Use it to learn the method, not
+to say anything about schools. A group with no ties inside (or no ties
+at all) gives an infinite coefficient: drop the level, or merge small
+groups, before comparing.
 
 ## Which ERGM fits better, and can I trust it? [Advanced]{.level}
 
@@ -2026,6 +2097,92 @@ seeds; raise `samples=` (4000, say) before quoting their numbers.
 **See also.** [Is it homophily, or just friends of friends?
 (ERGM)](#is-it-homophily-or-just-friends-of-friends-ergm-advanced) and
 [When ties are counts (valued ERGM)](#when-ties-are-counts-valued-ergm-advanced).
+
+## How long do ties last, and who can reach whom in time? [Advanced]{.level}
+
+**You have** ties that switch on and off over time. **You want** to know
+how long they last, whether news could travel from one person to
+another in the order the ties existed, and how the network's structure
+changed.
+
+::: ingredients
+**Ingredients:** `sampson.gdf` · `addRange` · `spellDurations` · `temporalReach` · `makeSnapshots` · `statsOverTime`
+:::
+
+These steps follow statnet's tsna workshop. Treat Sampson's three times
+as periods 0–1, 1–2 and 2–3, and give each liking tie a *spell* for every
+period in which it was named:
+
+```python
+makeFromGDF("sampson.gdf")
+for e in g.edges:
+    for k, wave in enumerate([e.like1, e.like2, e.like3]):
+        if wave:
+            addRange(e, (k, k + 1))
+spellDurations("spells")
+```
+
+A spell from 0 to 1 means "on from time 0 up to, but not including, time
+1", as in statnet's networkDynamic, so it lasts 1. Two adjacent periods
+join into one spell. There are 93 spells: 48 lasted one period, 15 two,
+and 30 all three. The 88 ties were on for 1.9 periods on average
+(`spellDurations("edges")`). Most spells are *censored*: they touch the
+start or the end of the observation, so their true length is unknown.
+
+Could a rumour have spread from John Bosco to everyone? Only along ties
+that existed, in time order:
+
+```python
+temporalReach(g.nodes["John Bosco"], stepTime=1)
+temporalCentrality(stepTime=1)
+```
+
+With `stepTime=1`, passing news along a tie takes one period. John Bosco
+reaches 15 of the other 17 monks in time order; by ordinary paths,
+ignoring time, he reaches all 17. On average a monk reaches 14.2 others
+in time order. Ignoring time overstates how far things can travel.
+
+How did the structure change from one period to the next? Save a state
+per period and measure each:
+
+```python
+names = makeSnapshots(step=1)
+def transitive():
+    return transitivity(directed=true)
+statsOverTime(states=names, measures=["edges + mutual + triangle", transitive])
+```
+
+The number of liking ties barely moved (55, 57, 56), but closure rose:
+triangles went from 31 to 62, and transitivity from 0.17 to 0.35. The
+monks were sorting into tighter groups, before the crisis in which
+several of them left the monastery, as Sampson recorded. `plotSpells("edges")` draws every tie as a
+row with a bar for each spell.
+
+**How it works.** `addRange` gives an element one or more spells. The
+spell commands read them as half-open intervals [start, end), as
+networkDynamic does. `makeSnapshots(step=)` without a time field slices
+the spells into saved states, each showing what is on at that time (or,
+with `window=`, at any time in a window; `rule="all"` for the whole
+window). `temporalReach` follows ties forward in time: from a node, a tie
+can be used if it is on when the news arrives and stays on for
+`stepTime`.
+
+**Variations.** `temporalReach(node, backward=true)` finds who could
+have reached a node. `spellDurations("ties")` measures how long each
+monk had at least one tie, and `spellDurations("nodes")` how long nodes
+were present. `plotTransmission()` draws the last `temporalReach` as a
+tree over time. `simulateTERGM(fit, steps=20, ranges=true)` writes a
+simulated history as spells, so all of these apply to it (see [How do
+ties form, and how long do they last?](#how-do-ties-form-and-how-long-do-they-last-tergm-advanced)).
+
+**Pitfalls.** `showTime` and the timeline treat a range as closed, so at
+exactly the end of a spell they still show it; the spell commands don't.
+Durations at the edges of the observation are censored: don't read them
+as completed.
+
+**See also.** [How do ties form, and how long do they last?
+(TERGM)](#how-do-ties-form-and-how-long-do-they-last-tergm-advanced) and
+[*Kitchen: Show a network as of a date*](GUESS-for-core.html#show-a-network-as-of-a-date-intermediate).
 
 ## Count a pattern only where it matters (ERGM operators) [Advanced]{.level}
 

@@ -2246,7 +2246,9 @@ however many edits came before. If you assign to one yourself
 Whole-graph measures are commands: `density()` (linked ordered pairs over
 n(n−1) when edges are directed), `diameter()`,
 `averagePathLength()`, `averageClustering()`, `transitivity()`,
-`assortativity()` (do hubs link to hubs?), `reciprocity()` (directed edges),
+`assortativity()` (do hubs link to hubs?), `reciprocity()` (directed edges;
+also sna's measures, `reciprocity("dyadic")` and others), `dyadCensus()`
+(mutual, asymmetric and null pairs),
 `triadCensus()` (the 16 directed triad types, counted with Batagelj and
 Mrvar's 2001 algorithm: about a second for 100,000 nodes;
 `triadCensus(method="networkx")` counts with networkx instead, as a check;
@@ -2776,6 +2778,8 @@ joined with `+`: `edges`, `mutual`, `triangle`, `ttriple`, `ctriple`,
   take `type="OTP"` (the default), `"ITP"`, `"OSP"` or `"ISP"`, e.g.
   `gwesp(0.5, type="OSP")`. statnet's `transitive` and `intransitive` count
   two-paths i→j→k closed (or not) by i→k, and GUESS matches those numbers;
+  `transitiveties` and `cyclicalties` count the ties closed by a two-path
+  i→k→j (or j→k→i);
 - two-mode networks, with `ergm(formula, bipartite=kind)` naming the field
   that says which side each node is on (the first mode is its first value):
   `b1factor`, `b2factor`, `b1cov`, `b2cov`, `b1star(k)`, `b2star(k)`,
@@ -2783,8 +2787,14 @@ joined with `+`: `edges`, `mutual`, `triangle`, `ttriple`, `ctriple`,
 
 Factor terms (`nodefactor`, `nodeifactor`, `nodeofactor`, `nodemix`,
 `nodematch`, `b1factor`, `b2factor`) take `levels=[...]`, the values to
-keep; `levels=-1` drops the first value (statnet's default) and
-`levels=true` keeps them all. `nodematch(field, diff=true)`
+keep; `levels=-1` drops the first value (statnet's default),
+`levels=true` keeps them all and `levels=-LARGEST` drops the most common
+value (`LARGEST` keeps only it; also `SMALLEST`). `nodemix` and `mm` (the
+same statistics under statnet 4's names, `mm[grade=7,grade=8]`) take
+`levels2=true` for every pair of values or positions of pairs
+(`levels2=[-1, -2]` drops the first two). `absdiff(age, pow=2)` squares the
+difference, and `degree(k, by=sex)` (also `idegree`, `odegree`) counts the
+nodes of each value apart. `nodematch(field, diff=true)`
 gives each value its own homophily term (`nodematch.grade.7`, ...); a value
 no tie could match (a group of one) gets −∞, as in statnet. `edgecov` takes
 a value for every pair of nodes: another graph's name (its ties, nodes
@@ -2857,7 +2867,8 @@ spread, autocorrelation and effective size, with a trace and a density
 chart (the sample itself is `fit.samples`, columns `fit.statnames`).
 `ergmGOF(fit)` compares networks simulated from the model with the real one
 on the model's own statistics, then on degrees, shared partners and
-distances; `simulateERGM(fit)` replaces the edges with a simulated network
+distances (`chart=true` draws statnet's GOF plot: boxes of the simulated
+values with the observed ones as a line); `simulateERGM(fit)` replaces the edges with a simulated network
 (`undo()` brings them back). Both also take a formula with given
 coefficients, `simulateERGM(edges + triangle, coef=[-2, 0.3])`;
 `simulateERGM(fit, count=100)` draws 100 networks instead, leaves the graph
@@ -2866,6 +2877,11 @@ as a state, `sim1`, `sim2`, ...).
 `ergmStats(formula)` gives a formula's observed statistics without fitting
 (statnet's `summary(net ~ ...)`), for the graph or, with `states=[...]`,
 for each saved state.
+`registerTerm("mindegree", lambda A, k: (A.sum(1) >= k).sum())` adds a term
+of your own (as statnet's ergm.userterms): a function of the adjacency
+matrix (numpy, in node order) and the term's arguments, used by name in any
+formula, `ergm(edges + mindegree(2))`. Each tie's effect is worked out by
+counting with and without it; `change=` gives a faster change statistic.
 
 `tergm` fits a temporal ERGM to saved states, one transition at a time,
 with tergm 4's operators: `Form(...)` counts its terms on the ties of either
@@ -3722,7 +3738,10 @@ Leskovec et al.; BSD license), ported to Python:
   instead, with no explanation.
 - `statsOverTime(field)`: nodes, edges, density, giant component, effective
   diameter and clustering as the network grows along a time field (or over
-  saved states), with the densification exponent. `hopPlot()` and
+  saved states), with the densification exponent. `measures=` also takes
+  any command or function (`transitivity`, `lambda: triadCensus(show=false)`),
+  run on what each state shows, and model formulas (`"edges + mutual"`)
+  counted per saved state (tsna's tSnaStats and tErgmStats). `hopPlot()` and
   `effectiveDiameter()` measure how quickly the network is reached in hops.
 - `temporalMotifs(time, delta)`: the 36 patterns of three time-stamped events
   among two or three nodes within `delta` (Paranjape et al.): ping-pongs,
@@ -3743,7 +3762,8 @@ Leskovec et al.; BSD license), ported to Python:
   `temporalCentrality(time)` stores every node's `temporal_reach`,
   `temporal_closeness` and `temporal_betweenness`, and compares the reach
   with static paths over the same contacts; `kind=` and `maxWait=` work as
-  for `temporalPath`.
+  for `temporalPath`. Without a time field all three travel over the edges'
+  ranges as spells (section 11.2).
 - `makeForestFire(n)`: the forest fire model of growing networks;
   `sampleGraph(n, method=)` opens a sample of a large graph in a new tab
   (forest fire, random walk, nodes, edges, and the survey schemes
@@ -3800,6 +3820,8 @@ Leskovec et al.; BSD license), ported to Python:
   fields changed first for an intervention, or `prefix=` to continue
   observed events; given a list of terms and `coef=` it needs no data.
   `pShiftCount(time)` counts Gibson's participation shifts.
+  `nodes="all"` puts every node of the graph in the risk set, not only
+  those in some event, as relevent's `rem.dyad(n=)`.
 - `sharedItemGroups(field, members, items)`: groups of members who all share
   the same items (accounts on the same phones and addresses), the maximal
   complete two-mode cores (trawling). `signedTriads()` counts the triangles
@@ -4106,7 +4128,8 @@ makeFromGDF("sample.gdf")
 Three field tools: `castField(score, INTEGER)` changes a field's type and
 converts its values; `showOnly(readNames("keep.txt"))` keeps the nodes
 listed in a file (one name per line); `copyColors("other")` copies node
-colors, matched by name, from another graph of the session (section 10).
+colors, matched by name, from another graph of the session (section 10),
+and `copyLayout("other")` copies positions.
 
 Other structural commands:
 
@@ -4440,7 +4463,8 @@ stopImages()
 
 A name used twice gets `-2`, `-3` and so on added. Every export format works,
 including `exportSVG`. For a movie of the display as it changes, use
-`startMovie(30, "m.webm")` and `stopMovie()`.
+`startMovie(30, "m.webm")` and `stopMovie()` (a name ending in `.gif`
+gives an animated GIF, `.mp4` an MP4 where the browser can record one).
 
 **A page anyone can open.** `exportHTML("graph.html")` writes the graph as
 one web page with nothing else to install: open it from disk, email it or put
@@ -4610,6 +4634,10 @@ morph(1999)                       # every node back, in its new place
 where the one before left off; a node is held in place more firmly the
 longer it has been there, and a newcomer starts among its neighbors. Use it
 for long sequences or a network that is still growing.
+`layoutStates(layout=kkLayout)` runs a layout of your choice in each state
+instead, starting from where the state before left each node, and
+`layoutStates(weight=calls, similarity=true)` reads an edge field as
+closeness (without `similarity=true`, as lengths).
 
 `layoutStates(groups=community_track)` gives each group one place for the
 whole sequence (best with the ids from `trackCommunities`) and pulls its
@@ -4762,6 +4790,45 @@ plays through them (by the minute, hour, day or week for dates, depending on
 the span), labeling each step with its date.
 
 ![showTime(1995, 'year', 5): only nodes from 1991–1995 are shown.](img/timeline.png)
+
+**Ranges as spells.** statnet's networkDynamic calls a range a *spell* and
+reads it as half-open: an edge on from 1 to 3 is there at 1 and 2 but not at
+3, and lasts 2 (a range 3-3 is an instant). The commands below read ranges
+the same way; `showTime`, the range queries above and the timeline keep
+closed intervals, so at exactly a spell's end they still show it.
+
+- `spellTable()` lists the spells: onset, terminus, the edge's nodes,
+  duration, and whether each is *censored*, that is, runs into the start or
+  end of the observation window (by default the first onset to the last
+  terminus; `start=` and `end=` set it), so it may have begun earlier or
+  gone on later. Spells are cut to the window.
+- `spellDurations(of)` gives how long each edge (`"edges"`), spell, pair of
+  nodes (`"dyads"`), node's ties (`"ties"`) or node (`"nodes"`) is on
+  (tsna's edgeDuration, tiedDuration and vertexDuration), stores it in a
+  field such as `edge_duration`, and draws a histogram; `counts=true`
+  counts spells instead.
+- `plotSpells()` draws a timeline: a row per edge (`"nodes"`, `"both"`) and
+  a bar per spell.
+- `makeSnapshots()` with no field slices the ranges into states, `step=`
+  apart: each shows what is on at its time or, with `window=`, during
+  [t, t + window) (`rule="all"`: on throughout).
+- `temporalReach(v1)`, `temporalPath` and `temporalCentrality` without a
+  time field travel over spells (tsna's tPath and tReach): `stepTime=` is
+  how long each hop takes, `backward=true` finds who could have reached
+  `v1` in time, and `plotTransmission()` draws the last reach as a
+  transmission timeline.
+- `simulateTERGM(..., ranges=true)` writes a simulated history as spells.
+
+```python
+spellDurations("nodes")          # v1 is on 1..5, v2 at 3 and over 7..9
+```
+
+```{.python .norun}
+makeSnapshots(step=1, window=3)  # ndtv's slice.par(interval=1, aggregate.dur=3)
+statsOverTime(states=true, measures=[transitivity, "edges + triangle"])
+temporalReach(v1, stepTime=1)
+plotTransmission()
+```
 
 ## 11.3 Messages
 
@@ -8595,7 +8662,7 @@ others; see the manual), up to 3000 nodes.
 
 **Arguments**
 
-- `formula`: the model's terms joined by +, named as in statnet's ergm: edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, intransitive, m2star, cycle(k), triadcensus, balance, kstar(k), istar(k), ostar(k), degree(k), idegree(k), odegree(k), degrange(from, to), idegrange, odegrange, concurrent, isolates, gwdegree(decay), gwidegree, gwodegree, esp(k), dsp(k), nsp(k), gwesp(decay), gwdsp(decay), gwnsp(decay), nodematch(field), nodemix(field), nodefactor(field), nodeifactor, nodeofactor, nodecov(field), nodeicov, nodeocov, absdiff(field), absdiffcat(field), edgecov(x), dyadcov(x), and for two-mode networks b1factor(field), b2factor, b1cov(field), b2cov, b1star(k), b2star(k), gwb1degree(decay), gwb2degree. k may be a list, e.g. esp([0, 1, 2]), for one term each. nodematch(field, diff=true) gives each value its own homophily term. Factor terms (nodefactor, nodeifactor, nodeofactor, nodemix, nodematch, b1factor, b2factor) take levels=[values to keep]; levels=-1 drops the first value, levels=true keeps all. On directed networks the shared-partner terms (esp, dsp, nsp, gwesp, gwdsp, gwnsp) count partners k of i->j with i->k->j (type="OTP", the default), or type="ITP" (j->k->i), "OSP" (i->k, j->k), "ISP" (k->i, k->j). transitive and intransitive count two-paths i->j->k closed or not by i->k, as statnet computes them. edgecov(x) and dyadcov(x) are a value for each pair of nodes, given as qapRegression takes a relation (an edge field, another graph's name, a matrix), or edgecov(graph, field) for an edge field of another graph. sender and receiver give each node (but the first) its own out-tie and in-tie effect, so "edges + sender + receiver + mutual" is Holland & Leinhardt's p1 model (directed networks, up to 200 nodes). offset(term) fixes a term's coefficient at its value in offsetCoef, e.g. "offset(edges) + triangle". gwesp(0.5) and the other gw terms hold the decay fixed; gwesp(0.5, fixed=false) or gwesp() estimate it too (coefficients gwesp and gwesp.decay, a curved model; 0.5 is then the starting value; cutoff= caps the counts, 30 by default). triangles is triangle
+- `formula`: the model's terms joined by +, named as in statnet's ergm: edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, intransitive, m2star, cycle(k), triadcensus, balance, kstar(k), istar(k), ostar(k), degree(k), idegree(k), odegree(k), degrange(from, to), idegrange, odegrange, concurrent, isolates, gwdegree(decay), gwidegree, gwodegree, esp(k), dsp(k), nsp(k), gwesp(decay), gwdsp(decay), gwnsp(decay), nodematch(field), nodemix(field), nodefactor(field), nodeifactor, nodeofactor, nodecov(field), nodeicov, nodeocov, absdiff(field), absdiffcat(field), edgecov(x), dyadcov(x), and for two-mode networks b1factor(field), b2factor, b1cov(field), b2cov, b1star(k), b2star(k), gwb1degree(decay), gwb2degree. Operators: F(terms, filter) counts terms on the dyads a filter passes (absdiff(grade) < 1, not nodematch(group)); S(terms, group == "a") on a subgraph; Symmetrize(terms, "weak") on a directed network made undirected; a:b and a*b interact dyad-independent terms; Sum(terms, label). A field expression is a covariate: nodecov(wealth^2). k may be a list, e.g. esp([0, 1, 2]), for one term each. nodematch(field, diff=true) gives each value its own homophily term. Factor terms (nodefactor, nodeifactor, nodeofactor, nodemix, nodematch, b1factor, b2factor) take levels=[values to keep]; levels=-1 drops the first value, levels=true keeps all. On directed networks the shared-partner terms (esp, dsp, nsp, gwesp, gwdsp, gwnsp) count partners k of i->j with i->k->j (type="OTP", the default), or type="ITP" (j->k->i), "OSP" (i->k, j->k), "ISP" (k->i, k->j). transitive and intransitive count two-paths i->j->k closed or not by i->k, as statnet computes them. edgecov(x) and dyadcov(x) are a value for each pair of nodes, given as qapRegression takes a relation (an edge field, another graph's name, a matrix), or edgecov(graph, field) for an edge field of another graph. sender and receiver give each node (but the first) its own out-tie and in-tie effect, so "edges + sender + receiver + mutual" is Holland & Leinhardt's p1 model (directed networks, up to 200 nodes). offset(term) fixes a term's coefficient at its value in offsetCoef, e.g. "offset(edges) + triangle". gwesp(0.5) and the other gw terms hold the decay fixed; gwesp(0.5, fixed=false) or gwesp() estimate it too (coefficients gwesp and gwesp.decay, a curved model; 0.5 is then the starting value; cutoff= caps the counts, 30 by default). triangles is triangle
 - `estimate`: "MPLE" (pseudo-likelihood, fast; the exact MLE when no term depends on other ties) or "MLE" (by MCMC); default: "MLE" when a term depends on other ties, else "MPLE"
 - `samples`: how many simulated networks each MCMC step uses
 - `interval`: how many tie toggles between simulated networks (default: from the number of node pairs)
@@ -12343,6 +12410,22 @@ covers.
 - `show`: true draws the power nodes
 - `name`: node field to number each node's power node in
 
+### `pShiftCount(events)`
+
+Counts Gibson's (2003) participation shifts: how each event
+follows the one before. After A -> B the next event can be B -> A
+(AB-BA, turn receiving), B -> Y (AB-BY), X -> A or X -> B (AB-XA,
+AB-XB, turn usurping), X -> Y (AB-XY) or A -> Y (AB-AY, turn
+continuing); a repeat of A -> B is no shift. Shifts to or from the
+group ("0") need events without a receiver, so they stay 0 here.
+Returns {shift: count} in Gibson's order.
+
+**Arguments**
+
+- `events`: an edge field of times, a list of (sender, receiver, time) or a CSV file, as relationalEvents takes them
+
+Example: pShiftCount(time)
+
 ### `publicGoodsEquilibrium(method='specialized', order='degree', start=None, delta=1.0, trials=0, seed=0, name='invests')`
 
 Who invests and who free-rides when effort benefits the neighbours, as
@@ -12547,7 +12630,7 @@ edge. In Edit mode, dragging an edge's end runs it.
 
 Example: reconnectEdge(e, bob, jane)
 
-### `relationalEvents(events, stats=None, covariates=None, controls=None, seed=0)`
+### `relationalEvents(events, stats=None, covariates=None, controls=None, seed=0, ordinal=True, fixed=None, start=None, end=None)`
 
 Fits a relational event model (Butts 2008): why the next event (an
 email, call or message) went from this sender to this receiver rather
@@ -12555,29 +12638,52 @@ than any other pair. Every ordered pair of nodes that takes part in
 some event could have been next; each term below raises or lowers a
 pair's chance, counted over the events strictly before. Prints and
 returns coefficients, standard errors, z, p and exp(coef), the factor
-by which one unit of the term multiplies a pair's rate.
+by which one unit of the term multiplies a pair's rate; AIC, AICc and
+BIC; and, using all pairs, each event's deviance residual and rank
+(1: the model's likeliest pair) and how often the likeliest pair had
+the right sender and receiver.
 
 **Arguments**
 
 - `events`: an edge field of times (numbers or dates): the edges are the events, sender -> receiver; or a list of (sender, receiver, time); or a CSV file of sender,receiver,time rows
-- `stats`: a term name or a list of them, from the table below (default: all)
+- `stats`: a term name or a list of them, from the table below (default: the first five)
 - `covariates`: node fields: a numeric field adds "sender x" and "receiver x" terms, any other adds "same x" (1 when both ends share the value)
-- `controls`: compare each event with this many pairs drawn at random instead of all n(n-1) (case-control sampling: the same coefficients with wider errors); default: all pairs, or sampling chosen for you on big data
+- `controls`: compare each event with this many pairs drawn at random instead of all n(n-1) (case-control sampling: the same coefficients with wider errors); default: all pairs, or sampling chosen for you on big data; ordinal fits only
 - `seed`: random seed for the sampled pairs
+- `ordinal`: true (the default) uses only the order of events; false also uses the waiting times between them (add the "intercept" term for the base rate)
+- `fixed`: {term: coefficient} for terms held at a value instead of fitted
+- `start`: with ordinal=false, when observation began (default: 0, or the first event when times are dates)
+- `end`: with ordinal=false, when observation ended (default: the last event)
 
-Terms:
+Terms (i sends to j; counts are of the events before):
 
 ```
-inertia       i has sent to j before (habit)
-reciprocity   j has sent to i before (returning the favour)
-senderOut     i has sent many events (busy senders)
-receiverIn    j has received many (popular receivers)
-transitivity  how many k with i -> k -> j (a friend's contact)
+inertia       i has sent to j, log(1 + count)
+reciprocity   j has sent to i, log(1 + count)
+senderOut     i has sent, log(1 + count)
+receiverIn    j has received, log(1 + count)
+transitivity  how many k with i -> k -> j, log(1 + count)
+PSAB-BA       the last event was j -> i: an answer (participation
+              shifts after A -> B, X and Y others: PSAB-BY,
+              PSAB-XA, PSAB-XB, PSAB-XY, PSAB-AY)
+RRecSnd       1 / j's rank among those who sent to i, latest first
+RSndSnd       1 / j's rank among those i sent to, latest first
+NIDSnd        events i received / all events (NIDRec: j received;
+              NODSnd, NODRec: sent; NTDegSnd, NTDegRec: both / 2)
+FrPSndSnd     share of i's events sent to j
+FrRecSnd      share of i's received events that came from j
+              (these shares are 1/(n - 1) before there are any)
+OTPSnd        sum over k of the smaller of count(i -> k) and
+              count(k -> j) (ITPSnd: j -> k -> i; ISPSnd: k -> i
+              and k -> j)
+intercept     1 for every pair (the base rate; ordinal=false)
+CovSnd(x)     node field x of i (CovRec(x): of j; CovInt(x): i's
+              plus j's; CovEvent(w): edge field w of an i -> j edge)
+FESnd         a term per sender but the first (FERec, FEInt)
 ```
 
-Counts enter as log(1 + count).
 
-Example: relationalEvents(time, covariates=["dept"])
+Example: relationalEvents(time, stats=["CovInt(icr)", "PSAB-BA", "RRecSnd"])
 
 ### `reloadExtensions()`
 
@@ -13275,6 +13381,29 @@ a table of each one's model statistics.
 - `save`: true saves draw k as state simk (a name instead of sim: that name and k)
 
 Example: simulateERGM(edges + triangle, coef=[-2, 0.3])
+
+### `simulateEvents(model, events=None, coef=None, prefix=None, nodes=None, until=None, seed=None)`
+
+Simulates a relational event sequence from a relationalEvents fit,
+or from terms with coefficients you choose (a model without data).
+Each step draws the next pair with chance proportional to exp(b . x),
+the statistics counted over every event so far, after a waiting time
+with rate the sum of exp(b . x) (after an ordinal fit only the order
+means much). Node and edge covariates are read from the graph's
+fields now, so change a field to simulate an intervention. Returns
+the events as (sender, receiver, time), prefix included.
+
+**Arguments**
+
+- `model`: a relationalEvents result, or a term or list of terms as relationalEvents' stats= takes them
+- `events`: how many new events to draw (default: as many as the fitted data had)
+- `coef`: coefficients: {term: value} replacing some of the fit's (unnamed terms of a list are 0), or a list in the terms' order
+- `prefix`: observed events (as relationalEvents takes them) to continue: kept as they are, new events follow
+- `nodes`: the nodes taking part (nodes or names); default: the fit's, else every node in the graph
+- `until`: stop at this time instead of after `events` events
+- `seed`: random seed
+
+Example: simulateEvents(fit, coef={"PSAB-BA": 0}, seed=1)
 
 ### `simulateTERGM(fit, steps=10, coef=None, monitor=None, save=True, seed=0)`
 
@@ -20322,6 +20451,24 @@ relationalEvents(day, covariates=["team"])
 relationalEvents("events.csv", controls=20)
 ```
 
+**Relational events: relevent's terms, timing, diagnostics**
+
+```python
+fit = relationalEvents(day, stats=["CovInt(icr)", "PSAB-BA", "PSAB-BY", "RRecSnd", "NTDegRec"])
+relationalEvents(day, stats=["intercept", "CovSnd(female)"], ordinal=False)
+fit["ranks"]; fit["match"]; fit["bic"]
+pShiftCount(day)
+```
+
+**Simulate relational events (in-silico experiments)**
+
+```python
+sim = simulateEvents(fit, seed=1)
+simulateEvents(fit, coef={"PSAB-BA": 0})
+simulateEvents(fit, prefix=firstHalf, until=50)
+simulateEvents(["PSAB-BA", "RRecSnd"], coef=[2, 1], events=100)
+```
+
 **Social relations model (sender, receiver, relationship variance)**
 
 ```python
@@ -21623,6 +21770,13 @@ m = model(edges + nodematch(dept))
 f = ergm(m + gwesp(0.5))
 ergm(f.model - gwesp(0.5) + triangle)
 ergmStats(edges + triangle + kstar(2))
+```
+
+**ERGM operators: filters, subgraphs, interactions**
+
+```python
+ergmStats(F(edges, absdiff(grade) < 1) + S(edges + mutual, group == 'Turks'))
+ergm(edges + mutual + Symmetrize(absdiff(grade), 'strong') + nodefactor(grade):nodefactor(sex))
 ```
 
 **Model ties forming and lasting (TERGM)**

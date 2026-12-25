@@ -175,6 +175,10 @@ FIXED = {
     "makeFromTimeSeries.method": ["graphicalVAR", "mlVAR"],
     "financialContagion.model": ["egj", "eisenberg-noe", "debtrank"],
     "temporalPath.kind": ["foremost", "fastest", "shortest"],
+    "makeSnapshots.rule": ["any", "all"],
+    "spellDurations.of": ["edges", "spells", "dyads", "ties", "nodes"],
+    "spellTable.of": ["edges", "nodes"],
+    "plotSpells.of": ["edges", "nodes", "both"],
     "temporalCentrality.kind": ["foremost", "fastest", "shortest"],
     "makeFromPartialCorrelations.method": ["glasso", "pcor", "ggmModSelect", "ising", "mgm"],
     "makeFromPartialCorrelations.correlation": ["pearson", "spearman", "polychoric", "auto"],
@@ -198,7 +202,7 @@ FIXED = {
     "setFormat.format": ["list", "folded", "table", "summary", "count", "plain"],
     "showAs.format": ["list", "folded", "table", "summary", "count", "plain"],
     "similarTo.method": ["jaccard", "dice", "adamic_adar", "regular", "role"],
-    "reciprocity.method": ["arc", "dyad", "node"],
+    "reciprocity.method": ["arc", "dyad", "node", "dyadic", "dyadic.nonnull", "edgewise", "edgewise.lrr", "correlation"],
     "hierarchicalClusters.similarity": ["structural", "rege", "hops"],
     "hierarchicalClusters.linkage": ["average", "single", "complete"],
     "simplify.combine": ["sum", "max", "min", "mean", "first"],
@@ -207,7 +211,7 @@ FIXED = {
 
 # parameters that name an existing field, given as text: offer the graph's fields of that kind
 NODE_FIELD = ["centralityLayout.field", "significanceClusters.initial", "surpriseClusters.initial", "imputeTies.respondent", "networkDensity.x", "networkDensity.y", "networkK.x", "networkK.y", "centralization.field","dualCircleLayout.field", "fitPowerLaw.field", "fitDistribution.field", "revealUpTo.field",
-              "labelCluster.field", "copyColors.field", "readNames.field", "exportDOT.clusters", "exportMermaid.clusters",
+              "labelCluster.field", "copyColors.field", "copyLayout.field", "readNames.field", "exportDOT.clusters", "exportMermaid.clusters",
               "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
               "showDendrogram.field", "sharedItemGroups.field", "cesnaClusters.fields",
               "convolutionClusters.field", "plotParallel.fields", "plotParallel.color", "plotScatterMatrix.fields", "plotUpset.sets", "treemapLayout.size", "hideOverlappingLabels.by",
@@ -218,7 +222,7 @@ NODE_FIELD = ["centralityLayout.field", "significanceClusters.initial", "surpris
               "permutationTest.field", "nodeTTest.y", "nodeTTest.group", "nodeAnova.y", "nodeAnova.group",
               "nodeRegression.y", "autocorrelation.field", "joinCounts.field", "blockDensity.field",
               "metaNetwork.field", "bestClusters.truth"]
-EDGE_FIELD = ["chineseWhispersClusters.weight", "ergm.missing", "ergm.response", "effectiveDistance.weight", "minCostFlow.capacity",
+EDGE_FIELD = ["chineseWhispersClusters.weight", "layoutStates.weight", "ergm.missing", "ergm.response", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
               "weightedBridging.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",
               "pathfinder.weight", "toUndirected.weight", "signedClusters.sign", "signedTriads.sign",
