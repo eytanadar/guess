@@ -519,6 +519,7 @@ def install(session):
         dyads = N * (N - 1) // 2
         mcmc = (int(samples), int(interval or max(50, min(1000, dyads // 20))),
                 int(burnin if burnin is not None else max(2000, min(50000, 5 * dyads))))
+        E.ENGINES_RUN.clear()
         terms, prob, theta, ecov, cov, m, V, r, notes = fit(ego, formula, popsize, ppopsize, mcmc, seed,
                                                             init, maxit, verbose)
         sampled = (f"\n{len(ego)} egos, {int(ego.degrees().sum())} alters; pseudo-population of {N}"
@@ -528,6 +529,7 @@ def install(session):
                                         "fit.ergmCov is the ERGM's alone."],
                   [("ego", prob)], None, r["fixed"])
         f.nodes, f.directed, f.mcmc, f.model = list(range(N)), False, mcmc, formula
+        f.engine = E.engine_used()
         f.eta = E.eta(terms, theta)
         f.statnames = [nm for t in terms for nm in t.names]
         f.samples, f.observed = r.get("samples"), r.get("observed")

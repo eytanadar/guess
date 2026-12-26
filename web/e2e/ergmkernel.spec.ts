@@ -1,0 +1,15 @@
+import { expect, test } from "@playwright/test";
+import { boot, lastError, run } from "./helpers";
+
+// The compiled ERGM sampler (public/kernel/ergm_kernel.wasm, loaded by the worker after igraph):
+// ergm's MCMC runs in it and the fit says so; R's ergm 4.12 on florentine gives edges -1.41, gwesp -0.02.
+test("ergm runs its MCMC in the WebAssembly kernel", async ({ page }) => {
+  await boot(page);
+  await expect.poll(async () => {
+    await run(page, "import guess.ergmkernel as K\nprint('kernel', K.backend() is not None)");
+    return page.locator(".cell").last().textContent();
+  }, { timeout: 60_000 }).toContain("kernel True");
+  await run(page, "makeFromGDF('florentine.gdf')\nf = ergm('edges + gwesp(0.5)', seed=1)\nprint(f.engine, round(f.coef['edges'], 1), round(f.coef['gwesp.fixed.0.5'], 1))");
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText("kernel -1.4 0.0");
+});

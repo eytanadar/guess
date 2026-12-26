@@ -81,7 +81,8 @@ def test_sampler_matches_exact_distribution(directed):
         w.append(np.exp(theta @ s))
     w = np.array(w) / sum(w)
     exact = w @ np.array(stats)
-    _, _, rows = E.simulate(p, theta, 200000, np.random.default_rng(3), every=10)
+    with E.use_engine("python"):                       # the reference; test_ergm_kernel checks the kernel
+        _, _, rows = E.simulate(p, theta, 200000, np.random.default_rng(3), every=10)
     got = np.mean(rows, 0)
     assert np.allclose(got, exact, atol=0.03), (got, exact)
 

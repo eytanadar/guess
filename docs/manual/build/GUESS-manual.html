@@ -12018,7 +12018,7 @@ every node in the graph that is in at least one set)</li>
 this</li>
 <li><code>show</code>: false prints nothing (just returns the rows)</li>
 </ul>
-<h3 id="ergmformula-estimatenone-samples500-intervalnone-burninnone-seed0-bipartitenone-constraintsnone-offsetcoefnone-missingnone-initnone-targetnone-maxitnone-verbosefalse-logliktrue-responsenone-referencenone-layersnone-networksnone-timeout600"><code>ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=None, verbose=False, loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600)</code></h3>
+<h3 id="ergmformula-estimatenone-samples500-intervalnone-burninnone-seed0-bipartitenone-constraintsnone-offsetcoefnone-missingnone-initnone-targetnone-maxitnone-verbosefalse-logliktrue-responsenone-referencenone-layersnone-networksnone-timeout600-engineauto"><code>ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=None, verbose=False, loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600, engine=&#39;auto&#39;)</code></h3>
 <p>Fits an exponential random graph model to the graph: how likely each
 tie is given the rest of the network and the nodes’ fields. A positive
 estimate means networks with more of that statistic are more likely
@@ -12156,6 +12156,10 @@ network (statnet’s gofN)</li>
 600; None: no limit): a fit that hasn’t converged by then stops with an
 error. A model whose simulated networks fill up (or empty out) stops
 sooner, with a message saying it looks degenerate</li>
+<li><code>engine</code>: the MCMC sampler: “auto” (default) the compiled
+one when every term has a compiled version, else Python’s; “python”
+always Python’s; “kernel” the compiled one or an error saying why
+not</li>
 </ul>
 <p>Example: ergm(“edges + nodematch(dept) + gwesp(0.5)”,
 constraints=“bd(maxout=5)”)</p>
@@ -12211,7 +12215,7 @@ closure terms are fitted by MCMC; the rest exactly)</li>
 </ul>
 <p>Example: f = ergmEgo(e, edges + degree(0) + nodematch(race),
 popsize=1000)</p>
-<h3 id="ergmgoffit-samples50-seed0-coefnone-chartfalse-gofnone"><code>ergmGOF(fit, samples=50, seed=0, coef=None, chart=False, GOF=None)</code></h3>
+<h3 id="ergmgoffit-samples50-seed0-coefnone-chartfalse-gofnone-engineauto"><code>ergmGOF(fit, samples=50, seed=0, coef=None, chart=False, GOF=None, engine=&#39;auto&#39;)</code></h3>
 <p>Checks an ERGM fit (Hunter, Goodreau &amp; Handcock 2008): it
 simulates networks from the fitted model (within its constraints) and
 compares them with the observed one: first on the model’s own statistics
@@ -12242,6 +12246,8 @@ N), as ergm.multi’s gofN: rows “<network> <statistic>” with a Pearson
 residual, (observed - simulated mean) / simulated sd. A multilayer fit
 (layers=) gets each layer’s degrees, shared partners and distances
 (“advice.outdegree 3”)</li>
+<li><code>engine</code>: the MCMC sampler, as in ergm: “auto”, “python”
+or “kernel”</li>
 </ul>
 <p>Example: ergmGOF(fit, chart=true)</p>
 <h3 id="ergmmformula-responsenone-familybernoulli-trialsnone-samples1000-burnin10000-interval5-seed0-layouttrue"><code>ergmm(formula, response=None, family=&#39;Bernoulli&#39;, trials=None, samples=1000, burnin=10000, interval=5, seed=0, layout=True)</code></h3>
@@ -17094,7 +17100,7 @@ used</p></li>
 </ul>
 <p>Example: simulateEGP(edges + esp(0), coef=[-2, 0.5], time=100,
 checkpoints=10, ranges=true)</p>
-<h3 id="simulateergmfit-seed0-coefnone-count1-savenone-popsizenone-responsenone-referencenone-monitornone-constraintsnone"><code>simulateERGM(fit, seed=0, coef=None, count=1, save=None, popsize=None, response=None, reference=None, monitor=None, constraints=None)</code></h3>
+<h3 id="simulateergmfit-seed0-coefnone-count1-savenone-popsizenone-responsenone-referencenone-monitornone-constraintsnone-engineauto"><code>simulateERGM(fit, seed=0, coef=None, count=1, save=None, popsize=None, response=None, reference=None, monitor=None, constraints=None, engine=&#39;auto&#39;)</code></h3>
 <p>Replaces the graph’s edges with a network drawn from the fitted
 model, keeping the nodes and their positions, so you can see what the
 model thinks networks like this look like; undo() brings the real edges
@@ -17130,6 +17136,8 @@ e.g. transitiveweights); gives the table as count= does</li>
 <li><code>constraints</code>: more constraints on the draws, as in
 ergm(…, constraints=), on top of the fit’s: “edges” keeps the graph’s
 tie count, “degrees” every degree (binary ergm fits)</li>
+<li><code>engine</code>: the MCMC sampler, as in ergm: “auto”, “python”
+or “kernel”</li>
 </ul>
 <p>Example: simulateERGM(edges + triangle, coef=[-2, 0.3]) Example:
 simulateERGM(“sum + nonzero”, coef=[0.3, -1], response=“nominations”,

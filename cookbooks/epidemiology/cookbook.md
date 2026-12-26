@@ -547,24 +547,24 @@ screen at once, side by side, coloured by role. Most are complete: in
 all of them:
 
 ```python
-hh = ergm('N(edges, ~I(n<=3)+I(n>=5)) + kstar(2) + N(triangles, ~I(n>=6))', networks=network, seed=1)
+hh = ergm('N(edges, ~I(n<=3)+I(n>=5)) + kstar(2) + N(triangles, ~I(n>=6))', networks=network, samples=4096, seed=1)
 hh
 ```
 
 Read the coefficients against a household of four:
 
-- `N(1)~edges`, 0.74, is the baseline log-odds of a contact between two
+- `N(1)~edges`, 0.93, is the baseline log-odds of a contact between two
   members.
-- Households of three or fewer add 1.53: in a small household nearly
-  every pair is in contact. Households of five or more subtract 0.81:
+- Households of three or fewer add 1.42: in a small household nearly
+  every pair is in contact. Households of five or more subtract 0.77:
   bigger households are sparser.
-- `kstar2`, −0.48, makes each further contact a person has a little less
+- `kstar2`, −0.56, makes each further contact a person has a little less
   likely, unless it closes a triangle. Contact doesn't fan out from one
   member to the rest.
-- `N(1)~triangle`, 2.31, is the strongest effect: two members who both
+- `N(1)~triangle`, 2.38, is the strongest effect: two members who both
   had contact with a third are far likelier to have had contact with
   each other. Households mix as a whole, at meals and in shared rooms.
-  In households of six or more that pull is weaker (−0.36): large
+  In households of six or more that pull is weaker (−0.33): large
   households split into smaller groups.
 
 statnet's estimates (0.90, 1.45, −0.79, −0.54, 2.36, −0.34) are each
@@ -575,9 +575,9 @@ ergmGOF(hh, GOF="edges + triangles")
 ```
 
 Each row is one household's count of contacts or triangles, against 50
-households simulated from the model. 15 of the 225 lie outside the
-simulated range, and all 15 have *fewer* contacts than the model gives
-them. Household 221 is a father with three children aged 20, 18 and 10.
+households simulated from the model. 17 of the 225 lie outside the
+simulated range, and all but one have *fewer* contacts than the model
+gives them. Household 221 is a father with three children aged 20, 18 and 10.
 The model expects nearly all six pairs to meet; the diaries record one
 contact, between the father and the youngest. To see such a household,
 centre the view on it and list its members:
@@ -606,11 +606,13 @@ model*](GUESS-for-organizations.html#several-relations-at-once-or-several-organi
 `remove(weekday == True)` in place of `remove(weekday == False)` keeps
 the weekend diaries instead.
 
-**Pitfalls.** The download needs the internet once. The fit takes a
-minute or two. A household outside the range is not necessarily wrong:
-with over 400 rows, a few misses are expected by chance. Here, though,
-the misses all point the same way, so something the model leaves out
-keeps some households apart.
+**Pitfalls.** The download needs the internet once. The fit takes
+several seconds. At the default `samples=500` it is faster, but the
+estimates then shift noticeably from one seed to the next; 4096
+simulated networks per step steadies them. A household outside the
+range is not necessarily wrong: with over 400 rows, a few misses are
+expected by chance. Here, though, the misses nearly all point the same
+way, so something the model leaves out keeps some households apart.
 
 ## Whom to vaccinate first? [Intermediate]{.level}
 

@@ -947,22 +947,22 @@ study analysed and the diaries kept on a weekday:</p>
 household on screen at once, side by side, coloured by role. Most are
 complete: in 174 of the 225, everyone had contact with everyone. Now one
 model for all of them:</p>
-<div class="sourceCode" id="cb18"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>hh <span class="op">=</span> ergm(<span class="st">&#39;N(edges, ~I(n&lt;=3)+I(n&gt;=5)) + kstar(2) + N(triangles, ~I(n&gt;=6))&#39;</span>, networks<span class="op">=</span>network, seed<span class="op">=</span><span class="dv">1</span>)</span>
+<div class="sourceCode" id="cb18"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>hh <span class="op">=</span> ergm(<span class="st">&#39;N(edges, ~I(n&lt;=3)+I(n&gt;=5)) + kstar(2) + N(triangles, ~I(n&gt;=6))&#39;</span>, networks<span class="op">=</span>network, samples<span class="op">=</span><span class="dv">4096</span>, seed<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>hh</span></code></pre></div>
 <p>Read the coefficients against a household of four:</p>
 <ul>
-<li><code>N(1)~edges</code>, 0.74, is the baseline log-odds of a contact
+<li><code>N(1)~edges</code>, 0.93, is the baseline log-odds of a contact
 between two members.</li>
-<li>Households of three or fewer add 1.53: in a small household nearly
-every pair is in contact. Households of five or more subtract 0.81:
+<li>Households of three or fewer add 1.42: in a small household nearly
+every pair is in contact. Households of five or more subtract 0.77:
 bigger households are sparser.</li>
-<li><code>kstar2</code>, −0.48, makes each further contact a person has
+<li><code>kstar2</code>, −0.56, makes each further contact a person has
 a little less likely, unless it closes a triangle. Contact doesn’t fan
 out from one member to the rest.</li>
-<li><code>N(1)~triangle</code>, 2.31, is the strongest effect: two
+<li><code>N(1)~triangle</code>, 2.38, is the strongest effect: two
 members who both had contact with a third are far likelier to have had
 contact with each other. Households mix as a whole, at meals and in
-shared rooms. In households of six or more that pull is weaker (−0.36):
+shared rooms. In households of six or more that pull is weaker (−0.33):
 large households split into smaller groups.</li>
 </ul>
 <p>statnet’s estimates (0.90, 1.45, −0.79, −0.54, 2.36, −0.34) are each
@@ -970,10 +970,10 @@ within one standard error of these. Does the model fit every
 household?</p>
 <div class="sourceCode" id="cb19"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>ergmGOF(hh, GOF<span class="op">=</span><span class="st">&quot;edges + triangles&quot;</span>)</span></code></pre></div>
 <p>Each row is one household’s count of contacts or triangles, against
-50 households simulated from the model. 15 of the 225 lie outside the
-simulated range, and all 15 have <em>fewer</em> contacts than the model
-gives them. Household 221 is a father with three children aged 20, 18
-and 10. The model expects nearly all six pairs to meet; the diaries
+50 households simulated from the model. 17 of the 225 lie outside the
+simulated range, and all but one have <em>fewer</em> contacts than the
+model gives them. Household 221 is a father with three children aged 20,
+18 and 10. The model expects nearly all six pairs to meet; the diaries
 record one contact, between the father and the youngest. To see such a
 household, centre the view on it and list its members:</p>
 <div class="sourceCode" id="cb20"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>center(network <span class="op">==</span> <span class="st">&quot;221&quot;</span>)</span>
@@ -999,10 +999,13 @@ model</em></a>. <code>remove(weekday == True)</code> in place of
 <code>remove(weekday == False)</code> keeps the weekend diaries
 instead.</p>
 <p><strong>Pitfalls.</strong> The download needs the internet once. The
-fit takes a minute or two. A household outside the range is not
-necessarily wrong: with over 400 rows, a few misses are expected by
-chance. Here, though, the misses all point the same way, so something
-the model leaves out keeps some households apart.</p>
+fit takes several seconds. At the default <code>samples=500</code> it is
+faster, but the estimates then shift noticeably from one seed to the
+next; 4096 simulated networks per step steadies them. A household
+outside the range is not necessarily wrong: with over 400 rows, a few
+misses are expected by chance. Here, though, the misses nearly all point
+the same way, so something the model leaves out keeps some households
+apart.</p>
 <h2 data-number="4.3" id="whom-to-vaccinate-first-intermediate"><span class="header-section-number">4.3</span> Whom to vaccinate first?
 <span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <p><strong>You have</strong> enough vaccine for 20% of the school.

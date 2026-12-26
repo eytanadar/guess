@@ -1652,7 +1652,7 @@ f2 = ergm(f1.model + gwesp(0.5))
 f2
 ```
 
-Homophily drops to about 1.6 and closure is clearly positive: part of what
+Homophily drops to about 1.5 and closure is clearly positive: part of what
 looked like "like links to like" was friends of friends meeting. Homophily
 is still large and significant once closure is allowed for.
 
@@ -1678,7 +1678,8 @@ them as statnet's box plots, the observed values as a line over the
 simulated ones. Here it's the two highest
 degrees, 16 and 17: the instructor and the administrator. No term in the
 model makes two people that central. The other misses go with them: more
-members with only two friends, one tie with ten shared partners, and
+members with only two friends, single ties with seven and ten shared
+partners, and
 many more pairs two steps apart than the simulated networks have. To see what the model thinks a
 network like this looks like, draw one, then go back:
 
@@ -1776,8 +1777,8 @@ s2
 
 The script that simulated the school used 2.4 for the same grade, 0.9
 for the same race, 0.5 for the same sex and 0.9 for `gwesp(0.5)`.
-`ergm` recovers 2.55, 0.84, 0.62 and 0.83, each within about one
-standard error. The model with `gwesp` also has a much lower AIC (2293
+`ergm` recovers 2.57, 0.86, 0.64 and 0.83, each within about one
+standard error (sex a little further, 1.3). The model with `gwesp` also has a much lower AIC (2292
 against 2459), even with fewer terms: closure explains structure that
 homophily alone cannot.
 
@@ -1791,8 +1792,8 @@ makes many friends" from "this group's friends are each other".
 `nodematch(race, diff=true, levels=-LARGEST)` and the like drop a level.
 `ergmGOF(s2)` checks the model against the degree distribution and
 shared partners. The workshop's next step, a model on a much larger
-school, takes minutes here: see the pitfalls in [Is it homophily, or
-just friends of friends?](#is-it-homophily-or-just-friends-of-friends-ergm-advanced).
+school (`loadStatnetData("faux.magnolia.high")`, 1461 students), takes
+about five seconds here.
 
 **Pitfalls.** This network is simulated. Use it to learn the method, not
 to say anything about schools. A group with no ties inside (or no ties
@@ -1850,7 +1851,7 @@ f2 = ergmEgo(e, edges + degree(0) + nodematch(race))
 ergmGOF(f2)
 ```
 
-Isolated students are more common than ties alone would predict (+2.01).
+Isolated students are more common than ties alone would predict (+1.93).
 `ergmGOF` simulates whole networks from the fit and compares them with
 the egos' reports: every degree from 0 to 11 is inside the simulated
 range. Degree 12 is the exception: one student named 12 friends, and no
@@ -1873,8 +1874,8 @@ three tables (egos, alters with their ego's id, ties between alters).
 the estimates move.
 
 **Pitfalls.** Closure terms such as `gwesp` need ties between alters,
-which many surveys don't ask about; they also fit slowly (minutes for
-200 egos). Egos must be a random sample of the population. The data
+which many surveys don't ask about; they also fit more slowly (a few seconds
+for 200 egos). Egos must be a random sample of the population. The data
 here are simulated: use them to learn the method.
 
 ## Which ERGM fits better, and can I trust it? [Advanced]{.level}
@@ -1920,8 +1921,8 @@ m3 = ergm(m1.model + nodecov(wealth))
 m2
 ```
 
-In `m2`, the triangle coefficient, 0.14, is small next to its standard
-error (0.54), and the model's AIC (112.1) is worse than the plain random
+In `m2`, the triangle coefficient, 0.20, is small next to its standard
+error (0.59), and the model's AIC (112.1) is worse than the plain random
 graph's (110.1): closure adds nothing here. Wealth does: in `m3` each
 extra thousand lira raises the log-odds of a marriage by 0.0105
 (p = 0.02), and the AIC falls to 107.1. A lower AIC is a better trade between fit and
@@ -1940,7 +1941,7 @@ ergmDiagnostics(m2)
 
 The table gives each statistic's observed value, the sample's mean and
 spread, and the *effective sample size*: how many independent networks
-the correlated sample is worth (here about 200 to 320 of 500). The charts
+the correlated sample is worth (here about 140 to 330 of 500). The charts
 show each statistic's trace over the sample and its spread, with the
 observed value dashed. A trace that wanders off, or an effective size of
 a few dozen, means the estimates can't be trusted yet: fit again with a
@@ -2056,11 +2057,12 @@ Outcasts, the smallest, were the closest.
 
 **How it works.** Krivitsky (2012) extends the ERGM from ties to counts:
 the probability of a whole set of counts is the reference distribution
-reweighted by e^(coefficients · statistics)^. There's no logistic-regression
-shortcut for counts, so every fit is by MCMC: the sampler raises or
-lowers one pair's count at a time and the estimates are adjusted until
-the simulated statistics match the observed ones. The fit starts from a
-quick approximation (contrastive divergence), as statnet does. The
+reweighted by e^(coefficients · statistics)^. When every term depends
+on one pair alone, as in both models here, the fit is exact. Otherwise
+it is by MCMC: the sampler raises or lowers one pair's count at a time
+and the estimates are adjusted until the simulated statistics match the
+observed ones, starting from the exact fit of the terms that depend on
+one pair alone. The
 log-likelihood is measured against the reference, so compare AICs only
 between models with the same reference.
 
@@ -2076,7 +2078,7 @@ and the like counts ties instead of adding up their values. A term such as
 simulated counts into `weight`.
 
 **Pitfalls.** Count fits are slower than binary ones: the models here
-take seconds, and `transitiveweights` on karate about two minutes. A model
+take seconds, and `transitiveweights` on karate about a minute and a half. A model
 with too many structural terms can fail to mix, in statnet as well as here:
 when `ergm` says the fit did not converge, drop a term or check
 `ergmDiagnostics`. `missing=` and the `edges` and `degrees` constraints
@@ -2346,7 +2348,7 @@ egpHazard(fit, duration=12, toggles="nulls") >> table
 
 `egpHazard` lists each pair's rate on the log scale, fastest first;
 `toggles="nulls"` keeps only pairs without a tie. Every pair is at about
-−3.93, a wait of about 51 time units: the fitted `gwesp` coefficient is
+−3.9 (−3.86 to −3.93), a wait of about 50 time units: the fitted `gwesp` coefficient is
 close to 0, so the marriages show no pull toward closing triangles, and
 no unmarried pair is much likelier than another. To see what closure
 would do, give it a coefficient yourself:
@@ -2365,15 +2367,15 @@ simulateEGP(fit, duration=12, time=120, checkpoints=12, ranges=true, seed=3)
 spellDurations("spells")
 ```
 
-382 ties formed or ended over 120 time units, and every 10 units a state
+395 ties formed or ended over 120 time units, and every 10 units a state
 was saved (`sim1` to `sim12`). The table holds the counts at each
-checkpoint: the network wanders between 9 and 24 ties, around
+checkpoint: the network wanders between 9 and 26 ties, around
 the 20 the families actually had. Over a longer run (`time=1000`) the
-average is 19.4, near the 20 the model expects. `ranges=true` wrote
+average is 20.3, near the 20 the model expects. `ranges=true` wrote
 the history as spells, so the tools of [How long do ties last, and who
 can reach whom in
 time?](#how-long-do-ties-last-and-who-can-reach-whom-in-time-advanced)
-apply: the 213 spells lasted 9.6 on average, short of 12 because
+apply: the 216 spells lasted 10.5 on average, short of 12 because
 spells cut by the end of the run are counted as they stand.
 
 **How it works.** The simulation waits an exponential time at the total
@@ -2497,9 +2499,9 @@ b
 ```
 
 The posterior mean for `edges` is −1.45, with 95% of the posterior
-between −2.17 and −0.84. For `gwesp` it is −0.06, between −0.64 and
-0.46: the marriages give no sign of a pull toward triangles, either way.
-`ergm` gives nearly the same point estimates (−1.45 and 0.00); what
+between −2.15 and −0.88. For `gwesp` it is −0.06, between −0.49 and
+0.37: the marriages give no sign of a pull toward triangles, either way.
+`ergm` gives nearly the same point estimates (−1.45 and 0.02); what
 `bergm` adds is a range that doesn't assume a large sample.
 
 ```python
@@ -2522,10 +2524,11 @@ is healthy.
 
 **Variations.** `priorMean=[-1, 0]` and `priorSD=[2, 1]` set an
 informative prior. `iterations=1000` (the default) gives smoother
-posteriors and takes a few minutes here. `simulateERGM(b)` simulates at
+posteriors and still takes about a second here. `simulateERGM(b)` simulates at
 the posterior mean.
 
-**Pitfalls.** It is slow: each step simulates a network. Curved terms
+**Pitfalls.** It is slower than `ergm`, since each step simulates a
+network, and on larger networks it can take minutes. Curved terms
 with an estimated decay and offsets aren't supported yet. Check the
 trace plots before reading the numbers.
 

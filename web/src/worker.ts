@@ -119,6 +119,15 @@ __x.boot(session, records=json.loads(__ext_list), folder=${DESKTOP ? JSON.string
   p.loadPackage(["igraph"])
     .then(() => p.runPython("import importlib; importlib.invalidate_caches()"))
     .catch((e: unknown) => console.warn("igraph did not load; GUESS uses networkx/numpy instead", e))
+    // then the compiled ERGM sampler (about 20 KB, built from py/guess/kernel/ergm_kernel.c):
+    // py/guess/ergmkernel.py calls its exports; until it's here ergm uses Python's sampler
+    .then(() => fetch(new URL("../kernel/ergm_kernel.wasm", self.location.href)))
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then((b) => WebAssembly.instantiate(b))
+    .then(({ instance }) => {
+      (self as unknown as { guessErgmKernel: unknown }).guessErgmKernel = instance.exports;
+    })
+    .catch((e: unknown) => console.warn("the ERGM kernel did not load; ergm uses its Python sampler", e))
     // then Graphviz (WebAssembly, about 0.8 MB): Python calls it synchronously (py/guess/gv.py)
     .then(() => import("@hpcc-js/wasm-graphviz"))
     .then(({ Graphviz }) => Graphviz.load())

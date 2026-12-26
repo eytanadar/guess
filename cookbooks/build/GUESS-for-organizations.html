@@ -741,13 +741,13 @@ with a direct tie i → j: if I ask you and you ask her, I ask her too. A
 so the three asks go round in a circle. A hierarchy has many of the
 first and few of the second.</p>
 <p>That is what the 21 managers show. Transitive closure is positive
-(1.11, p = 0.005) and cyclic closure strongly negative (−0.51, p &lt;
+(0.94, p = 0.006) and cyclic closure strongly negative (−0.54, p &lt;
 0.001): advice runs along chains and almost never loops back. Vice
 presidents (level 2) are asked more than managers (1.25, p &lt; 0.001);
 the president, a single person, can’t be told apart from the managers (p
-= 0.07). Asking back (mutual, 0.83) is still common, and once the
-structure is accounted for, sharing a department adds little (0.36, p =
-0.13). The estimates come from simulation and move a little between
+= 0.29). Asking back (mutual, 0.75) is still common, and once the
+structure is accounted for, sharing a department adds little (0.22, p =
+0.38). The estimates come from simulation and move a little between
 seeds; the signs and sizes above hold across them.</p>
 <p><strong>Variations.</strong> <code>type=&quot;OSP&quot;</code> (two people who
 ask the same person) and <code>type=&quot;ISP&quot;</code> (two people asked by
@@ -757,8 +757,8 @@ open two-paths directly. For a model of who asks whom across ranks with
 no dependence between ties, <code>nodemix(level)</code> gives a term for
 every pair of levels (the first is the baseline), and is exact.</p>
 <p><strong>Pitfalls.</strong> The two closure terms are correlated; read
-them together. With 21 people, the fit takes a few seconds; on networks
-of thousands it takes minutes. Check the fit with
+them together. With 21 people, the fit takes under a second; on networks
+of thousands it takes seconds to minutes. Check the fit with
 <code>ergmGOF(f)</code>.</p>
 <p><strong>See also.</strong> <a href="GUESS-for-sna.html#is-it-homophily-or-just-friends-of-friends-ergm-advanced"><em>SNA:
 Is it homophily, or just friends of friends? (ERGM)</em></a>.</p>
@@ -849,7 +849,7 @@ however many organizations took part (−1 would be exactly that).
 Organizations with the same sponsor work together more in every
 emergency (+0.26). <code>ergmGOF</code> checks each network: size alone
 misses most of them. Mount St Helens had 123 ties where the model
-expects 175, the Lake Pomona flood 148 against 119. Something besides
+expects 177, the Lake Pomona flood 148 against 120. Something besides
 size set how connected each response was.</p>
 <p><strong>How it works.</strong> The layers are stacked into one
 network with a copy of the nodes for each relation, and <code>L</code>
@@ -868,7 +868,7 @@ small networks their own coefficients.
 <code>relation</code>.</p>
 <p><strong>Pitfalls.</strong> Models with cross-layer terms are fitted
 by simulation and take longer as layers grow: the same model on the law
-firm’s 71 attorneys takes a few minutes. <code>layers=</code> and
+firm’s 71 attorneys takes about two minutes. <code>layers=</code> and
 <code>networks=</code> can’t yet be combined in one model.</p>
 <h2 data-number="2.10" id="who-emails-whom-next-advanced"><span class="header-section-number">2.10</span> Who emails whom next?
 <span class="level" data-level="Advanced" title="Advanced level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Advanced level" stroke="currentColor" stroke-width="1"><title>Advanced level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="currentColor" /></svg></span></h2>

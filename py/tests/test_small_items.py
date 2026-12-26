@@ -139,7 +139,7 @@ registerTerm("outdeg_t", lambda A, k: (A.sum(1) >= k).sum(), lambda A, i, j, k: 
         "outdeg_t.5": val(s, "ergmStats(odegrange(5))")["odeg5+"]}
     assert val(s, "ergmStats(edges + closedties_t)") == {"edges": 88, "closedties_t": 69}       # code form
     mine = val(s, "ergm(edges + mutual + closedties_t, seed=1)")
-    theirs = val(s, "ergm(edges + mutual + transitiveties, seed=1)")
+    theirs = val(s, "ergm(edges + mutual + transitiveties, seed=1, engine=\"python\")")
     assert list(mine.coef.values()) == pytest.approx(list(theirs.coef.values()))
     fitted = val(s, 'ergm("edges + outdeg_t(5)", estimate="MPLE")')
     assert "outdeg_t.5" in fitted.coef

@@ -48,6 +48,8 @@ from .model import check_time as session_time
 
 MAX_NODES = 3000
 DEADLINE = [None]          # (time.monotonic() to stop at, seconds): ergm(timeout=)
+ENGINE = ["auto"]          # ergm(engine=): "auto" (the compiled kernel when it can), "python" or "kernel"
+ENGINES_RUN = set()        # which samplers ran since use_engine() began: the fit reports it
 
 
 def check_time():
@@ -69,6 +71,43 @@ def deadline(timeout):
         yield
     finally:
         DEADLINE[0] = None
+
+
+@contextmanager
+def use_engine(name):
+    if name not in ("auto", "python", "kernel"):
+        raise GuessError('engine should be "auto", "python" or "kernel"')
+    old = ENGINE[0]
+    ENGINE[0] = name
+    ENGINES_RUN.clear()
+    try:
+        yield
+    finally:
+        ENGINE[0] = old
+
+
+def engine_used():
+    """"kernel", "python", both joined by +, or None (no MCMC ran)."""
+    return "+".join(sorted(ENGINES_RUN)) or None
+
+
+def engine_arg(fn):
+    """Runs fn under use_engine(its engine= argument)."""
+    import functools
+    import inspect
+    sig = inspect.signature(fn)
+
+    @functools.wraps(fn)
+    def run(*args, **kw):
+        with use_engine(sig.bind(*args, **kw).arguments.get("engine", "auto")):
+            return fn(*args, **kw)
+    return run
+
+
+def _python_sampler(why):
+    if ENGINE[0] == "kernel":
+        raise GuessError(f'engine="kernel": {why}; engine="auto" uses Python\'s sampler for it')
+    ENGINES_RUN.add("python")
 
 
 # ---- terms -------------------------------------------------------------------------
@@ -3104,6 +3143,15 @@ def simulate(problem, theta, steps, rng, start=None, every=0, cap=None):
     count or the degrees. theta: the statistics' weights (eta). Returns (network, statistic
     changes from start) and, with every > 0, the changes after each `every` steps. cap: stop
     with DEGENERATE once the free ties outnumber it (statnet's density guard, checked as it goes)."""
+    from . import ergmkernel
+    why = "engine=\"python\"" if ENGINE[0] == "python" else ergmkernel.unsupported(problem, theta)
+    if why is None:
+        out = ergmkernel.simulate(problem, theta, steps, rng, start, every, cap)
+        if out is not None:
+            ENGINES_RUN.add("kernel")
+            return out
+        why = "no compiled kernel here (no C compiler, or the page hasn't loaded it yet)"
+    _python_sampler(why)
     if isinstance(problem, ValuedProblem):
         return _simulate_valued(problem, theta, steps, rng, start, every)
     if problem.proposal != "tnt":
@@ -3744,7 +3792,9 @@ def _p(z):
 
 class Fit:
     """An ERGM or STERGM fit: .coef, .se, .table (rows), .method; print it for the summary.
-    fixed marks offset coefficients (given, not estimated); nobs (observed dyads) gives BIC."""
+    fixed marks offset coefficients (given, not estimated); nobs (observed dyads) gives BIC;
+    engine: the MCMC sampler that ran ("kernel", "python"; None: no MCMC)."""
+    engine = None
 
     def __init__(self, title, names, theta, cov, method, notes, parts, loglik=None, fixed=None, nobs=None):
         self.title, self.names, self.method, self.notes, self.parts = title, names, method, notes, parts
@@ -3764,7 +3814,8 @@ class Fit:
 
     def __repr__(self):
         w = max(len(r["term"]) for r in self.table) + 2
-        lines = [self.title, f"Estimated by {self.method}.", "",
+        how = {"kernel": ", compiled sampler", "python": ", Python sampler"}.get(self.engine, "")
+        lines = [self.title, f"Estimated by {self.method}{how}.", "",
                  f"{'':{w}}{'estimate':>10}{'std.error':>11}{'z':>9}{'p':>9}"]
         for r in self.table:
             z = "" if r["z"] is None else f"{r['z']:.2f}"
@@ -4417,7 +4468,7 @@ def install(session):
     @takes_formula(formula="terms", constraints="constraints")
     def ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None,
              constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=None, verbose=False,
-             loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600):
+             loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600, engine="auto"):
         """Fits an exponential random graph model to the graph: how likely each
         tie is given the rest of the network and the nodes' fields. A positive
         estimate means networks with more of that statistic are more likely
@@ -4591,6 +4642,10 @@ def install(session):
                        stops with an error. A model whose simulated
                        networks fill up (or empty out) stops sooner, with
                        a message saying it looks degenerate
+            engine     the MCMC sampler: "auto" (default) the compiled one
+                       when every term has a compiled version, else
+                       Python's; "python" always Python's; "kernel" the
+                       compiled one or an error saying why not
 
         Example: ergm("edges + nodematch(dept) + gwesp(0.5)", constraints="bd(maxout=5)")"""
         formula = as_formula(formula)
@@ -4603,7 +4658,7 @@ def install(session):
             raise GuessError("a multi-network model (networks=) isn't for two-mode networks yet")
         if response is not None:
             return valued_ergm(formula, response, reference, estimate, samples, interval, burnin, seed, bipartite,
-                               constraints, offsetCoef, missing, init, target, maxit, verbose, loglik, timeout)
+                               constraints, offsetCoef, missing, init, target, maxit, verbose, loglik, timeout, engine)
         if reference is not None:
             raise GuessError("reference= is for valued models: give the edge field with response=")
         g, nodes, A, directed = network()
@@ -4623,7 +4678,7 @@ def install(session):
             constraints, A, nodes, directed, lambda name, numeric: _values(g, nodes, name, numeric), rel, miss, mode1)
         prob = Problem(A, free & cfree, terms, directed, proposal, bounds, miss)
         samples, interval, burnin = mcmc_defaults(len(A), samples, interval, burnin)
-        with deadline(timeout):
+        with deadline(timeout), use_engine(engine):
             r = _estimate([prob], estimate, samples, interval, burnin, seed, offsetCoef, init, target, maxit, verbose,
                           loglik)
         title = (f"ERGM: {formula}\n{len(nodes)} nodes, {int(A.sum() if directed else A.sum() / 2)} ties, "
@@ -4636,7 +4691,7 @@ def install(session):
         fit.eta = eta(terms, fit.theta)
         fit.statnames = [nm for t in terms for nm in t.names]
         fit.samples, fit.observed = r.get("samples"), r.get("observed")
-        fit.model, fit.multi = formula, multi
+        fit.model, fit.multi, fit.engine = formula, multi, engine_used()
         return fit
 
     def two_mode(g, nodes, A, bipartite):
@@ -4668,7 +4723,7 @@ def install(session):
         return f, Y
 
     def valued_ergm(formula, response, reference, estimate, samples, interval, burnin, seed, bipartite,
-                    constraints, offsetCoef, missing, init, target, maxit, verbose, loglik, timeout):
+                    constraints, offsetCoef, missing, init, target, maxit, verbose, loglik, timeout, engine):
         from .model import EDGE, as_field
         for name, v in (("missing", missing), ("target", target)):
             if v is not None:
@@ -4694,7 +4749,7 @@ def install(session):
         prob = ValuedProblem(Y, free & cfree, terms, directed, ref)
         ref.check(Y, prob.free)
         samples, interval, burnin = mcmc_defaults(len(nodes), samples, interval, burnin, valued=True)
-        with deadline(timeout):
+        with deadline(timeout), use_engine(engine):
             r = _estimate_valued([prob], samples, interval, burnin, seed, offsetCoef, init, maxit, verbose, loglik)
         m = _pairs(len(Y), directed)
         title = (f"ERGM: {formula}\n{len(nodes)} nodes, {int((Y[m] != 0).sum())} nonzero ties, "
@@ -4706,7 +4761,7 @@ def install(session):
         fit.eta = eta(terms, fit.theta)
         fit.statnames, fit.samples, fit.observed = r["statnames"], r["samples"], r["observed"]
         fit.response, fit.reference = f.name, ref.name
-        fit.model = formula
+        fit.model, fit.engine = formula, engine_used()
         return fit
 
     def missing_dyads(g, nodes, directed, missing):
@@ -4794,6 +4849,7 @@ def install(session):
                          Persist(edges) when ties last 10 steps on average
 
         Example: tergm(Form(edges + nodematch(dept)) + Persist(edges), states=["s1", "s2", "s3"])"""
+        ENGINES_RUN.clear()
         if estimate == "EGMME" or targets is not None or target is not None:
             if estimate != "EGMME" or persistence is not None or states is not None or targets is None:
                 raise GuessError('tergm(model, estimate="EGMME", targets=...) fits one network: the graph '
@@ -4884,6 +4940,7 @@ def install(session):
                  else f"TERGM: {model}\n{where}")
         fit = Fit(title, names, theta, cov, method, notes, parts, ll, fixed, n_form + n_pers)
         fit.directed, fit.mcmc, fit.model, fit.ops = directed, (samples, interval, burnin), model, ops
+        fit.engine = engine_used()
         fit.formulas = tuple(f for _, f in ops)
         fit.eta, fit.statnames, fit.waves = eta(terms0, theta), [nm for t in terms0 for nm in t.names], waves
         fit.samples, fit.observed = S, O
@@ -5270,7 +5327,8 @@ def install(session):
 
     @cmd
     @takes_formula(fit="terms", GOF="terms")
-    def ergmGOF(fit, samples=50, seed=0, coef=None, chart=False, GOF=None):
+    @engine_arg
+    def ergmGOF(fit, samples=50, seed=0, coef=None, chart=False, GOF=None, engine="auto"):
         """Checks an ERGM fit (Hunter, Goodreau & Handcock 2008): it simulates
         networks from the fitted model (within its constraints) and compares
         them with the observed one: first on the model's own statistics
@@ -5302,6 +5360,8 @@ def install(session):
                      simulated sd. A multilayer fit (layers=) gets each
                      layer's degrees, shared partners and distances
                      ("advice.outdegree 3")
+            engine   the MCMC sampler, as in ergm: "auto", "python" or
+                     "kernel"
 
         Example: ergmGOF(fit, chart=true)"""
         fit = as_fit(fit, coef, "ergmGOF")
@@ -5567,8 +5627,9 @@ def install(session):
 
     @cmd
     @takes_formula(fit="terms", monitor="terms", constraints="constraints")
+    @engine_arg
     def simulateERGM(fit, seed=0, coef=None, count=1, save=None, popsize=None, response=None, reference=None,
-                     monitor=None, constraints=None):
+                     monitor=None, constraints=None, engine="auto"):
         """Replaces the graph's edges with a network drawn from the fitted
         model, keeping the nodes and their positions, so you can see what the
         model thinks networks like this look like; undo() brings the real
@@ -5604,6 +5665,8 @@ def install(session):
                          constraints=), on top of the fit's: "edges"
                          keeps the graph's tie count, "degrees" every
                          degree (binary ergm fits)
+            engine     the MCMC sampler, as in ergm: "auto", "python" or
+                       "kernel"
 
         Example: simulateERGM(edges + triangle, coef=[-2, 0.3])
         Example: simulateERGM("sum + nonzero", coef=[0.3, -1], response="nominations", count=1000, monitor="transitiveweights")"""

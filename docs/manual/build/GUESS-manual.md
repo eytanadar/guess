@@ -8977,7 +8977,7 @@ over all sets tested). Returns all rows as dicts, best first.
 - `smallest`: skip sets with fewer background members than this
 - `show`: false prints nothing (just returns the rows)
 
-### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=None, verbose=False, loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600)`
+### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=None, verbose=False, loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600, engine='auto')`
 
 Fits an exponential random graph model to the graph: how likely each
 tie is given the rest of the network and the nodes' fields. A positive
@@ -9010,6 +9010,7 @@ others; see the manual), up to 3000 nodes.
 - `layers`: a multilayer model (Krivitsky, Koehly & Marcum 2020; statnet's ergm.multi): the edge field whose values are the layers (relation = advice, friends, ...), one network per value on the same nodes, or a list of 0/1 edge fields, a layer each (layers=[advice, friendship, cowork], as loadStatnetData("Lazega") gives them). Terms inside L(terms, layer) count on one layer, e.g. L(edges, friends), or on a logical one: advice & friends (both), advice | friends (either), advice & ~friends (not), xor(a, b), t(advice) (reversed), sums and comparisons ((a + b + c) > 1); a list, L(edges, [advice, friends]), sums the layers, and L(edges) counts on every layer. Cross-layer terms: CMBL(layers) (Conway-Maxwell-Binomial dependence of a dyad's layers), mutualL([a, b]) (a tie in a reciprocated in b), twostarL([a, b], "out") (two-stars across layers; "in", "path"). A term outside L is summed over the layers, as statnet's
 - `networks`: a model of several networks (Krivitsky, Coletti & Hens 2023; ergm.multi's Networks): the node field saying which network each node is in (no ties between networks). N(terms) sums the terms over the networks (one pooled coefficient); N(terms, ~lm) makes the coefficients depend on network covariates, an R-style formula of n (the network's size) and node fields with one value per network: N(edges, ~log(n)), N(edges, ~I(n <= 20) + region), N(mutual, ~0 + factor(network)) (one coefficient per network). ergmGOF(fit) checks each network (statnet's gofN)
 - `timeout`: the most seconds the fit may take (default 600; None: no limit): a fit that hasn't converged by then stops with an error. A model whose simulated networks fill up (or empty out) stops sooner, with a message saying it looks degenerate
+- `engine`: the MCMC sampler: "auto" (default) the compiled one when every term has a compiled version, else Python's; "python" always Python's; "kernel" the compiled one or an error saying why not
 
 Example: ergm("edges + nodematch(dept) + gwesp(0.5)", constraints="bd(maxout=5)")
 
@@ -9063,7 +9064,7 @@ and simulateERGM take the fit. Undirected only.
 
 Example: f = ergmEgo(e, edges + degree(0) + nodematch(race), popsize=1000)
 
-### `ergmGOF(fit, samples=50, seed=0, coef=None, chart=False, GOF=None)`
+### `ergmGOF(fit, samples=50, seed=0, coef=None, chart=False, GOF=None, engine='auto')`
 
 Checks an ERGM fit (Hunter, Goodreau & Handcock 2008): it simulates
 networks from the fitted model (within its constraints) and compares
@@ -9086,6 +9087,7 @@ before it and compares the model's statistics, a row per transition
 - `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
 - `chart`: true also draws statnet's GOF plot: a panel per kind of statistic, the simulated values as boxes and the observed ones as a black line through them
 - `GOF`: for a multi-network fit (networks=), the statistics to check in each network (default: the model's own, inside N), as ergm.multi's gofN: rows "<network> <statistic>" with a Pearson residual, (observed - simulated mean) / simulated sd. A multilayer fit (layers=) gets each layer's degrees, shared partners and distances ("advice.outdegree 3")
+- `engine`: the MCMC sampler, as in ergm: "auto", "python" or "kernel"
 
 Example: ergmGOF(fit, chart=true)
 
@@ -13903,7 +13905,7 @@ number of events biases the last network.
 
 Example: simulateEGP(edges + esp(0), coef=[-2, 0.5], time=100, checkpoints=10, ranges=true)
 
-### `simulateERGM(fit, seed=0, coef=None, count=1, save=None, popsize=None, response=None, reference=None, monitor=None, constraints=None)`
+### `simulateERGM(fit, seed=0, coef=None, count=1, save=None, popsize=None, response=None, reference=None, monitor=None, constraints=None, engine='auto')`
 
 Replaces the graph's edges with a network drawn from the fitted
 model, keeping the nodes and their positions, so you can see what the
@@ -13927,6 +13929,7 @@ a table of each one's model statistics.
 - `reference`: with response=, the reference measure, as in ergm ("Poisson" by default, "Binomial(3)", ...)
 - `monitor`: more terms to count on each draw, columns after the model's (valued terms for a valued model, e.g. transitiveweights); gives the table as count= does
 - `constraints`: more constraints on the draws, as in ergm(..., constraints=), on top of the fit's: "edges" keeps the graph's tie count, "degrees" every degree (binary ergm fits)
+- `engine`: the MCMC sampler, as in ergm: "auto", "python" or "kernel"
 
 Example: simulateERGM(edges + triangle, coef=[-2, 0.3])
 Example: simulateERGM("sum + nonzero", coef=[0.3, -1], response="nominations", count=1000, monitor="transitiveweights")

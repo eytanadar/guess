@@ -71,7 +71,7 @@ def test_multilayer_fits_match_r(ht):
 def test_one_layer_or_one_network_is_the_single_network_fit(ht):
     s = _load("org-hightech.gdf")
     assert s.run("Node.net = 'all'\nEdge.one = 'x'"), s.rec.of("error")
-    kw = "samples=100, seed=3, loglik=false"
+    kw = "samples=100, seed=3, loglik=false, engine='python'"     # one sampler: L() has no compiled version
     single = ev(s, f'ergm("edges + mutual", {kw})')
     pooled = ev(s, f'ergm("N(edges + mutual)", networks=net, {kw})')
     layered = ev(s, f'ergm("L(edges + mutual)", layers=one, {kw})')
