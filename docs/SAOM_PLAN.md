@@ -104,10 +104,9 @@ estimates within 0.07 s.e., s.e. within 10%, overall maximum convergence ratios
 0.10-0.22 (RSiena 0.09-0.20). Deviations: unconditional estimation only (rate as a
 parameter); derivatives by score functions with a 100-run phase 1; target statistics equal
 RSiena's except cycle3 (RSiena reports a third of the sum of the actors' statistics; same
-estimates), the sqrt degree effects (ours are RSiena's internal parameter 1, its default
-for outPopSqrt/inActSqrt is 0, the start-of-period degrees), and the maintenance statistic
-of non-dyadic effects (ours: minus the change statistics of the ties dropped, at the
-period's start; RSiena's matches this for dyadic effects such as recip). Degree-dependent
+estimates), and the sqrt degree effects (ours are RSiena's internal parameter 1, its default
+for outPopSqrt/inActSqrt is 0, the start-of-period degrees). The creation and maintenance
+statistics of non-dyadic effects differed too; fixed in step 2 (see there). Degree-dependent
 rate effects wait for step 4. The ministep loop is numpy, one step for all runs at once:
 an s50 fit takes 20-30 s (RSiena about 7 s).
 - **Data model.** Waves as saved states of one graph; the outcome is a
@@ -150,6 +149,76 @@ an s50 fit takes 20-30 s (RSiena about 7 s).
 - Check against the manual's s50 alcohol model. This is the step that
   answers the question SAOMs are best known for: do friends become alike,
   or do alike people become friends?
+
+Status: built 2026-12-26 (`py/guess/saom.py`, `tests/test_saom.py`). In the DSL,
+`saom(outdegree + recip + transTrip + egoX(drink) + altX(drink) + simX(drink) +
+Behaviour(drink, linear + quad + avSim), waves=[...])`: `Behaviour(field, effects)` is a
+term of the one formula (several `Behaviour` terms of the same field merge, so `s.model +
+Behaviour(drink, totSim)` adds an effect); its field is an integer node field read from each
+saved state (`waves=` is required: makeFromWaves keeps only one wave's node values). Effects
+linear, quad, avSim, totSim, avAlt, indeg, outdeg, effFrom(v), and `fix(...)` inside; egoX,
+altX, simX, sameX and egoXaltX of the behaviour field follow its current values during
+simulation. One rate per period for the behaviour (keys `rate drink 1`, ...), effect keys
+`drink: avSim`. `simulateSAOM` writes the simulated behaviour into the saved states. The
+behaviour is centered by the mean of the waves' means, moves within its observed range,
+and its similarity uses the observed range and the mean similarity over the waves that
+start a period. Target statistics follow RSiena's, which we checked on s50: network
+statistics take the behaviour at the period's start, behaviour statistics the network at
+the start (Snijders, Steglich & Schweinberger 2007), and the behaviour rate's target is the
+total absolute change. Checked against RSiena 1.6.6 on s50 (outdegree, recip, transTrip,
+egoX/altX/simX alcohol; behaviour linear, quad, avSim; 5 seeds each, `cond=FALSE`):
+
+| effect | RSiena (5 seeds) | GUESS (5 seeds) | diff / s.e. | s.e. RSiena / GUESS |
+|---|---|---|---|---|
+| rate 1, 2 | 6.53, 5.13 | 6.45, 5.12 | -0.07, 0.00 | 1.16, 0.83 / 1.11, 0.90 |
+| outdegree | -2.753 | -2.756 | -0.02 | 0.144 / 0.138 |
+| recip | 2.370 | 2.374 | +0.02 | 0.204 / 0.198 |
+| transTrip | 0.621 | 0.618 | -0.03 | 0.080 / 0.080 |
+| egoX(alc), altX(alc) | 0.054, -0.061 | 0.052, -0.062 | -0.01, -0.01 | 0.118, 0.110 / 0.120, 0.114 |
+| simX(alc) | 1.379 | 1.393 | +0.02 | 0.599 / 0.620 |
+| alc rate 1, 2 | 1.338, 1.830 | 1.338, 1.823 | 0.00, -0.01 | 0.356, 0.503 / 0.361, 0.526 |
+| alc linear | 0.376 | 0.372 | -0.02 | 0.176 / 0.176 |
+| alc quad | -0.073 | -0.072 | +0.01 | 0.108 / 0.106 |
+| alc avSim | 3.92 | 3.96 | +0.02 | 2.20 / 2.29 |
+
+Estimates within 0.07 s.e., s.e. within 10%, overall maximum convergence ratios 0.12-0.19
+(RSiena 0.14-0.17), convergence t-ratios at most 0.104 (RSiena 0.079). An s50 co-evolution
+fit takes about 60 s (RSiena 11 s): the same numpy ministep loop, now with 13 parameters.
+Deviations:
+- totSim: with linear + quad + totSim RSiena stops on 6 of 8 seeds (the behaviour rate
+  passes thetaBound = 50); its 2 converged runs give behaviour rates 3.6/5.4 (s.e. 4-6),
+  linear 0.25, quad -0.10, totSim 1.21, while ours converge on all 5 seeds to rates
+  1.32/1.82, linear 0.38, quad -0.078, totSim 1.45 (network effects agree). RSiena's targets
+  equal ours, but its simulations differ: at fixed parameters (`simOnly`) its behaviour
+  changes fall steeply with the totSim parameter while ours barely do. Every RSiena
+  statistic we tried at totSim = -1, 1.26 and 3 is reproduced by our simulation if each
+  move of an actor (up or down, not staying) costs an extra totSim parameter x mean
+  similarity x outdegree, which is what an uncentered statistic for one option and a
+  centered one for another would give. That reading of RSiena's output is a guess; we keep
+  the manual's definition (in which the centering cancels from every change), so totSim
+  estimates are not comparable with RSiena 1.6.6's. avSim agrees (above).
+- Not yet: several behaviours, rate effects of or on the behaviour, creation/maintenance
+  behaviour effects, interactions inside Behaviour, missing behaviour values, and RSiena's
+  up-only/down-only periods (a behaviour that only rises in a period).
+
+Creation and maintenance (endowment) statistics, fixed here: the manual defines the
+creation and endowment functions by the same effects as the evaluation function
+(sections 2.1.2 and 13.1.4: creation uses f + c, dissolution f + e), which our ministeps
+already did, but gives no formula for their target statistics. RSiena's targets on s50
+(13 effects, each as creation and as endowment) all match one rule: write the effect as
+s_i(x) = sum_j x_ij w_ij(x); the creation statistic sums w_ij over the ties made, at the
+period's end, and the maintenance statistic is minus the sum of w_ij over the ties dropped,
+at the period's start; weights of the ego alone (inAct, inActSqrt, outAct, outActSqrt) are
+taken at the start for creation too. For dyadic effects w_ij is the change statistic, so
+nothing changed for recip; for transTrip w_ij is the two-paths i -> h -> j only (the change
+statistic also counts the triplets where i -> j is the first leg), hence the old -137
+against RSiena's -74 for maintenance(transTrip); likewise transTies, gwespFF, outAct and
+outActSqrt, and the creation statistics of transTrip and the ego-degree effects. All 26
+now equal RSiena's (cycle3 still 3 times). With outdegree + recip + transTrip +
+maintenance(transTrip) (3 seeds each) we get transTrip 1.19 and maintenance -1.49 against
+RSiena's 1.24 and -1.58 (about 0.1 s.e. apart); our standard errors for this nearly
+collinear pair vary from seed to seed (0.29-2.1 and 0.67-4.8, RSiena 0.32-0.45 and
+0.76-1.00), so the phase 3 derivative matrix needs more runs or a better estimator there.
 
 ### 3. Testing and goodness of fit
 - Wald tests for single and joint effects; score-type tests for an effect

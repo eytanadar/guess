@@ -145,3 +145,13 @@ def test_bad_formulas_explain_themselves():
                       ("gwesp(0)", "above 0"), ("", "formula")]:
         assert not s.run(f"ergm({bad!r})")
         assert says in s.rec.of("error")[-1]["text"], (bad, s.rec.of("error")[-1]["text"])
+
+
+def test_gof_distances_igraph_matches_numpy(monkeypatch):
+    from guess import ergm, igr
+    rng = np.random.default_rng(3)
+    nets = [(rng.random((n, n)) < p).astype(float) * (1 - np.eye(n)) for n, p in [(0, 0), (1, 0), (12, .15), (25, .06)]]
+    nets += [np.maximum(A, A.T) for A in nets]
+    fast = [ergm.distances(A) for A in nets]
+    monkeypatch.setattr(igr, "ENABLED", [False])
+    assert fast == [ergm.distances(A) for A in nets]

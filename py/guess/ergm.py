@@ -41,7 +41,7 @@ import numpy as np
 from . import runtime
 import re
 
-from .formula import FILTER_OPS, TERGM_OPS, Expr, Formula, Ref, as_formula, takes_formula, term_wrappers
+from .formula import FILTER_OPS, TERGM_OPS, Expr, Formula, Ref, as_formula, takes_formula, term_wrappers, unknown
 from .formula import Term as FTerm
 from .model import GuessError
 from .model import check_time as session_time
@@ -2657,7 +2657,7 @@ def _term(name, args, values, nodes, directed, kw=None, relation=None, mode1=Non
         return t
     if name in VTERM_NAMES:
         raise GuessError(f"{name} is a term for valued networks: give the edge field with ergm(..., response=field)")
-    raise GuessError(f"unknown term {name!r}; terms: {TERMS}")
+    raise unknown(name, "terms")
 
 
 VTERMS = ("sum, nonzero (edges is nonzero), atleast(k), atmost(k), greaterthan(k), equalto(k, tolerance=0), "
@@ -3724,14 +3724,22 @@ def degrees(A, directed):
 
 def esp(A):
     """Edgewise shared partners of each tie (direction ignored)."""
-    U = np.maximum(A, A.T)
+    U = np.maximum(A, A.T).astype(np.float32)      # float32: exact for counts below 2^24, twice as fast
     S = U @ U
     return S[np.triu(U, 1) > 0]
 
 
 def distances(A):
     """Counts of node pairs at each geodesic distance (index 0: unreachable)."""
-    n = len(A)
+    from . import igr
+    n, ig = len(A), igr.module()
+    if ig is not None:                     # BFS in C: the matrix version below is O(n^3) per level
+        i, j = np.nonzero(A > 0)
+        h = ig.Graph(n, list(zip(i.tolist(), j.tolist())), directed=True).path_length_hist(directed=True)
+        counts = [int(h.unconnected)] + [int(b[2]) for b in h.bins()]
+        while len(counts) > 1 and counts[-1] == 0:
+            counts.pop()
+        return counts
     reach = np.eye(n, dtype=bool)
     frontier = reach.copy()
     B = A > 0
@@ -5330,11 +5338,31 @@ def install(session):
         for k, (label, idx) in enumerate(multi.nets):
             terms = _net_terms(as_formula(GOF), k, g, fit.nodes, fit.directed,
                                lambda nm, numeric: _values(g, fit.nodes, nm, numeric), rel, multi)
-            empty = np.concatenate([t.empty(len(idx)) for t in terms])
+            m = len(idx)
+            empty = np.concatenate([t.empty(m) for t in terms])
+            dep = Problem(np.zeros((m, m)), np.ones((m, m), bool), [t for t in terms if t.dependent], fit.directed)
+            # a dyad-independent term's statistic is the sum of its (fixed) change statistics over the ties
+            fixed = [None if t.dependent else t.all(np.zeros((m, m)), fit.directed) for t in terms]
+
+            seen = {}                                  # small networks repeat across draws
 
             def stats(A):
                 B = A[np.ix_(idx, idx)]
-                return Problem(B, np.ones_like(B, bool), terms, fit.directed).stats() + empty
+                key = B.tobytes()
+                if key not in seen:
+                    seen[key] = stats_of(B)
+                return seen[key]
+
+            def stats_of(B):
+                ties = (B > 0) & dep.free
+                s, k, out = dep.stats(B) if dep.k else [], 0, []
+                for t, D in zip(terms, fixed):
+                    if D is None:
+                        out.append(s[k:k + len(t.names)])
+                        k += len(t.names)
+                    else:
+                        out.append(D[ties].sum(0))
+                return np.concatenate(out) + empty
             o, S = stats(fit.parts[0][1].y), np.array([stats(A) for A in sims])
             for c, nm in enumerate(nm for t in terms for nm in t.names):
                 sd = S[:, c].std()

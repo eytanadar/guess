@@ -150,6 +150,8 @@ class Session:
         inference.install(self)
         egostats.install(self)
         cohesion.install(self)
+        from . import snaextra                         # sna: Gil-Schmidt, prestige, flow/load, consensus, bbnam
+        snaextra.install(self)
         from . import orastats                         # ORA-style measures, influence, change detection
         orastats.install(self)
         from . import metanet                          # ORA meta-networks: node classes, blocks, composition
@@ -1210,7 +1212,8 @@ class Session:
         if any(x[0] not in term_wrappers(kind) and x[0] not in term_wrappers("terms") for x in chain[1:]):
             return None
         word = re.search(r"([A-Za-z_]\w*)?$", text).group(1) or ""
-        if chain and chain[0][0] in names(kind) and chain[0][0] not in term_wrappers(kind):
+        if chain and chain[0][0] in names(kind) and (chain[0][0] not in term_wrappers(kind) or
+                                                     (chain[0][0], chain[0][2]) == ("Behaviour", 0)):
             term, arg = chain[0][0], chain[0][1]
             if re.match(r"\s*[A-Za-z_]\w*\s*=(?!=)", arg) or not re.match(r"\s*[A-Za-z_]*$", arg):
                 return None                       # after diff= or inside arithmetic: ordinary completion

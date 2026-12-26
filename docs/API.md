@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (450)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (451)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (23)
 - [Clustering and generators](#clustering-and-generators) (11)
@@ -19,6 +19,7 @@ Commands can be called without parentheses when they take no arguments
 - [Structure: bridges, cut nodes, backbones, directed graphs, mixing, comparing partitions](#structure-bridges-cut-nodes-backbones-directed-graphs-mixing-comparing-partitions) (17)
 - [Cohesive subgroups, Krackhardt hierarchy, CONCOR/REGE positions, line graphs, sliding windows](#cohesive-subgroups-krackhardt-hierarchy-concor/rege-positions-line-graphs-sliding-windows) (17)
 - [Centralization, reach, power and group centrality; ego-network composition (UCINET)](#centralization-reach-power-and-group-centrality;-ego-network-composition-ucinet) (6)
+- [sna: Gil-Schmidt, prestige, flow and load betweenness, structure statistics, informant consensus, bbnam](#sna-gil-schmidt-prestige-flow-and-load-betweenness-structure-statistics-informant-consensus-bbnam) (7)
 - [networkx bridge and sample graphs](#networkx-bridge-and-sample-graphs) (4)
 - [igraph: communities, large-graph layouts, similarity, patterns, cuts and flows](#igraph-communities-large-graph-layouts-similarity-patterns-cuts-and-flows) (29)
 - [Graphviz layouts: dot, neato, sfdp, fdp, circo, twopi, osage; overlap removal](#graphviz-layouts-dot-neato-sfdp-fdp-circo-twopi-osage;-overlap-removal) (10)
@@ -4631,6 +4632,26 @@ what is on at t, or with window= what is on in [t, t + window).
 
 Example: makeSnapshots(year); makeSnapshots(step=1, window=3, rule="all")
 
+### `makeUMAN(n, mutual=0.25, asymmetric=0.5, null=0.25, exact=False, seed=0, layout=True)`
+
+Makes a random directed network uniform given its dyad census, U|MAN
+(Holland & Leinhardt 1976; sna's rguman): each pair of nodes is tied
+both ways (mutual), one way (asymmetric, either way equally likely) or
+not at all (null). The null model for size, density and reciprocity
+together: compare with dyadCensus().
+
+**Arguments**
+
+- `n`: how many nodes
+- `mutual`: the probability that a pair is mutual or, with exact=true, how many mutual pairs (the three counts add up to n (n - 1) / 2)
+- `asymmetric`: the same for one-way pairs
+- `null`: the same for untied pairs
+- `exact`: true fixes the counts exactly
+- `seed`: random seed
+- `layout`: true lays the result out when it is small enough
+
+Example: makeUMAN(30, 0.1, 0.2, 0.7)
+
 ### `match(pattern, without=None, limit=10000, distinct=True, **conditions)`
 
 Finds every place a pattern occurs, as in Cypher's MATCH. Each name in
@@ -6434,21 +6455,31 @@ effects (outdegree, recip, transTrip, cycle3, inPop, egoX(v), simX(v),
 ...); outside, write saom.recip. creation(...) and maintenance(...)
 make an effect count only when a tie is made or kept, fix(effect,
 value) holds one, rate(egoX(v)) lets actors' rates depend on v, and
-a:b or a*b add interactions. Prints the rate per period, each
-effect's estimate, standard error and convergence t-ratio, and the
-overall maximum convergence ratio (above 0.25: not converged; run
-again with start=). The rate is a parameter (unconditional
-estimation, RSiena's cond=FALSE).
+a:b or a*b add interactions. Behaviour(z, linear + quad + avSim)
+adds a behaviour z (an integer node field, read from each wave) that
+co-evolves with the network: actors move it one step at a time, with
+its own rate and effects (linear, quad, avSim, totSim, avAlt, indeg,
+outdeg, effFrom(v)); egoX(z), altX(z) and simX(z) on the network then
+follow z as it changes, so selection and influence are estimated
+together (Steglich, Snijders & Pearson 2010). Prints the rate per
+period, each effect's estimate, standard error and convergence
+t-ratio, and the overall maximum convergence ratio (above 0.25: not
+converged; run again with start=). The rate is a parameter
+(unconditional estimation, RSiena's cond=FALSE).
 
 **Arguments**
 
-- `formula`: the effects joined by +, e.g. outdegree + recip + transTrip + simX(smoke); include outdegree
+- `formula`: the effects joined by +, e.g. outdegree + recip + transTrip + simX(smoke); include outdegree; and Behaviour(z, linear + quad + ...) for a behaviour
 - `waves`: saved states in time order (the same actors in each, directed ties); default: the graph from makeFromWaves
 - `seed`: random seed
 - `start`: an earlier fit of the same model: start from its estimates and derivatives (RSiena's prevAns)
 - `phase3`: simulations in phase 3 (standard errors, t-ratios)
 
 Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])
+
+```
+saom(outdegree + recip + simX(drink) + Behaviour(drink, linear + quad + avSim), waves=["w1", "w2", "w3"])
+```
 
 ### `sbmClusters(count=2, degreeCorrected=True, restarts=5, seed=0, name='sbm_class')`
 
@@ -6892,8 +6923,9 @@ Simulates the changes between waves from a saom(...) fit: each
 period starts from its observed wave and runs the fitted ministeps,
 and the network it reaches is saved as a state (save + the wave's
 number: sim2, sim3, ...) for loadState, morph or ergmStats. The
-graph stays as it is. Prints, per period, how many ties changed in
-the data and in the simulation.
+graph stays as it is; a Behaviour's field gets its simulated values
+in the saved states too. Prints, per period, how many ties (and
+behaviour steps) changed in the data and in the simulation.
 
 **Arguments**
 
@@ -8759,7 +8791,7 @@ edges count; cycles are an error (see feedbackEdges).
 
 - `name`: the true/false edge field that marks redundant edges
 
-### `transitivity(directed=False)`
+### `transitivity(directed=False, measure=None)`
 
 The share of connected triples that close into triangles (global
 clustering coefficient; direction ignored).
@@ -8767,6 +8799,7 @@ clustering coefficient; direction ignored).
 **Arguments**
 
 - `directed`: true gives the share of two-step paths i -> j -> k (i and k different) with a direct i -> k as well; undirected edges count both ways (cyclicity() is the share closed by k -> i)
+- `measure`: one of sna's gtrans measures over ordered triples (undirected edges both ways): "weak" (as directed=true), "weakcensus" (the count of closed two-step paths), "strong" / "strongcensus" (share / count of triples where i -> j -> k holds exactly when i -> k does), "rank" (two- step paths whose i -> k weight is at least the smaller of the two), "correlation" (Dekker's: of the weights W with W squared, off the diagonal)
 
 ### `triadCensus(show=True, method='batagelj', panel=False, side='right', trials=0, null='degree', seed=0)`
 
@@ -9195,6 +9228,112 @@ highest(reach, 5)
 - `k`: most steps away a node can be and still count (1 or more)
 - `mode`: "out" follows directed edges forwards (spreading), "in" backwards, "both" either way
 - `name`: node field for the reach (the distance-weighted reach goes in "dw" + name)
+
+## sna: Gil-Schmidt, prestige, flow and load betweenness, structure statistics, informant consensus, bbnam
+
+### `bbnam(by, model='actor', observers=None, nprior=0.5, em=0.25, ep=0.25, emprior=(1, 11), epprior=(1, 11), draws=1500, burnin=500, chains=5, seed=0, threshold=0.5, name='bbnam')`
+
+Butts' (2003) Bayesian network accuracy model (sna's bbnam): several
+observers report the same network, each missing true ties (false
+negatives, rate em) and inventing others (false positives, rate ep);
+the true network is unknown, with prior tie probability nprior. Gives
+each tie's posterior probability and each observer's error rates.
+Each edge is one report, its observer named in the edge field by.
+Opens a tab with the ties whose probability is at least threshold
+(edge field probability); use() goes back. Returns {"em": {observer:
+posterior mean}, "ep": {...}} (None for the fixed model).
+
+**Arguments**
+
+- `by`: edge field naming the observer of each edge
+- `model`: "actor" (error rates per observer), "pooled" (one pair for all) or "fixed" (em and ep known: exact posterior)
+- `observers`: the list of observers (default: by's values)
+- `nprior`: prior probability of each tie
+- `em`: the fixed model's false-negative rate: a number, or one per observer
+- `ep`: its false-positive rate, the same way
+- `emprior`: (a, b) of the Beta prior of the false-negative rates; the default (1, 11) makes worse-than-chance observers very unlikely
+- `epprior`: the same for the false-positive rates
+- `draws`: posterior draws over all chains
+- `burnin`: draws dropped at the start of each chain
+- `chains`: independent Gibbs chains
+- `seed`: random seed
+- `threshold`: the smallest probability drawn as a tie
+- `name`: the new tab's name
+
+### `consensus(by, method='central.graph', observers=None, name='consensus')`
+
+One network from several informants' reports of the same network
+(cognitive social structures, Krackhardt 1987; sna's consensus). Each
+edge is one report, its observer named in the edge field by. Opens the
+result in a new tab, its edges carrying the value in the field
+consensus; use() goes back. Returns the observers' weights for the
+reweighting methods (else None).
+
+**Arguments**
+
+- `by`: edge field naming the observer of each edge
+- `method`: "central.graph" (ties at least half report), "single.reweight" (reports weighted by each observer's mean correlation with all), "PCA.reweight" (weighted by the first principal component of those correlations), and, when the observers are the nodes (by holds node names), "LAS.intersection" / "LAS.union" (i -> j when both / either i and j report it), "OR.row" / "OR.col" (i -> j as i / j reports it)
+- `observers`: the list of observers (default: by's values); name those who reported nothing
+- `name`: the new tab's name
+
+### `flowBetweenness(measure='raw', name='flowbet')`
+
+Flow betweenness (Freeman, Borgatti and White 1991; sna's flowbet): for
+each pair of other nodes, how much of the most that can flow between
+them (each edge carrying 1) is lost when the node is taken out. In a
+directed graph every ordered pair counts, in an undirected one each
+pair once. Checks every pair with and without each node, so up to 100
+nodes. Stored and returned.
+
+**Arguments**
+
+- `measure`: "raw" (the sum), "norm" (over the total flow between the other pairs) or "frac" (each pair's lost share, summed)
+- `name`: node field to store it in
+
+### `gilSchmidt(normalize=True, name='gilschmidt')`
+
+Gil and Schmidt's (1996) power index (sna's gilschmidt): the mean of 1 /
+distance from a node to each node it can reach, so 1 when it points at
+all of them directly and near 0 when they are all far away; 0 for a node
+that reaches no one. A closeness that copes with unreachable nodes.
+Directed edges are followed forwards. Stored and returned.
+
+**Arguments**
+
+- `normalize`: false gives the sum of 1 / distance instead of the mean
+- `name`: node field to store it in
+
+### `loadCentrality(name='load')`
+
+Load (Goh, Kahng and Kim 2001, as Brandes 2008 puts it; sna's loadcent):
+every node sends one unit to each node it can reach, and at each step
+the flow splits evenly among the neighbors one step nearer the target.
+A node's load is all the flow that starts, passes or ends there (its
+own unit to itself included, as sna). Close to betweenness, but split
+by neighbor rather than by path. Directed edges are followed forwards.
+Stored and returned.
+
+**Arguments**
+
+- `name`: node field to store it in
+
+### `prestige(measure='indegree', name=None)`
+
+Prestige: how much a node is chosen by others (sna's prestige). Directed
+edges count for the receiver; undirected ones both ways. Stored and
+returned.
+
+**Arguments**
+
+- `measure`: "indegree" (edges in), "indegree.rownorm" (each sender's out-edges count 1 / its out-degree), "eigenvector" (being chosen by those who are chosen; unit length), "eigenvector.rownorm", "eigenvector.colnorm" (the same on the row- or column-normalized matrix), "domain" (how many nodes can reach it), "domain.proximity" (Lin's: the share of others that reach it over their mean distance to it)
+- `name`: node field (default "prestige_" + measure, dots as _)
+
+### `structureStatistics()`
+
+sna's structure statistics (Fararo 1981): a list whose i-th entry is the
+share of ordered pairs of nodes (a node with itself included) within i
+steps, i = 0 .. n - 1, i.e. how much of the graph a random node reaches
+in i steps on average. Directed edges are followed forwards.
 
 ## networkx bridge and sample graphs
 
@@ -14868,6 +15007,13 @@ plotScatter(degree, clustering)
 makeRandomRegular(100, 4)
 ```
 
+**Random graph with a given dyad census (U|MAN)**
+
+```python
+makeUMAN(30, 0.1, 0.2, 0.7)
+dyadCensus()
+```
+
 **Groups sharing the same items (fraud rings)**
 
 ```python
@@ -14955,6 +15101,30 @@ powerCentrality(-0.1)
 ```python
 highest(information, 5)
 highest(burt_hierarchy, 5)
+```
+
+**sna centralities: Gil-Schmidt, prestige, flow, load**
+
+```python
+gilSchmidt()
+prestige('eigenvector')
+flowBetweenness()
+loadCentrality()
+structureStatistics()
+```
+
+**Several informants' reports: consensus and accuracy**
+
+```python
+consensus(reporter, 'central.graph')
+bbnam(reporter, model='actor')
+```
+
+**sna's gtrans transitivity measures**
+
+```python
+transitivity(measure='strong')
+transitivity(measure='rank')
 ```
 
 **Group centrality of a set of nodes**
@@ -15595,6 +15765,7 @@ ergmDiagnostics(f)
 ```python
 s = saom(outdegree + recip + transTrip + cycle3 + simX(smoke), waves=['w1', 'w2', 'w3'])
 saom(s.model + inPopSqrt, waves=['w1', 'w2', 'w3'])
+saom(outdegree + recip + transTrip + egoX(drink) + altX(drink) + simX(drink) + Behaviour(drink, linear + quad + avSim), waves=['w1', 'w2', 'w3'])
 simulateSAOM(s)
 ```
 

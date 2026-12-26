@@ -145,3 +145,28 @@ triadcensus, balance, cycle(k), user-registered terms, the operators
 (F, S, Symmetrize, Prod, the L/CMBL family, the tergm Form/Persist/Diss/
 Cross/Change), the MPLE's logistic fit (its design is C's when the terms
 are), the estimation steps and everything outside the chain.
+
+### ergmGOF speed (2026-12-25)
+With the sampler compiled, ergmGOF's own statistics were most of its time
+on anything bigger than the textbook examples. Three changes, outputs
+identical to before on every case below: geodesic distances by igraph's
+BFS (`path_length_hist`; the numpy level-by-level matrix version stays as
+the fallback until igraph loads in the page), ESP's `U @ U` in float32
+(exact below 2^24), and for `GOF=` on multi-network fits the per-network
+terms built once, dyad-independent terms summed from their fixed change
+statistics, and each distinct simulated subnetwork counted once (small
+households repeat). Total time, sampler / rest, 50 draws (this Mac,
+CPython):
+
+| fit | before | after |
+|---|---|---|
+| florentine, karate, sampson, southern women (bipartite), valued karate, ego, bergm | 0.01–0.02 s rest | same |
+| polblogs-sample (600 nodes), edges + mutual | 1.18 s (0.10 / 1.08) | 0.62 s (0.09 / 0.53) |
+| power-grid-region (400 nodes), edges + gwesp | 0.54 s (0.05 / 0.49) | 0.25 s (0.05 / 0.20) |
+| Goeyvaerts households, `GOF="edges + triangles"` | 0.99 s (0.17 / 0.82) | 0.46 s (0.17 / 0.29) |
+| emon, `GOF=edges` | 0.15 s (0.02 / 0.12) | 0.04 s (0.02 / 0.02) |
+| tergm sampson, org-hightech layers | sampler-bound (4.3 s, 0.92 s) | same |
+
+`gof_rows` alone on 50 random graphs of mean degree 3: 1000 nodes 6.5 s
+to 1.2 s, 2000 nodes 50 s to 5.7 s (igraph's BFS is now nearly all of it).
+The tergm GOF's time is `transition` (its operator sampler, in Python).

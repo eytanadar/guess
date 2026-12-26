@@ -1016,7 +1016,7 @@ def install(session):
         return {"mutual": m, "asymmetric": a, "null": n}
 
     @cmd
-    def transitivity(directed=False):
+    def transitivity(directed=False, measure=None):
         """The share of connected triples that close into triangles (global
         clustering coefficient; direction ignored).
 
@@ -1024,7 +1024,18 @@ def install(session):
             directed  true gives the share of two-step paths i -> j -> k (i and
                       k different) with a direct i -> k as well; undirected
                       edges count both ways (cyclicity() is the share closed
-                      by k -> i)"""
+                      by k -> i)
+            measure   one of sna's gtrans measures over ordered triples
+                      (undirected edges both ways): "weak" (as directed=true),
+                      "weakcensus" (the count of closed two-step paths),
+                      "strong" / "strongcensus" (share / count of triples where
+                      i -> j -> k holds exactly when i -> k does), "rank" (two-
+                      step paths whose i -> k weight is at least the smaller of
+                      the two), "correlation" (Dekker's: of the weights W
+                      with W squared, off the diagonal)"""
+        if measure is not None:
+            from .snaextra import adjacency, gtrans
+            return gtrans(adjacency(g(), weighted=True)[1], str(measure))
         if directed:
             from .cohesion import two_paths
             total, trans, _c = two_paths(g())

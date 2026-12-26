@@ -679,8 +679,8 @@ report:
 ```python
 from collections import Counter
 votes = Counter(t for s in seen.values() for t in s)
-consensus = set(t for t, k in votes.items() if k >= 11)
-len(consensus), len(consensus & actual)
+agreed = set(t for t, k in votes.items() if k >= 11)
+len(agreed), len(agreed & actual)
 ```
 
 Only 95 ties have a majority, and 76 of those are among the 190 that the

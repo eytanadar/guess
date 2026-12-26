@@ -311,3 +311,28 @@ def install(session):
         import networkx as nx
         G = nx.random_regular_graph(k, n, seed=seed)
         build("makeRandomRegular", [f"nd{i}" for i in range(n)], list(G.edges()), False, layout=layout)
+
+    @cmd
+    def makeUMAN(n, mutual=0.25, asymmetric=0.5, null=0.25, exact=False, seed=0, layout=True):
+        """Makes a random directed network uniform given its dyad census, U|MAN
+        (Holland & Leinhardt 1976; sna's rguman): each pair of nodes is tied
+        both ways (mutual), one way (asymmetric, either way equally likely) or
+        not at all (null). The null model for size, density and reciprocity
+        together: compare with dyadCensus().
+
+        Arguments:
+            n         how many nodes
+            mutual    the probability that a pair is mutual or, with
+                      exact=true, how many mutual pairs (the three counts add
+                      up to n (n - 1) / 2)
+            asymmetric  the same for one-way pairs
+            null      the same for untied pairs
+            exact     true fixes the counts exactly
+            seed      random seed
+            layout    true lays the result out when it is small enough
+
+        Example: makeUMAN(30, 0.1, 0.2, 0.7)"""
+        from .snaextra import uman_edges
+        n, = whole("makeUMAN", n=n)
+        edges = uman_edges(n, mutual, asymmetric, null, bool(exact), np.random.default_rng(seed))
+        build("makeUMAN", [f"nd{i}" for i in range(n)], edges, True, layout=layout)

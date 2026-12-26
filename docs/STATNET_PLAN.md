@@ -11,7 +11,7 @@ Re-rank after each piece.
 | statnet package | GUESS |
 |---|---|
 | network | graphs with node and edge fields |
-| sna | centralities (lazy fields), `brokerage`, `krackhardt`, `triadCensus`, `cugTest`, `qapCorrelation`, `qapRegression` (netlm/netlogit), `networkRegression` (lnam, lag/error/both), `nodeRegression` (OLS and logistic), structural equivalence (`hierarchicalClusters`, `rege`), `blockmodel`, `concor`, random graphs (`make*Random`) |
+| sna | centralities (lazy fields), `brokerage`, `krackhardt`, `triadCensus`, `cugTest`, `qapCorrelation`, `qapRegression` (netlm/netlogit), `networkRegression` (lnam, lag/error/both), `nodeRegression` (OLS and logistic), structural equivalence (`hierarchicalClusters`, `rege`), `blockmodel`, `concor`, random graphs (`make*Random`, `makeUMAN`), `gilSchmidt`, `prestige`, `flowBetweenness`, `loadCentrality`, `structureStatistics`, `transitivity(measure=)` (gtrans), `consensus`, `bbnam` (step 7) |
 | ergm | `ergm` (MPLE, MCMC MLE, two-mode with `bipartite=`), `ergmGOF`, `simulateERGM`; terms: edges, density, mutual, asymmetric, sender, receiver, triangle, ttriple, ctriple, transitive, intransitive, transitiveties, cyclicalties, m2star, cycle, triadcensus, balance, kstar, istar, ostar, degree, idegree, odegree, degrange, idegrange, odegrange, concurrent, isolates, gwdegree, gwidegree, gwodegree, esp, dsp, nsp, gwesp, gwdsp, gwnsp (directed types OTP, ITP, OSP, ISP), nodematch, nodemix, mm, nodefactor, nodeifactor, nodeofactor, nodecov, nodeicov, nodeocov, absdiff, absdiffcat, edgecov, dyadcov, b1factor, b2factor, b1cov, b2cov, b1star, b2star, gwb1degree, gwb2degree; `levels=` on factor terms (also `-LARGEST`), `levels2=`, `absdiff(pow=)`, `degree(k, by=)`; your own with `registerTerm` |
 | ergm.count | `ergm(..., response=, reference=)` (step 3) |
 | ergm.ego, egor | `egoSample`, `egoData`, `egoDegrees`, `egoMixing`, `ergmEgo` (step 6) |
@@ -258,12 +258,45 @@ chart (STATNET_WORKSHOPS gap 21); the workshop data (gap 1).
 - left: sampling weights (survey designs), directed ego data, factor levels
   seen only among alters, drawing a simulated population into the graph
 
-### 7. sna leftovers
+### 7. sna leftovers: done (2026-12-25)
 Check one by one against sna's reference manual; likely missing:
 `bbnam` (Bayesian network accuracy), `consensus`, `gilschmidt`, `prestige`,
 `infocent`, `flowbet`, `loadcent`, `structure.statistics`, `hierarchy`
 variants, `gtrans` options, conditional uniform graphs (`rguman`: fixed dyad
 census). Skip 3D plots.
+- built (py/guess/snaextra.py, from sna's help pages and the papers):
+  `gilSchmidt(normalize=)`, `prestige(measure=)` (indegree, indegree.rownorm,
+  eigenvector, eigenvector.rownorm, eigenvector.colnorm, domain,
+  domain.proximity), `flowBetweenness(measure="raw"|"norm"|"frac")` (igraph
+  max flows, up to 100 nodes), `loadCentrality()`, `structureStatistics()`,
+  `transitivity(measure=)` with gtrans's weak, strong, weakcensus,
+  strongcensus, rank and correlation (valued ones read `weight`),
+  `makeUMAN(n, mutual, asymmetric, null, exact=)` (rguman),
+  `consensus(by, method=)` (central.graph, single.reweight, PCA.reweight,
+  LAS.intersection, LAS.union, OR.row, OR.col; reports are edges whose field
+  `by` names the observer; the result opens in a new tab), `bbnam(by,
+  model="actor"|"pooled"|"fixed")` (Gibbs sampler, posterior tie probabilities
+  in a new tab, error rates returned)
+- equal to sna 2.8 to 1e-8 on random 8-9 node digraphs and graphs and on
+  karate (gilschmidt, prestige, flowbet all three, loadcent, infocent,
+  structure.statistics, gtrans all six, consensus's seven methods, bbnam fixed
+  posterior); bbnam actor/pooled posterior means within 0.0015 of sna's (20000
+  draws each); tests/test_snaextra.py
+- already there under other names: infocent is the `information` field (per
+  connected component; sna's single inverse is singular on disconnected
+  graphs), hierarchy is `1 - reciprocity(method="dyadic")` and
+  `krackhardt()["hierarchy"]`
+- deviations: domain.proximity follows Lin when some nodes can't reach j
+  (sna gives 0 then); eigenvector prestige is nonnegative (sna's sign can
+  flip) and taken from the eigen decomposition, so it can differ from sna's
+  power iteration when that does not converge (not strongly connected);
+  PCA.reweight weights are the absolute first eigenvector of the observers'
+  correlations, which is what sna's numbers show
+- skipped: the rowcolnorm prestige variants (sna's make.stochastic anneals at
+  random), consensus's iterative.reweight and romney.batchelder (the manual
+  gives no formulas to rebuild them from; `bbnam(model="actor")` is the
+  principled version), missing reports, edge values as flow capacities,
+  `rescale=`, bbnam's per-dyad error rates and its sqrt(R-hat), gtrans's `use.adjacency`
 
 ### 8. Bayesian versions
 - latentnet's MCMC posterior: done 2026-12-25, `ergmm(euclidean(d=2, G=3) +

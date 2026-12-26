@@ -104,6 +104,12 @@ def test_creation_and_maintenance_statistics():
     made = (1 - x0) * x1
     lost = x0 * (1 - x1)
     assert z[1] == (made * x1.T).sum() and z[2] == -(lost * x0.T).sum()
+    # non-dyadic effects weigh each tie by its own term of s_i = sum_j x_ij w_ij (as RSiena's targets):
+    # transTrip w_ij = two-paths i -> h -> j (end for ties made, start for ties dropped); outAct w_ij = outdeg_i (start)
+    _r, effs = S.effects("creation(transTrip + outAct) + maintenance(transTrip + outAct)", data)
+    z = S.statistics(effs, x0[None], x1[None])[0]
+    assert list(z) == pytest.approx([(made * (x1 @ x1)).sum(), (made * x0.sum(1)[:, None]).sum(),
+                                     -(lost * (x0 @ x0)).sum(), -(lost * x0.sum(1)[:, None]).sum()])
 
 
 def test_simulated_panel_recovers_its_effects():
@@ -190,3 +196,158 @@ def test_rsiena_data_in_the_loader_table(monkeypatch, tmp_path):
         statnetdata.fetch(None, "s501")
     assert urls == ["https://raw.githubusercontent.com/stocnet/rsiena/"
                     "1ce44728a0f997048cbeb32cbc1cef65b2a62446/data/RSiena.rda"]
+
+
+# ---- step 2: a behaviour co-evolving with the network -----------------------------------------
+
+def behaviour_toy(n=8, seed=0):
+    """A network and a behaviour z (1 to 4) in two waves, and a covariate v."""
+    rng = np.random.default_rng(seed)
+    x = (rng.random((n, n)) < 0.35).astype(float)
+    np.fill_diagonal(x, 0)
+    zw = [rng.integers(1, 5, n).astype(float) for _ in range(2)]
+    v = rng.integers(0, 3, n).astype(float)
+    data = S.Data([str(k) for k in range(n)], [x, x], lambda nm: list(v), None, ["a", "b"], waves=lambda nm: zw)
+    return x, zw, v, data
+
+
+def brute_behaviour(name, x, i, z, v, mean, r, sbar):
+    """Actor i's behaviour statistic (the manual's section 13.2), z raw."""
+    n = len(x)
+    zc, vc = z - mean, v - v.mean()
+    J = [j for j in range(n) if j != i and x[i, j]]
+    sims = [1 - abs(z[i] - z[j]) / r - sbar for j in J]
+    return {"linear": zc[i], "quad": zc[i] ** 2, "totSim": sum(sims), "avSim": sum(sims) / len(J) if J else 0,
+            "avAlt": zc[i] * sum(zc[j] for j in J) / len(J) if J else 0, "indeg": zc[i] * x[:, i].sum(),
+            "outdeg": zc[i] * x[i].sum(), "effFrom(v)": zc[i] * vc[i]}[name]
+
+
+BEH = ["linear", "quad", "avSim", "totSim", "avAlt", "indeg", "outdeg", "effFrom(v)"]
+
+
+@pytest.mark.parametrize("seed", [0, 1])
+def test_behaviour_changes_match_brute_force(seed):
+    x, zw, v, data = behaviour_toy(seed=seed)
+    n = len(x)
+    _r, effs = S.effects(f"outdegree + Behaviour(z, {' + '.join(BEH)})", data)
+    b = data.beh
+    both = np.concatenate(zw)
+    assert b.mean == pytest.approx(np.mean([w.mean() for w in zw])) and b.r == both.max() - both.min()
+    off = ~np.eye(n, dtype=bool)
+    assert b.sbar == pytest.approx((1 - np.abs(zw[0][:, None] - zw[0][None, :]) / b.r)[off].mean())
+    z = zw[1]
+    for e, name in zip(effs[1:], BEH):
+        assert e.key == f"z: {name}"
+        for i in range(n):
+            for d in (-1, 1):
+                y = z.copy()
+                y[i] += d
+                got = e.beh(x[i][None], x[:, i][None], (z - b.mean)[None], np.array([y[i] - b.mean]), np.array([i]))[0]
+                assert got == pytest.approx(brute_behaviour(name, x, i, y, v, b.mean, b.r, b.sbar)), (name, i, d)
+        total = S.statistics([e], x[None], x[None], zw[0] - b.mean, (z - b.mean)[None])[0, 0]
+        assert total == pytest.approx(sum(brute_behaviour(name, x, i, z, v, b.mean, b.r, b.sbar) for i in range(n)))
+
+
+def test_network_effects_follow_the_behaviour():
+    """egoX(z), altX(z), simX(z), sameX(z) read z as it is now (a ministep) and at the period's start
+    (the statistics); the behaviour's statistics read the network at the start."""
+    x, zw, v, data = behaviour_toy(seed=3)
+    n = len(x)
+    names = ["egoX(z)", "altX(z)", "simX(z)", "sameX(z)", "egoXaltX(z)"]
+    _r, effs = S.effects(" + ".join(names) + " + Behaviour(z, outdeg)", data)
+    b = data.beh
+    zc = [w - b.mean for w in zw]
+    sim = 1 - np.abs(zw[1][:, None] - zw[1][None, :]) / b.r - b.sbar
+    want = {"egoX(z)": lambda i, j: zc[1][i], "altX(z)": lambda i, j: zc[1][j], "simX(z)": lambda i, j: sim[i, j],
+            "sameX(z)": lambda i, j: float(zw[1][i] == zw[1][j]), "egoXaltX(z)": lambda i, j: zc[1][i] * zc[1][j]}
+    for e, name in zip(effs, names):
+        for i in range(n):
+            row = e.row(S._Row(x[None], np.array([i]), x.sum(0)[None], x.sum(1)[None], zc[1][None]))[0]
+            assert [row[j] for j in range(n) if j != i] == pytest.approx([want[name](i, j) for j in range(n) if j != i])
+    x1 = x.copy()
+    x1[0, 1] = 1 - x1[0, 1]
+    z0 = S.statistics(effs, x[None], x1[None], zc[0], zc[1][None])[0]
+    assert z0[0] == pytest.approx((x1.sum(1) * zc[0]).sum())            # egoX: the new network, the old behaviour
+    assert z0[-1] == pytest.approx((x.sum(1) * zc[1]).sum())            # outdeg: the old network, the new behaviour
+
+
+def test_simulated_behaviour_recovers_its_effects():
+    """A panel simulated with known behaviour effects (network effects held at their values)."""
+    n, rng = 24, np.random.default_rng(1)
+    x = (rng.random((n, n)) < 0.15).astype(float)
+    np.fill_diagonal(x, 0)
+    zw = [rng.integers(1, 6, n).astype(float)]
+    zw.append(np.clip(zw[0] + 1, 1, 5))
+    zw.append(zw[0])
+    data = S.Data([str(k) for k in range(n)], [x, x, x], None, None, ["a", "b", "c"], waves=lambda nm: zw)
+    form = "outdegree + recip + Behaviour(z, linear + avSim)"
+    rates, effs = S.effects(form, data)
+    truth = np.array([1.0, 1.0, 3.0, 3.0, -1.5, 1.5, 0.3, 4.0])
+    waves, zs = [x], [zw[0]]
+    for _ in range(2):                          # chained: each wave from the one before
+        data.Y, data.beh.waves = [waves[-1]] * 3, [zs[-1]] * 3
+        ends, zends = S.simulate(data, rates, effs, truth, 1, rng, keep=True)[2:]
+        waves.append(ends[0][0])
+        zs.append(zends[0][0])
+    zw[:] = zs
+    data.Y = waves
+    rates, effs = S.effects(form, data)
+    zc = [w - data.beh.mean for w in zs]
+    data.z = np.concatenate([[np.abs(waves[m + 1] - waves[m]).sum() for m in range(2)],
+                             [np.abs(zs[m + 1] - zs[m]).sum() for m in range(2)],
+                             sum(S.statistics(effs, waves[m][None], waves[m + 1][None], zc[m], zc[m + 1][None])[0]
+                                 for m in range(2))])
+    theta0 = np.where(np.arange(8) < 6, truth, 0.0)
+    theta0[2:4] = 2.0
+    free = np.array([False, False, True, True, False, False, True, True])
+    theta, cov, _D, t, overall, _n = S.estimate(data, rates, effs, theta0, free, np.random.default_rng(1), n3=200)
+    se = np.sqrt(np.diag(cov))
+    assert overall < 0.3 and (np.abs(t[free]) < 0.2).all()
+    assert (np.abs(theta - truth)[free] < 2.5 * se[free]).all(), (theta, se)
+
+
+def behaviour_sampson():
+    """Sampson's waves with a made-up behaviour (1 to 3) that moves a step in some monks."""
+    s = sampson()
+    code = ("for k in [1, 2, 3]:\n    loadState('w%d' % k)\n"
+            "    for c, v in enumerate(g.nodes):\n"
+            "        v.z = min(3, max(1, 1 + c % 3 + (k - 1) * [0, 1, -1, 0][c % 4]))\n"
+            "    saveState('w%d' % k)")
+    assert s.run("Node.z = 0\n" + code), s.rec.of("error")
+    return s
+
+
+def test_behaviour_fit_dsl_and_simulation():
+    s = behaviour_sampson()
+    f = ev(s, f"saom(outdegree + recip + egoX(z) + Behaviour(z, linear + fix(quad, -0.5)), {W}, seed=1, phase3=50)")
+    assert list(f.coef) == ["rate 1", "rate 2", "rate z 1", "rate z 2", "outdegree", "recip", "egoX(z)", "z: linear",
+                            "z: fix(quad, -0.5)"]
+    assert f.coef["z: fix(quad, -0.5)"] == -0.5 and f.se["z: fix(quad, -0.5)"] is None
+    assert repr(f.model) == "outdegree + recip + egoX(z) + Behaviour(z, linear + fix(quad, -0.5))"
+    text = repr(f)
+    assert "z rate period 1" in text and "eval z: linear shape" in text
+    _r, effs = S.effects(repr(f.model), f._sim[0])           # the string form is the same model
+    assert [e.key for e in effs] == list(f.coef)[4:]
+    assert s.run("names = simulateSAOM(__r, seed=2)"), s.rec.of("error")
+    assert "steps in the data" in "".join(m["text"] for m in s.rec.of("text"))
+    assert s.run("loadState('sim3')\nzs = [v.z for v in g.nodes]"), s.rec.of("error")
+    assert set(s.ns["zs"]) <= {1, 2, 3} and all(isinstance(a, int) for a in s.ns["zs"])
+    comp = s.completions("saom(outdegree + Behaviour(z, avS")
+    assert comp["items"][0] == "avSim"
+    assert {"z", "cloisterville"} <= set(s.completions("saom(outdegree + Behaviour(")["items"])
+
+
+def test_behaviour_dsl_errors():
+    s = behaviour_sampson()
+    assert s.run("Node.half = 0.5\nfor k in [1, 2, 3]:\n    loadState('w%d' % k)\n    saveState('w%d' % k)")
+    for code, msg in [(f"saom(outdegree + linear, {W})", "linear is a behaviour effect: write it inside Behaviour"),
+                      (f"saom(outdegree + Behaviour(z, recip), {W})", "recip is a network effect; inside Behaviour"),
+                      (f"saom(outdegree + Behaviour(z), {W})", "Behaviour takes a node field and its effects"),
+                      (f"saom(outdegree + Behaviour(z, linear) + Behaviour(half, linear), {W})", "one behaviour"),
+                      (f"saom(outdegree + Behaviour(half, linear), {W})", "integer values"),
+                      (f"saom(outdegree + Behaviour(z, avSim(friends)), {W})", "avSim takes no arguments"),
+                      (f"saom(outdegree + Behaviour(z, creation(linear)), {W})", "only evaluation effects"),
+                      (f"saom(outdegree + rate(egoX(z)) + Behaviour(z, linear), {W})", "of a covariate"),
+                      (f"saom(outdegree + Behaviour(z, linaer), {W})", "did you mean linear")]:
+        assert not s.run(code), code
+        assert msg in s.rec.of("error")[-1]["summary"], (code, s.rec.of("error")[-1]["summary"])

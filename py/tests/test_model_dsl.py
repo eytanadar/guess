@@ -115,6 +115,7 @@ def test_tergm_takes_formulas():
 
 @pytest.mark.parametrize("code, says", [
     ("ergm(edges + nodmatch(rich))", "unknown term 'nodmatch'; did you mean nodematch?"),
+    ("ergm(\"edges + nodmatch(rich)\")", "unknown term 'nodmatch'; did you mean nodematch?"),
     ("model(edgez)", "unknown term 'edgez'"),
     ("ergm(edges + nodematch(clb))", "nodematch(clb): no node field 'clb'"),
     ("ergm(edges + nodematch(rich, dif=true))", "nodematch has no option dif="),
