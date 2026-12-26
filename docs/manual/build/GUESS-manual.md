@@ -13607,6 +13607,77 @@ Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3
 saom(outdegree + recip + simX(drink) + Behaviour(drink, linear + quad + avSim), waves=["w1", "w2", "w3"])
 ```
 
+### `saomGOF(fit, stats=None, samples=1000, seed=0, chart=False, engine='auto')`
+
+Checks a saom(...) fit, as RSiena's sienaGOF (Lospinoso &
+Snijders 2019): it simulates every period from its observed wave
+at the estimates and compares the networks reached with the
+observed waves on statistics the model wasn't fitted to, summed
+over the periods: the cumulative indegree and outdegree
+distributions (actors with degree <= 0, ..., 8), geodesic
+distances (ordered pairs at distance <= 1, ..., 5, and
+unreachable), the triad census, and for a Behaviour model the
+behaviour's cumulative distribution. Each row gives the observed
+count, the simulated mean and middle 95% and a p-value; "joint p"
+compares the whole distribution at once, by the Mahalanobis
+distance of the observed statistics from the simulated ones
+against the simulated networks' own distances: small p marks
+where the model misses. Degree and behaviour rows link to the
+actors they count (last wave). Returns the table.
+
+**Arguments**
+
+- `fit`: the result of saom(...)
+- `stats`: which statistics: "indegree", "outdegree", "distance", "triads", "behaviour", or a list (default: all)
+- `samples`: how many simulated panels
+- `seed`: random seed
+- `chart`: true also draws the simulated values as boxes and the observed ones as a black line, a panel per statistic
+- `engine`: "auto", "python" or "kernel", as saom's
+
+Example: saomGOF(s, chart=true)
+
+### `saomPath(fit, period=1, seed=0)`
+
+Plays one simulated path between two waves of a saom(...) fit,
+change by change: the graph goes back to the period's first wave
+(its layout stays put) and each tie made or dropped, and each
+behaviour step, becomes one time step. showTime(k), or the
+Timeline bar (time from ranges), shows the network after k
+changes; with a Behaviour, nodes are coloured by it (viridis, low
+to high) and recolour as it moves. Returns a table of the changes:
+who changed what, with facts about that moment (the other actor
+names them back, two-paths the tie closes, the two values of the
+behaviour, which way the friends' mean lies); they describe the
+step, they don't say which effect caused it. One run of the
+fitted model, not the observed path (which no one saw).
+loadState(wave) goes back.
+
+**Arguments**
+
+- `fit`: the result of saom(...) with waves=[...] (saved states)
+- `period`: which period: 1 runs from the first wave to the second
+- `seed`: random seed
+
+Example: saomPath(s, period=2) >> table
+
+### `saomTest(fit, effects=None)`
+
+Tests effects of a saom(...) fit. With effects, a Wald test
+that they are 0, as RSiena's Wald.RSiena and Multipar.RSiena: a
+row per effect (estimate / standard error, squared) and, for
+several, a joint row (chi-squared with as many degrees of freedom,
+from the fit's covariance of the estimates). Without, the
+score-type tests of the effects written test(...) in the model,
+which were held at 0 rather than estimated (Schweinberger 2012):
+a small p says the model needs that effect. Returns the table.
+
+**Arguments**
+
+- `fit`: the result of saom(...)
+- `effects`: the effects to test: names as in the fit's table (transTrip + cycle3, or ["transTrip", "drink: avSim"]); default: the fit's test(...) effects
+
+Example: saomTest(s, transTrip + cycle3)
+
 ### `sbmClusters(count=2, degreeCorrected=True, restarts=5, seed=0, name='sbm_class')`
 
 Divide the nodes into groups by fitting a stochastic block model by
@@ -22901,6 +22972,16 @@ s = saom(outdegree + recip + transTrip + cycle3 + simX(smoke), waves=['w1', 'w2'
 saom(s.model + inPopSqrt, waves=['w1', 'w2', 'w3'])
 saom(outdegree + recip + transTrip + egoX(drink) + altX(drink) + simX(drink) + Behaviour(drink, linear + quad + avSim), waves=['w1', 'w2', 'w3'])
 simulateSAOM(s)
+saomPath(s, period=1) >> table
+```
+
+**SAOM: test effects and check the fit**
+
+```python
+s = saom(outdegree + recip + transTrip + test(cycle3), waves=['w1', 'w2', 'w3'])
+saomTest(s)
+saomTest(s, recip + transTrip)
+saomGOF(s, chart=true)
 ```
 
 **Box plots and density curves**

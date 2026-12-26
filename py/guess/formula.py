@@ -49,7 +49,7 @@ def term_wrappers(kind="terms"):
     if kind == "constraints":
         return {"Dyads": ("*", "fix", "vary")}
     if kind == "saom":
-        return {"fix": (0,), "creation": ("*",), "maintenance": ("*",), "rate": ("*",), "Behaviour": (1,)}
+        return {"fix": (0,), "test": (0,), "creation": ("*",), "maintenance": ("*",), "rate": ("*",), "Behaviour": (1,)}
     return {"offset": ("*",), "B": ("*", "form"), "F": ("*",), "S": (0,), "Symmetrize": (0,), "Sum": (0,), "Prod": (0,), "L": (0,), "N": (0,),
             **{op: ("*",) for op in TERGM_OPS}}
 

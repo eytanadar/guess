@@ -256,6 +256,8 @@ class Session:
         ergmm.install(self)
         from . import saom                             # stochastic actor-oriented models (RSiena)
         saom.install(self)
+        from . import saomviz                          # saomPath: a simulated period, change by change
+        saomviz.install(self)
         netops.install(self)
         blockmodel.install(self)
         snapcommunity.install(self)

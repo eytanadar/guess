@@ -16,7 +16,7 @@ test("the ERGM Workbench loads, describes, fits, checks and simulates a network"
   const pick = (label: string, value: string) => left.locator(".w-tab:visible .w-select")
     .filter({ has: page.locator("span", { hasText: new RegExp(`^${label}$`) }) }).locator("select").selectOption(value);
   await expect(left.locator(".w-tabbar button")).toHaveText(
-    ["Data", "Descriptives", "Fit model", "Goodness of fit", "Simulate", "Help"]);
+    ["Data", "Descriptives", "Fit model", "Goodness of fit", "Simulate", "SAOM", "Help"]);
 
   // Data: florentine (no Pucci: 15 families, 20 marriages) is loaded at start; load it again from the picker
   await pick("sample network", "florentine");
@@ -80,4 +80,33 @@ test("the ERGM Workbench downloads a statnet dataset and shows where it came fro
   await expect(data).toContainText("raw.githubusercontent.com/statnet/ergm/");
   await expect(data).toContainText("from the R package ergm");
   await expect(data).toContainText("15 nodes · 20 edges");
+});
+
+test("the ERGM Workbench's SAOM tab fits Sampson's waves and steps through a simulated path", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto("/app/?app=apps/ergm/manifest.json");
+  await page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90000 });
+  const left = page.locator("#dock-left");
+  await left.locator(".w-tabbar button", { hasText: "SAOM" }).click();
+  const tab = left.locator(".w-tab:visible");
+  await tab.locator("button", { hasText: "Sampson's waves" }).click();
+  await expect(tab).toContainText("w1, w2, w3");
+  await expect(tab.getByLabel("recip")).toBeChecked();
+  await tab.locator("button", { hasText: /^Fit SAOM$/ }).click();
+  await expect(tab.locator(".md-table")).toContainText("transTrip", { timeout: 120000 });
+  await expect(tab).toContainText("Overall maximum convergence ratio");
+  await expect(tab).toContainText('saom("outdegree + recip + transTrip", waves=[\'w1\', \'w2\', \'w3\'], seed=1)');
+
+  await tab.locator("button", { hasText: "Simulate a path" }).click();
+  await expect(tab).toContainText(/\d+ changes\. Move the slider/);
+  const step = tab.getByLabel("change");
+  await step.fill("3");
+  await expect(tab).toContainText(/Change 3 of \d+: \S.* (names|drops) /);
+  await tab.locator("button", { hasText: "Play" }).click();
+  await expect(tab).toContainText(/Change ([4-9]|[1-9]\d) of/);   // playing moves on from change 3
+  await tab.locator("button", { hasText: "Pause" }).click();
+
+  await tab.locator("button", { hasText: "Run SAOM goodness of fit" }).click();
+  await expect(tab).toContainText("indegree: joint p");
+  await expect(tab.locator(".md-table").last()).toContainText("indegree <=0");
 });

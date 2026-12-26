@@ -64,6 +64,8 @@ FIXED = {
     "simulateERGM.engine": ["auto", "python", "kernel"],
     "saom.engine": ["auto", "python", "kernel"],
     "simulateSAOM.engine": ["auto", "python", "kernel"],
+    "saomGOF.engine": ["auto", "python", "kernel"],
+    "saomGOF.stats": ["indegree", "outdegree", "distance", "triads", "behaviour"],
     "ergm.reference": ["Poisson", "Binomial(3)", "Geometric", "DiscUnif(0, 3)", "CompleteOrder"],
     "simulateERGM.reference": ["Poisson", "Binomial(3)", "Geometric", "DiscUnif(0, 3)", "CompleteOrder"],
     "ergmm.family": ["Bernoulli", "binomial", "Poisson"],

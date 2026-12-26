@@ -47,6 +47,7 @@ data_note = Markdown("")
 
 def loaded():
     fit[0] = None
+    saom_fit[0] = None
     simulated[0] = False
 
 def load_sample():
@@ -70,6 +71,7 @@ def network_summary():
     set_choices(attr, [NONE] + attributes())
     set_choices(mix_attr, attributes() or [NONE])
     set_choices(response, [NONE] + numeric_edge_fields())
+    set_choices(beh, [NONE] + attributes())
     n, m = len(g.nodes), len(g.edges)
     directed = any(e.directed for e in g.edges)
     pairs = n * (n - 1) / (1 if directed else 2)
@@ -233,6 +235,105 @@ def back():
         simulated[0] = False
     sim_out.text = "The graph shows the observed network."
 
+# ---- SAOM: panel data -----------------------------------------------------------
+
+saom_fit = [None]
+path = [[]]
+waves = TextField(placeholder="saved states in time order, e.g. w1, w2, w3")
+NET_EFFECTS = ["recip", "transTrip", "transTies", "cycle3", "inPop", "outPop", "outAct"]
+net_boxes = [Checkbox(e, checked=e in ("recip", "transTrip")) for e in NET_EFFECTS]
+other = TextField(placeholder="more effects, e.g. simX(alcohol) + egoX(alcohol)")
+beh = Dropdown([NONE], label="behaviour (an integer field)")
+beh_effects = TextField("linear + quad + avSim", placeholder="linear + quad + avSim")
+saom_out = Markdown("*Pick waves and effects, then fit. outdegree is always in the model.*")
+
+def sampson_waves():
+    makeFromFile("sampson.gdf")
+    loaded()
+    saveState("all")
+    for k in [1, 2, 3]:
+        loadState("all")
+        remove(g.edge_schema["like%d" % k] == false)
+        saveState("w%d" % k)
+    waves.value = "w1, w2, w3"
+    saom_out.text = "Saved Sampson's three times as states w1, w2, w3 (ties named at each time)."
+
+def saom_formula():
+    terms = ["outdegree"] + [e for e, b in zip(NET_EFFECTS, net_boxes) if b.checked]
+    if other.value.strip():
+        terms.append(other.value.strip())
+    if beh.value != NONE:
+        terms.append(f"Behaviour({beh.value}, {beh_effects.value.strip() or 'linear'})")
+    return " + ".join(terms)
+
+def wave_list():
+    return [w.strip() for w in waves.value.split(",") if w.strip()]
+
+def fit_saom(again=False):
+    f, ws = saom_formula(), wave_list()
+    start = saom_fit[0] if again else None
+    try:
+        saom_fit[0] = saom(f, waves=ws, seed=1, start=start)
+    except Exception as e:
+        saom_fit[0] = None
+        saom_out.text = f"*The fit failed: {e}*"
+        return
+    r = saom_fit[0]
+    path_period.max = len(ws) - 1
+    path_period.value = 1
+    warn = ("\n\n**Not converged** (above 0.25): fit again from these estimates." if not r.converged else
+            "\n\nConverged (0.25 or less).")
+    saom_out.text = ran(f'saom("{f}", waves={ws!r}, seed=1' + (", start=fit)" if again else ")"),
+                        md_table(r.table) + f"\n\nOverall maximum convergence ratio: **{r.maxratio:.3f}**" + warn +
+                        "".join(f"\n\n*{n}*" for n in r.notes))
+
+def need_saom():
+    if saom_fit[0] is None:
+        path_out.text = "*Fit a SAOM first.*"
+    return saom_fit[0] is not None
+
+path_period = Slider(1, 2, 1, 1, label="period")
+path_step = Slider(0, 1, 0, 1, label="change", onSlide=lambda v: show_change(v))
+path_out = Markdown("*Simulates one path between two waves and plays it change by change.*")
+
+def make_path():
+    if not need_saom():
+        return
+    k = int(path_period.value)
+    path[0] = list(saomPath(saom_fit[0], period=k, seed=k))
+    path_step.max = max(len(path[0]), 1)
+    path_step.value = 0
+    path_out.text = ran(f"saomPath(fit, period={k}, seed={k})", f"**{len(path[0])}** changes. Move the slider or play.")
+
+def show_change(k):
+    k = int(k)
+    if not path[0]:
+        return
+    showTime(k)
+    r = path[0][k - 1] if k else None
+    path_out.text = (f"Change **{k}** of {len(path[0])}: {r['actor']} {r['change']}" + (f" ({r['facts']})" if r["facts"] else "")
+                     if r else f"The first wave, before any change ({len(path[0])} to come).")
+
+def next_change():
+    if not path[0] or path_step.value >= len(path[0]):
+        return False
+    path_step.value = int(path_step.value) + 1
+    show_change(path_step.value)
+
+saom_gof_out = Markdown("*Simulates the panel from the fit and compares degrees, distances and triads with the waves.*")
+
+def saom_gof():
+    if saom_fit[0] is None:
+        saom_gof_out.text = "*Fit a SAOM first.*"
+        return
+    rows = list(saomGOF(saom_fit[0], chart=true))
+    joint = {}
+    for r in rows:
+        joint.setdefault(r["statistic"].split()[0], r.get("joint p"))
+    head = " · ".join(f"{k}: joint p **{number(p)}**" for k, p in joint.items())
+    saom_gof_out.text = ran("saomGOF(fit, chart=true)", "Small p marks where the model misses. " + head + "\n\n" +
+                            md_table(rows, ["statistic", "observed", "simulated", "low", "high", "p"], limit=60))
+
 # ---- Layout -----------------------------------------------------------------
 
 ui.title("ERGM Workbench", "after statnetWeb")
@@ -257,6 +358,15 @@ ui.layout(
             fit_out),
         Tab("Goodness of fit", Button("Run goodness of fit", onClick=gof), gof_out),
         Tab("Simulate", draws, Row(Button("Simulate", onClick=simulate), Button("Show observed", onClick=back)), sim_out),
+        Tab("SAOM",
+            Group("Waves", Row(waves, Button("Sampson's waves", onClick=sampson_waves))),
+            Group("Effects", *net_boxes, other, beh, beh_effects,
+                  Row(Button("Fit SAOM", onClick=fit_saom), Button("Fit again from these estimates",
+                                                                    onClick=lambda: fit_saom(True)))),
+            saom_out,
+            Group("A simulated path", path_period, Button("Simulate a path", onClick=make_path), path_step,
+                  PlayButton(next_change, every=0.6, text="Play", pauseText="Pause"), path_out),
+            Group("Goodness of fit", Button("Run SAOM goodness of fit", onClick=saom_gof), saom_gof_out)),
         Tab("Help", Markdown("""### What this app does
 It fits exponential random graph models (ERGMs) the way statnet's
 statnetWeb does, with GUESS's own commands:
@@ -273,6 +383,13 @@ statnetWeb does, with GUESS's own commands:
   partners and distances with networks simulated from the fit.
 - **Simulate**: `simulateERGM` draws one network onto the graph, or
   several as a table of their statistics.
+- **SAOM**: for the same people observed at several times (saved
+  states), fit a stochastic actor-oriented model with `saom` and check
+  convergence (the overall maximum convergence ratio should be 0.25 or
+  less). *Simulate a path* runs the fit once between two waves with
+  `saomPath` and steps through it change by change; with a behaviour,
+  nodes are coloured by it. `saomGOF` compares simulated degrees,
+  distances and triads with the waves.
 
 Ctrl+` opens the console to run the same commands yourself; `help(ergm)`
 lists every term."""))),

@@ -6090,4 +6090,5 @@ def install(session):
         from .outformats import Rows, to_format
         return Rows(rows, to_format(session, "table"))
 
-    session.ergm_helpers = {"relation": relation, "state_values": state_values}     # for btergm.py
+    session.ergm_helpers = {"relation": relation, "state_values": state_values,      # for btergm.py
+                            "gof_chart": gof_chart}                                  # and saomGOF

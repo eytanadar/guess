@@ -420,3 +420,111 @@ def test_engines_agree_on_sampson():
     for key in k.coef:
         assert abs(k.coef[key] - p.coef[key]) < 0.25 * max(k.se[key], p.se[key]), (key, k.coef[key], p.coef[key])
     assert s.run("simulateSAOM(__r, seed=2, engine='kernel')"), s.rec.of("error")
+
+
+# ---- step 3: Wald and score-type tests, goodness of fit ------------------------------------------
+
+def test_wald_arithmetic_and_chi2():
+    for x, df in [(3.841459, 1), (5.991465, 2), (7.814728, 3), (9.487729, 4)]:
+        assert S.chi2_p(x, df) == pytest.approx(0.05, abs=1e-6)
+    theta, cov = np.array([5.0, 1.0, -0.5]), np.array([[9.0, 0, 0], [0, 0.25, 0.1], [0, 0.1, 0.16]])
+    assert S.wald(theta, cov, [1])[0] == pytest.approx(4.0)
+    chi, df, p = S.wald(theta, cov, [1, 2])
+    want = theta[1:] @ np.linalg.inv(cov[1:, 1:]) @ theta[1:]
+    assert (chi, df) == (pytest.approx(want), 2) and p == pytest.approx(math.exp(-want / 2))
+
+
+def panel(seed=3):
+    """Three waves made by outdegree + recip + altX(v) with known effects (transTrip 0)."""
+    n, rng = 16, np.random.default_rng(seed)
+    x = (rng.random((n, n)) < 0.2).astype(float)
+    np.fill_diagonal(x, 0)
+    v = rng.integers(0, 2, n).astype(float)
+    data = S.Data([str(k) for k in range(n)], [x, x], lambda nm: list(v), None, ["a", "b"])
+    rates, effs = S.effects("outdegree + recip + altX(v)", data)
+    waves = [x]
+    for _ in range(2):
+        data.Y = [waves[-1], waves[-1]]
+        waves.append(S.simulate(data, rates, effs, np.array([4.0, -1.4, 1.5, 0.8]), 1, rng, keep=True)[2][0][0])
+    data.Y = waves
+    return data
+
+
+def score_p(data, form, theta0):
+    rates, effs = S.effects(form, data)
+    data.z = np.concatenate([[np.abs(data.Y[m + 1] - data.Y[m]).sum() for m in range(2)],
+                             sum(S.statistics(effs, data.Y[m][None], data.Y[m + 1][None])[0] for m in range(2))])
+    free = np.array([e.fixed is None for e in effs])
+    free = np.concatenate([[True, True], free])
+    ph3 = {}
+    _th, _cov, D, _t, _o, _n = S.estimate(data, rates, effs, np.array(theta0), free, np.random.default_rng(1),
+                                          n3=300, phase3=ph3)
+    tested = [2 + k for k, e in enumerate(effs) if e.tested]
+    return S.score_test(D, ph3["S"], ph3["dev"], free, tested)
+
+
+def test_score_test_finds_omitted_effects():
+    data = panel()
+    _chi, _df, p, _z = score_p(data, "outdegree + recip + altX(v) + test(transTrip)", [4.0, 4.0, -1.4, 1.5, 0.8, 0])
+    assert p > 0.05                                    # transTrip really is 0
+    _chi, _df, p, z = score_p(data, "outdegree + altX(v) + test(recip)", [4.0, 4.0, -1.0, 0.8, 0])
+    assert p < 0.001 and z > 0                         # recip is 1.5: its statistic is above the model's
+
+
+def test_saom_test_commands():
+    s = sampson()
+    f = ev(s, f"saom(outdegree + recip + test(transTrip) + test(cycle3), {W}, seed=1, phase3=200)")
+    assert [r["effect"] for r in f.tests] == ["test(transTrip)", "test(cycle3)", "joint"]
+    assert f.coef["test(transTrip)"] == 0 and f.se["test(transTrip)"] is None and "Score-type tests" in repr(f)
+    assert [r["effect"] for r in ev(s, "saomTest(__r)")] == ["test(transTrip)", "test(cycle3)", "joint"]
+    assert s.run(f"f = saom(outdegree + recip + transTrip, {W}, seed=1, phase3=100)"), s.rec.of("error")
+    f = s.ns["f"]
+    rows = ev(s, "saomTest(f, recip + transTrip)")
+    i, j = f.keys.index("recip"), f.keys.index("transTrip")
+    assert rows[0]["chi-squared"] == pytest.approx((f.coef["recip"] / f.se["recip"]) ** 2, rel=1e-3)
+    assert rows[2]["effect"] == "joint" and rows[2]["df"] == 2
+    assert rows[2]["chi-squared"] == pytest.approx(S.wald(f.theta, f.cov, [i, j])[0], rel=1e-4)
+    assert ev(s, "saomTest(f, 'transTrip')")[0]["effect"] == "transTrip"
+    for code, msg in [("saomTest(f, cycle3)", "cycle3 isn't in the fit"), ("saomTest(f)", "no test(...) effects"),
+                      ("saomGOF(f, 'esp')", "no statistic 'esp'")]:
+        assert not s.run(code), code
+        assert msg in s.rec.of("error")[-1]["summary"], (code, s.rec.of("error")[-1]["summary"])
+
+
+def test_saom_gof_counts_what_it_says():
+    s = behaviour_sampson()
+    assert s.run(f"f = saom(outdegree + recip + Behaviour(z, linear), {W}, seed=1, phase3=50)"), s.rec.of("error")
+    s.rec.clear()
+    rows = ev(s, "saomGOF(f, samples=30, chart=true)")
+    assert s.rec.of("vega") and "joint p (Mahalanobis distance)" in "".join(m["text"] for m in s.rec.of("text"))
+    data = s.ns["f"]._sim[0]
+    obs = {r["statistic"]: r["observed"] for r in rows}
+    assert {r["statistic"].split()[0] for r in rows} == {"indegree", "outdegree", "distance", "triads", "z"}
+    assert all(0 <= r["joint p"] <= 1 and r["low"] <= r["simulated"] <= r["high"] for r in rows)
+    want = {}
+    for Y, z in zip(data.Y[1:], data.beh.waves[1:]):           # brute force, summed over the periods' ends
+        n = len(Y)
+        for k in range(9):
+            want[f"indegree <={k}"] = want.get(f"indegree <={k}", 0) + sum(Y[:, i].sum() <= k for i in range(n))
+            want[f"outdegree <={k}"] = want.get(f"outdegree <={k}", 0) + sum(Y[i].sum() <= k for i in range(n))
+        for lev in (1, 2, 3):
+            want[f"z <={lev}"] = want.get(f"z <={lev}", 0) + sum(a <= lev for a in z)
+        G = np.where(Y > 0, 1.0, np.inf)                        # Floyd-Warshall
+        np.fill_diagonal(G, 0)
+        for h in range(n):
+            G = np.minimum(G, G[:, [h]] + G[[h], :])
+        off = ~np.eye(n, dtype=bool)
+        for k in range(1, 6):
+            want[f"distance <={k}"] = want.get(f"distance <={k}", 0) + (G[off] <= k).sum()
+        want["distance inf"] = want.get("distance inf", 0) + np.isinf(G[off]).sum()
+        from guess.ergm import TRIAD_TYPES, _triad_type
+        for a in range(n):
+            for b in range(a + 1, n):
+                for c in range(b + 1, n):
+                    code = sum(int(Y[p, q]) << bit for bit, (p, q) in
+                               enumerate([(a, b), (b, a), (a, c), (c, a), (b, c), (c, b)]))
+                    key = f"triads {TRIAD_TYPES[_triad_type(code)]}"
+                    want[key] = want.get(key, 0) + 1
+    for key, val in obs.items():
+        assert val == want[key], key
+    assert {r["statistic"] for r in ev(s, "saomGOF(f, 'indegree', samples=20)")} <= {f"indegree <={k}" for k in range(9)}

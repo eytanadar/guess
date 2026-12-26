@@ -1,5 +1,5 @@
 """Stochastic actor-oriented models for panel networks (RSiena's siena07): docs/SAOM_PLAN.md
-steps 1-2. Between waves actors get chances to change one tie at a time, or to move their
+steps 1-3. Between waves actors get chances to change one tie at a time, or to move their
 behaviour one step up or down, and pick the change (or none) with probability proportional
 to exp(the change in their objective function); the effects are estimated by the method
 of moments with the Robbins-Monro algorithm (Snijders 2001; Snijders, van de Bunt &
@@ -43,6 +43,7 @@ sameX(v): same v: ties to actors with the same v
 egoXaltX(v): v ego x v alter: ties between actors whose centered v have the same sign
 X(w): dyadic covariate w: ties where w is high (an edge field or an n x n matrix, centered)
 fix(effect, value): holds an effect at a value instead of estimating it
+test(effect): holds an effect at 0 and reports a score-type test of adding it, without fitting it (Schweinberger 2012)
 creation(effects): the effects count only when a tie is created
 maintenance(effects): the effects count only when a tie is kept or dropped (RSiena's endowment)
 rate(egoX(v)): actors with high v get more chances to change ties
@@ -56,7 +57,7 @@ indeg: behaviour indegree: actors chosen by many have higher z
 outdeg: behaviour outdegree: actors who choose many have higher z
 effFrom(v): behaviour effect from v: actors with high v (a node field, centered) have higher z""".splitlines()}
 
-WRAPPERS = ("fix", "creation", "maintenance", "rate", "Behaviour")
+WRAPPERS = ("fix", "test", "creation", "maintenance", "rate", "Behaviour")
 BEHAVIOUR = ("linear", "quad", "avSim", "totSim", "avAlt", "indeg", "outdeg", "effFrom")
 COVARIATE = ("egoX", "altX", "simX", "sameX", "egoXaltX", "X")
 DIAGONALIZE, FIRST_GAIN, N1, SUBPHASES = 0.2, 0.2, 100, 4     # RSiena's defaults (N1: our phase 1 length)
@@ -117,7 +118,7 @@ class Effect:
     dyadic: the contribution doesn't depend on the actor's other ties; ego: nor on the alter.
     tie(W): each tie's own weight w_ij, s_i = sum_j x_ij w_ij, where it isn't the contribution
     (non-dyadic effects); egow: w_ij depends on the ego alone."""
-    tie, egow = None, False
+    tie, egow, tested = None, False, False
 
     def __init__(self, key, label, row, stat, dyadic, ego, kind="eval", fixed=None, pair=None, beh=None):
         self.key, self.label, self.row, self.stat = key, label, row, stat
@@ -263,7 +264,7 @@ def effects(formula, data):
         e.term = t           # the compiled sampler maps it by name (ergmkernel._SaomSpec)
         return e
 
-    def add(t, kind="eval", fixed=None, beh=False):
+    def add(t, kind="eval", fixed=None, beh=False, test=False):
         if t.name == "Behaviour":
             if beh or kind != "eval" or fixed is not None:
                 raise GuessError(f"{t!r}: write Behaviour(...) on its own, not inside another wrapper")
@@ -273,7 +274,11 @@ def effects(formula, data):
         if t.name == "fix":
             if len(t.args) != 2:
                 raise GuessError("fix takes an effect and its value, e.g. fix(transTies, 0)")
-            return add(_one(t.args[0], "fix"), kind, float(t.args[1]), beh)
+            return add(_one(t.args[0], "fix"), kind, float(t.args[1]), beh, test)
+        if t.name == "test":
+            if len(t.args) != 1 or t.kw:
+                raise GuessError("test takes one effect, e.g. test(cycle3) (held at 0, with a score-type test)")
+            return add(_one(t.args[0], "test"), kind, 0.0 if fixed is None else fixed, beh, True)
         if beh and t.name in ("creation", "maintenance", "rate", ":"):
             raise GuessError(f"{t!r}: inside Behaviour(...) only evaluation effects and fix(...) for now")
         if t.name in ("creation", "maintenance"):
@@ -301,11 +306,13 @@ def effects(formula, data):
                        a.dyadic and b.dyadic, a.ego and b.ego, pair=(a, b))
         else:
             e = base(t, beh)
-        e.kind, e.fixed = kind, fixed
+        e.kind, e.fixed, e.tested = kind, fixed, test
         if kind != "eval":
             e.key = f"{kind}({e.key})"
-        if fixed is not None:
+        if fixed is not None and not (test and fixed == 0):
             e.key = f"fix({e.key}, {fixed:g})"
+        if test:
+            e.key = f"test({e.key})"
         if beh:
             e.key = f"{data.beh.name}: {e.key}"
         if any(x.key == e.key for x in out + bout):
@@ -367,11 +374,12 @@ def _nrates(data):
     return (len(data.Y) - 1) * (1 if data.beh is None else 2)
 
 
-def _period(data, effs, beta, gamma, lam, lz, m, B, rng, Jn, Jz):
+def _period(data, effs, beta, gamma, lam, lz, m, B, rng, Jn, Jz, rec=None):
     """simulate's numpy ministeps of period m, one step for all runs at once: the networks and
     behaviours (raw) reached, and the opportunities (all, the behaviour's, the network's per
     actor); adds the score functions to the views Jn, Jz (network and behaviour effects; None:
-    no scores)."""
+    no scores). rec, a list (B = 1 only): appends each ministep as ("net", i, j), j = i for no
+    change, or ("beh", i, step), step -1, 0 or 1 (saomviz.saomPath)."""
     n, bh = data.n, data.beh
     net = [e for e in effs if e.beh is None]
     bes = [e for e in effs if e.beh is not None]
@@ -408,6 +416,8 @@ def _period(data, effs, beta, gamma, lam, lz, m, B, rng, Jn, Jz):
             if Jn is not None:
                 Jn += onn[:, None] * (E[bb, :, j] - np.einsum("bkn,bn->bk", E, P) / c[:, -1:])
             Kact[bb[onn], i[onn]] += 1
+            if rec is not None and onn[0]:
+                rec.append(("net", int(i[0]), int(j[0])))
             ch = onn & (j != i)
             if ch.any():
                 b, ii, jj = bb[ch], i[ch], j[ch]
@@ -429,6 +439,8 @@ def _period(data, effs, beta, gamma, lam, lz, m, B, rng, Jn, Jz):
             if Jz is not None:
                 Jz += onz[:, None] * (E[bb, :, j] - np.einsum("bkd,bd->bk", E, P) / c[:, -1:])
             zr[bb[onz], i[onz]] += steps[j[onz]]
+            if rec is not None and onz[0]:
+                rec.append(("beh", int(i[0]), int(steps[j[0]])))
     Kz = (isz & (np.arange(T)[None] < K[:, None])).sum(1) if bh else None
     return X, zr, K, Kz, Kact
 
@@ -491,11 +503,11 @@ def _cov(A, B):
     return (A - A.mean(0)).T @ (B - B.mean(0)) / len(A)
 
 
-def estimate(data, rates, effs, theta, free, rng, D=None, n3=1000):
+def estimate(data, rates, effs, theta, free, rng, D=None, n3=1000, phase3=None):
     """Robbins-Monro method of moments (Snijders 2001): phase 1 the derivative matrix (score
     functions), phase 2 the subphases with shrinking gain, phase 3 standard errors and the
     convergence t-ratios. Returns theta, cov, D, t-ratios, the overall maximum ratio and the
-    number of simulations."""
+    number of simulations; phase3, a dict, gets phase 3's covariance S and deviations dev."""
     z = data.z
     p, M = len(theta), _nrates(data)
     sims = 0
@@ -553,7 +565,46 @@ def estimate(data, rates, effs, theta, free, rng, D=None, n3=1000):
     except np.linalg.LinAlgError:
         raise GuessError("saom: phase 3's derivative or covariance matrix is singular (an effect may be "
                          "collinear or constant in these data)") from None
+    if phase3 is not None:
+        phase3.update(S=S, dev=dev)
     return theta, cov, D, t, overall, sims
+
+
+def chi2_p(x, df):
+    """P(chi-squared with df (a positive integer) degrees of freedom > x), in closed form."""
+    h = max(float(x), 0.0) / 2
+    if df % 2 == 0:
+        return math.exp(-h) * sum(h ** i / math.factorial(i) for i in range(df // 2))
+    return math.erfc(math.sqrt(h)) + math.exp(-h) * sum(h ** (i - 0.5) / math.gamma(i + 0.5)
+                                                         for i in range(1, (df + 1) // 2))
+
+
+def wald(theta, cov, idx):
+    """Wald test that the parameters idx are all 0: (chi-squared, df, p)."""
+    th = theta[idx]
+    try:
+        chi = float(th @ np.linalg.solve(cov[np.ix_(idx, idx)], th))
+    except np.linalg.LinAlgError:
+        raise GuessError("saomTest: the covariance of these effects is singular") from None
+    return chi, len(idx), chi2_p(chi, len(idx))
+
+
+def score_test(D, S, dev, free, tested):
+    """Generalized score-type test (Schweinberger 2012) that the effects tested (indices, held
+    at their values) need no other value, from phase 3 at the estimate: the deviations of their
+    statistics from the targets, less the part the free parameters' deviations account for (by
+    the derivative matrix D), against the covariance of that difference (S, the statistics'
+    covariance). Returns (chi-squared, df, p, z); z, for one effect, is the one-sided normal
+    variate: positive when the effect's statistic is above what the model gives (so the
+    effect would be positive)."""
+    F, T = np.flatnonzero(free), np.asarray(tested)
+    B = D[np.ix_(T, F)] @ np.linalg.inv(D[np.ix_(F, F)])
+    v = dev[T] - B @ dev[F]
+    A, both = np.hstack([-B, np.eye(len(T))]), np.concatenate([F, T])
+    V = A @ S[np.ix_(both, both)] @ A.T
+    chi = float(v @ np.linalg.solve(V, v))
+    z = float(-v[0] / math.sqrt(V[0, 0])) if len(T) == 1 else None
+    return chi, len(T), chi2_p(chi, len(T)), z
 
 
 class Behaviour:
@@ -624,6 +675,30 @@ class Data:
         if W.shape != (self.n, self.n):
             raise GuessError(f"X(...) takes an edge field or an {self.n} x {self.n} matrix")
         return W
+
+
+GOF_STATS = ("indegree", "outdegree", "distance", "triads", "behaviour")
+
+
+def auxiliary(X, zr, kinds, levels=None):
+    """saomGOF's auxiliary statistics of networks X (B, n, n) and raw behaviours zr (B, n), as
+    RSiena's sienaGOF functions count them: {kind: (B, k)}: the cumulative degree distributions
+    (actors with degree <= 0, ..., 8), ordered pairs at distance <= 1, ..., 5 and unreachable,
+    the triad census (16 types), and actors with the behaviour at or below each level."""
+    from .ergm import distances
+    from .structure import census_of_arcs
+    out = {}
+    for kind in kinds:
+        if kind in ("indegree", "outdegree"):
+            out[kind] = (X.sum(1 if kind == "indegree" else 2)[:, :, None] <= np.arange(9)).sum(1)
+        elif kind == "distance":
+            c = [list(distances(A)) + [0] * 6 for A in X]       # [unreachable, at 1, at 2, ...]
+            out[kind] = np.array([list(np.cumsum(d[1:6])) + [d[0]] for d in c])
+        elif kind == "triads":
+            out[kind] = np.array([list(census_of_arcs(X.shape[1], np.argwhere(A > 0)).values()) for A in X])
+        else:
+            out[kind] = (zr[:, :, None] <= levels).sum(1)
+    return out
 
 
 def jaccard(A, B):
@@ -828,9 +903,24 @@ def install(session):
         for k, e in enumerate(effs):
             if e.fixed is not None:
                 theta[R + len(rates) + k] = e.fixed
+        ph3 = {}
         with use_engine(engine):
-            theta, cov, D, t, overall, sims = estimate(data, rates, effs, theta, ~fixed, rng, D, int(phase3))
+            theta, cov, D, t, overall, sims = estimate(data, rates, effs, theta, ~fixed, rng, D, int(phase3), ph3)
             used = engine_used()
+        tested = [R + len(rates) + k for k, e in enumerate(effs) if e.tested]
+        tests = []
+        for idx in [[k] for k in tested] + ([tested] if len(tested) > 1 else []):
+            try:
+                chi, df, pv, z = score_test(D, ph3["S"], ph3["dev"], ~fixed, idx)
+            except np.linalg.LinAlgError:
+                raise GuessError("saom: the score test's covariance is singular (a tested effect may be "
+                                 "collinear with the model's)") from None
+            tests.append({"effect": keys[idx[0]] if len(idx) == 1 else "joint", "chi-squared": round(chi, 4),
+                          "df": df, "p": round(pv, 4), "z": None if z is None else round(z, 4)})
+        if tests:
+            notes.append("Score-type tests (Schweinberger 2012) of the effects held at their test value:")
+            notes += [f"  {r['effect']}: chi-squared = {r['chi-squared']:.2f}, df = {r['df']}, p = {r['p']:.4f}"
+                      + ("" if r["z"] is None else f"; one-sided z = {r['z']:.2f}") for r in tests]
         notes.append(f"{sims} simulations in {time.time() - t_start:.1f} s")
         labels = ([f"rate period {m + 1}" for m in range(M)] + ([f"{bh.name} rate period {m + 1}" for m in range(M)]
                   if bh else []) + [l for _k, l, _v in rates] + [e.label for e in effs])
@@ -840,7 +930,7 @@ def install(session):
         title = (f"SAOM (method of moments, unconditional{how}): {model}\n{n} actors, {M + 1} waves "
                  f"({', '.join(data.labels)}); seed {seed}")
         fit = SaomFit(title, keys, labels, kinds, theta, cov, fixed, t, overall, notes, R)
-        fit.model, fit.D, fit.waves, fit.engine = model, D, waves, used
+        fit.model, fit.D, fit.waves, fit.engine, fit.tests = model, D, waves, used, tests
         fit._sim = (data, rates, effs)
         return fit
 
@@ -895,8 +985,145 @@ def install(session):
             g.states.pop("_saom_now", None)
         return names
 
+    def table(rows):
+        from .outformats import Rows, to_format
+        return Rows(rows, to_format(session, "table"))
+
+    @takes_formula(effects="saom")
+    def saomTest(fit, effects=None):
+        """Tests effects of a saom(...) fit. With effects, a Wald test
+        that they are 0, as RSiena's Wald.RSiena and Multipar.RSiena: a
+        row per effect (estimate / standard error, squared) and, for
+        several, a joint row (chi-squared with as many degrees of freedom,
+        from the fit's covariance of the estimates). Without, the
+        score-type tests of the effects written test(...) in the model,
+        which were held at 0 rather than estimated (Schweinberger 2012):
+        a small p says the model needs that effect. Returns the table.
+
+        Arguments:
+            fit      the result of saom(...)
+            effects  the effects to test: names as in the fit's table
+                     (transTrip + cycle3, or ["transTrip", "drink: avSim"]);
+                     default: the fit's test(...) effects
+
+        Example: saomTest(s, transTrip + cycle3)"""
+        if not isinstance(fit, SaomFit):
+            raise GuessError("saomTest takes a saom(...) fit")
+        if effects is None:
+            if not fit.tests:
+                raise GuessError("this fit has no test(...) effects; for a Wald test name effects, "
+                                 "e.g. saomTest(fit, transTrip + cycle3)")
+            return table([dict(r) for r in fit.tests])
+        keys = []
+        for x in effects if isinstance(effects, (list, tuple)) else [effects]:
+            keys += [x] if isinstance(x, str) and x in fit.keys else [repr(t) for t in as_formula(x)]
+        idx = []
+        for k in keys:
+            if k not in fit.keys:
+                raise GuessError(f"saomTest: {k} isn't in the fit (its effects: {', '.join(fit.keys)})")
+            if fit.se[k] is None:
+                raise GuessError(f"saomTest: {k} is held fixed, not estimated (write test(...) in the model "
+                                 "for a score-type test)")
+            idx.append(fit.keys.index(k))
+        rows = []
+        for k, i in zip(keys, idx):
+            chi, df, p = wald(fit.theta, fit.cov, [i])
+            rows.append({"effect": k, "estimate": round(float(fit.theta[i]), 4), "std.error": round(fit.se[k], 4),
+                         "chi-squared": round(chi, 4), "df": df, "p": round(p, 4)})
+        if len(idx) > 1:
+            chi, df, p = wald(fit.theta, fit.cov, idx)
+            rows.append({"effect": "joint", "estimate": None, "std.error": None, "chi-squared": round(chi, 4),
+                         "df": df, "p": round(p, 4)})
+        print(f"Wald test that {', '.join(keys)} {'is' if len(keys) == 1 else 'are'} 0: chi-squared = "
+              f"{rows[-1]['chi-squared']:.2f}, df = {len(idx)}, p = {rows[-1]['p']:.4f}")
+        return table(rows)
+
+    def saomGOF(fit, stats=None, samples=1000, seed=0, chart=False, engine="auto"):
+        """Checks a saom(...) fit, as RSiena's sienaGOF (Lospinoso &
+        Snijders 2019): it simulates every period from its observed wave
+        at the estimates and compares the networks reached with the
+        observed waves on statistics the model wasn't fitted to, summed
+        over the periods: the cumulative indegree and outdegree
+        distributions (actors with degree <= 0, ..., 8), geodesic
+        distances (ordered pairs at distance <= 1, ..., 5, and
+        unreachable), the triad census, and for a Behaviour model the
+        behaviour's cumulative distribution. Each row gives the observed
+        count, the simulated mean and middle 95% and a p-value; "joint p"
+        compares the whole distribution at once, by the Mahalanobis
+        distance of the observed statistics from the simulated ones
+        against the simulated networks' own distances: small p marks
+        where the model misses. Degree and behaviour rows link to the
+        actors they count (last wave). Returns the table.
+
+        Arguments:
+            fit      the result of saom(...)
+            stats    which statistics: "indegree", "outdegree",
+                     "distance", "triads", "behaviour", or a list
+                     (default: all)
+            samples  how many simulated panels
+            seed     random seed
+            chart    true also draws the simulated values as boxes and the
+                     observed ones as a black line, a panel per statistic
+            engine   "auto", "python" or "kernel", as saom's
+
+        Example: saomGOF(s, chart=true)"""
+        if not isinstance(fit, SaomFit):
+            raise GuessError("saomGOF takes a saom(...) fit")
+        data, rates, effs = fit._sim
+        bh, M = data.beh, len(data.Y) - 1
+        known = list(GOF_STATS[:4]) + (["behaviour"] if bh else [])
+        kinds = known if stats is None else [stats] if isinstance(stats, str) else list(stats)
+        for k in kinds:
+            if k not in known:
+                raise GuessError(f"saomGOF: no statistic {k!r} (choose from {', '.join(known)})")
+        if int(samples) < 10:
+            raise GuessError("saomGOF: samples= needs at least 10 simulations")
+        levels = np.arange(bh.lo, bh.hi + 1) if bh else None
+        obs = [auxiliary(data.Y[m + 1][None], bh.waves[m + 1][None] if bh else None, kinds, levels) for m in range(M)]
+        obs = {k: sum(o[k] for o in obs)[0] for k in kinds}
+        sims = {k: [] for k in kinds}
+        rng = np.random.default_rng(seed)
+        with use_engine(engine):
+            for k0 in range(0, int(samples), 100):
+                _Z, _J, ends, zends = simulate(data, rates, effs, fit.theta, min(100, int(samples) - k0), rng,
+                                               keep=True, score=False)
+                got = [auxiliary(ends[m], zends[m], kinds, levels) for m in range(M)]
+                for k in kinds:
+                    sims[k].append(sum(a[k] for a in got))
+        from .ergm import TRIAD_TYPES, gof_row
+        g = session.graph
+        last = {"indegree": data.Y[-1].sum(0), "outdegree": data.Y[-1].sum(1), "behaviour": bh.waves[-1] if bh else None}
+        rows, joint = [], {}
+        for kind in kinds:
+            S = np.concatenate(sims[kind]).astype(float)
+            o = obs[kind].astype(float)
+            labels = {"distance": [f"<={d}" for d in range(1, 6)] + ["inf"], "triads": TRIAD_TYPES,
+                      "behaviour": [f"<={v:g}" for v in levels] if bh else None}.get(kind, [f"<={d}" for d in range(9)])
+            P = np.linalg.pinv(np.cov(S.T))                  # pinv: constant columns (a census sums to n choose 3)
+            mu = S.mean(0)
+            dist = lambda x: np.einsum("...i,ij,...j->...", x - mu, P, x - mu)    # noqa: E731
+            joint[kind] = float((dist(S) >= dist(o) - 1e-9).mean())
+            panel = bh.name if kind == "behaviour" else kind
+            for c, lab in enumerate(labels):
+                for r in gof_row(f"{panel} {lab}", o[c], S[:, c]):
+                    r["joint p"] = round(joint[kind], 3)
+                    if kind in last and lab.startswith("<="):
+                        r["_links"] = {"observed": [g._nodes[nm] for nm, v in zip(data.names, last[kind])
+                                                    if v <= float(lab[2:]) and nm in g._nodes]}
+                    rows.append(r)
+        print(f"{len(rows)} statistics compared with {samples} simulated panels (summed over {M} "
+              f"period{'s' if M > 1 else ''}); joint p (Mahalanobis distance): "
+              + ", ".join(f"{bh.name if k == 'behaviour' else k} {p:.3f}" for k, p in joint.items()))
+        if chart:
+            session.ergm_helpers["gof_chart"](rows, "Goodness of fit")
+        for r in rows:
+            del r["_sims"]
+        return table(rows)
+
     session.register_command("saom", saom)
     session.register_command("simulateSAOM", simulateSAOM)
+    session.register_command("saomTest", saomTest)
+    session.register_command("saomGOF", saomGOF)
     for name, doc in EFFECT_DOCS.items():
         t = Term(name)
         t.kind, t.__doc__ = "saom", doc

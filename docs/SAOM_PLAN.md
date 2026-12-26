@@ -232,6 +232,48 @@ collinear pair vary from seed to seed (0.29-2.1 and 0.67-4.8, RSiena 0.32-0.45 a
   empirical p-value, as in Lospinoso and Snijders (2019). Draw them with
   `plotBox`.
 
+Status: built 2026-12-26 (`py/guess/saom.py`, `tests/test_saom.py`). `test(cycle3)` in the
+formula holds the effect at 0 (`test(fix(x, v))` at v) and the fit prints a score-type test
+for each such effect, and a joint one for several, from phase 3's simulations (Schweinberger
+2012's generalized score test: the held effects' deviations less what the free parameters'
+deviations explain through the derivative matrix, against their covariance); `fit.tests` and
+`saomTest(fit)` give the table. `saomTest(fit, recip + transTrip)` (or names as strings, e.g.
+`"drink: avSim"`) is the Wald test, per effect and joint (Wald.RSiena / Multipar.RSiena).
+`saomGOF(fit, stats=, samples=1000, seed=, chart=, engine=)` simulates every period at the
+estimate (compiled kernel) and, summed over the periods as sienaGOF's `join=TRUE`, compares
+the cumulative indegree and outdegree distributions (actors with degree <= 0..8, as
+RSiena's IndegreeDistribution, checked against its observed values), geodesic distances
+(ordered pairs at distance <= 1..5, and unreachable), the triad census and the behaviour's
+cumulative distribution; rows as ergmGOF's plus "joint p" (Mahalanobis distance with a
+pseudo-inverse covariance, p = share of simulations at least as far), `chart=true` is
+ergmGOF's box chart, degree and behaviour rows link to their actors in the last wave.
+Checked against RSiena 1.6.6 on s50 (outdegree + recip + transTrip + cycle3, `cond=FALSE`,
+5 seeds each; means, ranges):
+
+| quantity | RSiena | GUESS |
+|---|---|---|
+| Wald transTrip + cycle3 (df 2) | 67.1 (62.9-70.3) | 63.2 (51.3-73.9) |
+| Wald cycle3 | 0.090 (0.063-0.133) | 0.124 (0.093-0.168) |
+| Wald recip + transTrip | 129 (112-140) | 138 (114-163) |
+| score test(cycle3) (outdegree + recip + transTrip) | 0.115, p 0.73-0.75, z -0.32 to -0.35 | 0.100, p 0.73-0.80, z -0.25 to -0.35 |
+| score test(transTrip) (outdegree + recip; 3 seeds) | 174-207, z 13.2-14.4 | 164-193, z 12.8-13.9 |
+| GOF joint p indegree | 0.488 (0.455-0.515) | 0.482 (0.401-0.544) |
+| GOF joint p outdegree | 0.437 (0.407-0.462) | 0.433 (0.401-0.473) |
+| GOF joint p triad census | 0.005 (0.002-0.008) | 0.005 (0.002-0.007) |
+| GOF joint p geodesic distances | 0.001-0.004 | 0.000-0.002 |
+
+All within simulation noise (the Wald differences follow the standard errors' seed-to-seed
+spread). saomGOF with all four statistics takes 1.1-1.8 s on s50 (2.1 s on the Python
+engine), RSiena's four sienaGOF calls 8-11 s after a `returnDeps=TRUE` fit.
+Deviations:
+- saomGOF simulates afresh instead of keeping phase 3's networks (RSiena's returnDeps), so
+  it works on any fit and the fit stays small.
+- RSiena has no geodesic distance function built in (the manual's example defines one); ours
+  is checked against the same definition written in R with sna's geodist.
+- Not yet: per-period GOF (`join=FALSE`), two-tailed tests, GOF corrected for tested effects
+  (`tested=TRUE`), RSiena's one-step estimates for score-tested effects, behaviour GOF
+  against RSiena (checked only against brute-force counts).
+
 ### 4. Data features real panels need
 - Composition change (actors joining and leaving between waves, Huisman
   and Snijders 2003), using node spells.
@@ -252,12 +294,24 @@ collinear pair vary from seed to seed (0.29-2.1 and 0.67-4.8, RSiena 0.32-0.45 a
   Bayesian estimation: later, only if asked.
 
 ### 6. Where GUESS can show more than RSiena
-- Animate a simulated wave-to-wave path ministep by ministep (`morph`
-  between states), coloured by behaviour, to show selection and influence
-  happening.
+- Built 2026-12-26 (`saomPath`, py/guess/saomviz.py): animate a simulated
+  wave-to-wave path ministep by ministep, coloured by behaviour, to show
+  selection and influence happening. One Python run of the period
+  (`_period(..., rec=)` records each ministep; the C kernel is untouched)
+  is written onto the period's first wave as time: each tie gets ranges
+  over the change numbers, and a Behaviour's field and colour (viridis)
+  get timed values, so `showTime(k)` and the Timeline bar play it with the
+  layout fixed. Rows give each change and facts about that moment
+  (reciprocation, two-paths closed, the two behaviour values, toward or
+  away from friends' mean), not a cause. Needs `waves=` saved states.
+  Not done: `morph`-style tweening between changes.
 - Link the GOF chart's misfit back to the actors and ties behind it.
-- A SAOM tab in the ERGM Workbench app (pick effects, fit, check
-  convergence, GOF).
+- Built 2026-12-26: a SAOM tab in the ERGM Workbench app (pick effects,
+  fit, check convergence, GOF): waves as saved states (a button makes
+  Sampson's), checkboxes for common network effects plus free text, an
+  optional Behaviour, fit and fit-again (`start=`), the estimates with
+  the overall maximum convergence ratio, a path slider with Play
+  (`saomPath`), and `saomGOF`. Tested in web/e2e/statnetapp.spec.ts.
 - Recipes: "Do friends become alike, or do alike people become friends?"
   (s50 smoking or alcohol, via the data loader), "Is reciprocity or
   transitivity driving change?" (Sampson's waves, repo data).
