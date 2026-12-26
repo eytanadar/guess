@@ -2078,7 +2078,7 @@ and the like counts ties instead of adding up their values. A term such as
 simulated counts into `weight`.
 
 **Pitfalls.** Count fits are slower than binary ones: the models here
-take seconds, and `transitiveweights` on karate about a minute and a half. A model
+take seconds, and `transitiveweights` on karate about 20 seconds. A model
 with too many structural terms can fail to mix, in statnet as well as here:
 when `ergm` says the fit did not converge, drop a term or check
 `ergmDiagnostics`. `missing=` and the `edges` and `degrees` constraints
@@ -2568,7 +2568,7 @@ r0 = ergm(rank.deference + rank.nonconformity("localAND"), response=pref, refere
 r0
 ```
 
-Both are negative (−0.16 and −0.019). Already in the first week, the men
+Both are negative (−0.17 and −0.020). Already in the first week, the men
 tended to rank highly those who ranked them highly, and to agree with
 the men they liked about everyone else.
 
@@ -2584,7 +2584,7 @@ order changed. `rank.edgecov` and `rank.nodeicov` bring in covariates.
 `"thresholds"` are other ways of counting disagreement.
 
 **Pitfalls.** Each person must rank everyone (a complete order). The
-fit takes about half a minute for 17 people and grows quickly with
+fit takes about a second for 17 people and grows quickly with
 size.
 
 ## Is this pattern more than chance? [Intermediate]{.level}

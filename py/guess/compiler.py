@@ -507,13 +507,14 @@ class _Transformer(ast.NodeTransformer):
             return self.visit(e)                           # ordinary code; model(...) inside has its own rule
         name, src, known = e.func.id, ast.unparse(e), names(kind)
         inner = term_wrappers(kind).get(name, ())          # offset(term), B(terms), Dyads(fix=terms)
-        args = [self._formula(a, "terms") if "*" in inner or i in inner else self._arg(a) if name in known
+        sub = "saom" if kind == "saom" else "terms"        # creation(recip): a SAOM wrapper holds SAOM effects
+        args = [self._formula(a, sub) if "*" in inner or i in inner else self._arg(a) if name in known
                 else self.visit(a) for i, a in enumerate(e.args)]
         kws = []
         for k in e.keywords:
             if name in known and k.arg is not None:
                 self._check_option(name, kind, k)
-            v = (self._formula(k.value, "terms") if k.arg in inner else self._arg(k.value) if name in known
+            v = (self._formula(k.value, sub) if k.arg in inner else self._arg(k.value) if name in known
                  else self.visit(k.value))
             kws.append(ast.keyword(arg=k.arg, value=v))
         call = _call("__gterm__", ast.Constant(kind), ast.Constant(name), _thunk(ast.Name(name, ast.Load())),

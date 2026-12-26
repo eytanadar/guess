@@ -1178,6 +1178,40 @@ export class Renderer {
     return this.adj;
   }
 
+  /** Bent edges (bundles, routes) at nodes about to move: their bends and both ends' centers as pressed. */
+  private bendsAt(saved: Map<number, [number, number]>, out = new Map<number, [number[], number, number, number, number]>()) {
+    const adj = this.adjacency();
+    const at = (id: number) => {
+      const n = this.nodes.get(id)!, p = saved.get(id) ?? [n.x, n.y];
+      return [p[0] + n.w / 2, p[1] + n.h / 2];
+    };
+    for (const v of saved.keys()) for (const id of adj.get(v) ?? []) {
+      const e = this.edges.get(id);
+      if (!e?.b?.length || out.has(id) || !this.nodes.get(e.s) || !this.nodes.get(e.t)) continue;
+      const [sx, sy] = at(e.s), [tx, ty] = at(e.t);
+      out.set(id, [e.b.slice(), sx, sy, tx, ty]);
+    }
+    return out;
+  }
+
+  /** While a drag moves nodes, carry their edges' bends along: each bend moves by a blend of its two
+   *  ends' moves, more of the nearer end's, so the edge stays attached and keeps its shape. Python
+   *  bundles again (or straightens) once the drag ends. */
+  private warpBends(bends: Map<number, [number[], number, number, number, number]>) {
+    for (const [id, [b, sx, sy, tx, ty]] of bends) {
+      const e = this.edges.get(id), s = e && this.nodes.get(e.s), t = e && this.nodes.get(e.t);
+      if (!e || !s || !t) continue;
+      const dsx = s.x + s.w / 2 - sx, dsy = s.y + s.h / 2 - sy, dtx = t.x + t.w / 2 - tx, dty = t.y + t.h / 2 - ty;
+      const K = b.length / 2, nb = new Array<number>(b.length);
+      for (let k = 0; k < K; k++) {
+        const w = (k + 1) / (K + 1);
+        nb[2 * k] = b[2 * k] + dsx * (1 - w) + dtx * w;
+        nb[2 * k + 1] = b[2 * k + 1] + dsy * (1 - w) + dty * w;
+      }
+      e.b = nb;
+    }
+  }
+
   /** lombardiEdges(live=true), as nodes are dragged: refit the arcs of the edges at these nodes so
    *  the fans of their ends spread evenly. It is py/guess/mathtools.py lombardiEdges with only these
    *  edges free, run to convergence each frame. It starts from the arcs as drawn, so an arc stays on
@@ -3884,7 +3918,9 @@ export class Renderer {
       /** note: where it started; drawing: the grab point; hlabel: the label's middle less the grab point */
       from?: [number, number];
       /** pressed on this shape: a click selects its nodes */
-      hull?: number; still?: boolean } | null = null;
+      hull?: number; still?: boolean;
+      /** bundled edges at the dragged nodes: their bends and both ends' centers at the press */
+      bends?: Map<number, [number[], number, number, number, number]> } | null = null;
     const local = (ev: PointerEvent | WheelEvent | MouseEvent) => {
       const r = el.getBoundingClientRect();
       return { sx: ev.clientX - r.left, sy: ev.clientY - r.top };
@@ -3931,7 +3967,7 @@ export class Renderer {
     this.cancelDrag = () => {
       if (!drag && !pinch) return false;
       if (drag?.saved && (drag.beh || drag.moved)) {
-        this.restoreDrag(drag.saved);
+        this.restoreDrag(drag.saved, drag.bends);
         if (!drag.beh) {
           this.holding.clear();
           this.events.held?.([...drag.saved].flatMap(([i, [x, y]]) => [i, x, y]), true);
@@ -4115,6 +4151,7 @@ export class Renderer {
           const f = drag.beh.move(w.x - drag.grab![0], w.y - drag.grab![1]);
           drag.frame = f;
           this.showDragFrame(drag.id!, f, drag.saved!);
+          this.warpBends(drag.bends = this.bendsAt(drag.saved!, drag.bends));
           this.events.dragHint?.(f.hint ?? null);
         } else {
           // dragging a selected node moves the whole selection (saved at the press), from where each started
@@ -4129,6 +4166,7 @@ export class Renderer {
             this.holding.add(n.i);
           }
           if (this.lombardi) this.refitArcs(drag.saved!.keys());
+          this.warpBends(drag.bends = this.bendsAt(drag.saved!, drag.bends));
           this.invalidate(true);
           this.events.held?.(pos, false);
         }
@@ -4207,7 +4245,7 @@ export class Renderer {
         this.dragOverlay = null;
         this.events.dragHint?.(null);
         if (drag.moved && drag.frame) drag.beh.drop(drag.frame);
-        else this.restoreDrag(drag.saved!);
+        else this.restoreDrag(drag.saved!, drag.bends);
         if (!drag.moved) click(drag.hit, ev);
         this.drawOverlay();
         drag = null;
@@ -4337,11 +4375,12 @@ export class Renderer {
     this.invalidate(true);
   }
 
-  private restoreDrag(saved: Map<number, [number, number]>) {
+  private restoreDrag(saved: Map<number, [number, number]>, bends?: Map<number, [number[], number, number, number, number]>) {
     for (const [nid, [x, y]] of saved) {
       const n = this.nodes.get(nid);
       if (n) { n.x = x; n.y = y; }
     }
+    if (bends) this.warpBends(bends);
     this.invalidate(true);
   }
 

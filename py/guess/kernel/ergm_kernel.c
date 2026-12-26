@@ -12,7 +12,27 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#ifdef _MSC_VER                 /* Windows' cl.exe: its intrinsics; it rejects 1.0 / 0.0 */
+#include <math.h>
+#include <intrin.h>
+#define EXPORT __declspec(dllexport)
+#define POPCOUNT(x) ((int)__popcnt64(x))
+static __inline int CTZ(uint64_t x) { unsigned long i; _BitScanForward64(&i, x); return (int)i; }
+#define KINF HUGE_VAL
+#define KNAN NAN
+#define KSQRT sqrt
+#else
+#ifdef _WIN32                   /* MinGW gcc or clang */
+#define EXPORT __declspec(dllexport)
+#else
 #define EXPORT __attribute__((visibility("default")))
+#endif
+#define POPCOUNT(x) __builtin_popcountll(x)
+#define CTZ(x) __builtin_ctzll(x)
+#define KINF __builtin_inf()
+#define KNAN __builtin_nan("")
+#define KSQRT __builtin_sqrt
+#endif
 #define TRI_FOCUS 0.25          /* as ergm.py's TRI_FOCUS */
 
 /* ---- memory ---------------------------------------------------------------------- */
@@ -43,7 +63,7 @@ static void zero(void *p, size_t bytes) { unsigned char *c = p; while (bytes--) 
 /* exp without libm: x = k ln2 + r, |r| <= ln2/2, then a degree-13 Taylor series (rel. err < 1e-15) */
 EXPORT double kexp(double x) {
     if (x != x) return x;
-    if (x > 709.0) return 1.0 / 0.0;
+    if (x > 709.0) return KINF;
     if (x < -745.0) return 0.0;
     double kf = x * 1.4426950408889634;
     int64_t k = (int64_t)(kf < 0 ? kf - 0.5 : kf + 0.5);
@@ -64,7 +84,7 @@ static inline uint64_t next64(rng_t *r) {
     s[2] ^= s[0]; s[3] ^= s[1]; s[1] ^= s[2]; s[0] ^= s[3]; s[2] ^= t; s[3] = rotl(s[3], 45);
     return out;
 }
-static inline double unif(rng_t *r) { return (double)(next64(r) >> 11) * 0x1.0p-53; }
+static inline double unif(rng_t *r) { return (double)(next64(r) >> 11) * (1.0 / 9007199254740992.0); }
 static inline uint32_t below(rng_t *r, uint32_t m) { return (uint32_t)(((next64(r) >> 32) * (uint64_t)m) >> 32); }
 
 /* ---- a set of dyad keys: a list (for uniform picks) and an open-addressing index ---- */
@@ -133,8 +153,12 @@ enum {
     T_DEGREE,              /* a: 0 both (out rows), 1 in, 2 out; b: 1 if node weights w[n] follow T[n+1][k] */
     T_SP,                  /* a: the dyad's own weight (1 esp, 0 dsp, -1 nsp); b: 0 OTP 1 ITP 2 OSP 3 ISP;
                               F[n+2][k] then dF[n+1][k] */
-    T_NET                  /* N(): the next b terms' statistics times X[network of i][a]; idata: networks */
+    T_NET,                 /* N(): the next b entries' statistics times X[network of i][a]; idata: networks */
+    T_SUM,                 /* Sum(): W (k x a) times the next b entries' a statistics */
+    T_DYADR = 21           /* as T_DYAD, the table's rows 2k wide: the first k without the tie j->i, then with it */
 };
+#define WRAPS(type) ((type) == T_NET || (type) == T_SUM)
+enum { P_TNT, P_EDGES, P_DEGREES };    /* proposals: tie / no-tie, tie count kept, degrees kept */
 
 typedef struct {
     int n, W, directed, nt, k;
@@ -144,8 +168,10 @@ typedef struct {
     set_t ties, sp;                  /* free ties; free dyads with a two-path (undirected: a shared partner) */
     const int32_t *freekeys; uint32_t nfree; double N;
     const term_t *terms; const int32_t *idata; const double *data; const double *eta;
-    double *ch, *tmp, *delta;
-    int32_t *hit;
+    double *ch, *tmp, *delta, *acc;
+    int32_t *hit, *scr;              /* scr[t]: where wrapper entry t keeps its bases' changes in tmp */
+    int prop;
+    const double *bd;                /* degree bounds minout[n], maxout[n], minin[n], maxin[n], or 0 */
     uint64_t *reach;
     rng_t R;
     int64_t s;
@@ -166,7 +192,7 @@ static inline void flip(st_t *g, int i, int j, int add) {
 }
 static inline int andcount(const uint64_t *x, const uint64_t *y, int W) {
     int c = 0;
-    for (int w = 0; w < W; w++) c += __builtin_popcountll(x[w] & y[w]);
+    for (int w = 0; w < W; w++) c += POPCOUNT(x[w] & y[w]);
     return c;
 }
 /* two-paths a->k->b (undirected: shared partners) */
@@ -177,7 +203,7 @@ static inline int32_t key(const st_t *g, int a, int b) {
 }
 /* each set bit b of (x[w] & MASK), skipping b == skip */
 #define EACH_BIT(x, MASK, skip, b, BODY) for (int w_ = 0; w_ < g->W; w_++) { uint64_t m_ = (x)[w_] & (MASK); \
-    while (m_) { int b = (w_ << 6) + __builtin_ctzll(m_); m_ &= m_ - 1; if (b == (skip)) continue; BODY } }
+    while (m_) { int b = (w_ << 6) + CTZ(m_); m_ &= m_ - 1; if (b == (skip)) continue; BODY } }
 
 static inline int triangle(const st_t *g, int i, int j, int which) {
     const uint64_t *oi = ROW(g->out, i), *oj = ROW(g->out, j), *ni = ROW(g->inn, i), *nj = ROW(g->inn, j);
@@ -205,7 +231,7 @@ static void sp_group(const st_t *g, int kind, int own, const uint64_t *cand, int
     for (int w = 0; w < g->W; w++) {
         uint64_t m = cand[w] & (own == 1 ? tied[w] : own == -1 ? ~tied[w] : ~0ull);
         while (m) {
-            int b = (w << 6) + __builtin_ctzll(m);
+            int b = (w << 6) + CTZ(m);
             m &= m - 1;
             if (b == skip) continue;
             const double *d = dF + (size_t)(first ? spk(g, kind, c, b) : spk(g, kind, b, c)) * k;
@@ -222,8 +248,9 @@ static int term_change(st_t *g, int t, int i, int j, double *ch) {
     int n = g->n, k = T->k;
     switch (T->type) {
     case T_EDGES: ch[0] = 1.0; break;
-    case T_DYAD: {
+    case T_DYAD: case T_DYADR: {
         const double *row = D + ((size_t)I[i] * T->b + I[n + j]) * k;
+        if (T->type == T_DYADR) row += ((size_t)I[i] * T->b + I[n + j]) * k + (has(g, j, i) ? k : 0);
         for (int x = 0; x < k; x++) ch[x] = row[x];
         break;
     }
@@ -270,10 +297,18 @@ static int term_change(st_t *g, int t, int i, int j, double *ch) {
         }
         break;
     }
-    case T_NET: {
+    case T_NET: case T_SUM: {
         int q = T->a, nb = 0, u = t + 1;
-        double *b = g->tmp;
-        for (int x = 0; x < T->b; x++) { int kx = g->terms[u].k; u = term_change(g, u, i, j, b + nb); nb += kx; }
+        double *b = g->tmp + g->scr[t];
+        while (u < t + 1 + T->b) { int kx = g->terms[u].k; u = term_change(g, u, i, j, b + nb); nb += kx; }
+        if (T->type == T_SUM) {
+            for (int r = 0; r < k; r++) {
+                double s = 0;
+                for (int c = 0; c < q; c++) s += D[(size_t)r * q + c] * b[c];
+                ch[r] = s;
+            }
+            return u;
+        }
         const double *X = D + (size_t)I[i] * q;
         for (int s = 0; s < nb; s++)
             for (int c = 0; c < q; c++) ch[s * q + c] = b[s] * X[c];
@@ -320,16 +355,23 @@ EXPORT void *ergm_new(int n, int directed, int nedges, const int32_t *edges, con
     zero(g, sizeof(st_t));
     g->n = n; g->directed = directed; g->W = (n + 63) / 64; g->nt = nt;
     g->terms = terms; g->idata = idata; g->data = data; g->eta = eta; g->freeb = freeb; g->freekeys = freekeys;
-    int k = 0;
-    for (int t = 0; t < nt; t += terms[t].type == T_NET ? 1 + terms[t].b : 1) k += terms[t].k;
+    int k = 0, all = 0;
+    for (int t = 0; t < nt; t += WRAPS(terms[t].type) ? 1 + terms[t].b : 1) k += terms[t].k;
     g->k = k;
+    g->scr = kalloc(4 * (size_t)nt + 4);
+    if (!g->scr) return 0;
+    for (int t = 0; t < nt; t++) {                  /* room for the statistics of all the entries it wraps */
+        g->scr[t] = all;
+        if (WRAPS(terms[t].type)) for (int u = t + 1; u <= t + terms[t].b; u++) all += terms[u].k;
+    }
     size_t rows = (size_t)g->W * n;
     g->out = kalloc(8 * rows * (directed ? 2 : 1));
     g->outdeg = kalloc(4 * (size_t)n * 2);
-    g->ch = kalloc(8 * (size_t)(k + 1)); g->tmp = kalloc(8 * (size_t)(k + 1)); g->delta = kalloc(8 * (size_t)(k + 1));
+    g->ch = kalloc(8 * (size_t)(k + 1)); g->tmp = kalloc(8 * (size_t)(all + 1)); g->delta = kalloc(8 * (size_t)(k + 1));
+    g->acc = kalloc(8 * (size_t)(k + 1));
     g->hit = kalloc(4 * (size_t)(2 * n + 2));
     g->reach = kalloc(8 * (size_t)g->W);
-    if (!g->out || !g->outdeg || !g->ch || !g->tmp || !g->delta || !g->hit || !g->reach) return 0;
+    if (!g->out || !g->outdeg || !g->ch || !g->tmp || !g->delta || !g->acc || !g->hit || !g->reach) return 0;
     g->inn = directed ? g->out + rows : g->out;
     g->indeg = g->outdeg + n;
     zero(g->out, 8 * rows * (directed ? 2 : 1));
@@ -366,55 +408,147 @@ EXPORT void ergm_free(void *st) {
     st_t *g = st;
     if (!g) return;
     set_drop(&g->ties); set_drop(&g->sp);
-    kfree(g->out); kfree(g->outdeg); kfree(g->ch); kfree(g->tmp); kfree(g->delta); kfree(g->hit); kfree(g->reach);
+    kfree(g->out); kfree(g->outdeg); kfree(g->ch); kfree(g->tmp); kfree(g->delta); kfree(g->acc); kfree(g->scr); kfree(g->hit); kfree(g->reach);
     kfree(g);
 }
 
-/* `steps` more toggles; after every `every` steps of the chain (0: never) a row of the
+/* how statnet's constraints restrict the chain: the proposal (P_*) and degree bounds (0: none);
+   bounds must outlive the chain, and the starting network must be within them */
+EXPORT void ergm_constrain(void *st, int prop, const double *bounds) {
+    st_t *g = st;
+    g->prop = prop; g->bd = bounds;
+}
+
+static double score(const st_t *g, const double *ch) {
+    double sc = 0;
+    for (int t = 0; t < g->k; t++) if (ch[t] != 0) sc += g->eta[t] * ch[t];   /* inf * 0 counts as 0 */
+    return sc != sc ? -KINF : sc;          /* inf and -inf offsets meet: as ergm._scorer */
+}
+
+/* degrees as if i->j were toggled by d (1 add, -1 remove) */
+static void deg_add(st_t *g, int i, int j, int d) {
+    g->outdeg[i] += d;
+    if (g->directed) g->indeg[j] += d; else g->outdeg[j] += d;
+}
+static int bd_bad(const st_t *g, int v) {
+    const double *b = g->bd;
+    int n = g->n;
+    return g->outdeg[v] < b[v] || g->outdeg[v] > b[n + v] ||
+           (g->directed && (g->indeg[v] < b[2 * n + v] || g->indeg[v] > b[3 * n + v]));
+}
+/* whether removing the ties off[] and adding on[] (dyad keys, c of each) keeps every degree in bounds */
+static int bd_ok(st_t *g, int c, const int32_t *off, const int32_t *on) {
+    if (!g->bd) return 1;
+    int n = g->n, bad = 0;
+    for (int x = 0; x < c; x++) { deg_add(g, off[x] / n, off[x] % n, -1); deg_add(g, on[x] / n, on[x] % n, 1); }
+    for (int x = 0; x < c && !bad; x++)
+        bad = bd_bad(g, off[x] / n) || bd_bad(g, off[x] % n) || bd_bad(g, on[x] / n) || bd_bad(g, on[x] % n);
+    for (int x = 0; x < c; x++) { deg_add(g, off[x] / n, off[x] % n, 1); deg_add(g, on[x] / n, on[x] % n, -1); }
+    return !bad;
+}
+
+static inline int32_t any_free(st_t *g) {
+    if (g->freeb) return g->freekeys[below(&g->R, g->nfree)];
+    int i = (int)below(&g->R, (uint32_t)g->n), j = (int)below(&g->R, (uint32_t)(g->n - 1));
+    if (j >= i) j++;
+    return key(g, i, j);
+}
+
+/* one tie / no-tie step (with the shared-partner share); 0, or -1 past cap, -2 out of memory */
+static int tnt_step(st_t *g, int cap) {
+    int n = g->n, K = g->k, e = g->ties.cnt, m = g->sp.cnt, i, j;
+    int32_t kk;
+    double r = unif(&g->R);
+    if (m) r = (r - TRI_FOCUS) / (1 - TRI_FOCUS);
+    if (r < 0) kk = g->sp.list[below(&g->R, (uint32_t)m)];
+    else if (r < 0.5 && e) kk = g->ties.list[below(&g->R, (uint32_t)e)];
+    else kk = any_free(g);
+    i = kk / n; j = kk % n;
+    int on = has(g, i, j);
+    if (g->bd) {
+        deg_add(g, i, j, on ? -1 : 1);
+        int bad = bd_bad(g, i) || bd_bad(g, j);
+        deg_add(g, i, j, on ? 1 : -1);
+        if (bad) return 0;
+    }
+    if (on) flip(g, i, j, 0);
+    int h = hits(g, i, j);
+    int m2 = on ? m - h : m + h, in_sp = set_has(&g->sp, kk);
+    change(g, i, j);
+    double sc = score(g, g->ch);
+    double ratio = on ? q(g, e - 1, m2, in_sp, 0) / q(g, e, m, in_sp, 1) : q(g, e + 1, m2, in_sp, 1) / q(g, e, m, in_sp, 0);
+    if (kexp(on ? -sc : sc) * ratio > unif(&g->R)) {
+        for (int x = 0; x < h; x++)
+            if (on) set_del(&g->sp, g->hit[x]);
+            else if (!set_add(&g->sp, g->hit[x])) return -2;
+        if (on) {
+            for (int t = 0; t < K; t++) g->delta[t] -= g->ch[t];
+            set_del(&g->ties, kk);
+        } else {
+            flip(g, i, j, 1);
+            for (int t = 0; t < K; t++) g->delta[t] += g->ch[t];
+            if (!set_add(&g->ties, kk)) return -2;
+            if (cap >= 0 && g->ties.cnt > cap) return -1;
+        }
+    } else if (on) flip(g, i, j, 1);
+    return 0;
+}
+
+/* one step of a symmetric swap proposal, accepted with min(1, exp(eta . change)), as
+   ergm._simulate_swaps: edges, a free tie and a free non-tie trade places; degrees, ties a-b
+   and c-d become a-d and c-b (undirected: c-d either way round). 0, or -2 out of memory */
+static int swap_step(st_t *g) {
+    int n = g->n, K = g->k, e = g->ties.cnt, c = 0;
+    int32_t off[2], on[2];
+    if (g->prop == P_EDGES) {
+        if (e > 0 && e < g->N) {
+            off[0] = g->ties.list[below(&g->R, (uint32_t)e)];
+            for (int x = 0; x < 50; x++) {            /* a free non-tie, uniformly */
+                int32_t kk = any_free(g);
+                if (!has(g, kk / n, kk % n)) { on[0] = kk; c = 1; break; }
+            }
+        }
+    } else if (e >= 2) {
+        int32_t t1 = g->ties.list[below(&g->R, (uint32_t)e)], t2 = g->ties.list[below(&g->R, (uint32_t)e)];
+        int a = t1 / n, b = t1 % n, cc = t2 / n, d = t2 % n;
+        if (!g->directed && unif(&g->R) < 0.5) { int t = cc; cc = d; d = t; }
+        if (a != b && a != cc && a != d && b != cc && b != d && cc != d && is_free(g, a, d) && is_free(g, cc, b) &&
+            !has(g, a, d) && !has(g, cc, b)) {
+            off[0] = t1; off[1] = t2; on[0] = key(g, a, d); on[1] = key(g, cc, b); c = 2;
+        }
+    }
+    if (!c || !bd_ok(g, c, off, on)) return 0;
+    double *acc = g->acc;
+    for (int t = 0; t < K; t++) acc[t] = 0;
+    for (int x = 0; x < c; x++) {
+        flip(g, off[x] / n, off[x] % n, 0);
+        change(g, off[x] / n, off[x] % n);
+        for (int t = 0; t < K; t++) acc[t] -= g->ch[t];
+    }
+    for (int x = 0; x < c; x++) {
+        change(g, on[x] / n, on[x] % n);
+        for (int t = 0; t < K; t++) acc[t] += g->ch[t];
+        flip(g, on[x] / n, on[x] % n, 1);
+    }
+    if (kexp(score(g, acc)) > unif(&g->R)) {
+        for (int t = 0; t < K; t++) g->delta[t] += acc[t];
+        for (int x = 0; x < c; x++) { set_del(&g->ties, off[x]); if (!set_add(&g->ties, on[x])) return -2; }
+    } else {
+        for (int x = 0; x < c; x++) flip(g, on[x] / n, on[x] % n, 0);
+        for (int x = 0; x < c; x++) flip(g, off[x] / n, off[x] % n, 1);
+    }
+    return 0;
+}
+
+/* `steps` more steps; after every `every` steps of the chain (0: never) a row of the
    statistics' change from the start goes to out. Returns the rows written, -1 if the free
    ties pass cap (cap < 0: no cap; the density guard), -2 if memory ran out. */
 EXPORT int ergm_run(void *st, int steps, int every, double *out, int cap) {
     st_t *g = st;
-    int n = g->n, K = g->k, rows = 0;
-    const double *eta = g->eta;
+    int K = g->k, rows = 0;
     for (int s = 0; s < steps; s++) {
-        int e = g->ties.cnt, m = g->sp.cnt, i, j;
-        int32_t kk;
-        double r = unif(&g->R);
-        if (m) r = (r - TRI_FOCUS) / (1 - TRI_FOCUS);
-        if (r < 0) kk = g->sp.list[below(&g->R, (uint32_t)m)];
-        else if (r < 0.5 && e) kk = g->ties.list[below(&g->R, (uint32_t)e)];
-        else if (g->freeb) kk = g->freekeys[below(&g->R, g->nfree)];
-        else {
-            i = (int)below(&g->R, (uint32_t)n);
-            j = (int)below(&g->R, (uint32_t)(n - 1));
-            if (j >= i) j++;
-            kk = key(g, i, j);
-        }
-        i = kk / n; j = kk % n;
-        int on = has(g, i, j);
-        if (on) flip(g, i, j, 0);
-        int h = hits(g, i, j);
-        int m2 = on ? m - h : m + h, in_sp = set_has(&g->sp, kk);
-        change(g, i, j);
-        double sc = 0;
-        for (int t = 0; t < K; t++) if (g->ch[t] != 0) sc += eta[t] * g->ch[t];   /* inf * 0 counts as 0 */
-        if (sc != sc) sc = -1.0 / 0.0;              /* inf and -inf offsets meet: as ergm._scorer */
-        double ratio = on ? q(g, e - 1, m2, in_sp, 0) / q(g, e, m, in_sp, 1) : q(g, e + 1, m2, in_sp, 1) / q(g, e, m, in_sp, 0);
-        if (kexp(on ? -sc : sc) * ratio > unif(&g->R)) {
-            for (int x = 0; x < h; x++)
-                if (on) set_del(&g->sp, g->hit[x]);
-                else if (!set_add(&g->sp, g->hit[x])) return -2;
-            if (on) {
-                for (int t = 0; t < K; t++) g->delta[t] -= g->ch[t];
-                set_del(&g->ties, kk);
-            } else {
-                flip(g, i, j, 1);
-                for (int t = 0; t < K; t++) g->delta[t] += g->ch[t];
-                if (!set_add(&g->ties, kk)) return -2;
-                if (cap >= 0 && g->ties.cnt > cap) return -1;
-            }
-        } else if (on) flip(g, i, j, 1);
+        int r = g->prop == P_TNT ? tnt_step(g, cap) : swap_step(g);
+        if (r < 0) return r;
         g->s++;
         if (every && g->s % every == 0) {
             for (int t = 0; t < K; t++) out[(size_t)rows * K + t] = g->delta[t];
@@ -444,4 +578,512 @@ EXPORT void ergm_change(void *st, int i, int j, double *out) {
     change(g, i, j);
     if (on) flip(g, i, j, 1);
     for (int t = 0; t < g->k; t++) out[t] = g->ch[t];
+}
+
+/* MPLE design: for each dyad keys[x], the change statistics of adding it to the chain's network
+   without it, then its tie (0 or 1). The distinct rows (k + 1 doubles: statistics, tie) go to
+   rows, how many dyads have each to counts. Returns the number of distinct rows, -2 if memory
+   ran out. */
+EXPORT int ergm_mple(void *st, int nkeys, const int32_t *keys, double *rows, double *counts) {
+    st_t *g = st;
+    int K = g->k, R = K + 1, bits = 4, u = 0;
+    while ((1 << bits) < 2 * nkeys) bits++;
+    uint32_t mask = (1u << bits) - 1;
+    int32_t *slot = kalloc(4 * ((size_t)mask + 1));
+    if (!slot) return -2;
+    for (uint32_t x = 0; x <= mask; x++) slot[x] = -1;
+    for (int x = 0; x < nkeys; x++) {
+        int i = keys[x] / g->n, j = keys[x] % g->n, on = has(g, i, j);
+        if (on) flip(g, i, j, 0);
+        change(g, i, j);
+        if (on) flip(g, i, j, 1);
+        double *r = rows + (size_t)u * R;
+        uint64_t h = 1469598103934665603ull;
+        for (int t = 0; t < R; t++) {
+            r[t] = (t < K ? g->ch[t] : on) + 0.0;          /* + 0.0: -0 and 0 hash alike */
+            union { double d; uint64_t u; } b = {r[t]};
+            h = (h ^ b.u) * 1099511628211ull;
+        }
+        uint32_t s = (uint32_t)(h ^ h >> 32) & mask;
+        for (;; s = (s + 1) & mask) {
+            if (slot[s] < 0) { slot[s] = u; counts[u++] = 1; break; }
+            const double *o = rows + (size_t)slot[s] * R;
+            int t = 0;
+            while (t < R && o[t] == r[t]) t++;
+            if (t == R) { counts[slot[s]] += 1; break; }
+        }
+    }
+    kfree(slot);
+    return u;
+}
+
+/* ==== valued (count) and rank ERGMs: ergm.py's _simulate_valued and ergmrank.simulate_order ==== */
+/* term types after T_SUM; data/idata as for the binary terms */
+enum {
+    T_VDYAD = 12,          /* sum over dyads of f(y_ij) M[i, j]: a f's kind, data f's 4 parameters then M's
+                              table as T_DYAD's (b: its column code count, 0 for M = 1); idata codes */
+    T_VMUTUAL,             /* a: 0 min, 1 nabsdiff, 2 product, 3 geometric */
+    T_VTRANS,              /* a: bit 0 twopath geomean (else min), bit 1 affect geomean, bit 2 combine sum (else
+                              max), bit 3 cyclical */
+    T_VCOVAR,              /* a: 1 in-values (else out), b: bit 0 center, bit 1 sqrt */
+    T_VBIN,                /* B(): statistics a..a+k-1 of the binary terms on the dyads passing the test */
+    T_RDEF, T_RNONC,       /* rank terms; RNONC a: 0 all, 1 local1, 2 local2 / localAND, 3 thresholds (data:
+                              the cuts, descending), 4 geometric (data: par) */
+    T_RINCON,              /* data: W[n][n][n], then x's comparisons Xc[n][n][n] */
+    T_RCOV                 /* data: X[n][n]; the change of sum I[a, j, k] (X[a, j] - X[a, k]) */
+};
+enum { F_POW, F_NONZERO, F_GE, F_LE, F_GT, F_EQ, F_IN, F_LGAMMA };     /* VDYAD's f and B()'s test */
+enum { R_POIS, R_BINOM, R_GEOM, R_UNIF, R_ORDER };                     /* references */
+
+
+/* log without libm: x = m 2^e, m in [sqrt(1/2), sqrt(2)), log m = 2 atanh((m - 1) / (m + 1)) */
+static double klog(double x) {
+    if (!(x > 0)) return x == 0 ? -KINF : KNAN;
+    if (x > 1.7976931348623157e308) return x;
+    union { double d; uint64_t u; } p = {x};
+    int e = (int)((p.u >> 52) & 0x7ff);
+    if (!e) { p.d *= 18014398509481984.0; e = (int)((p.u >> 52) & 0x7ff) - 54; }
+    e -= 1023;
+    p.u = (p.u & 0x000fffffffffffffull) | 0x3ff0000000000000ull;
+    double m = p.d;
+    if (m > 1.4142135623730951) { m *= 0.5; e++; }
+    double s = (m - 1) / (m + 1), s2 = s * s, t = s, sum = 0;
+    for (int i = 1; i < 32; i += 2) { sum += t / i; t *= s2; }
+    return 2 * sum + e * 0.6931471803691238 + e * 1.9082149292705877e-10;
+}
+/* y^p as numpy's float power: whole p by multiplying (exact on counts) */
+static double kpow(double y, double p) {
+    if (p == (double)(int64_t)p && p > -64 && p < 64) {
+        double r = 1, b = y;
+        for (int64_t q = (int64_t)(p < 0 ? -p : p); q; q >>= 1, b *= b) if (q & 1) r *= b;
+        return p < 0 ? 1 / r : r;
+    }
+    if (y == 0) return p > 0 ? 0 : KINF;
+    return y < 0 ? KNAN : kexp(p * klog(y));
+}
+/* log(y!) for whole y >= 0: summed logs, then Stirling's series (its next term < 1e-16 there) */
+static double lg1(double y) {
+    if (y < 64) { double s = 0; for (int m = 2; m <= (int)y; m++) s += klog(m); return s; }
+    double z = y + 1, z2 = z * z;
+    return (z - 0.5) * klog(z) - z + 0.91893853320467274 + (1 / 12.0 - (1 / 360.0 - (1 / 1260.0 - 1 / (1680.0 * z2)) / z2) / z2) / z;
+}
+static double fval(int kind, const double *p, double y) {
+    switch (kind) {
+    case F_POW: return p[0] == 1 ? y : kpow(y, p[0]);
+    case F_NONZERO: return y != 0;
+    case F_GE: return y >= p[0];
+    case F_LE: return y <= p[0];
+    case F_GT: return y > p[0];
+    case F_EQ: return (y > p[0] ? y - p[0] : p[0] - y) <= p[1];
+    case F_IN: return (p[2] != 0 ? y > p[0] : y >= p[0]) && (p[3] != 0 ? y < p[1] : y <= p[1]);
+    default: return lg1(y);
+    }
+}
+
+typedef struct {
+    int n, directed, nt, k, ref;
+    double lo, hi, trials;
+    double *Y;                         /* values, row-major n x n (undirected: symmetric) */
+    set_t nz;                          /* free dyads with a nonzero value */
+    const int32_t *freekeys; uint32_t nfree;
+    const term_t *terms; const int32_t *idata; const double *data; const double *eta;
+    double *ch, *delta, *state, *bch;  /* state: VCOVAR's running sums; bch: the binary terms' changes */
+    int32_t *soff, *pa, *pb;           /* where each term's state starts; VTRANS's pairs */
+    st_t *bin; double *beta; int tkind; double tpar[4];   /* B(): the network of dyads passing the test */
+    int32_t *egos, *eoff, negos;       /* rank: egos with two or more free alters, their alters' keys */
+    unsigned char *cmp; int32_t *S;    /* rank: comparisons C3, and their sums over egos S[x][y] */
+    int32_t *px, *py, *pd, np;         /* rank: the comparisons of a swap */
+    double *w0;                        /* rank: weights */
+    rng_t R;
+    int64_t s;
+} vt_t;
+
+#define YV(a, b) g->Y[(size_t)(a) * g->n + (b)]
+static double logh(const vt_t *g, double v) {
+    if (g->ref == R_POIS) return -lg1(v);
+    if (g->ref == R_BINOM) return lg1(g->trials) - lg1(v) - lg1(g->trials - v);
+    return 0;
+}
+static inline double tp2(int geo, double a, double b) { return geo ? KSQRT(a * b) : (a < b ? a : b); }
+static double mutualf(int form, double a, double b) {
+    switch (form) {
+    case 0: return a < b ? a : b;
+    case 1: return a > b ? b - a : a - b;
+    case 2: return a * b;
+    default: return KSQRT(a * b);
+    }
+}
+/* VTRANS's c_ab: combine over k of twopath(Z_ak, Z_kb), Z = Y (cyclical: Y transposed) */
+static double tcomb(const vt_t *g, int code, int a, int b) {
+    int n = g->n, cyc = code >> 3 & 1, sum = code >> 2 & 1, geo = code & 1;
+    double c = 0;
+    for (int k = 0; k < n; k++) {
+        double x = cyc ? YV(k, a) : YV(a, k), y = cyc ? YV(b, k) : YV(k, b);
+        if (x == 0 || y == 0) continue;               /* values are at least 0: adds nothing */
+        double t = tp2(geo, x, y);
+        if (sum) c += t; else if (t > c) c = t;
+    }
+    return c;
+}
+static double vtrans(vt_t *g, int code, int i, int j, double v) {
+    int n = g->n, np = 1, aff = code >> 1 & 1;
+    int32_t *pa = g->pa, *pb = g->pb;
+    pa[0] = i; pb[0] = j;               /* the pairs whose c can change, as _TransChain.score's hit set */
+    if (!g->directed) {
+        for (int x = 0; x < n; x++) {
+            if (x != i && YV(j, x) != 0) { pa[np] = i; pb[np++] = x; }
+            if (x != j && YV(i, x) != 0) { pa[np] = j; pb[np++] = x; }
+        }
+    } else if (code >> 3 & 1) {
+        for (int x = 0; x < n; x++) {
+            if (x != j && YV(x, i) != 0) { pa[np] = j; pb[np++] = x; }
+            if (x != i && YV(j, x) != 0) { pa[np] = x; pb[np++] = i; }
+        }
+    } else {
+        for (int x = 0; x < n; x++) {
+            if (x != i && YV(j, x) != 0) { pa[np] = i; pb[np++] = x; }
+            if (x != j && YV(x, i) != 0) { pa[np] = x; pb[np++] = j; }
+        }
+    }
+    double d = 0, old = YV(i, j);
+    for (int p = 0; p < np; p++) d -= tp2(aff, YV(pa[p], pb[p]), tcomb(g, code, pa[p], pb[p]));
+    YV(i, j) = v; if (!g->directed) YV(j, i) = v;
+    for (int p = 0; p < np; p++) d += tp2(aff, YV(pa[p], pb[p]), tcomb(g, code, pa[p], pb[p]));
+    YV(i, j) = old; if (!g->directed) YV(j, i) = old;
+    return d;
+}
+/* VCOVAR, as _CovarChain: R[n] row sums of the (transformed) values, then P, Q, tot, s */
+static double covar_stat(const vt_t *g, const term_t *T, double P, double Q, double tot) {
+    int n = g->n;
+    double m = n - 1, mu = (T->b & 1) ? tot / (n * m) : 0;
+    return (P - Q - n * m * (m - 1) * mu * mu) / ((g->directed ? 1 : 2) * (n > 2 ? n - 2 : 1));
+}
+static void covar_move(const vt_t *g, const term_t *T, double *S, int i, int j, double old, double v, int apply,
+                       double *out) {
+    int n = g->n, rows[2], nr = 0;
+    double a = old, b = v;
+    if (T->b & 2) { a = KSQRT(a); b = KSQRT(b); }
+    if (T->a) rows[nr++] = j; else { rows[nr++] = i; if (!g->directed) rows[nr++] = j; }
+    double ds = b - a, P = S[n], *R = S;
+    for (int r = 0; r < nr; r++) P += (R[rows[r]] + ds) * (R[rows[r]] + ds) - R[rows[r]] * R[rows[r]];
+    double Q = S[n + 1] + nr * (b * b - a * a), tot = S[n + 2] + nr * ds, s = covar_stat(g, T, P, Q, tot);
+    if (!apply) { *out = s - S[n + 3]; return; }
+    for (int r = 0; r < nr; r++) R[rows[r]] += ds;
+    S[n] = P; S[n + 1] = Q; S[n + 2] = tot; S[n + 3] = s;
+}
+
+/* the change statistics of dyad i, j taking value v (Y holds the old one) into g->ch */
+static void vchange(vt_t *g, int i, int j, double v) {
+    int n = g->n;
+    double old = YV(i, j), *ch = g->ch;
+    int sign = 0;
+    if (g->bin) {
+        int was = fval(g->tkind, g->tpar, old) != 0, now = fval(g->tkind, g->tpar, v) != 0;
+        if (was != now) {
+            sign = now ? 1 : -1;
+            if (was) flip(g->bin, i, j, 0);
+            change(g->bin, i, j);
+            if (was) flip(g->bin, i, j, 1);
+        }
+    }
+    for (int t = 0; t < g->nt; t++) {
+        const term_t *T = g->terms + t;
+        const double *D = g->data + T->doff;
+        const int32_t *I = g->idata + T->ioff;
+        int k = T->k;
+        switch (T->type) {
+        case T_VDYAD: {
+            double d = fval(T->a, D, v) - fval(T->a, D, old);
+            if (!T->b) { ch[0] = d; break; }
+            const double *row = D + 4 + ((size_t)I[i] * T->b + I[n + j]) * k;
+            for (int x = 0; x < k; x++) ch[x] = d * row[x];
+            break;
+        }
+        case T_VMUTUAL: ch[0] = mutualf(T->a, v, YV(j, i)) - mutualf(T->a, old, YV(j, i)); break;
+        case T_VTRANS: ch[0] = vtrans(g, T->a, i, j, v); break;
+        case T_VCOVAR: covar_move(g, T, g->state + g->soff[t], i, j, old, v, 0, ch); break;
+        case T_VBIN: for (int x = 0; x < k; x++) ch[x] = sign ? sign * g->bin->ch[T->a + x] : 0; break;
+        }
+        ch += k;
+    }
+}
+static void vaccept(vt_t *g, int i, int j, double v) {
+    double old = YV(i, j);
+    for (int t = 0; t < g->nt; t++)
+        if (g->terms[t].type == T_VCOVAR) covar_move(g, g->terms + t, g->state + g->soff[t], i, j, old, v, 1, 0);
+    if (g->bin) {
+        int was = fval(g->tkind, g->tpar, old) != 0, now = fval(g->tkind, g->tpar, v) != 0;
+        if (was != now) flip(g->bin, i, j, now);
+    }
+    YV(i, j) = v;
+    if (!g->directed) YV(j, i) = v;
+}
+
+/* ---- rank terms: C3(a, x, y) = a ranks x over y, kept as a table. A swap of ego i's alters j
+   and k flips the comparisons of i's row listed in g->px/py (pd: the change, +1 or -1). Each
+   term's part touching i's row (ergmrank's part()) is linear in that row, but for
+   nonconformity's local kinds, which are bilinear: F(R') - F(R) = sum of dR R' + R dR, a sum
+   over the flipped pairs of the other factor after (phase 1) or before (phase 0) the flips. ---- */
+static inline int C3(const vt_t *g, int a, int x, int y) { return g->cmp[((size_t)a * g->n + x) * g->n + y]; }
+/* thresholds / geometric weights of ego a's value for alter l, statistic r (0 for l = a) */
+static double rweight(const vt_t *g, const term_t *T, const double *D, int a, int l, int r) {
+    if (l == a) return 0;
+    double v = YV(a, l);
+    if (T->a == 4) {
+        int above = 0;
+        for (int m = 0; m < g->n; m++) above += m != a && YV(a, m) > v;
+        return 2 * kpow(D[0], above);
+    }
+    return 2.0 * (v >= D[r] && (r == 0 || v < D[r - 1]));
+}
+static void rterm(vt_t *g, const term_t *T, int i, int j, int k, int phase, double *ch) {
+    int n = g->n, np = g->np;
+    const double *D = g->data + T->doff;
+    const int32_t *px = g->px, *py = g->py, *pd = g->pd;
+    if (T->type == T_RNONC && (T->a == 1 || T->a == 2)) {      /* local1; local2 and localAND */
+        int l2 = T->a == 2;
+        for (int p = 0; p < np; p++) {
+            int x = px[p], y = py[p], s = 0;
+            if (phase) for (int z = 0; z < n; z++) s += C3(g, i, z, l2 ? x : y) * C3(g, z, y, x);
+            else for (int z = 0; z < n; z++)
+                s += l2 ? C3(g, i, y, z) * C3(g, x, z, y) + C3(g, z, y, x) * C3(g, z, i, y)
+                        : C3(g, i, z, y) * C3(g, x, y, z) + C3(g, z, y, x) * C3(g, z, i, x);
+            ch[0] += pd[p] * s;
+        }
+        return;
+    }
+    if (T->type == T_RNONC && T->a >= 3) {                     /* thresholds, geometric */
+        for (int r = 0; r < T->k; r++) {
+            double s = 0;
+            if (!phase) {
+                double *w = g->w0;
+                for (int l = 0; l < n; l++)
+                    w[l] = (l == j || l == k ? 0 : rweight(g, T, D, i, l, r)) + rweight(g, T, D, l, i, r);
+                for (int p = 0; p < np; p++)
+                    for (int l = 0; l < n; l++) s += pd[p] * w[l] * C3(g, l, py[p], px[p]);
+            }
+            for (int l = j, e = 0; e < 2; e++, l = k) {          /* i's weights for j and k move with the values */
+                int m = 0;
+                for (int x = 0; x < n; x++) for (int y = 0; y < n; y++) m += C3(g, i, x, y) * C3(g, l, y, x);
+                s += (phase ? 1 : -1) * rweight(g, T, D, i, l, r) * m;
+            }
+            ch[r] += s;
+        }
+        return;
+    }
+    if (phase) return;
+    double s = 0;
+    for (int p = 0; p < np; p++) {
+        int x = px[p], y = py[p];
+        size_t at = ((size_t)i * n + x) * n + y;
+        switch (T->type) {
+        case T_RDEF: s += pd[p] * (C3(g, x, y, i) + C3(g, y, i, x)); break;
+        case T_RCOV: s += pd[p] * (D[(size_t)i * n + x] - D[(size_t)i * n + y]); break;
+        case T_RINCON: s += pd[p] * D[at] * (1 - 2 * D[(size_t)n * n * n + at]); break;
+        default: s += pd[p] * 2.0 * (g->S[(size_t)y * n + x] - C3(g, i, y, x));     /* nonconformity "all" */
+        }
+    }
+    ch[0] += s;
+}
+static inline void rpush(vt_t *g, int x, int y, int d) { g->px[g->np] = x; g->py[g->np] = y; g->pd[g->np++] = d; }
+/* swaps ego i's values for j and k with their comparisons (sign 1), or swaps them back (-1) */
+static void rflip(vt_t *g, int i, int j, int k, int sign) {
+    int n = g->n;
+    for (int p = 0; p < g->np; p++) {
+        g->cmp[((size_t)i * n + g->px[p]) * n + g->py[p]] ^= 1;
+        g->S[(size_t)g->px[p] * n + g->py[p]] += sign * g->pd[p];
+    }
+    double y = YV(i, j); YV(i, j) = YV(i, k); YV(i, k) = y;
+}
+/* the change of swapping ego i's values for alters j and k, into g->ch; leaves them swapped */
+static void rchange(vt_t *g, int i, int j, int k) {
+    int n = g->n, d;
+    double vj = YV(i, j), vk = YV(i, k);
+    g->np = 0;
+    if ((d = (vk > vj) - (vj > vk))) { rpush(g, j, k, d); rpush(g, k, j, -d); }
+    for (int m = 0; m < n; m++) {
+        if (m == i || m == j || m == k) continue;
+        double vm = YV(i, m);
+        if ((d = (vk > vm) - (vj > vm))) { rpush(g, j, m, d); rpush(g, k, m, -d); }
+        if ((d = (vm > vk) - (vm > vj))) { rpush(g, m, j, d); rpush(g, m, k, -d); }
+    }
+    for (int x = 0; x < g->k; x++) g->ch[x] = 0;
+    for (int phase = 0; phase < 2; phase++) {
+        double *ch = g->ch;
+        for (int t = 0; t < g->nt; t++) { rterm(g, g->terms + t, i, j, k, phase, ch); ch += g->terms[t].k; }
+        if (!phase) rflip(g, i, j, k, 1);
+    }
+}
+
+/* A valued chain on n nodes from values Y (n x n, copied); freekeys: the nfree free dyads' keys
+   (undirected a < b; rank: sorted); terms / idata / data / eta as ergm_new's; ref: the reference
+   (R_*), its support lo..hi and Binomial's trials. B(): bnt binary terms bterms / bidata / bdata
+   counted on the dyads where test (F_* kind, then 4 parameters) is nonzero. 0 if memory runs out. */
+EXPORT void *vergm_new(int n, int directed, const double *Y, int nfree, const int32_t *freekeys, int nt,
+                       const term_t *terms, const int32_t *idata, const double *data, const double *eta,
+                       int ref, double lo, double hi, double trials, int bnt, const term_t *bterms,
+                       const int32_t *bidata, const double *bdata, const double *test, uint32_t seed_lo, uint32_t seed_hi) {
+    vt_t *g = kalloc(sizeof(vt_t));
+    if (!g) return 0;
+    zero(g, sizeof(vt_t));
+    g->n = n; g->directed = directed; g->nt = nt; g->terms = terms; g->idata = idata; g->data = data; g->eta = eta;
+    g->ref = ref; g->lo = lo; g->hi = hi; g->trials = trials; g->freekeys = freekeys; g->nfree = (uint32_t)nfree;
+    int k = 0, sz = 0;
+    for (int t = 0; t < nt; t++) k += terms[t].k;
+    g->k = k;
+    g->soff = kalloc(4 * (size_t)nt + 4);
+    if (!g->soff) return 0;
+    for (int t = 0; t < nt; t++) {
+        g->soff[t] = sz;
+        if (terms[t].type == T_VCOVAR) sz += n + 4;
+    }
+    size_t nn = (size_t)n * n;
+    g->Y = kalloc(8 * nn); g->ch = kalloc(8 * (size_t)(k + 1)); g->delta = kalloc(8 * (size_t)(k + 1));
+    g->state = kalloc(8 * (size_t)(sz + 1)); g->pa = kalloc(8 * (size_t)(2 * n + 2)); g->pb = g->pa + 2 * n + 2;
+    if (!g->Y || !g->ch || !g->delta || !g->state || !g->pa) return 0;
+    for (size_t x = 0; x < nn; x++) g->Y[x] = Y[x];
+    zero(g->delta, 8 * (size_t)(k + 1));
+    for (int t = 0; t < nt; t++) {
+        if (terms[t].type != T_VCOVAR) continue;
+        double *S = g->state + g->soff[t], P = 0, Q = 0, tot = 0;
+        for (int r = 0; r <= n + 3; r++) S[r] = 0;
+        for (int a = 0; a < n; a++)
+            for (int b = 0; b < n; b++) {
+                if (a == b) continue;
+                double v = (terms[t].b & 2) ? KSQRT(YV(a, b)) : YV(a, b);
+                S[terms[t].a ? b : a] += v; Q += v * v; tot += v;
+            }
+        for (int r = 0; r < n; r++) P += S[r] * S[r];
+        S[n] = P; S[n + 1] = Q; S[n + 2] = tot; S[n + 3] = covar_stat(g, terms + t, P, Q, tot);
+    }
+    if (ref == R_ORDER) {                         /* each ego's free alters, from the sorted keys */
+        g->egos = kalloc(4 * (size_t)(2 * n + 2)); g->eoff = g->egos + n + 1;
+        g->cmp = kalloc(nn * n + 1); g->S = kalloc(4 * nn + 4); g->px = kalloc(12 * (size_t)(4 * n + 2));
+        g->w0 = kalloc(8 * (size_t)n + 8);
+        if (!g->egos || !g->cmp || !g->S || !g->px || !g->w0) return 0;
+        g->py = g->px + 4 * n + 2; g->pd = g->py + 4 * n + 2;
+        zero(g->S, 4 * nn);
+        for (int a = 0; a < n; a++)
+            for (int x = 0; x < n; x++)
+                for (int y = 0; y < n; y++) {
+                    int c = x != a && y != a && YV(a, x) > YV(a, y);
+                    g->cmp[((size_t)a * n + x) * n + y] = (unsigned char)c;
+                    g->S[(size_t)x * n + y] += c;
+                }
+        for (int x = 0, a = 0; a < n; a++) {
+            int at = x;
+            while (x < nfree && freekeys[x] / n == a) x++;
+            if (x - at >= 2) { g->egos[g->negos] = a; g->eoff[g->negos++] = at; }
+        }
+    } else {
+        int e = 0;
+        for (int x = 0; x < nfree; x++) e += g->Y[freekeys[x]] != 0;
+        if (!set_init(&g->nz, e + 8)) return 0;
+        for (int x = 0; x < nfree; x++) if (g->Y[freekeys[x]] != 0 && !set_add(&g->nz, freekeys[x])) return 0;
+    }
+    if (bnt) {
+        g->tkind = (int)test[0];
+        for (int x = 0; x < 4; x++) g->tpar[x] = test[1 + x];
+        int ne = 0, bk = 0;
+        for (int t = 0; t < bnt; t += WRAPS(bterms[t].type) ? 1 + bterms[t].b : 1) bk += bterms[t].k;
+        int32_t *ties = kalloc(4 * nn + 4);
+        g->beta = kalloc(8 * (size_t)(bk + 1));
+        if (!ties || !g->beta) return 0;
+        zero(g->beta, 8 * (size_t)(bk + 1));
+        for (int a = 0; a < n; a++)
+            for (int b = directed ? 0 : a + 1; b < n; b++)
+                if (a != b && fval(g->tkind, g->tpar, YV(a, b)) != 0) ties[ne++] = a * n + b;
+        g->bin = ergm_new(n, directed, ne, ties, 0, 0, 0, bnt, bterms, bidata, bdata, g->beta, 1, 0);
+        kfree(ties);
+        if (!g->bin) return 0;
+    }
+    uint64_t seed = (uint64_t)seed_hi << 32 | seed_lo;
+    g->R = (rng_t){{seed ^ 0x9E3779B97F4A7C15ull, seed * 0xBF58476D1CE4E5B9ull + 1, 0x94D049BB133111EBull,
+                    0x2545F4914F6CDD1Dull}};
+    for (int x = 0; x < 16; x++) next64(&g->R);
+    return g;
+}
+
+static double vscore(const vt_t *g) {
+    double sc = 0;
+    for (int t = 0; t < g->k; t++) if (g->ch[t] != 0) sc += g->eta[t] * g->ch[t];
+    return sc != sc ? -KINF : sc;
+}
+static inline double pick_p(const vt_t *g, int e, int on) {
+    double N = g->nfree;
+    return on ? 0.5 / e + 0.5 / N : e ? 0.5 / N : 1 / N;
+}
+/* one step: a dyad's value moves (as _simulate_valued), or two of an ego's alters swap ranks */
+static int vstep(vt_t *g) {
+    int n = g->n, K = g->k;
+    if (g->ref == R_ORDER) {
+        if (!g->negos) return 0;
+        int e = (int)below(&g->R, (uint32_t)g->negos), i = g->egos[e], at = g->eoff[e], m = 0;
+        while (at + m < (int)g->nfree && g->freekeys[at + m] / n == i) m++;
+        int p = (int)below(&g->R, (uint32_t)m), q = (p + 1 + (int)below(&g->R, (uint32_t)(m - 1))) % m;
+        int j = g->freekeys[at + p] % n, k = g->freekeys[at + q] % n;
+        rchange(g, i, j, k);
+        double lr = vscore(g);
+        if (lr >= 0 || unif(&g->R) < kexp(lr)) for (int t = 0; t < K; t++) g->delta[t] += g->ch[t];
+        else rflip(g, i, j, k, -1);
+        return 0;
+    }
+    int e = g->nz.cnt;
+    int32_t kk = unif(&g->R) < 0.5 && e ? g->nz.list[below(&g->R, (uint32_t)e)] : g->freekeys[below(&g->R, g->nfree)];
+    int i = kk / n, j = kk % n;
+    double old = YV(i, j), v;
+    if (g->hi < KINF) {                         /* another value of the support, uniformly */
+        v = g->lo + below(&g->R, (uint32_t)(g->hi - g->lo));
+        v += v >= old;
+    } else {                                         /* a geometric step either way */
+        int s = 1;
+        while (unif(&g->R) < 0.5) s++;
+        v = old + (unif(&g->R) < 0.5 ? -s : s);
+    }
+    if (v < g->lo || v > g->hi) return 0;
+    vchange(g, i, j, v);
+    double lr = vscore(g) + logh(g, v) - logh(g, old);
+    if (old == 0 || v == 0) lr += klog(pick_p(g, e + (v != 0) - (old != 0), v != 0) / pick_p(g, e, old != 0));
+    if (lr >= 0 || unif(&g->R) < kexp(lr)) {
+        vaccept(g, i, j, v);
+        for (int t = 0; t < K; t++) g->delta[t] += g->ch[t];
+        if (old == 0) { if (!set_add(&g->nz, kk)) return -2; }
+        else if (v == 0) set_del(&g->nz, kk);
+    }
+    return 0;
+}
+
+/* as ergm_run: `steps` more steps, a row of the statistics' change after every `every` */
+EXPORT int vergm_run(void *st, int steps, int every, double *out) {
+    vt_t *g = st;
+    int K = g->k, rows = 0;
+    for (int s = 0; s < steps; s++) {
+        if (vstep(g) < 0) return -2;
+        g->s++;
+        if (every && g->s % every == 0) {
+            for (int t = 0; t < K; t++) out[(size_t)rows * K + t] = g->delta[t];
+            rows++;
+        }
+    }
+    return rows;
+}
+EXPORT void vergm_delta(void *st, double *out) { vt_t *g = st; for (int t = 0; t < g->k; t++) out[t] = g->delta[t]; }
+EXPORT void vergm_values(void *st, double *out) {
+    vt_t *g = st;
+    for (size_t x = 0; x < (size_t)g->n * g->n; x++) out[x] = g->Y[x];
+}
+/* for tests: the change statistics of dyad i, j taking value v (rank: of swapping ego i's alters j and v) */
+EXPORT void vergm_change(void *st, int i, int j, double v, double *out) {
+    vt_t *g = st;
+    if (g->ref == R_ORDER) { rchange(g, i, j, (int)v); rflip(g, i, j, (int)v, -1); } else vchange(g, i, j, v);
+    for (int t = 0; t < g->k; t++) out[t] = g->ch[t];
+}
+EXPORT void vergm_free(void *st) {
+    vt_t *g = st;
+    if (!g) return;
+    ergm_free(g->bin); kfree(g->beta);
+    if (g->ref != R_ORDER) set_drop(&g->nz);
+    kfree(g->Y); kfree(g->ch); kfree(g->delta); kfree(g->state); kfree(g->pa); kfree(g->w0); kfree(g->soff); kfree(g->egos);
+    kfree(g->cmp); kfree(g->S); kfree(g->px);
+    kfree(g);
 }

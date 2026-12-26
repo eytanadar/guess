@@ -250,6 +250,8 @@ class Session:
         bergm.install(self)
         from . import ergmm                            # Bayesian latent space models (latentnet)
         ergmm.install(self)
+        from . import saom                             # stochastic actor-oriented models (RSiena)
+        saom.install(self)
         netops.install(self)
         blockmodel.install(self)
         snapcommunity.install(self)
@@ -1221,7 +1223,7 @@ class Session:
             rest = [i for i in self._names(text)["items"] if i not in fields]
             return {"prefix": word, "items": list(dict.fromkeys(fields + opts + rest))[:200]}
         if chain and chain[0][0] in term_wrappers(kind):
-            kind = "terms"
+            kind = "saom" if kind == "saom" else "terms"
         tail = (chain[0] if chain else c)[1]
         if not re.search(r"(?:^|[+\-(~=,])\s*[A-Za-z_]*$", tail):
             return None
@@ -1607,6 +1609,9 @@ class Session:
         from . import ergm, formula
         for name, doc in ergm.TERM_DOCS.items():      # hover on a term inside a model call (console.ts)
             out[f"ergm.{name}"] = f"{doc.split(':')[0]}\nERGM term: {doc.split(': ', 1)[1]}"
+        from .saom import EFFECT_DOCS
+        for name, doc in EFFECT_DOCS.items():         # saom.recip: a SAOM effect (help, hover)
+            out[f"saom.{name}"] = f"{doc.split(':')[0]}\nSAOM effect: {doc.split(': ', 1)[1]}"
         out["__formula_commands__"] = " ".join(formula.FORMULA_COMMANDS)
         return out
 
@@ -1990,7 +1995,7 @@ class Session:
         if g.moved_nodes and self.view.routing and self.view.routing.get("live") and not self._rerouting:
             self._rerouting = True              # routeEdges(live=true): nodes moved, route their edges again
             try:
-                self._live_reroute()
+                (self._live_rebundle if self.view.routing.get("method") == "bundle" else self._live_reroute)()
             except Exception as err:  # noqa: BLE001 - a failed reroute leaves the old routes
                 self.emit({"type": "error", "text": f"rerouting edges failed: {err}"})
             finally:

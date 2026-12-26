@@ -24,7 +24,7 @@ test("routeEdges draws edges around a node in the way, and a drag routes them ag
   const b0 = await bends();
   expect(b0.length).toBeGreaterThanOrEqual(4);
   expect(b0.some((v, k) => k % 2 === 1 && Math.abs(v - 10) > 10)).toBe(true);
-  // drag d up into the row's way: the cell that moves it routes the edges again
+  // drag d up onto a to c's route: the cell that moves it routes again the routes it spoils
   const dAt = () => page.evaluate(() => {
     const r = (window as any).__guess.renderer;
     const d = [...r.nodes.values()].find((n: any) => n.name === "d");
@@ -36,7 +36,7 @@ test("routeEdges draws edges around a node in the way, and a drag routes them ag
   const at = await page.evaluate(() => {
     const r = (window as any).__guess.renderer;
     const d = [...r.nodes.values()].find((n: any) => n.name === "d");
-    const p = r.toScreen(d.x + d.w / 2, d.y + d.h / 2), q = r.toScreen(150, -60);
+    const p = r.toScreen(d.x + d.w / 2, d.y + d.h / 2), q = r.toScreen(150, -15);
     const box = r.app.canvas.getBoundingClientRect();
     return [box.left + p.sx, box.top + p.sy, box.left + q.sx, box.top + q.sy];
   });

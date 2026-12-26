@@ -149,7 +149,7 @@ def test_egmme_recovers_known_coefficients():
     fit = val(s, "tergm(Form(edges) + Persist(offset(edges)), estimate='EGMME', targets=edges, "
                  "offsetCoef=[2.1972245773], burnin=200, seed=1)")
     assert fit.coef["Form~edges"] == pytest.approx(math.log(pf / (1 - pf)), abs=0.15)   # -3.726
-    assert len(fit.trace) == 40 and fit.samples.shape == (200, 1)
+    assert len(fit.trace) == 40 and fit.samples.shape == (200, 1) and fit.engine is not None
     # both free: the targets edges and Persist(edges) (ties lasting a step: 20 * 0.9)
     run(s, "fit = tergm(Form(edges) + Persist(edges), estimate='EGMME', targets=edges + Persist(edges), "
            "target=[20, 18], burnin=200, seed=2)")

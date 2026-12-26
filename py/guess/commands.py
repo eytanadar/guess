@@ -93,8 +93,8 @@ def install(session):
         makeSnapshots), a list of networks side by side with the node field
         network naming each one's network (for ergm(..., networks=network);
         names become "network:name"), or a square matrix as an adjacency
-        matrix (sna's; values other than 1 in weight). A data frame is returned as a table
-        instead (the graph stays). Lists the file's objects.
+        matrix (sna's; values other than 1 in weight). A data frame, or a matrix that
+        isn't square (RSiena's s50a), is returned as a table instead (the graph stays). Lists the file's objects.
 
         Arguments:
             filename  path of the R data file
@@ -117,7 +117,7 @@ def install(session):
                 return None
             dim = v.attr("dim")
             return ("network" if "network" in v.classes else "networks" if rdata.network_list(v)
-                    else "frame" if "data.frame" in v.classes
+                    else "frame" if "data.frame" in v.classes or dim and len(dim) == 2 and dim[0] != dim[1]
                     else "matrix" if dim and len(dim) == 2 and dim[0] == dim[1] and
                     v.kind in ("integer", "double", "logical") else None)
         if name is None:
@@ -133,7 +133,8 @@ def install(session):
         what = kind(obj)
         if what == "frame":
             from .outformats import Formatted, to_format
-            return Formatted(rdata.table_rows(obj), to_format(session, "table"))
+            rows = rdata.table_rows(obj) if "data.frame" in obj.classes else rdata.matrix_rows(obj)
+            return Formatted(rows, to_format(session, "table"))
         if what is None:
             raise GuessError(f"{name} is {rdata.what(obj)}: makeFromRData reads networks, lists of networks, square matrices and data frames")
         g.clear()

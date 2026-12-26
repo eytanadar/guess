@@ -326,6 +326,15 @@ def table_rows(df):
     return rows
 
 
+def matrix_rows(m):
+    """A matrix that isn't square as rows of {column: value} (columns V1, V2, ... unless named)."""
+    nr, nc = m.attr("dim")
+    dn = m.attr("dimnames")
+    cols = values(dn[1]) if dn and len(dn) > 1 and isinstance(dn[1], RObj) else None
+    cols = [str(c) for c in cols] if cols else [f"V{k + 1}" for k in range(nc)]
+    return [{c: m.values[k * nr + i] for k, c in enumerate(cols)} for i in range(nr)]
+
+
 def network_list(obj):
     """A list of statnet networks (ergm.multi's Goeyvaerts, networkDynamic's newcomb) as
     [(name, network)]: the list's names, else 1, 2, ...; NA elements (a missing panel) are

@@ -92,6 +92,24 @@ Names:
 ## Pieces, in a suggested order
 
 ### 1. Network-only SAOM: estimation of the core model
+
+Status: built 2026-12-25 (`py/guess/saom.py`, `tests/test_saom.py`). `saom(formula,
+waves=, seed=, start=, phase3=)` and `simulateSAOM(fit, seed=, save=)`; waves are saved
+states or makeFromWaves' ranges; every listed effect (with sqrt versions), `fix`,
+`creation`/`maintenance`, `a:b`/`a*b` (both dyadic, or one an ego effect), `rate(egoX(v))`;
+`saom.<effect>`; ERGM/SAOM names suggest each other; RSiena's `RSiena.rda` in
+`loadStatnetData` (a 50 x 3 matrix such as `s50a` loads as a table). Checked against
+RSiena 1.6.6 on s50 (outdegree + recip + transTrip + cycle3, 5 seeds each, `cond=FALSE`):
+estimates within 0.07 s.e., s.e. within 10%, overall maximum convergence ratios
+0.10-0.22 (RSiena 0.09-0.20). Deviations: unconditional estimation only (rate as a
+parameter); derivatives by score functions with a 100-run phase 1; target statistics equal
+RSiena's except cycle3 (RSiena reports a third of the sum of the actors' statistics; same
+estimates), the sqrt degree effects (ours are RSiena's internal parameter 1, its default
+for outPopSqrt/inActSqrt is 0, the start-of-period degrees), and the maintenance statistic
+of non-dyadic effects (ours: minus the change statistics of the ties dropped, at the
+period's start; RSiena's matches this for dyadic effects such as recip). Degree-dependent
+rate effects wait for step 4. The ministep loop is numpy, one step for all runs at once:
+an s50 fit takes 20-30 s (RSiena about 7 s).
 - **Data model.** Waves as saved states of one graph; the outcome is a
   directed 0/1 network on a fixed set of actors. Check that consecutive
   waves differ (and warn when a wave pair has very few changes, as RSiena

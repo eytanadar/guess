@@ -250,18 +250,19 @@ def install(session):
 
     @cmd
     def loadStatnetData(name, package=None, refresh=False):
-        """Loads one of the statnet packages' example datasets, as R's
+        """Loads one of the statnet packages' (or RSiena's) example datasets, as R's
         data(faux.mesa.high) does: downloads it from the package's GitHub
         repository the first time (a fixed version, checked before it is
         read) and keeps it for later (in the browser with your uploads,
         elsewhere in ~/.guess/statnet), then reads it with makeFromRData. A
         list of networks (Goeyvaerts, newcomb) loads side by side with the
-        node field network; a data frame (cohab_PopWts) comes back as a table.
+        node field network; a data frame (cohab_PopWts) or a table-shaped
+        matrix (RSiena's s50a) comes back as a table.
         The data belong to their packages (GPL) and original studies: cite them.
 
         Arguments:
             name     the dataset, R's name for it: faux.mesa.high, flomarriage,
-                     samplike, windsurfers, Goeyvaerts, ...
+                     samplike, windsurfers, Goeyvaerts, RSiena's s501, ...
             package  the statnet package to take it from, when two have it
                      (newcomb: networkDynamic's, or ergm.rank's valued one)
             refresh  download it again even if it is kept
@@ -270,7 +271,7 @@ def install(session):
         from . import statnetdata
         path, pkg, url, cached = statnetdata.fetch(session, str(name), package, bool(refresh))
         print(f"{name}: {url}" + (" (kept from before)" if cached else ""))
-        print(f"from the R package {pkg} (statnet, GPL): cite the package and the study the data come "
+        print(f"from the R package {pkg} ({'stocnet' if pkg == 'RSiena' else 'statnet'}, GPL): cite the package and the study the data come "
               f"from (in R: citation(\"{pkg}\") and ?{name})")
         return loader("makeFromRData")(path, str(name))
 

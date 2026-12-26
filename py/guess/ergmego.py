@@ -298,9 +298,9 @@ def fit(ego, formula, popsize, ppopsize, mcmc, seed, init, maxit, verbose):
     off = 0.0 - math.log(N / popsize)
     notes = []
     if not any(t.dependent for t in terms):
-        X, _ = prob.mple_rows()
-        rows, w = np.unique(X, axis=0, return_counts=True)
-        th, cov = _match(rows[:, 1:], w.astype(float), (m - empty)[1:], off * rows[:, 0])
+        X, _, w = prob.mple_design()                     # the kernel's distinct rows and counts, if it can
+        rows, inv = np.unique(X, axis=0, return_inverse=True)
+        th, cov = _match(rows[:, 1:], np.bincount(inv.ravel(), weights=w), (m - empty)[1:], off * rows[:, 0])
         theta = np.concatenate([[off], th])
         C = np.full((len(names), len(names)), np.nan)
         C[1:, 1:] = cov
@@ -316,13 +316,15 @@ def fit(ego, formula, popsize, ppopsize, mcmc, seed, init, maxit, verbose):
             if not t.dependent:
                 cols += range(at, at + len(t.names))
             at += len(t.names)
-        X, _ = prob.mple_rows()
-        rows, w = np.unique(X[:, [0] + cols], axis=0, return_counts=True)
+        # a row per dyad, as the draw below needs each dyad's, but of the dyad-independent terms only
+        # (their matrices exist already; the dependent terms' would be n x n products)
+        X, _ = E.Problem(prob.y, prob.free, [terms[0]] + [t for t in terms[1:] if not t.dependent], False).mple_rows()
+        rows, w = np.unique(X, axis=0, return_counts=True)
         th, _ = _match(rows[:, 1:], w.astype(float), (m - empty)[cols], off * rows[:, 0])
         statnames = [nm for t in terms for nm in t.names]
         start = init if init is not None else {statnames[c]: float(v) for c, v in zip(cols, th)}
         ii, jj = np.nonzero(prob.free)
-        hit = np.random.default_rng(seed).random(len(ii)) < 1 / (1 + np.exp(-(X[:, cols] @ th + off * X[:, 0])))
+        hit = np.random.default_rng(seed).random(len(ii)) < 1 / (1 + np.exp(-(X[:, 1:] @ th + off * X[:, 0])))
         y = np.zeros_like(prob.y)
         y[ii[hit], jj[hit]] = 1
         prob = E.Problem(y + y.T, prob.free, terms, False)

@@ -21,7 +21,12 @@ CHUNK = 100_000           # toggles per call: the time limit and interrupts are 
 _BACKEND = [None]         # the loaded backend, or False once CPython couldn't build one
 
 # term_t types, as in ergm_kernel.c
-T_EDGES, T_DYAD, T_MUTUAL, T_ASYM, T_TRIANGLE, T_TTRIPLE, T_CTRIPLE, T_TWOPATH, T_DEGREE, T_SP, T_NET = range(11)
+T_EDGES, T_DYAD, T_MUTUAL, T_ASYM, T_TRIANGLE, T_TTRIPLE, T_CTRIPLE, T_TWOPATH, T_DEGREE, T_SP, T_NET, T_SUM = range(12)
+T_VDYAD, T_VMUTUAL, T_VTRANS, T_VCOVAR, T_VBIN, T_RDEF, T_RNONC, T_RINCON, T_RCOV, T_DYADR = range(12, 22)
+PROPOSALS = {"tnt": 0, "edges": 1, "degrees": 2}
+FKINDS = {"pow": 0, "nonzero": 1, "atleast": 2, "atmost": 3, "greaterthan": 4, "equalto": 5, "ininterval": 6,
+          "lgamma": 7}
+NONCONFORMITY = {"all": 0, "local1": 1, "local2": 2, "localAND": 2, "thresholds": 3, "geometric": 4}
 
 
 class _Mem:
@@ -46,11 +51,15 @@ class _Mem:
 class _Native(_Mem):
     def __init__(self, lib):
         self.lib, self.allocs = lib, []
-        P, I, U = ctypes.c_void_p, ctypes.c_int, ctypes.c_uint32
+        P, I, U, D = ctypes.c_void_p, ctypes.c_int, ctypes.c_uint32, ctypes.c_double
         sig = {"kalloc": (P, [ctypes.c_size_t]), "kfree": (None, [P]),
                "ergm_new": (P, [I, I, I, P, P, I, P, I, P, P, P, P, U, U]),
                "ergm_run": (I, [P, I, I, P, I]), "ergm_delta": (None, [P, P]), "ergm_ties": (I, [P, P]),
-               "ergm_change": (None, [P, I, I, P]), "ergm_free": (None, [P])}
+               "ergm_change": (None, [P, I, I, P]), "ergm_free": (None, [P]),
+               "ergm_mple": (I, [P, I, P, P, P]), "ergm_constrain": (None, [P, I, P]),
+               "vergm_new": (P, [I, I, P, I, P, I, P, P, P, P, I, D, D, D, I, P, P, P, P, U, U]),
+               "vergm_run": (I, [P, I, I, P]), "vergm_delta": (None, [P, P]), "vergm_values": (None, [P, P]),
+               "vergm_change": (None, [P, I, I, D, P]), "vergm_free": (None, [P])}
         for name, (res, args) in sig.items():
             f = getattr(lib, name)
             f.restype, f.argtypes = res, args
@@ -131,14 +140,25 @@ def build(folder=None):
     lib = folder / f"ergm_kernel-{hashlib.sha1(SRC.read_bytes()).hexdigest()[:12]}{ext}"
     if lib.exists():
         return lib
-    cc = os.environ.get("CC") or shutil.which("cc") or shutil.which("clang") or shutil.which("gcc")
+    # Windows: MinGW's gcc / clang, or cl.exe from a Visual Studio developer prompt
+    # shortcut: untested on Windows (written from the compilers' docs), try it there when someone can
+    cc = os.environ.get("CC") or next(filter(None, map(shutil.which, ("cc", "clang", "gcc", "cl"))), None)
     if not cc:
         return None
+    win = sys.platform == "win32"
     try:
         folder.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(suffix=ext, dir=folder)
         os.close(fd)
-        r = subprocess.run([cc, "-O2", "-shared", "-fPIC", "-o", tmp, str(SRC)], capture_output=True, timeout=120)
+        if Path(cc).stem.lower() == "cl":
+            cmd = [cc, "/nologo", "/O2", "/LD", str(SRC), f"/Fe{tmp}", f"/Fo{tmp}.obj"]
+        else:   # -static-libgcc: no libgcc DLL beside it; -lm: sqrt
+            cmd = [cc, "-O2", "-shared", *(["-static-libgcc"] if win else ["-fPIC"]), "-o", tmp, str(SRC),
+                   *([] if win else ["-lm"])]
+        r = subprocess.run(cmd, capture_output=True, timeout=120, cwd=folder)
+        for junk in (".obj", ".lib", ".exp"):             # cl's by-products
+            Path(tmp).with_suffix(junk).unlink(missing_ok=True)
+            Path(tmp + junk).unlink(missing_ok=True)
         if r.returncode != 0:
             os.unlink(tmp)
             return None
@@ -200,6 +220,8 @@ def _merge(ps, nets, n):
         for p, idx in zip(ps, nets):
             M[np.ix_(idx, idx)] = p.M
         return E.Dyadic(p0.names, M)
+    if type(p0) is E.Summed:
+        return E.Summed(p0.names, [_merge([p.bases[x] for p in ps], nets, n) for x in range(len(p0.bases))], p0.W)
     if type(p0) is E.Stacked:
         return E.Stacked([_merge([p.parts[x] for p in ps], nets, n) for x in range(len(p0.parts))])
     if isinstance(p0, E.NodeTerm) and p0.mask is not None:
@@ -212,17 +234,22 @@ def _merge(ps, nets, n):
     return p0
 
 
+def _put(out, kind, k, a=0, b=0, d=(), i=()):
+    entries, idata, data = out
+    doff, ioff = sum(len(x) for x in data), sum(len(x) for x in idata)
+    entries.append([kind, k, a, b, doff, ioff])
+    data.append(np.asarray(d, float).ravel())
+    idata.append(np.asarray(i, np.int32).ravel())
+
+
 def _add(t, n, directed, out):
     """Appends term t's kernel entries to out = (entries, idata list, data list)."""
     from . import ergm as E
-    entries, idata, data = out
+    entries = out[0]
     ty = type(t)
 
-    def put(kind, k, a=0, b=0, d=(), i=()):
-        doff, ioff = sum(len(x) for x in data), sum(len(x) for x in idata)
-        entries.append([kind, k, a, b, doff, ioff])
-        data.append(np.asarray(d, float).ravel())
-        idata.append(np.asarray(i, np.int32).ravel())
+    def put(*a, **kw):
+        _put(out, *a, **kw)
     simple = {E.Edges: T_EDGES, E.Mutual: T_MUTUAL, E.Asymmetric: T_ASYM, E.Triangle: T_TRIANGLE,
               E.TTriple: T_TTRIPLE, E.CTriple: T_CTRIPLE}
     if ty in simple:
@@ -230,6 +257,14 @@ def _add(t, n, directed, out):
     elif ty is E.Dyadic:
         codes, R, C, tab = _codes(t)
         put(T_DYAD, tab.shape[-1], R, C, tab, codes)
+    elif ty is E.DyadCov:                             # its change by whether j->i is there: two Dyadic tables
+        d = getattr(t, "_kernel_dyadic", None)
+        if d is None:
+            up = np.triu(np.ones(t.U.shape), 1)
+            U = t.U[..., None] * np.stack([np.zeros_like(up), up.T, up, np.ones_like(up), -up, -up.T], -1)
+            d = t._kernel_dyadic = E.Dyadic(t.names * 2, U)
+        codes, R, C, tab = _codes(d)
+        put(T_DYADR, 3, R, C, tab, codes)
     elif ty is E.TwoPaths:
         put(T_TWOPATH, 1, -1 if t.closed is None else int(t.closed))
     elif ty in (E.KStar, E.GWDegree, E.Degree):
@@ -248,6 +283,12 @@ def _add(t, n, directed, out):
     elif ty is E.Stacked:
         for p in t.parts:
             _add(p, n, directed, out)
+    elif ty is E.Summed:                              # W times its bases' statistics
+        at = len(entries)
+        put(T_SUM, len(t.names), t.W.shape[1], 0, t.W)
+        for p in t.bases:
+            _add(p, n, directed, out)
+        entries[at][3] = len(entries) - at - 1
     elif ty is E.PerNetwork:
         at = len(entries)
         put(T_NET, len(t.names), t.X.shape[1], 0, t.X, t.net_of)
@@ -263,15 +304,92 @@ def _add(t, n, directed, out):
         raise Unsupported(f"{t.names[0] if t.names else ty.__name__} has no compiled version")
 
 
+def _f(kind):
+    """A VDyadic kind as the kernel's f: its code and 4 parameters."""
+    if kind is None:
+        raise Unsupported("a valued term without a compiled version")
+    return FKINDS[kind[0]], (list(map(float, kind[1:])) + [0.0] * 4)[:4]
+
+
+def _vadd(t, n, directed, out, binary):
+    """Appends valued (or rank) term t's kernel entries to out; B()'s binary terms go to binary
+    = [their test's kind, entries as out, their statistic count]."""
+    from . import ergm as E
+    from . import ergmrank as R
+    ty = type(t)
+    if ty is E.VDyadic:
+        f, par = _f(t.kind)
+        if t.M is None:
+            _put(out, T_VDYAD, 1, f, 0, par)
+        else:
+            codes, _, C, tab = _codes(t)
+            _put(out, T_VDYAD, tab.shape[-1], f, C, np.concatenate([par, tab.ravel()]), codes)
+    elif ty is E.VMutual:
+        _put(out, T_VMUTUAL, 1, list(E._MUTUAL).index(t.form))
+    elif ty is E.VTransitive:
+        _put(out, T_VTRANS, 1, (t.tp is not np.minimum) | (t.aff is not np.minimum) << 1 | (t.comb == "sum") << 2
+             | int(t.cyc) << 3)
+    elif ty is E.VCovar:
+        _put(out, T_VCOVAR, 1, int(t.which == "in"), int(t.center) | int(t.sqrt) << 1)
+    elif ty is E.VBinary:
+        if binary[0] not in (None, t.kind):
+            raise Unsupported("B() terms with different forms")
+        _f(t.kind)
+        binary[0] = t.kind
+        _put(out, T_VBIN, len(t.names), binary[2])
+        _add(t.base, n, directed, binary[1])
+        binary[2] += len(t.names)
+    elif ty is R.Deference:
+        _put(out, T_RDEF, 1)
+    elif ty is R.Nonconformity:
+        _put(out, T_RNONC, len(t.names), NONCONFORMITY[t.to], 0, np.atleast_1d(np.asarray(t.par or 0, float)))
+    elif ty is R.Inconsistency:
+        _put(out, T_RINCON, 1, 0, 0, np.concatenate([np.ravel(t.W), np.ravel(t.Xc)]))
+    elif ty is R.Covariate:
+        _put(out, T_RCOV, 1, 0, 0, t.D[:, :, 0])       # D[a, j, k] = X[a, j] - X[a, k]: X up to a row constant
+    else:
+        raise Unsupported(f"{t.names[0] if t.names else ty.__name__} has no compiled version")
+
+
 def unsupported(problem, theta):
     """Why the kernel can't run this chain (a phrase), or None if it can."""
     from . import ergm as E
+    if type(problem) is E.ValuedProblem:
+        return _vterms(problem)
     if type(problem) is not E.Problem:
-        return "valued models run in Python"
-    if problem.proposal != "tnt":
-        return f'constraints="{problem.proposal}" runs in Python'
-    if problem.bounds is not None:
-        return "degree bounds (bd) run in Python"
+        return f"{type(problem).__name__} models run in Python"
+    return _terms(problem)
+
+
+def _arrays(out):
+    return (np.array(out[0], np.int32).reshape(-1, 6), np.concatenate(out[1] or [np.zeros(0, np.int32)]),
+            np.concatenate(out[2] or [np.zeros(0)]))
+
+
+def _vterms(problem):
+    """_terms for a valued or rank model: problem._kernel = (terms, idata, data, B()'s terms,
+    idata, data, its test)."""
+    from . import ergmrank as R
+    kt = getattr(problem, "_kernel", None)
+    if kt is None:
+        n = len(problem.y)
+        rank = problem.reference.name == "CompleteOrder"
+        out, binary = ([], [], []), [None, ([], [], []), 0]
+        try:
+            for t in problem.terms:
+                if isinstance(t, R.RankTerm) != rank:
+                    raise Unsupported("rank terms with other valued terms")
+                _vadd(t, n, problem.directed, out, binary)
+            f, par = _f(binary[0] or ("nonzero",))
+            kt = (*_arrays(out), *_arrays(binary[1]), np.array([f, *par], float))
+        except Unsupported as e:
+            kt = str(e)
+        problem._kernel = kt
+    return kt if isinstance(kt, str) else None
+
+
+def _terms(problem):
+    """Why the kernel lacks problem's terms (a phrase), or None; encodes them on first call."""
     if problem.y.shape[0] < 2:
         return "a network of one node"
     kt = getattr(problem, "_kernel", None)
@@ -281,8 +399,7 @@ def unsupported(problem, theta):
         try:
             for t in problem.terms:
                 _add(t, n, problem.directed, out)
-            kt = (np.array(out[0], np.int32).reshape(-1, 6), np.concatenate(out[1] or [np.zeros(0, np.int32)]),
-                  np.concatenate(out[2] or [np.zeros(0)]))
+            kt = _arrays(out)
         except Unsupported as e:
             kt = str(e)
         problem._kernel = kt
@@ -303,13 +420,21 @@ def _statics(problem):
     return spec, idata, data, bits.view("<u8").ravel(), keys
 
 
+def _ties(A, directed):
+    """A's ties as keys a * n + b (undirected: a < b), without n x n temporaries."""
+    k = np.flatnonzero(A)
+    return (k if directed else k[k // len(A) < k % len(A)]).astype(np.int32)
+
+
 def simulate(problem, theta, steps, rng, start=None, every=0, cap=None):
     """ergm.simulate's result from the kernel, or None if there's no kernel here."""
     from . import ergm as E
     b = backend()
     if b is None:
         return None
-    A = (problem.y if start is None else start).copy()
+    if type(problem) is E.ValuedProblem:
+        return _vsimulate(b, problem, theta, steps, rng, start, every)
+    A = problem.y if start is None else start
     n, directed, k = len(A), problem.directed, problem.k
     N = int(problem.free.sum())
     if N == 0:
@@ -317,7 +442,7 @@ def simulate(problem, theta, steps, rng, start=None, every=0, cap=None):
     seed = int(rng.integers(2 ** 63))
     spec, idata, data, freeb, keys = b.statics(problem, lambda: _statics(problem))
     all_free = N == (n * (n - 1) if directed else n * (n - 1) // 2)
-    ties = np.flatnonzero(A if directed else np.triu(A, 1)).astype(np.int32)
+    ties = _ties(A, directed)
     st = 0
     try:
         p_edges, p_eta = b.put(ties), b.put(np.asarray(theta, float))
@@ -326,6 +451,8 @@ def simulate(problem, theta, steps, rng, start=None, every=0, cap=None):
                     seed & 0xFFFFFFFF, seed >> 32)
         if not st:
             raise MemoryError("the ERGM kernel ran out of memory")
+        bd = problem.bounds
+        b.call("ergm_constrain", st, PROPOSALS[problem.proposal], 0 if bd is None else b.put(np.concatenate(bd)))
         per = min(steps, CHUNK) // every + 1 if every else 0
         p_out = b.put(np.zeros(per * k)) if per else 0
         rows, done = [], 0
@@ -351,8 +478,11 @@ def simulate(problem, theta, steps, rng, start=None, every=0, cap=None):
         if st:
             b.call("ergm_free", st)
         b.release(b.static[2])
-    F = problem.free if directed else problem.free | problem.free.T
-    A[F] = 0
+    if all_free:
+        A = np.zeros_like(A)
+    else:
+        A = A.copy()
+        A[problem.free if directed else problem.free | problem.free.T] = 0
     i, j = np.divmod(got.astype(np.int64), n)
     A[i, j] = 1
     if not directed:
@@ -360,14 +490,108 @@ def simulate(problem, theta, steps, rng, start=None, every=0, cap=None):
     return A, delta, list(np.concatenate(rows)) if rows else []
 
 
-def change(problem, A, i, j):
-    """The kernel's change statistics for adding i->j to A (for tests), or None without a kernel."""
+def _vchain(b, problem, Y, theta, seed):
+    """A valued chain from values Y (the problem's arrays in kernel memory); 0 if memory ran out."""
+    ref = problem.reference
+    kinds = {"Poisson": 0, "Binomial": 1, "Geometric": 2, "DiscUnif": 3, "CompleteOrder": 4}
+    spec, idata, data, bspec, bidata, bdata, test, keys = b.statics(
+        problem, lambda: (*problem._kernel, np.flatnonzero(problem.free).astype(np.int32)))
+    return b.call("vergm_new", len(Y), int(problem.directed), b.put(Y), int(problem.free.sum()), keys, len(problem._kernel[0]), spec, idata, data, b.put(np.asarray(theta, float)),
+                  kinds[ref.name.split("(")[0]], float(ref.lo), float(ref.hi), float(ref.hi), len(problem._kernel[3]),
+                  bspec, bidata, bdata, test, seed & 0xFFFFFFFF, seed >> 32)
+
+
+def _vsimulate(b, problem, theta, steps, rng, start, every):
+    """simulate() for a valued or rank model."""
+    from . import ergm as E
+    Y = np.ascontiguousarray(problem.y if start is None else start, float)
+    k = problem.k
+    if not problem.free.any():
+        return Y.copy(), np.zeros(k), [np.zeros(k)] * (steps // every if every else 0)
+    st = 0
+    try:
+        st = _vchain(b, problem, Y, theta, int(rng.integers(2 ** 63)))
+        if not st:
+            raise MemoryError("the ERGM kernel ran out of memory")
+        per = min(steps, CHUNK) // every + 1 if every else 0
+        p_out = b.put(np.zeros(per * k)) if per else 0
+        rows, done = [], 0
+        while done < steps:
+            E.check_time()
+            m = min(CHUNK, steps - done)
+            got = b.call("vergm_run", st, m, every, p_out)
+            if got < 0:
+                raise MemoryError("the ERGM kernel ran out of memory")
+            if got:
+                rows.append(b.read(p_out, float, got * k).reshape(got, k))
+            done += m
+        p_d, p_y = b.put(np.zeros(k)), b.put(np.zeros(Y.size))
+        b.call("vergm_delta", st, p_d)
+        b.call("vergm_values", st, p_y)
+        delta, Y = b.read(p_d, float, k), b.read(p_y, float, Y.size).reshape(Y.shape)
+    finally:
+        if st:
+            b.call("vergm_free", st)
+        b.release(b.static[2])
+    return Y, delta, list(np.concatenate(rows)) if rows else []
+
+
+def mple(problem):
+    """Problem.mple_rows as distinct rows (X, y, counts) from the kernel, or None (no kernel,
+    or a term without a C version)."""
+    from . import ergm as E
+    b = backend()
+    if b is None or type(problem) is not E.Problem or _terms(problem):
+        return None
+    n, directed, k = len(problem.y), problem.directed, problem.k
+    keys = np.flatnonzero(problem.free & ~problem.missing).astype(np.int32)
+    A = problem.y
+    ties = _ties(A, directed)
+    spec, idata, data, _, _ = b.statics(problem, lambda: _statics(problem))
+    out, st = [], 0
+    try:
+        st = b.call("ergm_new", n, int(directed), len(ties), b.put(ties), 0, 0, 0, len(problem._kernel[0]),
+                    spec, idata, data, b.put(np.zeros(k)), 1, 0)
+        if not st:
+            raise MemoryError("the ERGM kernel ran out of memory")
+        m = b.mark()
+        for at in range(0, len(keys), CHUNK):
+            E.check_time()
+            part = keys[at:at + CHUNK]
+            p_rows, p_cnt = b.put(np.zeros(len(part) * (k + 1))), b.put(np.zeros(len(part)))
+            u = b.call("ergm_mple", st, len(part), b.put(part), p_rows, p_cnt)
+            if u < 0:
+                raise MemoryError("the ERGM kernel ran out of memory")
+            out.append((b.read(p_rows, float, u * (k + 1)).reshape(u, k + 1), b.read(p_cnt, float, u)))
+            b.release(m)
+    finally:
+        if st:
+            b.call("ergm_free", st)
+        b.release(b.static[2])
+    R = np.concatenate([r for r, _ in out]) if out else np.zeros((0, k + 1))
+    return R[:, :k], R[:, k], np.concatenate([c for _, c in out]) if out else np.zeros(0)
+
+
+def change(problem, A, i, j, v=None):
+    """The kernel's change statistics for adding i->j to A (valued: i, j taking value v; rank:
+    ego i's alters j and v swapping) for tests, or None without a kernel."""
     b = backend()
     if b is None or unsupported(problem, np.zeros(problem.k)):
         return None
+    if v is not None:
+        st = 0
+        try:
+            st = _vchain(b, problem, np.ascontiguousarray(A, float), np.zeros(problem.k), 1)
+            p = b.put(np.zeros(problem.k))
+            b.call("vergm_change", st, i, j, float(v), p)
+            return b.read(p, float, problem.k)
+        finally:
+            if st:
+                b.call("vergm_free", st)
+            b.release(b.static[2])
     n, directed, k = len(A), problem.directed, problem.k
     spec, idata, data, freeb, keys = b.statics(problem, lambda: _statics(problem))
-    ties = np.flatnonzero(A if directed else np.triu(A, 1)).astype(np.int32)
+    ties = _ties(A, directed)
     st = 0
     try:
         st = b.call("ergm_new", n, int(directed), len(ties), b.put(ties), 0, 0, 0, len(problem._kernel[0]),

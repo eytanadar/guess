@@ -177,3 +177,14 @@ def test_route_some_edges_pipes_live_and_layouts(s):
     run(s, "circleLayout()")                                        # a layout: straight, and no longer live
     assert not s.graph.bends and s.view.routing is None
     assert not s.run("routeEdges('wavy')") and not s.run("dept >> routeEdges") and not s.run("routeEdges(padding=-1)")
+
+
+def test_live_reroute_touches_only_the_routes_a_move_spoils(s):
+    run(s, ROW)
+    run(s, "g.edges >> routeEdges")
+    before = list(s.graph.bends[ac(s)])
+    run(s, "d.x = d.x + 40")                                       # d is nowhere near a-c's route
+    assert s.graph.bends[ac(s)] == before
+    mx, my = before[1]                                             # a quarter along, clear of a and b
+    run(s, f"d.x = {mx} - d.width / 2; d.y = {my} - d.height / 2")      # dropped on a-c's route
+    assert s.graph.bends[ac(s)] != before and clear_of(s, path_of(s, ac(s)), ev(s, "d"))

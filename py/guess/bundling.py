@@ -62,26 +62,28 @@ def _bundle_cost(members, angle_strength):
     """Best meeting points m1, m2 for a set of nodes bundled together, by
     golden-section search along the line between their start and end
     centroids. Returns (ink, m1, m2)."""
-    S = np.array([m.s for m in members])
-    E = np.array([m.e for m in members])
+    # plain Python on complex points: bundles are mostly a few edges, where numpy's per-call cost dominates
+    S = [complex(*m.s) for m in members]
+    E = [complex(*m.e) for m in members]
     inner = sum(m.inner for m in members)
-    top, bottom = S.mean(0), E.mean(0)
+    top, bottom = sum(S) / len(S), sum(E) / len(E)
 
     def evaluate(x):
         x /= 2
         m1 = top + (bottom - top) * x
         m2 = top + (bottom - top) * (1 - x)
-        seg = float(np.hypot(*(m1 - m2)))
-        ink = seg + float(np.hypot(*(S - m1).T).sum() + np.hypot(*(E - m2).T).sum()) + inner
+        seg = abs(m1 - m2)
+        dS = [s - m1 for s in S]
+        dE = [e - m2 for e in E]
+        aS = [abs(v) for v in dS]
+        aE = [abs(v) for v in dE]
+        ink = seg + sum(aS) + sum(aE) + inner
         # the sharpest turn an edge makes into or out of the bundle
         if seg > 1e-12:
             d = (m1 - m2) / seg
-            with np.errstate(invalid="ignore", divide="ignore"):
-                a = np.hypot(*(S - m1).T)
-                c1 = np.where(a > 1e-12, ((S - m1) @ d) / np.where(a > 1e-12, a, 1), 1.0)
-                b = np.hypot(*(E - m2).T)
-                c2 = np.where(b > 1e-12, ((E - m2) @ -d) / np.where(b > 1e-12, b, 1), 1.0)
-            alpha = float(np.arccos(np.clip(np.concatenate([c1, c2]), -1, 1)).max())
+            lo = min(min(((v.real * d.real + v.imag * d.imag) / a if a > 1e-12 else 1.0) for v, a in zip(dS, aS)),
+                     min((-(v.real * d.real + v.imag * d.imag) / a if a > 1e-12 else 1.0) for v, a in zip(dE, aE)))
+            alpha = math.acos(min(max(lo, -1.0), 1.0))
         else:
             alpha = 0.0
         return ink * (1 + math.sin(alpha) / angle_strength), ink, m1, m2
@@ -105,7 +107,7 @@ def _bundle_cost(members, angle_strength):
         else:
             a = x
     _cost, ink, m1, m2 = evaluate((a + c) / 2)
-    return ink, m1, m2
+    return ink, np.array([m1.real, m1.imag]), np.array([m2.real, m2.imag])
 
 
 def _knn(coords, k):

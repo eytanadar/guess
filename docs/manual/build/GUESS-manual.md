@@ -11195,8 +11195,8 @@ as ranges and its time-varying attributes as timed fields (showTime,
 makeSnapshots), a list of networks side by side with the node field
 network naming each one's network (for ergm(..., networks=network);
 names become "network:name"), or a square matrix as an adjacency
-matrix (sna's; values other than 1 in weight). A data frame is returned as a table
-instead (the graph stays). Lists the file's objects.
+matrix (sna's; values other than 1 in weight). A data frame, or a matrix that
+isn't square (RSiena's s50a), is returned as a table instead (the graph stays). Lists the file's objects.
 
 **Arguments**
 
@@ -13521,6 +13521,34 @@ and the schemes of survey and measurement studies (Crane 2018, ch. 3):
 
 Example: sampleGraph(100)
 
+### `saom(formula, waves=None, seed=0, start=None, phase3=1000)`
+
+Fits a stochastic actor-oriented model to panel network data, as
+RSiena's siena07: between waves, actors get chances to change one
+tie at a time and pick the change (or none) that raises their
+objective function, whose effects (reciprocity, transitivity,
+popularity, homophily, ...) are estimated by the method of moments
+(Robbins-Monro, three phases). Names inside the formula are RSiena's
+effects (outdegree, recip, transTrip, cycle3, inPop, egoX(v), simX(v),
+...); outside, write saom.recip. creation(...) and maintenance(...)
+make an effect count only when a tie is made or kept, fix(effect,
+value) holds one, rate(egoX(v)) lets actors' rates depend on v, and
+a:b or a*b add interactions. Prints the rate per period, each
+effect's estimate, standard error and convergence t-ratio, and the
+overall maximum convergence ratio (above 0.25: not converged; run
+again with start=). The rate is a parameter (unconditional
+estimation, RSiena's cond=FALSE).
+
+**Arguments**
+
+- `formula`: the effects joined by +, e.g. outdegree + recip + transTrip + simX(smoke); include outdegree
+- `waves`: saved states in time order (the same actors in each, directed ties); default: the graph from makeFromWaves
+- `seed`: random seed
+- `start`: an earlier fit of the same model: start from its estimates and derivatives (RSiena's prevAns)
+- `phase3`: simulations in phase 3 (standard errors, t-ratios)
+
+Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])
+
 ### `sbmClusters(count=2, degreeCorrected=True, restarts=5, seed=0, name='sbm_class')`
 
 Divide the nodes into groups by fitting a stochastic block model by
@@ -13956,6 +13984,23 @@ the events as (sender, receiver, time), prefix included.
 - `seed`: random seed
 
 Example: simulateEvents(fit, coef={"PSAB-BA": 0}, seed=1)
+
+### `simulateSAOM(fit, seed=0, save=None)`
+
+Simulates the changes between waves from a saom(...) fit: each
+period starts from its observed wave and runs the fitted ministeps,
+and the network it reaches is saved as a state (save + the wave's
+number: sim2, sim3, ...) for loadState, morph or ergmStats. The
+graph stays as it is. Prints, per period, how many ties changed in
+the data and in the simulation.
+
+**Arguments**
+
+- `fit`: the result of saom(...)
+- `seed`: random seed
+- `save`: the start of the saved states' names (default "sim")
+
+Example: simulateSAOM(s, save="sim")
 
 ### `simulateTERGM(fit, steps=10, coef=None, monitor=None, save=True, seed=0, ranges=False)`
 
@@ -18764,18 +18809,19 @@ appears when it's ready to import.
 
 ### `loadStatnetData(name, package=None, refresh=False)`
 
-Loads one of the statnet packages' example datasets, as R's
+Loads one of the statnet packages' (or RSiena's) example datasets, as R's
 data(faux.mesa.high) does: downloads it from the package's GitHub
 repository the first time (a fixed version, checked before it is
 read) and keeps it for later (in the browser with your uploads,
 elsewhere in ~/.guess/statnet), then reads it with makeFromRData. A
 list of networks (Goeyvaerts, newcomb) loads side by side with the
-node field network; a data frame (cohab_PopWts) comes back as a table.
+node field network; a data frame (cohab_PopWts) or a table-shaped
+matrix (RSiena's s50a) comes back as a table.
 The data belong to their packages (GPL) and original studies: cite them.
 
 **Arguments**
 
-- `name`: the dataset, R's name for it: faux.mesa.high, flomarriage, samplike, windsurfers, Goeyvaerts, ...
+- `name`: the dataset, R's name for it: faux.mesa.high, flomarriage, samplike, windsurfers, Goeyvaerts, RSiena's s501, ...
 - `package`: the statnet package to take it from, when two have it (newcomb: networkDynamic's, or ergm.rank's valued one)
 - `refresh`: download it again even if it is kept
 
@@ -22641,6 +22687,14 @@ ergmGOF(f)
 f = ergmm(euclidean(d=2, G=3) + rreceiver)
 pieChart([latent_p0, latent_p1, latent_p2])
 ergmDiagnostics(f)
+```
+
+**Panel networks: friends over waves (SAOM, RSiena)**
+
+```python
+s = saom(outdegree + recip + transTrip + cycle3 + simX(smoke), waves=['w1', 'w2', 'w3'])
+saom(s.model + inPopSqrt, waves=['w1', 'w2', 'w3'])
+simulateSAOM(s)
 ```
 
 **Box plots and density curves**

@@ -1,0 +1,651 @@
+"""Stochastic actor-oriented models for panel networks (RSiena's siena07), network only:
+docs/SAOM_PLAN.md step 1. Between waves actors get chances to change one tie at a time
+and pick the change (or none) with probability proportional to exp(the change in their
+objective function); the effects are estimated by the method of moments with the
+Robbins-Monro algorithm (Snijders 2001; Snijders, van de Bunt & Steglich 2010). Effects
+follow the definitions in the RSiena manual (Ripley et al.). Written from the papers and
+the manual, not RSiena's GPL code; R was used only to compare numbers.
+
+Estimation is unconditional: each period's rate is a parameter, matched to the number of
+ties that changed (RSiena's cond=FALSE)."""
+import math
+import time
+from functools import cached_property
+
+import numpy as np
+
+from .formula import Formula, Ref, Term, as_formula, takes_formula, unknown
+from .model import GuessError
+
+EFFECT_DOCS = {line.split(":")[0].split("(")[0]: line for line in """\
+outdegree: outdegree (density): every tie the actor sends
+recip: reciprocity: ties to actors who send one back
+transTrip: transitive triplets: ties i -> j with two-paths i -> h -> j, counted per two-path
+transTies: transitive ties: ties i -> j with at least one two-path i -> h -> j
+cycle3: 3-cycles: ties i -> j closing a cycle j -> h -> i
+gwespFF(alpha=69): GWESP I -> K -> J: transitive ties, each extra two-path adding less (alpha in hundredths, RSiena's 69)
+inPop: indegree - popularity: ties to actors many others choose (their indegree)
+inPopSqrt: indegree - popularity (sqrt): ties weighted by the square root of the receiver's indegree
+outPop: outdegree - popularity: ties to actors who send many ties
+outPopSqrt: outdegree - popularity (sqrt): ties weighted by the square root of the receiver's outdegree
+inAct: indegree - activity: actors chosen by many send more ties
+inActSqrt: indegree - activity (sqrt): ties weighted by the square root of the sender's indegree
+outAct: outdegree - activity: the square of the actor's outdegree (the rich send more)
+outActSqrt: outdegree - activity (sqrt): the actor's outdegree to the power 1.5
+egoX(v): v ego: actors with high v (a node field, centered) send more ties
+altX(v): v alter: ties go to actors with high v
+simX(v): v similarity: ties to actors with similar v (1 - |vi - vj| / range, centered)
+sameX(v): same v: ties to actors with the same v
+egoXaltX(v): v ego x v alter: ties between actors whose centered v have the same sign
+X(w): dyadic covariate w: ties where w is high (an edge field or an n x n matrix, centered)
+fix(effect, value): holds an effect at a value instead of estimating it
+creation(effects): the effects count only when a tie is created
+maintenance(effects): the effects count only when a tie is kept or dropped (RSiena's endowment)
+rate(egoX(v)): actors with high v get more chances to change ties""".splitlines()}
+
+WRAPPERS = ("fix", "creation", "maintenance", "rate")
+COVARIATE = ("egoX", "altX", "simX", "sameX", "egoXaltX", "X")
+DIAGONALIZE, FIRST_GAIN, N1, SUBPHASES = 0.2, 0.2, 100, 4     # RSiena's defaults (N1: our phase 1 length)
+
+
+class _Row:
+    """What one ministep needs for its deciding actors i (one per run): rows and columns of X."""
+
+    def __init__(self, X, i, ind, outd):
+        self.X, self.i, self.b = X, i, np.arange(len(i))
+        self.xi, self.xc, self.ind, self.outd = X[self.b, i], X[self.b, :, i], ind, outd
+
+    @cached_property
+    def tp(self):            # two-paths i -> h -> j
+        return np.einsum("bh,bhj->bj", self.xi, self.X)
+
+    @cached_property
+    def os(self):            # shared out-ties: i -> k <- j
+        return np.einsum("bjk,bk->bj", self.X, self.xi)
+
+    @cached_property
+    def cyc(self):           # two-paths j -> h -> i
+        return np.einsum("bjh,bh->bj", self.X, self.xc)
+
+    @cached_property
+    def A(self):             # A[b, j, k] = x_ik x_jk: k's two-path from i through j
+        return self.xi[:, None, :] * self.X
+
+    @cached_property
+    def tp0(self):           # two-paths i -> k not through j
+        return self.tp[:, None, :] - self.xi[:, :, None] * self.X
+
+    def own(self, v):        # a value of the deciding actor, for every alter
+        return np.broadcast_to(v[self.b, self.i][:, None] if v.ndim == 2 else v[self.i][:, None], self.xi.shape)
+
+
+class _Whole:
+    def __init__(self, X):
+        self.X, self.ind, self.outd = X, X.sum(1), X.sum(2)
+
+    @cached_property
+    def XX(self):
+        return self.X @ self.X
+
+    def to(self, v):         # sum of v over the actor's alters
+        return np.einsum("bij,bj->bi", self.X, v) if v.ndim == 2 else self.X @ v
+
+
+def _gw(alpha, n):
+    t = np.arange(n + 2)
+    return math.exp(alpha) * (1 - (1 - math.exp(-alpha)) ** t)
+
+
+class Effect:
+    """One parameter: row(R) gives the change in the objective from creating each tie i -> j
+    (with x_ij = 0 underneath; dropping it is minus that), stat(W) each actor's statistic.
+    dyadic: the contribution doesn't depend on the actor's other ties; ego: nor on the alter."""
+
+    def __init__(self, key, label, row, stat, dyadic, ego, kind="eval", fixed=None, pair=None):
+        self.key, self.label, self.row, self.stat = key, label, row, stat
+        self.dyadic, self.ego, self.kind, self.fixed, self.pair = dyadic, ego, kind, fixed, pair
+
+
+def _basic(name, args, data):
+    """(label, row, stat, dyadic, ego) of an effect, from the manual's definitions."""
+    n = data.n
+    if name in COVARIATE:
+        if len(args) != 1:
+            raise GuessError(f"{name} takes one {'edge field or matrix' if name == 'X' else 'node field'}, e.g. {name}(smoke)")
+        if name == "X":
+            W = data.dyadic(args[0])
+            W = W - W[~np.eye(n, dtype=bool)].mean()         # centered over the ordered pairs
+            return str(args[0]), lambda R: W[R.i], lambda S: (S.X * W).sum(2), True, False
+        v, label = data.covariate(args[0], numeric=name != "sameX")
+        if name == "sameX":
+            same = (np.array(v, object)[:, None] == np.array(v, object)[None, :]).astype(float)
+            return f"same {label}", lambda R: same[R.i], lambda S: (S.X * same).sum(2), True, False
+        v = v - v.mean()
+        if name == "simX":
+            rng = v.max() - v.min()
+            if rng == 0:
+                raise GuessError(f"simX({label}): every actor has the same {label}")
+            sim = 1 - np.abs(v[:, None] - v[None, :]) / rng
+            sim = sim - sim[~np.eye(n, dtype=bool)].mean()
+            return f"{label} similarity", lambda R: sim[R.i], lambda S: (S.X * sim).sum(2), True, False
+        return {"egoX": (f"{label} ego", lambda R: R.own(v), lambda S: S.outd * v, True, True),
+                "altX": (f"{label} alter", lambda R: np.broadcast_to(v, R.xi.shape), lambda S: S.to(v), True, False),
+                "egoXaltX": (f"{label} ego x {label} alter", lambda R: R.own(v) * v, lambda S: v * S.to(v), True, False),
+                }[name]
+    if name == "gwespFF":
+        if len(args) > 1:
+            raise GuessError("gwespFF takes one number, RSiena's parameter: gwespFF(69) is alpha = 0.69")
+        a = float(args[0]) if args else 69.0
+        F = _gw(a / 100, n)
+
+        def row(R):
+            t0 = R.tp0.astype(int)
+            return F[R.tp.astype(int)] + (R.A * (F[t0 + 1] - F[t0])).sum(2)
+        return f"GWESP I -> K -> J ({a:g})", row, lambda S: (S.X * F[S.XX.astype(int)]).sum(2), False, False
+    if args:
+        raise GuessError(f"{name} takes no arguments")
+    sq = np.sqrt
+    return {
+        "outdegree": ("outdegree (density)", lambda R: np.ones_like(R.xi), lambda S: S.outd, True, True),
+        "recip": ("reciprocity", lambda R: R.xc, lambda S: (S.X * S.X.transpose(0, 2, 1)).sum(2), True, False),
+        "transTrip": ("transitive triplets", lambda R: R.tp + R.os, lambda S: (S.X * S.XX).sum(2), False, False),
+        "transTies": ("transitive ties", lambda R: (R.tp > 0) + (R.A * (R.tp0 == 0)).sum(2),
+                      lambda S: (S.X * (S.XX > 0)).sum(2), False, False),
+        "cycle3": ("3-cycles", lambda R: R.cyc, lambda S: (S.X * S.XX.transpose(0, 2, 1)).sum(2), True, False),
+        "inPop": ("indegree - popularity", lambda R: R.ind - R.xi + 1, lambda S: S.to(S.ind), True, False),
+        "inPopSqrt": ("indegree - popularity (sqrt)", lambda R: sq(R.ind - R.xi + 1), lambda S: S.to(sq(S.ind)), True, False),
+        "outPop": ("outdegree - popularity", lambda R: R.outd, lambda S: S.to(S.outd), True, False),
+        "outPopSqrt": ("outdegree - popularity (sqrt)", lambda R: sq(R.outd), lambda S: S.to(sq(S.outd)), True, False),
+        "inAct": ("indegree - activity", lambda R: R.own(R.ind), lambda S: S.outd * S.ind, True, True),
+        "inActSqrt": ("indegree - activity (sqrt)", lambda R: R.own(sq(R.ind)), lambda S: S.outd * sq(S.ind), True, True),
+        "outAct": ("outdegree - activity", lambda R: 2 * (R.own(R.outd) - R.xi) + 1, lambda S: S.outd ** 2, False, False),
+        "outActSqrt": ("outdegree - activity (sqrt)", lambda R: (R.own(R.outd) - R.xi + 1) ** 1.5 - (R.own(R.outd) - R.xi) ** 1.5,
+                       lambda S: S.outd ** 1.5, False, False),
+    }[name]
+
+
+def _one(x, what):
+    """The one term of a wrapper's argument (a Term, a formula, or a name from a string)."""
+    f = as_formula(x if isinstance(x, (Term, Formula)) else str(x))
+    if len(f) != 1:
+        raise GuessError(f"{what} takes one effect, e.g. {what}(transTies, 0)")
+    return f.terms[0]
+
+
+def effects(formula, data):
+    """The model's rate effects (key, label, values) and objective-function effects."""
+    out, rates = [], []
+
+    def base(t):
+        if t.name in WRAPPERS:
+            raise GuessError(f"{t!r}: {t.name}(...) goes around effects, not inside an interaction or another wrapper")
+        if t.name not in EFFECT_DOCS:
+            raise unknown(t.name, "saom")
+        label, row, stat, dy, ego = _basic(t.name, t.args, data)
+        return Effect(repr(t), label, row, stat, dy, ego)
+
+    def add(t, kind="eval", fixed=None):
+        if t.name == "fix":
+            if len(t.args) != 2:
+                raise GuessError("fix takes an effect and its value, e.g. fix(transTies, 0)")
+            return add(_one(t.args[0], "fix"), kind, float(t.args[1]))
+        if t.name in ("creation", "maintenance"):
+            if kind != "eval" or fixed is not None:
+                raise GuessError(f"{t!r}: write creation(...) and maintenance(...) on their own (fix inside them)")
+            for x in t.args:
+                for it in as_formula(x if isinstance(x, (Term, Formula)) else str(x)):
+                    add(it, t.name)
+            return
+        if t.name == "rate":
+            for x in t.args:
+                for it in as_formula(x if isinstance(x, (Term, Formula)) else str(x)):
+                    if it.name != "egoX" or len(it.args) != 1:
+                        # shortcut: covariate rate effects only; degree-dependent rates come with step 4
+                        raise GuessError(f"rate({it!r}): rate effects are rate(egoX(field)) for now")
+                    v, label = data.covariate(it.args[0])
+                    rates.append((f"rate({it!r})", f"effect {label} on rate", v - v.mean()))
+            return
+        if t.name == ":":
+            a, b = (base(_one(x, "an interaction")) for x in t.args)
+            if not (a.dyadic and b.dyadic or a.ego or b.ego):
+                raise GuessError(f"{t!r}: an interaction needs both effects dyadic, or one of them an ego "
+                                 "effect (egoX, inAct, outdegree)")
+            e = Effect(repr(t), f"{a.label} x {b.label}", lambda R: a.row(R) * b.row(R), None,
+                       a.dyadic and b.dyadic, a.ego and b.ego, pair=(a, b))
+        else:
+            e = base(t)
+        e.kind, e.fixed = kind, fixed
+        if kind != "eval":
+            e.key = f"{kind}({e.key})"
+        if fixed is not None:
+            e.key = f"fix({e.key}, {fixed:g})"
+        if any(x.key == e.key for x in out):
+            raise GuessError(f"{e.key} is in the model twice")
+        out.append(e)
+    for t in as_formula(formula):
+        add(t)
+    if not out:
+        raise GuessError("saom needs at least one effect, e.g. saom(outdegree + recip, waves=...)")
+    return rates, out
+
+
+def _contrib(e, X):
+    """Each tie's contribution C[b, i, j] (the change from creating i -> j), from the rows."""
+    B, n = X.shape[:2]
+    ind, outd = X.sum(1), X.sum(2)
+    return np.stack([e.row(_Row(X, np.full(B, i), ind, outd)) for i in range(n)], 1)
+
+
+def statistics(effs, X0, X1):
+    """(B, effects) statistics of networks X1 reached from X0: each actor's statistic summed;
+    creation effects sum the contributions of the ties created, maintenance effects minus
+    those of the ties dropped."""
+    W, out = _Whole(X1), []
+    for e in effs:
+        if e.kind == "eval" and e.stat is not None:
+            out.append(e.stat(W).sum(1))
+        elif e.kind == "eval" and not (e.pair[0].dyadic and e.pair[1].dyadic):
+            a, b = e.pair if e.pair[0].ego else e.pair[::-1]
+            C = _contrib(a, X1)
+            n = X1.shape[1]
+            out.append((C[:, np.arange(n), (np.arange(n) + 1) % n] * b.stat(W)).sum(1))   # ego value x statistic
+        elif e.kind == "maintenance":           # minus what the ties dropped were worth at the start (as RSiena)
+            out.append(-(X0 * (1 - X1) * _contrib(e, X0)).sum((1, 2)))
+        else:
+            out.append(((X1 if e.kind == "eval" else X1 * (1 - X0)) * _contrib(e, X1)).sum((1, 2)))
+    return np.stack(out, 1)
+
+
+def simulate(data, rates, effs, theta, B, rng, keep=False, score=True):
+    """B runs of every period at theta, each from the observed wave: statistics Z and score
+    functions J (B, parameters; zero unless score); keep: also the networks reached."""
+    M, n, q = len(data.Y) - 1, data.n, len(rates)
+    alpha, beta = theta[M:M + q], theta[M + q:]
+    V = np.stack([v for _k, _l, v in rates], 1) if q else np.zeros((n, 0))
+    kinds = np.array([{"eval": 0, "creation": 1, "maintenance": 2}[e.kind] for e in effs])[None, :, None]
+    Z, J = np.zeros((B, len(theta))), np.zeros((B, len(theta)))
+    ends = []
+    bb = np.arange(B)
+    for m in range(M):
+        lam = theta[m] * np.exp(V @ alpha)
+        K = rng.poisson(lam.sum(), B)
+        T = max(int(K.max()), 1)
+        acts, us = rng.choice(n, size=(B, T), p=lam / lam.sum()), rng.random((B, T))
+        X = np.repeat(data.Y[m][None], B, 0)
+        ind, outd = X.sum(1), X.sum(2)
+        Kact = np.zeros((B, n))
+        # shortcut: one numpy step per ministep (all runs at once); a compiled kernel is the upgrade for big panels
+        for t in range(T):
+            on = t < K
+            i = acts[:, t]
+            R = _Row(X, i, ind, outd)
+            d = 1 - 2 * R.xi
+            d[bb, i] = 0                             # j = i is "no change": every effect changes by 0
+            E = np.stack([e.row(R) for e in effs], 1) * d[:, None, :]
+            if kinds.any():                          # creation counts when d = +1, maintenance when d = -1
+                E = E * np.where(kinds == 0, 1, np.where(kinds == 1, d[:, None] > 0, d[:, None] < 0))
+            U = np.einsum("bkn,k->bn", E, beta)
+            P = np.exp(U - U.max(1, keepdims=True))
+            c = P.cumsum(1)
+            j = np.minimum((c < us[:, t, None] * c[:, -1:]).sum(1), n - 1)
+            if score:
+                J[:, M + q:] += on[:, None] * (E[bb, :, j] - np.einsum("bkn,bn->bk", E, P) / c[:, -1:])
+            if q:
+                Kact[bb[on], i[on]] += 1
+            ch = on & (j != i)
+            if ch.any():
+                b, ii, jj = bb[ch], i[ch], j[ch]
+                s = 1 - 2 * X[b, ii, jj]
+                X[b, ii, jj] += s
+                outd[b, ii] += s
+                ind[b, jj] += s
+        Z[:, m] = np.abs(X - data.Y[m]).sum((1, 2))
+        J[:, m] = (K - lam.sum()) / theta[m]
+        if q:
+            Z[:, M:M + q] += np.abs(X - data.Y[m]).sum(2) @ V
+            J[:, M:M + q] += (Kact - lam) @ V
+        Z[:, M + q:] += statistics(effs, data.Y[m][None], X)
+        if keep:
+            ends.append(X)
+    return (Z, J, ends) if keep else (Z, J)
+
+
+def _runs(data, rates, effs, theta, count, rng):
+    """simulate in chunks of 100 runs (memory grows with runs x n x n)."""
+    parts = [simulate(data, rates, effs, theta, min(100, count - k), rng) for k in range(0, count, 100)]
+    return np.concatenate([z for z, _j in parts]), np.concatenate([j for _z, j in parts])
+
+
+def _cov(A, B):
+    return (A - A.mean(0)).T @ (B - B.mean(0)) / len(A)
+
+
+def estimate(data, rates, effs, theta, free, rng, D=None, n3=1000):
+    """Robbins-Monro method of moments (Snijders 2001): phase 1 the derivative matrix (score
+    functions), phase 2 the subphases with shrinking gain, phase 3 standard errors and the
+    convergence t-ratios. Returns theta, cov, D, t-ratios, the overall maximum ratio and the
+    number of simulations."""
+    z = data.z
+    p, M = len(theta), len(data.Y) - 1
+    sims = 0
+    theta = theta.copy()
+    if D is None:
+        Z, J = _runs(data, rates, effs, theta, N1, rng)
+        sims += N1
+        D = _cov(Z, J)
+    Df = D[np.ix_(free, free)]
+    Dw = (1 - DIAGONALIZE) * Df + DIAGONALIZE * np.diag(np.diag(Df))
+    try:
+        Dinv = np.linalg.inv(Dw)
+    except np.linalg.LinAlgError:
+        raise GuessError("saom: the derivative matrix is singular (an effect may be collinear or "
+                         "constant in these data); drop or fix one") from None
+
+    def step(th, dev, gain):
+        s = gain * Dinv @ dev[free]
+        cap = 1 + 0.5 * np.abs(th[free])                 # truncation: no jump beyond half the value plus one
+        th[free] -= np.clip(s, -cap, cap)
+        th[:M] = np.maximum(th[:M], 0.05)                # rates stay positive
+
+    if sims:                                             # phase 1's step
+        step(theta, Z.mean(0) - z, FIRST_GAIN)
+    gain = FIRST_GAIN
+    for k in range(SUBPHASES):
+        nmin = math.ceil(2.52 ** (k + 1) * (7 + p))       # RSiena's n2start = 2.52 (p + 7), times 2.52 per subphase
+        total, prev, cross = np.zeros(p), None, np.zeros(p)
+        for it in range(nmin + 200):
+            Z, _J = simulate(data, rates, effs, theta, 1, rng, score=False)
+            sims += 1
+            dev = Z[0] - z
+            if prev is not None:
+                cross += dev * prev
+            prev = dev
+            step(theta, dev, gain)
+            total += theta
+            if it + 1 >= nmin and (cross[free] < 0).all():
+                break
+        theta[free] = total[free] / (it + 1)
+        gain /= 2
+    Z, J = _runs(data, rates, effs, theta, n3, rng)
+    sims += n3
+    sd = Z.std(0)
+    dev = Z.mean(0) - z
+    t = np.where(sd > 0, dev / np.where(sd > 0, sd, 1), 0.0)
+    D = _cov(Z, J)
+    S = np.cov(Z.T, bias=True).reshape(p, p)
+    Sf = S[np.ix_(free, free)]
+    try:
+        Di = np.linalg.inv(D[np.ix_(free, free)])
+        cov = np.zeros((p, p))
+        cov[np.ix_(free, free)] = Di @ Sf @ Di.T
+        overall = float(math.sqrt(max(dev[free] @ np.linalg.solve(Sf, dev[free]), 0.0)))
+    except np.linalg.LinAlgError:
+        raise GuessError("saom: phase 3's derivative or covariance matrix is singular (an effect may be "
+                         "collinear or constant in these data)") from None
+    return theta, cov, D, t, overall, sims
+
+
+class Data:
+    """The waves (n x n 0/1 matrices, actors in a fixed order) and wave 1's values."""
+
+    def __init__(self, names, Y, values, edges, labels):
+        self.names, self.Y, self.n = names, Y, len(names)
+        self._values, self._edges, self.labels = values, edges, labels
+
+    def covariate(self, x, numeric=True):
+        name = str(x)
+        vals = self._values(name)
+        if not numeric:
+            return vals, name
+        try:
+            v = np.array([np.nan if a is None else float(a) for a in vals])
+        except (TypeError, ValueError):
+            raise GuessError(f"{name} should be a numeric field (sameX takes any field)") from None
+        if np.isnan(v).all():
+            raise GuessError(f"{name} has no values")
+        v[np.isnan(v)] = np.nanmean(v)                   # a missing value counts as the mean (centered: 0)
+        return v, name
+
+    def dyadic(self, x):
+        if isinstance(x, (Ref, str)):
+            return self._edges(str(x))
+        W = np.asarray(x, float)
+        if W.shape != (self.n, self.n):
+            raise GuessError(f"X(...) takes an edge field or an {self.n} x {self.n} matrix")
+        return W
+
+
+def jaccard(A, B):
+    both = (A * B).sum()
+    return both / max(both + (A * (1 - B)).sum() + ((1 - A) * B).sum(), 1)
+
+
+class SaomFit:
+    """A SAOM fit: .coef, .se, .tratio (convergence t-ratios), .maxratio (overall maximum
+    convergence ratio), .converged, .table; print it for RSiena's summary."""
+
+    def __init__(self, title, keys, labels, kinds, theta, cov, fixed, tratio, maxratio, notes, M):
+        self.title, self.keys, self.labels, self.kinds, self.notes, self.M = title, keys, labels, kinds, notes, M
+        self.theta, self.cov, self.fixed = theta, cov, fixed
+        se = np.sqrt(np.clip(np.diag(cov), 0, None))
+        self.coef = dict(zip(keys, map(float, theta)))
+        self.se = {k: None if f else float(e) for k, e, f in zip(keys, se, fixed)}
+        self.tratio = dict(zip(keys, map(float, tratio)))
+        self.maxratio, self.converged = maxratio, maxratio <= 0.25
+        self.table = [{"effect": k, "estimate": round(float(t), 4), "std.error": None if f else round(float(e), 4),
+                       "t-ratio": round(float(r), 4)} for k, t, e, f, r in zip(keys, theta, se, fixed, tratio)]
+
+    def __repr__(self):
+        w = max(len(f"{k} {l}") for k, l in zip(self.kinds, self.labels)) + 2
+        lines = [self.title, "", "Estimates, standard errors and convergence t-ratios", "",
+                 f"{'':{w + 5}}{'Estimate':>10}   {'Standard':>9}   {'Convergence':>11}",
+                 f"{'':{w + 5}}{'':>10}   {'Error':>9}   {'t-ratio':>11}", "", "Rate parameters:"]
+        for k, (lab, kind, th, f, se, t) in enumerate(zip(self.labels, self.kinds, self.theta, self.fixed,
+                                                         self.se.values(), self.tratio.values())):
+            if k == self.M:
+                lines += ["", "Other parameters:"]
+            num = f"0.{k + 1}" if k < self.M else f"{k + 1 - self.M}."
+            name = lab if k < self.M else f"{kind} {lab}"
+            err = "fixed" if se is None else f"{se:.4f}"
+            lines.append(f"{num:>5} {name:{w - 1}}{th:>10.4f}  ({err:>9})" + ("" if k < self.M else f"   {t:>9.4f}"))
+        lines += ["", f"Overall maximum convergence ratio: {self.maxratio:.4f}"]
+        if not self.converged:
+            lines.append("Not converged (the overall maximum convergence ratio is above 0.25): "
+                         "run again with saom(..., start=fit)")
+        elif max(abs(t) for k, t in zip(self.keys, self.tratio.values())) > 0.1:
+            lines.append("A convergence t-ratio is above 0.1 in absolute value: run again with saom(..., start=fit)")
+        return "\n".join(lines + ([""] + self.notes if self.notes else []))
+
+
+def install(session):
+    def read_waves(waves):
+        g = session.graph
+        if waves is None:
+            # makeFromWaves: wave k is the spell [start + k, start + k + 1) of each edge's range
+            spans = [iv for e in g._edges_list() for iv in g.ranges.get(e, [])]
+            if not spans:
+                raise GuessError("saom needs waves=[...] (saved states in time order), or a graph from makeFromWaves")
+            nodes = g._nodes_list()
+            t0, t1 = math.floor(min(a for a, _b in spans)), math.ceil(max(b for _a, b in spans))
+            if any(n in g.ranges and not any(a <= t0 and b >= t1 for a, b in g.ranges[n]) for n in nodes):
+                # shortcut: a fixed set of actors; composition change comes with step 4 (SAOM_PLAN.md)
+                raise GuessError("saom: some actors are missing from some waves (composition change isn't supported yet)")
+            names = [v._name for v in nodes]
+            lists = [[e for e in g._edges_list() if any(a <= t < b for a, b in g.ranges.get(e, []))]
+                     for t in range(t0, t1)]
+            vals = {v._name: v._vals for v in nodes}
+            labels = [f"wave {k + 1}" for k in range(len(lists))]
+            first = lists[0]
+        else:
+            if isinstance(waves, str) or len(waves) < 2:
+                raise GuessError('saom needs at least two waves, e.g. waves=["w1", "w2", "w3"] (saved states)')
+            snaps = [g.state_lookup(w) for w in waves]
+            sets = [{v._name for v in sn.shown_nodes()} for sn in snaps]
+            if any(s != sets[0] for s in sets[1:]):
+                raise GuessError("saom: the waves have different actors (composition change isn't supported yet)")
+            names = sorted(sets[0], key=lambda nm: next(v._id for v in snaps[0].shown_nodes() if v._name == nm))
+            lists = [sn.shown_edges() for sn in snaps]
+            vals = {v._name: snaps[0].nodes[v] for v in snaps[0].shown_nodes()}
+            labels = [str(w) for w in waves]
+            first = [(e, snaps[0].edges[e]) for e in lists[0]]
+        if len(names) < 3:
+            raise GuessError("saom needs at least 3 actors")
+        idx = {nm: k for k, nm in enumerate(names)}
+        Y = []
+        for es in lists:
+            A = np.zeros((len(names), len(names)))
+            for e in es:
+                if not e._directed:
+                    raise GuessError("saom models directed ties (these waves have undirected edges)")
+                a, b = idx.get(e._n1._name), idx.get(e._n2._name)
+                if a is not None and b is not None and a != b:
+                    A[a, b] = 1
+            Y.append(A)
+        first = [(e, e._vals) for e in first] if waves is None else first
+
+        def values(name):
+            f = g.node_schema.get(name)
+            if f is None:
+                raise GuessError(f"no node field {name!r}")
+            return [vals[nm].get(name, f.default) for nm in names]
+
+        def edges(name):
+            if name not in g.edge_schema and name in session.ns:      # a matrix variable named in a string formula
+                return data.dyadic(session.ns[name])
+            if name not in g.edge_schema:
+                raise GuessError(f"no edge field {name!r} (X takes an edge field or a matrix)")
+            W = np.zeros((len(names), len(names)))
+            for e, ev in first:
+                v = ev.get(name)
+                if v is not None:
+                    W[idx[e._n1._name], idx[e._n2._name]] = float(v)
+            return W
+        data = Data(names, Y, values, edges, labels)
+        return data
+
+    @takes_formula(formula="saom")
+    def saom(formula, waves=None, seed=0, start=None, phase3=1000):
+        """Fits a stochastic actor-oriented model to panel network data, as
+        RSiena's siena07: between waves, actors get chances to change one
+        tie at a time and pick the change (or none) that raises their
+        objective function, whose effects (reciprocity, transitivity,
+        popularity, homophily, ...) are estimated by the method of moments
+        (Robbins-Monro, three phases). Names inside the formula are RSiena's
+        effects (outdegree, recip, transTrip, cycle3, inPop, egoX(v), simX(v),
+        ...); outside, write saom.recip. creation(...) and maintenance(...)
+        make an effect count only when a tie is made or kept, fix(effect,
+        value) holds one, rate(egoX(v)) lets actors' rates depend on v, and
+        a:b or a*b add interactions. Prints the rate per period, each
+        effect's estimate, standard error and convergence t-ratio, and the
+        overall maximum convergence ratio (above 0.25: not converged; run
+        again with start=). The rate is a parameter (unconditional
+        estimation, RSiena's cond=FALSE).
+
+        Arguments:
+            formula  the effects joined by +, e.g. outdegree + recip +
+                     transTrip + simX(smoke); include outdegree
+            waves    saved states in time order (the same actors in each,
+                     directed ties); default: the graph from makeFromWaves
+            seed     random seed
+            start    an earlier fit of the same model: start from its
+                     estimates and derivatives (RSiena's prevAns)
+            phase3   simulations in phase 3 (standard errors, t-ratios)
+
+        Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])"""
+        t_start = time.time()
+        if int(phase3) < 10:
+            raise GuessError("saom: phase3= needs at least 10 simulations (RSiena uses 1000)")
+        model = as_formula(formula)
+        data = read_waves(waves)
+        rates, effs = effects(model, data)
+        M, n = len(data.Y) - 1, data.n
+        notes = []
+        for m in range(M):
+            dist = int(np.abs(data.Y[m + 1] - data.Y[m]).sum())
+            if dist == 0:
+                raise GuessError(f"saom: {data.labels[m]} and {data.labels[m + 1]} are the same network (no change to model)")
+            jac = jaccard(data.Y[m], data.Y[m + 1])
+            if jac < 0.3:
+                notes.append(f"warning: {data.labels[m]} -> {data.labels[m + 1]} has a low Jaccard index "
+                             f"({jac:.2f}; RSiena asks for 0.3 or more): estimates may be unstable")
+        data.z = np.concatenate([[np.abs(data.Y[m + 1] - data.Y[m]).sum() for m in range(M)],
+                                 [sum(np.abs(data.Y[m + 1] - data.Y[m]).sum(1) @ v for m in range(M))
+                                  for _k, _l, v in rates],
+                                 sum(statistics(effs, data.Y[m][None], data.Y[m + 1][None])[0] for m in range(M))])
+        p = M + len(rates) + len(effs)
+        fixed = np.array([False] * (M + len(rates)) + [e.fixed is not None for e in effs])
+        rng = np.random.default_rng(seed)
+        keys = [f"rate {m + 1}" for m in range(M)] + [k for k, _l, _v in rates] + [e.key for e in effs]
+        D = None
+        if start is not None:
+            if not isinstance(start, SaomFit) or start.keys != keys:
+                raise GuessError("start= takes an earlier saom fit of the same model and waves")
+            theta, D = start.theta.copy(), start.D
+        else:
+            theta = np.zeros(p)
+            theta[:M] = [max(data.z[m] / n, 0.5) for m in range(M)]
+            dens = np.mean([Y.sum() / (n * (n - 1)) for Y in data.Y])
+            for k, e in enumerate(effs):
+                if e.key == "outdegree":
+                    theta[M + len(rates) + k] = 0.5 * math.log(dens / (1 - dens))
+        for k, e in enumerate(effs):
+            if e.fixed is not None:
+                theta[M + len(rates) + k] = e.fixed
+        theta, cov, D, t, overall, sims = estimate(data, rates, effs, theta, ~fixed, rng, D, int(phase3))
+        notes.append(f"{sims} simulations in {time.time() - t_start:.1f} s")
+        labels = [f"rate period {m + 1}" for m in range(M)] + [l for _k, l, _v in rates] + [e.label for e in effs]
+        kinds = [""] * M + ["rate"] * len(rates) + [{"maintenance": "maint", "creation": "creat"}.get(e.kind, e.kind)
+                                                     for e in effs]
+        title = (f"SAOM (method of moments, unconditional): {model}\n{n} actors, {M + 1} waves "
+                 f"({', '.join(data.labels)}); seed {seed}")
+        fit = SaomFit(title, keys, labels, kinds, theta, cov, fixed, t, overall, notes, M)
+        fit.model, fit.D, fit.waves = model, D, waves
+        fit._sim = (data, rates, effs)
+        return fit
+
+    def simulateSAOM(fit, seed=0, save=None):
+        """Simulates the changes between waves from a saom(...) fit: each
+        period starts from its observed wave and runs the fitted ministeps,
+        and the network it reaches is saved as a state (save + the wave's
+        number: sim2, sim3, ...) for loadState, morph or ergmStats. The
+        graph stays as it is. Prints, per period, how many ties changed in
+        the data and in the simulation.
+
+        Arguments:
+            fit   the result of saom(...)
+            seed  random seed
+            save  the start of the saved states' names (default "sim")
+
+        Example: simulateSAOM(s, save="sim")"""
+        if not isinstance(fit, SaomFit):
+            raise GuessError("simulateSAOM takes a saom(...) fit")
+        save = "sim" if save is None else str(save)
+        data, rates, effs = fit._sim
+        _Z, _J, ends = simulate(data, rates, effs, fit.theta, 1, np.random.default_rng(seed), keep=True)
+        g = session.graph
+        save_state, load_state = session.ns["saveState"], session.ns["loadState"]
+        names = []
+        save_state("_saom_now")
+        try:
+            for m, X in enumerate(ends):
+                if fit.waves is not None:
+                    load_state(fit.waves[m])
+                g.remove([e for e in g._edges_list()])
+                for a, b in zip(*np.nonzero(X[0])):
+                    g.addEdge(g._nodes[data.names[a]], g._nodes[data.names[b]], True)
+                names.append(f"{save}{m + 2}")
+                save_state(names[-1])
+                print(f"{data.labels[m]} -> {data.labels[m + 1]}: {int(np.abs(data.Y[m + 1] - data.Y[m]).sum())} "
+                      f"ties changed in the data, {int(np.abs(X[0] - data.Y[m]).sum())} in the simulation "
+                      f"(saved as {names[-1]})")
+        finally:
+            load_state("_saom_now")
+            g.states.pop("_saom_now", None)
+        return names
+
+    session.register_command("saom", saom)
+    session.register_command("simulateSAOM", simulateSAOM)
+    for name, doc in EFFECT_DOCS.items():
+        t = Term(name)
+        t.kind, t.__doc__ = "saom", doc
+        setattr(saom, name, t)          # saom.recip, saom.egoX(smoke): effects written anywhere

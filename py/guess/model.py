@@ -794,7 +794,7 @@ class Field:
             self.lazy_at = None          # assigned by the user: no longer recomputed
         if self.name == "weight" and self.kind == EDGE:
             self.graph._version += 1     # weighted measures depend on it
-        was = elem._vals.get(self.name, self.default) if self.name == "visible" else None
+        was = elem._vals.get(self.name, self.default) if self.name in ("visible", "x", "y") else None
         elem._vals[self.name] = v
         if self.name in self.graph.watched:
             self.graph.watched_changed = True
@@ -803,6 +803,8 @@ class Field:
         if self.visual:
             if self.name in ("x", "y") and isinstance(elem, Node):
                 self.graph.moved_nodes.add(elem._id)
+                if self.graph.bends and was is not None:
+                    self.graph._carry_bends(elem, self.name, float(v) - float(was))
             else:
                 self.graph._mark_field(elem, self.name)
 
@@ -1705,6 +1707,26 @@ class Graph:
         else:
             self.bends.pop(edge, None)
         self._mark(edge)
+
+    def _carry_bends(self, node, axis, d):
+        """A node moved by d along axis: move its bent edges' points along, each by a blend of
+        its two ends' moves (more of the nearer end's), so routes and bundles stay attached."""
+        if not d:
+            return
+        k = 0 if axis == "x" else 1
+        for e in node._inc.values():
+            pts = self.bends.get(e)
+            if not pts:
+                continue
+            K = len(pts)
+            out = []
+            for i, p in enumerate(pts):
+                w = (i + 1) / (K + 1)          # 0 near node1, 1 near node2
+                share = (1 - w if e._n1 is node else 0) + (w if e._n2 is node else 0)
+                q = list(p)
+                q[k] += d * share
+                out.append(tuple(q))
+            self.set_bends(e, out)
 
     def clear_bends(self):
         for e in list(self.bends):

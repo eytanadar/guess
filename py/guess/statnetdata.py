@@ -9,7 +9,8 @@ import os
 
 from .model import GuessError
 
-RAW = "https://raw.githubusercontent.com/statnet/{repo}/{commit}/data/{file}"
+RAW = "https://raw.githubusercontent.com/{repo}/{commit}/data/{file}"
+REPOS = {"RSiena": "stocnet/rsiena"}        # packages outside github.com/statnet
 
 # package -> (commit, {file: (sha256, [the R objects in it])}); a package's order is the
 # order a name found in two packages (newcomb) is looked up in.
@@ -53,6 +54,11 @@ PACKAGES = {
     }),
     "ergm.rank": ("5466e9abaffe01648831484c946ff8ced2c4a18d", {
         "newcomb.RData": ("ad60a8e5b7fedf654586eb9496b2494af79592851540ca2ea9d65678582eb3f8", ["newcomb"]),
+    }),
+    "RSiena": ("1ce44728a0f997048cbeb32cbc1cef65b2a62446", {      # adjacency matrices; s50a, s50s: 50 x 3 tables
+        "RSiena.rda": ("2ffc6dc8d8166560032340f2b648d9c1dbd1496c5d49768a5c02aa87f31f8fdc",
+                       ["s501", "s502", "s503", "s50a", "s50s", "tmp3", "tmp4", "N3401", "HN3401", "N3403",
+                        "HN3403", "N3404", "HN3404", "N3406", "HN3406"]),
     }),
 }
 
@@ -99,7 +105,7 @@ def fetch(session, name, package=None, refresh=False):
     pkg, file = find(name, package)
     commit, files = PACKAGES[pkg]
     sha = files[file][0]
-    url = RAW.format(repo=pkg, commit=commit, file=file)
+    url = RAW.format(repo=REPOS.get(pkg, f"statnet/{pkg}"), commit=commit, file=file)
     path = _cache_path(pkg, file)
     data = None if refresh else _read(path)
     if data is not None and hashlib.sha256(data).hexdigest() == sha:

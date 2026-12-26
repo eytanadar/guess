@@ -72,10 +72,24 @@ matrix shrunk to row codes, column codes and a table of distinct values.
 Ties and shared-partner dyads are hash-indexed lists (no n×n tables). Done
 early from phase 2: ±inf offsets, and every constraint that is a free-dyad
 mask (blockdiag, blocks, fixallbut, Dyads, egocentric, observed, missing
-data). Left in Python: directed dyadcov, Sum, the operators, edges/degrees
-swaps, bd. µs per toggle (kernel / Python): CPython 0.12–0.25 / 4.5–11.6,
-Pyodide 0.15–0.33 / 7.3–20.6. In the browser magnolia's fit is now mostly
-its MPLE (36 s of 38: n×n matrix products without BLAS).
+data). µs per toggle (kernel / Python): CPython 0.12–0.25 / 4.5–11.6,
+Pyodide 0.15–0.33 / 7.3–20.6.
+
+**Phase 2 (built 2026-12-25).** The MPLE's design comes from the kernel
+(`ergm_mple`: each free dyad's change statistics, hashed into distinct rows
+with counts, as R's weighted rows; `Problem.mple_design`), so the start no
+longer builds n×n matrix products: faux.magnolia.high's
+`edges + gwesp(0.25, fixed=TRUE)` went from 38 s to 2.6 s in Pyodide (3.4 →
+1.4 s in CPython), with the same estimates. `ergm_constrain` adds the `edges`
+swap (a tie and a non-tie trade places), degree-preserving double edge swaps
+(directed: alternating rectangles) and `bd` bounds (on tie / no-tie and on
+swaps); `Sum` is a wrapper term (W times its bases' changes, nesting and
+inside `N()` allowed). Every binary constraint now runs in C. faux.mesa.high
+with `nodematch(Grade) + gwesp(0.25, fixed=TRUE)` under `edges` or `degrees`
+passed the 600 s limit in Python; the kernel fits it in 2.7 / 4.4 s
+(CPython) and 5.7 / 8.9 s (Pyodide). Left in
+Python: the operators other than Sum, triadcensus and the other terms listed
+below (valued and rank models: phase 3).
 
 ### 2. Constraints and the rest of the binary sampler (about 2–3 days)
 Blocks and blockdiag, fixallbut, Dyads, egocentric and observed
@@ -89,6 +103,39 @@ offsets, the density cap, Sum mapped onto its base terms.
 - **Rank ERGMs:** CompleteOrder with deference, nonconformity and
   inconsistency.
 
+**Status (built 2026-12-25).** `vergm_new` / `vergm_run` in the same C file
+run `_simulate_valued`'s chain (the same pick, uniform or geometric jump,
+reference weights and pick correction) and `simulate_order`'s alter swaps.
+In C: every reference; sum (any `pow`), nonzero, atleast, atmost,
+greaterthan, equalto, ininterval, CMP and the `form=` dyad-independent
+terms (one term: f's kind times T_DYAD's table); `mutual(form)` (all four);
+transitiveweights and cyclicalweights (all options; each move recounts the
+pairs it touches over a dense value matrix); nodecovar, nodeocovar,
+nodeicovar (centered, sqrt; running sums as `_CovarChain`); `B()` of any
+binary term with a C version (a binary network of the dyads passing the
+test, kept beside the values; every B() in a model must share its form);
+rank.deference, rank.nonconformity (all six kinds), rank.inconsistency,
+rank.edgecov and rank.nodeicov (comparisons as an n³ byte table; a swap's
+change is a sum over the comparisons it flips). Directed `dyadcov` is in C
+too (T_DYADR). Left in Python: user-written valued f's, B() terms with
+different forms, rank terms mixed with other valued terms. Exact
+enumeration agrees for each reference and for rank orders on 4 nodes. µs per
+step (kernel / Python): karate's count model with transitiveweights 1.1 /
+9.4 (CPython), 1.1 / 16.1 (Pyodide); newcomb's rank model 0.8 / 28.4
+(CPython), 0.7 / 52.9 (Pyodide). Fits: karate with transitiveweights 308 s
+→ 16–21 s (CPython), 15.6 s (Pyodide); the rank recipe 25.7 s → 0.8 s
+(CPython), 1.2 s (Pyodide).
+
+**Also (2026-12-25).** ergmEgo's dyad-independent fit takes the kernel's
+weighted MPLE design; its MCMC start still needs a row per dyad (it draws
+each dyad's tie from its own probability), now from the dyad-independent
+terms only, whose matrices exist already. `NodeTerm.all` ("both" on
+directed networks) and `Mutual` / `Asymmetric.all` (undirected) now match
+`one()`. The CPython build knows Windows (`.dll`, MinGW gcc / clang or
+`cl.exe`; untested there) and compiles with gcc (checked with gcc 16). The
+Electron desktop app loads the `.wasm` and fits with it (checked over CDP:
+Playwright's `_electron.launch` hangs with Electron 45).
+
 ### Later
 SAOM ministeps (docs/SAOM_PLAN.md) on the same build and loader; event
 simulators only if larger data make them slow.
@@ -96,5 +143,5 @@ simulators only if larger data make them slow.
 ## Stays in Python
 triadcensus, balance, cycle(k), user-registered terms, the operators
 (F, S, Symmetrize, Prod, the L/CMBL family, the tergm Form/Persist/Diss/
-Cross/Change), the MPLE, the estimation steps and everything outside the
-chain.
+Cross/Change), the MPLE's logistic fit (its design is C's when the terms
+are), the estimation steps and everything outside the chain.

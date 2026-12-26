@@ -1,4 +1,6 @@
 """MINGLE and FDEB edge bundling."""
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -70,3 +72,29 @@ def test_bundle_edges_command_sets_and_clears_bends():
     assert s.run("addNodeField('side', VARCHAR, 'l')\nfor n in g.nodes: n.side = n.name[0]\nbundleEdges(side)")
     assert len(s.graph.bends) > 100
     assert ev(s, "len(g.edges)") > 0
+
+
+
+KARATE = Path(__file__).resolve().parents[2] / "cookbooks" / "data" / "karate.gdf"
+
+
+def test_moved_nodes_carry_their_bends_and_bundles_follow_a_drag():
+    rec = Recorder()
+    s = Session(rec)
+    assert s.run(f'makeFromGDF("{KARATE}")\ncircleLayout()\nbundleEdges()'), rec.of("error")
+    g = s.graph
+    e = next(e for e in g._edges_list() if len(g.bends.get(e) or ()) > 2)
+    a = e._n1
+    # a move carries the bends: those nearest the moved node move most, the far ones hardly at all
+    pts = list(g.bends[e])
+    s.view.routing = None                      # no re-bundle, to see the carry alone
+    a.x = a.x + 100.0
+    shift = [m[0] - p[0] for m, p in zip(g.bends[e], pts)]
+    assert 100 > shift[0] > shift[-1] > 0 and all(m[1] == p[1] for m, p in zip(g.bends[e], pts))
+    # after bundleEdges(), a drag bundles again: the same as bundleEdges() from the new positions
+    assert s.run("bundleEdges()")
+    assert s.run(f"v = [n for n in g.nodes if n.name == {a._name!r}][0]\nv.x = v.x - 60"), rec.of("error")
+    assert s.view.routing["method"] == "bundle"
+    after = {x: list(p) for x, p in g.bends.items()}
+    assert s.run("bundleEdges()")
+    assert {x: list(p) for x, p in g.bends.items()} == after

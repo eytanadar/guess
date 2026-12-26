@@ -325,8 +325,38 @@ def install(session):
         if not rt or not rt.get("live") or runner() is None:
             return
         ids = set(rt["edges"])
+        # only the routes a move can spoil: edges at a moved node, and routes crossing a moved node's
+        # new box (Graphviz routes each edge around the nodes on its own, so the rest stay valid)
+        gr = g()
+        moved = [gr.node_by_id(i) for i in gr.moved_nodes]
+        pad = float(rt["padding"] or 0)
+        boxes = [(float(n.x) - pad, float(n.y) - pad, float(n.x) + float(n.width) + pad, float(n.y) + float(n.height) + pad)
+                 for n in moved if n is not None]
+        movedset = set(gr.moved_nodes)
+
+        def crosses(p, q, box):
+            """Does segment p-q meet the box? (Liang-Barsky clipping)"""
+            x0, y0, x1, y1 = box
+            lo, hi = 0.0, 1.0
+            for d, a, b in ((q[0] - p[0], p[0] - x0, x1 - p[0]), (q[1] - p[1], p[1] - y0, y1 - p[1])):
+                if d == 0:
+                    if a < 0 or b < 0:
+                        return False
+                    continue
+                t0, t1 = sorted((-a / d, b / d))
+                lo, hi = max(lo, t0), min(hi, t1)
+                if lo > hi:
+                    return False
+            return True
+
+        def spoilt(e):
+            if e._n1._id in movedset or e._n2._id in movedset:
+                return True
+            mid = lambda n: (float(n.x) + float(n.width) / 2, float(n.y) + float(n.height) / 2)
+            pts = [mid(e._n1), *(gr.bends.get(e) or ()), mid(e._n2)]
+            return any(crosses(p, q, box) for p, q in zip(pts, pts[1:]) for box in boxes)
         try:
-            reroute([e for e in g()._edges_list() if e._id in ids], rt["method"], rt["padding"])
+            reroute([e for e in gr._edges_list() if e._id in ids and spoilt(e)], rt["method"], rt["padding"])
         except GuessError:
             pass                    # dropped onto another node: the old routes stay until it moves off
     session._live_reroute = live_reroute

@@ -32,6 +32,9 @@ def takes_formula(**spec):
 def names(kind="terms"):
     """The term names a formula of this kind knows (and the wrappers offset, B, Dyads)."""
     from . import ergm
+    if kind == "saom":                          # saom(...): RSiena's effects, a catalogue of their own
+        from .saom import EFFECT_DOCS
+        return EFFECT_DOCS
     if kind == "latent":                        # ergmm: ergm's terms and the latent ones
         from .ergmm import LATENT_DOCS
         return {**ergm.TERM_DOCS, **LATENT_DOCS}
@@ -42,6 +45,8 @@ def term_wrappers(kind="terms"):
     """Terms whose arguments are formulas: name -> which ("*" the positional ones, a number one of them)."""
     if kind == "constraints":
         return {"Dyads": ("*", "fix", "vary")}
+    if kind == "saom":
+        return {"fix": (0,), "creation": ("*",), "maintenance": ("*",), "rate": ("*",)}
     return {"offset": ("*",), "B": ("*", "form"), "F": ("*",), "S": (0,), "Symmetrize": (0,), "Sum": (0,), "Prod": (0,), "L": (0,), "N": (0,),
             **{op: ("*",) for op in TERGM_OPS}}
 
@@ -127,10 +132,12 @@ class Term:
         self.name, self.args, self.kw = name, [_norm(a) for a in args], {k: _norm(v) for k, v in (kw or {}).items()}
         self.src = src          # the code it was written as, for arguments that can't be written back
 
+    kind = None             # "saom" for saom.<effect>; else an ERGM term or constraint
+
     def __call__(self, *args, **kw):
         if self.args or self.kw:
             raise GuessError(f"{self!r} already has its arguments")
-        return checked(Term(self.name, args, kw), "terms" if self.name in names("terms") else "constraints")
+        return checked(Term(self.name, args, kw), self.kind or ("terms" if self.name in names("terms") else "constraints"))
 
     def __repr__(self):
         if self.name == ":":
@@ -227,13 +234,37 @@ def _close(name, known):
     return f"; did you mean {near[0]}?" if near else ""
 
 
+# an ERGM term and the SAOM effect nearest to it, for the error when one is written in the other's model
+ERGM_TO_SAOM = {"mutual": "recip", "edges": "outdegree", "density": "outdegree", "ttriple": "transTrip",
+                "triangle": "transTrip", "transitive": "transTrip", "ctriple": "cycle3", "transitiveties": "transTies",
+                "cyclicalties": "cycle3", "gwesp": "gwespFF", "nodematch": "sameX", "nodeocov": "egoX",
+                "nodeicov": "altX", "absdiff": "simX", "edgecov": "X", "dyadcov": "X", "gwidegree": "inPop",
+                "gwodegree": "outAct", "offset": "fix"}
+SAOM_TO_ERGM = {"recip": "mutual", "outdegree": "edges", "transTrip": "ttriple", "cycle3": "ctriple",
+                "transTies": "transitiveties", "gwespFF": 'gwesp(type="OTP")', "sameX": "nodematch",
+                "egoX": "nodeocov", "altX": "nodeicov", "simX": "absdiff", "X": "edgecov", "fix": "offset"}
+
+
+def unknown(name, kind):
+    """The error for a name that isn't a term of this kind of model (an ERGM term in a SAOM, or the reverse)."""
+    if kind == "saom" and name in names("terms"):
+        use = ERGM_TO_SAOM.get(name)
+        return GuessError(f"{name} is an ERGM term; " + (f"in a SAOM use {use}" if use else
+                          "a SAOM takes RSiena's effects (outdegree, recip, transTrip, ...)"))
+    if kind != "saom" and name in names("saom"):
+        use = SAOM_TO_ERGM.get(name)
+        return GuessError(f"{name} is a SAOM effect (saom(...)); " + (f"in an ERGM use {use}" if use else
+                          "it has no ERGM term of the same meaning"))
+    what = {"constraints": "constraint", "saom": "SAOM effect"}.get(kind, "term")
+    return GuessError(f"unknown {what} {name!r}" + _close(name, names(kind)))
+
+
 def checked(term, kind):
     """The term, after checking its name and keyword options (fields are checked when the model runs)."""
     from . import ergm
     known = names(kind)
     if term.name not in known:
-        raise GuessError(f"unknown {'constraint' if kind == 'constraints' else 'term'} {term.name!r}"
-                         + _close(term.name, known))
+        raise unknown(term.name, kind)
     allowed = ergm.term_options(term.name, kind)
     for k in term.kw:
         if allowed is not None and k not in allowed:
@@ -261,13 +292,13 @@ def gterm(kind, name, value, src, *args, **kw):
             _NOTED.add(name)
             what = (f"the command {name}()" if callable(v) and getattr(v, "_guess_command", False)
                     else f"the field {name}" if isinstance(v, Field) else f"your {name}")
-            print(f"note: inside a model {name} is the {'constraint' if kind == 'constraints' else 'ERGM term'} "
-                  f"{name}, not {what} (which it stays everywhere else)")
+            role = {"constraints": "constraint", "saom": "SAOM effect"}.get(kind, "ERGM term")
+            print(f"note: inside a model {name} is the {role} {name}, not {what} (which it stays everywhere else)")
         if name in term_wrappers(kind) or src is not None:
             return checked(Term(name, args, kw, src), kind)
         return checked(Term(name), kind)
-    if v is None:
-        raise GuessError(f"unknown {'constraint' if kind == 'constraints' else 'term'} {name!r}" + _close(name, known))
+    if v is None or (kind == "saom" and name in names("terms") and not isinstance(v, (Formula, Term))):
+        raise unknown(name, kind)
     return v(*args, **kw) if src is not None else v       # a variable (a formula, a fit) or a function giving one
 
 

@@ -12,4 +12,9 @@ test("ergm runs its MCMC in the WebAssembly kernel", async ({ page }) => {
   await run(page, "makeFromGDF('florentine.gdf')\nf = ergm('edges + gwesp(0.5)', seed=1)\nprint(f.engine, round(f.coef['edges'], 1), round(f.coef['gwesp.fixed.0.5'], 1))");
   expect(await lastError(page)).toBeNull();
   await expect(page.locator(".cell").last()).toContainText("kernel -1.4 0.0");
+  // a count model (phase 3) runs there too
+  await run(page, "Edge.w = 0\nfor k, e in enumerate(g.edges):\n    e.w = 1 + k % 3\n"
+    + "v = ergm('sum + nonzero + transitiveweights', response='w', seed=1, maxit=3)\nprint('valued', v.engine)");
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText("valued kernel");
 });

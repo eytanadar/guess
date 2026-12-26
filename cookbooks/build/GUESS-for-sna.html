@@ -2469,12 +2469,11 @@ puts any binary term on the non-zero ties. <code>simulateERGM(v1)</code>
 writes simulated counts into <code>weight</code>.</p>
 <p><strong>Pitfalls.</strong> Count fits are slower than binary ones:
 the models here take seconds, and <code>transitiveweights</code> on
-karate about a minute and a half. A model with too many structural terms
-can fail to mix, in statnet as well as here: when <code>ergm</code> says
-the fit did not converge, drop a term or check
-<code>ergmDiagnostics</code>. <code>missing=</code> and the
-<code>edges</code> and <code>degrees</code> constraints don’t work with
-counts yet.</p>
+karate about 20 seconds. A model with too many structural terms can fail
+to mix, in statnet as well as here: when <code>ergm</code> says the fit
+did not converge, drop a term or check <code>ergmDiagnostics</code>.
+<code>missing=</code> and the <code>edges</code> and
+<code>degrees</code> constraints don’t work with counts yet.</p>
 <p><strong>See also.</strong> <a href="#is-it-homophily-or-just-friends-of-friends-ergm-advanced">Is it
 homophily, or just friends of friends? (ERGM)</a> and <a href="#which-ergm-fits-better-and-can-i-trust-it-advanced">Which ERGM
 fits better, and can I trust it?</a>.</p>
@@ -2904,7 +2903,7 @@ with people one likes: i ranks j above k, while l, whom i ranks above
 both, puts k above j. There are 4305. Fit them:</p>
 <div class="sourceCode" id="cb93"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb93-1"><a href="#cb93-1" aria-hidden="true" tabindex="-1"></a>r0 <span class="op">=</span> ergm(rank.deference <span class="op">+</span> rank.nonconformity(<span class="st">&quot;localAND&quot;</span>), response<span class="op">=</span>pref, reference<span class="op">=</span><span class="st">&quot;CompleteOrder&quot;</span>)</span>
 <span id="cb93-2"><a href="#cb93-2" aria-hidden="true" tabindex="-1"></a>r0</span></code></pre></div>
-<p>Both are negative (−0.16 and −0.019). Already in the first week, the
+<p>Both are negative (−0.17 and −0.020). Already in the first week, the
 men tended to rank highly those who ranked them highly, and to agree
 with the men they liked about everyone else.</p>
 <p><strong>How it works.</strong> <code>reference=&quot;CompleteOrder&quot;</code>
@@ -2919,8 +2918,8 @@ bring in covariates. <code>rank.nonconformity(&quot;all&quot;)</code>,
 <code>&quot;local1&quot;</code>, <code>&quot;local2&quot;</code> and
 <code>&quot;thresholds&quot;</code> are other ways of counting disagreement.</p>
 <p><strong>Pitfalls.</strong> Each person must rank everyone (a complete
-order). The fit takes about half a minute for 17 people and grows
-quickly with size.</p>
+order). The fit takes about a second for 17 people and grows quickly
+with size.</p>
 <h2 data-number="6.14" id="is-this-pattern-more-than-chance-intermediate"><span class="header-section-number">6.14</span> Is this pattern more than
 chance?
 <span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>

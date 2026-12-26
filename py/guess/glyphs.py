@@ -190,6 +190,23 @@ def install(session):
             compatibility  FDEB: 0 to 1, how alike edges must be to attract
             cycles         FDEB: how many rounds of refinement"""
         session.view.routing = None           # bundles replace routeEdges' routes
+        _bundle_now(field, strength, method, neighbors, angleStrength, stiffness, compatibility, cycles)
+        # dragging a node bundles again when that's quick (MINGLE: about 0.5 s for 1,500 edges; FDEB is slower)
+        quick = field is not None and method is None or len(g._edges_list()) <= (500 if method == "fdeb" else 2000)
+        session.view.routing = {"method": "bundle", "live": quick,
+                                "args": [getattr(field, "name", field), strength, method, neighbors,
+                                         angleStrength, stiffness, compatibility, cycles]}
+
+    def live_rebundle():
+        """After nodes move (a drag ends): bundle again as bundleEdges() was called."""
+        import contextlib, io
+        routing = session.view.routing
+        with contextlib.redirect_stdout(io.StringIO()):
+            _bundle_now(*routing["args"])
+        session.view.routing = routing
+    session._live_rebundle = live_rebundle
+
+    def _bundle_now(field, strength, method, neighbors, angleStrength, stiffness, compatibility, cycles):
         beta = min(max(float(strength), 0.0), 1.0)
         if field is None or method is not None:
             m = str(method or "mingle").lower()

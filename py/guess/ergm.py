@@ -198,8 +198,8 @@ class Edges(Term):
 
 
 class Mutual(Term):
-    def all(self, A, directed):
-        return A.T[..., None]
+    def all(self, A, directed):                       # undirected: A.T would be the dyad's own tie
+        return (A.T if directed else np.zeros_like(A))[..., None]
 
     def one(self, A, i, j, directed):
         return np.array([A[j, i]])
@@ -278,7 +278,8 @@ class NodeTerm(Term):
         out = self._side(d[:, None] - A, None if w is None else w[:, None])
         if self.which == "out":
             return out
-        return out + self._side(d[None, :] - A, None if w is None else w[None, :])
+        # j's side, as one(): its out-row, which holds i->j only undirected
+        return out + self._side(d[None, :] - (0 if directed else A), None if w is None else w[None, :])
 
     def one(self, A, i, j, directed):
         w = self.mask
@@ -702,7 +703,7 @@ class Asymmetric(Term):
     """Dyads with exactly one of i->j, j->i."""
 
     def all(self, A, directed):
-        return (1 - 2 * A.T)[..., None]
+        return (1 - 2 * (A.T if directed else np.zeros_like(A)))[..., None]
 
     def one(self, A, i, j, directed):
         return np.array([1 - 2 * A[j, i]])
@@ -1766,9 +1767,9 @@ class VDyadic(Term):
     term; None for 1)."""
     dependent = False
 
-    def __init__(self, names, f, M=None):
+    def __init__(self, names, f, M=None, kind=None):     # kind: f for the compiled sampler, e.g. ("atleast", 2)
         super().__init__(names)
-        self.f, self.M = f, M
+        self.f, self.M, self.kind = f, M, kind
 
     def stat(self, Y, directed):
         m = _pairs(len(Y), directed)
@@ -1792,7 +1793,7 @@ class VMutual(Term):
 
     def __init__(self, names, form):
         super().__init__(names)
-        self.m = _MUTUAL[form]
+        self.m, self.form = _MUTUAL[form], form
 
     def stat(self, Y, directed):
         m = np.triu(np.ones(Y.shape, bool), 1)
@@ -2039,9 +2040,9 @@ class _TransChain:
 class VBinary(Term):
     """B(term, form): a binary term of the network of dyads that pass test (default: nonzero)."""
 
-    def __init__(self, names, base, test=None):
+    def __init__(self, names, base, test=None, kind=("nonzero",)):   # kind: the test as VDyadic's
         super().__init__(names)
-        self.base = base
+        self.base, self.kind = base, kind
         self.dependent = base.dependent
         self.test = test or (lambda y: np.asarray(y) != 0)
 
@@ -2819,18 +2820,19 @@ def _vterm(name, args, values, nodes, directed, kw=None, relation=None, mode1=No
         if name == "sum":
             pw = float(number(kw.get("pow", 1), "pow"))
             return VDyadic(["sum" if pw == 1 else f"sum{pw:g}"], (lambda y: y) if pw == 1 else
-                           (lambda y: np.power(y, pw)))
+                           (lambda y: np.power(y, pw)), kind=("pow", pw))
         if name == "CMP":                          # with the Poisson reference: Conway-Maxwell-Poisson
-            return VDyadic(["CMP"], _lgamma1)
-        return VDyadic(["nonzero"], lambda y: (y != 0).astype(float))
+            return VDyadic(["CMP"], _lgamma1, kind=("lgamma",))
+        return VDyadic(["nonzero"], lambda y: (y != 0).astype(float), kind=("nonzero",))
     if name in ("atleast", "atmost", "greaterthan", "equalto"):
         need(1, 1, f"a value, e.g. {name}(2)")
         k = number(args[0], "the value")
         if name == "equalto":
             tol = number(kw.get("tolerance", 0), "tolerance")
-            return VDyadic([f"equalto.{_lab(k)}.pm.{_lab(tol)}"], lambda y: (np.abs(y - k) <= tol).astype(float))
+            return VDyadic([f"equalto.{_lab(k)}.pm.{_lab(tol)}"], lambda y: (np.abs(y - k) <= tol).astype(float),
+                           kind=("equalto", k, tol))
         test = {"atleast": np.greater_equal, "atmost": np.less_equal, "greaterthan": np.greater}[name]
-        return VDyadic([f"{name}.{_lab(k)}"], lambda y: test(y, k).astype(float))
+        return VDyadic([f"{name}.{_lab(k)}"], lambda y: test(y, k).astype(float), kind=(name, k))
     if name == "ininterval":
         need(2, 2, "a lower and an upper value, e.g. ininterval(1, 3)")
         lo, hi = number(args[0], "lower"), number(args[1], "upper")
@@ -2839,7 +2841,8 @@ def _vterm(name, args, values, nodes, directed, kw=None, relation=None, mode1=No
             raise GuessError("ininterval: open should be two true/false values, e.g. open=[false, true]")
         label = f"ininterval{'(' if op[0] else '['}{_lab(lo)},{_lab(hi)}{')' if op[1] else ']'}"
         return VDyadic([label], lambda y: (((y > lo) if op[0] else (y >= lo)) &
-                                           ((y < hi) if op[1] else (y <= hi))).astype(float))
+                                           ((y < hi) if op[1] else (y <= hi))).astype(float),
+                       kind=("ininterval", lo, hi, *op))
     if name == "mutual":
         need(0, 0, 'no arguments, e.g. mutual(form="min")')
         directedness("directed")
@@ -2873,7 +2876,8 @@ def _vterm(name, args, values, nodes, directed, kw=None, relation=None, mode1=No
         else:
             names = [(f"{a}.{form}{b}" if name in ("sender", "receiver") else f"{a}.{form}.{b}")
                      for a, b in (nm.split(".", 1) for nm in t.names)]
-        return VDyadic(names, (lambda y: y) if form == "sum" else (lambda y: (y != 0).astype(float)), t.M)
+        return VDyadic(names, (lambda y: y) if form == "sum" else (lambda y: (y != 0).astype(float)), t.M,
+                       ("pow", 1) if form == "sum" else ("nonzero",))
     _term(name, args, values, nodes, directed, kw, relation, mode1)        # its own errors first
     raise GuessError(f"{name} is a term for binary networks: in a valued model, B({name}) counts it on the "
                      f"network of nonzero values; valued terms: {VTERMS}")
@@ -2898,10 +2902,10 @@ def _b_terms(t, graph, nodes, directed, values, relation, mode1, valued):
         for b in bases:
             if b.dependent:
                 raise GuessError(f'B(..., "sum") takes dyad-independent terms, not {b.names[0]}')
-            out.append(VDyadic([f"B(sum)~{nm}" for nm in b.names], lambda y: y, b.all(Z, directed)))
+            out.append(VDyadic([f"B(sum)~{nm}" for nm in b.names], lambda y: y, b.all(Z, directed), ("pow", 1)))
         return out
     if form == "nonzero":
-        test, lab = None, "nonzero"
+        test, lab, kind = None, "nonzero", ("nonzero",)
     else:
         f = parse(form, graph, nodes, directed, values, relation, mode1, valued=True) if not isinstance(form, str) else []
         ok = len(f) == 1 and isinstance(f[0], VDyadic) and f[0].M is None and f[0].f(np.zeros(1))[0] == 0
@@ -2910,8 +2914,8 @@ def _b_terms(t, graph, nodes, directed, values, relation, mode1, valued):
                              f'dyad and 0 for a 0 value (atleast(k), atmost(k), greaterthan(k), equalto(k), '
                              f'ininterval(a, b)), not {form!r}')
         fn = f[0].f
-        test, lab = (lambda y: fn(np.asarray(y, float)) != 0), repr(form)
-    return [VBinary([f"B({lab})~{nm}" for nm in b.names], b, test) for b in bases]
+        test, lab, kind = (lambda y: fn(np.asarray(y, float)) != 0), repr(form), f[0].kind
+    return [VBinary([f"B({lab})~{nm}" for nm in b.names], b, test, kind) for b in bases]
 
 
 # ---- one network to fit ------------------------------------------------------------
@@ -2971,6 +2975,17 @@ class Problem:
         D = self.change_all(self.y)
         ii, jj = np.nonzero(self.free & ~self.missing)
         return D[ii, jj], self.y[ii, jj]
+
+    def mple_design(self):
+        """mple_rows with a weight per row (X, y, w): from the kernel, its distinct rows and their
+        counts (no n x n matrices); else every row, weight 1."""
+        if ENGINE[0] != "python":
+            from . import ergmkernel
+            got = ergmkernel.mple(self)
+            if got is not None:
+                return got
+        X, y = self.mple_rows()
+        return X, y, np.ones(len(y))
 
 
 class Reference:
@@ -3062,17 +3077,19 @@ def _logistic(X, y, w, off=None):
     return theta, np.linalg.pinv(H), loglik(theta), bool(np.any(np.abs(theta) > 25))
 
 
-def _mple(X, y, off=None):
+def _mple(X, y, off=None, w=None):
+    """The logistic fit of the rows X (weights w, default 1) to y, over their distinct rows."""
     cols = [X, y[:, None]] + ([] if off is None else [off[:, None]])
-    rows, counts = np.unique(np.column_stack(cols), axis=0, return_counts=True)
+    rows, inv = np.unique(np.column_stack(cols), axis=0, return_inverse=True)
+    counts = np.bincount(inv.ravel(), weights=w, minlength=len(rows)).astype(float)
     k = X.shape[1]
-    return _logistic(rows[:, :k], rows[:, k], counts.astype(float), None if off is None else rows[:, k + 1])
+    return _logistic(rows[:, :k], rows[:, k], counts, None if off is None else rows[:, k + 1])
 
 
 def mple(problems):
-    X = np.concatenate([p.mple_rows()[0] for p in problems])
-    y = np.concatenate([p.mple_rows()[1] for p in problems])
-    return _mple(X, y)
+    rows = [p.mple_design() for p in problems]
+    return _mple(*(np.concatenate([r[x] for r in rows]) for x in range(2)), None,
+                 np.concatenate([r[2] for r in rows]))
 
 
 # ---- simulation (Metropolis-Hastings) -----------------------------------------------
@@ -3958,9 +3975,8 @@ def _estimate(problems, estimate, samples, interval, burnin, seed, offsetCoef=No
         at += len(t.coef_names)
     curved = decay.any()
     start_given = _given(names, fixed, theta, offsetCoef, init)
-    rows = [q.mple_rows() for q in problems]
-    X = np.concatenate([r[0] for r in rows])
-    y = np.concatenate([r[1] for r in rows])
+    rows = [q.mple_design() for q in problems]
+    X, y, w = (np.concatenate([r[x] for r in rows]) for x in range(3))
     Xt = X @ jac(terms, np.where(decay | fixed, theta, 1.0)) if curved else X
     dead = ~Xt.any(0) & ~fixed & ~decay
     if curved:                                       # a curved term whose counts never change: its decay too
@@ -3992,7 +4008,7 @@ def _estimate(problems, estimate, samples, interval, burnin, seed, offsetCoef=No
                              "the model gives it probability 0")
         keep = np.isfinite(off)
         off = off[keep]
-    th_m, cov_m, ll, separated = _mple(Xt[keep][:, first], y[keep], off)
+    th_m, cov_m, ll, separated = _mple(Xt[keep][:, first], y[keep], off, w[keep])
     cov = np.full((p, p), np.nan)
     cov[np.ix_(first, first)] = cov_m
     if not start_given:
@@ -4071,11 +4087,11 @@ def _estimate(problems, estimate, samples, interval, burnin, seed, offsetCoef=No
         off0 = _lin(X, eta(terms, th0))
         if (indep & ~held).any():
             k0 = np.isfinite(off0)
-            t0, _, ll0, _ = _mple(Xt[k0][:, indep & ~held], y[k0], off0[k0])
+            t0, _, ll0, _ = _mple(Xt[k0][:, indep & ~held], y[k0], off0[k0], w[k0])
             th0[indep & ~held] = t0
         else:
             q = 1 / (1 + np.exp(-off0))
-            ll0 = float(np.sum(y * np.log(q) + (1 - y) * np.log(1 - q)))
+            ll0 = float(np.sum(w * (y * np.log(q) + (1 - y) * np.log(1 - q))))
         ll = bridge_loglik(problems, eta(terms, theta), eta(terms, th0), ll0, max(100, samples // 5), interval,
                            burnin, rng)
         if obs is not None:                          # as statnet: the likelihood of the target statistics
@@ -5063,6 +5079,7 @@ def install(session):
         fit.formulas = tuple(f for _, f in ops)
         fit.eta, fit.waves, fit.trace = eta(terms, theta), [], trace
         fit.samples, fit.observed, fit.statnames = S, T, tnames
+        fit.engine = engine_used()
         return fit
 
     def _check_fit(fit):
