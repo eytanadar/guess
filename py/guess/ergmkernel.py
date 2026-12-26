@@ -59,7 +59,9 @@ class _Native(_Mem):
                "ergm_mple": (I, [P, I, P, P, P]), "ergm_constrain": (None, [P, I, P]),
                "vergm_new": (P, [I, I, P, I, P, I, P, P, P, P, I, D, D, D, I, P, P, P, P, U, U]),
                "vergm_run": (I, [P, I, I, P]), "vergm_delta": (None, [P, P]), "vergm_values": (None, [P, P]),
-               "vergm_change": (None, [P, I, I, D, P]), "vergm_free": (None, [P])}
+               "vergm_change": (None, [P, I, I, D, P]), "vergm_free": (None, [P]),
+               "saom_period": (I, [P, P, P, P, D, I, P, P, I, U, U, P, P, P, P]),
+               "saom_change": (I, [P, P, P, P, I, P])}
         for name, (res, args) in sig.items():
             f = getattr(lib, name)
             f.restype, f.argtypes = res, args
@@ -603,3 +605,134 @@ def change(problem, A, i, j, v=None):
         if st:
             b.call("ergm_free", st)
         b.release(b.static[2])
+
+
+# ---- SAOM ministeps (saom.py's simulate) -------------------------------------------------
+SAOM_SLOTS = ["outdegree", "recip", "transTrip", "transTies", "cycle3", "gwespFF", "inPop", "inPopSqrt", "outPop",
+              "outPopSqrt", "inAct", "inActSqrt", "outAct", "outActSqrt", "table", "egoX", "altX", "simX", "sameX",
+              "egoXaltX", "inter"]
+SAOM_BEH = ["linear", "quad", "avSim", "totSim", "avAlt", "indeg", "outdeg", "effFrom"]
+
+
+class _SaomSpec:
+    """A SAOM's effects as the kernel's int32 spec and double data (saom_period's), or why not."""
+
+    def __init__(self, data, effs):
+        from . import saom as S
+        n, b = data.n, data.beh
+        slots, tables, made = [], [np.array([b.mean, b.r, b.sbar, b.lo, b.hi] if b else [0.0] * 5)], {}
+        at = [5]
+
+        def put(kind, a=0, c=0, d=()):
+            d = np.asarray(d, float).ravel()
+            slots.append([SAOM_SLOTS.index(kind), a, c, at[0] if len(d) else 0])
+            tables.append(d)
+            at[0] += len(d)
+            return len(slots) - 1
+
+        def slot(e):
+            if id(e) in made:
+                return made[id(e)]
+            if e.pair:
+                s = put("inter", slot(e.pair[0]), slot(e.pair[1]))
+            else:
+                name, args = e.term.name, e.term.args
+                if name in S.COVARIATE and b is not None and name != "X" and str(args[0]) == b.name:
+                    s = put(name)                    # follows the behaviour's current values
+                elif name in S.COVARIATE:
+                    s = put("table", d=S._contrib(e, np.zeros((1, n, n)))[0])
+                elif name == "gwespFF":
+                    s = put(name, d=S._gw((float(args[0]) if args else 69.0) / 100, n))
+                elif name in SAOM_SLOTS:
+                    s = put(name)
+                else:
+                    raise Unsupported(f"{name} has no compiled version")
+            made[id(e)] = s
+            return s
+        try:
+            net = [e for e in effs if e.beh is None]
+            pars = [[slot(e), {"eval": 0, "creation": 1, "maintenance": 2}[e.kind]] for e in net]
+            beh = []
+            for e in effs:
+                if e.beh is None:
+                    continue
+                name, args = e.term.name, e.term.args
+                if name not in SAOM_BEH:
+                    raise Unsupported(f"{name} has no compiled version")
+                d = ()
+                if name == "effFrom":
+                    v = data.covariate(args[0])[0]
+                    d = v - v.mean()
+                beh.append([SAOM_BEH.index(name), at[0] if len(d) else 0])
+                tables.append(np.asarray(d, float))
+                at[0] += len(d)
+            self.why = None
+            self.spec = np.array([n, len(slots), len(pars), len(beh), *np.ravel(slots), *np.ravel(pars),
+                                  *np.ravel(beh)], np.int32)
+            self.data = np.concatenate(tables)
+        except Unsupported as ex:
+            self.why = str(ex)
+
+
+def _saom_spec(data, effs):
+    k = getattr(data, "_kernel", None)
+    if k is None or k[0] is not effs:
+        k = data._kernel = (effs, _SaomSpec(data, effs))
+    return k[1]
+
+
+def saom_unsupported(data, effs):
+    """Why the kernel can't run this SAOM (a phrase), or None if it can."""
+    return _saom_spec(data, effs).why
+
+
+def saom_period(data, effs, theta, lam, lz, B, x0, z0, score, rng):
+    """B runs of one period in the kernel (saom.py's simulate): networks (B, n, n), behaviours
+    (B, n), counts (B, n + 2: network and behaviour opportunities, then network ones per actor)
+    and score functions (B, effects; zero unless score). None if there's no kernel here."""
+    from . import ergm as E
+    b = backend()
+    if b is None:
+        return None
+    sp = _saom_spec(data, effs)
+    n, p = data.n, len(theta)
+    E.check_time()
+    seed = int(rng.integers(2 ** 63))
+    spec, dat = b.statics(sp, lambda: (sp.spec, sp.data))
+    try:
+        p_x, p_z, p_c, p_j = (b.put(np.zeros(B * n * n, np.uint8)), b.put(np.zeros(B * n)), b.put(np.zeros(B * (n + 2))),
+                              b.put(np.zeros(B * p if score else 1)))
+        r = b.call("saom_period", spec, dat, b.put(np.asarray(theta, float)), b.put(np.asarray(lam, float)), float(lz),
+                   B, b.put(np.asarray(x0, np.uint8)), 0 if z0 is None else b.put(np.asarray(z0, float)), int(score),
+                   seed & 0xFFFFFFFF, seed >> 32, p_x, p_z, p_c, p_j)
+        if r == -1:
+            raise E.GuessError("saom: the rates grew without bound (the model may be degenerate); try fixing an effect")
+        if r < 0:
+            raise MemoryError("the ERGM kernel ran out of memory")
+        X = b.read(p_x, np.uint8, B * n * n).reshape(B, n, n).astype(float)
+        Z = b.read(p_z, float, B * n).reshape(B, n)
+        C = b.read(p_c, float, B * (n + 2)).reshape(B, n + 2)
+        J = b.read(p_j, float, B * p).reshape(B, p) if score else np.zeros((B, p))
+    finally:
+        b.release(b.static[2])
+    return X, Z, C, J
+
+
+def saom_change(data, effs, x, z, i):
+    """For tests: the kernel's rows (slots x n) of actor i at network x, behaviour z (raw), and
+    the behaviour statistics (effects x 3: one down, now, one up), or None without a kernel."""
+    b = backend()
+    sp = _saom_spec(data, effs)
+    if b is None or sp.why:
+        return None
+    n = data.n
+    ns, kz = int(sp.spec[1]), int(sp.spec[3])
+    spec, dat = b.statics(sp, lambda: (sp.spec, sp.data))
+    try:
+        p = b.put(np.zeros(ns * n + 3 * kz))
+        b.call("saom_change", spec, dat, b.put(np.asarray(x, np.uint8)), 0 if z is None else b.put(np.asarray(z, float)),
+               int(i), p)
+        out = b.read(p, float, ns * n + 3 * kz)
+    finally:
+        b.release(b.static[2])
+    return out[:ns * n].reshape(ns, n), out[ns * n:].reshape(kz, 3)

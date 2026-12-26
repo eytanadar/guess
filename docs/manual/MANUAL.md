@@ -3019,14 +3019,14 @@ from the reference model, as statnet reports it, so compare it only
 between models with the same reference. `ergmGOF` checks the model's own
 statistics, then the degrees, shared partners and distances of the
 nonzero ties. `simulateERGM` writes simulated counts into the field;
-`simulateERGM("sum + nonzero", coef=[0.3, -1], response="weight",
-count=1000, monitor="transitiveweights")` draws from a model at chosen
+`simulateERGM(sum + nonzero, coef=[0.3, -1], response="weight",
+count=1000, monitor=transitiveweights)` draws from a model at chosen
 coefficients (`reference=` as in `ergm`) and tabulates each draw's
 statistics, the monitor terms after the model's.
 
 ```python
 makeFromGDF("karate.gdf")                 # weight: contexts two members share
-f = ergm("sum + nonzero + nodematch(club)", response="weight", samples=200)
+f = ergm(sum + nonzero + nodematch(club), response="weight", samples=200)
 f.coef["nodematch.sum.club"]              # stronger ties within a club
 makeFromGDF("sample.gdf")
 ```
@@ -3113,10 +3113,10 @@ and `simulateERGM` writes simulated layers into the edge field.
 
 ```python
 makeFromGDF("org-hightech.gdf")           # relation: advice, friends, reports
-ergmStats("L(edges, advice & friends) + mutualL([advice, friends])", layers=relation)
-f = ergm("L(edges, advice) + L(edges, friends) + L(edges, reports) + CMBL()", layers=relation, samples=100)
+ergmStats(L(edges, advice & friends) + mutualL([advice, friends]), layers=relation)
+f = ergm(L(edges, advice) + L(edges, friends) + L(edges, reports) + CMBL(), layers=relation, samples=100)
 makeFromGDF("emon.gdf")                   # network: 7 emergencies
-f = ergm("N(edges, ~log(n)) + N(nodematch(sponsorship))", networks=network)
+f = ergm(N(edges, ~log(n)) + N(nodematch(sponsorship)), networks=network)  # after ~, n is the size
 f.coef["N(log(n))~edges"]                 # bigger networks are sparser
 makeFromGDF("sample.gdf")
 ```

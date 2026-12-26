@@ -18,6 +18,7 @@ Re-rank after each piece.
 | tergm | `tergm` with Form, Persist, Diss, Cross, Change (Krivitsky & Handcock 2014; step 4), `simulateTERGM`, `ergmGOF` of a tergm fit |
 | latentnet | `ergmm` (Bayesian: `euclidean(d, G)` clusters, `rsender`/`rreceiver`/`rsociality`, Bernoulli/binomial/Poisson; step 8); `latentSpace` (maximum likelihood) |
 | Bergm | `bergm` (exchange algorithm; `ergmGOF` is bgof; step 8) |
+| btergm | `btergm` (pooled MPLE, bootstrapped time steps; memory, delrecip, timecov; step 8) |
 | relevent | `relationalEvents` (Butts 2008; rem.dyad's terms, ordinal and temporal likelihoods; step 4b), `simulateEvents`, `pShiftCount` (tsna) |
 | networkDynamic, tsna, ndtv | time ranges and saved states, `temporalPath`, `temporalReach`, `temporalCentrality`, `temporalMotifs`, `morph`, `startMovie` |
 | statnetWeb | GUESS's own interface; the ERGM Workbench app (step 9, built) |
@@ -312,7 +313,31 @@ census). Skip 3D plots.
   direction sampling; `ergmGOF(fit)` simulates from posterior draws (bgof),
   `ergmDiagnostics(fit)` draws the traces. Posteriors match Bergm 6.0
   (tests/test_bergm.py). Left: curved terms and offsets
-- btergm (bootstrap TERGM, Leifeld, Cranmer & Desmarais 2018)
+- btergm: done (2026-12-26), `btergm(edges + mutual + memory(type="stability")
+  + delrecip + timecov, states=[...], R=500)` (py/guess/btergm.py): one
+  logistic pseudolikelihood pooled over the waves (saved states, node fields
+  read at each wave), percentile intervals from refitting on time steps drawn
+  with replacement (Desmarais & Cranmer 2012); `fit.draws` keeps the
+  replications. btergm's temporal terms as dyadic covariates of the earlier
+  wave: `memory(type=, lag=)` (autoregression y, stability 2y - 1,
+  innovation 1 - y, loss -y), `delrecip(mutuality=, lag=)` (the transpose,
+  or 2y' - 1), `timecov(x, minimum=, maximum=, transform="t^2")` (transform
+  an expression in t, the wave's place in states=; times relation x if
+  given); a lag drops the first waves as outcomes. Coefficients a resample
+  can't identify (one wave repeated makes timecov collinear with edges) are
+  left out of that coefficient's interval, as btergm does. `ergmGOF(fit)`
+  simulates each wave from the pooled coefficients (rows per wave,
+  "w2.degree 3", rather than btergm's pooled boxes). Matched against btergm
+  1.11.1: on Sampson's three waves the pooled MPLE equals R's to 5 decimals
+  for five models mixing every temporal term with mutual, ttriple, gwesp and
+  nodematch (tests/test_btergm.py); on a simulated 20-node, 10-wave panel
+  the estimates are identical and the 95% intervals differ between R and
+  GUESS no more than between R's own seeds (memory 1.33-1.55 vs 1.34-1.55,
+  delrecip 0.79-1.53 vs 0.80-1.49). R=500 on that panel: 0.4 s (R 0.5 s).
+  Left: offsets and curved terms, time-varying `edgecov` lists (use
+  timecov(x) or node fields saved per wave), btergm's `offset=TRUE`
+  structural zeros (nodes missing from a wave are dropped from that step),
+  mtergm/tbergm, `interpret`/`edgeprob`, parallel bootstrap
 
 ### 9. A statnetWeb-style app: done 2026-12-25
 The ERGM Workbench (`web/public/apps/ergm/`, *Help → Example apps*;

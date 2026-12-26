@@ -38,6 +38,9 @@ def names(kind="terms"):
     if kind == "latent":                        # ergmm: ergm's terms and the latent ones
         from .ergmm import LATENT_DOCS
         return {**ergm.TERM_DOCS, **LATENT_DOCS}
+    if kind == "btergm":                        # btergm: ergm's terms and its temporal ones
+        from .btergm import BTERGM_DOCS
+        return {**ergm.TERM_DOCS, **BTERGM_DOCS}
     return ergm.CONSTRAINT_DOCS if kind == "constraints" else ergm.TERM_DOCS
 
 
@@ -323,7 +326,10 @@ def gcmp(op, term, value=None):
 
 def gexpr(src, value, *names):
     """An expression as a term's argument (the compiler writes these): an Expr when it reads
-    a node field (or a name nothing has), as nodecov(wealth^2); otherwise its value."""
+    a node field (or a name nothing has), as nodecov(wealth^2); otherwise its value. No value: R's ~ was
+    written, always an Expr."""
+    if value is None:
+        return Expr(src)
     for name, get in names:
         try:
             v = get()

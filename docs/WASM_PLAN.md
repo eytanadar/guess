@@ -136,15 +136,54 @@ directed networks) and `Mutual` / `Asymmetric.all` (undirected) now match
 Electron desktop app loads the `.wasm` and fits with it (checked over CDP:
 Playwright's `_electron.launch` hangs with Electron 45).
 
+### 4. SAOM ministeps
+
+**Status (built 2026-12-26).** `saom_period` in the same C file runs one
+period of `saom.py`'s simulation for B runs: opportunities in continuous
+time (exponential waiting times at the period's rates, network or behaviour
+by their shares, actors by their rates, so `rate(egoX(v))` works), each
+network ministep scoring the n−1 toggles and no change, each behaviour
+ministep down / stay / up within the observed range, and the score
+functions of the network and behaviour effects. It returns the networks and
+behaviours reached, the opportunity counts and the scores; Python turns
+those into the target statistics (`statistics()`, unchanged) and the rate
+scores, so the estimation (Robbins–Monro phases, derivatives, s.e.) stays
+in Python. `ergmkernel._SaomSpec` maps the effects; every effect `saom.py`
+has is in C: outdegree, recip, transTrip, transTies, cycle3, gwespFF, the
+in/out popularity and activity effects and their sqrt versions, covariate
+effects (egoX, altX, simX, sameX, egoXaltX, X: one n×n table each, from
+Python's rows), the same five on the behaviour (following its current
+values), interactions, creation/maintenance, and the behaviour effects
+linear, quad, avSim, totSim, avAlt, indeg, outdeg, effFrom. An effect
+without a C version would send the whole model to Python. `saom(...,
+engine=)` and `simulateSAOM(..., engine=)` take "auto", "python" or
+"kernel" as ergm does (the same `use_engine`), the fit's title says
+"compiled sampler" or "Python sampler", and `fit.engine` says which ran.
+
+Checks: `saom_change` returns every effect's row and the behaviour
+statistics; on random states they equal Python's (1e-12) for every effect.
+Fits with both engines agree within 0.07 s.e. on Sampson's waves (3 seeds;
+the test asks 0.25), simulated panels recover their parameters under both,
+and the s50 estimates match the RSiena comparison in docs/SAOM_PLAN.md.
+CPython and the `.wasm` give identical fits for the same seed. s50, seed 1
+(kernel / Python, the full fit):
+
+| model | CPython | Pyodide | RSiena |
+|---|---|---|---|
+| outdegree + recip + transTrip + cycle3 | 1.7–2.2 s / 27.0 s | 2.8 s / 56.1 s | 7 s |
+| + egoX/altX/simX(alc) + Behaviour(alc, linear + quad + avSim) | 3.1–3.5 s / 62.6 s | 4.3 s / 125.3 s | 11 s |
+
+The `.wasm` grew from 46.5 KB to 55.5 KB.
+
 ### Later
-SAOM ministeps (docs/SAOM_PLAN.md) on the same build and loader; event
-simulators only if larger data make them slow.
+Event simulators only if larger data make them slow.
 
 ## Stays in Python
 triadcensus, balance, cycle(k), user-registered terms, the operators
 (F, S, Symmetrize, Prod, the L/CMBL family, the tergm Form/Persist/Diss/
 Cross/Change), the MPLE's logistic fit (its design is C's when the terms
-are), the estimation steps and everything outside the chain.
+are), the estimation steps and everything outside the chain; for SAOMs the
+target statistics, rate scores and the Robbins–Monro estimation.
 
 ### ergmGOF speed (2026-12-25)
 With the sampler compiled, ergmGOF's own statistics were most of its time

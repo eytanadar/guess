@@ -544,10 +544,10 @@ That leaves 225 households: 895 people (464 children, 221 mothers and
 210 fathers) and 1300 contacts. `binPackLayout` puts every household on
 screen at once, side by side, coloured by role. Most are complete: in
 174 of the 225, everyone had contact with everyone. Now one model for
-all of them:
+all of them (after `~`, `n` is each household's size):
 
 ```python
-hh = ergm('N(edges, ~I(n<=3)+I(n>=5)) + kstar(2) + N(triangles, ~I(n>=6))', networks=network, samples=4096, seed=1)
+hh = ergm(N(edges, ~I(n<=3)+I(n>=5)) + kstar(2) + N(triangles, ~I(n>=6)), networks=network, samples=4096, seed=1)
 hh
 ```
 

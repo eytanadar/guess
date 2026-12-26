@@ -255,10 +255,12 @@ def effects(formula, data):
             raise GuessError(f"{t.name} is a behaviour effect: write it inside Behaviour(field, ...)")
         if beh:
             label, f = _behaviour(t.name, t.args, data)
-            return Effect(repr(t), f"{data.beh.name}: {label}", None, None, False, False, beh=f)
-        label, row, stat, dy, ego, *tie = _basic(t.name, t.args, data)
-        e = Effect(repr(t), label, row, stat, dy, ego)
-        e.tie, e.egow = (tie or [None])[0], ego or t.name in ("outAct", "outActSqrt")
+            e = Effect(repr(t), f"{data.beh.name}: {label}", None, None, False, False, beh=f)
+        else:
+            label, row, stat, dy, ego, *tie = _basic(t.name, t.args, data)
+            e = Effect(repr(t), label, row, stat, dy, ego)
+            e.tie, e.egow = (tie or [None])[0], ego or t.name in ("outAct", "outActSqrt")
+        e.term = t           # the compiled sampler maps it by name (ergmkernel._SaomSpec)
         return e
 
     def add(t, kind="eval", fixed=None, beh=False):
@@ -365,81 +367,105 @@ def _nrates(data):
     return (len(data.Y) - 1) * (1 if data.beh is None else 2)
 
 
+def _period(data, effs, beta, gamma, lam, lz, m, B, rng, Jn, Jz):
+    """simulate's numpy ministeps of period m, one step for all runs at once: the networks and
+    behaviours (raw) reached, and the opportunities (all, the behaviour's, the network's per
+    actor); adds the score functions to the views Jn, Jz (network and behaviour effects; None:
+    no scores)."""
+    n, bh = data.n, data.beh
+    net = [e for e in effs if e.beh is None]
+    bes = [e for e in effs if e.beh is not None]
+    kinds = np.array([{"eval": 0, "creation": 1, "maintenance": 2}[e.kind] for e in net])[None, :, None]
+    bb = np.arange(B)
+    steps = np.array([-1.0, 0.0, 1.0])
+    K = rng.poisson(lam.sum() + lz, B)
+    T = max(int(K.max()), 1)
+    acts, us = rng.choice(n, size=(B, T), p=lam / lam.sum()), rng.random((B, T))
+    zr = None
+    if bh:                                   # each opportunity is the behaviour's with probability lz / total
+        isz, zacts = rng.random((B, T)) < lz / (lam.sum() + lz), rng.integers(n, size=(B, T))
+        zr = np.repeat(bh.waves[m][None], B, 0)       # raw values: exact, so sameX and the bounds compare exactly
+    X = np.repeat(data.Y[m][None], B, 0)
+    ind, outd = X.sum(1), X.sum(2)
+    Kact = np.zeros((B, n))
+    for t in range(T):
+        on = t < K
+        onz = on & isz[:, t] if bh else None
+        onn = on & ~onz if bh else on
+        zc = zr - bh.mean if bh else None
+        if onn.any():
+            i = acts[:, t]
+            Rw = _Row(X, i, ind, outd, zc)
+            d = 1 - 2 * Rw.xi
+            d[bb, i] = 0                             # j = i is "no change": every effect changes by 0
+            E = np.stack([e.row(Rw) for e in net], 1) * d[:, None, :]
+            if kinds.any():                          # creation counts when d = +1, maintenance when d = -1
+                E = E * np.where(kinds == 0, 1, np.where(kinds == 1, d[:, None] > 0, d[:, None] < 0))
+            U = np.einsum("bkn,k->bn", E, beta)
+            P = np.exp(U - U.max(1, keepdims=True))
+            c = P.cumsum(1)
+            j = np.minimum((c < us[:, t, None] * c[:, -1:]).sum(1), n - 1)
+            if Jn is not None:
+                Jn += onn[:, None] * (E[bb, :, j] - np.einsum("bkn,bn->bk", E, P) / c[:, -1:])
+            Kact[bb[onn], i[onn]] += 1
+            ch = onn & (j != i)
+            if ch.any():
+                b, ii, jj = bb[ch], i[ch], j[ch]
+                s = 1 - 2 * X[b, ii, jj]
+                X[b, ii, jj] += s
+                outd[b, ii] += s
+                ind[b, jj] += s
+        if bh and onz.any():                         # a step down, none, or up, within the observed range
+            i = zacts[:, t]
+            xr, xc, zi = X[bb, i], X[bb, :, i], zc[bb, i]
+            S = np.stack([np.stack([e.beh(xr, xc, zc, zi + d, i) for d in steps], 1) for e in bes], 1)
+            E = S - S[:, :, 1:2]
+            U = np.einsum("bkd,k->bd", E, gamma)
+            to = zr[bb, i][:, None] + steps
+            U = np.where((to >= bh.lo) & (to <= bh.hi), U, -np.inf)
+            P = np.exp(U - U.max(1, keepdims=True))
+            c = P.cumsum(1)
+            j = np.minimum((c < us[:, t, None] * c[:, -1:]).sum(1), 2)
+            if Jz is not None:
+                Jz += onz[:, None] * (E[bb, :, j] - np.einsum("bkd,bd->bk", E, P) / c[:, -1:])
+            zr[bb[onz], i[onz]] += steps[j[onz]]
+    Kz = (isz & (np.arange(T)[None] < K[:, None])).sum(1) if bh else None
+    return X, zr, K, Kz, Kact
+
+
 def simulate(data, rates, effs, theta, B, rng, keep=False, score=True):
     """B runs of every period at theta, each from the observed wave: statistics Z and score
     functions J (B, parameters; zero unless score); keep: also the networks and behaviours
     (raw values) reached. theta: network rates, behaviour rates, rate effects, network
-    effects, behaviour effects."""
+    effects, behaviour effects. The ministeps run in the compiled kernel when there is one
+    (under ergm's engine= setting, as ergm.simulate), else in numpy (_period)."""
+    from . import ergmkernel
+    from .ergm import ENGINE, ENGINES_RUN, _python_sampler
     M, n, q, bh = len(data.Y) - 1, data.n, len(rates), data.beh
     net = [e for e in effs if e.beh is None]
-    bes = [e for e in effs if e.beh is not None]
     R = _nrates(data)
     k0, k1 = R + q, R + q + len(net)             # network effects' parameters, then the behaviour's
-    alpha, beta, gamma = theta[R:k0], theta[k0:k1], theta[k1:]
+    alpha = theta[R:k0]
     V = np.stack([v for _k, _l, v in rates], 1) if q else np.zeros((n, 0))
-    kinds = np.array([{"eval": 0, "creation": 1, "maintenance": 2}[e.kind] for e in net])[None, :, None]
     Z, J = np.zeros((B, len(theta))), np.zeros((B, len(theta)))
     ends, zends = [], []
-    bb = np.arange(B)
-    steps = np.array([-1.0, 0.0, 1.0])
+    why = 'engine="python"' if ENGINE[0] == "python" else ergmkernel.saom_unsupported(data, effs)
     for m in range(M):
         lam = theta[m] * np.exp(V @ alpha)
         lz = theta[M + m] * n if bh else 0.0
-        K = rng.poisson(lam.sum() + lz, B)
-        T = max(int(K.max()), 1)
-        acts, us = rng.choice(n, size=(B, T), p=lam / lam.sum()), rng.random((B, T))
-        if bh:                                   # each opportunity is the behaviour's with probability lz / total
-            isz, zacts = rng.random((B, T)) < lz / (lam.sum() + lz), rng.integers(n, size=(B, T))
-            zr = np.repeat(bh.waves[m][None], B, 0)       # raw values: exact, so sameX and the bounds compare exactly
-        X = np.repeat(data.Y[m][None], B, 0)
-        ind, outd = X.sum(1), X.sum(2)
-        Kact = np.zeros((B, n))
-        # shortcut: one numpy step per ministep (all runs at once); a compiled kernel is the upgrade for big panels
-        for t in range(T):
-            on = t < K
-            onz = on & isz[:, t] if bh else None
-            onn = on & ~onz if bh else on
-            zc = zr - bh.mean if bh else None
-            if onn.any():
-                i = acts[:, t]
-                Rw = _Row(X, i, ind, outd, zc)
-                d = 1 - 2 * Rw.xi
-                d[bb, i] = 0                             # j = i is "no change": every effect changes by 0
-                E = np.stack([e.row(Rw) for e in net], 1) * d[:, None, :]
-                if kinds.any():                          # creation counts when d = +1, maintenance when d = -1
-                    E = E * np.where(kinds == 0, 1, np.where(kinds == 1, d[:, None] > 0, d[:, None] < 0))
-                U = np.einsum("bkn,k->bn", E, beta)
-                P = np.exp(U - U.max(1, keepdims=True))
-                c = P.cumsum(1)
-                j = np.minimum((c < us[:, t, None] * c[:, -1:]).sum(1), n - 1)
-                if score:
-                    J[:, k0:k1] += onn[:, None] * (E[bb, :, j] - np.einsum("bkn,bn->bk", E, P) / c[:, -1:])
-                if q:
-                    Kact[bb[onn], i[onn]] += 1
-                ch = onn & (j != i)
-                if ch.any():
-                    b, ii, jj = bb[ch], i[ch], j[ch]
-                    s = 1 - 2 * X[b, ii, jj]
-                    X[b, ii, jj] += s
-                    outd[b, ii] += s
-                    ind[b, jj] += s
-            if bh and onz.any():                         # a step down, none, or up, within the observed range
-                i = zacts[:, t]
-                xr, xc, zi = X[bb, i], X[bb, :, i], zc[bb, i]
-                S = np.stack([np.stack([e.beh(xr, xc, zc, zi + d, i) for d in steps], 1) for e in bes], 1)
-                E = S - S[:, :, 1:2]
-                U = np.einsum("bkd,k->bd", E, gamma)
-                to = zr[bb, i][:, None] + steps
-                U = np.where((to >= bh.lo) & (to <= bh.hi), U, -np.inf)
-                P = np.exp(U - U.max(1, keepdims=True))
-                c = P.cumsum(1)
-                j = np.minimum((c < us[:, t, None] * c[:, -1:]).sum(1), 2)
-                if score:
-                    J[:, k1:] += onz[:, None] * (E[bb, :, j] - np.einsum("bkd,bd->bk", E, P) / c[:, -1:])
-                zr[bb[onz], i[onz]] += steps[j[onz]]
+        got = None if why else ergmkernel.saom_period(data, effs, theta[k0:], lam, lz, B, data.Y[m],
+                                                       bh.waves[m] if bh else None, score, rng)
+        if got is not None:
+            ENGINES_RUN.add("kernel")
+            X, zr, C, Jk = got
+            K, Kz, Kact = C[:, 0] + C[:, 1], C[:, 1], C[:, 2:]
+            J[:, k0:] += Jk
+        else:
+            _python_sampler(why or "no compiled kernel here (no C compiler, or the page hasn't loaded it yet)")
+            X, zr, K, Kz, Kact = _period(data, effs, theta[k0:k1], theta[k1:], lam, lz, m, B, rng,
+                                         J[:, k0:k1] if score else None, J[:, k1:] if score else None)
         Z[:, m] = np.abs(X - data.Y[m]).sum((1, 2))
         if bh:
-            Kz = (isz & (np.arange(T)[None] < K[:, None])).sum(1)
             Z[:, M + m] = np.abs(zr - bh.waves[m]).sum(1)
             J[:, m] = (K - Kz - lam.sum()) / theta[m]
             J[:, M + m] = (Kz - lz) / theta[M + m]
@@ -643,6 +669,7 @@ class SaomFit:
 
 
 def install(session):
+    from .ergm import engine_used, use_engine
     def read_waves(waves):
         g = session.graph
         if waves is None:
@@ -716,7 +743,7 @@ def install(session):
         return data
 
     @takes_formula(formula="saom")
-    def saom(formula, waves=None, seed=0, start=None, phase3=1000):
+    def saom(formula, waves=None, seed=0, start=None, phase3=1000, engine="auto"):
         """Fits a stochastic actor-oriented model to panel network data, as
         RSiena's siena07: between waves, actors get chances to change one
         tie at a time and pick the change (or none) that raises their
@@ -749,6 +776,9 @@ def install(session):
             start    an earlier fit of the same model: start from its
                      estimates and derivatives (RSiena's prevAns)
             phase3   simulations in phase 3 (standard errors, t-ratios)
+            engine   the simulator: "auto" (default) the compiled one when
+                     there is one here, else Python's; "python" always
+                     Python's; "kernel" the compiled one or an error
 
         Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])
                  saom(outdegree + recip + simX(drink) + Behaviour(drink, linear + quad + avSim), waves=["w1", "w2", "w3"])"""
@@ -798,20 +828,23 @@ def install(session):
         for k, e in enumerate(effs):
             if e.fixed is not None:
                 theta[R + len(rates) + k] = e.fixed
-        theta, cov, D, t, overall, sims = estimate(data, rates, effs, theta, ~fixed, rng, D, int(phase3))
+        with use_engine(engine):
+            theta, cov, D, t, overall, sims = estimate(data, rates, effs, theta, ~fixed, rng, D, int(phase3))
+            used = engine_used()
         notes.append(f"{sims} simulations in {time.time() - t_start:.1f} s")
         labels = ([f"rate period {m + 1}" for m in range(M)] + ([f"{bh.name} rate period {m + 1}" for m in range(M)]
                   if bh else []) + [l for _k, l, _v in rates] + [e.label for e in effs])
         kinds = [""] * R + ["rate"] * len(rates) + [{"maintenance": "maint", "creation": "creat"}.get(e.kind, e.kind)
                                                      for e in effs]
-        title = (f"SAOM (method of moments, unconditional): {model}\n{n} actors, {M + 1} waves "
+        how = {"kernel": ", compiled sampler", "python": ", Python sampler"}.get(used, "")
+        title = (f"SAOM (method of moments, unconditional{how}): {model}\n{n} actors, {M + 1} waves "
                  f"({', '.join(data.labels)}); seed {seed}")
         fit = SaomFit(title, keys, labels, kinds, theta, cov, fixed, t, overall, notes, R)
-        fit.model, fit.D, fit.waves = model, D, waves
+        fit.model, fit.D, fit.waves, fit.engine = model, D, waves, used
         fit._sim = (data, rates, effs)
         return fit
 
-    def simulateSAOM(fit, seed=0, save=None):
+    def simulateSAOM(fit, seed=0, save=None, engine="auto"):
         """Simulates the changes between waves from a saom(...) fit: each
         period starts from its observed wave and runs the fitted ministeps,
         and the network it reaches is saved as a state (save + the wave's
@@ -821,16 +854,18 @@ def install(session):
         behaviour steps) changed in the data and in the simulation.
 
         Arguments:
-            fit   the result of saom(...)
-            seed  random seed
-            save  the start of the saved states' names (default "sim")
+            fit     the result of saom(...)
+            seed    random seed
+            save    the start of the saved states' names (default "sim")
+            engine  "auto", "python" or "kernel", as saom's
 
         Example: simulateSAOM(s, save="sim")"""
         if not isinstance(fit, SaomFit):
             raise GuessError("simulateSAOM takes a saom(...) fit")
         save = "sim" if save is None else str(save)
         data, rates, effs = fit._sim
-        _Z, _J, ends, zends = simulate(data, rates, effs, fit.theta, 1, np.random.default_rng(seed), keep=True)
+        with use_engine(engine):
+            _Z, _J, ends, zends = simulate(data, rates, effs, fit.theta, 1, np.random.default_rng(seed), keep=True)
         bh = data.beh
         g = session.graph
         save_state, load_state = session.ns["saveState"], session.ns["loadState"]

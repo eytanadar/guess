@@ -294,7 +294,7 @@ differently. **You want** the part of the ranking that holds whichever
 index you choose.
 
 ::: ingredients
-**Ingredients:** `florentine.gdf` · `dominance` · `rankIntervals`
+**Ingredients:** `florentine.gdf` · `dominance` · `rankIntervals` · `flowBetweenness` · `loadCentrality` · `gilSchmidt`
 :::
 
 ```python
@@ -303,6 +303,19 @@ dominance()
 rankIntervals();
 [(n, n.rank_best, n.rank_worst, n.rank_expected, n.dominates, n.dominated_by) for n in lowest(rank_expected, 15)] >> table(columns=["family", "best", "worst", "expected", "dominates", "dominated by"])
 dominates >> color(lightgray, red)
+```
+
+Then three more indices from sna, one line each: flow betweenness (how
+much of the most that could flow between two families is lost without
+this one), load (a unit sent between every pair, split evenly at each
+step) and Gil and Schmidt's power (the mean of 1 / distance to the
+others):
+
+```python
+flowBetweenness();
+loadCentrality();
+gilSchmidt();
+[(n, n.rank_best, n.rank_worst, n.flowbet, round(n.load, 1), round(n.gilschmidt, 2)) for n in highest(flowbet, 6)] >> table(columns=["family", "best", "worst", "flow betweenness", "load", "Gil-Schmidt"])
 ```
 
 **How it works.** A family dominates another when it is also married into
@@ -324,12 +337,21 @@ are dominated by six families and can do no better than 7th, and the
 Lamberteschi, Ginori, Pazzi and Peruzzi can never be first. "The Medici
 are central by any measure" says more than the structure alone guarantees.
 
+The three sna indices respect the intervals. All three put the Medici
+first and the Guadagni second, and every family's place under each falls
+inside its interval. Below that they part: the Castellani are third by
+flow betweenness (22) but tenth by load (39.0), and Gil and Schmidt's
+index puts the Ridolfi third (0.57). The Acciaiuoli, Pazzi, Ginori and
+Lamberteschi, each married into one family only, carry no flow at all.
+
 **Variations.** On `karate.gdf`, 107 of 561 pairs (19%) are ordered. m1
 dominates 9 members and m33 dominates 8. The average ranks put m1 (4.64),
 m14 (7.02) and m34 (7.17) on top, but their intervals run from 1 to 25 and
 from 1 to 27. Nodes with identical neighbourhoods stay side by side and
-share the middle of their places. Above 16 nodes the averages are sampled, so they move by a few tenths
-with `seed=`; raise `samples=` to steady them.
+share the middle of their places. Above 16 nodes the averages are
+sampled, so they move by a few tenths with `seed=`; raise `samples=` to
+steady them. For a directed network, `prestige()` ranks by being chosen (in-degree, or `measure="domain"`, `"eigenvector"` and
+others); on an undirected one like this it is the degree.
 
 **Pitfalls.** Undirected networks only. Inclusion is strict: one extra tie
 breaks it, so sparse real networks are usually far from fully ordered.
@@ -1695,7 +1717,7 @@ undo()                                    # on its own: undo() takes back the la
 `diff=true` gives each value its own term:
 
 ```python
-ergm("edges + nodematch(club, diff=true)")
+ergm(edges + nodematch(club, diff=true))
 ```
 
 Mr Hi's faction (2.17) and the officer's (2.05) keep to themselves about
@@ -1712,7 +1734,7 @@ partners (a friend's friend you also name, statnet's OTP; `type="ITP"`
 counts cyclic ones, see [*Organizations: Does advice run down the
 hierarchy?*](GUESS-for-organizations.html#does-advice-run-down-the-hierarchy-advanced)).
 For a two-mode network (people and events), name the field that tells the
-two kinds apart: `ergm("edges + gwb1degree(0.5) + gwb2degree(0.5)",
+two kinds apart: `ergm(edges + gwb1degree(0.5) + gwb2degree(0.5),
 bipartite=kind)`; only ties between the kinds can vary, and `b1star(k)`,
 `b2factor(field)` and the like describe each side. A statistic GUESS doesn't have can be
 added in Python: `registerTerm("mindegree", lambda A, k: (A.sum(1) >= k).sum())`
@@ -1756,7 +1778,7 @@ separately:
 ```python
 makeFromGDF("highschool-SIMULATED.gdf")
 grade >> color
-s1 = ergm("edges + nodefactor(grade) + nodematch(grade, diff=true) + nodefactor(race) + nodematch(race, diff=true)")
+s1 = ergm(edges + nodefactor(grade) + nodematch(grade, diff=true) + nodefactor(race) + nodematch(race, diff=true))
 s1
 ```
 
@@ -2044,7 +2066,7 @@ binomial count with 3 trials:
 ```python
 makeFromGDF("sampson.gdf")
 group >> color
-v2 = ergm("sum + nodematch(group, diff=true, form='sum')", response="nominations", reference="Binomial(3)")
+v2 = ergm(sum + nodematch(group, diff=true, form="sum"), response="nominations", reference="Binomial(3)")
 v2
 ```
 
@@ -2066,7 +2088,7 @@ one pair alone. The
 log-likelihood is measured against the reference, so compare AICs only
 between models with the same reference.
 
-**Variations.** `t = simulateERGM("sum + nonzero", coef=[0.3, -1], response="weight", count=500)` simulates counts at coefficients you choose, and `plotDensity(t, "nonzero")` or `plotBox(t, "nonzero")` shows how a statistic varies. `B(edges, atleast(2))` counts the pairs with at least two contexts as a binary term inside a count model. `reference="Binomial(8)"` for counts capped at 8,
+**Variations.** `t = simulateERGM(sum + nonzero, coef=[0.3, -1], response="weight", count=500)` simulates counts at coefficients you choose, and `plotDensity(t, "nonzero")` or `plotBox(t, "nonzero")` shows how a statistic varies. `B(edges, atleast(2))` counts the pairs with at least two contexts as a binary term inside a count model. `reference="Binomial(8)"` for counts capped at 8,
 `"Geometric"` for counts with many small values, `"DiscUnif(0, 5)"` for
 ratings. `transitiveweights` is the counts' version of triangle closure:
 strong ties to a common friend make a strong tie more likely. In
@@ -2096,7 +2118,7 @@ know what makes new ties appear and what keeps old ones, as separate
 questions, and to run the network forward to see where it is heading.
 
 ::: ingredients
-**Ingredients:** `sampson.gdf` · `saveState` · `tergm` · `ergmGOF` · `simulateTERGM`
+**Ingredients:** `sampson.gdf` · `saveState` · `tergm` · `ergmGOF` · `simulateTERGM` · `btergm`
 :::
 
 These steps follow statnet's workshop on temporal ERGMs. Sampson asked the
@@ -2171,6 +2193,25 @@ already know: a mean duration of D steps is `Persist~edges` = log(D − 1).
 runs a model you write yourself, without fitting it.
 `tergm("edges + mutual", "edges", ["w1", "w2", "w3"])`, the older form,
 still works.
+
+statnet's btergm takes another route: one model for every time, fitted
+by pseudolikelihood, with earlier times entering as terms.
+`memory(type="stability")` rewards a pair for staying as it was (tied or
+not), and `delrecip` for answering a tie the other monk made at the
+time before:
+
+```python
+b = btergm(edges + mutual + memory(type="stability") + delrecip, states=["w1", "w2", "w3"])
+b
+```
+
+Stability is 1.34 (95% interval 1.14 to 1.59): pairs tend to stay as
+they were. `delrecip`, 0.80 (0.14 to 1.26), says a monk named someone
+who had named him a time earlier, on top of `mutual`, 1.13 (0.90 to
+1.60), for ties returned at the same time. The intervals come from
+refitting on time steps drawn with replacement, 500 times, and with
+three times there are only two steps to draw from: btergm says so, and
+the intervals are rough. They need many more waves to mean much.
 
 **Pitfalls.** The states must hold the same nodes. A tie hidden in a
 state (filtered out) counts as no tie. Fits that use `Cross` or `Change`
@@ -2402,6 +2443,208 @@ swing between near-empty and dense networks and stop short of its
 targets: check `fit.trace` and `ergmDiagnostics(fit)` before reporting
 it. After `ranges=true` the graph holds every tie that was ever on; use
 `loadState` or `showTime` before simulating from it again.
+
+## Is reciprocity or transitivity driving change? [Advanced]{.level}
+
+**You have** the same people's ties observed at several times. **You
+want** to know why each person changed their ties: to return a tie, to
+join their friends' friends, or both.
+
+::: ingredients
+**Ingredients:** `sampson.gdf` · `saveState` · `saom` · `simulateSAOM`
+:::
+
+A stochastic actor-oriented model (SAOM; Snijders 2001, as in RSiena)
+sees change from the people's side. Between two times each monk now
+and then gets a chance to change one tie: add one, drop one, or leave
+things as they are. He picks the option that makes his ties look best
+to him, with some noise. The model's *effects* say what "best" means,
+and fitting the model finds how much each one counts. Save Sampson's
+three times as states, as for the TERGM:
+
+```python
+makeFromGDF("sampson.gdf")
+saveState("all")
+for k, wave in enumerate([like1, like2, like3], 1):
+    loadState("all")
+    remove(wave == false);
+    saveState("w%d" % k)
+```
+
+Fit the three basic effects:
+
+```python
+s = saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], seed=1)
+s
+```
+
+It takes well under a second. The fit warns that the convergence
+t-ratio of transitive triplets, −0.14, is above 0.1, so run it again from
+where it stopped:
+
+```python
+s = saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], seed=1, start=s)
+s
+```
+
+Now every t-ratio is below 0.05 and the overall maximum convergence
+ratio is 0.07, well under the 0.25 that counts as converged. The
+estimates hardly moved. Read them one at a time:
+
+- The rates, 3.62 and 2.63, are how many chances to change a tie each
+  monk had on average between the first and second time and between the
+  second and third. 42 and 33 ties changed.
+- `outdegree`, −1.48 (s.e. 0.20), is the value of a tie that has nothing
+  else going for it. It is negative: a monk doesn't name others freely.
+- `recip`, 1.28 (s.e. 0.27), is what a tie gains when the other monk
+  already names him. A returned tie almost breaks even (−1.48 + 1.28 =
+  −0.20). Faced with two monks alike in every other way, he is
+  e^1.28^ ≈ 3.6 times as likely to pick the one who names him.
+- `transTrip`, 0.27 (s.e. 0.10), is what a tie gains for each monk he
+  already names who also names the new one. Three such go-betweens add
+  0.80.
+
+So both matter, and reciprocity more: each estimate is well beyond twice
+its standard error (4.7 times for `recip`, 2.6 for `transTrip`), and one
+returned tie is worth almost five shared friends.
+
+**How it works.** `saom` simulates the changes from each time to the
+next many times, one small step after another, and adjusts the effects
+until the simulated changes match what Sampson saw, on average, in the
+statistics the effects count (the method of moments, with RSiena's three
+phases). The standard errors come from the spread of the simulations.
+The *convergence t-ratio* of an effect is how far its simulated
+statistic sits from the observed one, in standard deviations; the
+overall maximum convergence ratio does the same for all of them
+together. Above 0.25 the estimates can't be trusted yet; `start=` goes
+on from an earlier fit.
+
+**Variations.** `creation(recip)` adds a separate effect for making a
+tie and `maintenance(recip)` one for keeping it. Here
+`saom(outdegree + recip + creation(recip) + transTrip, ...)` gives
+`recip` 0.84 and `creation(recip)` 0.85, with standard errors of 0.64
+and 1.15: 75 changes among 18 monks are too few to tell making from
+keeping. `cycle3` asks whether ties run round in circles (A names B, B
+names C, C names A); here it is −0.22 (s.e. 0.20), no sign of it.
+`simulateSAOM(s, seed=2)` runs the fitted model from each time to the
+next, saves the results as states `sim2` and `sim3`, and lists the
+changes: 40 and 35 ties, against 42 and 33 in the data. Compare them
+with `stateGallery(["w2", "sim2", "w3", "sim3"])` or `morph("sim3")`.
+
+**Pitfalls.** The estimates are from simulations and move a little
+with `seed=`: seeds 2 to 4 give `recip` 1.27 to 1.29 and `transTrip`
+0.27 to 0.28. Sampson asked for each monk's top three, so how many each
+named was fixed by the question, not chosen; the model doesn't know
+that, and `outdegree` takes it up. A SAOM's `recip` is not the TERGM's
+`mutual`: one is a person's preference at a choice, the other a count
+over the whole network, so their sizes can't be compared.
+
+**See also.** [How do ties form, and how long do they last?
+(TERGM)](#how-do-ties-form-and-how-long-do-they-last-tergm-advanced) and
+[Do friends become alike, or do alike people become
+friends?](#do-friends-become-alike-or-do-alike-people-become-friends-advanced).
+
+## Do friends become alike, or do alike people become friends? [Advanced]{.level}
+
+**You have** friendships and a behaviour, both observed at several
+times. **You want** to know whether people pick friends who behave as
+they do (selection), or come to behave like the friends they have
+(influence).
+
+::: ingredients
+**Ingredients:** `loadStatnetData` · `saveState` · `saom` · `Behaviour` · `simulateSAOM`
+:::
+
+Fifty girls at a school in Glasgow named their best friends three times,
+a year apart, from age 13, and said how often they drank alcohol, from
+1 (never) to 5 (more than once a week). This excerpt of the Teenage
+Friends and Lifestyle Study comes with RSiena; `loadStatnetData`
+downloads it the first time and keeps it. The three friendship networks
+are `s501` to `s503` and the drinking is a 50 × 3 table, `s50a`. Save
+each time as a state, with that year's drinking in a node field:
+
+```python
+drinking = loadStatnetData("s50a")
+for k in [1, 2, 3]:
+    loadStatnetData("s50%d" % k);
+    addNodeField("alcohol", INT, 0)
+    for n in g.nodes:
+        n.alcohol = drinking[int(n.name) - 1]["V%d" % k]
+    saveState("w%d" % k)
+```
+
+Both can happen at once, and each hides the other: friends who drink
+alike could have chosen each other for it, or grown alike. A SAOM lets
+the network and the behaviour change together, one step at a time, and
+estimates both. `simX(alcohol)` is selection: a friend whose drinking is
+like one's own is worth more. `Behaviour(alcohol, ...)` lets each girl
+move her drinking a step up or down, and its `avSim` is influence: a
+step that brings her closer to her friends is worth more.
+
+```python
+s = saom(outdegree + recip + transTrip + egoX(alcohol) + altX(alcohol) + simX(alcohol) + Behaviour(alcohol, linear + quad + avSim), waves=["w1", "w2", "w3"], seed=1)
+s
+```
+
+It takes about 3 seconds, and the overall maximum convergence ratio is
+0.13. The network effects read as in the previous recipe (`outdegree`
+−2.76, `recip` 2.37, `transTrip` 0.62). Now the two questions:
+
+- Selection: `simX(alcohol)` is 1.38 (s.e. 0.62), more than twice its
+  standard error. Girls prefer friends who drink about as much as they
+  do. `egoX` (0.05) and `altX` (−0.06) are near zero: heavier drinkers
+  neither name more friends nor are named more.
+- Influence: `avSim` is 3.92 (s.e. 2.19), 1.8 standard errors. Girls
+  move toward their friends' drinking, but the evidence is weaker: a
+  test at the usual 5% would not call it.
+
+The behaviour's own terms describe the drift: `linear`, 0.37 (s.e. 0.17),
+says drinking tends to rise with age; `quad`, −0.07, is close to zero.
+Each girl had about 1.3 chances to change her drinking in the first
+year and 1.8 in the second. So both happen here, and selection is the
+clearer. RSiena gives the same estimates, within a fraction of a
+standard error.
+
+**How it works.** Each girl gets chances to change a friendship and,
+separately, chances to change her drinking by one step, each at its own
+rate. At a friendship chance the effects of the network part decide;
+at a drinking chance those inside `Behaviour(...)` do. Because both
+run in the same simulation, a girl's drinking at the moment she picks a
+friend is the drinking she has then, and the friends she copies are the
+friends she has then, so the model can tell the two stories apart where
+a single snapshot can't. `simX` and `avSim` use similarity scaled to the
+range of the values (1 for the same level, 0 for 1 against 5), minus
+its average.
+
+**Variations.** Run the fitted model forward and look at what it makes:
+
+```python
+simulateSAOM(s, seed=1)
+rows = []
+for wave in ["w3", "sim3"]:
+    loadState(wave)
+    rows.append(dict(state=wave, **{"level %d" % k: len(alcohol == k) for k in range(1, 6)}))
+rows >> table
+```
+
+The simulated third year has 3, 10, 22, 7 and 8 girls at the five
+levels, against 1, 9, 17, 17 and 6 in the data. That is one run: the
+model matches the data on average, not in every draw. `alcohol >>
+color` then `morph("sim3")` shows ties and colours change together, and
+`stateGallery(["w2", "sim2", "w3", "sim3"])` puts data and simulation
+side by side. `avAlt` (friends' average level, instead of similarity)
+and `totSim` (similarity summed, not averaged) are other forms of
+influence; `fix(avSim, 0)` inside `Behaviour` fits the model without
+influence.
+
+**Pitfalls.** Estimates vary a little from seed to seed: seeds 2 and 3
+give `simX` 1.40 and 1.41, `avSim` 4.05 and 4.03, with standard errors
+moving more (2.15 to 2.71 for `avSim`). Raise `phase3=` before quoting
+a standard error. `totSim` estimates differ from RSiena 1.6.6's by
+design: GUESS follows the RSiena manual's definition, and RSiena's
+program appears to compute it differently (see docs/SAOM_PLAN.md).
+Fifty girls and three times is a small panel: a non-significant
+influence effect is weak evidence of no influence.
 
 ## Count a pattern only where it matters (ERGM operators) [Advanced]{.level}
 
@@ -2727,7 +2970,7 @@ centralization, its E-I index. **You want** to know whether it is high
 for a network of this size, or only what any network like it would show.
 
 ::: ingredients
-**Ingredients:** `karate.gdf` · `cugTest`
+**Ingredients:** `karate.gdf` · `cugTest` · `sampson.gdf` · `makeUMAN`
 :::
 
 ```python
@@ -2752,6 +2995,31 @@ having many ties. Its E-I index, −0.72, is far below both models (about
 `"components"` and `"centralization"`, or with `field=`, `"eiIndex"` and
 `"assortativity"`. A function of a networkx graph works too:
 `cugTest(lambda G: max(dict(G.degree()).values()))`.
+
+A directed network has one more thing to hold fixed: how many pairs
+are mutual, one-way and empty (the dyad census). `makeUMAN` draws
+random networks with exactly those counts, as sna's `rguman` does. Is
+the closure among Sampson's monks at the last time more than their
+reciprocity gives?
+
+```python
+makeFromGDF("sampson.gdf")
+remove(like3 == false);
+census = dyadCensus()
+observed = transitivity(directed=true)
+null = []
+for k in range(200):
+    makeUMAN(18, census["mutual"], census["asymmetric"], census["null"], exact=true, seed=k, layout=false)
+    null.append(transitivity(directed=true))
+census, round(observed, 2), round(sum(null) / 200, 2), sum(x >= observed for x in null)
+```
+
+Of the 153 pairs, 15 are mutual, 26 one-way and 112 empty. Of the
+monks' two-step paths (A names B, B names C), 35% close (A names C).
+The random networks with the same census close 18% on average, about
+the density (56 of 306 possible ties), and none of the 200 reach 35%
+(p < 0.005). Reciprocity doesn't explain the closure. The loop leaves
+the last random network on screen; load the data again to go on.
 
 **Pitfalls.** A model can't test what it holds fixed.
 `cugTest("centralization")` gives p = 1 under the `degrees` model,
@@ -3998,7 +4266,7 @@ send many ties, some receive many, and ties tend to be returned.
 
 ```python
 makeFromGDF("adamic-glance.gdf")
-fit = ergm("edges + sender + receiver + mutual", estimate="MPLE")
+fit = ergm(edges + sender + receiver + mutual, estimate="MPLE")
 [(k, round(v, 2)) for k, v in fit.coef.items() if not k.startswith(("sender", "receiver"))] >> table(columns=["term", "coefficient"])
 top = sorted(((v, k) for k, v in fit.coef.items() if k.startswith("receiver")), reverse=True)[:3]
 [(g.nodes[k[len("receiver."):]], round(v, 2)) for v, k in top] >> table(columns=["blog", "receiver effect"])
@@ -4017,7 +4285,7 @@ Monthly.
 **Pitfalls.** With `mutual` the model isn't dyad-independent, so MPLE is
 an approximation. The exact fit uses MCMC, which with 80 coefficients
 needs a longer chain than the default:
-`ergm("edges + sender + receiver + mutual", samples=2000, burnin=20000, interval=200)`
+`ergm(edges + sender + receiver + mutual, samples=2000, burnin=20000, interval=200)`
 gives edges −2.11 and mutual 1.97 here. Without `mutual`, MPLE is the
 exact maximum likelihood.
 

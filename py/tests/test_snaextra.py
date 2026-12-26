@@ -177,7 +177,7 @@ CONS = {
 def test_consensus(method):
     s = graph(None, 6, reports=CSS)
     val(s, f"consensus(reporter, {method!r})")
-    close(matrix(s, "consensus", 6), CONS[method], 1e-6)
+    close(matrix(s, "agreement", 6), CONS[method], 1e-6)
 
 
 def test_bbnam_fixed():

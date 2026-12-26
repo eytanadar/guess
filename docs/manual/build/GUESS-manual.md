@@ -3019,14 +3019,14 @@ from the reference model, as statnet reports it, so compare it only
 between models with the same reference. `ergmGOF` checks the model's own
 statistics, then the degrees, shared partners and distances of the
 nonzero ties. `simulateERGM` writes simulated counts into the field;
-`simulateERGM("sum + nonzero", coef=[0.3, -1], response="weight",
-count=1000, monitor="transitiveweights")` draws from a model at chosen
+`simulateERGM(sum + nonzero, coef=[0.3, -1], response="weight",
+count=1000, monitor=transitiveweights)` draws from a model at chosen
 coefficients (`reference=` as in `ergm`) and tabulates each draw's
 statistics, the monitor terms after the model's.
 
 ```python
 makeFromGDF("karate.gdf")                 # weight: contexts two members share
-f = ergm("sum + nonzero + nodematch(club)", response="weight", samples=200)
+f = ergm(sum + nonzero + nodematch(club), response="weight", samples=200)
 f.coef["nodematch.sum.club"]              # stronger ties within a club
 makeFromGDF("sample.gdf")
 ```
@@ -3113,10 +3113,10 @@ and `simulateERGM` writes simulated layers into the edge field.
 
 ```python
 makeFromGDF("org-hightech.gdf")           # relation: advice, friends, reports
-ergmStats("L(edges, advice & friends) + mutualL([advice, friends])", layers=relation)
-f = ergm("L(edges, advice) + L(edges, friends) + L(edges, reports) + CMBL()", layers=relation, samples=100)
+ergmStats(L(edges, advice & friends) + mutualL([advice, friends]), layers=relation)
+f = ergm(L(edges, advice) + L(edges, friends) + L(edges, reports) + CMBL(), layers=relation, samples=100)
 makeFromGDF("emon.gdf")                   # network: 7 emergencies
-f = ergm("N(edges, ~log(n)) + N(nodematch(sponsorship))", networks=network)
+f = ergm(N(edges, ~log(n)) + N(nodematch(sponsorship)), networks=network)  # after ~, n is the size
 f.coef["N(log(n))~edges"]                 # bigger networks are sparser
 makeFromGDF("sample.gdf")
 ```
@@ -7905,6 +7905,33 @@ table of the nodes with any brokerage, most first.
 - `field`: the node field giving each node's group
 - `name`: the prefix of the fields the roles are stored in
 
+### `btergm(formula, states=None, R=500, seed=0)`
+
+Fits a temporal ERGM to a panel of networks by bootstrapped
+pseudolikelihood, as statnet's btergm (Desmarais & Cranmer 2012;
+Leifeld, Cranmer & Desmarais 2018). Each wave is a saved state of
+the graph; the model's terms are counted on each wave (node fields
+as saved there) and one logistic pseudolikelihood is fitted over
+all of them. The confidence intervals come from refitting on
+time steps drawn with replacement, R times (percentile intervals),
+which, unlike the MPLE's own standard errors, allow for the
+dependence between ties. Besides ergm's terms the formula takes
+btergm's temporal ones: memory(type=...) (ties carried over from
+the wave before), delrecip (reciprocity a wave later) and
+timecov(...) (time trends); a lagged term drops the first waves
+as outcomes. Prints the estimates and intervals; fit.draws holds
+the bootstrap estimates. ergmGOF(fit) simulates each wave from
+the pooled coefficients and compares it with the observed one.
+
+**Arguments**
+
+- `formula`: the model: ergm terms (dyad-dependent ones too, with fixed decays: gwesp(0.5)) and memory(type="stability", lag=1) ("autoregression", "stability", "innovation" or "loss"), delrecip(mutuality=false, lag=1), timecov(x, minimum=1, maximum=, transform="t") (an expression in t, e.g. "t^2" or "sqrt(t)"; with a relation x, its interaction with time)
+- `states`: the saved states' names in time order, at least two (default: all, in the order saved)
+- `R`: bootstrap replications
+- `seed`: random seed for the bootstrap
+
+Example: fit = btergm(edges + mutual + memory(type="stability") + delrecip, states=["w1", "w2", "w3"])
+
 ### `bubbleTreeLayout(root=None)`
 
 Draw each component as a Bubble Tree (Grivet et al. 2006) of its
@@ -9081,7 +9108,7 @@ before it and compares the model's statistics, a row per transition
 
 **Arguments**
 
-- `fit`: the result of ergm(...), bergm(...) (each network from its own posterior draw, as Bergm's bgof) or tergm(...), or a model formula with coef=
+- `fit`: the result of ergm(...), bergm(...) (each network from its own posterior draw, as Bergm's bgof), tergm(...) or btergm(...) (each wave simulated from the pooled coefficients, rows "<state>.degree 2"), or a model formula with coef=
 - `samples`: how many networks to simulate
 - `seed`: random seed for the simulation
 - `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
@@ -13541,7 +13568,7 @@ and the schemes of survey and measurement studies (Crane 2018, ch. 3):
 
 Example: sampleGraph(100)
 
-### `saom(formula, waves=None, seed=0, start=None, phase3=1000)`
+### `saom(formula, waves=None, seed=0, start=None, phase3=1000, engine='auto')`
 
 Fits a stochastic actor-oriented model to panel network data, as
 RSiena's siena07: between waves, actors get chances to change one
@@ -13572,6 +13599,7 @@ converged; run again with start=). The rate is a parameter
 - `seed`: random seed
 - `start`: an earlier fit of the same model: start from its estimates and derivatives (RSiena's prevAns)
 - `phase3`: simulations in phase 3 (standard errors, t-ratios)
+- `engine`: the simulator: "auto" (default) the compiled one when there is one here, else Python's; "python" always Python's; "kernel" the compiled one or an error
 
 Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])
 
@@ -14015,7 +14043,7 @@ the events as (sender, receiver, time), prefix included.
 
 Example: simulateEvents(fit, coef={"PSAB-BA": 0}, seed=1)
 
-### `simulateSAOM(fit, seed=0, save=None)`
+### `simulateSAOM(fit, seed=0, save=None, engine='auto')`
 
 Simulates the changes between waves from a saom(...) fit: each
 period starts from its observed wave and runs the fitted ministeps,
@@ -14030,6 +14058,7 @@ behaviour steps) changed in the data and in the simulation.
 - `fit`: the result of saom(...)
 - `seed`: random seed
 - `save`: the start of the saved states' names (default "sim")
+- `engine`: "auto", "python" or "kernel", as saom's
 
 Example: simulateSAOM(s, save="sim")
 
@@ -16364,7 +16393,7 @@ One network from several informants' reports of the same network
 (cognitive social structures, Krackhardt 1987; sna's consensus). Each
 edge is one report, its observer named in the edge field by. Opens the
 result in a new tab, its edges carrying the value in the field
-consensus; use() goes back. Returns the observers' weights for the
+agreement; use() goes back. Returns the observers' weights for the
 reweighting methods (else None).
 
 **Arguments**
@@ -22847,6 +22876,13 @@ simulateERGM(f, count=5, popsize=2000)
 ```python
 f = bergm(edges + kstar(2), iterations=2000)
 ergmDiagnostics(f)
+ergmGOF(f)
+```
+
+**Panel networks by bootstrapped pseudolikelihood (btergm)**
+
+```python
+f = btergm(edges + mutual + memory(type='stability') + delrecip + timecov, states=['w1', 'w2', 'w3'], R=500)
 ergmGOF(f)
 ```
 

@@ -107,8 +107,9 @@ RSiena's except cycle3 (RSiena reports a third of the sum of the actors' statist
 estimates), and the sqrt degree effects (ours are RSiena's internal parameter 1, its default
 for outPopSqrt/inActSqrt is 0, the start-of-period degrees). The creation and maintenance
 statistics of non-dyadic effects differed too; fixed in step 2 (see there). Degree-dependent
-rate effects wait for step 4. The ministep loop is numpy, one step for all runs at once:
-an s50 fit takes 20-30 s (RSiena about 7 s).
+rate effects wait for step 4. The ministeps run in the compiled kernel (docs/WASM_PLAN.md,
+phase 4; numpy, one step for all runs at once, is the fallback): an s50 fit takes about 2 s
+in CPython and 3 s in the page (numpy: 27 s and 56 s; RSiena about 7 s).
 - **Data model.** Waves as saved states of one graph; the outcome is a
   directed 0/1 network on a fixed set of actors. Check that consecutive
   waves differ (and warn when a wave pair has very few changes, as RSiena
@@ -183,7 +184,8 @@ egoX/altX/simX alcohol; behaviour linear, quad, avSim; 5 seeds each, `cond=FALSE
 
 Estimates within 0.07 s.e., s.e. within 10%, overall maximum convergence ratios 0.12-0.19
 (RSiena 0.14-0.17), convergence t-ratios at most 0.104 (RSiena 0.079). An s50 co-evolution
-fit takes about 60 s (RSiena 11 s): the same numpy ministep loop, now with 13 parameters.
+fit takes about 3.5 s in CPython and 4.3 s in the page with the compiled kernel (numpy: 63 s
+and 125 s; RSiena 11 s).
 Deviations:
 - totSim: with linear + quad + totSim RSiena stops on 6 of 8 seeds (the behaviour rate
   passes thetaBound = 50); its 2 converged runs give behaviour rates 3.6/5.4 (s.e. 4-6),

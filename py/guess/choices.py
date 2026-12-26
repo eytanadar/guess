@@ -62,6 +62,8 @@ FIXED = {
     "ergm.engine": ["auto", "python", "kernel"],
     "ergmGOF.engine": ["auto", "python", "kernel"],
     "simulateERGM.engine": ["auto", "python", "kernel"],
+    "saom.engine": ["auto", "python", "kernel"],
+    "simulateSAOM.engine": ["auto", "python", "kernel"],
     "ergm.reference": ["Poisson", "Binomial(3)", "Geometric", "DiscUnif(0, 3)", "CompleteOrder"],
     "simulateERGM.reference": ["Poisson", "Binomial(3)", "Geometric", "DiscUnif(0, 3)", "CompleteOrder"],
     "ergmm.family": ["Bernoulli", "binomial", "Poisson"],

@@ -4492,12 +4492,12 @@ it, so compare it only between models with the same reference.
 <code>ergmGOF</code> checks the model’s own statistics, then the
 degrees, shared partners and distances of the nonzero ties.
 <code>simulateERGM</code> writes simulated counts into the field;
-<code>simulateERGM(&quot;sum + nonzero&quot;, coef=[0.3, -1], response=&quot;weight&quot;, count=1000, monitor=&quot;transitiveweights&quot;)</code>
+<code>simulateERGM(sum + nonzero, coef=[0.3, -1], response=&quot;weight&quot;, count=1000, monitor=transitiveweights)</code>
 draws from a model at chosen coefficients (<code>reference=</code> as in
 <code>ergm</code>) and tabulates each draw’s statistics, the monitor
 terms after the model’s.</p>
 <div class="sourceCode" id="cb99"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb99-1"><a href="#cb99-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;karate.gdf&quot;</span>)                 <span class="co"># weight: contexts two members share</span></span>
-<span id="cb99-2"><a href="#cb99-2" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> ergm(<span class="st">&quot;sum + nonzero + nodematch(club)&quot;</span>, response<span class="op">=</span><span class="st">&quot;weight&quot;</span>, samples<span class="op">=</span><span class="dv">200</span>)</span>
+<span id="cb99-2"><a href="#cb99-2" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> ergm(<span class="bu">sum</span> <span class="op">+</span> nonzero <span class="op">+</span> nodematch(club), response<span class="op">=</span><span class="st">&quot;weight&quot;</span>, samples<span class="op">=</span><span class="dv">200</span>)</span>
 <span id="cb99-3"><a href="#cb99-3" aria-hidden="true" tabindex="-1"></a>f.coef[<span class="st">&quot;nodematch.sum.club&quot;</span>]              <span class="co"># stronger ties within a club</span></span>
 <span id="cb99-4"><a href="#cb99-4" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;sample.gdf&quot;</span>)</span></code></pre></div>
 <p><strong>Rankings (ergm.rank).</strong> When each node ranks all the
@@ -4588,10 +4588,10 @@ checks each layer’s degrees, shared partners and distances.
 <code>networks=</code> too, and <code>simulateERGM</code> writes
 simulated layers into the edge field.</p>
 <div class="sourceCode" id="cb103"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb103-1"><a href="#cb103-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;org-hightech.gdf&quot;</span>)           <span class="co"># relation: advice, friends, reports</span></span>
-<span id="cb103-2"><a href="#cb103-2" aria-hidden="true" tabindex="-1"></a>ergmStats(<span class="st">&quot;L(edges, advice &amp; friends) + mutualL([advice, friends])&quot;</span>, layers<span class="op">=</span>relation)</span>
-<span id="cb103-3"><a href="#cb103-3" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> ergm(<span class="st">&quot;L(edges, advice) + L(edges, friends) + L(edges, reports) + CMBL()&quot;</span>, layers<span class="op">=</span>relation, samples<span class="op">=</span><span class="dv">100</span>)</span>
+<span id="cb103-2"><a href="#cb103-2" aria-hidden="true" tabindex="-1"></a>ergmStats(L(edges, advice <span class="op">&amp;</span> friends) <span class="op">+</span> mutualL([advice, friends]), layers<span class="op">=</span>relation)</span>
+<span id="cb103-3"><a href="#cb103-3" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> ergm(L(edges, advice) <span class="op">+</span> L(edges, friends) <span class="op">+</span> L(edges, reports) <span class="op">+</span> CMBL(), layers<span class="op">=</span>relation, samples<span class="op">=</span><span class="dv">100</span>)</span>
 <span id="cb103-4"><a href="#cb103-4" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;emon.gdf&quot;</span>)                   <span class="co"># network: 7 emergencies</span></span>
-<span id="cb103-5"><a href="#cb103-5" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> ergm(<span class="st">&quot;N(edges, ~log(n)) + N(nodematch(sponsorship))&quot;</span>, networks<span class="op">=</span>network)</span>
+<span id="cb103-5"><a href="#cb103-5" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> ergm(N(edges, <span class="op">~</span>log(n)) <span class="op">+</span> N(nodematch(sponsorship)), networks<span class="op">=</span>network)  <span class="co"># after ~, n is the size</span></span>
 <span id="cb103-6"><a href="#cb103-6" aria-hidden="true" tabindex="-1"></a>f.coef[<span class="st">&quot;N(log(n))~edges&quot;</span>]                 <span class="co"># bigger networks are sparser</span></span>
 <span id="cb103-7"><a href="#cb103-7" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;sample.gdf&quot;</span>)</span></code></pre></div>
 <p><strong>Latent space models.</strong> <code>latentSpace()</code>
@@ -10927,6 +10927,37 @@ table of the nodes with any brokerage, most first.</p>
 <li><code>name</code>: the prefix of the fields the roles are stored
 in</li>
 </ul>
+<h3 id="btergmformula-statesnone-r500-seed0"><code>btergm(formula, states=None, R=500, seed=0)</code></h3>
+<p>Fits a temporal ERGM to a panel of networks by bootstrapped
+pseudolikelihood, as statnet’s btergm (Desmarais &amp; Cranmer 2012;
+Leifeld, Cranmer &amp; Desmarais 2018). Each wave is a saved state of
+the graph; the model’s terms are counted on each wave (node fields as
+saved there) and one logistic pseudolikelihood is fitted over all of
+them. The confidence intervals come from refitting on time steps drawn
+with replacement, R times (percentile intervals), which, unlike the
+MPLE’s own standard errors, allow for the dependence between ties.
+Besides ergm’s terms the formula takes btergm’s temporal ones:
+memory(type=…) (ties carried over from the wave before), delrecip
+(reciprocity a wave later) and timecov(…) (time trends); a lagged term
+drops the first waves as outcomes. Prints the estimates and intervals;
+fit.draws holds the bootstrap estimates. ergmGOF(fit) simulates each
+wave from the pooled coefficients and compares it with the observed
+one.</p>
+<p><strong>Arguments</strong></p>
+<ul>
+<li><code>formula</code>: the model: ergm terms (dyad-dependent ones
+too, with fixed decays: gwesp(0.5)) and memory(type=“stability”, lag=1)
+(“autoregression”, “stability”, “innovation” or “loss”),
+delrecip(mutuality=false, lag=1), timecov(x, minimum=1, maximum=,
+transform=“t”) (an expression in t, e.g. “t^2” or “sqrt(t)”; with a
+relation x, its interaction with time)</li>
+<li><code>states</code>: the saved states’ names in time order, at least
+two (default: all, in the order saved)</li>
+<li><code>R</code>: bootstrap replications</li>
+<li><code>seed</code>: random seed for the bootstrap</li>
+</ul>
+<p>Example: fit = btergm(edges + mutual + memory(type=“stability”) +
+delrecip, states=[“w1”, “w2”, “w3”])</p>
 <h3 id="bubbletreelayoutrootnone"><code>bubbleTreeLayout(root=None)</code></h3>
 <p>Draw each component as a Bubble Tree (Grivet et al. 2006) of its
 breadth-first spanning tree: every node sits at the center of a circle
@@ -12234,8 +12265,9 @@ Form~edges”). Returns the table.</p>
 <p><strong>Arguments</strong></p>
 <ul>
 <li><code>fit</code>: the result of ergm(…), bergm(…) (each network from
-its own posterior draw, as Bergm’s bgof) or tergm(…), or a model formula
-with coef=</li>
+its own posterior draw, as Bergm’s bgof), tergm(…) or btergm(…) (each
+wave simulated from the pooled coefficients, rows “<state>.degree 2”),
+or a model formula with coef=</li>
 <li><code>samples</code>: how many networks to simulate</li>
 <li><code>seed</code>: random seed for the simulation</li>
 <li><code>coef</code>: the coefficients of a formula given as fit, one
@@ -16716,7 +16748,7 @@ sample)</li>
 “traceroute” (default: 1 and 3)</li>
 </ul>
 <p>Example: sampleGraph(100)</p>
-<h3 id="saomformula-wavesnone-seed0-startnone-phase31000"><code>saom(formula, waves=None, seed=0, start=None, phase3=1000)</code></h3>
+<h3 id="saomformula-wavesnone-seed0-startnone-phase31000-engineauto"><code>saom(formula, waves=None, seed=0, start=None, phase3=1000, engine=&#39;auto&#39;)</code></h3>
 <p>Fits a stochastic actor-oriented model to panel network data, as
 RSiena’s siena07: between waves, actors get chances to change one tie at
 a time and pick the change (or none) that raises their objective
@@ -16749,6 +16781,9 @@ each, directed ties); default: the graph from makeFromWaves</li>
 estimates and derivatives (RSiena’s prevAns)</li>
 <li><code>phase3</code>: simulations in phase 3 (standard errors,
 t-ratios)</li>
+<li><code>engine</code>: the simulator: “auto” (default) the compiled
+one when there is one here, else Python’s; “python” always Python’s;
+“kernel” the compiled one or an error</li>
 </ul>
 <p>Example: s = saom(outdegree + recip + transTrip + cycle3,
 waves=[“w1”, “w2”, “w3”])</p>
@@ -17230,7 +17265,7 @@ the fit’s, else every node in the graph</li>
 <li><code>seed</code>: random seed</li>
 </ul>
 <p>Example: simulateEvents(fit, coef={“PSAB-BA”: 0}, seed=1)</p>
-<h3 id="simulatesaomfit-seed0-savenone"><code>simulateSAOM(fit, seed=0, save=None)</code></h3>
+<h3 id="simulatesaomfit-seed0-savenone-engineauto"><code>simulateSAOM(fit, seed=0, save=None, engine=&#39;auto&#39;)</code></h3>
 <p>Simulates the changes between waves from a saom(…) fit: each period
 starts from its observed wave and runs the fitted ministeps, and the
 network it reaches is saved as a state (save + the wave’s number: sim2,
@@ -17244,6 +17279,7 @@ data and in the simulation.</p>
 <li><code>seed</code>: random seed</li>
 <li><code>save</code>: the start of the saved states’ names (default
 “sim”)</li>
+<li><code>engine</code>: “auto”, “python” or “kernel”, as saom’s</li>
 </ul>
 <p>Example: simulateSAOM(s, save=“sim”)</p>
 <h3 id="simulatetergmfit-steps10-coefnone-monitornone-savetrue-seed0-rangesfalse"><code>simulateTERGM(fit, steps=10, coef=None, monitor=None, save=True, seed=0, ranges=False)</code></h3>
@@ -19595,7 +19631,7 @@ unlikely</li>
 (cognitive social structures, Krackhardt 1987; sna’s consensus). Each
 edge is one report, its observer named in the edge field by. Opens the
 result in a new tab, its edges carrying the value in the field
-consensus; use() goes back. Returns the observers’ weights for the
+agreement; use() goes back. Returns the observers’ weights for the
 reweighting methods (else None).</p>
 <p><strong>Arguments</strong></p>
 <ul>
@@ -24701,180 +24737,184 @@ model)</strong></p>
 <div class="sourceCode" id="cb639"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb639-1"><a href="#cb639-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> bergm(edges <span class="op">+</span> kstar(<span class="dv">2</span>), iterations<span class="op">=</span><span class="dv">2000</span>)</span>
 <span id="cb639-2"><a href="#cb639-2" aria-hidden="true" tabindex="-1"></a>ergmDiagnostics(f)</span>
 <span id="cb639-3"><a href="#cb639-3" aria-hidden="true" tabindex="-1"></a>ergmGOF(f)</span></code></pre></div>
+<p><strong>Panel networks by bootstrapped pseudolikelihood
+(btergm)</strong></p>
+<div class="sourceCode" id="cb640"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb640-1"><a href="#cb640-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> btergm(edges <span class="op">+</span> mutual <span class="op">+</span> memory(<span class="bu">type</span><span class="op">=</span><span class="st">&#39;stability&#39;</span>) <span class="op">+</span> delrecip <span class="op">+</span> timecov, states<span class="op">=</span>[<span class="st">&#39;w1&#39;</span>, <span class="st">&#39;w2&#39;</span>, <span class="st">&#39;w3&#39;</span>], R<span class="op">=</span><span class="dv">500</span>)</span>
+<span id="cb640-2"><a href="#cb640-2" aria-hidden="true" tabindex="-1"></a>ergmGOF(f)</span></code></pre></div>
 <p><strong>Latent space clusters and random effects
 (latentnet)</strong></p>
-<div class="sourceCode" id="cb640"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb640-1"><a href="#cb640-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> ergmm(euclidean(d<span class="op">=</span><span class="dv">2</span>, G<span class="op">=</span><span class="dv">3</span>) <span class="op">+</span> rreceiver)</span>
-<span id="cb640-2"><a href="#cb640-2" aria-hidden="true" tabindex="-1"></a>pieChart([latent_p0, latent_p1, latent_p2])</span>
-<span id="cb640-3"><a href="#cb640-3" aria-hidden="true" tabindex="-1"></a>ergmDiagnostics(f)</span></code></pre></div>
+<div class="sourceCode" id="cb641"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb641-1"><a href="#cb641-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> ergmm(euclidean(d<span class="op">=</span><span class="dv">2</span>, G<span class="op">=</span><span class="dv">3</span>) <span class="op">+</span> rreceiver)</span>
+<span id="cb641-2"><a href="#cb641-2" aria-hidden="true" tabindex="-1"></a>pieChart([latent_p0, latent_p1, latent_p2])</span>
+<span id="cb641-3"><a href="#cb641-3" aria-hidden="true" tabindex="-1"></a>ergmDiagnostics(f)</span></code></pre></div>
 <p><strong>Panel networks: friends over waves (SAOM,
 RSiena)</strong></p>
-<div class="sourceCode" id="cb641"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb641-1"><a href="#cb641-1" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> saom(outdegree <span class="op">+</span> recip <span class="op">+</span> transTrip <span class="op">+</span> cycle3 <span class="op">+</span> simX(smoke), waves<span class="op">=</span>[<span class="st">&#39;w1&#39;</span>, <span class="st">&#39;w2&#39;</span>, <span class="st">&#39;w3&#39;</span>])</span>
-<span id="cb641-2"><a href="#cb641-2" aria-hidden="true" tabindex="-1"></a>saom(s.model <span class="op">+</span> inPopSqrt, waves<span class="op">=</span>[<span class="st">&#39;w1&#39;</span>, <span class="st">&#39;w2&#39;</span>, <span class="st">&#39;w3&#39;</span>])</span>
-<span id="cb641-3"><a href="#cb641-3" aria-hidden="true" tabindex="-1"></a>saom(outdegree <span class="op">+</span> recip <span class="op">+</span> transTrip <span class="op">+</span> egoX(drink) <span class="op">+</span> altX(drink) <span class="op">+</span> simX(drink) <span class="op">+</span> Behaviour(drink, linear <span class="op">+</span> quad <span class="op">+</span> avSim), waves<span class="op">=</span>[<span class="st">&#39;w1&#39;</span>, <span class="st">&#39;w2&#39;</span>, <span class="st">&#39;w3&#39;</span>])</span>
-<span id="cb641-4"><a href="#cb641-4" aria-hidden="true" tabindex="-1"></a>simulateSAOM(s)</span></code></pre></div>
+<div class="sourceCode" id="cb642"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb642-1"><a href="#cb642-1" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> saom(outdegree <span class="op">+</span> recip <span class="op">+</span> transTrip <span class="op">+</span> cycle3 <span class="op">+</span> simX(smoke), waves<span class="op">=</span>[<span class="st">&#39;w1&#39;</span>, <span class="st">&#39;w2&#39;</span>, <span class="st">&#39;w3&#39;</span>])</span>
+<span id="cb642-2"><a href="#cb642-2" aria-hidden="true" tabindex="-1"></a>saom(s.model <span class="op">+</span> inPopSqrt, waves<span class="op">=</span>[<span class="st">&#39;w1&#39;</span>, <span class="st">&#39;w2&#39;</span>, <span class="st">&#39;w3&#39;</span>])</span>
+<span id="cb642-3"><a href="#cb642-3" aria-hidden="true" tabindex="-1"></a>saom(outdegree <span class="op">+</span> recip <span class="op">+</span> transTrip <span class="op">+</span> egoX(drink) <span class="op">+</span> altX(drink) <span class="op">+</span> simX(drink) <span class="op">+</span> Behaviour(drink, linear <span class="op">+</span> quad <span class="op">+</span> avSim), waves<span class="op">=</span>[<span class="st">&#39;w1&#39;</span>, <span class="st">&#39;w2&#39;</span>, <span class="st">&#39;w3&#39;</span>])</span>
+<span id="cb642-4"><a href="#cb642-4" aria-hidden="true" tabindex="-1"></a>simulateSAOM(s)</span></code></pre></div>
 <p><strong>Box plots and density curves</strong></p>
-<div class="sourceCode" id="cb642"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb642-1"><a href="#cb642-1" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> simulateEGP(edges <span class="op">+</span> triangle, coef<span class="op">=</span>[<span class="op">-</span><span class="dv">2</span>, <span class="fl">0.1</span>], events<span class="op">=</span><span class="dv">150</span>, checkpoints<span class="op">=</span><span class="dv">25</span>, runs<span class="op">=</span><span class="dv">25</span>, save<span class="op">=</span>false)</span>
-<span id="cb642-2"><a href="#cb642-2" aria-hidden="true" tabindex="-1"></a>plotBox(t, [<span class="st">&#39;edges&#39;</span>, <span class="st">&#39;triangle&#39;</span>], by<span class="op">=</span><span class="st">&#39;events&#39;</span>)</span>
-<span id="cb642-3"><a href="#cb642-3" aria-hidden="true" tabindex="-1"></a>plotDensity(t, <span class="st">&#39;edges&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb643"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb643-1"><a href="#cb643-1" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> simulateEGP(edges <span class="op">+</span> triangle, coef<span class="op">=</span>[<span class="op">-</span><span class="dv">2</span>, <span class="fl">0.1</span>], events<span class="op">=</span><span class="dv">150</span>, checkpoints<span class="op">=</span><span class="dv">25</span>, runs<span class="op">=</span><span class="dv">25</span>, save<span class="op">=</span>false)</span>
+<span id="cb643-2"><a href="#cb643-2" aria-hidden="true" tabindex="-1"></a>plotBox(t, [<span class="st">&#39;edges&#39;</span>, <span class="st">&#39;triangle&#39;</span>], by<span class="op">=</span><span class="st">&#39;events&#39;</span>)</span>
+<span id="cb643-3"><a href="#cb643-3" aria-hidden="true" tabindex="-1"></a>plotDensity(t, <span class="st">&#39;edges&#39;</span>)</span></code></pre></div>
 <p><strong>ERGM GOF plot (statnet’s plot(gof))</strong></p>
-<div class="sourceCode" id="cb643"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb643-1"><a href="#cb643-1" aria-hidden="true" tabindex="-1"></a>ergmGOF(f, chart<span class="op">=</span>true)</span></code></pre></div>
+<div class="sourceCode" id="cb644"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb644-1"><a href="#cb644-1" aria-hidden="true" tabindex="-1"></a>ergmGOF(f, chart<span class="op">=</span>true)</span></code></pre></div>
 <p><strong>ERGM: transitive ties, mixing cells, degree by
 group</strong></p>
-<div class="sourceCode" id="cb644"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb644-1"><a href="#cb644-1" aria-hidden="true" tabindex="-1"></a>ergm(<span class="st">&#39;edges + mutual + transitiveties + cyclicalties&#39;</span>)</span>
-<span id="cb644-2"><a href="#cb644-2" aria-hidden="true" tabindex="-1"></a>ergmStats(<span class="st">&#39;mm(grade, levels2=true) + degree([0, 1], by=sex) + absdiff(age, pow=2)&#39;</span>)</span>
-<span id="cb644-3"><a href="#cb644-3" aria-hidden="true" tabindex="-1"></a>ergm(<span class="st">&#39;edges + nodefactor(race, levels=-LARGEST)&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb645"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb645-1"><a href="#cb645-1" aria-hidden="true" tabindex="-1"></a>ergm(<span class="st">&#39;edges + mutual + transitiveties + cyclicalties&#39;</span>)</span>
+<span id="cb645-2"><a href="#cb645-2" aria-hidden="true" tabindex="-1"></a>ergmStats(<span class="st">&#39;mm(grade, levels2=true) + degree([0, 1], by=sex) + absdiff(age, pow=2)&#39;</span>)</span>
+<span id="cb645-3"><a href="#cb645-3" aria-hidden="true" tabindex="-1"></a>ergm(<span class="st">&#39;edges + nodefactor(race, levels=-LARGEST)&#39;</span>)</span></code></pre></div>
 <p><strong>ERGM for several layers of ties (ergm.multi)</strong></p>
-<div class="sourceCode" id="cb645"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb645-1"><a href="#cb645-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> ergm(<span class="st">&#39;L(edges, advice) + L(edges, friends) + L(mutual, advice &amp; friends) + CMBL()&#39;</span>, layers<span class="op">=</span>relation)</span>
-<span id="cb645-2"><a href="#cb645-2" aria-hidden="true" tabindex="-1"></a>ergmStats(<span class="st">&#39;mutualL([advice, friends]) + twostarL([advice, friends], &quot;out&quot;)&#39;</span>, layers<span class="op">=</span>relation)</span>
-<span id="cb645-3"><a href="#cb645-3" aria-hidden="true" tabindex="-1"></a>ergmGOF(f)</span></code></pre></div>
+<div class="sourceCode" id="cb646"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb646-1"><a href="#cb646-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> ergm(<span class="st">&#39;L(edges, advice) + L(edges, friends) + L(mutual, advice &amp; friends) + CMBL()&#39;</span>, layers<span class="op">=</span>relation)</span>
+<span id="cb646-2"><a href="#cb646-2" aria-hidden="true" tabindex="-1"></a>ergmStats(<span class="st">&#39;mutualL([advice, friends]) + twostarL([advice, friends], &quot;out&quot;)&#39;</span>, layers<span class="op">=</span>relation)</span>
+<span id="cb646-3"><a href="#cb646-3" aria-hidden="true" tabindex="-1"></a>ergmGOF(f)</span></code></pre></div>
 <p><strong>ERGM for several networks at once (ergm.multi)</strong></p>
-<div class="sourceCode" id="cb646"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb646-1"><a href="#cb646-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> ergm(<span class="st">&#39;N(edges + mutual, ~log(n)) + N(nodematch(sponsorship))&#39;</span>, networks<span class="op">=</span>network)</span>
-<span id="cb646-2"><a href="#cb646-2" aria-hidden="true" tabindex="-1"></a>ergmGOF(f, GOF<span class="op">=</span>triangle)</span></code></pre></div>
+<div class="sourceCode" id="cb647"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb647-1"><a href="#cb647-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> ergm(<span class="st">&#39;N(edges + mutual, ~log(n)) + N(nodematch(sponsorship))&#39;</span>, networks<span class="op">=</span>network)</span>
+<span id="cb647-2"><a href="#cb647-2" aria-hidden="true" tabindex="-1"></a>ergmGOF(f, GOF<span class="op">=</span>triangle)</span></code></pre></div>
 <p><strong>Draw many networks from an ERGM</strong></p>
-<div class="sourceCode" id="cb647"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb647-1"><a href="#cb647-1" aria-hidden="true" tabindex="-1"></a>simulateERGM(f, count<span class="op">=</span><span class="dv">100</span>)</span>
-<span id="cb647-2"><a href="#cb647-2" aria-hidden="true" tabindex="-1"></a>simulateERGM(f, count<span class="op">=</span><span class="dv">100</span>, constraints<span class="op">=</span><span class="st">&#39;edges&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb648"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb648-1"><a href="#cb648-1" aria-hidden="true" tabindex="-1"></a>simulateERGM(f, count<span class="op">=</span><span class="dv">100</span>)</span>
+<span id="cb648-2"><a href="#cb648-2" aria-hidden="true" tabindex="-1"></a>simulateERGM(f, count<span class="op">=</span><span class="dv">100</span>, constraints<span class="op">=</span><span class="st">&#39;edges&#39;</span>)</span></code></pre></div>
 <p><strong>Nodes that play the same role</strong></p>
-<div class="sourceCode" id="cb648"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb648-1"><a href="#cb648-1" aria-hidden="true" tabindex="-1"></a>roleClusters(<span class="dv">4</span>)</span>
-<span id="cb648-2"><a href="#cb648-2" aria-hidden="true" tabindex="-1"></a>colorize(role_class)</span>
-<span id="cb648-3"><a href="#cb648-3" aria-hidden="true" tabindex="-1"></a>similarTo(v1, method<span class="op">=</span><span class="st">&#39;role&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb649"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb649-1"><a href="#cb649-1" aria-hidden="true" tabindex="-1"></a>roleClusters(<span class="dv">4</span>)</span>
+<span id="cb649-2"><a href="#cb649-2" aria-hidden="true" tabindex="-1"></a>colorize(role_class)</span>
+<span id="cb649-3"><a href="#cb649-3" aria-hidden="true" tabindex="-1"></a>similarTo(v1, method<span class="op">=</span><span class="st">&#39;role&#39;</span>)</span></code></pre></div>
 <p><strong>How alike are two graphs?</strong></p>
-<div class="sourceCode" id="cb649"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb649-1"><a href="#cb649-1" aria-hidden="true" tabindex="-1"></a>compareGraphs()</span></code></pre></div>
+<div class="sourceCode" id="cb650"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb650-1"><a href="#cb650-1" aria-hidden="true" tabindex="-1"></a>compareGraphs()</span></code></pre></div>
 <p><strong>Bundle edges</strong></p>
-<div class="sourceCode" id="cb650"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb650-1"><a href="#cb650-1" aria-hidden="true" tabindex="-1"></a>bundleEdges()</span></code></pre></div>
+<div class="sourceCode" id="cb651"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb651-1"><a href="#cb651-1" aria-hidden="true" tabindex="-1"></a>bundleEdges()</span></code></pre></div>
 <p><strong>Route edges around nodes</strong></p>
-<div class="sourceCode" id="cb651"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb651-1"><a href="#cb651-1" aria-hidden="true" tabindex="-1"></a>routeEdges()</span>
-<span id="cb651-2"><a href="#cb651-2" aria-hidden="true" tabindex="-1"></a>routeEdges(<span class="st">&#39;ortho&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb652"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb652-1"><a href="#cb652-1" aria-hidden="true" tabindex="-1"></a>routeEdges()</span>
+<span id="cb652-2"><a href="#cb652-2" aria-hidden="true" tabindex="-1"></a>routeEdges(<span class="st">&#39;ortho&#39;</span>)</span></code></pre></div>
 <p><strong>Force-directed edge bundling</strong></p>
-<div class="sourceCode" id="cb652"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb652-1"><a href="#cb652-1" aria-hidden="true" tabindex="-1"></a>bundleEdges(method<span class="op">=</span><span class="st">&#39;fdeb&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb653"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb653-1"><a href="#cb653-1" aria-hidden="true" tabindex="-1"></a>bundleEdges(method<span class="op">=</span><span class="st">&#39;fdeb&#39;</span>)</span></code></pre></div>
 <h3 id="filtering-and-selection">Filtering and selection</h3>
 <p><strong>Show only a core</strong></p>
-<div class="sourceCode" id="cb653"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb653-1"><a href="#cb653-1" aria-hidden="true" tabindex="-1"></a>showOnly(kCore(<span class="dv">3</span>))</span></code></pre></div>
+<div class="sourceCode" id="cb654"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb654-1"><a href="#cb654-1" aria-hidden="true" tabindex="-1"></a>showOnly(kCore(<span class="dv">3</span>))</span></code></pre></div>
 <p><strong>Ego network</strong></p>
-<div class="sourceCode" id="cb654"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb654-1"><a href="#cb654-1" aria-hidden="true" tabindex="-1"></a>showOnly(egoNetwork(v1, <span class="dv">2</span>))</span></code></pre></div>
+<div class="sourceCode" id="cb655"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb655-1"><a href="#cb655-1" aria-hidden="true" tabindex="-1"></a>showOnly(egoNetwork(v1, <span class="dv">2</span>))</span></code></pre></div>
 <p><strong>Largest component</strong></p>
-<div class="sourceCode" id="cb655"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb655-1"><a href="#cb655-1" aria-hidden="true" tabindex="-1"></a>showOnly(giantComponent())</span></code></pre></div>
+<div class="sourceCode" id="cb656"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb656-1"><a href="#cb656-1" aria-hidden="true" tabindex="-1"></a>showOnly(giantComponent())</span></code></pre></div>
 <p><strong>Edges inside communities</strong></p>
-<div class="sourceCode" id="cb656"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb656-1"><a href="#cb656-1" aria-hidden="true" tabindex="-1"></a>showOnly(intraEdges(louvain_class))</span></code></pre></div>
+<div class="sourceCode" id="cb657"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb657-1"><a href="#cb657-1" aria-hidden="true" tabindex="-1"></a>showOnly(intraEdges(louvain_class))</span></code></pre></div>
 <p><strong>Show everything again</strong></p>
-<div class="sourceCode" id="cb657"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb657-1"><a href="#cb657-1" aria-hidden="true" tabindex="-1"></a>showAll()</span></code></pre></div>
+<div class="sourceCode" id="cb658"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb658-1"><a href="#cb658-1" aria-hidden="true" tabindex="-1"></a>showAll()</span></code></pre></div>
 <p><strong>The k-brace core</strong></p>
-<div class="sourceCode" id="cb658"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb658-1"><a href="#cb658-1" aria-hidden="true" tabindex="-1"></a>showOnly(kBrace(<span class="dv">2</span>))</span></code></pre></div>
+<div class="sourceCode" id="cb659"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb659-1"><a href="#cb659-1" aria-hidden="true" tabindex="-1"></a>showOnly(kBrace(<span class="dv">2</span>))</span></code></pre></div>
 <p><strong>Keep nodes listed in a file</strong></p>
-<div class="sourceCode" id="cb659"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb659-1"><a href="#cb659-1" aria-hidden="true" tabindex="-1"></a>showOnly(readNames(<span class="st">&#39;keep.txt&#39;</span>))</span></code></pre></div>
+<div class="sourceCode" id="cb660"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb660-1"><a href="#cb660-1" aria-hidden="true" tabindex="-1"></a>showOnly(readNames(<span class="st">&#39;keep.txt&#39;</span>))</span></code></pre></div>
 <p><strong>Select from code</strong></p>
-<div class="sourceCode" id="cb660"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb660-1"><a href="#cb660-1" aria-hidden="true" tabindex="-1"></a>select(dept <span class="op">==</span> <span class="st">&#39;dept2&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb661"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb661-1"><a href="#cb661-1" aria-hidden="true" tabindex="-1"></a>select(dept <span class="op">==</span> <span class="st">&#39;dept2&#39;</span>)</span></code></pre></div>
 <p><strong>Act on the selection</strong></p>
-<div class="sourceCode" id="cb661"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb661-1"><a href="#cb661-1" aria-hidden="true" tabindex="-1"></a>sel.color <span class="op">=</span> orange</span>
-<span id="cb661-2"><a href="#cb661-2" aria-hidden="true" tabindex="-1"></a>center(sel)</span></code></pre></div>
+<div class="sourceCode" id="cb662"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb662-1"><a href="#cb662-1" aria-hidden="true" tabindex="-1"></a>sel.color <span class="op">=</span> orange</span>
+<span id="cb662-2"><a href="#cb662-2" aria-hidden="true" tabindex="-1"></a>center(sel)</span></code></pre></div>
 <p><strong>Table of a set</strong></p>
-<div class="sourceCode" id="cb662"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb662-1"><a href="#cb662-1" aria-hidden="true" tabindex="-1"></a>table(dept <span class="op">==</span> <span class="st">&#39;dept3&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb663"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb663-1"><a href="#cb663-1" aria-hidden="true" tabindex="-1"></a>table(dept <span class="op">==</span> <span class="st">&#39;dept3&#39;</span>)</span></code></pre></div>
 <h3 id="files-and-sessions">Files and sessions</h3>
 <p><strong>Load Gephi’s format</strong></p>
-<div class="sourceCode" id="cb663"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb663-1"><a href="#cb663-1" aria-hidden="true" tabindex="-1"></a>makeFromGEXF(<span class="st">&#39;graph.gexf&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb664"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb664-1"><a href="#cb664-1" aria-hidden="true" tabindex="-1"></a>makeFromGEXF(<span class="st">&#39;graph.gexf&#39;</span>)</span></code></pre></div>
 <p><strong>Load spreadsheets</strong></p>
-<div class="sourceCode" id="cb664"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb664-1"><a href="#cb664-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&#39;edges.csv&#39;</span>, <span class="st">&#39;nodes.csv&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb665"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb665-1"><a href="#cb665-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&#39;edges.csv&#39;</span>, <span class="st">&#39;nodes.csv&#39;</span>)</span></code></pre></div>
 <p><strong>Export for Gephi</strong></p>
-<div class="sourceCode" id="cb665"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb665-1"><a href="#cb665-1" aria-hidden="true" tabindex="-1"></a>exportGEXF(<span class="st">&#39;graph.gexf&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb666"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb666-1"><a href="#cb666-1" aria-hidden="true" tabindex="-1"></a>exportGEXF(<span class="st">&#39;graph.gexf&#39;</span>)</span></code></pre></div>
 <p><strong>Save a session</strong></p>
-<div class="sourceCode" id="cb666"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb666-1"><a href="#cb666-1" aria-hidden="true" tabindex="-1"></a>saveSession(<span class="st">&#39;work.guess&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb667"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb667-1"><a href="#cb667-1" aria-hidden="true" tabindex="-1"></a>saveSession(<span class="st">&#39;work.guess&#39;</span>)</span></code></pre></div>
 <p><strong>Save or open a project (.zip)</strong></p>
-<div class="sourceCode" id="cb667"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb667-1"><a href="#cb667-1" aria-hidden="true" tabindex="-1"></a>exportProject(<span class="st">&quot;study.zip&quot;</span>)</span>
-<span id="cb667-2"><a href="#cb667-2" aria-hidden="true" tabindex="-1"></a>exportProject(<span class="st">&quot;study.zip&quot;</span>, files<span class="op">=</span>[<span class="st">&quot;edges.csv&quot;</span>, <span class="st">&quot;helpers.gy&quot;</span>])</span>
-<span id="cb667-3"><a href="#cb667-3" aria-hidden="true" tabindex="-1"></a>openProject(<span class="st">&quot;study.zip&quot;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb668"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb668-1"><a href="#cb668-1" aria-hidden="true" tabindex="-1"></a>exportProject(<span class="st">&quot;study.zip&quot;</span>)</span>
+<span id="cb668-2"><a href="#cb668-2" aria-hidden="true" tabindex="-1"></a>exportProject(<span class="st">&quot;study.zip&quot;</span>, files<span class="op">=</span>[<span class="st">&quot;edges.csv&quot;</span>, <span class="st">&quot;helpers.gy&quot;</span>])</span>
+<span id="cb668-3"><a href="#cb668-3" aria-hidden="true" tabindex="-1"></a>openProject(<span class="st">&quot;study.zip&quot;</span>)</span></code></pre></div>
 <p><strong>Save what you ran</strong></p>
-<div class="sourceCode" id="cb668"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb668-1"><a href="#cb668-1" aria-hidden="true" tabindex="-1"></a>saveHistory(<span class="st">&#39;work.py&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb669"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb669-1"><a href="#cb669-1" aria-hidden="true" tabindex="-1"></a>saveHistory(<span class="st">&#39;work.py&#39;</span>)</span></code></pre></div>
 <p><strong>Snapshot and morph</strong></p>
-<div class="sourceCode" id="cb669"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb669-1"><a href="#cb669-1" aria-hidden="true" tabindex="-1"></a>saveState(<span class="st">&#39;before&#39;</span>)</span>
-<span id="cb669-2"><a href="#cb669-2" aria-hidden="true" tabindex="-1"></a>circleLayout()</span>
-<span id="cb669-3"><a href="#cb669-3" aria-hidden="true" tabindex="-1"></a>morph(<span class="st">&#39;before&#39;</span>, <span class="dv">2000</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb670"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb670-1"><a href="#cb670-1" aria-hidden="true" tabindex="-1"></a>saveState(<span class="st">&#39;before&#39;</span>)</span>
+<span id="cb670-2"><a href="#cb670-2" aria-hidden="true" tabindex="-1"></a>circleLayout()</span>
+<span id="cb670-3"><a href="#cb670-3" aria-hidden="true" tabindex="-1"></a>morph(<span class="st">&#39;before&#39;</span>, <span class="dv">2000</span>)</span></code></pre></div>
 <p><strong>Random graph</strong></p>
-<div class="sourceCode" id="cb670"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb670-1"><a href="#cb670-1" aria-hidden="true" tabindex="-1"></a>makeBarabasiAlbertRandom(<span class="dv">5</span>, <span class="dv">2</span>, <span class="dv">300</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb671"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb671-1"><a href="#cb671-1" aria-hidden="true" tabindex="-1"></a>makeBarabasiAlbertRandom(<span class="dv">5</span>, <span class="dv">2</span>, <span class="dv">300</span>)</span></code></pre></div>
 <p><strong>Small-world graph</strong></p>
-<div class="sourceCode" id="cb671"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb671-1"><a href="#cb671-1" aria-hidden="true" tabindex="-1"></a>makeWattsStrogatz(<span class="dv">100</span>, <span class="dv">4</span>, <span class="fl">0.1</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb672"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb672-1"><a href="#cb672-1" aria-hidden="true" tabindex="-1"></a>makeWattsStrogatz(<span class="dv">100</span>, <span class="dv">4</span>, <span class="fl">0.1</span>)</span></code></pre></div>
 <p><strong>Open an Excel workbook</strong></p>
-<div class="sourceCode" id="cb672"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb672-1"><a href="#cb672-1" aria-hidden="true" tabindex="-1"></a>makeFromExcel(<span class="st">&#39;network.xlsx&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb673"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb673-1"><a href="#cb673-1" aria-hidden="true" tabindex="-1"></a>makeFromExcel(<span class="st">&#39;network.xlsx&#39;</span>)</span></code></pre></div>
 <p><strong>Open any network file</strong></p>
-<div class="sourceCode" id="cb673"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb673-1"><a href="#cb673-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&#39;network.xml&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb674"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb674-1"><a href="#cb674-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&#39;network.xml&#39;</span>)</span></code></pre></div>
 <p><strong>Choose the edge columns</strong></p>
-<div class="sourceCode" id="cb674"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb674-1"><a href="#cb674-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&#39;ppi.tsv&#39;</span>, source<span class="op">=</span><span class="st">&#39;gene_a&#39;</span>, target<span class="op">=</span><span class="st">&#39;gene_b&#39;</span>, interaction<span class="op">=</span><span class="st">&#39;type&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb675"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb675-1"><a href="#cb675-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&#39;ppi.tsv&#39;</span>, source<span class="op">=</span><span class="st">&#39;gene_a&#39;</span>, target<span class="op">=</span><span class="st">&#39;gene_b&#39;</span>, interaction<span class="op">=</span><span class="st">&#39;type&#39;</span>)</span></code></pre></div>
 <p><strong>Read SAS transport files (.xpt)</strong></p>
-<div class="sourceCode" id="cb675"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb675-1"><a href="#cb675-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&#39;edges.xpt&#39;</span>)</span>
-<span id="cb675-2"><a href="#cb675-2" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&#39;nodes.xpt&#39;</span>, <span class="bu">id</span><span class="op">=</span><span class="st">&#39;row&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb676"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb676-1"><a href="#cb676-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&#39;edges.xpt&#39;</span>)</span>
+<span id="cb676-2"><a href="#cb676-2" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&#39;nodes.xpt&#39;</span>, <span class="bu">id</span><span class="op">=</span><span class="st">&#39;row&#39;</span>)</span></code></pre></div>
 <p><strong>Open a Cytoscape SIF file</strong></p>
-<div class="sourceCode" id="cb676"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb676-1"><a href="#cb676-1" aria-hidden="true" tabindex="-1"></a>makeFromSIF(<span class="st">&#39;network.sif&#39;</span>)</span>
-<span id="cb676-2"><a href="#cb676-2" aria-hidden="true" tabindex="-1"></a>colorize(interaction)</span></code></pre></div>
+<div class="sourceCode" id="cb677"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb677-1"><a href="#cb677-1" aria-hidden="true" tabindex="-1"></a>makeFromSIF(<span class="st">&#39;network.sif&#39;</span>)</span>
+<span id="cb677-2"><a href="#cb677-2" aria-hidden="true" tabindex="-1"></a>colorize(interaction)</span></code></pre></div>
 <p><strong>Open Cytoscape.js JSON</strong></p>
-<div class="sourceCode" id="cb677"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb677-1"><a href="#cb677-1" aria-hidden="true" tabindex="-1"></a>makeFromCYJS(<span class="st">&#39;network.cyjs&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb678"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb678-1"><a href="#cb678-1" aria-hidden="true" tabindex="-1"></a>makeFromCYJS(<span class="st">&#39;network.cyjs&#39;</span>)</span></code></pre></div>
 <p><strong>Export for Cytoscape</strong></p>
-<div class="sourceCode" id="cb678"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb678-1"><a href="#cb678-1" aria-hidden="true" tabindex="-1"></a>exportCYJS(<span class="st">&#39;graph.cyjs&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb679"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb679-1"><a href="#cb679-1" aria-hidden="true" tabindex="-1"></a>exportCYJS(<span class="st">&#39;graph.cyjs&#39;</span>)</span></code></pre></div>
 <p><strong>Open a CX or CX2 network</strong></p>
-<div class="sourceCode" id="cb679"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb679-1"><a href="#cb679-1" aria-hidden="true" tabindex="-1"></a>makeFromCX(<span class="st">&#39;network.cx2&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb680"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb680-1"><a href="#cb680-1" aria-hidden="true" tabindex="-1"></a>makeFromCX(<span class="st">&#39;network.cx2&#39;</span>)</span></code></pre></div>
 <p><strong>Open XGMML</strong></p>
-<div class="sourceCode" id="cb680"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb680-1"><a href="#cb680-1" aria-hidden="true" tabindex="-1"></a>makeFromXGMML(<span class="st">&#39;network.xgmml&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb681"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb681-1"><a href="#cb681-1" aria-hidden="true" tabindex="-1"></a>makeFromXGMML(<span class="st">&#39;network.xgmml&#39;</span>)</span></code></pre></div>
 <p><strong>Networks from a Cytoscape session</strong></p>
-<div class="sourceCode" id="cb681"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb681-1"><a href="#cb681-1" aria-hidden="true" tabindex="-1"></a>makeFromCYS(<span class="st">&#39;analysis.cys&#39;</span>, <span class="st">&#39;all&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb682"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb682-1"><a href="#cb682-1" aria-hidden="true" tabindex="-1"></a>makeFromCYS(<span class="st">&#39;analysis.cys&#39;</span>, <span class="st">&#39;all&#39;</span>)</span></code></pre></div>
 <p><strong>Interactions from IntAct (MITAB)</strong></p>
-<div class="sourceCode" id="cb682"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb682-1"><a href="#cb682-1" aria-hidden="true" tabindex="-1"></a>makeFromMITAB(<span class="st">&#39;intact.txt&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb683"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb683-1"><a href="#cb683-1" aria-hidden="true" tabindex="-1"></a>makeFromMITAB(<span class="st">&#39;intact.txt&#39;</span>)</span></code></pre></div>
 <p><strong>PSI-MI XML interactions</strong></p>
-<div class="sourceCode" id="cb683"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb683-1"><a href="#cb683-1" aria-hidden="true" tabindex="-1"></a>makeFromPSIMI(<span class="st">&#39;interactions.xml&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb684"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb684-1"><a href="#cb684-1" aria-hidden="true" tabindex="-1"></a>makeFromPSIMI(<span class="st">&#39;interactions.xml&#39;</span>)</span></code></pre></div>
 <p><strong>A systems biology model (SBML)</strong></p>
-<div class="sourceCode" id="cb684"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb684-1"><a href="#cb684-1" aria-hidden="true" tabindex="-1"></a>makeFromSBML(<span class="st">&#39;model.xml&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb685"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb685-1"><a href="#cb685-1" aria-hidden="true" tabindex="-1"></a>makeFromSBML(<span class="st">&#39;model.xml&#39;</span>)</span></code></pre></div>
 <p><strong>A Reactome pathway (BioPAX)</strong></p>
-<div class="sourceCode" id="cb685"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb685-1"><a href="#cb685-1" aria-hidden="true" tabindex="-1"></a>makeFromBioPAX(<span class="st">&#39;pathway.owl&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb686"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb686-1"><a href="#cb686-1" aria-hidden="true" tabindex="-1"></a>makeFromBioPAX(<span class="st">&#39;pathway.owl&#39;</span>)</span></code></pre></div>
 <p><strong>A KEGG map</strong></p>
-<div class="sourceCode" id="cb686"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb686-1"><a href="#cb686-1" aria-hidden="true" tabindex="-1"></a>makeFromKGML(<span class="st">&#39;hsa04115.xml&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb687"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb687-1"><a href="#cb687-1" aria-hidden="true" tabindex="-1"></a>makeFromKGML(<span class="st">&#39;hsa04115.xml&#39;</span>)</span></code></pre></div>
 <p><strong>A WikiPathways pathway</strong></p>
-<div class="sourceCode" id="cb687"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb687-1"><a href="#cb687-1" aria-hidden="true" tabindex="-1"></a>makeFromGPML(<span class="st">&#39;WP707.gpml&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb688"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb688-1"><a href="#cb688-1" aria-hidden="true" tabindex="-1"></a>makeFromGPML(<span class="st">&#39;WP707.gpml&#39;</span>)</span></code></pre></div>
 <p><strong>Co-authors from a list column</strong></p>
-<div class="sourceCode" id="cb688"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb688-1"><a href="#cb688-1" aria-hidden="true" tabindex="-1"></a>makeFromCooccurrence(<span class="st">&#39;papers.csv&#39;</span>, <span class="st">&#39;authors&#39;</span>, <span class="st">&#39;;&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb689"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb689-1"><a href="#cb689-1" aria-hidden="true" tabindex="-1"></a>makeFromCooccurrence(<span class="st">&#39;papers.csv&#39;</span>, <span class="st">&#39;authors&#39;</span>, <span class="st">&#39;;&#39;</span>)</span></code></pre></div>
 <p><strong>Open RDF / Turtle</strong></p>
-<div class="sourceCode" id="cb689"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb689-1"><a href="#cb689-1" aria-hidden="true" tabindex="-1"></a>makeFromRDF(<span class="st">&#39;foaf.ttl&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb690"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb690-1"><a href="#cb690-1" aria-hidden="true" tabindex="-1"></a>makeFromRDF(<span class="st">&#39;foaf.ttl&#39;</span>)</span></code></pre></div>
 <p><strong>A Bluesky follow network</strong></p>
-<div class="sourceCode" id="cb690"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb690-1"><a href="#cb690-1" aria-hidden="true" tabindex="-1"></a>makeFromBluesky(<span class="st">&#39;bsky.app&#39;</span>, limit<span class="op">=</span><span class="dv">50</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb691"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb691-1"><a href="#cb691-1" aria-hidden="true" tabindex="-1"></a>makeFromBluesky(<span class="st">&#39;bsky.app&#39;</span>, limit<span class="op">=</span><span class="dv">50</span>)</span></code></pre></div>
 <p><strong>A Bluesky ego network (an account and the ties among its
 contacts)</strong></p>
-<div class="sourceCode" id="cb691"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb691-1"><a href="#cb691-1" aria-hidden="true" tabindex="-1"></a>makeFromBluesky(<span class="st">&#39;bsky.app&#39;</span>, depth<span class="op">=</span><span class="fl">1.5</span>, limit<span class="op">=</span><span class="dv">50</span>, mode<span class="op">=</span><span class="st">&#39;both&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb692"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb692-1"><a href="#cb692-1" aria-hidden="true" tabindex="-1"></a>makeFromBluesky(<span class="st">&#39;bsky.app&#39;</span>, depth<span class="op">=</span><span class="fl">1.5</span>, limit<span class="op">=</span><span class="dv">50</span>, mode<span class="op">=</span><span class="st">&#39;both&#39;</span>)</span></code></pre></div>
 <p><strong>Change a field’s type</strong></p>
-<div class="sourceCode" id="cb692"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb692-1"><a href="#cb692-1" aria-hidden="true" tabindex="-1"></a>castField(year, INTEGER)</span></code></pre></div>
+<div class="sourceCode" id="cb693"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb693-1"><a href="#cb693-1" aria-hidden="true" tabindex="-1"></a>castField(year, INTEGER)</span></code></pre></div>
 <p><strong>An interactive web page</strong></p>
-<div class="sourceCode" id="cb693"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb693-1"><a href="#cb693-1" aria-hidden="true" tabindex="-1"></a>exportHTML(<span class="st">&#39;graph.html&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb694"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb694-1"><a href="#cb694-1" aria-hidden="true" tabindex="-1"></a>exportHTML(<span class="st">&#39;graph.html&#39;</span>)</span></code></pre></div>
 <p><strong>Export for sigma.js</strong></p>
-<div class="sourceCode" id="cb694"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb694-1"><a href="#cb694-1" aria-hidden="true" tabindex="-1"></a>exportJSON(<span class="st">&#39;graph.json&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb695"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb695-1"><a href="#cb695-1" aria-hidden="true" tabindex="-1"></a>exportJSON(<span class="st">&#39;graph.json&#39;</span>)</span></code></pre></div>
 <p><strong>Export to Google Earth</strong></p>
-<div class="sourceCode" id="cb695"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb695-1"><a href="#cb695-1" aria-hidden="true" tabindex="-1"></a>exportKML(<span class="st">&#39;graph.kml&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb696"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb696-1"><a href="#cb696-1" aria-hidden="true" tabindex="-1"></a>exportKML(<span class="st">&#39;graph.kml&#39;</span>)</span></code></pre></div>
 <p><strong>Export shapefiles for GIS</strong></p>
-<div class="sourceCode" id="cb696"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb696-1"><a href="#cb696-1" aria-hidden="true" tabindex="-1"></a>exportSHP(<span class="st">&#39;graph.zip&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb697"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb697-1"><a href="#cb697-1" aria-hidden="true" tabindex="-1"></a>exportSHP(<span class="st">&#39;graph.zip&#39;</span>)</span></code></pre></div>
 <p><strong>Follow a live stream</strong></p>
-<div class="sourceCode" id="cb697"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb697-1"><a href="#cb697-1" aria-hidden="true" tabindex="-1"></a>streamFrom(<span class="st">&#39;http://localhost:8080/workspace1?operation=getGraph&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb698"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb698-1"><a href="#cb698-1" aria-hidden="true" tabindex="-1"></a>streamFrom(<span class="st">&#39;http://localhost:8080/workspace1?operation=getGraph&#39;</span>)</span></code></pre></div>
 <p><strong>Let an AI assistant help</strong></p>
-<div class="sourceCode" id="cb698"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb698-1"><a href="#cb698-1" aria-hidden="true" tabindex="-1"></a>connectAssistant()</span></code></pre></div>
+<div class="sourceCode" id="cb699"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb699-1"><a href="#cb699-1" aria-hidden="true" tabindex="-1"></a>connectAssistant()</span></code></pre></div>
 <h3 id="interface-building">Interface building</h3>
 <p><strong>A slider that filters</strong></p>
-<div class="sourceCode" id="cb699"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb699-1"><a href="#cb699-1" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> Slider(freq.<span class="bu">min</span>, freq.<span class="bu">max</span>, label<span class="op">=</span><span class="st">&#39;min freq&#39;</span>)</span>
-<span id="cb699-2"><a href="#cb699-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> update(v):</span>
-<span id="cb699-3"><a href="#cb699-3" aria-hidden="true" tabindex="-1"></a>    (freq <span class="op">&lt;</span> v).visible <span class="op">=</span> false</span>
-<span id="cb699-4"><a href="#cb699-4" aria-hidden="true" tabindex="-1"></a>    (freq <span class="op">&gt;=</span> v).visible <span class="op">=</span> true</span>
-<span id="cb699-5"><a href="#cb699-5" aria-hidden="true" tabindex="-1"></a>s.onChange <span class="op">=</span> update</span>
-<span id="cb699-6"><a href="#cb699-6" aria-hidden="true" tabindex="-1"></a>ui.dock(Panel(<span class="st">&#39;Filter&#39;</span>, s))</span></code></pre></div>
+<div class="sourceCode" id="cb700"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb700-1"><a href="#cb700-1" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> Slider(freq.<span class="bu">min</span>, freq.<span class="bu">max</span>, label<span class="op">=</span><span class="st">&#39;min freq&#39;</span>)</span>
+<span id="cb700-2"><a href="#cb700-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> update(v):</span>
+<span id="cb700-3"><a href="#cb700-3" aria-hidden="true" tabindex="-1"></a>    (freq <span class="op">&lt;</span> v).visible <span class="op">=</span> false</span>
+<span id="cb700-4"><a href="#cb700-4" aria-hidden="true" tabindex="-1"></a>    (freq <span class="op">&gt;=</span> v).visible <span class="op">=</span> true</span>
+<span id="cb700-5"><a href="#cb700-5" aria-hidden="true" tabindex="-1"></a>s.onChange <span class="op">=</span> update</span>
+<span id="cb700-6"><a href="#cb700-6" aria-hidden="true" tabindex="-1"></a>ui.dock(Panel(<span class="st">&#39;Filter&#39;</span>, s))</span></code></pre></div>
 <p><strong>React to clicks</strong></p>
-<div class="sourceCode" id="cb700"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb700-1"><a href="#cb700-1" aria-hidden="true" tabindex="-1"></a>graphevents.clickNode <span class="op">=</span> <span class="kw">lambda</span> n: center([n] <span class="op">+</span> n.getNeighbors())</span></code></pre></div>
+<div class="sourceCode" id="cb701"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb701-1"><a href="#cb701-1" aria-hidden="true" tabindex="-1"></a>graphevents.clickNode <span class="op">=</span> <span class="kw">lambda</span> n: center([n] <span class="op">+</span> n.getNeighbors())</span></code></pre></div>
 <p><strong>Record a movie</strong></p>
-<div class="sourceCode" id="cb701"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb701-1"><a href="#cb701-1" aria-hidden="true" tabindex="-1"></a>startMovie(<span class="dv">30</span>, <span class="st">&#39;run.webm&#39;</span>)</span>
-<span id="cb701-2"><a href="#cb701-2" aria-hidden="true" tabindex="-1"></a>gemLayout()</span>
-<span id="cb701-3"><a href="#cb701-3" aria-hidden="true" tabindex="-1"></a>stopMovie()</span>
-<span id="cb701-4"><a href="#cb701-4" aria-hidden="true" tabindex="-1"></a>startMovie(<span class="dv">10</span>, <span class="st">&#39;run.gif&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb702"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb702-1"><a href="#cb702-1" aria-hidden="true" tabindex="-1"></a>startMovie(<span class="dv">30</span>, <span class="st">&#39;run.webm&#39;</span>)</span>
+<span id="cb702-2"><a href="#cb702-2" aria-hidden="true" tabindex="-1"></a>gemLayout()</span>
+<span id="cb702-3"><a href="#cb702-3" aria-hidden="true" tabindex="-1"></a>stopMovie()</span>
+<span id="cb702-4"><a href="#cb702-4" aria-hidden="true" tabindex="-1"></a>startMovie(<span class="dv">10</span>, <span class="st">&#39;run.gif&#39;</span>)</span></code></pre></div>
 <p><strong>Save an image per step, as one zip</strong></p>
-<div class="sourceCode" id="cb702"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb702-1"><a href="#cb702-1" aria-hidden="true" tabindex="-1"></a>startImages(<span class="st">&#39;steps.zip&#39;</span>)</span>
-<span id="cb702-2"><a href="#cb702-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> [<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>]:</span>
-<span id="cb702-3"><a href="#cb702-3" aria-hidden="true" tabindex="-1"></a>    (degree <span class="op">&gt;=</span> k).color <span class="op">=</span> red</span>
-<span id="cb702-4"><a href="#cb702-4" aria-hidden="true" tabindex="-1"></a>    exportPNG(<span class="st">&#39;step_</span><span class="sc">%d</span><span class="st">.png&#39;</span> <span class="op">%</span> k)</span>
-<span id="cb702-5"><a href="#cb702-5" aria-hidden="true" tabindex="-1"></a>stopImages()</span></code></pre></div>
+<div class="sourceCode" id="cb703"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb703-1"><a href="#cb703-1" aria-hidden="true" tabindex="-1"></a>startImages(<span class="st">&#39;steps.zip&#39;</span>)</span>
+<span id="cb703-2"><a href="#cb703-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> [<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>]:</span>
+<span id="cb703-3"><a href="#cb703-3" aria-hidden="true" tabindex="-1"></a>    (degree <span class="op">&gt;=</span> k).color <span class="op">=</span> red</span>
+<span id="cb703-4"><a href="#cb703-4" aria-hidden="true" tabindex="-1"></a>    exportPNG(<span class="st">&#39;step_</span><span class="sc">%d</span><span class="st">.png&#39;</span> <span class="op">%</span> k)</span>
+<span id="cb703-5"><a href="#cb703-5" aria-hidden="true" tabindex="-1"></a>stopImages()</span></code></pre></div>
 <p><strong>Arrange the window like an app</strong></p>
-<div class="sourceCode" id="cb703"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb703-1"><a href="#cb703-1" aria-hidden="true" tabindex="-1"></a>ui.layout(left<span class="op">=</span>Tabs(Tab(<span class="st">&#39;About&#39;</span>, Markdown(<span class="st">&#39;### My app&#39;</span>)), Tab(<span class="st">&#39;Style&#39;</span>, View(<span class="st">&#39;style&#39;</span>))), bottom<span class="op">=</span>View(<span class="st">&#39;table&#39;</span>))</span></code></pre></div>
+<div class="sourceCode" id="cb704"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb704-1"><a href="#cb704-1" aria-hidden="true" tabindex="-1"></a>ui.layout(left<span class="op">=</span>Tabs(Tab(<span class="st">&#39;About&#39;</span>, Markdown(<span class="st">&#39;### My app&#39;</span>)), Tab(<span class="st">&#39;Style&#39;</span>, View(<span class="st">&#39;style&#39;</span>))), bottom<span class="op">=</span>View(<span class="st">&#39;table&#39;</span>))</span></code></pre></div>
 <p><strong>A live label</strong></p>
-<div class="sourceCode" id="cb704"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb704-1"><a href="#cb704-1" aria-hidden="true" tabindex="-1"></a>ui.statusbar(Label(<span class="kw">lambda</span>: <span class="ss">f&#39;</span><span class="sc">{</span><span class="bu">len</span>(sel)<span class="sc">}</span><span class="ss"> selected&#39;</span>))</span></code></pre></div>
+<div class="sourceCode" id="cb705"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb705-1"><a href="#cb705-1" aria-hidden="true" tabindex="-1"></a>ui.statusbar(Label(<span class="kw">lambda</span>: <span class="ss">f&#39;</span><span class="sc">{</span><span class="bu">len</span>(sel)<span class="sc">}</span><span class="ss"> selected&#39;</span>))</span></code></pre></div>
 <p><strong>Your own menu</strong></p>
-<div class="sourceCode" id="cb705"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb705-1"><a href="#cb705-1" aria-hidden="true" tabindex="-1"></a>ui.menubar(Menu(<span class="st">&#39;Tools&#39;</span>, MenuItem(<span class="st">&#39;Communities&#39;</span>, run<span class="op">=</span><span class="st">&#39;louvainClusters()&#39;</span>), Action(<span class="st">&#39;table&#39;</span>)), keep<span class="op">=</span>[<span class="st">&#39;Help&#39;</span>])</span></code></pre></div>
+<div class="sourceCode" id="cb706"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb706-1"><a href="#cb706-1" aria-hidden="true" tabindex="-1"></a>ui.menubar(Menu(<span class="st">&#39;Tools&#39;</span>, MenuItem(<span class="st">&#39;Communities&#39;</span>, run<span class="op">=</span><span class="st">&#39;louvainClusters()&#39;</span>), Action(<span class="st">&#39;table&#39;</span>)), keep<span class="op">=</span>[<span class="st">&#39;Help&#39;</span>])</span></code></pre></div>
 <h2 id="fields">Fields</h2>
 <p>Built-in node fields:</p>
 <table>

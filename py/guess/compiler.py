@@ -530,6 +530,8 @@ class _Transformer(ast.NodeTransformer):
             # nodecov(wealth^2): an expression of fields is worked out node by node; of variables, it's code
             from .formula import strip_tilde        # R's ~ before a covariate expression is only a marker
             src = ast.unparse(strip_tilde(_copy(a)))
+            if src != ast.unparse(a):                # a leading ~ asks for the model's reading, never the session's n
+                return ast.copy_location(_call("__gexpr__", ast.Constant(src), ast.Constant(None)), a)
             pairs = [ast.Tuple(elts=[ast.Constant(n), _thunk(ast.Name(n, ast.Load()))], ctx=ast.Load()) for n in names]
             return ast.copy_location(_call("__gexpr__", ast.Constant(src), _thunk(self.visit(a)), *pairs), a)
         if isinstance(a, ast.List):                  # L(edges, [advice, friends]): each name as an argument

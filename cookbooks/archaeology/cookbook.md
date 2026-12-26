@@ -202,7 +202,7 @@ g.nodes.labelvisible = True
 center()
 print("agreement with region (NMI):", round(compareClusters(louvain_class, Region), 2))
 qapCorrelation("edges", (Region, "same"))
-print(ergm("edges + nodematch(Region) + nodematch(Great_Kiva)"))
+print(ergm(edges + nodematch(Region) + nodematch(Great_Kiva)))
 ```
 
 **How it works.**
@@ -538,7 +538,7 @@ frLayout()
 - Apostles (followers of Gerard Segarelli) were named more often than
   Cathars: 2.2 times each on average, against 1.3.
 
-**Variations.** `ergm("edges + mutual + nodematch(group)")` asks
+**Variations.** `ergm(edges + mutual + nodematch(group))` asks
 whether people named members of their own movement; `inq_FV`,
 `inq_GV`, … record which inquisitor heard them.
 

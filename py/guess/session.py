@@ -250,6 +250,8 @@ class Session:
         ergmego.install(self)
         from . import bergm                            # Bayesian ERGMs (Bergm)
         bergm.install(self)
+        from . import btergm                           # bootstrapped TERGMs (btergm)
+        btergm.install(self)
         from . import ergmm                            # Bayesian latent space models (latentnet)
         ergmm.install(self)
         from . import saom                             # stochastic actor-oriented models (RSiena)

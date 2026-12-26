@@ -338,7 +338,7 @@ response to the 1975 Texas floods. Keep that one:
 makeFromGDF("emon.gdf")
 remove(network != "Texas");
 sponsorship >> color
-e1 = ergm("edges + nodematch(location) + nodefactor(sponsorship)")
+e1 = ergm(edges + nodematch(location) + nodefactor(sponsorship))
 e1
 ```
 
@@ -382,7 +382,7 @@ layer)` counts a term on one layer, or on a combination such as
 
 ```python
 makeFromGDF("org-hightech.gdf")
-h = ergm("L(edges, advice) + L(edges, friends) + L(edges, reports) + L(edges, advice & friends)", layers=relation, seed=1)
+h = ergm(L(edges, advice) + L(edges, friends) + L(edges, reports) + L(edges, advice & friends), layers=relation, seed=1)
 h
 ```
 
@@ -396,11 +396,12 @@ Now one relation across several organizations. `emon.gdf` holds the
 search-and-rescue responses to seven emergencies; the node field
 `network` says which. `networks=network` keeps them apart (no ties
 between them), and `N(terms, ~covariates)` lets a coefficient depend on
-each network, here its size `n`:
+each network, here its size `n` (after `~`, `n` is always the network's
+size, even if you have a variable `n` of your own):
 
 ```python
 makeFromGDF("emon.gdf")
-n1 = ergm("N(edges, ~log(n)) + N(nodematch(sponsorship))", networks=network)
+n1 = ergm(N(edges, ~log(n)) + N(nodematch(sponsorship)), networks=network)
 n1
 ergmGOF(n1, GOF=edges)
 ```
@@ -638,7 +639,7 @@ who sees the advice network accurately, and whether it goes with being
 asked.
 
 ::: ingredients
-**Ingredients:** `org-hightech.gdf` · `org-hightech-perceptions.csv` · plain Python
+**Ingredients:** `org-hightech.gdf` · `org-hightech-perceptions.csv` · plain Python · `consensus` · `bbnam`
 :::
 
 ```python
@@ -673,19 +674,44 @@ different ways: `m1` sees 277 advice ties, far more than exist, while
 whom. Krackhardt argued that this kind of accurate picture is itself a
 source of influence.
 
-**Variations.** A *consensus* network keeps the ties that most perceivers
-report:
+**Variations.** `consensus` and `bbnam` (from sna) read every
+manager's picture at once. Load the perceptions as edges, one per
+report, with the reporting manager in the edge field `perceiver`:
 
 ```python
-from collections import Counter
-votes = Counter(t for s in seen.values() for t in s)
-agreed = set(t for t, k in votes.items() if k >= 11)
-len(agreed), len(agreed & actual)
+use("main")
+makeFromCSV("org-hightech-perceptions.csv", directed=true)
+remove(relation != "advice");
+consensus(by=perceiver)
+majority = set((e.node1.name, e.node2.name) for e in g.edges)
+len(majority), len(majority & actual)
 ```
 
-Only 95 ties have a majority, and 76 of those are among the 190 that the
-askers themselves report. The firm agrees on a core of the advice network
-and disagrees about the rest.
+`consensus` keeps the ties at least half the managers report and opens
+them in a new tab. Only 95 ties have a majority, and 76 of those are
+among the 190 that the askers themselves report. The firm agrees on a
+core of the advice network and disagrees about the rest.
+
+Butts' network accuracy model (`bbnam`) goes further. It treats the
+true network as unknown and gives each manager two error rates: the
+share of real ties they miss and the share of non-ties they invent.
+
+```python
+use("main")
+rates = bbnam(by=perceiver, model="actor")
+estimated = set((e.node1.name, e.node2.name) for e in g.edges)
+len(estimated), len(estimated & actual)
+[(g.nodes[m], round(1 - len(seen[m] ^ actual) / 420, 2), round(rates["em"][m], 2), round(rates["ep"][m], 2)) for m in ["m2", "m18", "m1", "m14", "m17"]] >> table(columns=["manager", "accuracy", "misses", "invents"])
+```
+
+Its network has 137 ties, 103 of them self-reported. The error rates
+separate what one accuracy score mixes up. `m1`, near the bottom on
+accuracy (0.61), misses only 11% of ties but invents 53%. `m17`, with
+about the same accuracy (0.62), misses 66% and invents almost none
+(2%); `m14`, who sees few ties, misses 40%. The vice president `m2`
+(0.71) misses 37% and invents 9%. Both kinds of error are measured
+against the model's network, not the self-reports, so the order differs
+from the accuracy column. The fit takes under a second.
 
 **Pitfalls.** Comparing with self-reports assumes people know their own
 ties. They mostly do for advice they seek; less so for friendship, where

@@ -18,3 +18,18 @@ test("ergm runs its MCMC in the WebAssembly kernel", async ({ page }) => {
   expect(await lastError(page)).toBeNull();
   await expect(page.locator(".cell").last()).toContainText("valued kernel");
 });
+
+// SAOM ministeps run in the same kernel (docs/WASM_PLAN.md's SAOM phase); Sampson's three waves
+test("saom runs its ministeps in the WebAssembly kernel", async ({ page }) => {
+  await boot(page);
+  await expect.poll(async () => {
+    await run(page, "import guess.ergmkernel as K\nprint('kernel', K.backend() is not None)");
+    return page.locator(".cell").last().textContent();
+  }, { timeout: 60_000 }).toContain("kernel True");
+  await run(page, "makeFromGDF('sampson.gdf')\nsaveState('all')\nfor k in [1, 2, 3]:\n    loadState('all')\n"
+    + "    remove(eval('like%d' % k) == false)\n    saveState('w%d' % k)\n"
+    + "s = saom(outdegree + recip + transTrip, waves=['w1', 'w2', 'w3'], seed=1, phase3=200)\n"
+    + "print(s.engine, s.coef['recip'] > 0, 'compiled sampler' in repr(s))");
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText("kernel True True");
+});

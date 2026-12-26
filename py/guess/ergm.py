@@ -2263,6 +2263,9 @@ def term_options(name, kind="terms", valued=None):
     if kind == "latent" and name in ("euclidean", "rsender", "rreceiver", "rsociality"):
         from .ergmm import LATENT_KEYWORDS
         return LATENT_KEYWORDS.get(name, ())
+    if kind == "btergm" and name in ("memory", "delrecip", "timecov"):
+        from .btergm import BTERGM_KEYWORDS
+        return BTERGM_KEYWORDS[name]
     if name in USER_TERMS:                    # the stat function's keyword parameters
         import inspect
         return tuple(p.name for p in inspect.signature(USER_TERMS[name][0]).parameters.values()
@@ -5389,8 +5392,10 @@ def install(session):
 
         Arguments:
             fit      the result of ergm(...), bergm(...) (each network
-                     from its own posterior draw, as Bergm's bgof) or
-                     tergm(...), or a model formula with coef=
+                     from its own posterior draw, as Bergm's bgof),
+                     tergm(...) or btergm(...) (each wave simulated from
+                     the pooled coefficients, rows "<state>.degree 2"),
+                     or a model formula with coef=
             samples  how many networks to simulate
             seed     random seed for the simulation
             coef     the coefficients of a formula given as fit, one per
@@ -5420,6 +5425,9 @@ def install(session):
         if fit.parts[0][0] == "ego":                   # against the ego data's own statistics
             from .ergmego import gof
             rows = gof(fit, samples, seed)
+        elif fit.parts[0][0] == "btergm":              # each wave simulated from the pooled coefficients
+            from .btergm import gof
+            rows = gof(fit, samples, seed, mcmc_defaults)
         elif fit.parts[0][0] != "ergm":
             raise GuessError("ergmGOF checks ergm(...) and tergm(...) fits")
         else:
@@ -6081,3 +6089,5 @@ def install(session):
                 for d in np.flatnonzero(keep)[np.argsort(-L[keep], kind="stable")].tolist()]
         from .outformats import Rows, to_format
         return Rows(rows, to_format(session, "table"))
+
+    session.ergm_helpers = {"relation": relation, "state_values": state_values}     # for btergm.py

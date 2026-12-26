@@ -351,3 +351,72 @@ def test_behaviour_dsl_errors():
                       (f"saom(outdegree + Behaviour(z, linaer), {W})", "did you mean linear")]:
         assert not s.run(code), code
         assert msg in s.rec.of("error")[-1]["summary"], (code, s.rec.of("error")[-1]["summary"])
+
+
+# ---- the compiled ministeps (docs/WASM_PLAN.md's SAOM phase) -------------------------------------
+
+def kernel():
+    from guess import ergmkernel
+    if ergmkernel.backend() is None:
+        pytest.skip("no C compiler for the compiled kernel")
+    return ergmkernel
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_kernel_changes_match_python(seed):
+    """Every effect's row (network) and statistic (behaviour) from C equals Python's on random states."""
+    K = kernel()
+    n = 9
+    x, zw, v, data = behaviour_toy(n, seed)
+    data._edges = lambda nm: np.random.default_rng(seed).random((n, n))
+    data._values = lambda nm: list(v)
+    names = NAMES + ["egoX(z)", "altX(z)", "simX(z)", "sameX(z)", "egoXaltX(z)", "gwespFF(30)", "simX(z):inPop"]
+    form = " + ".join(names) + " + creation(recip) + maintenance(outAct) + Behaviour(z, " + " + ".join(BEH) + ")"
+    _r, effs = S.effects(form, data)
+    net = [e for e in effs if e.beh is None]
+    b = data.beh
+    sp = K._saom_spec(data, effs)
+    assert sp.why is None
+    ns, kn = int(sp.spec[1]), int(sp.spec[2])
+    slot_of = sp.spec[4 + 4 * ns:4 + 4 * ns + 2 * kn:2]
+    rng = np.random.default_rng(seed)
+    for _ in range(4):
+        X = (rng.random((n, n)) < rng.uniform(0.1, 0.6)).astype(float)
+        np.fill_diagonal(X, 0)
+        z = rng.integers(b.lo, b.hi + 1, n).astype(float)
+        zc = z - b.mean
+        for i in range(n):
+            rows, bst = K.saom_change(data, effs, X, z, i)
+            R = S._Row(X[None], np.array([i]), X.sum(0)[None], X.sum(1)[None], zc[None])
+            off = np.arange(n) != i
+            for e, s in zip(net, slot_of):
+                want = e.row(R)[0]
+                assert np.allclose(rows[s][off], want[off], rtol=1e-12, atol=1e-12), (e.key, i)
+            for e, got in zip([e for e in effs if e.beh is not None], bst):
+                want = [e.beh(X[i][None], X[:, i][None], zc[None], np.array([zc[i] + d]), np.array([i]))[0]
+                        for d in (-1, 0, 1)]
+                assert np.allclose(got, want, rtol=1e-12, atol=1e-12), (e.key, i)
+
+
+def test_simulated_panels_recover_their_effects_in_python():
+    """The recovery tests above use the compiled kernel when there is one; here numpy's ministeps."""
+    from guess.ergm import use_engine
+    with use_engine("python"):
+        test_simulated_panel_recovers_its_effects()
+        test_simulated_behaviour_recovers_its_effects()
+
+
+def test_engines_agree_on_sampson():
+    """The two engines' fits (different random numbers) agree within a fraction of a standard error."""
+    kernel()
+    s = behaviour_sampson()
+    fits = {}
+    for eng in ("kernel", "python"):
+        fits[eng] = ev(s, f"saom(outdegree + recip + transTrip + egoX(z) + Behaviour(z, linear + avSim), {W}, "
+                          f"seed=1, phase3=300, engine={eng!r})")
+        assert fits[eng].engine == eng
+        assert ("compiled sampler" if eng == "kernel" else "Python sampler") in repr(fits[eng])
+    k, p = fits["kernel"], fits["python"]
+    for key in k.coef:
+        assert abs(k.coef[key] - p.coef[key]) < 0.25 * max(k.se[key], p.se[key]), (key, k.coef[key], p.coef[key])
+    assert s.run("simulateSAOM(__r, seed=2, engine='kernel')"), s.rec.of("error")

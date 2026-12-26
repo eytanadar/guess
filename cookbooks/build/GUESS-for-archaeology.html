@@ -535,7 +535,7 @@ follows the regions archaeologists have drawn.</p>
 <span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>center()</span>
 <span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">&quot;agreement with region (NMI):&quot;</span>, <span class="bu">round</span>(compareClusters(louvain_class, Region), <span class="dv">2</span>))</span>
 <span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>qapCorrelation(<span class="st">&quot;edges&quot;</span>, (Region, <span class="st">&quot;same&quot;</span>))</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(ergm(<span class="st">&quot;edges + nodematch(Region) + nodematch(Great_Kiva)&quot;</span>))</span></code></pre></div>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(ergm(edges <span class="op">+</span> nodematch(Region) <span class="op">+</span> nodematch(Great_Kiva)))</span></code></pre></div>
 <p><strong>How it works.</strong></p>
 <ul>
 <li><strong>Communities.</strong> Louvain finds four groups of similar
@@ -892,8 +892,8 @@ to say why.</li>
 Cathars: 2.2 times each on average, against 1.3.</li>
 </ul>
 <p><strong>Variations.</strong>
-<code>ergm(&quot;edges + mutual + nodematch(group)&quot;)</code> asks whether
-people named members of their own movement; <code>inq_FV</code>,
+<code>ergm(edges + mutual + nodematch(group))</code> asks whether people
+named members of their own movement; <code>inq_FV</code>,
 <code>inq_GV</code>, … record which inquisitor heard them.</p>
 <h1 data-number="7" id="historical-networks"><span class="header-section-number">7</span> Historical networks</h1>
 <p>Historians build networks from letters, registers, genealogies and

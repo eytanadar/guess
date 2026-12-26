@@ -132,9 +132,9 @@ def install(session):
             obj = objs[name]
         what = kind(obj)
         if what == "frame":
-            from .outformats import Formatted, to_format
+            from .outformats import Rows, to_format
             rows = rdata.table_rows(obj) if "data.frame" in obj.classes else rdata.matrix_rows(obj)
-            return Formatted(rows, to_format(session, "table"))
+            return Rows(rows, to_format(session, "table"))
         if what is None:
             raise GuessError(f"{name} is {rdata.what(obj)}: makeFromRData reads networks, lists of networks, square matrices and data frames")
         g.clear()

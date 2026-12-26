@@ -40,8 +40,8 @@ def test_matrix_and_data_frame():
     s = _s()
     assert s.run(f"makeFromRData({str(RDA)!r}, 'flo_m')"), s.rec.of("error")
     assert (len(s.graph._nodes), len(s.graph._edges)) == (15, 20)
-    rows = ev(s, f"makeFromRData({str(RDA)!r}, 'flo_df')").value
-    assert len(rows) == 15 and rows[0] == {"name": "Acciaiuoli", "wealth": 10, "rich": "no"}
+    rows = ev(s, f"makeFromRData({str(RDA)!r}, 'flo_df')")
+    assert len(rows) == 15 and rows[0] == {"name": "Acciaiuoli", "wealth": 10, "rich": "no"}   # works as the list
     assert len(s.graph._nodes) == 15                    # a table leaves the graph alone
     assert not s.run(f"makeFromRData({str(RDA)!r}, 'nope')")
 

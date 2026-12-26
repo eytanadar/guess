@@ -427,7 +427,7 @@ def install(session):
         (cognitive social structures, Krackhardt 1987; sna's consensus). Each
         edge is one report, its observer named in the edge field by. Opens the
         result in a new tab, its edges carrying the value in the field
-        consensus; use() goes back. Returns the observers' weights for the
+        agreement; use() goes back. Returns the observers' weights for the
         reweighting methods (else None).
 
         Arguments:
@@ -458,7 +458,7 @@ def install(session):
                 raise GuessError(f"{method} needs observers that are nodes; not nodes: {missing[:5]}")
             actors = [names[str(o)] for o in obs]
         M, w = consensus_matrix(X, method, actors)
-        new_tab(nodes, M, directed, name, "consensus")
+        new_tab(nodes, M, directed, name, "agreement")
         return None if w is None else {o: float(x) for o, x in zip(obs, w)}
 
     @cmd

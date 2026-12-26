@@ -93,6 +93,10 @@ def test_network_statistics_and_fit_match_r(emon):
                                                418, 244, 123, 4235, 223, 2.215327])
     f = ev(emon, 'ergm("N(edges, ~log(n)) + N(nodematch(sponsorship))", networks=network)')
     assert list(f.coef.values()) == pytest.approx([2.3998, -1.0818, 0.2597], abs=1e-4)
+    # the formula form: ~ means the model's n even when the session has an n of its own
+    assert emon.run("for n in g.nodes: pass"), emon.rec.of("error")
+    f2 = ev(emon, "ergm(N(edges, ~log(n)) + N(nodematch(sponsorship)), networks=network)")
+    assert list(f2.coef.values()) == pytest.approx(list(f.coef.values()), abs=1e-12)
     assert list(f.se.values()) == pytest.approx([0.5802, 0.1893, 0.0957], abs=1e-4)
     emon.ns["fe"] = f
     g = ev(emon, "ergmGOF(fe, samples=20)").value
