@@ -1097,20 +1097,24 @@ EXPORT void vergm_free(void *st) {
 enum { S_OUTDEG, S_RECIP, S_TTRIP, S_TTIES, S_CYC3, S_GWESP, S_INPOP, S_INPOPSQ, S_OUTPOP, S_OUTPOPSQ, S_INACT,
        S_INACTSQ, S_OUTACT, S_OUTACTSQ, S_TABLE, S_ZEGO, S_ZALT, S_ZSIM, S_ZSAME, S_ZEGOALT, S_INTER, S_CYC4,
        S_WPROD, S_WRECIP, S_WMUTUAL, S_WOUTACT, S_WINPOP, S_WFROM, S_WTO, S_WCLOSURE };
-/* behaviour effects: actor i's statistic with its centered value zi (saom.py's _behaviour) */
-enum { Z_LINEAR, Z_QUAD, Z_AVSIM, Z_TOTSIM, Z_AVALT, Z_INDEG, Z_OUTDEG, Z_FROM, Z_FEEDBACK, Z_INTERCEPT };
+/* behaviour effects: actor i's statistic with its centered value zi (saom.py's _behaviour); Z_FROM, Z_XAV and
+   Z_XTOT read a table or another behaviour; Z_INTER: the manual's (45), row a at zi = 1 times row b */
+enum { Z_LINEAR, Z_QUAD, Z_AVSIM, Z_TOTSIM, Z_AVALT, Z_INDEG, Z_OUTDEG, Z_FROM, Z_FEEDBACK, Z_INTERCEPT, Z_XAV, Z_XTOT,
+       Z_INTER };
 
 typedef struct {
-    int n, W, ns, kn, kz, ns1, kn2;   /* a second network's: slots ns1.., parameters kn - kn2.. */
+    int n, W, ns, kn, kz, K, nb;      /* kz: behaviour rows (parameters first, then interactions' parts) */
     const int32_t *slot, *par, *beh;  /* slots: type, a, b, data offset; parameters: slot, kind (0 eval, 1 creation,
-                                         2 maintenance); behaviour effects: type, data offset */
-    const double *data;               /* behaviour mean, range, mean similarity, lo, hi; then the tables */
+                                         2 maintenance); behaviour rows: type, data offset, behaviour, the behaviour
+                                         read (or -1: the table), kind, a, b */
+    const int32_t *sb, *pb, *zb;      /* network k's slots sb[k].., parameters pb[k]..; behaviour b's rows zb[b].. */
+    const double *data;               /* per behaviour: mean, range, mean similarity, lo, hi; then the tables */
     const double *bmask;              /* n: the actors with the behaviour (nonzero; two-mode: the first mode), or 0: all */
     const uint8_t *fixed;             /* n x n: ties that can't change this period (structural), or 0 */
     uint8_t *act;                     /* actors present now (composition change) */
-    uint64_t *out, *inn, *wout, *winn;  /* the network deciding now, and the other (two networks; sa_swap) */
-    int32_t *outdeg, *indeg, *woutdeg, *windeg;
-    double *zr, *zc, *rows, *E, *P, *lr, *lr2;
+    uint64_t *out, *inn, *bits;       /* the network deciding now (sa_use), and every network's rows */
+    int32_t *outdeg, *indeg, *degs;
+    double *zr, *zc, *rows, *E, *P, *lr, *lr2;   /* zr, zc: every behaviour's, n each */
     rng_t R;
 } sa_t;
 
@@ -1121,23 +1125,24 @@ static void sa_toggle(sa_t *g, int i, int j) {
     g->inn[(size_t)j * g->W + (i >> 6)] ^= 1ull << (i & 63);
     g->outdeg[i] += d; g->indeg[j] += d;
 }
-static void sa_swap(sa_t *g) {
-    uint64_t *a = g->out, *b = g->inn; int32_t *c = g->outdeg, *d = g->indeg;
-    g->out = g->wout; g->inn = g->winn; g->outdeg = g->woutdeg; g->indeg = g->windeg;
-    g->wout = a; g->winn = b; g->woutdeg = c; g->windeg = d;
+static void sa_use(sa_t *g, int k) {              /* network k decides now */
+    g->out = g->bits + 2 * (size_t)k * g->n * g->W; g->inn = g->out + (size_t)g->n * g->W;
+    g->outdeg = g->degs + 2 * (size_t)k * g->n; g->indeg = g->outdeg + g->n;
 }
-static double sa_sim(const sa_t *g, double a, double b) {
-    return 1 - (a > b ? a - b : b - a) / g->data[1] - g->data[2];
+static double sa_sim(const sa_t *g, int b, double x, double y) {
+    return 1 - (x > y ? x - y : y - x) / g->data[5 * b + 1] - g->data[5 * b + 2];
 }
 
 /* slots s0..s1-1's change for i creating i->j, j = 0..n-1 (0 at j = i), into rows[slot][j] */
 static void sa_rows(sa_t *g, int i, int s0, int s1) {
     int n = g->n, W = g->W;
-    const uint64_t *oi = ROW(g->out, i), *ni = ROW(g->inn, i), *wi = ROW(g->wout, i);
-    const double *zc = g->zc;
+    const uint64_t *oi = ROW(g->out, i), *ni = ROW(g->inn, i);
     for (int s = s0; s < s1; s++) {
         const int32_t *S = g->slot + 4 * s;
-        const double *D = g->data + S[3];
+        int zb = S[0] >= S_ZEGO && S[0] <= S_ZEGOALT ? S[1] : 0, wk = S[0] >= S_WPROD ? S[2] : 0;
+        const double *D = g->data + S[3], *zc = g->zc + (size_t)zb * n;          /* Z*: behaviour S[1] */
+        const uint64_t *wo = g->bits + 2 * (size_t)wk * n * W, *wn = wo + (size_t)n * W, *wi = ROW(wo, i);
+        const int32_t *wod = g->degs + 2 * (size_t)wk * n, *wid = wod + n;   /* W*: network S[2] */
         double *r = g->rows + (size_t)s * n;
         for (int j = 0; j < n; j++) {
             int x = sa_has(g, i, j), o = g->outdeg[i] - x;
@@ -1170,7 +1175,7 @@ static void sa_rows(sa_t *g, int i, int s0, int s1) {
             case S_TABLE: v = D[(size_t)i * n + j]; break;
             case S_ZEGO: v = zc[i]; break;
             case S_ZALT: v = zc[j]; break;
-            case S_ZSIM: v = sa_sim(g, zc[i], zc[j]); break;
+            case S_ZSIM: v = sa_sim(g, S[1], zc[i], zc[j]); break;
             case S_ZSAME: v = zc[i] == zc[j]; break;
             case S_ZEGOALT: v = zc[i] * zc[j]; break;
             case S_INTER: v = g->rows[(size_t)S[1] * n + j] * g->rows[(size_t)S[2] * n + j]; break;
@@ -1182,49 +1187,59 @@ static void sa_rows(sa_t *g, int i, int s0, int s1) {
                     }
                 break;
             case S_WPROD: v = (wi[j >> 6] >> (j & 63)) & 1; break;
-            case S_WRECIP: v = (ROW(g->wout, j)[i >> 6] >> (i & 63)) & 1; break;
-            case S_WMUTUAL: v = ((wi[j >> 6] >> (j & 63)) & (ROW(g->wout, j)[i >> 6] >> (i & 63))) & 1; break;
-            case S_WOUTACT: v = KSQRT((double)g->woutdeg[i]) - D[0]; break;
-            case S_WINPOP: v = KSQRT((double)g->windeg[j]) - D[0]; break;
-            case S_WFROM: v = andcount(wi, ROW(g->wout, j), W); break;
+            case S_WRECIP: v = (ROW(wo, j)[i >> 6] >> (i & 63)) & 1; break;
+            case S_WMUTUAL: v = ((wi[j >> 6] >> (j & 63)) & (ROW(wo, j)[i >> 6] >> (i & 63))) & 1; break;
+            case S_WOUTACT: v = KSQRT((double)wod[i]) - D[0]; break;
+            case S_WINPOP: v = KSQRT((double)wid[j]) - D[0]; break;
+            case S_WFROM: v = andcount(wi, ROW(wo, j), W); break;
             case S_WTO: v = andcount(wi, ROW(g->inn, j), W); break;
-            case S_WCLOSURE: v = andcount(wi, ROW(g->winn, j), W); break;
+            case S_WCLOSURE: v = andcount(wi, ROW(wn, j), W); break;
             }
             r[j] = v;
         }
     }
 }
 
-/* behaviour effect statistics of actor i at its centered values zc_i - 1, zc_i, zc_i + 1 into S[3 * kz] */
-static void sa_bstats(const sa_t *g, int i, double *S) {
+/* behaviour row r's statistic for actor i (network: the first) at the centered value zi; tot, alt: the
+   similarity to i's alters at zi summed, and their values summed (the row's own behaviour) */
+static double sa_zval(const sa_t *g, int r, int i, double zi, double tot, double alt) {
+    const int32_t *Z = g->beh + 7 * r;
+    const double *D = g->data + Z[1], *v = Z[3] >= 0 ? g->zc + (size_t)Z[3] * g->n : D;
     int od = g->outdeg[i];
+    switch (Z[0]) {
+    case Z_LINEAR: case Z_INTERCEPT: return zi;
+    case Z_QUAD: return zi * zi;
+    case Z_AVSIM: return tot / (od > 1 ? od : 1);
+    case Z_TOTSIM: return tot;
+    case Z_AVALT: return zi * alt / (od > 1 ? od : 1);
+    case Z_INDEG: return zi * g->indeg[i];
+    case Z_OUTDEG: return zi * od;
+    case Z_FROM: return zi * v[i];
+    case Z_XAV: case Z_XTOT: {
+        double s = 0;
+        for (int w = 0; w < g->W; w++)
+            for (uint64_t m = ROW(g->out, i)[w]; m; m &= m - 1) s += v[(w << 6) + CTZ(m)];
+        return zi * s / (Z[0] == Z_XAV && od > 1 ? od : 1);
+    }
+    case Z_INTER: return sa_zval(g, Z[5], i, 1, tot, alt) * sa_zval(g, Z[6], i, zi, tot, alt);
+    }
+    return 0;                                     /* Z_FEEDBACK: a continuous behaviour's (sa_sde's a) */
+}
+
+/* behaviour b's effect statistics of actor i at its centered values zc_i - 1, zc_i, zc_i + 1 into S[3 * rows] */
+static void sa_bstatsb(const sa_t *g, int b, int i, double *S) {
+    const double *zc = g->zc + (size_t)b * g->n;
     double tot[3] = {0, 0, 0}, alt = 0;
     for (int w = 0; w < g->W; w++)
         for (uint64_t m = ROW(g->out, i)[w]; m; m &= m - 1) {
             int j = (w << 6) + CTZ(m);
-            alt += g->zc[j];
-            for (int d = 0; d < 3; d++) tot[d] += sa_sim(g, g->zc[i] + (d - 1), g->zc[j]);
+            alt += zc[j];
+            for (int d = 0; d < 3; d++) tot[d] += sa_sim(g, b, zc[i] + (d - 1), zc[j]);
         }
-    for (int k = 0; k < g->kz; k++) {
-        const double *D = g->data + g->beh[2 * k + 1];
-        for (int d = 0; d < 3; d++) {
-            double zi = g->zc[i] + (d - 1), v = 0;
-            switch (g->beh[2 * k]) {
-            case Z_LINEAR: v = zi; break;
-            case Z_QUAD: v = zi * zi; break;
-            case Z_AVSIM: v = tot[d] / (od > 1 ? od : 1); break;
-            case Z_TOTSIM: v = tot[d]; break;
-            case Z_AVALT: v = zi * alt / (od > 1 ? od : 1); break;
-            case Z_INDEG: v = zi * g->indeg[i]; break;
-            case Z_OUTDEG: v = zi * od; break;
-            case Z_FROM: v = zi * D[i]; break;
-            case Z_INTERCEPT: v = zi; break;
-            case Z_FEEDBACK: v = 0; break;        /* a continuous behaviour's: sa_sde's a */
-            }
-            S[3 * k + d] = v;
-        }
-    }
+    for (int k = g->zb[b]; k < g->zb[b + 1]; k++)
+        for (int d = 0; d < 3; d++) S[3 * (k - g->zb[b]) + d] = sa_zval(g, k, i, zc[i] + (d - 1), tot[d], alt);
 }
+static void sa_bstats(const sa_t *g, int i, double *S) { sa_bstatsb(g, 0, i, S); }    /* the first behaviour's */
 
 /* picks option x of m with probability exp(U[x]) / sum (U[0] = 0 may be the largest; -inf: never);
    P gets exp(U - max), *sum their sum */
@@ -1274,23 +1289,34 @@ static void sa_net(sa_t *g, int i, int p0, int p1, int s0, int s1, const double 
     if (j != i) sa_toggle(g, i, j);
 }
 
-/* a behaviour ministep of actor i: down, stay or up, within lo..hi */
-static void sa_beh(sa_t *g, int i, const double *gamma, double *J) {
-    int kz = g->kz;
-    double *S = g->E, U[3] = {0, 0, 0}, sum;
-    sa_bstats(g, i, S);
+/* a ministep of behaviour b by actor i: down, stay or up, within lo..hi (only > 0: not down; < 0: not up);
+   gamma, J (or 0): its effects' */
+static void sa_beh(sa_t *g, int b, int i, const double *gamma, double *J, int only) {
+    int kz = g->zb[b + 1] - g->zb[b], n = g->n;
+    double *S = g->E, U[3] = {0, 0, 0}, sum, *zr = g->zr + (size_t)b * n;
+    const double *bd = g->data + 5 * b;
+    sa_bstatsb(g, b, i, S);
     for (int k = 0; k < kz; k++) {                 /* changes from staying */
         double *s = S + 3 * k;
         s[0] -= s[1]; s[2] -= s[1]; s[1] = 0;
         U[0] += gamma[k] * s[0]; U[2] += gamma[k] * s[2];
     }
+    for (int k = 0; k < kz; k++) {                 /* creation counts going up, endowment going down */
+        int kind = g->beh[7 * (g->zb[b] + k) + 4];
+        if (kind) {
+            double *s = S + 3 * k;
+            U[kind == 1 ? 0 : 2] -= gamma[k] * s[kind == 1 ? 0 : 2];
+            s[kind == 1 ? 0 : 2] = 0;
+        }
+    }
     for (int d = 0; d < 3; d += 2)
-        if (g->zr[i] + (d - 1) < g->data[3] || g->zr[i] + (d - 1) > g->data[4]) U[d] = -KINF;
+        if (zr[i] + (d - 1) < bd[3] || zr[i] + (d - 1) > bd[4]) U[d] = -KINF;
+    if (only) U[only > 0 ? 0 : 2] = -KINF;
     int x = sa_pick(U, 3, unif(&g->R), &sum);
     if (J)
         for (int k = 0; k < kz; k++) J[k] += S[3 * k + x] - (U[0] * S[3 * k] + U[2] * S[3 * k + 2]) / sum;
-    g->zr[i] += x - 1;
-    g->zc[i] = g->zr[i] - g->data[0];
+    zr[i] += x - 1;
+    g->zc[(size_t)b * n + i] = zr[i] - bd[0];
 }
 
 static double kexpm1(double x) { return x > -1e-5 && x < 1e-5 ? x + x * x / 2 + x * x * x / 6 : kexp(x) - 1; }
@@ -1300,10 +1326,10 @@ static double gauss(rng_t *r) {                   /* Marsaglia's polar method */
     return u * KSQRT(-2 * klog(q) / q);
 }
 
-/* a continuous behaviour over a span of time (saom.py's _sde): each present actor with the behaviour takes
-   the exact Gaussian step of dz = tau (a z + d) dt + sqrt(tau) dW, a the feedback (behaviour effect fb) and
-   d the other effects' drift (their statistics per unit of z_i, at the span's start); J (or 0) gets the
-   effects' scores and *Jt tau's; sb: n * kz + n doubles */
+/* a continuous behaviour (the first, alone) over a span of time (saom.py's _sde): each present actor with
+   the behaviour takes the exact Gaussian step of dz = tau (a z + d) dt + sqrt(tau) dW, a the feedback
+   (behaviour effect fb) and d the other effects' drift (their statistics per unit of z_i, at the span's
+   start); J (or 0) gets the effects' scores and *Jt tau's; sb: n * kz + n doubles */
 static void sa_sde(sa_t *g, const double *gamma, int fb, double tau, double span, double *J, double *Jt, double *sb) {
     int n = g->n, kz = g->kz;
     double a = gamma[fb], *S = g->E, *d = sb + (size_t)n * kz;
@@ -1333,46 +1359,50 @@ static void sa_sde(sa_t *g, const double *gamma, int fb, double tau, double span
     }
 }
 
-/* the networks x0 and (two networks) w0, n x n bytes, and behaviour z0 (raw, or 0) */
+/* the first network x0 and the others w0 ((K - 1) n x n, or 0), bytes, and the behaviours z0 (raw, nb x n, or 0) */
 static void sa_load(sa_t *g, const uint8_t *x0, const uint8_t *w0, const double *z0) {
     int n = g->n;
-    zero(g->out, 16 * (size_t)n * g->W); zero(g->wout, 16 * (size_t)n * g->W);
-    zero(g->outdeg, 8 * (size_t)n); zero(g->woutdeg, 8 * (size_t)n);
-    for (int a = 0; a < n; a++)
-        for (int b = 0; b < n; b++) if (a != b && x0[(size_t)a * n + b]) sa_toggle(g, a, b);
-    if (w0) {
-        sa_swap(g);
-        for (int a = 0; a < n; a++)
-            for (int b = 0; b < n; b++) if (a != b && w0[(size_t)a * n + b]) sa_toggle(g, a, b);
-        sa_swap(g);
+    zero(g->bits, 16 * (size_t)n * g->W * g->K); zero(g->degs, 8 * (size_t)n * g->K);
+    for (int k = g->K - 1; k >= 0; k--) {
+        const uint8_t *x = k ? w0 + (size_t)(k - 1) * n * n : x0;
+        sa_use(g, k);
+        if (x)
+            for (int a = 0; a < n; a++)
+                for (int b = 0; b < n; b++) if (a != b && x[(size_t)a * n + b]) sa_toggle(g, a, b);
     }
-    for (int a = 0; a < n; a++) { g->zr[a] = z0 ? z0[a] : 0; g->zc[a] = g->zr[a] - g->data[0]; }
+    for (int b = 0; b < (g->nb ? g->nb : 1); b++)
+        for (int a = 0; a < n; a++) {
+            size_t at = (size_t)b * n + a;
+            g->zr[at] = z0 ? z0[at] : 0; g->zc[at] = g->zr[at] - g->data[5 * b];
+        }
 }
 
-/* spec: n, slots, parameters, behaviour effects, their int32 rows (see sa_t), then the first network's
-   slot count, the second network's parameter count (the second's slots and parameters come last) and
-   the offset in data of the behaviour's actor mask (0: every actor) */
+/* spec: n, slots, parameters, behaviour rows, their int32 rows (see sa_t), then the networks K, their slot
+   bounds sb (K + 1) and parameter bounds pb (K + 1), the behaviours nb, their row bounds zb (nb + 1), and
+   the offset in data of the behaviours' actor mask (0: every actor) */
 static sa_t *sa_new(const int32_t *spec, const double *data, uint32_t seed_lo, uint32_t seed_hi) {
     sa_t *g = kalloc(sizeof(sa_t));
     if (!g) return 0;
     zero(g, sizeof(sa_t));
     int n = g->n = spec[0];
-    g->ns = spec[1]; g->kn = spec[2]; g->kz = spec[3];
+    g->ns = spec[1]; g->kn = spec[2];
     g->slot = spec + 4; g->par = g->slot + 4 * g->ns; g->beh = g->par + 2 * g->kn;
-    g->ns1 = g->beh[2 * g->kz]; g->kn2 = g->beh[2 * g->kz + 1];
-    g->bmask = g->beh[2 * g->kz + 2] ? data + g->beh[2 * g->kz + 2] : 0;
+    const int32_t *t = g->beh + 7 * spec[3];
+    g->K = t[0]; g->sb = t + 1; g->pb = g->sb + g->K + 1;
+    g->nb = g->pb[g->K + 1]; g->zb = g->pb + g->K + 2;
+    g->kz = g->zb[g->nb];                         /* the behaviour parameters */
+    g->bmask = g->zb[g->nb + 1] ? data + g->zb[g->nb + 1] : 0;
+    int nz = g->nb ? g->nb : 1;
     g->data = data; g->W = (n + 63) / 64;
-    g->out = kalloc(32 * (size_t)n * g->W); g->outdeg = kalloc(16 * (size_t)n);
-    g->zr = kalloc(16 * (size_t)n);
+    g->bits = kalloc(16 * (size_t)n * g->W * g->K); g->degs = kalloc(8 * (size_t)n * g->K);
+    g->zr = kalloc(16 * (size_t)n * nz);
     g->rows = kalloc(8 * ((size_t)g->ns * n + 1));
-    g->E = kalloc(8 * ((size_t)g->kn * n + 3 * (size_t)g->kz + 1)); g->P = kalloc(8 * (size_t)n);
+    g->E = kalloc(8 * ((size_t)g->kn * n + 3 * (size_t)spec[3] + 1)); g->P = kalloc(8 * (size_t)n);
     g->lr = kalloc(16 * (size_t)n); g->act = kalloc((size_t)n);
-    if (!g->out || !g->outdeg || !g->zr || !g->rows || !g->E || !g->P || !g->lr || !g->act) return 0;
-    g->lr2 = g->lr + n;
+    if (!g->bits || !g->degs || !g->zr || !g->rows || !g->E || !g->P || !g->lr || !g->act) return 0;
+    g->lr2 = g->lr + n; g->zc = g->zr + (size_t)n * nz;
     for (int a = 0; a < n; a++) g->act[a] = 1;
-    g->inn = g->out + (size_t)n * g->W; g->indeg = g->outdeg + n; g->zc = g->zr + n;
-    g->wout = g->inn + (size_t)n * g->W; g->winn = g->wout + (size_t)n * g->W;
-    g->woutdeg = g->indeg + n; g->windeg = g->woutdeg + n;
+    sa_use(g, 0);
     uint64_t seed = (uint64_t)seed_hi << 32 | seed_lo;
     g->R = (rng_t){{seed ^ 0x9E3779B97F4A7C15ull, seed * 0xBF58476D1CE4E5B9ull + 1, 0x94D049BB133111EBull,
                     0x2545F4914F6CDD1Dull}};
@@ -1381,69 +1411,93 @@ static sa_t *sa_new(const int32_t *spec, const double *data, uint32_t seed_lo, u
 }
 static void sa_free(sa_t *g) {
     if (!g) return;
-    kfree(g->out); kfree(g->outdeg); kfree(g->zr); kfree(g->rows); kfree(g->E); kfree(g->P); kfree(g->lr);
+    kfree(g->bits); kfree(g->degs); kfree(g->zr); kfree(g->rows); kfree(g->E); kfree(g->P); kfree(g->lr);
     kfree(g->act); kfree(g);
 }
 
-/* B runs of one period from network x0 (n x n bytes) and behaviour z0 (raw values, or 0), in time
-   order (Gillespie, as saom.py's _period): present actors get network opportunities at rates
-   lam[i] * exp(ao * outdegree_i + ai * indegree_i) (degrees as they change) and behaviour ones
-   at lz / n each (those with the behaviour: bmask), for one unit of time; fixed (n x n bytes, or 0): ties that can't change;
-   act0 (n bytes, or 0: all): actors present at the start; ev (nev triples: time, actor, 1 joins
-   or 0 leaves, in time order): composition changes within the period. Absent actors neither
-   act nor get ties made or dropped. A second network (kn2 > 0) starts from w0 and gives present
-   actors opportunities at rates lam2[i] * exp(ao2 * its outdegree_i + ai2 * its indegree_i);
-   wfixed (n x n bytes, or 0): its ties that can't change. theta: the network parameters'
-   weights (the second network's last), then the behaviour's. Per run: the network reached
-   (xout, n x n), the second (wres, n x n, if kn2), behaviour (zout, n), counts (2n + 7: network
-   opportunities, behaviour ones, network ones per actor, each actor's network rate integrated
-   over the period, the behaviour's, the out- and indegree rate effects' score functions, then
-   the second network's opportunities and its rate integrated) and, if score, the score
-   functions J (kn + kz); the counts go on (4n + 9 in all) with the second network's opportunities
-   per actor, each actor's rate for it integrated, and its out- and indegree rate effects' score
-   functions. tau > 0: the behaviour is continuous (sa_sde), with that time scale, and counts[2n + 2] gets
-   tau's score function instead. Returns 0, -1 if the rates aren't finite, -2 out of memory. */
-EXPORT int saom_period(const int32_t *spec, const double *data, const double *theta, const double *lam, double lz,
-                       int B, const uint8_t *x0, const double *z0, const uint8_t *fixed, const uint8_t *act0,
-                       const double *ev, int nev, double ao, double ai, int score, uint32_t seed_lo, uint32_t seed_hi,
-                       uint8_t *xout, double *zout, double *counts, double *J, const uint8_t *w0, const double *lam2,
-                       uint8_t *wres, const uint8_t *wfixed, double ao2, double ai2, double tau) {
+/* B runs of one period from the networks x0 (K x n x n bytes) and behaviours z0 (nb x n raw values, or 0), in
+   time order (Gillespie, as saom.py's _period): present actors get network k's opportunities at rates
+   lam[k n + i] * exp(ao_k * its outdegree_i + ai_k * its indegree_i) (degrees as they change; rp[2k], rp[2k + 1])
+   and behaviour b's at rates lz[b n + i] * exp(ao * outdegree_i + ai * indegree_i) on the first network
+   (rp[2K + 3b], rp[2K + 3b + 1]; those with the behaviour: bmask), only rising (rp[2K + 3b + 2] > 0) or falling
+   (< 0) if so, for one unit of time; fixed (K x n x n bytes, or 0): ties that can't change; act0 (n bytes, or
+   0: all): actors present at the start; ev (nev triples: time, actor, 1 joins or 0 leaves, in time order):
+   composition changes within the period. Absent actors neither act nor get ties made or dropped. theta:
+   the networks' parameters' weights in turn, then the behaviours'. Per run: the networks reached (xout,
+   K x n x n), behaviours (zout, nb x n), counts and, if score, the score functions J (kn + kz). Counts
+   (2n + 7 + (K - 1)(2n + 2) + nb (2n + 4)): the first network's opportunities, the behaviours', the first
+   network's per actor, each actor's rate for it integrated over the period, a continuous behaviour's tau
+   score, the out- and indegree rate effects' score functions, two unused; then per other network its
+   opportunities per actor, each actor's rate integrated, its degree rate effects' score functions; then per
+   behaviour the same and its opportunities and its rate integrated (summed over the actors). tau > 0: the
+   behaviour is continuous (sa_sde), with that time scale. Returns 0, -1 if the rates aren't finite, -2 out of
+   memory. */
+EXPORT int saom_period(const int32_t *spec, const double *data, const double *theta, const double *lam,
+                       const double *lz, const double *rp, int B, const uint8_t *x0, const double *z0,
+                       const uint8_t *fixed, const uint8_t *act0, const double *ev, int nev, int score,
+                       uint32_t seed_lo, uint32_t seed_hi, uint8_t *xout, double *zout, double *counts, double *J,
+                       double tau) {
     sa_t *g = sa_new(spec, data, seed_lo, seed_hi);
     if (!g) return -2;
-    int fb = 0;
-    double *sb = 0;
+    int n = g->n, kn = g->kn, kz = g->kz, K = g->K, nb = g->nb, fb = 0;
+    size_t nn = (size_t)n * n, CN = 2 * (size_t)n + 7 + (K - 1) * (2 * (size_t)n + 2) + nb * (2 * (size_t)n + 4);
+    double *sb = 0, *lb = kalloc(8 * ((size_t)K + nb) * n + 8 * (size_t)nb);   /* per actor rates of the others */
+    if (!lb) { sa_free(g); return -2; }
+    double *lzr = lb + (size_t)(K + nb) * n;
     if (tau > 0) {                                    /* a continuous behaviour */
-        while (g->beh[2 * fb] != Z_FEEDBACK) fb++;
-        if (!(sb = kalloc(8 * ((size_t)g->n * g->kz + g->n)))) { sa_free(g); return -2; }
+        while (g->beh[7 * fb] != Z_FEEDBACK) fb++;
+        if (!(sb = kalloc(8 * ((size_t)n * kz + n)))) { kfree(lb); sa_free(g); return -2; }
     }
-    g->fixed = fixed;
-    int n = g->n, kn = g->kn, kz = g->kz, deg = ao != 0 || ai != 0, kn1 = kn - g->kn2, two = g->kn2 > 0;
-    int deg2 = ao2 != 0 || ai2 != 0, uni2 = !deg2;    /* uni2: the second network's actors alike (no rate effects) */
-    for (int a = 1; two && a < n; a++) if (lam2[a] != lam2[0]) uni2 = 0;
+    const double *ao = rp, *zp = rp + 2 * K;
+    int deg = ao[0] != 0 || ao[1] != 0;
     for (int b = 0; b < B; b++) {
-        double *cnt = counts + (size_t)b * (4 * n + 9), *L = cnt + n + 2, *Jb = score ? J + (size_t)b * (kn + kz) : 0;
-        double *C2 = cnt + 2 * n + 7, *L2 = C2 + n;
-        zero(cnt, 8 * (size_t)(4 * n + 9));
+        double *cnt = counts + (size_t)b * CN, *L = cnt + n + 2, *Jb = score ? J + (size_t)b * (kn + kz) : 0;
+        zero(cnt, 8 * CN);
         if (Jb) zero(Jb, 8 * (size_t)(kn + kz));
-        sa_load(g, x0, two ? w0 : 0, z0);
+        sa_load(g, x0, K > 1 ? x0 + nn : 0, z0);
         for (int a = 0; a < n; a++) g->act[a] = act0 ? act0[a] : 1;
         int e = 0;
         for (double t = 0;;) {
-            double sl = 0, nact = 0, nz = 0, l2r = 0;
+            double sl = 0, nact = 0, tot, lk[64];     /* lk: each other network's total, then each behaviour's */
             for (int a = 0; a < n; a++) {
-                g->lr[a] = g->act[a] ? lam[a] * (deg ? kexp(ao * g->outdeg[a] + ai * g->indeg[a]) : 1) : 0;
-                sl += g->lr[a]; nact += g->act[a]; nz += g->act[a] && (!g->bmask || g->bmask[a] != 0);
+                g->lr[a] = g->act[a] ? lam[a] * (deg ? kexp(ao[0] * g->outdeg[a] + ao[1] * g->indeg[a]) : 1) : 0;
+                sl += g->lr[a]; nact += g->act[a];
             }
-            if (two) {
-                if (uni2) l2r = lam2[0] * nact;
-                else
+            tot = sl;
+            for (int z = 0; z < nb; z++) {            /* behaviours: alike (uniform) unless rate effects */
+                const double *lzz = lz + (size_t)z * n, *q = zp + 3 * z;
+                double *li = lb + (size_t)(K + z) * n, nz = 0;
+                int uni = q[0] == 0 && q[1] == 0;
+                for (int a = 1; uni && a < n; a++) if (lzz[a] != lzz[0]) uni = 0;
+                lzr[z] = 0;
+                for (int a = 0; a < n; a++) {
+                    int on = g->act[a] && (!g->bmask || g->bmask[a] != 0);
+                    nz += on;
+                    if (!uni) lzr[z] += li[a] = on ? lzz[a] * (q[0] != 0 || q[1] != 0 ?
+                                                              kexp(q[0] * g->outdeg[a] + q[1] * g->indeg[a]) : 1) : 0;
+                }
+                if (uni) { lzr[z] = lzz[0] * nz; li[0] = -1; }        /* li[0] < 0 marks it uniform */
+                lk[K - 1 + z] = nz;
+                tot += lzr[z];
+            }
+            for (int k = 1; k < K; k++) {             /* the other networks: alike unless rate effects */
+                const double *lm = lam + (size_t)k * n;
+                double *li = lb + (size_t)k * n, s = 0;
+                int dk = ao[2 * k] != 0 || ao[2 * k + 1] != 0, uni = !dk;
+                for (int a = 1; uni && a < n; a++) if (lm[a] != lm[0]) uni = 0;
+                if (uni) { s = lm[0] * nact; li[0] = -1; }
+                else {
+                    sa_use(g, k);
                     for (int a = 0; a < n; a++) {
-                        g->lr2[a] = g->act[a] ? lam2[a] * (deg2 ? kexp(ao2 * g->woutdeg[a] + ai2 * g->windeg[a]) : 1) : 0;
-                        l2r += g->lr2[a];
+                        li[a] = g->act[a] ? lm[a] * (dk ? kexp(ao[2 * k] * g->outdeg[a] + ao[2 * k + 1] * g->indeg[a]) : 1) : 0;
+                        s += li[a];
                     }
+                    sa_use(g, 0);
+                }
+                lk[k - 1] = s;
+                tot += s;
             }
-            double lzr = lz / n * nz, tot = sl + lzr + l2r;
-            if (!(tot < KINF)) { kfree(sb); sa_free(g); return -1; }
+            if (!(tot < KINF)) { kfree(sb); kfree(lb); sa_free(g); return -1; }
             double tn = tot > 0 ? t + -klog(1 - unif(&g->R)) / tot : KINF, te = e < nev ? ev[3 * e] : KINF;
             double stop = te < tn ? te : tn;
             if (stop > 1) stop = 1;
@@ -1452,160 +1506,243 @@ EXPORT int saom_period(const int32_t *spec, const double *data, const double *th
                 cnt[2 * n + 3] -= g->lr[a] * g->outdeg[a] * (stop - t);
                 cnt[2 * n + 4] -= g->lr[a] * g->indeg[a] * (stop - t);
             }
-            cnt[2 * n + 2] += lzr * (stop - t);
+            for (int z = 0; z < nb; z++) {
+                double *bk = cnt + 2 * n + 7 + (K - 1) * (2 * (size_t)n + 2) + z * (2 * (size_t)n + 4);
+                const double *li = lb + (size_t)(K + z) * n;
+                bk[2 * n + 3] += lzr[z] * (stop - t);
+                if (li[0] >= 0)
+                    for (int a = 0; a < n; a++) {
+                        bk[n + a] += li[a] * (stop - t);
+                        bk[2 * n] -= li[a] * g->outdeg[a] * (stop - t);
+                        bk[2 * n + 1] -= li[a] * g->indeg[a] * (stop - t);
+                    }
+            }
             if (tau > 0 && stop > t) sa_sde(g, theta + kn, fb, tau, stop - t, Jb ? Jb + kn : 0, cnt + 2 * n + 2, sb);
-            cnt[2 * n + 6] += l2r * (stop - t);
-            for (int a = 0; two && a < n; a++) {
-                double r2 = uni2 ? (g->act[a] ? lam2[0] : 0) : g->lr2[a];
-                L2[a] += r2 * (stop - t);
-                cnt[4 * n + 7] -= r2 * g->woutdeg[a] * (stop - t);
-                cnt[4 * n + 8] -= r2 * g->windeg[a] * (stop - t);
+            for (int k = 1; k < K; k++) {
+                double *bk = cnt + 2 * n + 7 + (k - 1) * (2 * (size_t)n + 2);
+                const double *li = lb + (size_t)k * n, *lm = lam + (size_t)k * n;
+                const int32_t *od = g->degs + 2 * (size_t)k * n, *id = od + n;
+                for (int a = 0; a < n; a++) {
+                    double r2 = li[0] < 0 ? (g->act[a] ? lm[0] : 0) : li[a];
+                    bk[n + a] += r2 * (stop - t);
+                    bk[2 * n] -= r2 * od[a] * (stop - t);
+                    bk[2 * n + 1] -= r2 * id[a] * (stop - t);
+                }
             }
             t = stop;
             if (te < tn && te <= 1) { g->act[(int)ev[3 * e + 1]] = ev[3 * e + 2] != 0; e++; continue; }
             if (tn > 1) break;
             double r = unif(&g->R) * tot;
-            if (r < lzr) {
-                int i = (int)below(&g->R, (uint32_t)nz);
-                if (nz < n)
-                    for (int a = 0;; a++) if (g->act[a] && (!g->bmask || g->bmask[a] != 0) && i-- == 0) { i = a; break; }
-                sa_beh(g, i, theta + kn, Jb ? Jb + kn : 0);
+            int done = 0;
+            for (int z = 0; z < nb && !done; z++) {
+                if (r >= lzr[z]) { r -= lzr[z]; continue; }
+                double *bk = cnt + 2 * n + 7 + (K - 1) * (2 * (size_t)n + 2) + z * (2 * (size_t)n + 4);
+                const double *li = lb + (size_t)(K + z) * n;
+                int i = 0, nz = (int)lk[K - 1 + z];
+                if (li[0] < 0) {                      /* alike: one of those with it, uniformly */
+                    i = (int)below(&g->R, (uint32_t)nz);
+                    if (nz < n)
+                        for (int a = 0;; a++) if (g->act[a] && (!g->bmask || g->bmask[a] != 0) && i-- == 0) { i = a; break; }
+                } else
+                    while (i < n - 1 && r >= li[i]) r -= li[i++];
+                bk[i]++; bk[2 * n] += g->outdeg[i]; bk[2 * n + 1] += g->indeg[i]; bk[2 * n + 2]++;
+                sa_beh(g, z, i, theta + kn + g->zb[z], Jb ? Jb + kn + g->zb[z] : 0, (int)zp[3 * z + 2]);
                 cnt[1]++;
-                continue;
+                done = 1;
             }
-            r -= lzr;
-            if (r < l2r) {                            /* the second network */
+            for (int k = 1; k < K && !done; k++) {    /* the other networks */
+                if (r >= lk[k - 1]) { r -= lk[k - 1]; continue; }
+                double *bk = cnt + 2 * n + 7 + (k - 1) * (2 * (size_t)n + 2);
+                const double *li = lb + (size_t)k * n;
                 int i = 0;
-                if (uni2) {                           /* present actors alike */
+                if (li[0] < 0) {                      /* present actors alike */
                     i = (int)below(&g->R, (uint32_t)nact);
                     if (nact < n) for (int a = 0;; a++) if (g->act[a] && i-- == 0) { i = a; break; }
                 } else
-                    while (i < n - 1 && r >= g->lr2[i]) r -= g->lr2[i++];
-                C2[i]++; cnt[4 * n + 7] += g->woutdeg[i]; cnt[4 * n + 8] += g->windeg[i];
-                sa_swap(g);
-                sa_net(g, i, kn1, kn, g->ns1, g->ns, theta + kn1, Jb ? Jb + kn1 : 0, wfixed);
-                sa_swap(g);
-                cnt[2 * n + 5]++;
-                continue;
+                    while (i < n - 1 && r >= li[i]) r -= li[i++];
+                sa_use(g, k);
+                bk[i]++; bk[2 * n] += g->outdeg[i]; bk[2 * n + 1] += g->indeg[i];
+                sa_net(g, i, g->pb[k], g->pb[k + 1], g->sb[k], g->sb[k + 1], theta + g->pb[k], Jb ? Jb + g->pb[k] : 0,
+                       fixed ? fixed + k * nn : 0);
+                sa_use(g, 0);
+                done = 1;
             }
-            r -= l2r;
+            if (done) continue;
             int i = 0;
             while (i < n - 1 && r >= g->lr[i]) r -= g->lr[i++];
             cnt[2 * n + 3] += g->outdeg[i]; cnt[2 * n + 4] += g->indeg[i];
-            sa_net(g, i, 0, kn1, 0, g->ns1, theta, Jb, g->fixed);
+            sa_net(g, i, 0, g->pb[1], 0, g->sb[1], theta, Jb, fixed);
             cnt[0]++; cnt[2 + i]++;
         }
-        uint8_t *xo = xout + (size_t)b * n * n;
-        for (int a = 0; a < n; a++) for (int c = 0; c < n; c++) xo[(size_t)a * n + c] = (uint8_t)sa_has(g, a, c);
-        for (int a = 0; a < n; a++) zout[(size_t)b * n + a] = g->zr[a];
-        if (two) {
-            uint8_t *wo = wres + (size_t)b * n * n;
-            for (int a = 0; a < n; a++)
-                for (int c = 0; c < n; c++) wo[(size_t)a * n + c] = (ROW(g->wout, a)[c >> 6] >> (c & 63)) & 1;
+        for (int k = 0; k < K; k++) {
+            uint8_t *xo = xout + ((size_t)b * K + k) * nn;
+            sa_use(g, k);
+            for (int a = 0; a < n; a++) for (int c = 0; c < n; c++) xo[(size_t)a * n + c] = (uint8_t)sa_has(g, a, c);
         }
+        sa_use(g, 0);
+        for (size_t a = 0; a < (size_t)nb * n; a++) zout[(size_t)b * nb * n + a] = g->zr[a];
     }
-    kfree(sb);
+    kfree(sb); kfree(lb);
     sa_free(g);
     return 0;
 }
 
-/* for tests: at network x, the second network w (or 0) and behaviour z (raw), every slot's row for
-   actor i (n x ns, as rows[slot][j]; the second network's slots deciding on w), then the behaviour
-   effects' statistics at zc_i - 1, zc_i, zc_i + 1 (3 x kz) */
-EXPORT int saom_change(const int32_t *spec, const double *data, const uint8_t *x, const uint8_t *w, const double *z,
-                       int i, double *out) {
+/* for tests: at the networks x (K x n x n) and behaviours z (raw, nb x n), every slot's row for actor i (n x ns,
+   as rows[slot][j]; network k's slots deciding on network k), then each behaviour parameter's statistics at
+   zc_i - 1, zc_i, zc_i + 1 (3 x kz) */
+EXPORT int saom_change(const int32_t *spec, const double *data, const uint8_t *x, const double *z, int i, double *out) {
     sa_t *g = sa_new(spec, data, 1, 0);
     if (!g) return -2;
     int n = g->n;
-    sa_load(g, x, w, z);
-    sa_rows(g, i, 0, g->ns1);
-    sa_swap(g);
-    sa_rows(g, i, g->ns1, g->ns);
-    sa_swap(g);
+    sa_load(g, x, g->K > 1 ? x + (size_t)n * n : 0, z);
+    for (int k = 0; k < g->K; k++) { sa_use(g, k); sa_rows(g, i, g->sb[k], g->sb[k + 1]); }
+    sa_use(g, 0);
     for (size_t a = 0; a < (size_t)g->ns * n; a++) out[a] = g->rows[a];
-    sa_bstats(g, i, out + (size_t)g->ns * n);
+    for (int b = 0; b < g->nb; b++) sa_bstatsb(g, b, i, out + (size_t)g->ns * n + 3 * g->zb[b]);
     sa_free(g);
     return 0;
 }
 
 /* ==== SAOM maximum likelihood: Metropolis-Hastings over a period's chain of ministeps (saomml.py) ==== */
-/* the log-probability that actor i picks j (j = i: no change) at the network now; J (or 0) gets its score
-   functions (kn) and H (or 0) the covariance of the effects' changes under its choice (kn x kn), with m a
-   kn buffer */
+/* a chain's ministep (i, j): j < n actor i's network ministep (j = i: no change), j = n + 1 + d its behaviour
+   ministep by d = -1, 0, 1 */
+static void ml_do(sa_t *g, int i, int j) {      /* applies it; a behaviour's is undone by ml_undo */
+    int n = g->n;
+    if (j < n) { if (j != i) sa_toggle(g, i, j); }
+    else { g->zr[i] += j - n - 1; g->zc[i] = g->zr[i] - g->data[0]; }
+}
+static void ml_undo(sa_t *g, int i, int j) {
+    int n = g->n;
+    if (j < n) { if (j != i) sa_toggle(g, i, j); }
+    else { g->zr[i] -= j - n - 1; g->zc[i] = g->zr[i] - g->data[0]; }
+}
+
+/* the log-probability of ministep (i, j) at the state now (-inf: impossible); J (or 0) gets its score functions
+   (kn network effects, then kz behaviour ones) and H (or 0) the covariance of the effects' changes under its
+   choice ((kn + kz) squared), with m a kn + kz buffer */
 static double ml_step(sa_t *g, int i, int j, const double *theta, double *J, double *H, double *m) {
-    int n = g->n, kn = g->kn;
-    double *E = g->E, *U = g->P, mx = -KINF, sum = 0;
-    sa_util(g, i, 0, kn, 0, g->ns, theta, 0);
-    for (int x = 0; x < n; x++) if (U[x] > mx) mx = U[x];
-    double lp = U[j] - mx;
-    for (int x = 0; x < n; x++) { U[x] = kexp(U[x] - mx); sum += U[x]; }
+    int n = g->n, kn = g->kn, k = kn + g->kz, mo, x, p0, np;
+    double *E = g->E, Ub[3] = {0, 0, 0}, *U, mx = -KINF, sum = 0;
+    if (j < n) {
+        sa_util(g, i, 0, kn, 0, g->ns, theta, g->fixed);
+        U = g->P; mo = n; x = j; p0 = 0; np = kn;
+    } else {                                     /* as sa_beh: E[p * 3 + d] the change from staying */
+        sa_bstats(g, i, E);
+        U = Ub; mo = 3; x = j - n; p0 = kn; np = g->kz;
+        for (int p = 0; p < np; p++) {
+            double *s = E + 3 * p;
+            s[0] -= s[1]; s[2] -= s[1]; s[1] = 0;
+            Ub[0] += theta[kn + p] * s[0]; Ub[2] += theta[kn + p] * s[2];
+        }
+        for (int d = 0; d < 3; d += 2)
+            if (g->zr[i] + (d - 1) < g->data[3] || g->zr[i] + (d - 1) > g->data[4]) Ub[d] = -KINF;
+    }
+    for (int y = 0; y < mo; y++) if (U[y] > mx) mx = U[y];
+    double lp = U[x] - mx;
+    for (int y = 0; y < mo; y++) { U[y] = kexp(U[y] - mx); sum += U[y]; }
     lp -= klog(sum);
     if (!J) return lp;
-    for (int p = 0; p < kn; p++) {
-        const double *e = E + (size_t)p * n;
+    for (int p = 0; p < np; p++) {
+        const double *e = E + (size_t)p * mo;
         double s = 0;
-        for (int x = 0; x < n; x++) s += U[x] * e[x];
+        for (int y = 0; y < mo; y++) s += U[y] * e[y];
         m[p] = s / sum;
-        J[p] += e[j] - m[p];
+        J[p0 + p] += e[x] - m[p];
     }
-    for (int p = 0; p < kn; p++)
+    for (int p = 0; p < np; p++)
         for (int q = 0; q <= p; q++) {
-            const double *a = E + (size_t)p * n, *b = E + (size_t)q * n;
+            const double *a = E + (size_t)p * mo, *b = E + (size_t)q * mo;
             double s = 0;
-            for (int x = 0; x < n; x++) s += U[x] * a[x] * b[x];
-            H[p * kn + q] += s / sum - m[p] * m[q];
-            if (q < p) H[q * kn + p] = H[p * kn + q];
+            for (int y = 0; y < mo; y++) s += U[y] * a[y] * b[y];
+            H[(p0 + p) * k + p0 + q] += s / sum - m[p] * m[q];
+            if (q < p) H[(p0 + q) * k + p0 + p] = H[(p0 + p) * k + p0 + q];
         }
     return lp;
 }
 
 typedef struct { sa_t *g; const int32_t *I, *J; int cur; } ml_t;
-static void ml_seek(ml_t *c, int a) {           /* the network before step a: toggles undo themselves */
-    while (c->cur < a) { int r = c->cur++; if (c->I[r] != c->J[r]) sa_toggle(c->g, c->I[r], c->J[r]); }
-    while (c->cur > a) { int r = --c->cur; if (c->I[r] != c->J[r]) sa_toggle(c->g, c->I[r], c->J[r]); }
+static void ml_seek(ml_t *c, int a) {           /* the state before step a */
+    while (c->cur < a) { int r = c->cur++; ml_do(c->g, c->I[r], c->J[r]); }
+    while (c->cur > a) { int r = --c->cur; ml_undo(c->g, c->I[r], c->J[r]); }
 }
 
 /* steps proposals (saomml._mh's, with its probabilities) on one period's chain I, J (*len steps, room for cap)
-   from network x0, at the network effects' weights theta and rate lam; lmax: the longest permutation. Then
-   out gets the chain's score functions (kn), its information (kn x kn: the sum of the steps' covariances),
-   the accepted and tried proposals of each kind (5 + 5) and the sum of the steps' log-probabilities.
-   Returns 0, -2 out of memory. */
-EXPORT int saom_ml(const int32_t *spec, const double *data, const double *theta, double lam, const uint8_t *x0,
-                   int32_t *I, int32_t *J, int32_t *len, int cap, int steps, int lmax, uint32_t seed_lo,
+   from network x0 and behaviour z0 (raw values, or 0), at the effects' weights theta (network, then behaviour)
+   and actors' rates lam (network) and lz (behaviour, or 0: none); fixed (n x n bytes, or 0): ties that can't
+   change; act (n bytes, or 0: all): actors present (others are never picked as alters); fr (nfr pairs, chain
+   ministeps): the tie variables (i, j) and behaviour steps (i, n: down, i, n + 2: up) whose period end is free
+   (missing there), so a tenth of the proposals add one of them at the chain's end or drop it from there;
+   lmax: the longest permutation. Then out gets the chain's score functions (k = kn + kz), its information
+   (k x k: the sum of the steps' covariances), the accepted and tried proposals of each kind (5 + 5) and the
+   sum of the steps' log-probabilities. Returns 0, -2 out of memory. */
+EXPORT int saom_ml(const int32_t *spec, const double *data, const double *theta, const double *lam, const double *lz,
+                   const uint8_t *x0, const double *z0, const uint8_t *fixed, const uint8_t *act, const int32_t *fr,
+                   int nfr, int32_t *I, int32_t *J, int32_t *len, int cap, int steps, int lmax, uint32_t seed_lo,
                    uint32_t seed_hi, double *out) {
     sa_t *g = sa_new(spec, data, seed_lo, seed_hi);
     if (!g) return -2;
-    int n = g->n, kn = g->kn, R = *len, D = 0, N = 0;
-    double *lp = kalloc(16 * ((size_t)cap + 1) + 8 * (size_t)kn), *tmp = lp + cap + 1, *m = tmp + cap + 1;
-    int32_t *cnt = kalloc(4 * (size_t)n * n + 8 * ((size_t)cap + 1)), *pi = cnt + (size_t)n * n, *pj = pi + cap + 1;
-    if (!lp || !cnt) { kfree(lp); kfree(cnt); sa_free(g); return -2; }
-    zero(cnt, 4 * (size_t)n * n);
-    zero(out, 8 * ((size_t)kn + (size_t)kn * kn + 11));
-    double *acc = out + kn + kn * kn, *tried = acc + 5, *ll = tried + 5;
-    sa_load(g, x0, 0, 0);
+    int n = g->n, k = g->kn + g->kz, R = *len, D = 0, N = 0, K = lz ? 2 : 1, n3 = n + 3;
+    double *lp = kalloc(16 * ((size_t)cap + 1) + 8 * (size_t)k), *tmp = lp + cap + 1, *m = tmp + cap + 1;
+    int32_t *cnt = kalloc(4 * (size_t)n * n3 + 8 * ((size_t)cap + 1)), *pi = cnt + (size_t)n * n3, *pj = pi + cap + 1;
+    uint8_t *isfr = kalloc((size_t)n * n3);
+    if (!lp || !cnt || !isfr) { kfree(lp); kfree(cnt); kfree(isfr); sa_free(g); return -2; }
+    zero(cnt, 4 * (size_t)n * n3); zero(isfr, (size_t)n * n3);
+    for (int f = 0; f < nfr; f++) isfr[fr[2 * f] * n3 + fr[2 * f + 1]] = 1;
+    zero(out, 8 * ((size_t)k + (size_t)k * k + 11));
+    double *acc = out + k + k * k, *tried = acc + 5, *ll = tried + 5;
+    sa_load(g, x0, 0, z0);
+    g->fixed = fixed;
+    if (act) for (int a = 0; a < n; a++) g->act[a] = act[a];
+#define ML_NULL(i, j) ((j) == (i) || (j) == n + 1)
+#define ML_RATE(i, j) ((j) < n ? lam[i] : lz[i])
     ml_t c = {g, I, J, 0};
     for (int r = 0; r < R; r++) {
         lp[r] = ml_step(g, I[r], J[r], theta, 0, 0, 0);
-        if (I[r] != J[r]) { sa_toggle(g, I[r], J[r]); cnt[I[r] * n + J[r]]++; N++; } else D++;
+        ml_do(g, I[r], J[r]);
+        if (ML_NULL(I[r], J[r])) D++; else { cnt[I[r] * n3 + J[r]]++; N++; }
     }
     c.cur = R;
-    double llam = klog(lam), lnn = klog(n * (n - 1.0)), lln = klog(lam * n);
+    double lK = klog(K), lnn = klog(n * (n - 1.0)), l2n = klog(n);
     for (int s = 0; s < steps; s++) {
+        if (nfr && unif(&g->R) < 0.1) {              /* the end of a free variable: add or drop the last step */
+            if (unif(&g->R) < 0.5) {
+                if (R + 1 > cap) continue;
+                int f = (int)below(&g->R, nfr), i = fr[2 * f], j = fr[2 * f + 1];
+                double r = ML_RATE(i, j);
+                if (!(r > 0)) continue;
+                ml_seek(&c, R);
+                double l = ml_step(g, i, j, theta, 0, 0, 0);
+                if (klog(unif(&g->R)) < klog(r) + l + klog(nfr) - klog(R + 1.0)) {
+                    I[R] = i; J[R] = j; lp[R] = l; R++; N++; cnt[i * n3 + j]++;
+                }
+            } else if (R && isfr[I[R - 1] * n3 + J[R - 1]]) {
+                int i = I[R - 1], j = J[R - 1];
+                if (klog(unif(&g->R)) < klog(R) - klog(ML_RATE(i, j)) - lp[R - 1] - klog(nfr)) {
+                    ml_seek(&c, R - 1);
+                    R--; N--; cnt[i * n3 + j]--;
+                }
+            }
+            continue;
+        }
         double u = unif(&g->R);
         int kind = u < 0.1 ? 0 : u < 0.2 ? 1 : u < 0.6 ? 2 : u < 0.8 ? 3 : 4, ok = 0;
         tried[kind]++;
         if (kind == 0 && R + 1 <= cap) {                     /* insert a no-change step at a */
-            int i = (int)below(&g->R, n), a = (int)below(&g->R, R + 1);
-            ml_seek(&c, a);
-            double l = ml_step(g, i, i, theta, 0, 0, 0);
-            if (klog(unif(&g->R)) < lln + l - klog(D + 1.0)) {
-                for (int r = R; r > a; r--) { I[r] = I[r - 1]; J[r] = J[r - 1]; lp[r] = lp[r - 1]; }
-                I[a] = J[a] = i; lp[a] = l; R++; D++; ok = 1;
+            int t = K == 2 ? (int)below(&g->R, 2) : 0;
+            int i = (int)below(&g->R, n), a = (int)below(&g->R, R + 1), j = t ? n + 1 : i;
+            double r = ML_RATE(i, j);
+            if (r > 0) {
+                ml_seek(&c, a);
+                double l = ml_step(g, i, j, theta, 0, 0, 0);
+                if (klog(unif(&g->R)) < klog(r * K * n) + l - klog(D + 1.0)) {
+                    for (int q = R; q > a; q--) { I[q] = I[q - 1]; J[q] = J[q - 1]; lp[q] = lp[q - 1]; }
+                    I[a] = i; J[a] = j; lp[a] = l; R++; D++; ok = 1;
+                }
             }
         } else if (kind == 1 && D) {                         /* delete one */
-            int k = (int)below(&g->R, D), a = 0;
-            for (;; a++) if (I[a] == J[a] && k-- == 0) break;
-            if (klog(unif(&g->R)) < klog(D) - lln - lp[a]) {
+            int q = (int)below(&g->R, D), a = 0;
+            for (;; a++) if (ML_NULL(I[a], J[a]) && q-- == 0) break;
+            if (klog(unif(&g->R)) < klog(D) - klog(ML_RATE(I[a], J[a]) * K * n) - lp[a]) {
                 ml_seek(&c, a);
                 for (int r = a; r < R - 1; r++) { I[r] = I[r + 1]; J[r] = J[r + 1]; lp[r] = lp[r + 1]; }
                 R--; D--; ok = 1;
@@ -1622,68 +1759,83 @@ EXPORT int saom_ml(const int32_t *spec, const double *data, const double *theta,
             for (int x = 0; x < L; x++) {
                 tmp[x] = ml_step(g, pi[x], pj[x], theta, 0, 0, 0);
                 nw += tmp[x]; old += lp[a + x];
-                if (pi[x] != pj[x]) sa_toggle(g, pi[x], pj[x]);
+                ml_do(g, pi[x], pj[x]);
             }
-            for (int x = 0; x < L; x++) if (pi[x] != pj[x]) sa_toggle(g, pi[x], pj[x]);
+            for (int x = L - 1; x >= 0; x--) ml_undo(g, pi[x], pj[x]);
             if (klog(unif(&g->R)) < nw - old) {
                 for (int x = 0; x < L; x++) { I[a + x] = pi[x]; J[a + x] = pj[x]; lp[a + x] = tmp[x]; }
                 ok = 1;
             }
         } else if (kind == 3 && R + 2 <= cap) {              /* insert a cancelling pair at a < b (new places) */
-            int i = (int)below(&g->R, n), j = (int)below(&g->R, n - 1);
-            j += j >= i;
-            int a = (int)below(&g->R, R + 2), b = (int)below(&g->R, R + 1);
-            if (b >= a) b++; else { int t = a; a = b; b = t; }
-            int cc = cnt[i * n + j] + 2;
-            ml_seek(&c, a);
-            double nw = tmp[0] = ml_step(g, i, j, theta, 0, 0, 0), old = 0;
-            sa_toggle(g, i, j);
-            for (int r = a; r < b - 1; r++) {
-                tmp[r - a + 1] = ml_step(g, I[r], J[r], theta, 0, 0, 0);
-                nw += tmp[r - a + 1]; old += lp[r];
-                if (I[r] != J[r]) sa_toggle(g, I[r], J[r]);
+            int t = K == 2 ? (int)below(&g->R, 2) : 0, i = (int)below(&g->R, n), j, j2;
+            double lw;                                       /* log of: options / 2 x the deletion's weight */
+            if (!t) {
+                j = (int)below(&g->R, n - 1);
+                j += j >= i;
+                j2 = j;
+                lw = lnn - klog(cnt[i * n3 + j] + 1.0);
+            } else {                                         /* a behaviour step up and one down, either order */
+                j = below(&g->R, 2) ? n + 2 : n;
+                j2 = 2 * n + 2 - j;
+                lw = l2n + klog(1.0 / (cnt[i * n3 + n] + 1) + 1.0 / (cnt[i * n3 + n + 2] + 1));
             }
-            nw += tmp[b - a] = ml_step(g, i, j, theta, 0, 0, 0);
-            sa_toggle(g, i, j);
-            for (int r = a; r < b - 1; r++) if (I[r] != J[r]) sa_toggle(g, I[r], J[r]);
-            if (klog(unif(&g->R)) < 2 * llam + lnn + nw - old - klog(N + 2.0) - klog(cc - 1.0)) {
-                for (int r = R - 1; r >= b - 1; r--) { I[r + 2] = I[r]; J[r + 2] = J[r]; lp[r + 2] = lp[r]; }
-                for (int r = b - 2; r >= a; r--) { I[r + 1] = I[r]; J[r + 1] = J[r]; }
-                I[a] = I[b] = i; J[a] = J[b] = j;
-                for (int r = a; r <= b; r++) lp[r] = tmp[r - a];
-                R += 2; N += 2; cnt[i * n + j] = cc; ok = 1;
+            int a = (int)below(&g->R, R + 2), b = (int)below(&g->R, R + 1);
+            if (b >= a) b++; else { int x = a; a = b; b = x; }
+            double r = ML_RATE(i, j);
+            if (r > 0) {
+                ml_seek(&c, a);
+                double nw = tmp[0] = ml_step(g, i, j, theta, 0, 0, 0), old = 0;
+                ml_do(g, i, j);
+                for (int q = a; q < b - 1; q++) {
+                    tmp[q - a + 1] = ml_step(g, I[q], J[q], theta, 0, 0, 0);
+                    nw += tmp[q - a + 1]; old += lp[q];
+                    ml_do(g, I[q], J[q]);
+                }
+                nw += tmp[b - a] = ml_step(g, i, j2, theta, 0, 0, 0);
+                for (int q = b - 2; q >= a; q--) ml_undo(g, I[q], J[q]);
+                ml_undo(g, i, j);
+                if (klog(unif(&g->R)) < 2 * klog(r) + lK + lw + nw - old - klog(N + 2.0)) {
+                    for (int q = R - 1; q >= b - 1; q--) { I[q + 2] = I[q]; J[q + 2] = J[q]; lp[q + 2] = lp[q]; }
+                    for (int q = b - 2; q >= a; q--) { I[q + 1] = I[q]; J[q + 1] = J[q]; }
+                    I[a] = I[b] = i; J[a] = j; J[b] = j2;
+                    for (int q = a; q <= b; q++) lp[q] = tmp[q - a];
+                    R += 2; N += 2; cnt[i * n3 + j]++; cnt[i * n3 + j2]++; ok = 1;
+                }
             }
         } else if (kind == 4 && N) {                         /* delete a cancelling pair */
-            int k = (int)below(&g->R, N), r1 = 0;
-            for (;; r1++) if (I[r1] != J[r1] && k-- == 0) break;
-            int i = I[r1], j = J[r1], cc = cnt[i * n + j];
-            if (cc >= 2) {
-                int k2 = (int)below(&g->R, cc - 1), r2 = 0;
-                for (;; r2++) if (r2 != r1 && I[r2] == i && J[r2] == j && k2-- == 0) break;
+            int q = (int)below(&g->R, N), r1 = 0;
+            for (;; r1++) if (!ML_NULL(I[r1], J[r1]) && q-- == 0) break;
+            int i = I[r1], j = J[r1], j2 = j < n ? j : 2 * n + 2 - j, cc = cnt[i * n3 + j2] - (j2 == j);
+            if (cc >= 1) {
+                int k2 = (int)below(&g->R, cc), r2 = 0;
+                for (;; r2++) if (r2 != r1 && I[r2] == i && J[r2] == j2 && k2-- == 0) break;
                 int a = r1 < r2 ? r1 : r2, b = r1 < r2 ? r2 : r1;
+                double lw = j < n ? lnn - klog(cc) : l2n + klog(1.0 / cnt[i * n3 + n] + 1.0 / cnt[i * n3 + n + 2]);
                 ml_seek(&c, a);
                 double nw = 0, old = lp[a] + lp[b];
-                for (int r = a + 1; r < b; r++) {
-                    tmp[r - a - 1] = ml_step(g, I[r], J[r], theta, 0, 0, 0);
-                    nw += tmp[r - a - 1]; old += lp[r];
-                    if (I[r] != J[r]) sa_toggle(g, I[r], J[r]);
+                for (int x = a + 1; x < b; x++) {
+                    tmp[x - a - 1] = ml_step(g, I[x], J[x], theta, 0, 0, 0);
+                    nw += tmp[x - a - 1]; old += lp[x];
+                    ml_do(g, I[x], J[x]);
                 }
-                for (int r = a + 1; r < b; r++) if (I[r] != J[r]) sa_toggle(g, I[r], J[r]);
-                if (klog(unif(&g->R)) < nw - old + klog(N) + klog(cc - 1.0) - 2 * llam - lnn) {
-                    for (int r = a + 1; r < b; r++) { I[r - 1] = I[r]; J[r - 1] = J[r]; lp[r - 1] = tmp[r - a - 1]; }
-                    for (int r = b + 1; r < R; r++) { I[r - 2] = I[r]; J[r - 2] = J[r]; lp[r - 2] = lp[r]; }
-                    R -= 2; N -= 2; cnt[i * n + j] = cc - 2; ok = 1;
+                for (int x = b - 1; x > a; x--) ml_undo(g, I[x], J[x]);
+                if (klog(unif(&g->R)) < nw - old + klog(N) - lw - 2 * klog(ML_RATE(i, j)) - lK) {
+                    for (int x = a + 1; x < b; x++) { I[x - 1] = I[x]; J[x - 1] = J[x]; lp[x - 1] = tmp[x - a - 1]; }
+                    for (int x = b + 1; x < R; x++) { I[x - 2] = I[x]; J[x - 2] = J[x]; lp[x - 2] = lp[x]; }
+                    R -= 2; N -= 2; cnt[i * n3 + j]--; cnt[i * n3 + j2]--; ok = 1;
                 }
             }
         }
         acc[kind] += ok;
     }
+#undef ML_NULL
+#undef ML_RATE
     ml_seek(&c, 0);
     for (int r = 0; r < R; r++) {
-        *ll += ml_step(g, I[r], J[r], theta, out, out + kn, m);
-        if (I[r] != J[r]) sa_toggle(g, I[r], J[r]);
+        *ll += ml_step(g, I[r], J[r], theta, out, out + k, m);
+        ml_do(g, I[r], J[r]);
     }
     *len = R;
-    kfree(lp); kfree(cnt); sa_free(g);
+    kfree(lp); kfree(cnt); kfree(isfr); sa_free(g);
     return 0;
 }

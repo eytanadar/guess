@@ -46,7 +46,7 @@ def power_degrees(n, alpha, kmin, kmax, r):
 
 def make_net(net):
     if net == "random":
-        makeErdosRenyiRandom(N, 6.0 / (N - 1), seed=4)
+        makeErdosRenyiRandom(N, 6.0 / (N - 1), seed=0)
     elif net == "ring":
         makeWattsStrogatz(N, 6, 0.0, seed=1)
     elif net == "smallworld":

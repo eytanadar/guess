@@ -72,7 +72,7 @@ those have k more, the number reached multiplies by about k at each step,
 so everyone is reached after about log n / log k steps. That rough count
 is the benchmark: the village's 204 households, with 9 relations each on
 average, are 2.7 steps apart, close to the 2.42 it predicts and to the
-2.58 of a random network of the same size and density. Countries that
+2.65 of a random network of the same size and density. Countries that
 trade are 1.7 steps apart, and journals 1.4: with dozens of partners
 each, almost everyone is a neighbour's neighbour.
 
@@ -184,7 +184,7 @@ near = lambda p: min(curve, key=lambda c: abs(c[0] - p))[1]
 **How it works.** In a random network of 2,000 nodes, the largest
 connected piece is tiny while the mean degree is below 1: with 0.9 links
 each, it holds 2% of the nodes. Just above 1 it takes off: 33% at 1.25,
-81% at 2 and 98% at 4. Erdős and Rényi (1960) proved that the threshold
+77% at 2 and 98% at 4. Erdős and Rényi (1960) proved that the threshold
 is exactly a mean degree of 1, where each node, on average, leads on to
 one more.
 
@@ -290,7 +290,7 @@ share a neighbour (any relation). In the village, 84% of ties are
 supported: 85% of the favour ties (borrowing or lending money, kerosene
 or rice) and 81% of the rest. `rewire` shuffles the ties while every
 household keeps its number of relations; support then falls to 68%. In
-a plain random network with the same number of ties it is 36%.
+a plain random network with the same number of ties it is 35%.
 
 So most support is not an accident of who has many ties: the village
 closes triangles far more than chance, and favour ties a little more

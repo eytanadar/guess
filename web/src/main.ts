@@ -559,7 +559,7 @@ document.addEventListener("keydown", (ev) => {
   hoodStep(d);
 });
 
-// ---- the Edit tools (docs/EDITOR_PLAN.md): every edit is a Gython command, one undo step ----
+// ---- the Edit tools (docs/archive/EDITOR_PLAN.md): every edit is a Gython command, one undo step ----
 /** names handed out but maybe not drawn yet (clicks can come faster than the commands run) */
 const givenNames = new Set<string>();
 /** The next free name n0, n1, … */

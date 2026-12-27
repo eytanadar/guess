@@ -30,7 +30,7 @@ def build(choice):
     stop_all()
     st["net"] = choice
     if choice.startswith("Random"):
-        makeErdosRenyiRandom(60, 4 / 59, seed=3)
+        makeErdosRenyiRandom(60, 4 / 59, seed=50)
         frLayout()
         binPackLayout(false)
         noverlapLayout()

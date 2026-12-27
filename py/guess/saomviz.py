@@ -8,7 +8,7 @@ import numpy as np
 
 from .model import GuessError
 from .outformats import Rows, to_format
-from .saom import SaomFit, _nrates, _period, _rates_at, add_tie, parts_of, pick_group, which_net
+from .saom import SaomFit, _nrates, _period, _rates_at, add_tie, net_names, parts_of, pick_group, which_net
 
 
 def record(fit, m, rng, group=None):
@@ -16,13 +16,9 @@ def record(fit, m, rng, group=None):
     Python: the ministeps (as _period's rec) and the network and raw behaviour reached."""
     _gl, data, rates, effs, theta = pick_group(fit, group, "saomPath")[0]
     k0 = _nrates(data) + len(rates)
-    k1 = k0 + sum(e.beh is None and not e.on2 for e in effs)
-    k2 = k1 + sum(e.on2 for e in effs)
-    lam, drates, lz, lam2, drates2 = _rates_at(data, rates, theta, m)
     rec = []
-    X, zr, *_ = _period(data, effs, theta[k0:k1], theta[k2:], lam, lz, m, 1, rng, None, None, rec, drates,
-                        beta2=theta[k1:k2], lam2=lam2, drates2=drates2)
-    return rec, X[0], None if zr is None else zr[0]
+    Xs, zrs, *_ = _period(data, effs, theta[k0:], _rates_at(data, rates, theta, m), m, 1, rng, rec=rec)
+    return rec, Xs[0][0], zrs[0][0] if zrs else None
 
 
 def install(session):
@@ -74,7 +70,7 @@ def install(session):
         waves = fit.waves[[p[0] for p in parts_of(fit)].index(gl)] if fit.group is None and gl else fit.waves
         session.ns["loadState"](waves[m])
         nodes = [g._nodes[nm] for nm in data.names]
-        mine = data.member[net] if data.net2 else lambda vals: True
+        mine = data.member[net] if data.nets else lambda vals: True
         if data.mode1 is None:
             edge = {(e._n1._name, e._n2._name): e for e in g._edges_list() if e._directed and mine(e._vals)}
         else:            # two-mode: from the actor, whichever way the edge was drawn
@@ -83,9 +79,9 @@ def install(session):
                     for a, b in [(e._n1._name, e._n2._name)] if a in side and b in side}
         for e in edge.values():
             g.ranges.pop(e, None)
-        kind_net = "net2" if net else "net"
+        kind_net = f"net{net + 1}" if net else "net"
         rec = [(("net" if k == kind_net else "other"), i, j) if k != "beh" else (k, i, j) for k, i, j in rec]
-        X = (data.net2.Y if net else data.Y)[m].copy()
+        X = ([data] + data.nets)[net].Y[m].copy()
         z = bh.waves[m].copy() if bh else None
         if bh:
             from . import colors, scales
@@ -150,7 +146,7 @@ def install(session):
         session.ns["showTime"](0)
         ties = sum(r["change"].startswith(("names", "drops")) for r in rows)
         said = f", {T - ties} {bh.name} steps" if bh else ""
-        what = (f"{gl}: " if gl else "") + (f"{[data.netname, data.net2.name][net] or 'first network'}, " if data.net2 else "")
+        what = (f"{gl}: " if gl else "") + (f"{net_names(data)[net] or 'first network'}, " if data.nets else "")
         steps = sum(k != "other" for k, _i, _j in rec)
         print(f"{what}{data.labels[m]} -> {data.labels[m + 1]}: {steps} ministeps, {T} changes ({ties} ties{said}). "
               f"showTime(k) shows the network after k changes (0 to {T}); the Timeline bar scrubs and plays them")

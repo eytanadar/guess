@@ -670,7 +670,7 @@ def install(session):
         def stats(H):
             big = H.subgraph(max(nx.connected_components(H), key=len))
             D = igr.distance_matrix(big)
-            return nx.average_clustering(H), float(D[D > 0].mean()) if len(big) > 1 else 0.0
+            return igr.average_clustering(H), float(D[D > 0].mean()) if len(big) > 1 else 0.0
         C, L = stats(G)
         cs, ls = [], []
         for t in range(max(1, int(trials))):

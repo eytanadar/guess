@@ -1203,12 +1203,12 @@ With `p_out=0.02` both methods find the three groups (NMI 0.90). At
 falls to 0.56 and Infomap returns a single community. At `0.1`, a node
 has as many ties outside its group as inside, and the planted groups sit
 at the limit below which no method can find them (Decelle et al. 2011). Louvain still reports 7 communities with modularity 0.20, but
-`clusterSignificance()` gives z = −1.0: no better than chance.
+`clusterSignificance()` gives z = −1.5: no better than chance.
 
 The opposite mistake happens too. A 10 × 10 grid
 (`makeLattice2DRandom(10, false)`) has no groups, only distance, yet
 Louvain splits it into 6 communities with modularity 0.65, and
-`clusterSignificance()` calls that highly significant (z = 8.1). Random
+`clusterSignificance()` calls that highly significant (z = 11.5). Random
 networks with the same degrees are not a fair baseline for a network laid
 out in space, such as roads, power lines or contacts between neighbors.
 
@@ -1321,7 +1321,7 @@ does the same as the configuration model in place, by swapping edge ends.
 
 **Variations.** A network laid out in space needs a second baseline, a
 grid. The regional power grid's average path is 7.4 hops. A random
-network with the same 400 nodes and 549 edges has 5.7, and a 20 × 20 grid
+network with the same 400 nodes and 549 edges has 5.8, and a 20 × 20 grid
 has 13.3: the power grid is much closer to the random end.
 
 ```python

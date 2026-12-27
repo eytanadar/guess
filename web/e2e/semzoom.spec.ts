@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { boot, lastError, run } from "./helpers";
 
-// Semantic zoom (docs/SEMANTIC_ZOOM_PLAN.md): what is drawn changes with the zoom, never the graph.
+// Semantic zoom (docs/archive/SEMANTIC_ZOOM_PLAN.md): what is drawn changes with the zoom, never the graph.
 
 /** Zoom to z (relative to the whole graph fitted) around graph point (cx, cy), or the middle. */
 async function zoomTo(page: import("@playwright/test").Page, z: number, at?: [number, number]) {

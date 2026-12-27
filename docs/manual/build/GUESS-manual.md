@@ -11693,8 +11693,8 @@ Example: makeRandomPlanar(50, drop=0.3)
 ### `makeRandomRegular(n, k, seed=0, layout=True)`
 
 Makes a random network in which every node has exactly k neighbors (no
-self-loops or repeated edges), chosen uniformly among all such networks
-(SNAP's GenRndDegK; networkx's random_regular_graph). The null model with
+self-loops or repeated edges), chosen at random among all such networks
+(SNAP's GenRndDegK; igraph's K_Regular). The null model with
 no degree variation at all: compare clustering or path lengths against
 it.
 
@@ -13586,7 +13586,7 @@ and the schemes of survey and measurement studies (Crane 2018, ch. 3):
 
 Example: sampleGraph(100)
 
-### `saom(formula, waves=None, seed=0, start=None, phase3=1000, engine='auto', missing=None, structural=None, group=None, net=None, bipartite=None, method='mom', mult=5, prior=10)`
+### `saom(formula, waves=None, seed=0, start=None, phase3=1000, engine='auto', missing=None, structural=None, group=None, net=None, bipartite=None, method='mom', mult=5, prior=10, random=None, composition=1, impute=None)`
 
 Fits a stochastic actor-oriented model to panel network data, as
 RSiena's siena07: between waves, actors get chances to change one
@@ -13602,9 +13602,14 @@ a:b or a*b add interactions. Behaviour(z, linear + quad + avSim)
 adds a behaviour z (an integer node field, read from each wave) that
 co-evolves with the network: actors move it one step at a time, with
 its own rate and effects (linear, quad, avSim, totSim, avAlt, indeg,
-outdeg, effFrom(v)); egoX(z), altX(z) and simX(z) on the network then
-follow z as it changes, so selection and influence are estimated
-together (Steglich, Snijders & Pearson 2010). Prints the rate per
+outdeg, effFrom(v), avXAlt(v), totXAlt(v)); egoX(z), altX(z) and
+simX(z) on the network then follow z as it changes, so selection and
+influence are estimated together (Steglich, Snijders & Pearson 2010).
+Inside Behaviour, creation(...) and maintenance(...) count only steps
+up (down), rate(egoX(v)), rate(outRate) and rate(inRate) set its rate,
+and a:b interacts two of its effects. Several Behaviour(...) terms
+co-evolve, each reading the others through effFrom, avXAlt and
+totXAlt of their names. Prints the rate per
 period, each effect's estimate, standard error and convergence
 t-ratio, and the overall maximum convergence ratio (above 0.25: not
 converged; run again with start=). The rate is a parameter
@@ -13620,29 +13625,42 @@ of the moment equations, as RSiena does. Several groups (say,
 classrooms) are fitted together with waves=[[...], [...]] or
 group=field, as RSiena's sienaGroupCreate: each group gets its own
 rate per period, every other effect is shared (saomMeta combines
-separate fits instead). Network(w, effects) adds a second network w
+separate fits instead). Network(w, effects) adds a network w
 co-evolving with the first (an edge field of 0/1, or a value of the
 edge field relation), with its own rate and effects, and
 cross-network effects crprod, crprodRecip, crprodMutual,
 outActIntn, inPopIntn, fromW, to and closure on either network,
-and rate effects of its own (rate(...) inside Network(...)).
-bipartite=field fits a two-mode network (people and activities):
-effects outdegree, outAct(Sqrt), inPop(Sqrt), cycle4, egoX of the
-people and altX of the activities; a Behaviour of the people takes
-linear, quad, outdeg and effFrom, and egoX of it on the network.
+and rate effects of its own (rate(...) inside Network(...)); with
+three or more networks a cross effect names the one it reads,
+crprod(advice), and net= names the first. bipartite=field fits a
+two-mode network (people and activities): effects outdegree,
+outAct(Sqrt), inPop(Sqrt), cycle4, egoX of the people and altX of
+the activities; a Behaviour of the people takes linear, quad,
+outdeg, effFrom, and avXAlt/totXAlt of an activities' field, and
+egoX of it on the network. With Network(...) terms too, a network
+whose ties join people to activities is two-mode and one whose
+ties join people one-mode among them (fromW and outActIntn of the
+two-mode one on it; to and outActIntn of it on the two-mode one).
 method="ml" estimates by maximum likelihood instead (RSiena's
 maxlike=TRUE; Snijders, Koskinen & Schweinberger 2010): it samples
 chains of ministeps that lead from each wave to the next
 (Metropolis-Hastings) and solves "expected score = 0"; standard
 errors come from the observed information. Slower than the method
-of moments; one network without a behaviour, missing or structural
-ties, joiners and leavers, rate effects or test() for now.
-method="bayes" samples the posterior instead (Koskinen &
-Snijders 2007; RSiena's sienaBayes, one group): the same chains of
-ministeps and the parameters in one Markov chain, a normal prior
-with s.d. prior on the effects and a flat one on the rates; prints
-posterior means, s.d. and 95% intervals (fit.draws holds the
-draws). Same restrictions as "ml".
+of moments; takes one network with a behaviour, missing and
+structural values, absent actors, rate(egoX(v)) and groups, not yet
+several networks or behaviours, two-mode networks, a continuous
+behaviour, actors joining or leaving partway through a period,
+rate(outRate) / rate(inRate) or test(). method="bayes" samples the posterior instead (Koskinen &
+Snijders 2007; RSiena's sienaBayes): the same chains of ministeps
+and the parameters in one Markov chain, normal priors on the
+effects and flat ones on the rates; prints posterior means, s.d.
+and 95% intervals (fit.draws holds the draws). Same models as
+"ml". With groups, random=["recip", ...] lets those effects vary
+by group (Koskinen, Caimo & Lomi 2015): each group's value is
+normal around a mean (the estimate printed) with a between-group
+covariance, under RSiena's manual's conjugate prior; the rates
+always vary. The printout adds the between-group s.d.;
+fit.random holds the draws of each group's values.
 Behaviour(z, avAlt + indeg, continuous=true) makes z continuous
 (Niezink & Snijders 2017): between the network's ministeps it
 drifts as the SDE dz = tau (feedback z + intercept + effects) dt
@@ -13658,14 +13676,17 @@ avAlt, indeg, outdeg and effFrom(v).
 - `start`: an earlier fit of the same model: start from its estimates and derivatives (RSiena's prevAns)
 - `phase3`: simulations in phase 3 (standard errors, t-ratios)
 - `engine`: the simulator: "auto" (default) the compiled one when there is one here, else Python's; "python" always Python's; "kernel" the compiled one or an error
-- `missing`: per wave, the actors whose ties out are missing (they didn't answer), or an n x n matrix (true: missing); None for a complete wave. Missing ties are imputed (wave 1: none, then the last observed value). With two networks it holds for both; with groups, a list with one such entry per group (or None)
-- `structural`: an n x n matrix in the waves' actor order, or one per wave, with RSiena's codes: 10 a tie that can't exist, 11 one that can't end (others free). With two networks it holds for both; with groups, one entry per group
+- `missing`: per wave, the actors whose ties out are missing (they didn't answer), or an n x n matrix (true: missing); None for a complete wave. Missing ties are imputed (wave 1: none, then the last observed value). With several networks it holds for all, or give a dict by network name ({"advice": [...]}); with groups, a list with one such entry per group (or None)
+- `structural`: an n x n matrix in the waves' actor order, or one per wave, with RSiena's codes: 10 a tie that can't exist, 11 one that can't end (others free). With several networks it holds for all, or a dict by network name; with groups, one entry per group
 - `group`: a node field: each of its values is a group of actors (ties between groups are left out), fitted together
-- `net`: with Network(w, ...): the first network's name (a 0/1 edge field or a value of relation); default: the edges that aren't in w
-- `bipartite`: a node field whose first value marks the actors of a two-mode network (the rest are its second mode); ties go from actors to the second mode, edges may be undirected
+- `net`: with Network(w, ...): the first network's name (a 0/1 edge field or a value of relation); default: the edges in no other network (needed with three or more)
+- `bipartite`: a node field whose first value marks the actors of a two-mode network (the rest are its second mode); ties go from actors to the second mode, edges may be undirected; other networks among the actors are one-mode
 - `method`: "mom" (default) the method of moments; "ml" maximum likelihood; "bayes" the posterior (phase3= draws kept)
 - `mult`: with method="ml": Metropolis-Hastings proposals per draw of each period's chain, as a multiple of the ties that changed (RSiena's mult); raise it when the fit's note says the scores' autocorrelation is above 0.4
-- `prior`: with method="bayes": the s.d. of the effects' normal prior (mean 0)
+- `prior`: with method="bayes": the s.d. of the effects' normal prior (mean 0), or a dict {effect: s.d. or [mean, s.d.]} (others 10); for a random effect, the mean of its mean
+- `random`: with method="bayes" and groups: the effects (keys, as printed) whose value varies by group
+- `composition`: how joiners' and leavers' ties count, as RSiena's sienaCompositionChange option: 1 (default) 0 before joining and a leaver's last ties carried forward, both counted in the moments; 2 as 1, but a leaver's ties after leaving are missing; 3 every absent actor's ties are missing; 4 absent actors stay in the network, their ties structural zeros at the waves they're absent from
+- `impute`: {field: other field}: a covariate's missing values (None) are simulated with the other field's values instead of the mean (RSiena's imputationValues); either way they stay out of the moment equations
 
 Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])
 
@@ -13677,10 +13698,11 @@ saom(outdegree + recip + crprod + Network(advice, outdegree + recip + crprod + t
 saom(outdegree + cycle4 + egoX(z) + Behaviour(z, linear + outdeg), waves=["w1", "w2", "w3"], bipartite=kind)
 saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], method="ml")
 saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], method="bayes", phase3=2000)
+saom(outdegree + recip, waves=[["a1", "a2"], ["b1", "b2"], ["c1", "c2"]], method="bayes", random=["recip"])
 saom(outdegree + recip + egoX(mood) + Behaviour(mood, avAlt, continuous=true), waves=["w1", "w2", "w3"])
 ```
 
-### `saomGOF(fit, stats=None, samples=1000, seed=0, chart=False, engine='auto', network=None, group=None)`
+### `saomGOF(fit, stats=None, samples=1000, seed=0, chart=False, engine='auto', network=None, group=None, join=True, twoTailed=False)`
 
 Checks a saom(...) fit, as RSiena's sienaGOF (Lospinoso &
 Snijders 2019): it simulates every period from its observed wave
@@ -13702,7 +13724,11 @@ outdegrees and the second mode's indegrees. Several groups: as
 the RSiena manual advises, each group is checked on its own (rows
 name the group) and each statistic's joint p-values are combined
 over the groups by Fisher's method ("combined p") and the inverse
-normal method (printed). Returns the table.
+normal method (printed). As sienaGOF, ties missing at the start or
+end of a period count as 0, and behaviour values missing then as
+missing, in the observed and simulated networks alike; so do the
+ties and values of actors absent at either end (joiners and
+leavers). Returns the table.
 
 **Arguments**
 
@@ -13714,10 +13740,13 @@ normal method (printed). Returns the table.
 - `engine`: "auto", "python" or "kernel", as saom's
 - `network`: with two networks, the one to check (its name); default the first
 - `group`: with several groups, check only this one (g1, g2, ... or the group field's value)
+- `join`: true (default): statistics summed over the periods; false: each period on its own (rows get a period)
+- `twoTailed`: true: the joint p counts simulated distances as far out on either side (sienaGOF's twoTailed)
 
 Example: saomGOF(s, chart=true)
 
 ```
+saomGOF(s, "indegree", join=false)
 saomGOF(s2, network=advice)
 ```
 
@@ -13727,12 +13756,19 @@ Meta-analysis of separate saom(...) fits of the same model (say,
 one per classroom), as RSiena's siena08 (Snijders & Baerveldt
 2003): for each effect, the mean and standard deviation of its
 true value across the groups (maximum likelihood, the values taken
-as normal), the mean's standard error and test, T^2 (is the effect
-0 in every group?), Q (is it the same in every group?) and Fisher's
-combinations of one-sided p-values (is it above 0, or below 0, in
-at least one group?). Fits where an effect's standard error is
-above bound, or where it was held fixed, are left out of that
-effect's row. Returns the table.
+as normal) with 95% profile-likelihood intervals ("mean lo", "mean
+hi", "sd lo", "sd hi"), the mean's standard error and t test (N - 1
+df, as siena08 prints), siena08's IWLS estimates (iterated weighted
+least squares: "IWLS mean", its s.e. and p, "IWLS sd"), T^2 (is
+the effect 0 in every group?), Q (is it the same in every group?)
+and Fisher's combinations of one-sided p-values (is it above 0, or
+below 0, in at least one group?). Fits where an effect's standard
+error is above bound, or where it was held fixed, are left out of
+that effect's row. An effect held at its test value with
+test(...) in every fit gets Fisher's combinations of the fits'
+one-sided score-type tests instead ("p score right": does it
+belong in the model, positive, in at least one group?). Returns
+the table.
 
 **Arguments**
 
@@ -13779,7 +13815,10 @@ several, a joint row (chi-squared with as many degrees of freedom,
 from the fit's covariance of the estimates). Without, the
 score-type tests of the effects written test(...) in the model,
 which were held at 0 rather than estimated (Schweinberger 2012):
-a small p says the model needs that effect. With time=true, the
+a small p says the model needs that effect, and "one-step" is a
+rough guess at its value if it were freed (one Newton step from the
+fit, as RSiena's one-step estimates; the fit's printout lists them
+for every effect). With time=true, the
 score-type test of time heterogeneity (Lospinoso et al. 2011,
 RSiena's sienaTimeTest): whether each estimated effect differs in
 the later periods from the first (a dummy per effect and period,
@@ -20546,7 +20585,9 @@ them; as the reader scrolls, the step that reaches the middle becomes
 the current one (the others fade), its onEnter() runs, then the Story's
 onChange(title), as for Tabs. The graph beside it stays put and changes
 with the story. .selected is the current step's title; setting it
-scrolls there.
+scrolls there. A faded step's live charts and text are drawn when it
+scrolls into view, then wait until it is current. When the reader asks
+for reduced motion, everyPaced runs straight to its end.
 
 ### `Tab(*a, **k)`
 
@@ -23130,6 +23171,7 @@ saom(outdegree + recip + transTrip + egoX(drink) + altX(drink) + simX(drink) + B
 simulateSAOM(s)
 saomPath(s, period=1) >> table
 saom(outdegree + recip + transTrip, waves=['w1', 'w2', 'w3'], method='ml')
+saom(outdegree + recip + simX(drink) + Behaviour(drink, linear + quad + avSim), waves=['w1', 'w2', 'w3'], method='ml')
 saom(outdegree + recip + transTrip, waves=['w1', 'w2', 'w3'], method='bayes')
 saom(outdegree + recip + egoX(mood) + Behaviour(mood, avAlt, continuous=true), waves=['w1', 'w2', 'w3'])
 ```
@@ -23156,6 +23198,7 @@ saom(outdegree + cycle4 + egoX(z) + Behaviour(z, linear + quad + outdeg), waves=
 saomGOF(s2, network=advice)
 saomPath(sg, group='b')
 simulateSAOM(sg)
+saom(outdegree + recip, waves=[['a1', 'a2'], ['b1', 'b2'], ['c1', 'c2']], method='bayes', random=['recip'])
 ```
 
 **SAOM: real panels (missing answers, joiners and leavers, fixed ties, rate effects)**

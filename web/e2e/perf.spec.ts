@@ -1,4 +1,4 @@
-// Drawing benchmark (docs/GPU_DRAWING_PLAN.md, step 0). Skipped unless PERF=1:
+// Drawing benchmark (docs/archive/GPU_DRAWING_PLAN.md, step 0). Skipped unless PERF=1:
 //   PERF=1 npx playwright test e2e/perf.spec.ts --workers=1
 // PERF_SIZES=10000,50000 picks the node counts (edges are three times as many).
 // For each style it prints the time of a full redraw (a scene change) and of a pan frame,

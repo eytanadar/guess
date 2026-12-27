@@ -241,7 +241,7 @@ export function gradientPieces(p: number[], c0: number, c1: number, n = 16): [nu
   return out;
 }
 
-/** edgemark: a glyph on an edge saying what kind it is (docs/EDGE_MARKS_PLAN.md). */
+/** edgemark: a glyph on an edge saying what kind it is (docs/archive/EDGE_MARKS_PLAN.md). */
 export const EDGE_MARKS = ["none", "dot", "circle", "square", "box", "diamond", "triangle", "tick", "ticks2", "ticks3",
   "slash", "slash2", "cross", "bar", "arrow", "chevron", "chevron2", "reverse"] as const;
 

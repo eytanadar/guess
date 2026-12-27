@@ -26,6 +26,7 @@ Single-membership commands store the community of each node in an INT field
 communities ("0;3", "" for none) and an INT field counting them
 (cpm_count, link_count).
 """
+import itertools
 import math
 import random
 from collections import Counter, defaultdict
@@ -49,6 +50,39 @@ def _ranked(groups):
     """Groups (iterables of nodes), largest first, ties by smallest node id."""
     return sorted((sorted(c, key=lambda n: n._id) for c in groups if c),
                   key=lambda c: (-len(c), c[0]._id))
+
+
+def _clique_percolation(ig, cliques, k, most=20_000_000):
+    """Clique percolation over the maximal cliques of k+ nodes (vertex ids):
+    unions of cliques chained by k-1 shared nodes, as networkx's
+    k_clique_communities. Cliques sharing a (k-1)-subset are joined in igraph."""
+    if not cliques:
+        return []
+    sizes = Counter(len(c) for c in cliques)
+    if sum(math.comb(s, k - 1) * m for s, m in sizes.items()) * (k - 1) <= most:
+        subs, owners = [], []
+        for s in sizes:
+            ids = np.array([i for i, c in enumerate(cliques) if len(c) == s], np.int64)
+            C = np.sort(np.array([cliques[i] for i in ids.tolist()], np.int64).reshape(-1, s), axis=1)
+            cols = np.array(list(itertools.combinations(range(s), k - 1)), np.int64)
+            subs.append(C[:, cols].reshape(-1, k - 1))
+            owners.append(np.repeat(ids, len(cols)))
+        S, own = np.concatenate(subs), np.concatenate(owners)
+        order = np.lexsort(S.T[::-1])
+        S, own = S[order], own[order]
+        same = (S[1:] == S[:-1]).all(1)
+        edges = np.stack([own[:-1][same], own[1:][same]], 1).tolist()
+    else:           # big cliques with mid-sized k: too many subsets; compare cliques sharing a node, as networkx does
+        sets, member = [set(c) for c in cliques], defaultdict(list)
+        for i, c in enumerate(cliques):
+            for v in c:
+                member[v].append(i)
+        edges = [(i, j) for i, c in enumerate(sets) for j in {j for v in c for j in member[v] if j > i}
+                 if len(c & sets[j]) >= k - 1]
+    groups = defaultdict(set)
+    for i, comp in enumerate(ig.Graph(n=len(cliques), edges=edges).connected_components().membership):
+        groups[comp].update(cliques[i])
+    return list(groups.values())
 
 
 def _result(groups, label, annotation=None):
@@ -745,11 +779,16 @@ def install(session):
         k = int(k)
         if k < 2:
             raise GuessError("k should be 2 or more (3 is usual)")
-        nx = _nx()
         g = session.graph
-        G = to_networkx(g, directed=False)
-        G.remove_edges_from(list(nx.selfloop_edges(G)))
-        ranked = _ranked(nx.community.k_clique_communities(G, k))
+        if igr.module():
+            ig, H, nodes, _e, _w = igr.from_graph(g, directed=False)
+            H.simplify()
+            ranked = _ranked([nodes[i] for i in c] for c in _clique_percolation(ig, H.maximal_cliques(min=k), k))
+        else:
+            nx = _nx()
+            G = to_networkx(g, directed=False)
+            G.remove_edges_from(list(nx.selfloop_edges(G)))
+            ranked = _ranked(nx.community.k_clique_communities(G, k))
         shared = store_overlapping("cpm", ranked)
         print(f"clique percolation (k={k}): {len(ranked)} communities, {shared} nodes in more than one (cpm_classes)")
         return _result(ranked, "community", f"{len(ranked)} overlapping communities")

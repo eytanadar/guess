@@ -383,6 +383,6 @@ coefficient table), MCMC diagnostics, goodness of fit, simulation
 `simulateEGP` and `egpHazard` (STATNET_WORKSHOPS gap 9): continuous-time
 processes with an ERGM equilibrium (Butts 2023), written from ergmgp's
 documented rates; hazards equal ergmgp's. User-defined terms (gap 20) are
-built too: `registerTerm`. [STATNET_WORKSHOPS.md](STATNET_WORKSHOPS.md)
+built too: `registerTerm`. [STATNET_WORKSHOPS.md](../STATNET_WORKSHOPS.md)
 tracks the gaps the plan's steps don't cover (datasets, formula statistics,
 time spells).

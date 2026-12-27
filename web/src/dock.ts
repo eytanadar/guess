@@ -472,32 +472,84 @@ export class Dock {
         // window is current (the rest fade) and Python hears about it, like a tab switch
         el = document.createElement("div");
         el.className = "w-story";
+        el.tabIndex = 0;
+        el.setAttribute("role", "region");
+        el.setAttribute("aria-label", "Story: ↓ or j for the next step, ↑ or k for the previous one");
+        const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (still) send("reducedMotion", true);
+        const bar = document.createElement("div");
+        bar.className = "w-story-bar";
+        const where = document.createElement("span");
+        where.setAttribute("role", "status");
+        const keys = document.createElement("span");
+        keys.className = "w-story-keys";
+        keys.textContent = "↓ j next · ↑ k back";
+        bar.append(where, keys);
+        el.append(bar);
+        const steps: HTMLElement[] = [];
         let current = "";
+        let aim = -1;                                    // the step a key press is scrolling to, until a step is marked
         const mark = (title: string) => {
           current = title;
-          for (const st of el.children) (st as HTMLElement).classList.toggle("current", (st as HTMLElement).dataset.title === title);
+          aim = -1;
+          const i = steps.findIndex((st) => st.dataset.title === title);
+          steps.forEach((st, j) => {
+            st.classList.toggle("current", j === i);
+            j === i ? st.setAttribute("aria-current", "step") : st.removeAttribute("aria-current");
+          });
+          where.textContent = `Step ${i + 1} of ${steps.length}`;
         };
+        // a deep link names the step by its title (#step=doubling): titles are short and stay put when
+        // steps are added; the hash is URLSearchParams like main.ts's #s=…&app=1
+        const link = (title: string) => {
+          const h = new URLSearchParams(location.hash.slice(1));
+          h.set("step", title);
+          history.replaceState(history.state, "", "#" + h);
+        };
+        const scrollTo = (st: HTMLElement | undefined, smooth = true) =>
+          st?.scrollIntoView({ behavior: smooth && !still ? "smooth" : "auto", block: "center" });
         const watch = new IntersectionObserver((entries) => {
           for (const e of entries) {
             const title = (e.target as HTMLElement).dataset.title ?? "";
             if (e.isIntersecting && title !== current) {
               mark(title);
+              link(title);
               send("change", title);
             }
           }
         }, { rootMargin: "-50% 0px -50% 0px" });       // a line across the middle of the window
+        // a faded step coming on screen draws its live charts once; they follow the graph only when current
+        const peek = new IntersectionObserver((entries) => {
+          for (const e of entries) {
+            const title = (e.target as HTMLElement).dataset.title ?? "";
+            if (e.isIntersecting && title !== current) send("peek", title);
+          }
+        });
         for (const t of w.children ?? []) {
           const step = this.widget(t);
           step.dataset.title = String(t.props.title ?? "");
+          steps.push(step);
           el.append(step);
           watch.observe(step);
+          peek.observe(step);
         }
+        el.addEventListener("keydown", (e) => {
+          if ((e.target as HTMLElement).closest("input, select, textarea, [contenteditable]")) return;
+          const dir = ["ArrowDown", "PageDown", "j"].includes(e.key) ? 1 : ["ArrowUp", "PageUp", "k"].includes(e.key) ? -1 : 0;
+          if (!dir || e.ctrlKey || e.metaKey || e.altKey) return;
+          e.preventDefault();
+          const from = aim >= 0 ? aim : steps.findIndex((st) => st.dataset.title === current);
+          aim = Math.max(0, Math.min(steps.length - 1, from + dir));    // pressed twice quickly: two steps
+          scrollTo(steps[aim]);
+        });
         (el as any)._show = (title: string) => {
           mark(title);
-          [...el.children].find((c) => (c as HTMLElement).dataset.title === title)
-            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+          scrollTo(steps.find((st) => st.dataset.title === title));
         };
         mark(String(p.selected ?? w.children?.[0]?.props.title ?? ""));
+        // on load, #step=<title> scrolls there before the first intersection check, which then runs its onEnter
+        const linked = steps.find((st) => st.dataset.title === new URLSearchParams(location.hash.slice(1)).get("step"));
+        if (linked) queueMicrotask(() => scrollTo(linked, false));
         break;
       }
       case "step": {

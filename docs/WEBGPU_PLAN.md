@@ -33,7 +33,7 @@ changes quickly. WebGL2 remains the fallback in every case.
 1. **WGSL twins of the shaders.** Pixi 8 shaders take both a `GlProgram` (GLSL) and a
    `GpuProgram` (WGSL), so each fastdraw shader gets a WGSL version alongside the GLSL one,
    and `this.fast` becomes true under either renderer. Today that's two programs (nodes, edges);
-   every step of [GPU_DRAWING_PLAN.md](GPU_DRAWING_PLAN.md) adds more. ~2–3 days now, more
+   every step of [GPU_DRAWING_PLAN.md](archive/GPU_DRAWING_PLAN.md) adds more. ~2–3 days now, more
    later.
 2. **Renderer choice.** `app.init({ preference: "webgpu" })` with automatic fallback to WebGL,
    plus a setting (and `?renderer=webgl`) to force one for troubleshooting. ~1 day.

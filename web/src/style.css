@@ -1114,8 +1114,11 @@ body.no-menus .menubar { display: none; }
 .w-story { display: flex; flex-direction: column; gap: 0; padding-bottom: 45vh; width: 100%; }
 .w-step { min-height: 55vh; padding: 14px 4px 14px 12px; border-left: 3px solid transparent; opacity: 0.35;
   transition: opacity 0.35s, border-color 0.35s; }
-.w-step:first-child { min-height: 40vh; }
+.w-story-bar + .w-step { min-height: 40vh; }
 .w-step.current { opacity: 1; border-left-color: var(--accent); }
+.w-story:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.w-story-bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; gap: 8px;
+  padding: 4px 4px 4px 15px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .w-step { transition: none; } }
 /* an app with its own toolbar: the header keeps the title, menus and status */
 body.has-app-toolbar header.toolbar > .toolgroup, body.has-app-toolbar header.toolbar > #search,

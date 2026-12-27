@@ -40,6 +40,7 @@ import math
 
 import numpy as np
 
+from . import igr
 from .model import INT, GuessError, scatter_position
 
 MAX_FIT_NODES = 1 << 17         # padded Kronecker size kronFit / magFit accept
@@ -103,7 +104,7 @@ def _stats(n, src, dst, directed):
             "mean degree": round(float(deg.mean()), 3) if n else 0,
             "max degree": int(deg.max()) if n else 0,
             "degree std": round(float(deg.std()), 3) if n else 0,
-            "clustering": round(nx.average_clustering(G), 4) if n <= 20000 else None,
+            "clustering": round(igr.average_clustering(G), 4) if n <= 20000 else None,
             "largest component": big}
 
 

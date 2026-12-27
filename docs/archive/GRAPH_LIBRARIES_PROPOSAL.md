@@ -6,7 +6,7 @@ then add Graphviz layouts through a WebAssembly build.
 
 This proposal comes from three surveys of the library sources (`networkx/`,
 `python-igraph/`, `graphviz/`, reference checkouts ignored by git), each
-checked against GUESS's 247 commands in [API.md](API.md). The surveys read
+checked against GUESS's 247 commands in [API.md](../API.md). The surveys read
 code and docs and ran nothing; speeds and sizes below are estimates.
 
 ## How the three libraries divide the work

@@ -283,6 +283,7 @@ def test_simulated_behaviour_recovers_its_effects():
     data = S.Data([str(k) for k in range(n)], [x, x, x], None, None, ["a", "b", "c"], waves=lambda nm: zw)
     form = "outdegree + recip + Behaviour(z, linear + avSim)"
     rates, effs = S.effects(form, data)
+    data.beh.only = [0, 0]                      # z only rises in the made-up first period: let it move both ways
     truth = np.array([1.0, 1.0, 3.0, 3.0, -1.5, 1.5, 0.3, 4.0])
     waves, zs = [x], [zw[0]]
     for _ in range(2):                          # chained: each wave from the one before
@@ -344,10 +345,10 @@ def test_behaviour_dsl_errors():
     for code, msg in [(f"saom(outdegree + linear, {W})", "linear is a behaviour effect: write it inside Behaviour"),
                       (f"saom(outdegree + Behaviour(z, recip), {W})", "recip is a network effect; inside Behaviour"),
                       (f"saom(outdegree + Behaviour(z), {W})", "Behaviour takes a node field and its effects"),
-                      (f"saom(outdegree + Behaviour(z, linear) + Behaviour(half, linear), {W})", "one behaviour"),
+                      (f"saom(outdegree + Behaviour(z, quad:avSim), {W})", "needs one of its effects to be z times"),
                       (f"saom(outdegree + Behaviour(half, linear), {W})", "integer values"),
                       (f"saom(outdegree + Behaviour(z, avSim(friends)), {W})", "avSim takes no arguments"),
-                      (f"saom(outdegree + Behaviour(z, creation(linear)), {W})", "only evaluation effects"),
+                      (f"saom(outdegree + Behaviour(z, rate(egoX(z))), {W})", "of a covariate"),
                       (f"saom(outdegree + rate(egoX(z)) + Behaviour(z, linear), {W})", "of a covariate"),
                       (f"saom(outdegree + Behaviour(z, linaer), {W})", "did you mean linear")]:
         assert not s.run(code), code
@@ -481,6 +482,11 @@ def test_saom_test_commands():
     assert abs(f.tratio["test(transTrip)"]) > 0.1 and ("t-ratio is above" in repr(f)) == any(
         abs(t) > 0.1 for k, t, fx in zip(f.keys, f.tratio.values(), f.fixed) if not fx)
     assert [r["effect"] for r in ev(s, "saomTest(__r)")] == ["test(transTrip)", "test(cycle3)", "joint"]
+    # one-step estimates: one Newton step from phase 3 (RSiena's, checked on s50 in docs/SAOM_PLAN.md)
+    step = f.theta - np.linalg.solve(f.D, f._ph3[0].sum(1).mean(0) - f._sim[0].z)
+    assert f.onestep == pytest.approx(dict(zip(f.keys, step)))
+    assert f.tests[0]["one-step"] == pytest.approx(step[f.keys.index("test(transTrip)")], abs=1e-4)
+    assert f.tests[2]["one-step"] is None and "One-step estimates" in repr(f)
     assert s.run(f"f = saom(outdegree + recip + transTrip, {W}, seed=1, phase3=100)"), s.rec.of("error")
     f = s.ns["f"]
     rows = ev(s, "saomTest(f, recip + transTrip)")
@@ -534,6 +540,34 @@ def test_saom_gof_counts_what_it_says():
     assert {r["statistic"] for r in ev(s, "saomGOF(f, 'indegree', samples=20)")} <= {f"indegree <={k}" for k in range(9)}
 
 
+def test_saom_gof_per_period_two_tailed_and_missing():
+    """join=false: a row per period and statistic, each period's observed counts its own wave;
+    twoTailed doubles the nearer tail; missing ties (either end) and absent actors count as 0 /
+    missing in observed and simulated alike (sienaGOF's rule; checked against RSiena on s50)."""
+    s = behaviour_sampson()
+    assert s.run(f"f = saom(outdegree + recip + Behaviour(z, linear), {W}, seed=1, phase3=50)"), s.rec.of("error")
+    data = s.ns["f"]._sim[0]
+    rows = ev(s, "saomGOF(f, ['indegree', 'behaviour'], samples=40, join=false)")
+    assert {r["period"] for r in rows} == {1, 2}
+    for m in (0, 1):
+        got = {r["statistic"]: r["observed"] for r in rows if r["period"] == m + 1}
+        assert got["indegree <=2"] == (data.Y[m + 1].sum(0) <= 2).sum() and got["z <=1"] == (data.beh.waves[m + 1] <= 1).sum()
+    one = ev(s, "saomGOF(f, 'indegree', samples=40, seed=3)")[0]["joint p"]
+    two = ev(s, "saomGOF(f, 'indegree', samples=40, seed=3, twoTailed=true)")[0]["joint p"]
+    assert 2 * min(one, 1 - one) - 0.002 <= two <= min(1, 2 * one) + 0.002
+    nm = data.names[2]
+    assert s.run(f"loadState('w2')\ng.nodes[{data.names.index(data.names[5])}].z = None\nsaveState('w2')\n"
+                 f"f = saom(outdegree + recip + Behaviour(z, linear), {W}, seed=1, phase3=50, missing=[None, [{nm!r}], None])"), \
+        s.rec.of("error")
+    data = s.ns["f"]._sim[0]
+    rows = ev(s, "saomGOF(f, ['indegree', 'behaviour'], samples=20, join=false)")
+    for m in (0, 1):
+        got = {r["statistic"]: r["observed"] for r in rows if r["period"] == m + 1}
+        Y = data.Y[m + 1] * data.obs[m]                  # row 2 of wave 2 is missing: out of periods 1 and 2
+        assert data.obs[m][2, 3:].sum() == 0 and got["indegree <=1"] == (Y.sum(0) <= 1).sum()
+        assert got["z <=3"] == data.beh.obs[m].sum() == 17       # actor 5's value is missing in wave 2
+
+
 # ---- step 4: missing data, structural values, composition change, rate effects, time test --------
 
 def _zero_mean(J):
@@ -581,7 +615,8 @@ def test_missing_ties_and_structural_values():
     rates, effs = S.effects("outdegree + recip", data)
     zp = [S._stats(data, rates, effs, m, data.Yend[m][None], None)[0] for m in range(2)]
     o = data.obs[0]
-    assert zp[0][0] == (np.abs(data.Yend[0] - data.Y[0]) * o).sum() and zp[0][2] == (data.Yend[0] * o).sum()
+    # the distance leaves out ties fixed only at the period's end (RSiena's targets, composition option 4 on s50)
+    assert zp[0][0] == (np.abs(data.Yend[0] - data.Y[0]) * o * ~data.post[0][0]).sum() and zp[0][2] == (data.Yend[0] * o).sum()
     for eng, (_Z, _J, ends, _z) in _engines(data, rates, effs, np.array([6.0, 6.0, -0.8, 0.5])).items():
         for m, X in enumerate(ends):
             assert (X[:, 1, 2] == 0).all() and (X[:, 3, 4] == 1).all() and (X[:, 6, 0] == 1).all(), (eng, m)
@@ -605,6 +640,79 @@ def test_composition_change():
         assert not ends[0][:, 2].any() and not ends[0][:, :, 2].any(), eng          # actor 2 joins at wave 2
         assert (ends[1][:, 1] == data.Y[1][1]).all() and (ends[1][:, :, 1] == data.Y[1][:, 1]).all(), eng  # 1 left
         assert ends[0][:, 0].any() and ends[1][:, 3].any(), eng                     # the mid-period joiner gets ties
+
+
+def test_composition_options():
+    """RSiena's composition options (targets checked against RSiena 1.6.6 on s50): 2 leaves a
+    leaver's ties after leaving out of the moments, 3 every absent actor's, 4 keeps everybody
+    in with the absent actors' ties structural zeros (and RSiena's distance leaves out ties
+    fixed only at a period's end)."""
+    x0, _v, _w, data = toy(seed=5)
+    rng = np.random.default_rng(5)
+    Y = [x0] + [np.where(rng.random((8, 8)) < 0.15, 1 - x0, x0) * (1 - np.eye(8)) for _ in range(2)]
+    spells = {0: [(0.5, 2)], 1: [(0, 1)], 2: [(1, 2)], 3: [(0, 1.5)]}
+    out = {}
+    for opt in (1, 2, 3, 4):
+        d = S.Data(data.names, Y, data._values, data._edges, ["a", "b", "c"])
+        d.constrain(Y, spells, option=opt)
+        out[opt] = d
+    assert out[1].obs is None
+    miss2 = 1 - out[2].obs[1]                       # period 2: 1 left at wave 1, 3 mid-period (absent at wave 2)
+    assert miss2[1].sum() == miss2[:, 3].sum() == 7 and not miss2[0, 2] and out[2].obs[0][1, 2] and out[2].obs[0][0, 2]
+    assert not out[3].obs[0][0, 2] and not out[3].obs[0][2, 4] and out[3].obs[0][1, 4]     # joiners too
+    d4 = out[4]
+    assert d4.act0 is None and d4.events is None and d4.fixed[0][0].sum() == 7 and d4.fixed[1][3].sum() == 0
+    assert d4.post[1][0][3].sum() == 7 and not d4.Y[2][3].any()             # 3 absent at wave 2: fixed there
+    rates, effs = S.effects("outdegree + recip", d4)
+    z = S._stats(d4, rates, effs, 1, [d4.Yend[1][None]], None)[0]
+    keep = ~d4.post[1][0]
+    assert z[1] == (np.abs(d4.Yend[1] - d4.Y[1]) * keep).sum() < np.abs(d4.Yend[1] - d4.Y[1]).sum()
+
+
+def test_missing_covariate_values():
+    """A covariate's missing values: the mean (or impute='s field) in the dynamics, left out of the
+    statistics, simX centered over the observed pairs (RSiena's targets on s50, with and without
+    imputationValues)."""
+    x, v, _w, _d = toy(seed=3)
+    vm = [None if k in (1, 4) else float(a) for k, a in enumerate(v)]
+    guess = [float(a) for a in v]
+    vals = lambda nm: vm if nm == "v" else guess          # noqa: E731
+    ok = np.array([a is not None for a in vm])
+    off = ~np.eye(8, dtype=bool)
+    pairs = ok[:, None] & ok[None, :] & off
+    for imp in ({}, {"v": "g"}):
+        data = S.Data([str(k) for k in range(8)], [x, x], vals, None, ["a", "b"])
+        data.impute = imp
+        vi = np.where(ok, v, v[ok].mean() if not imp else v)
+        _r, effs = S.effects("egoX(v) + altX(v) + simX(v)", data)
+        c = vi - v[ok].mean()
+        sim = 1 - np.abs(vi[:, None] - vi[None, :]) / np.ptp(v[ok])
+        sim = sim - sim[pairs].mean()
+        got = S.statistics(effs, x[None], x[None])[0]
+        assert got == pytest.approx([(x.sum(1) * c * ok).sum(), (x * (c * ok)[None, :]).sum(), (x * sim * pairs).sum()])
+        R = S._Row(x[None], np.array([0]), x.sum(0)[None], x.sum(1)[None])
+        assert effs[1].row(R)[0] == pytest.approx(c) and effs[2].row(R)[0] == pytest.approx(sim[0])   # dynamics: imputed
+        _r, effs = S.effects("creation(simX(v)) + maintenance(altX(v))", data)     # ties made / dropped: observed only
+        e0 = np.zeros_like(x)
+        assert S.statistics(effs, e0[None], x[None])[0, 0] == pytest.approx((x * sim * pairs).sum())
+        assert S.statistics(effs, x[None], e0[None])[0, 1] == pytest.approx(-(x * (c * ok)[None, :]).sum())
+
+
+def test_behaviour_similarity_weights_with_missing_values():
+    """creation/maintenance(simX(z)) of a behaviour with missing values count only pairs observed
+    at the period's start, as RSiena's targets (checked on s50 with missing alcohol)."""
+    x, zw, _v, data = behaviour_toy(seed=4)
+    zw[0][[1, 5]] = np.nan
+    _r, effs = S.effects("creation(simX(z)) + maintenance(simX(z)) + Behaviour(z, linear)", data)
+    b = data.beh
+    ok0 = b.seen[0]
+    z0 = (b.waves[0] - b.mean) * ok0
+    pairs = ok0[:, None] * ok0[None, :]
+    sim = b.sim(z0[:, None], z0[None, :])
+    e0 = np.zeros_like(x)
+    got = S.statistics(effs[:1], e0[None], x[None], z0, None, ok0)[0, 0]
+    assert got == pytest.approx((x * sim * pairs).sum()) and got != pytest.approx((x * sim).sum())
+    assert S.statistics(effs[1:2], x[None], e0[None], z0, None, ok0)[0, 0] == pytest.approx(-got)
 
 
 def test_behaviour_with_absent_actors():
@@ -741,11 +849,27 @@ def test_meta_analysis_matches_siena08():
     assert r["p Q"] == pytest.approx(0.09865818, abs=1e-5)
     assert r["Fisher right"] == pytest.approx(70.00069, abs=1e-3) and r["Fisher left"] == pytest.approx(1.027271, abs=1e-4)
     assert r["p left"] == pytest.approx(0.9999835, abs=1e-6)
+    # siena08's printed p (t, 5 df), profile-likelihood intervals and IWLS estimates
+    assert r["p"] == pytest.approx(2 * 0.003316, abs=2e-5)
+    assert [r["mean lo"], r["mean hi"], r["sd lo"], r["sd hi"]] == pytest.approx([0.1993741, 0.6444437, 0, 0.4238414], abs=1e-4)
+    assert [r["IWLS mean"], r["IWLS std.error"], r["IWLS sd"]] == pytest.approx([0.422319, 0.101168, 0.2478101], abs=1e-6)
+    r = S.meta(np.array([4.39236212, 3.19283499, 4.41199480, 4.09735641, 7.05318038, 4.94335808]),
+               np.array([2.85420872, 1.59098575, 1.91175833, 1.18309563, 1.22986791, 1.89225749]))
+    assert [r["IWLS mean"], r["IWLS std.error"]] == pytest.approx([4.895162, 0.6420526], abs=1e-6)   # stops as siena08's
+    r = S.meta_scores([0.1330973, -0.6054189, -0.7424104])          # siena08's scoreplus, scoreminus and their p
+    assert [r["score right"], r["score left"], r["p score right"], r["p score left"]] == pytest.approx(
+        [2.766204, 6.734374, 0.8375665, 0.3461122], abs=1e-5)
     s = sampson()
     assert s.run(f"a = saom(outdegree + recip, waves=['w1', 'w2'], seed=1, phase3=100)\n"
                  f"b = saom(outdegree + recip, waves=['w2', 'w3'], seed=1, phase3=100)"), s.rec.of("error")
     rows = ev(s, "saomMeta([a, b])")
     assert [r["effect"] for r in rows] == ["rate 1", "outdegree", "recip"] and rows[0]["groups"] == 2
+    assert s.run(f"a = saom(outdegree + recip + test(cycle3), waves=['w1', 'w2'], seed=1, phase3=100)\n"
+                 f"b = saom(outdegree + recip + test(cycle3), waves=['w2', 'w3'], seed=1, phase3=100)"), s.rec.of("error")
+    rows = ev(s, "saomMeta([a, b])")
+    zs = [s.ns[f].tests[0]["z"] for f in "ab"]
+    assert rows[-1]["effect"] == "test(cycle3)" and rows[-1]["score right"] == pytest.approx(
+        S.meta_scores(zs)["score right"], abs=1e-4)
 
 
 def two_networks(n=12, seed=0):
@@ -847,6 +971,201 @@ def test_engines_agree_on_two_networks_and_a_behaviour():
     assert ergmkernel.saom_unsupported(data, effs) is None
     theta = np.array([3.0, 2.5, 1.5, -1.0, 0.8, 0.5, 0.7, -1.2, 0.3, 0.4, 0.1, 1.0])
     _engines(data, rates, effs, theta, seed=7)
+
+
+def test_three_networks_with_composition_and_missing_per_network(monkeypatch):
+    """Three networks told apart by relation: cross effects name the network they read, missing= is
+    given per network, an actor absent from a wave is absent from every network, and both engines agree."""
+    monkeypatch.setattr(S, "estimate", lambda data, rates, effs, theta, free, rng, D=None, n3=1000, phase3=None: (
+        phase3.update(S=np.eye(len(theta)), dev=np.zeros(len(theta)), Zp=np.zeros((1, 1, len(theta))), Jp=None)
+        or (theta, np.eye(len(theta)), np.eye(len(theta)), np.zeros(len(theta)), 0.0, 0)))
+    s = sampson()
+    assert s.run("Edge.relation = 'like'\n"
+                 "for st in ['w1', 'w2', 'w3']:\n    loadState(st)\n"
+                 "    for e in list(g.edges):\n        if e.nominations > 1:\n"
+                 "            a = addDirectedEdge(e.node2, e.node1)\n            a.relation = 'esteem'\n"
+                 "        if e.nominations == 3 or e.node1.name < e.node2.name:\n"
+                 "            b = addDirectedEdge(e.node1, e.node2)\n            b.relation = 'advice'\n"
+                 "    if st == 'w2':\n        remove([g.nodes[0]])\n"
+                 "    saveState(st)"), s.rec.of("error")
+    form = ("outdegree + recip + crprod(esteem) + Network(esteem, outdegree + crprodRecip(like)) "
+            "+ Network(advice, outdegree + crprod(like) + to(esteem))")
+    f = ev(s, f"saom({form}, {W}, net='like', missing={{'advice': [[], ['Peter'], []]}}, seed=1)")
+    assert f.keys[:6] == ["rate 1", "rate 2", "rate esteem 1", "rate esteem 2", "rate advice 1", "rate advice 2"]
+    assert f.keys[6:] == ["outdegree", "recip", "crprod(esteem)", "esteem: outdegree", "esteem: crprodRecip(like)",
+                          "advice: outdegree", "advice: crprod(like)", "advice: to(esteem)"]
+    data, rates, effs = f._sim
+    a = data.names.index("John Bosco")
+    assert [x.name for x in data.nets] == ["esteem", "advice"]
+    assert not data.pres[1][a] and not data.act0[0][a] and not data.act0[1][a]    # absent at wave 2
+    assert data.obs is None and data.nets[0].obs is None and data.nets[1].obs is not None
+    r = data.names.index("Peter")
+    rest = [j for j in range(data.n) if j not in (a, r)]     # (ties with the absent actor carry over: observed)
+    assert data.nets[1].obs[0][r, rest].sum() == 0 and data.nets[1].obs[1][r, rest].sum() == 0
+    theta = np.array([3.0, 2.5, 1.5, 1.2, 1.0, 1.4, -1.0, 0.8, 0.5, -1.0, 0.6, -1.2, 0.7, 0.4])
+    out = _engines(data, rates, effs, theta, B=800, seed=3)
+    for eng in out:
+        ends = out[eng][2]
+        assert isinstance(ends[0], tuple) and len(ends[0]) == 3
+        for k, d in enumerate([data] + data.nets):         # the absent actor's ties stay as they were, in every network
+            assert (ends[0][k][:, a] == d.Y[0][a]).all() and (ends[0][k][:, :, a] == d.Y[0][:, a]).all()
+    for code, msg in [(f"saom({form}, {W})", "name the first network with saom(..., net=name)"),
+                      (f"saom({form}, {W}, net='like', missing={{'help': [None, None, None]}})", "not one of the networks")]:
+        assert not s.run(code), code
+        assert msg in s.rec.of("error")[-1]["summary"], (code, s.rec.of("error")[-1]["summary"])
+
+
+def two_behaviours(n=10, seed=3, up=False):
+    """A network in two waves and behaviours z and y (1 to 4; up: z only rises), and a covariate v."""
+    rng = np.random.default_rng(seed)
+    x0 = (rng.random((n, n)) < 0.3).astype(float)
+    np.fill_diagonal(x0, 0)
+    x1 = np.where(rng.random((n, n)) < 0.15, 1 - x0, x0) * (1 - np.eye(n))
+    z0 = rng.integers(1, 4, n).astype(float)
+    W = {"z": [z0, np.minimum(z0 + (rng.random(n) < 0.4), 4) if up else rng.integers(1, 5, n).astype(float)],
+         "y": [rng.integers(1, 5, n).astype(float) for _ in range(2)]}
+    v = rng.integers(0, 3, n).astype(float)
+    return S.Data([str(k) for k in range(n)], [x0, x1], lambda nm: list(v), None, ["a", "b"], waves=lambda nm: W[nm]), v
+
+
+def test_two_behaviours_statistics_and_engines():
+    """Two behaviours with effects of each other (effFrom, avXAlt, totXAlt: the other at the period's
+    start, as RSiena's targets), behaviour rate effects, creation and maintenance, and an interaction:
+    the statistics are the manual's (brute force) and both engines agree."""
+    data, v = two_behaviours()
+    form = ("outdegree + recip + simX(z) + egoX(y) + Behaviour(z, linear + quad + avSim + effFrom(y) + avXAlt(y) + "
+            "rate(outRate) + creation(avAlt) + maintenance(linear) + indeg:effFrom(v)) + "
+            "Behaviour(y, linear + totXAlt(z) + rate(egoX(v)) + rate(inRate))")
+    rates, effs = S.effects(form, data)
+    assert [b.name for b in data.behs] == ["z", "y"] and [r[3] for r in rates] == [-1, -2, -2]
+    z, y = data.behs
+    x0, x1 = data.Y
+    zc0, zc1, yc0, yc1 = z.waves[0] - z.mean, z.waves[1] - z.mean, y.waves[0] - y.mean, y.waves[1] - y.mean
+    out = S._stats(data, rates, effs, 0, [x1[None]], [z.waves[1][None], y.waves[1][None]])[0]
+    got = dict(zip([r[0] for r in rates] + [e.key for e in effs], out[S._nrates(data):]))
+    deg = np.maximum(x0.sum(1), 1)
+    up, down = z.waves[1] > z.waves[0], z.waves[1] < z.waves[0]
+    assert got["z: effFrom(y)"] == pytest.approx((zc1 * yc0).sum())
+    assert got["z: avXAlt(y)"] == pytest.approx((zc1 * (x0 @ yc0) / deg).sum())
+    assert got["y: totXAlt(z)"] == pytest.approx((yc1 * (x0 @ zc0)).sum())
+    assert got["z: creation(avAlt)"] == pytest.approx(((zc1 - zc0) * (x0 @ zc1) / deg)[up].sum())
+    assert got["z: maintenance(linear)"] == pytest.approx((zc0 - zc1)[down].sum())
+    vc = v - v.mean()
+    assert got["z: indeg:effFrom(v)"] == pytest.approx((zc1 * x0.sum(0) * vc).sum())
+    assert got["z: rate(outRate)"] == np.abs(z.waves[1] - z.waves[0]) @ x0.sum(1)
+    assert got["y: rate(egoX(v))"] == pytest.approx(np.abs(y.waves[1] - y.waves[0]) @ vc)
+    theta = np.array([3.0, 2.0, 1.5, 0.3, 0.2, -0.1, -1.0, 0.8, 0.4, 0.2, 0.3, -0.2, 1.0, 0.3, 0.2, 0.4, -0.3, 0.2,
+                      -0.1, 0.4])
+    assert len(theta) == S._nrates(data) + len(rates) + len(effs)
+    from guess import ergmkernel
+    assert ergmkernel.saom_unsupported(data, effs) is None
+    _engines(data, rates, effs, theta, B=800, seed=2)
+
+
+def test_up_only_behaviour():
+    """A behaviour that only rose in a period can't go down there (RSiena's upOnly); if it only
+    rose in every period its linear effect isn't identified (saom says so)."""
+    data, _v = two_behaviours(up=True)
+    rates, effs = S.effects("outdegree + Behaviour(z, linear + avAlt)", data)
+    assert data.beh.only == [1]
+    out = _engines(data, rates, effs, np.array([2.0, 2.0, -1.0, 0.5, 0.5]), B=400, seed=1)
+    for eng in out:
+        assert (out[eng][3][0] >= data.beh.waves[0]).all()
+    s = sampson()
+    assert s.run("Node.z = 1\nfor k, w in enumerate(['w1', 'w2', 'w3']):\n    loadState(w)\n"
+                 "    for v in list(g.nodes)[:4 * k]:\n        v.z = 1 + k\n    saveState(w)")
+    assert not s.run("saom(outdegree + Behaviour(z, linear), waves=['w1', 'w2', 'w3'])")
+    assert "only rises in every period" in s.rec.of("error")[-1]["summary"], s.rec.of("error")[-1]["summary"]
+
+
+def _quick(monkeypatch):
+    """saom without estimation (the targets and data only)."""
+    monkeypatch.setattr(S, "estimate", lambda data, rates, effs, theta, free, rng, D=None, n3=1000, phase3=None: (
+        phase3.update(S=np.eye(len(theta)), dev=np.zeros(len(theta)), Zp=np.zeros((1, 1, len(theta))), Jp=None)
+        or (theta, np.eye(len(theta)), np.eye(len(theta)), np.zeros(len(theta)), 0.0, 0)))
+
+
+def test_one_mode_and_two_mode_networks(monkeypatch):
+    """Sampson's liking (one-mode, among the monks) co-evolving with a made-up two-mode network of
+    the monks' activities: the mixed cross effects (fromW on the one-mode network, to and outActIntn
+    on the two-mode one) are the manual's, the activities never act or get liking ties, both
+    engines agree, and saomGOF checks either network (the one-mode one over the monks)."""
+    s = sampson()
+    assert s.run("Node.side = 'monk'\nEdge.relation = 'like'\nNode.size2 = 0.0\n"
+                 "for k, st in enumerate(['w1', 'w2', 'w3']):\n    loadState(st)\n"
+                 "    monks = list(g.nodes)\n    acts = [addNode('act%d' % a) for a in range(3)]\n"
+                 "    for a, v in enumerate(acts):\n        v.side = 'act'\n        v.size2 = a * a\n"
+                 "    for c, v in enumerate(monks):\n        addDirectedEdge(v, acts[(c + k * (c % 2)) % 3]).relation = 'act'\n"
+                 "        if c % 3 == 0:\n            addDirectedEdge(v, acts[(c * k + 1) % 3]).relation = 'act'\n"
+                 "    saveState(st)"), s.rec.of("error")
+    _quick(monkeypatch)
+    form = ("outdegree + recip + fromW(act) + outActIntn(act) + Network(act, outdegree + inPopSqrt + to(like) + "
+            "outActIntn(like))")
+    f = ev(s, f"saom({form}, {W}, net='like', bipartite='side', seed=1)")
+    data, rates, effs = f._sim
+    assert data.twomode == [False, True] and list(data.mode1).count(False) == 3
+    m1 = data.mode1
+    z = dict(zip(f.keys, data.z))
+    X, A = data.Y, data.nets[0].Y
+    assert z["fromW(act)"] == sum((X[m + 1] * (A[m] @ A[m].T)).sum() for m in range(2))
+    assert z["act: to(like)"] == sum((A[m + 1] * (X[m] @ A[m + 1])).sum() for m in range(2))
+    for k, F in enumerate([data] + data.nets):         # the activities: structural zeros, never acting
+        fx = F.fixed[0] | np.eye(data.n, dtype=bool)
+        assert fx[~m1].all() and (fx[:, ~m1].all() if k == 0 else not fx[m1][:, ~m1].any())
+    theta = np.array([3.0, 2.0, 1.0, 1.0, -1.5, 1.0, 0.3, 0.2, -1.0, 0.2, 0.3, -0.2])
+    out = _engines(data, rates, effs, theta, B=600, seed=4)
+    for eng in out:
+        like, act = out[eng][2][0]
+        assert not like[:, ~m1].any() and not like[:, :, ~m1].any() and not act[:, ~m1].any()
+    for code, msg in [(f"saom(outdegree + crprod(act) + Network(act, outdegree), {W}, net='like', bipartite='side')",
+                       "doesn't fit a one-mode network read with a two-mode act"),
+                      (f"saom(outdegree + Network(act, outdegree + recip), {W}, net='like', bipartite='side')",
+                       "isn't for two-mode networks")]:
+        assert not s.run(code), code
+        assert msg in s.rec.of("error")[-1]["summary"], (code, s.rec.of("error")[-1]["summary"])
+    s.ns["f"] = f
+    rows = ev(s, "saomGOF(f, 'triads', samples=10)")
+    assert sum(r["observed"] for r in rows) == 2 * math.comb(int(m1.sum()), 3)      # the monks' triads only
+    assert {r["statistic"].split(" <=")[0] for r in ev(s, "saomGOF(f, samples=10, network='act')")} == {
+        "indegree", "outdegree"}
+
+
+def test_continuous_behaviour_with_two_networks_joiners_missing_values_and_groups(monkeypatch):
+    """A continuous behaviour beside a second network, with a missing value, and with an actor
+    joining at wave 2: the targets leave the missing and absent out, both engines agree, and with
+    groups the behaviour is centered by the mean over all groups (RSiena takes it as one scale)."""
+    s = sampson()
+    assert s.run("Edge.relation = 'like'\nNode.z = 0.0\nNode.half = 'a'\n"
+                 "for k, st in enumerate(['w1', 'w2', 'w3']):\n    loadState(st)\n"
+                 "    for c, v in enumerate(g.nodes):\n        v.z = ((c * 7 + k * 3) % 10) / 4.0 + k * 0.3\n"
+                 "        v.half = 'a' if c < 9 else 'b'\n"
+                 "    for e in list(g.edges):\n        if e.nominations > 1:\n"
+                 "            addDirectedEdge(e.node2, e.node1).relation = 'esteem'\n"
+                 "    if k == 1:\n        g.nodes[3].z = None\n"
+                 "    saveState(st)"), s.rec.of("error")
+    _quick(monkeypatch)
+    f = ev(s, f"saom(outdegree + recip + Network(esteem, outdegree + crprod) + Behaviour(z, avAlt, continuous=true), "
+              f"{W}, net='like', seed=1)")
+    data, rates, effs = f._sim
+    b, h = data.beh, data.names.index("Peter")
+    assert b.obs[0][h] == 0 and b.obs[1][h] == 0 and b.obs[0].sum() == data.n - 1
+    assert dict(zip(f.keys, data.z))["scale z 1"] == pytest.approx((((b.waves[1] - b.waves[0]) * b.obs[0]) ** 2).sum())
+    theta = np.array([2.0, 1.5, 1.0, 1.0, 0.8, 0.8, -1.0, 1.0, -1.2, 0.5, -0.5, 0.1, 0.3])
+    assert len(theta) == len(f.keys)
+    _engines(data, rates, effs, theta, B=400, seed=6)
+    # a joiner at wave 2 (no values before): no moves until it's there, its first period left out of the targets
+    zw = [w.copy() for w in b.waves]
+    zw[0][0] = np.nan
+    one = S.Data(data.names, None, None, None, data.labels, waves=lambda nm: zw)
+    one.constrain([y.copy() for y in data.Y], spells={0: [(1, 2)]})
+    rates, effs = S.effects("outdegree + recip + Behaviour(z, avAlt, continuous=true)", one)
+    assert not one.act0[0][0] and one.act0[1][0] and one.beh.obs[0][0] == 0
+    out = _engines(one, rates, effs, np.array([2.0, 1.5, 0.8, 0.8, -1.0, 1.0, -1.0, 0.1, 0.3]), B=400, seed=7)
+    for eng in out:
+        assert (out[eng][3][0][:, 0] == one.beh.waves[0][0]).all()
+    g = ev(s, f"saom(outdegree + recip + Behaviour(z, avAlt, continuous=true), {W}, group='half', seed=1)")
+    parts = g._sim[0].parts
+    assert parts[0][0].beh.mean == parts[1][0].beh.mean and "scale z b 2" in g.keys
 
 
 def test_two_networks_read_from_relation(monkeypatch):
@@ -954,7 +1273,7 @@ def test_two_mode_fit_from_a_bipartite_field():
     from guess import ergmkernel
     assert f.engine == ("kernel" if ergmkernel.backend() else "python") and "12 actors x 4" in repr(f)
     assert d.z[0] == len(set(ties[0]) ^ set(ties[1]))
-    assert (S._rates_at(d, [], f.theta, 0)[0][12:] == 0).all()
+    assert (S._rates_at(d, [], f.theta, 0)[0][0][0][12:] == 0).all()
     s.ns["f"] = f
     assert ev(s, "simulateSAOM(f)") == ["sim2", "sim3"]
     s.run("loadState('sim2')")
@@ -1116,6 +1435,94 @@ def test_ml_chains_give_the_exact_score_and_information(engine):
     assert np.allclose(Hs.mean(0) - np.cov(Ss.T, bias=True), -hess, atol=0.15), (Hs.mean(0) - np.cov(Ss.T), -hess)
 
 
+def _exact_beh(data, effs, theta, x0, z0, ends, V, fix):
+    """As _exact_loglik with a behaviour (its statistics from the kernel's saom_change), actors'
+    rates lam exp(theta[2] V) (V centered), structural ties fix that can't change, and the
+    end's probability summed over ends (the completions of values missing there)."""
+    import itertools
+    K = kernel()
+    n, bh = len(x0), data.beh
+    dy = [(i, j) for i in range(n) for j in range(n) if i != j]
+    zs = list(itertools.product(range(int(bh.lo), int(bh.hi) + 1), repeat=n))
+    states = [(st, zz) for st in itertools.product([0, 1], repeat=len(dy)) for zz in zs]
+    idx = {s_: a for a, s_ in enumerate(states)}
+    lam, lz, ne = theta[0] * np.exp(theta[2] * V), theta[1], sum(e.beh is None for e in effs)
+    beta, gam = theta[3:3 + ne], theta[3 + ne:]
+    Q = np.zeros((len(states), len(states)))
+    for a, (st, zz) in enumerate(states):
+        X = np.zeros((n, n))
+        X[tuple(np.array(dy).T)] = st
+        z = np.array(zz, float)
+        for i in range(n):
+            rows, bst = K.saom_change(data, effs, X, z, i)
+            d = 1 - 2 * X[i]
+            d[i] = 0
+            U = np.where(fix[i], -np.inf, beta @ (rows[:ne] * d))
+            U[i] = 0
+            P = np.exp(U - U.max())
+            P /= P.sum()
+            Uz = gam @ (bst - bst[:, 1:2])
+            Uz[[z[i] <= bh.lo, False, z[i] >= bh.hi]] = -np.inf
+            Pz = np.exp(Uz - Uz.max())
+            Pz /= Pz.sum()
+            for j in range(n):
+                if j != i and P[j] > 0:
+                    t = list(st)
+                    t[dy.index((i, j))] ^= 1
+                    Q[a, idx[(tuple(t), zz)]] += lam[i] * P[j]
+            for dz in (-1, 1):
+                if Pz[dz + 1] > 0:
+                    z2 = list(zz)
+                    z2[i] += dz
+                    Q[a, idx[(st, tuple(z2))]] += lz * Pz[dz + 1]
+        Q[a, a] = -Q[a].sum()
+    sc = 10
+    B, E, T = Q / 2 ** sc, np.eye(len(Q)), np.eye(len(Q))
+    for k in range(1, 25):
+        T = T @ B / k
+        E = E + T
+    for _ in range(sc):
+        E = E @ E
+    key = lambda x, z: idx[(tuple(int(x[i, j]) for i, j in dy), tuple(int(v) for v in z))]     # noqa: E731
+    return math.log(sum(E[key(x0, z0), key(x1, z1)] for x1, z1 in ends))
+
+
+def test_ml_chains_with_a_behaviour_and_missing_values_give_the_exact_score():
+    """The kernel's mixed chains of network and behaviour ministeps (range limits, a rate effect, a
+    structural zero, a tie and a behaviour value missing at the end, free there): their mean
+    complete-data score is the gradient of the exact log-likelihood, and their observed information's
+    diagonal its curvature."""
+    from guess import saomml as ML
+    from guess.ergm import use_engine
+    kernel()
+    x0 = np.array([[0, 1, 0], [0, 0, 0], [1, 0, 0]], float)
+    x1 = np.array([[0, 1, np.nan], [1, 0, 0], [0, 0, 0]])
+    V = np.array([0.5, -1.0, 0.8])
+    data = S.Data(["a", "b", "c"], [x0, x1], lambda nm: list(V), None, ["w1", "w2"],
+                  lambda nm: [[0.0, 1.0, 0.0], [1.0, None, 0.0]])
+    c = np.zeros((3, 3))
+    c[1, 2] = 10
+    data.constrain([x0, x1], codes=[c, c])
+    rates, effs = S.effects("rate(egoX(v)) + outdegree + recip + egoX(z) + Behaviour(z, avSim)", data)
+    fix = c == 10
+    ends = [(np.where(np.isnan(x1), a, x1), np.array([1.0, b, 0.0])) for a in (0, 1) for b in (0, 1)]
+    theta = np.array([1.5, 0.9, 0.4, -0.5, 0.8, 0.4, 0.7])
+    f = lambda th: _exact_beh(data, effs, th, x0, np.array([0.0, 1.0, 0.0]), ends, V - V.mean(), fix)     # noqa: E731
+    h, E7 = 1e-4, np.eye(7) * 1e-4
+    f0 = f(theta)
+    fp, fm = np.array([f(theta + e) for e in E7]), np.array([f(theta - e) for e in E7])
+    grad, curv = (fp - fm) / (2 * h), (fp - 2 * f0 + fm) / h ** 2
+    rng = np.random.default_rng(1)
+    with use_engine("kernel"):
+        ch = ML.Chains(data, rng, 5)
+        ch.steps = [30]
+        for _ in range(200):
+            ML.draw(data, effs, theta, ch, rng, rates=rates)
+        Ss, Hs = map(np.array, zip(*[ML.draw(data, effs, theta, ch, rng, rates=rates) for _ in range(5000)]))
+    assert np.allclose(Ss.mean(0), grad, atol=0.12), (Ss.mean(0), grad)
+    assert np.allclose(np.diag(Hs.mean(0) - np.cov(Ss.T, bias=True)), -curv, atol=0.15)
+
+
 def test_ml_kernel_matches_python_step_probabilities():
     """The kernel's chain (score functions and information) against path_eval's on the same chain."""
     from guess import saomml as ML
@@ -1166,11 +1573,31 @@ def test_ml_fit_in_the_session():
     g = ev(s, f"saom(outdegree + recip + fix(transTrip, 0.2), {W}, seed=2, method='ml', phase3=100, start=__r)")
     assert abs(g.coef["recip"] - f.coef["recip"]) < f.se["recip"]
     for code, msg in [(f"saom(outdegree + recip, {W}, method='mle')", 'method= is "mom"'),
-                      (f"saom(outdegree + recip + rate(outRate), {W}, method='ml')", "doesn't handle rate effects"),
+                      (f"saom(outdegree + recip + rate(outRate), {W}, method='ml')", "doesn't handle degree rate effects"),
                       (f"saom(outdegree + test(recip), {W}, method='ml')", "test()"),
-                      (f"saom(outdegree + recip, {W}, method='ml', missing=[None, ['Ambrose'], None])", "missing ties"),
                       ("saomTest(f, time=true)", "method-of-moments")]:
         s.ns["f"] = f
+        assert not s.run(code), code
+        assert msg in s.rec.of("error")[-1]["summary"], (code, s.rec.of("error")[-1]["summary"])
+
+
+def test_ml_and_bayes_with_a_behaviour_groups_and_missing_ties_in_the_session():
+    kernel()
+    s = behaviour_sampson()
+    f = ev(s, f"saom(outdegree + recip + egoX(z) + Behaviour(z, linear), {W}, seed=1, method='ml', phase3=100)")
+    assert f.keys[:4] == ["rate 1", "rate 2", "rate z 1", "rate z 2"] and f.engine == "kernel"
+    assert all(e > 0 for e in f.se.values()) and f.maxratio < 0.5
+    g = ev(s, f"saom(outdegree + recip, waves=[['w1', 'w2'], ['w2', 'w3']], seed=1, method='ml', phase3=100, "
+              "missing=[[None, ['Ambrose']], None])")
+    assert len(g.keys) == 4 and all(e > 0 for e in g.se.values())
+    b = ev(s, "saom(outdegree + recip, waves=[['w1', 'w2'], ['w2', 'w3'], ['w1', 'w3']], seed=1, method='bayes', "
+              "phase3=100, random=['recip'], prior={'outdegree': [-1, 2]})")
+    text = repr(b)
+    assert b.random["recip"].shape == (100, 3) and "between-group s.d." in text and "recip: s.d." in text
+    for code, msg in [(f"saom(outdegree + recip, {W}, method='bayes', random=['recip'])", "several groups"),
+                      ("saom(outdegree + recip, waves=[['w1', 'w2'], ['w2', 'w3']], method='bayes', random=['nope'])",
+                       "the model's free effects (outdegree, recip), not nope"),
+                      (f"saom(outdegree + recip, {W}, method='bayes', prior={{'nope': 1}})", "prior= names 'nope'")]:
         assert not s.run(code), code
         assert msg in s.rec.of("error")[-1]["summary"], (code, s.rec.of("error")[-1]["summary"])
 
@@ -1214,7 +1641,7 @@ def test_continuous_behaviour_fit_in_the_session():
     assert len(gof) == 9
     for code, msg in [(f"saom(outdegree + Behaviour(q, quad, continuous=true), {W})", "isn't for a continuous behaviour"),
                       (f"saom(outdegree + Behaviour(z, feedback), {W})", "is for a continuous behaviour"),
-                      (f"saom(outdegree + Behaviour(q, avAlt, continuous=true), {W}, method='ml')", "a behaviour"),
+                      (f"saom(outdegree + Behaviour(q, avAlt, continuous=true), {W}, method='ml')", "a continuous behaviour"),
                       (f"saom(outdegree + Behaviour(q, avAlt), {W})", "integer values"),
                       ("saomPath(f)", "continuous behaviour has none")]:
         s.ns["f"] = f
@@ -1241,7 +1668,7 @@ def test_bayes_posterior_agrees_with_ml_on_a_simulated_panel():
     data.constrain(waves)
     start, free = np.array([4.0, 4.0, -1.0, 0.0]), np.ones(4, bool)
     ml, cov, *_x = ML.estimate_ml(data, effs, start, free, np.random.default_rng(1), n3=300)
-    mean, pcov, draws, notes = ML.estimate_bayes(data, effs, start, free, np.random.default_rng(2), n3=1500)
+    mean, pcov, draws, notes, _x = ML.estimate_bayes(data, effs, start, free, np.random.default_rng(2), n3=1500)
     se, sd = np.sqrt(np.diag(cov)), np.sqrt(np.diag(pcov))
     assert draws.shape == (1500, 4) and "Posterior from 1500 draws" in notes[0]
     assert (np.abs(mean[2:] - ml[2:]) < 0.6 * se[2:]).all(), (mean, ml, se)
@@ -1257,4 +1684,4 @@ def test_bayes_fit_in_the_session():
     assert f.draws.shape == (200, 4) and "recip: 95% interval" in text and "N(0, 5^2)" in text
     assert f.coef["recip"] > 0 and all(e > 0 for e in f.se.values())
     assert not s.run(f"saom(outdegree + recip + rate(outRate), {W}, method='bayes')")
-    assert 'method="bayes" doesn\'t handle rate effects' in s.rec.of("error")[-1]["summary"]
+    assert 'method="bayes" doesn\'t handle degree rate effects' in s.rec.of("error")[-1]["summary"]

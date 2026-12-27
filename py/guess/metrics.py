@@ -193,8 +193,16 @@ def install(session):
         in_ = nx.ancestors(G, seed) - core
         weak = next(c for c in nx.weakly_connected_components(G) if seed in c)
         rest = weak - core - out_ - in_
-        from_in = set().union(*(nx.descendants(G, v) for v in in_)) if in_ else set()
-        to_out = set().union(*(nx.ancestors(G, v) for v in out_)) if out_ else set()
+
+        def reached(start, step):         # one search from all of start (start's own nodes are never in rest)
+            seen, todo = set(start), list(start)
+            while todo:
+                for w in step(todo.pop()):
+                    if w not in seen:
+                        seen.add(w)
+                        todo.append(w)
+            return seen
+        from_in, to_out = reached(in_, G.successors), reached(out_, G.predecessors)
         part = {}
         for v in G:
             if v in core:

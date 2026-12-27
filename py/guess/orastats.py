@@ -79,7 +79,7 @@ def _net(G):
     return {"nodes": n, "edges": m, "density": 2 * m / (n * (n - 1)) if n > 1 else 0.0,
             "components": len(comps), "largest share": max(map(len, comps)) / n if n else 0.0,
             "average distance": tot / cnt if cnt else None, "diameter": diam,
-            "clustering": nx.average_clustering(G) if n else 0.0,
+            "clustering": igr.average_clustering(G) if n else 0.0,
             # Freeman: sum(max - x) over its value on a star
             "degree centralization": sum(max(degs) - d for d in degs) / ((n - 1) * (n - 2)) if n > 2 else 0.0,
             "betweenness centralization": sum(max(bc) - b for b in bc) / (n - 1) if n > 2 else 0.0}

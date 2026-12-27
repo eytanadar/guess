@@ -20,6 +20,17 @@ def test_save_load_and_indexing(s):
     assert "no saved state" in s.rec.of("error")[0]["text"]
 
 
+def test_load_state_keeps_the_saved_order(s):
+    first = [n.name for n in s.graph.nodes]
+    s.run("saveState('a'); remove([g.nodes[0]])")
+    s.run("loadState('a')")
+    assert [n.name for n in s.graph.nodes] == first
+    edges = [e._id for e in s.graph.edges]
+    s.run("remove([g.nodes[1]])")
+    s.run("undo()")
+    assert [n.name for n in s.graph.nodes] == first and [e._id for e in s.graph.edges] == edges
+
+
 def test_morph_marks_patch(s):
     s.run("saveState('a'); g.nodes.x = 0; saveState('b'); loadState('a')")
     s.rec.clear()

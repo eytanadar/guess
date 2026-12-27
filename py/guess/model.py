@@ -1991,6 +1991,10 @@ class Graph:
                 if j is not None:
                     j.ops.append(("add", x))
                 restored.append(x)
+        # restored elements went in at the end: put them back where they were (ids grow in creation order)
+        if restored:
+            self._nodes = dict(sorted(self._nodes.items(), key=lambda kv: kv[1]._id))
+            self._edges = dict(sorted(self._edges.items()))
         return restored
 
     def clear(self):

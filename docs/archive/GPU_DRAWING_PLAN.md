@@ -6,8 +6,8 @@ back to Pixi `Graphics`, which tessellates each one on the CPU every redraw, and
 climb. This plan moves those elements onto the GPU path that already exists for plain ones.
 
 **Status (2026-12-22): all steps built; step 5 (SDF labels) as a hybrid (see the end).** See "What was
-built" at the end. Companion plans: [GPU_LAYOUT_PLAN.md](GPU_LAYOUT_PLAN.md) (layouts on the GPU)
-and [WEBGPU_PLAN.md](WEBGPU_PLAN.md) (WebGPU instead of WebGL).
+built" at the end. Companion plans: [GPU_LAYOUT_PLAN.md](../GPU_LAYOUT_PLAN.md) (layouts on the GPU)
+and [WEBGPU_PLAN.md](../WEBGPU_PLAN.md) (WebGPU instead of WebGL).
 
 ## What's there now
 
@@ -92,7 +92,7 @@ Matrix and glyph nodes, edge marks and badges stay on `Graphics`: they are few p
   every visual change must be made in both. Keeping the shapes' geometry in shared helpers
   (as `edgePoints` is now) limits that.
 - **WebGPU.** These shaders are GLSL; if GUESS later moves to WebGPU each needs a WGSL twin
-  (see [WEBGPU_PLAN.md](WEBGPU_PLAN.md)).
+  (see [WEBGPU_PLAN.md](../WEBGPU_PLAN.md)).
 
 ## Order and size
 

@@ -61,9 +61,9 @@ class _Native(_Mem):
                "vergm_new": (P, [I, I, P, I, P, I, P, P, P, P, I, D, D, D, I, P, P, P, P, U, U]),
                "vergm_run": (I, [P, I, I, P]), "vergm_delta": (None, [P, P]), "vergm_values": (None, [P, P]),
                "vergm_change": (None, [P, I, I, D, P]), "vergm_free": (None, [P]),
-               "saom_period": (I, [P, P, P, P, D, I, P, P, P, P, P, I, D, D, I, U, U, P, P, P, P, P, P, P, P, D, D, D]),
-               "saom_change": (I, [P, P, P, P, P, I, P]),
-               "saom_ml": (I, [P, P, P, D, P, P, P, P, I, I, I, U, U, P])}
+               "saom_period": (I, [P, P, P, P, P, P, I, P, P, P, P, P, I, I, U, U, P, P, P, P, D]),
+               "saom_change": (I, [P, P, P, P, I, P]),
+               "saom_ml": (I, [P, P, P, P, P, P, P, P, P, P, I, P, P, P, I, I, I, U, U, P])}
         for name, (res, args) in sig.items():
             f = getattr(lib, name)
             f.restype, f.argtypes = res, args
@@ -615,7 +615,8 @@ SAOM_SLOTS = ["outdegree", "recip", "transTrip", "transTies", "cycle3", "gwespFF
               "outPopSqrt", "inAct", "inActSqrt", "outAct", "outActSqrt", "table", "egoX", "altX", "simX", "sameX",
               "egoXaltX", "inter", "cycle4", "crprod", "crprodRecip", "crprodMutual", "outActIntn", "inPopIntn",
               "fromW", "to", "closure"]
-SAOM_BEH = ["linear", "quad", "avSim", "totSim", "avAlt", "indeg", "outdeg", "effFrom", "feedback", "intercept"]
+SAOM_BEH = ["linear", "quad", "avSim", "totSim", "avAlt", "indeg", "outdeg", "effFrom", "feedback", "intercept",
+            "avXAlt", "totXAlt", "inter"]
 
 
 class _SaomSpec:
@@ -623,9 +624,11 @@ class _SaomSpec:
 
     def __init__(self, data, effs):
         from . import saom as S
-        n, b = data.n, data.beh
-        slots, tables, made = [], [np.array([b.mean, b.r, b.sbar, b.lo, b.hi] if b else [0.0] * 5)], {}
-        at = [5]
+        n, behs = data.n, data.behs
+        K, nb = 1 + len(data.nets), len(behs)
+        slots, made = [], {}
+        tables = [np.concatenate([[b.mean, b.r, b.sbar, b.lo, b.hi] for b in behs]) if behs else np.zeros(5)]
+        at = [len(tables[0])]
 
         def put(kind, a=0, c=0, d=()):
             d = np.asarray(d, float).ravel()
@@ -641,13 +644,15 @@ class _SaomSpec:
                 s = put("inter", slot(e.pair[0]), slot(e.pair[1]))
             else:
                 name, args = e.term.name, e.term.args
-                if name in S.COVARIATE and b is not None and name != "X" and str(args[0]) == b.name:
-                    s = put(name)                    # follows the behaviour's current values
+                bk = S._bk(data, args[0]) if name in S.COVARIATE and name != "X" else None
+                if bk is not None:
+                    s = put(name, bk)                # follows that behaviour's current values
                 elif name in S.COVARIATE:
                     s = put("table", d=S._contrib(e, np.zeros((1, n, n)))[0])
                 elif name in ("outActIntn", "inPopIntn"):    # less the root of the other network's mean degree
-                    W0 = data.net2.Y if not e.on2 else data.Y
-                    s = put(name, d=[math.sqrt(np.mean([w.sum() / n for w in W0]))])
+                    s = put(name, 0, e.wk, d=[S._wbar(data, name, e.wk)])
+                elif name in S.CROSS:
+                    s = put(name, 0, e.wk)
                 elif name == "gwespFF":
                     s = put(name, d=S._gw((float(args[0]) if args else 69.0) / 100, n))
                 elif name in SAOM_SLOTS:
@@ -656,33 +661,52 @@ class _SaomSpec:
                     raise Unsupported(f"{name} has no compiled version")
             made[id(e)] = s
             return s
+
+        kind = {"eval": 0, "creation": 1, "maintenance": 2}
+        rows, hidden = [], []
+        kzp = sum(e.bk is not None for e in effs)
+
+        def brow(e, b):      # a behaviour row: type, data offset, behaviour, behaviour read (-1: table), kind, a, b
+            if e.pair:
+                parts = []
+                for x in e.pair:
+                    hidden.append(None)
+                    h = len(hidden) - 1
+                    hidden[h] = brow(x, b)
+                    parts.append(kzp + h)
+                return [SAOM_BEH.index("inter"), 0, b, -1, kind[e.kind], *parts]
+            name, args = e.term.name, e.term.args
+            if name not in SAOM_BEH:
+                raise Unsupported(f"{name} has no compiled version")
+            src, d = -1, ()
+            if name in ("effFrom", "avXAlt", "totXAlt"):
+                src = S._bk(data, args[0])
+                if src is None:
+                    src, d = -1, data.centered(args[0], alt=name != "effFrom" and S._tm(data))[0]
+            r = [SAOM_BEH.index(name), at[0] if len(d) else 0, b, src, kind[e.kind], 0, 0]
+            tables.append(np.asarray(d, float))
+            at[0] += len(d)
+            return r
         try:
-            pars = [[slot(e), {"eval": 0, "creation": 1, "maintenance": 2}[e.kind]] for e in effs
-                    if e.beh is None and not e.on2]
-            ns1 = len(slots)
-            pars += [[slot(e), {"eval": 0, "creation": 1, "maintenance": 2}[e.kind]] for e in effs if e.on2]
-            kn2 = sum(e.on2 for e in effs)
-            beh = []
-            for e in effs:
-                if e.beh is None:
-                    continue
-                name, args = e.term.name, e.term.args
-                if name not in SAOM_BEH:
-                    raise Unsupported(f"{name} has no compiled version")
-                d = ()
-                if name == "effFrom":
-                    d = data.centered(args[0])[0]
-                beh.append([SAOM_BEH.index(name), at[0] if len(d) else 0])
-                tables.append(np.asarray(d, float))
-                at[0] += len(d)
+            if K - 1 + nb > 64:
+                raise Unsupported("more than 64 networks and behaviours")
+            pars, sb, pb, zb = [], [0], [0], [0]
+            for k in range(K):
+                pars += [[slot(e), kind[e.kind]] for e in effs if e.beh is None and e.net == k]
+                sb.append(len(slots))
+                pb.append(len(pars))
+            for b in range(nb):
+                rows += [brow(e, b) for e in effs if e.bk == b]
+                zb.append(len(rows))
+            rows += hidden
             bmask = 0
-            if b is not None and data.mode1 is not None:     # two-mode: only the actors have the behaviour
+            if behs and data.mode1 is not None:     # two-mode: only the actors have the behaviour
                 bmask = at[0]
                 tables.append(data.mode1.astype(float))
                 at[0] += n
             self.why = None
-            self.spec = np.array([n, len(slots), len(pars), len(beh), *np.ravel(slots), *np.ravel(pars),
-                                  *np.ravel(beh), ns1, kn2, bmask], np.int32)
+            self.spec = np.array([n, len(slots), len(pars), len(rows), *np.ravel(slots), *np.ravel(pars),
+                                  *np.ravel(rows), K, *sb, *pb, nb, *zb, bmask], np.int32)
             self.data = np.concatenate(tables)
         except Unsupported as ex:
             self.why = str(ex)
@@ -700,78 +724,92 @@ def saom_unsupported(data, effs):
     return _saom_spec(data, effs).why
 
 
-def saom_period(data, effs, theta, lam, lz, B, x0, z0, score, rng, fixed=None, act0=None, events=(), ao=0.0,
-                ai=0.0, w0=None, lam2=None, wfixed=None, ao2=0.0, ai2=0.0, tau=0.0):
-    """B runs of one period in the kernel (saom.py's _period): networks (B, n, n), behaviours
-    (B, n), counts (B, 4n + 9: network and behaviour opportunities, network ones per actor,
-    each actor's network rate integrated over the period, the behaviour's, the out- and
-    indegree rate effects' score functions, the second network's opportunities and its rate
-    integrated, its opportunities per actor, each actor's rate for it integrated, its out- and
-    indegree rate effects' score functions), score functions (B, effects; zero unless score)
-    and the second networks reached (B, n, n, or None); fixed (n x n bool, or None): ties that can't change; act0 (n
-    bool, or None): actors present at the start; events [(time, actor, joins)]; ao, ai: the
-    out- and indegree rate effects' weights; w0, lam2, ao2, ai2: a second network's start, rates
-    per actor and degree rate effects' weights; wfixed (n x n bool, or None): the second network's ties that can't change;
-    tau > 0: a continuous behaviour's time scale (counts[:, 2n + 2] is then its score function). None if
+def saom_period(data, effs, theta, P, m, B, score, rng, tau=0.0):
+    """B runs of period m in the kernel, at the effects' parameters theta and the rates P
+    (saom.py's _rates_at); returns what saom._period does (the networks and behaviours
+    reached, per network and per behaviour its opportunities per actor, rates integrated and
+    degree rate effects' score functions), then the score functions (B, effects; zero unless
+    score) and a continuous behaviour's tau score (B,; tau > 0: its time scale), or None if
     there's no kernel here."""
     from . import ergm as E
     b = backend()
     if b is None:
         return None
     sp = _saom_spec(data, effs)
-    n, p = data.n, len(theta)
+    nd, bhs, (netP, behP) = [data] + data.nets, data.behs, P
+    n, p, K, nb = data.n, len(theta), len(nd), len(data.behs)
+    lam = np.concatenate([lm for lm, _d in netP])
+    lz = np.concatenate([np.full(n, lz_ / n) if f is None else lz_ / n * f for lz_, f, _d in behP]) if nb else np.zeros(1)
+    deg = lambda dr: [sum(a for a, k in dr if k == "out"), sum(a for a, k in dr if k == "in")]   # noqa: E731
+    rp = np.array(sum((deg(dr) for _l, dr in netP), []) + sum((deg(dr) + [bh.only[m]] for (_l, _f, dr), bh in
+                                                                zip(behP, bhs)), []), float)
+    fx = [d.fixed[m] if d.fixed else None for d in nd]
+    fixed = None if all(f is None for f in fx) else np.concatenate([np.zeros((n, n)) if f is None else f for f in fx])
+    act0, events = data.act0[m] if data.act0 else None, data.events[m] if data.events else ()
+    CN = 2 * n + 7 + (K - 1) * (2 * n + 2) + nb * (2 * n + 4)
     E.check_time()
     seed = int(rng.integers(2 ** 63))
     spec, dat = b.statics(sp, lambda: (sp.spec, sp.data))
     try:
-        p_x, p_z, p_c, p_j = (b.put(np.zeros(B * n * n, np.uint8)), b.put(np.zeros(B * n)), b.put(np.zeros(B * (4 * n + 9))),
-                              b.put(np.zeros(B * p if score else 1)))
-        p_w = b.put(np.zeros(B * n * n, np.uint8)) if w0 is not None else 0
-        r = b.call("saom_period", spec, dat, b.put(np.asarray(theta, float)), b.put(np.asarray(lam, float)), float(lz),
-                   B, b.put(np.asarray(x0, np.uint8)), 0 if z0 is None else b.put(np.asarray(z0, float)),
+        p_x, p_z, p_c, p_j = (b.put(np.zeros(B * K * n * n, np.uint8)), b.put(np.zeros(B * max(nb, 1) * n)),
+                              b.put(np.zeros(B * CN)), b.put(np.zeros(B * p if score else 1)))
+        r = b.call("saom_period", spec, dat, b.put(np.asarray(theta, float)), b.put(lam), b.put(lz), b.put(rp), B,
+                   b.put(np.concatenate([d.Y[m] for d in nd]).astype(np.uint8)),
+                   b.put(np.concatenate([bh.waves[m] for bh in bhs])) if nb else 0,
                    0 if fixed is None else b.put(np.asarray(fixed, np.uint8)),
                    0 if act0 is None else b.put(np.asarray(act0, np.uint8)),
-                   b.put(np.asarray(events, float).reshape(-1)) if len(events) else 0, len(events), float(ao), float(ai),
-                   int(score),
-                   seed & 0xFFFFFFFF, seed >> 32, p_x, p_z, p_c, p_j,
-                   0 if w0 is None else b.put(np.asarray(w0, np.uint8)), 0 if lam2 is None else b.put(np.asarray(lam2, float)),
-                   p_w, 0 if wfixed is None else b.put(np.asarray(wfixed, np.uint8)), float(ao2), float(ai2), float(tau))
+                   b.put(np.asarray(events, float).reshape(-1)) if len(events) else 0, len(events), int(score),
+                   seed & 0xFFFFFFFF, seed >> 32, p_x, p_z, p_c, p_j, float(tau))
         if r == -1:
             raise E.GuessError("saom: the rates grew without bound (the model may be degenerate); try fixing an effect")
         if r < 0:
             raise MemoryError("the ERGM kernel ran out of memory")
-        X = b.read(p_x, np.uint8, B * n * n).reshape(B, n, n).astype(float)
-        Z = b.read(p_z, float, B * n).reshape(B, n)
-        C = b.read(p_c, float, B * (4 * n + 9)).reshape(B, 4 * n + 9)
+        X = b.read(p_x, np.uint8, B * K * n * n).reshape(B, K, n, n).astype(float)
+        Z = b.read(p_z, float, B * nb * n).reshape(B, nb, n)
+        C = b.read(p_c, float, B * CN).reshape(B, CN)
         J = b.read(p_j, float, B * p).reshape(B, p) if score else np.zeros((B, p))
-        X2 = b.read(p_w, np.uint8, B * n * n).reshape(B, n, n).astype(float) if w0 is not None else None
     finally:
         b.release(b.static[2])
-    return X, Z, C, J, X2
+    dcol = lambda o, dr: C[:, [o + (k == "in") for _a, k in dr]]     # noqa: E731
+    nets = [(C[:, 2:n + 2], C[:, n + 2:2 * n + 2], dcol(2 * n + 3, netP[0][1]))]
+    for k in range(1, K):
+        o = 2 * n + 7 + (k - 1) * (2 * n + 2)
+        nets.append((C[:, o:o + n], C[:, o + n:o + 2 * n], dcol(o + 2 * n, netP[k][1])))
+    behs = []
+    for z in range(nb):
+        o = 2 * n + 7 + (K - 1) * (2 * n + 2) + z * (2 * n + 4)
+        behs.append((C[:, o:o + n], C[:, o + n:o + 2 * n], dcol(o + 2 * n, behP[z][2]), C[:, o + 2 * n + 3]))
+    return [X[:, k] for k in range(K)], [Z[:, z] for z in range(nb)], nets, behs, J, C[:, 2 * n + 2]
 
 
-def saom_ml(data, effs, beta, lam, x0, I, J, steps, rng, lmax):
+def saom_ml(data, effs, beta, lam, x0, I, J, steps, rng, lmax, z0=None, lz=None, fixed=None, act=None, free=()):
     """saomml._mh in the kernel: steps Metropolis-Hastings proposals on a period's chain of
-    ministeps (I, J) from network x0 at the effects' weights beta and rate lam, then the
-    chain's score functions and information. Returns (I, J, score (k,), information (k, k),
-    accepted (5,), tried (5,), the chain's log-probability of its choices), or None if there's no
-    kernel here."""
+    ministeps (I, J; J = n + 1 + d: a behaviour step by d) from network x0 and behaviour z0
+    (raw, or None) at the effects' weights beta (network, then behaviour) and the actors'
+    rates lam (network; a number: all alike) and lz (behaviour, n, or None); fixed (n x n bool,
+    or None): ties that can't change; act (n bool, or None): actors present; free: the chain
+    ministeps [(i, j)] whose end is free (missing at the period's end). Then the chain's score
+    functions and information. Returns (I, J, score (k,), information (k, k), accepted (5,),
+    tried (5,), the chain's log-probability of its choices), or None if there's no kernel here."""
     from . import ergm as E
     b = backend()
     if b is None:
         return None
     sp = _saom_spec(data, effs)
-    k, R = len(beta), len(I)
+    k, R, n = len(beta), len(I), data.n
     cap = 2 * R + 2 * steps + 64
     E.check_time()
     seed = int(rng.integers(2 ** 63))
     spec, dat = b.statics(sp, lambda: (sp.spec, sp.data))
+    opt = lambda a, t: 0 if a is None else b.put(np.asarray(a, t).reshape(-1))     # noqa: E731
     try:
         pad = np.zeros(cap - R, np.int32)
         p_i, p_j = b.put(np.concatenate([np.asarray(I, np.int32), pad])), b.put(np.concatenate([np.asarray(J, np.int32), pad]))
         p_n, p_o = b.put(np.array([R], np.int32)), b.put(np.zeros(k + k * k + 11))
-        r = b.call("saom_ml", spec, dat, b.put(np.asarray(beta, float)), float(lam), b.put(np.asarray(x0, np.uint8)),
-                   p_i, p_j, p_n, cap, int(steps), int(lmax), seed & 0xFFFFFFFF, seed >> 32, p_o)
+        r = b.call("saom_ml", spec, dat, b.put(np.asarray(beta, float)), b.put(np.broadcast_to(np.asarray(lam, float), n).copy()),
+                   opt(lz, float), b.put(np.asarray(x0, np.uint8)), opt(z0, float), opt(fixed, np.uint8), opt(act, np.uint8),
+                   opt(free if len(free) else None, np.int32), len(free), p_i, p_j, p_n, cap, int(steps), int(lmax),
+                   seed & 0xFFFFFFFF, seed >> 32, p_o)
         if r < 0:
             raise MemoryError("the ERGM kernel ran out of memory")
         R = int(b.read(p_n, np.int32, 1)[0])
@@ -784,21 +822,23 @@ def saom_ml(data, effs, beta, lam, x0, I, J, steps, rng, lmax):
 
 
 def saom_change(data, effs, x, z, i, w=None):
-    """For tests: the kernel's rows (slots x n) of actor i at network x, the second network w
-    (its slots deciding on w), behaviour z (raw), and the behaviour statistics (effects x 3: one
-    down, now, one up), or None without a kernel."""
+    """For tests: the kernel's rows (slots x n) of actor i at network x, the other networks w (an
+    n x n matrix for a second one, or a list; their slots deciding on them), behaviours z (raw;
+    a list with several), and the behaviour statistics (effects x 3: one down, now, one up), or
+    None without a kernel."""
     b = backend()
     sp = _saom_spec(data, effs)
     if b is None or sp.why:
         return None
     n = data.n
-    ns, kz = int(sp.spec[1]), int(sp.spec[3])
+    ns, kz = int(sp.spec[1]), sum(e.bk is not None for e in effs)
+    ws = [] if w is None else [w] if np.ndim(w) == 2 else list(w)
+    zs = [] if z is None else [z] if np.ndim(z) == 1 else list(z)
     spec, dat = b.statics(sp, lambda: (sp.spec, sp.data))
     try:
-        p = b.put(np.zeros(ns * n + 3 * kz))
-        b.call("saom_change", spec, dat, b.put(np.asarray(x, np.uint8)), 0 if w is None else b.put(np.asarray(w, np.uint8)),
-               0 if z is None else b.put(np.asarray(z, float)),
-               int(i), p)
+        p = b.put(np.zeros(ns * n + 3 * kz + 1))
+        b.call("saom_change", spec, dat, b.put(np.concatenate([x] + ws).astype(np.uint8)),
+               b.put(np.concatenate(zs).astype(float)) if zs else 0, int(i), p)
         out = b.read(p, float, ns * n + 3 * kz)
     finally:
         b.release(b.static[2])

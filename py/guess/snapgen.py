@@ -24,7 +24,7 @@ import random
 
 import numpy as np
 
-from . import persist
+from . import igr, persist
 from .model import DOUBLE, EDGE, INT, Field, GuessError, Node, as_field, scatter_position
 
 EPS = 1e-64           # SNAP's probability of an infection with no known parent
@@ -252,7 +252,7 @@ def install(session):
         G.add_edges_from((a, b) for a, b in edges if a != b)
         n = G.number_of_nodes()
         return {"nodes": n, "edges": len(edges), "mean degree": round(2 * len(edges) / n, 3) if n else 0,
-                "clustering": round(nx.average_clustering(G), 4) if n else 0,
+                "clustering": round(igr.average_clustering(G), 4) if n else 0,
                 "components": nx.number_connected_components(G)}
 
     @cmd

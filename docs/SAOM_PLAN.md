@@ -199,9 +199,43 @@ Deviations:
   centered one for another would give. That reading of RSiena's output is a guess; we keep
   the manual's definition (in which the centering cancels from every change), so totSim
   estimates are not comparable with RSiena 1.6.6's. avSim agrees (above).
-- Not yet: several behaviours, rate effects of or on the behaviour, creation/maintenance
-  behaviour effects, interactions inside Behaviour (missing behaviour values came with step 4), and RSiena's
-  up-only/down-only periods (a behaviour that only rises in a period).
+- **Filled in 2026-12-27** (`saom.py`, `ergm_kernel.c`, `tests/test_saom.py`), RSiena 1.6.6, s50 (cond=FALSE,
+  5 seeds, means RSiena / GUESS):
+  - Several behaviours: `Behaviour(alc, ...) + Behaviour(smo, ...)`, each with its own rates and
+    effects (keys `alc: linear`, `rate smo 1`); effects of another behaviour take its current values
+    in the dynamics and its values at the period's start in the targets (as RSiena's): effFrom(smo),
+    and avXAlt/totXAlt (average/total alter value of a covariate or another behaviour, RSiena's
+    avXAlt/totXAlt). Behaviour rate effects inside Behaviour: rate(egoX(v)) (RSiena's RateX),
+    rate(outRate), rate(inRate) (degrees of the first network); their targets weigh each actor's
+    steps. Both samplers take any number of networks and behaviours (64 at most compiled). Net +
+    alc (linear, quad, avSim, effFrom(smo), avXAlt(smo), rate(outRate)) + smo (linear, quad, avAlt,
+    effFrom(alc)), with egoX/simX(alc) and egoX(smo) on the network: all 22 targets equal RSiena's;
+    every estimate within 0.04 s.e. (outRate 0.063 / 0.066, s.e. 0.21; avXAlt 0.101 / 0.115, 1.0;
+    smo avAlt 1.598 / 1.602, 1.1; alc rates 1.10, 1.49 / 1.10, 1.47), 20-25 s (RSiena 40-48 s).
+    totXAlt, the rate effects RateX and inRate, and interactions targets also equal RSiena's.
+  - Interactions inside Behaviour, a:b (RSiena's behUnspInt): s_a with z_i = 1 times s_b, a must
+    be z_i times something (linear, intercept, avAlt, indeg, outdeg, effFrom, avXAlt, totXAlt; the
+    manual's rule, section 13.2.1). smo with avAlt, indeg, effFrom(cv) and indeg:effFrom(cv), cv a
+    covariate, plus alc rate(egoX(cv)) and smo rate(inRate): estimates within 0.06 s.e. (interaction
+    -1.213 / -1.269, s.e. 2.3; inRate -0.146 / -0.151; RateX -0.167 / -0.135, s.e. 0.37); 25-49 s
+    (RSiena 26-58 s).
+  - creation(...) and maintenance(...) inside Behaviour count only up (down) steps in the
+    dynamics; their statistics are the manual's (48) and (49). RSiena 1.6.6's targets differ from
+    those formulas wherever the effect depends on the actor's own value or the alters': equal for
+    linear, indeg, outdeg, effFrom (endowment with the opposite sign, which doesn't change the
+    estimates), but its creation quad is the sum over risers of s(z1 + dz) - s(z1), not s(z1) -
+    s(z0), and for avAlt/avSim we found no formula of the waves that gives its numbers (probes
+    with single movers fit the network at the start but not the alters' values). So estimates of
+    those differ: alc creation(avAlt) 4.76 / 2.58, maintenance(quad) 1.67 / 0.92, quad -1.85 /
+    -1.06, all within 0.15 of RSiena's s.e. (18, 6.4, 6.6; ours 2.7, 1.2, 1.1: RSiena's moments
+    carry less information); the rest of that model within 0.1 s.e.
+  - Up-only/down-only (manual 5.2.4): in a period where a behaviour only rose (fell) it can't go
+    the other way, in both samplers; if it only rises (falls) in every period with linear free,
+    saom stops with a message (RSiena: linear isn't identified).
+  - Bit-identical one-network and one-behaviour fits on both engines.
+- Not yet: RSiena's many other behaviour effects (avAltW, maxAlt, recipRate, avExposure, ...);
+  a continuous behaviour beside an ordinal one; creation/maintenance of a continuous behaviour
+  (RSiena has none); the creation/endowment targets of RSiena 1.6.6 above.
 
 Creation and maintenance (endowment) statistics, fixed here: the manual defines the
 creation and endowment functions by the same effects as the evaluation function
@@ -271,9 +305,40 @@ Deviations:
   it works on any fit and the fit stays small.
 - RSiena has no geodesic distance function built in (the manual's example defines one); ours
   is checked against the same definition written in R with sna's geodist.
-- Not yet: per-period GOF (`join=FALSE`), two-tailed tests, GOF corrected for tested effects
-  (`tested=TRUE`), RSiena's one-step estimates for score-tested effects, behaviour GOF
-  against RSiena (checked only against brute-force counts).
+- **Filled in 2026-12-27** (`py/guess/saom.py`, `tests/test_saom.py`), RSiena 1.6.6, s50, 5 seeds, means
+  and ranges RSiena / GUESS:
+  - One-step estimates (Schweinberger 2012; manual section 9.2.1): one Newton step from phase 3,
+    theta - D^-1 (mean statistics - targets), over all parameters; RSiena's printed one-step estimates
+    equal this formula from its own `dfra` and `sf` exactly. The fit's printout lists them, `fit.onestep`
+    holds them and `saomTest(fit)` gives the tested effect's as "one-step". outdegree + recip +
+    transTrip + test(cycle3) + test(inPop): cycle3 -0.188 (-0.240 to -0.163) / -0.135 (-0.152 to
+    -0.105), inPop -0.126 (-0.131 to -0.120) / -0.134 (-0.140 to -0.127), transTrip 0.775 / 0.745,
+    outdegree -2.250 / -2.214 (all within 0.2 s.e. of the freed effects' estimates); 2.5-3.4 s a fit.
+  - `saomGOF(join=false)`, sienaGOF's `join=FALSE`: a row per period, each with its joint p. Same
+    model without the tests: indegree period 1 0.710 (0.685-0.732) / 0.736 (0.720-0.749), period 2
+    0.696 (0.667-0.736) / 0.729 (0.689-0.760); outdegree 0.467 / 0.467 and 0.385 (0.332-0.459) /
+    0.340 (0.300-0.377); triad census 0.053 / 0.049 and 0.048 / 0.035.
+  - `twoTailed=true`: p = 2 min(P(simulated distance >= observed), P(<=)), capped at 1 (RSiena's
+    0.93 for its one-tailed 0.465). Indegree 0.964 (0.910-0.988) / 0.942 (0.878-0.972).
+  - Behaviour GOF against sienaGOF's BehaviorDistribution (outdegree, recip, transTrip, egoX/altX/
+    simX(alcohol), Behaviour(alcohol, linear + quad + avSim)): observed counts equal; joint p 0.951
+    (0.944-0.968) / 0.951 (0.933-0.964); per period 0.432 / 0.469 and 0.863 / 0.836.
+  - Missing values, as sienaGOF (manual section 6.15.4): ties missing at either end of a period count
+    as 0 and behaviour values missing then as missing, in observed and simulated networks alike; a
+    tie fixed at the period's start keeps that value in the observed end. s50 with missing rows (3, 7
+    in wave 2, 12 in wave 3): observed counts equal; indegree 0.259 (0.225-0.312) / 0.244
+    (0.212-0.310), outdegree 0.489 / 0.470. With 3 missing alcohol values too: behaviour 0.975
+    (0.963-0.987) / 0.971 (0.953-0.988), per period 0.492 / 0.519 and 0.849 / 0.863, indegree 0.309 /
+    0.318.
+  - Not done: GOF corrected for tested effects (sienaGOF's `tested=`, the modified Mahalanobis
+    distances of Lospinoso & Snijders 2019). RSiena's per-effect one-step parameter vectors
+    (`oneStepSpecs`) equal ours (theta - D^-1 dev with only that tested effect freed) to 5 digits,
+    but its predicted distances (e.g. 3.01 and 1.17 for inPop in the two periods) don't follow from
+    the linear approximation E[a] + cov(a, score) (theta' - theta) with the same covariance (4.81,
+    2.63; no scaling of that step gets below 2.5 in period 2), nor from the variants tried (all
+    periods' scores, scores less their regression on the statistics). The paper's estimator (with
+    "control variates for the score function", RSiena's 2015 change log) isn't in the manual or the
+    help pages, and its text wasn't reachable here, so this waits for the paper.
 
 ### 4. Data features real panels need
 - Composition change (actors joining and leaving between waves, Huisman
@@ -346,10 +411,42 @@ estimates (5 seeds each unless said) as follows.
   composition change at whole waves and within periods, degree rate effects and a Behaviour with
   absent actors (docs/WASM_PLAN.md, phase 4). s50 fits that took 31-105 s in Python's sampler take
   1.7-4 s; both engines' simulated statistics agree within noise.
-- Not yet: RSiena's other composition options (2-4), several behaviours, missing covariate values
-  other than mean imputation, creation/maintenance weights of behaviour similarity with missing
-  values (they use the imputed values), and GOF that leaves out missing values (saomGOF uses the
-  imputed waves).
+- **Filled in 2026-12-27** (`py/guess/saom.py`, `tests/test_saom.py`), RSiena 1.6.6, s50 with joiners
+  and leavers (actor 5 joins at 1.5, 20 at wave 2, 10 leaves at wave 2, 30 at 2.5; NA codes for the
+  absent waves; outdegree, recip, transTrip), 5 seeds, means RSiena / GUESS:
+  - `saom(..., composition=k)`, sienaCompositionChange's option: 2, a leaver's ties after leaving
+    are missing (left out of the moments); 3, every absent actor's ties are; 4 ("not available at
+    present" in RSiena 1.6.6), everybody stays in and absent actors' ties are structural zeros at the
+    waves they're absent from, compared with RSiena run on those structural zeros. Targets equal
+    RSiena's in all four. Estimates, option 2: rates 6.52, 5.49 / 6.42, 5.33 (s.e. 1.1, 0.95),
+    outdegree -2.587 / -2.599, recip 2.360 / 2.370, transTrip 0.600 / 0.595; option 3: 6.36, 5.47 /
+    6.24, 5.32, -2.589 / -2.603, 2.343 / 2.349, 0.607 / 0.601; option 4: 6.20, 5.50 / 6.19, 5.50,
+    -2.596 / -2.597, 2.337 / 2.347, 0.607 / 0.598. (Option 1's leavers differ as described above.)
+    8-11 s a fit (compiled).
+  - Option 4 brought out a rule for changing structural values: RSiena's rate target (the distance)
+    leaves out ties fixed only at the period's end; `_stats` now does too (period 2 above: 100, was
+    117). Fits with structural values that change between waves move accordingly; others are
+    unchanged.
+  - GOF with joiners and leavers: sienaGOF works only with NA codes for absent actors (manual 5.3.3);
+    saomGOF treats the ties and values of actors absent at either end of a period as missing.
+    Observed counts equal; indegree joint p, options 1-4: 0.412 / 0.440, 0.455 / 0.468, 0.426 / 0.441,
+    0.397 / 0.434.
+  - Time test with composition change (sienaTimeTest joint p): option 2 0.30-0.36 / 0.35-0.39,
+    option 3 0.24-0.34 / 0.31-0.39, option 4 0.33-0.40 / 0.35-0.45; option 1 0.21-0.23 / 0.38-0.44,
+    probably from the leaver difference above (option 4, whose leavers are structural zeros, agrees).
+  - Missing covariate values (manual 5.3.2; as_covariate_rsiena's imputationValues): the mean, or
+    `impute={field: other field}`'s values, in the dynamics, and every contribution that needs a
+    missing value left out of the moments: egoX/altX/egoXaltX by ego or alter, simX by pair, with the
+    similarity centered over the observed pairs (and their creation/maintenance weights alike). s50
+    with alcohol missing for 3 actors: targets equal RSiena's with and without imputationValues.
+    egoX, altX, simX: mean imputation simX 0.852 / 0.849 (s.e. 0.35), egoX 0.006 / 0.004, altX
+    -0.024 / -0.025, rates 6.68, 5.31 / 6.66, 5.32; imputation values (5, 1, 3) simX 0.819 / 0.825,
+    rates 6.59, 5.27 / 6.54, 5.31.
+  - creation/maintenance(simX(z)) (and sameX) of a Behaviour with missing values count only pairs
+    observed at the period's start: targets equal RSiena's (creation 4.277, 3.289; endowment -1.618,
+    -3.063; were 4.875, 3.386 and -1.417, -3.660).
+- Not yet: sameX and dyadic covariates with missing values, and behaviour effects of a covariate
+  (effFrom) with missing values. (Several behaviours: step 2.)
 
 ### 5. Beyond one network
 - Several groups estimated together (sienaGroup-style; e.g. many
@@ -381,9 +478,16 @@ Status: built 2026-12-26 (`py/guess/saom.py`, `tests/test_saom.py`), checked aga
   the mean's s.e., z and p, T^2 (all zero, N df), Q (all equal, N - 1 df) and Fisher's combinations of
   right and left one-sided p-values (2N df); fits with s.e. above bound or the effect fixed are left
   out. On six fits' values all of these equal siena08's (mu.ml, mu.ml.se, sigma.ml, Tsq, Qstat,
-  pttilde, cjplus, cjminus and their p) to 4+ digits. Not done: siena08's IWLS estimates (its
-  standard errors come from a robust regression's residual scale), profile-likelihood intervals and
-  the score-test combinations.
+  pttilde, cjplus, cjminus and their p) to 4+ digits. Filled in 2026-12-27: siena08's IWLS estimates
+  (`iwls`: weights 1 / (sd^2 + se_j^2), sd^2 the weighted residual variance over 1 - sum h_j^2 less
+  the weighted error variance, iterated until the residuals change by less than 1e-4 relatively; the
+  mean's s.e. is that residual s.d. over sqrt(N)), worked out from iwlsm's numbers on designed inputs;
+  95% profile-likelihood intervals of the mean and s.d. (chi-squared(1)); p of the mean on t with N - 1
+  df, as siena08 prints (the column is now t); and for effects held with test(...) in every fit,
+  Fisher's combinations of the score tests' one-sided p-values (scoreplus, scoreminus). On the six
+  fits and on three s50 fits with test(cycle3) + test(inPop): IWLS mean, s.e. and s.d., intervals,
+  the printed p and the score combinations all equal siena08's to 4-6 digits (the interval ends to
+  5e-5, from its grid).
 - **Two networks** (Snijders, Lomi & Torló 2013). `saom(outdegree + recip + crprod + Network(advice,
   outdegree + recip + crprod + to), waves=[...])`: `Network(w, effects)` names the second network, a
   0/1 edge field or a value of the edge field `relation` (GUESS's convention for several relations);
@@ -456,11 +560,40 @@ Status: built 2026-12-26 (`py/guess/saom.py`, `tests/test_saom.py`), checked aga
     the rest within 0.05 s.e.; 8-9 s (RSiena 16 s).
   - One-network fits, GOF, simulateSAOM and paths are bit-identical to before for a given seed on
     both engines.
-- Not yet: more than two networks; a two-mode network co-evolving with a one-mode one (both held
-  as one n x n set would need covariates, similarity and GOF over the actors only, and RSiena's
-  mixed one-mode/two-mode cross effects); composition change with two networks; separate
-  missing=/structural= per network; behaviour effects of a two-mode network that read the second
-  mode (it has no behaviour).
+- **Filled in 2026-12-27** (`saom.py`, `ergmkernel.py`, `tests/test_saom.py`), RSiena 1.6.6, 5 seeds:
+  - Any number of networks: one `Network(name, effects)` per extra network; with three or more a
+    cross effect names the network it reads (`crprod(esteem)`), and the first needs `net=`.
+    `missing=` and `structural=` take a dict by network name (`missing={"advice": [...]}`; a plain
+    value still holds for all). Composition change works with several networks (an absent actor
+    is absent from all; each network constrained as the first). s50 friendship (net) with two
+    permuted copies of it as est and adv, actor 5 joining at wave 2 in all three, and actor 3's adv
+    row missing at wave 2 (net: outdegree, recip, transTrip, crprod(est); est: outdegree, recip,
+    crprodRecip(net); adv: outdegree, recip, crprod(net), to(est)): all 17 targets equal RSiena's,
+    every estimate within 0.08 s.e. (crprod 0.160 / 0.163, s.e. 0.43; crprodRecip 0.543 / 0.533;
+    adv crprod -0.599 / -0.595; to 0.262 / 0.244, 0.30; rates within 0.08 s.e.), 21-34 s (RSiena
+    49-70 s).
+  - A two-mode network beside a one-mode one (`bipartite=` with Network terms): each network is
+    two-mode if its ties join the modes, one-mode among the actors if they don't; the second
+    mode never acts in either and the one-mode network's ties to it are structural zeros.
+    Covariates are centered over the actors (altX on the two-mode network over the second mode),
+    simX and X() over the actors' pairs, outActIntn/inPopIntn's centering over the right node
+    set; saomGOF of the one-mode network works over the actors. Mixed cross effects, as manual 6.5
+    allows: on a one-mode X with a two-mode W, fromW (RSiena's "from", shared activities) and
+    outActIntn; on a two-mode X with a one-mode W, to and outActIntn; two two-mode networks: crprod,
+    outActIntn, inPopIntn. s50 friendship + a synthetic 50 x 5 activities network from alcohol and
+    smoking (net: outdegree, recip, transTrip, egoX/simX(alcc), outActIntn(act), fromW(act); act:
+    outdegree, inPopSqrt, egoX(alcc), outActIntn(net), to(net)): all 16 targets equal RSiena's, every
+    estimate within 0.05 s.e. (fromW 0.262 / 0.265, s.e. 0.24; to 0.558 / 0.556; outActIntn 1.048 /
+    1.060, 1.3; act outdegree -0.359 / -0.340, 0.95), 14-24 s (RSiena 15-32 s).
+  - Behaviour effects of a two-mode network that read the second mode: avXAlt/totXAlt of a
+    second-mode covariate (RSiena's "alter's (act) av average/total"). Synthetic 50 x 5 panel with
+    smoking (linear, quad, outdeg, avXAlt(av), totXAlt(av)): targets equal; avXAlt 0.589 / 0.535
+    (s.e. 2.4), totXAlt -0.276 / -0.245 (1.3), quad 2.26 / 2.17 (0.42; RSiena's seeds 2.15-2.55,
+    ours 2.15-2.19), the rest within 0.1 s.e.; 6-8 s (RSiena 9-11 s).
+  - Not yet: RSiena's other two-mode behaviour effects that read the second mode (popAlt,
+    avInAltDist2, totInAltDist2, avInSimDist2: they need the whole network in the behaviour
+    statistics, both samplers) and its many other mixed cross effects (sharedTo, toAny, JoutMix,
+    ...); structural= with bipartite=.
 
 ### 6. Where GUESS can show more than RSiena
 - Built 2026-12-26 (`saomPath`, py/guess/saomviz.py): animate a simulated
@@ -505,9 +638,8 @@ Status: built 2026-12-27 (`py/guess/saomml.py`, `saom.py`, `ergm_kernel.c`; `tes
   6.15, 5.18 (0.16 and 0.12 s.e.), outdegree -2.655 / -2.652, recip 2.219 / 2.227, transTrip 0.709 / 0.708
   (all within 0.04 s.e.); median s.e. 0.81, 0.86, 0.111, 0.181, 0.072 / 1.17, 0.85, 0.106, 0.177, 0.072 (the
   rates' s.e. swing from seed to seed in both: 0.61-1.42 / 0.69-1.63); scores' autocorrelations 0.4-0.6 in
-  both at mult=5, overall maximum ratios 0.25-0.48 in both. 106 s per fit (RSiena 260-300 s). Not yet: a
-  behaviour (mixed chains with range limits), missing and structural values, composition change, rate
-  effects, groups, test() (each refused with a message); `saomTest(time=true)` is for method-of-moments fits.
+  both at mult=5, overall maximum ratios 0.25-0.48 in both. 106 s per fit (RSiena 260-300 s). A behaviour,
+  missing and structural values, absent actors, rate(egoX(v)) and groups: see "ML and Bayes extras" below.
 - **Continuous behaviour** (`Behaviour(z, avAlt + indeg, continuous=true)`; Niezink & Snijders 2017).
   Between the network's ministeps z (centered) drifts as dz = tau (a z + d) dt + sqrt(tau) dW: a the
   feedback, d the intercept plus the other effects' statistics per unit of z_i (avAlt, indeg, outdeg,
@@ -525,8 +657,21 @@ Status: built 2026-12-27 (`py/guess/saomml.py`, `saom.py`, `ergm_kernel.c`; `tes
   0.747 / 0.745: all within 0.05 s.e. Median s.e. RSiena / GUESS: feedback 0.19 / 0.18, intercept 0.13 /
   0.12, avAlt 0.34 / 0.30, scales 0.17, 0.22 / 0.20, 0.24 (RSiena's swing: scale 2 0.11-8.7, avAlt
   0.26-0.67; ours 0.23-0.25 and 0.27-0.33). 18 s per fit (RSiena 10 s). saomGOF's "behaviour" statistic
-  for it counts actors at or below the observed deciles. Not yet: missing values, groups, two networks,
-  two-mode, absent actors, interactions, saomPath, the time test, ML.
+  for it counts actors at or below the observed deciles.
+  Filled in 2026-12-27: a continuous behaviour with two or more networks, absent actors (joiners
+  and leavers don't move while absent), missing values (imputed as an ordinal behaviour's, the
+  wave's mean if never observed; left out of every target) and groups (centered by the mean over
+  all groups; RSiena takes the raw values as one scale). Data: s50 alcohol plus a fixed fraction,
+  centered. Two networks (net and its reverse, est with crprod): all 14 targets equal RSiena's; every
+  estimate within 0.05 s.e. (feedback -0.635 / -0.638, avAlt 0.609 / 0.614, crprod -0.205 / -0.222
+  (s.e. 0.7), scales 1.365, 1.637 / 1.358, 1.627); 104-124 s (RSiena 40-44 s). Actor 5 joining at
+  wave 2: targets equal; within 0.05 s.e. (feedback -0.626 / -0.627, avAlt 0.597 / 0.598); 52-61 s
+  (RSiena 17-19 s). Missing values and groups: targets equal RSiena's but for the centering (GUESS
+  centers z by its mean, RSiena doesn't: only the intercept moves, and on centered data they agree).
+  Not yet: two-mode (RSiena's continuousBipartiteObjective effects), missing ties, interactions
+  (RSiena 1.6.6 takes their targets but its estimation doesn't move them: "turned off" per its
+  changelog), saomPath (no ministeps to play), the time test (sienaTimeTest refuses this model:
+  its time dummies are linearly dependent), ML, and a continuous behaviour beside an ordinal one.
 - **Bayesian estimation, one group** (`saom(..., method="bayes", prior=10, phase3=1000)`; Koskinen & Snijders
   2007, RSiena's sienaBayes without the groups and random effects of Koskinen et al. 2015). One Markov
   chain over the parameters and the periods' chains of ministeps: each iteration moves the chains as
@@ -542,8 +687,81 @@ Status: built 2026-12-27 (`py/guess/saomml.py`, `saom.py`, `ergm_kernel.c`; `tes
   the rates' flat-prior posterior is skewed, its mean 0.3-0.6 s.e. above the MLE); median posterior s.d.
   0.89, 0.74, 0.104, 0.177, 0.066 against RSiena's s.e. 0.81, 0.86, 0.111, 0.181, 0.072. Lag-1
   autocorrelation of the draws 0.6-0.9 (the augmented data hold most of the information): about 70 s per
-  1000 draws. Not yet: groups and random effects (sienaBayes proper), the ML restrictions above, other
-  priors.
+  1000 draws. Groups, random effects and other priors: below.
+- **ML and Bayes extras** (built 2026-12-27; `saomml.py`, `ergm_kernel.c`'s `saom_ml`; tests
+  `test_ml_chains_with_a_behaviour_and_missing_values_give_the_exact_score`,
+  `test_ml_and_bayes_with_a_behaviour_groups_and_missing_ties_in_the_session`). All in the kernel; Python's
+  `_mh` stays for one network without them (and refuses them with a message).
+  - A behaviour: the chain mixes network ministeps (i, j) and behaviour ones (i, n + 1 + d), each kind
+    with its own rate, so the chain's probability is exp(-n (lam + lz)) lam^Rx lz^Rz / R! times the
+    choices'; no-change steps and cancelling pairs (one up, one down) come in both kinds (a coin picks),
+    and a step past the behaviour's range has probability 0, so proposals that would leave it are
+    refused. Rates' scores Rx / lam - n and Rz / lz - n. Checked exactly (3 actors, a 0/1 behaviour,
+    512 states, the generator's matrix exponential): the chains' mean score equals the log-likelihood's
+    gradient and Louis's information its curvature. s50 with alcohol (outdegree, recip, transTrip,
+    egoX, altX, simX of alcohol; linear, quad, avSim), 5 seeds, means RSiena maxlike / GUESS: rates
+    6.19, 5.20 / 6.16, 5.19, alcohol rates 1.28, 1.85 / 1.24, 1.77, outdegree -2.714 / -2.709, recip 2.204 /
+    2.208, transTrip 0.702 / 0.702, egoX 0.026 / 0.024, altX -0.019 / -0.015, simX 0.916 / 0.905, linear
+    0.301 / 0.313, quad -0.167 / -0.175, avSim 1.37 / 1.32: all within 0.15 s.e. Median s.e. 0.120, 0.195,
+    0.067, 0.49 (simX), 0.146, 0.124, 2.3 (avSim) / 0.129, 0.171, 0.070, 0.45, 0.143, 0.113, 1.5; RSiena
+    gave NA s.e. in 2 of 5 fits. Overall maximum ratios 0.32-0.61 / 0.21-0.71 (GUESS's scores' autocorrelation
+    about 0.7 at mult=5). RSiena 24 min per fit (machine heavily loaded), GUESS 7-10 min.
+  - Missing and structural values: ties fixed by structural values have probability 0; tie variables
+    and behaviour values missing at a period's end, and ties structural only there, are free at the end
+    (the likelihood sums over them, as RSiena's manual says of a structural value at a period's end): a
+    tenth of the proposals add one of their steps at the chain's end or drop the last step if it is one
+    (Hastings ratio lam_i p n_free / (R + 1)). Starts are imputed as for the method of moments. In the
+    exact check above (one tie and one behaviour value missing at the end, a structural zero). s50,
+    outdegree + recip + transTrip, 3 seeds each, means RSiena maxlike / GUESS: actors 1-4's ties missing at
+    wave 2 and 5-8's at wave 3: rates 6.10, 4.82 / 6.30, 4.88, outdegree -2.629 / -2.611, recip 2.255 /
+    2.197, transTrip 0.679 / 0.675 (within 0.35 s.e.; median s.e. 0.106, 0.178, 0.072 / 0.112, 0.175,
+    0.066); structural zeros from actor 10 to 11-20 and a structural one 21 -> 22: rates 5.77, 4.99 /
+    5.70, 5.02, outdegree -2.639 / -2.630, recip 2.219 / 2.199, transTrip 0.718 / 0.716 (within 0.11 s.e.).
+    RSiena 10-16 min per fit, GUESS 8-9 min (both on a machine loaded by other runs).
+  - Rate effects: rate(egoX(v)) gives each actor its own rate lam_i (constant in a period), so lam^R
+    becomes the product of the movers' lam_i, exp(-sum lam_i); the rate effect's score is the movers'
+    v less sum lam_i v_i. RSiena's maxlike refuses them ("Non constant rate effects are not yet
+    implemented for maximum likelihood"), so: in the exact check, and on s50 + rate(egoX(smoke))
+    beside the method of moments (RSiena / GUESS MoM rate effect 0.70 / 0.69, s.e. 0.31; GUESS ML 0.44,
+    s.e. 0.13; ML's recip 2.19 against MoM's 2.44, the usual gap on s50). Not yet: rate(outRate) and
+    rate(inRate): rates that change along the chain make the period's length matter (refused).
+  - Absent actors: actors absent for a whole period (joiners at a wave, leavers after one) neither act
+    nor get ties in its chain, and their tie variables keep their start (the period's end for them is
+    ignored), as the manual's advice for ML (structural zeros for absent actors). RSiena's maxlike
+    refuses composition change. Joiners at a wave differ from the method of moments, whose targets count
+    the joiner's first observed ties as period 1's changes: s50 with actors 47-50 joining at wave 2, ML
+    rates 6.70, 5.30 against MoM's 8.2, 5.2 (RSiena's MoM on the same data 8.6, 5.2). Not yet: joining or
+    leaving within a period (fractional spells: the chain would need times), refused.
+  - Groups: each group's periods have their own chains; shared effects, per-group rates. RSiena's
+    maxlike on s50 as two groups (waves 1-2 and 2-3; the same likelihood as the 3-wave fit), 3 seeds:
+    rates 6.12, 5.19 / 6.28, 5.29, outdegree -2.659 / -2.654, recip 2.238 / 2.242, transTrip 0.702 / 0.696;
+    RSiena 12-13 min per fit, GUESS 2.5-8 min.
+  - When the observed information isn't positive definite after 4 x phase3 draws the fit keeps its
+    estimates with no standard errors and says so (RSiena prints NA: 2 of its 5 s50 alcohol fits).
+    Robbins-Monro now steps by the complete data's information, never the noisy observed one, after one
+    s50 alcohol seed wandered to behaviour rates of 5 and 8 and stayed (the observed one is still the
+    s.e.'s); the network-only s50 fits are unchanged within 0.3 s.e.
+  - Bayes with groups and random effects (sienaBayes proper; Koskinen, Caimo & Lomi 2015): `saom(...,
+    method="bayes", random=["recip"])` with groups gives each group its own value of the named effects,
+    normal with mean mu and covariance Sigma under the manual's conjugate prior (Sigma inverse-Wishart
+    with df r + 2 and Lambda0 = df x 0.1 I, mu | Sigma normal around the prior's means with covariance
+    Sigma / 0.01); Gibbs steps for mu and Sigma, 5 random-walk Metropolis steps per group for its values
+    (its own chains' likelihood), the shared effects and rate effects as before; rates per group and
+    period with flat priors (RSiena puts the rates into mu and Sigma too, with a data-based prior). The
+    printout's estimate of a random effect is mu's posterior; notes add each one's between-group s.d.
+    (posterior mean and 95% interval) and `fit.random[key]` holds the groups' draws. multiSiena isn't
+    installable, so on panels simulated by our own sampler: 20 groups of 20 actors, 2 waves, rate 4,
+    outdegree -1.5, recip normal(1.5, 0.6) per group, 1000 draws, 5 seeds: mu 1.38, 1.43, 1.52, 1.25,
+    1.45 (posterior s.d. 0.13-0.16; the groups' realised means 1.58, 1.59, 1.62, 1.24, 1.46), between-group
+    s.d. 0.61, 0.49, 0.50, 0.49, 0.45 (95% intervals all cover 0.6), the groups' posterior means correlate
+    0.84-0.89 with their true values; outdegree -1.48 to -1.53. The method of moments' shared recip on
+    the same panels 1.56, 1.52, 1.58, 1.30, 1.50 (s.e. 0.08) and outdegree within 0.03 of the posterior's.
+    About 200 s per fit.
+  - Priors: `prior=` a number (s.d. of every effect's normal prior, mean 0) or a dict {effect: s.d. or
+    [mean, s.d.]} (others 10); a random effect's [mean, s.d.] gives mu's prior mean.
+  - Not yet: two networks, two-mode networks, a continuous behaviour, test() / score tests and
+    `saomTest(time=true)` for ML fits (the time test needs phase 3's per-period scores, which ML's
+    chains have, but RSiena's derivation is for the method of moments; not done).
 
 ## Risks
 - Speed: estimation needs thousands of simulated wave-to-wave paths. Each

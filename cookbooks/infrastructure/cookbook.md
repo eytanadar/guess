@@ -224,7 +224,7 @@ rc = richClub()
 density of the links among the nodes with more than *k* links.
 `richClub()` normalizes it by the same measure in randomized networks with
 the same degrees: above 1, the hubs link to each other more than chance
-predicts. The US network is only weakly a rich club (1.05 to 1.10 for hubs
+predicts. The US network is only weakly a rich club (1.04 to 1.10 for hubs
 with 25–75 routes): the big hubs are connected to each other, but no
 more than their sheer number of routes implies. Airline hub systems
 feed each hub from its own region rather than tying the hubs into a

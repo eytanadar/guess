@@ -1,4 +1,4 @@
-"""Graph summaries (docs/SUMMARIZATION_PLAN.md), written from the papers.
+"""Graph summaries (docs/archive/SUMMARIZATION_PLAN.md), written from the papers.
 
     structures(k=10)      VoG (Koutra, Kang, Vreeken and Faloutsos 2014): the graph as a
                           short list of cliques, stars, chains and bipartite cores,

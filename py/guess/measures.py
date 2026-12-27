@@ -174,16 +174,43 @@ def _bridging(graph):
     return {v: float(btw.get(v, 0.0)) * bc[v] for v in bc}
 
 
+def _wclustering_weight(w):
+    try:
+        w = float(w)
+    except (TypeError, ValueError):
+        w = 1.0
+    return w if math.isfinite(w) and w > 0 else 0.0
+
+
 def _wclustering(graph):
+    if igr.module():
+        # networkx's (Onnela) formula: 2 * sum over triangles of the cube root of
+        # the product of weight / max weight, over d(d-1); igraph's own is Barrat's
+        _ig, H, nodes, _e, w = igr.from_graph(
+            graph, weight=lambda e: _wclustering_weight(e._vals.get("weight", 1.0)), directed=False)
+        n = len(nodes)
+        E = np.array(H.get_edgelist(), np.int64).reshape(-1, 2)
+        w = np.array(w, float)
+        top = w.max() if len(w) else 1.0              # self-loops count here, as in networkx
+        loop = E[:, 0] == E[:, 1]
+        E, w = E[~loop], w[~loop]
+        key = E[:, 0] * n + E[:, 1]                    # from_graph puts the smaller end first
+        order = np.argsort(key)
+        skey, sw = key[order], w[order] / top if top > 0 else np.zeros(len(w))
+
+        def wt(u, v):
+            return sw[np.searchsorted(skey, np.minimum(u, v) * n + np.maximum(u, v))]
+        T = np.array(H.list_triangles(), np.int64).reshape(-1, 3)
+        tri = np.cbrt(wt(T[:, 0], T[:, 1]) * wt(T[:, 1], T[:, 2]) * wt(T[:, 2], T[:, 0]))
+        t = 2 * np.bincount(T.ravel(), np.repeat(tri, 3), n)
+        d = np.bincount(E.ravel(), minlength=n).astype(float)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            c = np.where(t != 0, t / (d * (d - 1)), 0.0)
+        return dict(zip(nodes, c.tolist()))
     nx = _nx()
     G = to_networkx(graph, directed=False)
     for _a, _b, d in G.edges(data=True):
-        w = d.get("weight", 1.0)
-        try:
-            w = float(w)
-        except (TypeError, ValueError):
-            w = 1.0
-        d["weight"] = w if math.isfinite(w) and w > 0 else 0.0
+        d["weight"] = _wclustering_weight(d.get("weight", 1.0))
     return {v: float(c) for v, c in nx.clustering(G, weight="weight").items()}
 
 
@@ -368,14 +395,8 @@ def install(session):
         Arguments:
             smallest  fewest nodes a clique needs to be listed
             limit     most cliques to return"""
-        nx = _nx()
-        G = nx.Graph(to_networkx(gr(), directed=False))
-        G.remove_edges_from(nx.selfloop_edges(G))
-        found = []
-        for c in nx.find_cliques(G):
-            if len(c) >= int(smallest):
-                found.append(sorted(c, key=lambda n: n._id))
-        found.sort(key=lambda c: (-len(c), c[0]._id))
+        found = [sorted(c, key=lambda n: n._id) for c in igr.graph_cliques(gr(), int(smallest))]
+        found.sort(key=lambda c: (-len(c), [n._id for n in c]))
         more = len(found) > int(limit)
         found = found[:int(limit)]
         note = f"{len(found)} cliques of {int(smallest)}+ nodes" + (" (limit reached)" if more else "")
@@ -878,8 +899,15 @@ def install(session):
         positive("makeGeometricRandom", n=n)
         if radius <= 0:
             raise GuessError("makeGeometricRandom: radius should be positive")
-        G = nx.random_geometric_graph(n, radius, seed=seed)
-        make_from(G, "makeGeometricRandom", {v: G.nodes[v]["pos"] for v in G.nodes})
+        ig = igr.module()
+        if ig is None:
+            G = nx.random_geometric_graph(n, radius, seed=seed)
+            make_from(G, "makeGeometricRandom", {v: G.nodes[v]["pos"] for v in G.nodes})
+            return
+        with igr._Seeded(seed):
+            H = ig.Graph.GRG(n, radius)
+        H = H.permute_vertices(random.Random(seed).sample(range(n), n))     # igraph numbers the points by x
+        make_from(igr.nx_graph(H), "makeGeometricRandom", dict(enumerate(zip(H.vs["x"], H.vs["y"]))))
 
     @cmd
     def makePowerlawCluster(n, m, p, seed=0):

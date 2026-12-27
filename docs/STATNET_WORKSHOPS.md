@@ -3,7 +3,7 @@
 Goal: every workshop at https://statnet.org/workshops/ can be taught in
 GUESS. This file tracks what stops that, from a step-by-step audit of each
 workshop's R code (2026-12-24). The plan for building statnet's methods is
-[STATNET_PLAN.md](STATNET_PLAN.md); gaps below name the plan step that
+[STATNET_PLAN.md](archive/STATNET_PLAN.md); gaps below name the plan step that
 covers them, or "new". Update the status column as pieces land.
 
 ## Where each workshop stands

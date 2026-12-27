@@ -28,6 +28,7 @@ import math
 
 import numpy as np
 
+from . import igr
 from .model import EDGE, NODE, Field, GuessError, as_field
 
 KINDS = ("same", "difference", "sender", "receiver")
@@ -105,13 +106,50 @@ def _cug_measure(nx, measure, val, directed):
         d = paths(G)
         return float(max(d)) if d else None
 
-    fns = {"transitivity": lambda G: nx.transitivity(und(G)),
-           "clustering": lambda G: nx.average_clustering(und(G)),
+    fns = {"transitivity": lambda G: igr.transitivity(und(G)),
+           "clustering": lambda G: igr.average_clustering(und(G)),
            "reciprocity": lambda G: nx.overall_reciprocity(G) if directed else 1.0,
            "degreeAssortativity": lambda G: nx.degree_assortativity_coefficient(G),
            "averagePathLength": avg, "diameter": diam, "components": components,
            "centralization": centralization, "eiIndex": ei, "assortativity": assort}
     return fns[m]
+
+
+def _cug_igraph(m, vals, directed):
+    """_cug_measure's built-in statistic m as a function of a simple igraph graph;
+    vals: the field's value per vertex, or None."""
+    und = (lambda H: H.as_undirected()) if directed else (lambda H: H)
+    code = {}
+    c = np.array([code.setdefault(v, len(code)) for v in vals]) if vals is not None else None
+    finite = lambda x: None if x is None or math.isnan(x) else float(x)  # noqa: E731
+
+    def ei(H):
+        e = np.array(H.get_edgelist(), np.int64).reshape(-1, 2)
+        return (len(e) - 2 * (c[e[:, 0]] == c[e[:, 1]]).sum()) / len(e) if len(e) else None
+
+    def assort(H):
+        if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals):
+            return H.assortativity(types1=[float(v) for v in vals], directed=directed)
+        return H.assortativity_nominal(types=c.tolist(), directed=directed)
+
+    def centralization(H):
+        d = np.array(und(H).degree(), float)
+        n = len(d)
+        return float((d.max() - d).sum() / ((n - 1) * (n - 2))) if n > 2 else None
+
+    def transitivity(H):
+        t = und(H).transitivity_undirected()
+        return 0.0 if math.isnan(t) else t      # networkx: 0 without triangles
+
+    fns = {"transitivity": transitivity,
+           "clustering": lambda H: und(H).transitivity_avglocal_undirected(mode="zero"),
+           "reciprocity": lambda H: H.reciprocity() if directed else 1.0,
+           "degreeAssortativity": lambda H: H.assortativity_degree(directed=directed),
+           "averagePathLength": lambda H: H.average_path_length(directed=directed, unconn=True) if H.ecount() else None,
+           "diameter": lambda H: H.diameter(directed=directed, unconn=True) if H.ecount() else None,
+           "components": lambda H: len(H.connected_components(mode="weak")),
+           "centralization": centralization, "eiIndex": ei, "assortativity": assort}
+    return lambda H: finite(fns[m](H))
 
 
 def _ols(X, y):
@@ -416,6 +454,12 @@ def install(session):
             models = (models,)
         rng = np.random.default_rng(int(seed))
         m, nodes = G.number_of_edges(), list(G)
+        ig = igr.module() if not callable(measure) else None
+        if ig is not None:      # numpy null graphs straight into igraph's statistics
+            stat = _cug_igraph(str(measure), None if val is None else [val[v] for v in nodes], dirn)
+            idx = {v: i for i, v in enumerate(nodes)}
+            A = np.array([(idx[a], idx[b]) for a, b in G.edges()], np.int64).reshape(-1, 2)
+            G = ig.Graph(n=len(nodes), edges=A.tolist(), directed=dirn)
         obs = stat(G)
         rows = []
         for model in models:
@@ -424,7 +468,14 @@ def install(session):
             null = []
             for _ in range(k):
                 s = int(rng.integers(2 ** 31))
-                if model == "density":
+                if ig is not None and model == "density":
+                    with igr._Seeded(s):
+                        R = ig.Graph.Erdos_Renyi(len(nodes), m=m, directed=dirn)
+                elif ig is not None:
+                    R = G.copy()
+                    with igr._Seeded(s):
+                        R.rewire(n=4 * m)      # trials, rejected ones included; networkx made 2m swaps
+                elif model == "density":
                     R = nx.relabel_nodes(nx.gnm_random_graph(len(nodes), m, seed=s, directed=dirn),
                                          dict(enumerate(nodes)))
                 else:

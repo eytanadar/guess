@@ -5,7 +5,7 @@ waits for in the browser. Force layouts are a natural GPU job: every node's forc
 computed in parallel. This plan adds a GPU engine for ForceAtlas2 (and then
 Fruchterman–Reingold) above a size threshold, keeping today's engines as the fallback.
 
-Not started. Companion plans: [GPU_DRAWING_PLAN.md](GPU_DRAWING_PLAN.md) and
+Not started. Companion plans: [GPU_DRAWING_PLAN.md](archive/GPU_DRAWING_PLAN.md) and
 [WEBGPU_PLAN.md](WEBGPU_PLAN.md).
 
 ## What's there now

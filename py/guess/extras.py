@@ -171,17 +171,13 @@ def install(session):
             groups = [(sorted(a, key=lambda x: x._id), sorted(ms, key=lambda x: x._id))
                       for a, ms in by_set.items() if len(ms) >= minimum]
         elif k == "clique":
-            from .algorithms import _nx
-            nx = _nx()
-            G = nx.Graph()
-            G.add_nodes_from(n._id for n in gr._nodes_list())
-            G.add_edges_from((e._n1._id, e._n2._id) for e in gr._edges_list() if e._n1 is not e._n2)
+            from . import igr
             used = set()
-            for c in sorted(nx.find_cliques(G), key=len, reverse=True):
-                c = [i for i in c if i not in used]
+            for c in sorted(igr.graph_cliques(gr, minimum), key=lambda c: (-len(c), sorted(n._id for n in c))):
+                c = [n for n in c if n not in used]
                 if len(c) >= minimum:
                     used.update(c)
-                    groups.append((None, sorted((gr._node_ids[i] for i in c), key=lambda x: x._id)))
+                    groups.append((None, sorted(c, key=lambda x: x._id)))
         else:
             raise GuessError('kind should be "fan", "connector" or "clique"')
         return groups

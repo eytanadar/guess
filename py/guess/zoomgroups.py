@@ -1,5 +1,5 @@
 """Semantic zoom: groups drawn as one node from far away, opening into their
-members as you zoom in on them (docs/SEMANTIC_ZOOM_PLAN.md).
+members as you zoom in on them (docs/archive/SEMANTIC_ZOOM_PLAN.md).
 
     zoomGroups(louvain_class)                  each community one node until you zoom in on it
     zoomGroups(dept, show="pie", by=jobfun)    drawn as a group representation (showGroupsAs)

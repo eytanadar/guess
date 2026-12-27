@@ -243,6 +243,12 @@ Python first, then compiled where profiling said so: s50 ML would take about 35
 minutes in Python's sampler (0.74 ms per proposal, 0.8 s per draw, against 35 us
 and 40 ms compiled); the
 continuous behaviour's fit took 125 s in Python and 18 s compiled.
+Later the same day `saom_ml` took a behaviour (chain steps j = n + 1 + d, applied and undone by
+`ml_do` / `ml_undo` since a behaviour step doesn't undo itself), actors' own rates and a behaviour
+rate (arrays), structural ties (`fixed`), absent actors (`act`) and the variables free at the
+period's end (`fr`, pairs in the chain's encoding; their add-or-drop-the-last-step move draws an
+extra uniform only when there are some); groups and random effects
+stay in Python, one kernel call per group and period.
 
 ### 5. ergmm's latent space sampler
 

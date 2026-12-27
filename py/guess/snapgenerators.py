@@ -24,6 +24,7 @@ import random
 
 import numpy as np
 
+from . import igr
 from .model import INT, GuessError, scatter_position
 
 
@@ -291,8 +292,8 @@ def install(session):
     @cmd
     def makeRandomRegular(n, k, seed=0, layout=True):
         """Makes a random network in which every node has exactly k neighbors (no
-        self-loops or repeated edges), chosen uniformly among all such networks
-        (SNAP's GenRndDegK; networkx's random_regular_graph). The null model with
+        self-loops or repeated edges), chosen at random among all such networks
+        (SNAP's GenRndDegK; igraph's K_Regular). The null model with
         no degree variation at all: compare clustering or path lengths against
         it.
 
@@ -308,9 +309,17 @@ def install(session):
             raise GuessError("makeRandomRegular: k should be between 0 and n - 1")
         if n * k % 2:
             raise GuessError(f"makeRandomRegular: n x k = {n * k} is odd; every edge has two ends, so it must be even")
-        import networkx as nx
-        G = nx.random_regular_graph(k, n, seed=seed)
-        build("makeRandomRegular", [f"nd{i}" for i in range(n)], list(G.edges()), False, layout=layout)
+        ig = igr.module()
+        if ig is None:
+            import networkx as nx
+            edges = list(nx.random_regular_graph(k, n, seed=seed).edges())
+        else:
+            with igr._Seeded(seed):
+                if 2 * k > n - 1:     # igraph's heuristic stalls on dense graphs: complement a sparse one
+                    edges = ig.Graph.K_Regular(n, n - 1 - k).complementer(loops=False).get_edgelist()
+                else:
+                    edges = ig.Graph.K_Regular(n, k).get_edgelist()
+        build("makeRandomRegular", [f"nd{i}" for i in range(n)], edges, False, layout=layout)
 
     @cmd
     def makeUMAN(n, mutual=0.25, asymmetric=0.5, null=0.25, exact=False, seed=0, layout=True):

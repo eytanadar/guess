@@ -42,7 +42,7 @@ def power_degrees(n, alpha, kmin, kmax, r):
 def build(net):
     stop_walk()
     if net == "random":
-        makeErdosRenyiRandom(N, 6.0 / (N - 1), seed=3)
+        makeErdosRenyiRandom(N, 6.0 / (N - 1), seed=4)
     elif net == "powerlaw":
         makeConfigurationModel(power_degrees(N, 2.3, 2, 80, random.Random(5)), simple=true, seed=7, layout=false)
     elif net == "smallworld":

@@ -602,3 +602,26 @@ def test_histogram_of_a_list_phase_colours_and_kleinberg_grid():
     assert ev(s, "v1.color") == ev(s, "v2.color")                      # a whole period apart: same color
     assert s.run("makeKleinbergRandom(6, 2)"), s.rec.of("error")
     assert ev(s, "sorted({(n.gx, n.gy) for n in g.nodes})") == [(i, j) for i in range(6) for j in range(6)]
+
+
+def test_story_peek_draws_a_faded_step_and_reduced_motion_jumps():
+    s = _s()
+    calls = []
+    s.ns["__calls"] = calls
+    assert s.run("story = Story(Step('a', Label('one')), Step('b', Chart(lambda: (__calls.append(1), plotHistogram(degree))[1])))\n"
+                 "ui.layout(right=story)"), s.rec.of("error")
+    n = len(calls)
+    assert s.run("remove(v1)"), s.rec.of("error")
+    assert len(calls) == n                              # faded: not redrawn after every command
+    sid = s.ns["story"]._id
+    s.rec.clear()
+    s.dispatch(sid, "peek", "b")                         # scrolled into view: drawn once, though still faded
+    assert len(calls) == n + 1 and ev(s, "story.selected") == "a"
+    assert [m for m in s.rec.of("ui") if m.get("op") == "update" and "spec" in m["props"]]
+    assert s.run("remove(v2)") and len(calls) == n + 1
+    # the reader prefers reduced motion: everyPaced runs to its end at once, with no timers
+    s.dispatch(sid, "reducedMotion", True)
+    s.rec.clear()
+    assert s.run("k = [0]\ndef up():\n    k[0] += 1\n\nt = everyPaced(up, steps=30)"), s.rec.of("error")
+    assert ev(s, "k[0]") == 30 and not ev(s, "t.running")
+    assert not [m for m in s.rec.of("ui") if m.get("op") == "timer"]

@@ -18,6 +18,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
+from . import igr
 from .algorithms import _nx
 from .model import BOOL, DOUBLE, INT, NODE, Field, GSet, GuessError, Node
 
@@ -106,9 +107,14 @@ def rewired_arcs(n, A, rng, rounds=20, undirected=False):
         perm = rng.permutation(m)
         i, j = perm[0:m - 1:2], perm[1::2]
         k1, k2 = key(A[i, 0], A[j, 1]), key(A[j, 0], A[i, 1])
-        ok = (A[i, 0] != A[j, 1]) & (A[j, 0] != A[i, 1]) & ~np.isin(k1, keys) & ~np.isin(k2, keys)
-        new, cnt = np.unique(np.concatenate([k1[ok], k2[ok]]), return_counts=True)
-        ok &= ~np.isin(k1, new[cnt > 1]) & ~np.isin(k2, new[cnt > 1])     # two swaps making one arc
+        # A pair sharing an old or new arc with another pair is skipped, so the swaps kept
+        # don't interact and a round is a symmetric move (uniform stationary distribution);
+        # judging them against each other's outcomes instead biased the result.
+        K = np.sort(np.stack([key(A[i, 0], A[i, 1]), key(A[j, 0], A[j, 1]), k1, k2], 1), 1)
+        K[:, 1:][K[:, 1:] == K[:, :-1]] = -1                 # an arc repeated within a pair counts once
+        _, inv, cnt = np.unique(K.ravel(), return_inverse=True, return_counts=True)
+        shared = ((cnt[inv] > 1).reshape(K.shape) & (K >= 0)).any(1)
+        ok = ~shared & (A[i, 0] != A[j, 1]) & (A[j, 0] != A[i, 1]) & ~np.isin(k1, keys) & ~np.isin(k2, keys)
         i, j = i[ok], j[ok]
         A[i, 1], A[j, 1] = A[j, 1].copy(), A[i, 1].copy()
     return A[np.argsort(key(A[:, 0], A[:, 1]))]
@@ -234,7 +240,54 @@ def _clean(values):
     return {k: (None if isinstance(v, float) and math.isnan(v) else float(v)) for k, v in values.items()}
 
 
+def _burt(graph):
+    """Burt's measures over _undirected(graph) (its weights: the first of
+    parallel edges) from igraph's triangles: (nodes, src, degree, local
+    constraint of each arc src -> its other end, effective size), or None
+    without igraph."""
+    ig = igr.module()
+    if ig is None:
+        return None
+    nodes = graph._nodes_list()
+    n = len(nodes)
+    idx = {v._id: i for i, v in enumerate(nodes)}
+    edges = [e for e in graph._edges_list() if e._n1 is not e._n2]
+    w = np.array([float(x if (x := e._vals.get("weight", 1.0)) is not None else 1.0) for e in edges])
+    a = np.fromiter((idx[e._n1._id] for e in edges), np.int64, len(edges))
+    b = np.fromiter((idx[e._n2._id] for e in edges), np.int64, len(edges))
+    a, b = np.minimum(a, b), np.maximum(a, b)
+    first = np.unique(a * n + b, return_index=True)[1]
+    a, b, w = a[first], b[first], w[first]
+    src, dst, ww = np.concatenate([a, b]), np.concatenate([b, a]), np.concatenate([w, w])
+    s = np.bincount(src, ww, n)
+    mx = np.full(n, -np.inf)
+    np.maximum.at(mx, src, ww)
+    with np.errstate(divide="ignore", invalid="ignore"):     # networkx: 0 where the norm is 0
+        p = np.where(s[src] != 0, ww / s[src], 0.0)
+        m = np.where(mx[src] != 0, ww / mx[src], 0.0)
+    key = src * n + dst
+    order = np.argsort(key)
+    skey = key[order]
+
+    def arc(u, v):
+        return order[np.searchsorted(skey, u * n + v)]
+    T = np.array(ig.Graph(n=n, edges=np.stack([a, b], 1).tolist()).list_triangles(), np.int64).reshape(-1, 3)
+    ind, red = np.zeros(len(src)), np.zeros(n)
+    for x, y, z in ((0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)):
+        u, v, c = T[:, x], T[:, y], T[:, z]                  # arc u -> v, common neighbour c
+        puc = p[arc(u, c)]
+        ind += np.bincount(arc(u, v), puc * p[arc(c, v)], len(src))
+        red += np.bincount(u, puc * m[arc(v, c)], n)
+    deg = np.bincount(src, minlength=n)
+    return nodes, src, deg, (p + ind) ** 2, deg - red
+
+
 def _constraint(graph):
+    burt = _burt(graph)
+    if burt:
+        nodes, src, deg, lc, _eff = burt
+        con = np.where(deg > 0, np.bincount(src, lc, len(nodes)), np.nan)
+        return _clean(dict(zip(nodes, con.tolist())))
     nx = _nx()
     G = _undirected(graph)
     G.remove_nodes_from([n for n in list(G) if G.degree(n) == 0])
@@ -243,6 +296,11 @@ def _constraint(graph):
 
 
 def _effsize(graph):
+    burt = _burt(graph)
+    if burt:
+        nodes, _src, deg, _lc, eff = burt
+        vals = _clean(dict(zip(nodes, np.where(deg > 0, eff, np.nan).tolist())))
+        return {v: (x if x is not None else 0.0) for v, x in vals.items()}
     nx = _nx()
     G = _undirected(graph)
     vals = _clean(nx.effective_size(G, weight="weight")) if len(G) else {}
@@ -1042,6 +1100,9 @@ def install(session):
             if not total:
                 raise GuessError("no two-step paths")
             return trans / total
+        if igr.module():
+            t = igr.simple_undirected(g()).transitivity_undirected()
+            return 0.0 if math.isnan(t) else t       # networkx: 0 without triangles
         nx = _nx()
         return float(nx.transitivity(_undirected(g())))
 

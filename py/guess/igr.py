@@ -263,6 +263,49 @@ def maximal_cliques(G, smallest=1):
     return [[nodes[i] for i in c] for c in H.maximal_cliques(min=max(int(smallest), 1))]
 
 
+def simple_undirected(graph):
+    """igraph Graph of a GUESS graph as networkx's simple undirected graph:
+    direction ignored, parallel edges merged, self-loops dropped."""
+    H = from_graph(graph, directed=False)[1]
+    H.simplify()
+    return H
+
+
+def _nx_simple(G):
+    H = _from_nx(G)[1]
+    H.simplify()          # networkx's clustering ignores self-loops
+    return H
+
+
+def average_clustering(G):
+    """nx.average_clustering of undirected networkx graph G: igraph when loaded."""
+    import networkx as nx
+    if module() is None or G.is_directed() or G.is_multigraph():
+        return nx.average_clustering(G)
+    return _nx_simple(G).transitivity_avglocal_undirected(mode="zero")
+
+
+def transitivity(G):
+    """nx.transitivity of undirected networkx graph G: igraph when loaded."""
+    import networkx as nx
+    if module() is None or G.is_directed() or G.is_multigraph():
+        return nx.transitivity(G)
+    t = _nx_simple(G).transitivity_undirected()
+    return 0.0 if math.isnan(t) else t      # networkx: 0 without triangles
+
+
+def graph_cliques(graph, smallest=1):
+    """maximal_cliques of a GUESS graph, direction ignored, as lists of nodes."""
+    if module() is None:
+        import networkx as nx
+        G = nx.Graph()
+        G.add_nodes_from(graph._nodes_list())
+        G.add_edges_from((e._n1, e._n2) for e in graph._edges_list() if e._n1 is not e._n2)
+        return maximal_cliques(G, smallest)
+    nodes = graph._nodes_list()
+    return [[nodes[i] for i in c] for c in simple_undirected(graph).maximal_cliques(min=max(int(smallest), 1))]
+
+
 def distance_matrix(G, weight=None, nodes=None):
     """Shortest-path lengths of networkx graph G as an n x n array (inf: no
     path), rows and columns in the order of nodes (default list(G)): igraph
@@ -367,6 +410,15 @@ class _Seeded:
     def __exit__(self, *exc):
         if self.seed is not None:
             module().set_random_number_generator(random)
+
+
+def nx_graph(H):
+    """networkx copy of igraph graph H, nodes 0..n-1: what the generators build from."""
+    import networkx as nx
+    G = nx.DiGraph() if H.is_directed() else nx.Graph()
+    G.add_nodes_from(range(H.vcount()))
+    G.add_edges_from(H.get_edgelist())
+    return G
 
 
 def install(session):

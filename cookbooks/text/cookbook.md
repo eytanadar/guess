@@ -209,7 +209,7 @@ print(round(averageClustering(), 3), round(averagePathLength(), 2))
 **How it works.** The word network (622 words, 863 links between words
 within two words of each other) has clustering 0.095 and average path
 length 5.4. A random network of the same size and density has clustering
-0.008, twelve times less, and path length 6.3. High clustering with short
+0.003, thirty times less, and path length 6.2. High clustering with short
 paths is the small-world signature. The degree tail fits a power law with
 exponent about 3 from degree 4 up, driven by hubs such as *holmes* (37
 links). Ferrer i Cancho and Solé found the same pattern, with an exponent

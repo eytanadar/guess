@@ -79,7 +79,7 @@ Where native code does the work, the two are about even.
      move to the worker, and copy-all needs its own path.
    - Effort: medium. Worth it only after item 1.
 6. **Pan and zoom at 100k:** about 10 fps, limited by the GPU's fill rate on
-   long edges. See GPU_DRAWING_PLAN.md and WEBGPU_PLAN.md.
+   long edges. See archive/GPU_DRAWING_PLAN.md and WEBGPU_PLAN.md.
 7. **Not checked yet:** `drlLayout` in the browser at 100k. Rechecked after
    the fixes, in the browser at 100k: generating the graph, including its
    automatic layout, takes 6.7 s; `pivotMDSLayout` 5.6 s (it used to fail);

@@ -220,11 +220,14 @@ def install(session):
         session.register_command(name, fn)
 
     gen("makeSimpleRandom", "makeSimpleRandom(nodes, edges): uniform random undirected graph.",
-        lambda nx, n, m: nx.gnm_random_graph(int(n), int(m)))
+        lambda nx, n, m: _igraph_or(lambda ig: ig.Graph.Erdos_Renyi(int(n), m=int(m)),
+                                    lambda: nx.gnm_random_graph(int(n), int(m))))
     gen("makeSimpleDirectedRandom", "makeSimpleDirectedRandom(nodes, edges): uniform random directed graph.",
-        lambda nx, n, m: nx.gnm_random_graph(int(n), int(m), directed=True))
+        lambda nx, n, m: _igraph_or(lambda ig: ig.Graph.Erdos_Renyi(int(n), m=int(m), directed=True),
+                                    lambda: nx.gnm_random_graph(int(n), int(m), directed=True)))
     gen("makeErdosRenyiRandom", "makeErdosRenyiRandom(nodes, p): each edge present with probability p.",
-        lambda nx, n, p: nx.gnp_random_graph(int(n), float(p)))
+        lambda nx, n, p: _igraph_or(lambda ig: ig.Graph.Erdos_Renyi(int(n), float(p)),
+                                    lambda: nx.gnp_random_graph(int(n), float(p))))
     gen("makeBarabasiAlbertRandom",
         "makeBarabasiAlbertRandom(vert, edges, evolve): preferential attachment; starts from "
         "`vert` nodes and adds `evolve` nodes with `edges` edges each. The field `born` records the "
@@ -248,11 +251,28 @@ def install(session):
     session.register_command("weakComponentClusters", weakComponentClusters)
 
 
+def _igraph_or(fast, slow):
+    """fast(igraph) as a networkx graph when igraph is loaded, else slow(). igraph draws
+    from Python's random module, which gen() has seeded."""
+    from . import igr
+    ig = igr.module()
+    return slow() if ig is None else igr.nx_graph(fast(ig))
+
+
 def _barabasi(nx, v, m, evolve):
     """Preferential attachment: each new node links to m existing nodes chosen
     with probability proportional to (degree + 1), so isolated seeds can be hit.
     `pool` holds every node once plus once per incident edge end (linear time)."""
-    G = nx.empty_graph(max(v, 1))
+    from . import igr
+    v = max(v, 1)
+    ig = igr.module()
+    if ig is not None:      # the same rule; igraph draws from the random module gen() seeded
+        G = igr.nx_graph(ig.Graph.Barabasi(v + evolve, m, zero_appeal=1, implementation="psumtree",
+                                           start_from=ig.Graph(v)))
+        nx.set_node_attributes(G, {u: max(0, u - v + 1) for u in G}, "born")
+        nx.set_edge_attributes(G, {(a, b): max(0, max(a, b) - v + 1) for a, b in G.edges}, "born")
+        return G
+    G = nx.empty_graph(v)
     nx.set_node_attributes(G, 0, "born")        # the seed nodes arrive at step 0
     pool = list(G.nodes)
     for step in range(1, evolve + 1):

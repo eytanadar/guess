@@ -1,4 +1,4 @@
-// Semantic zoom (docs/SEMANTIC_ZOOM_PLAN.md): what is drawn changes with the zoom, never the graph.
+// Semantic zoom (docs/archive/SEMANTIC_ZOOM_PLAN.md): what is drawn changes with the zoom, never the graph.
 // Zoom here is relative to the whole graph fitted (1: everything in view, 2: twice as close).
 import type { EdgeRec, NodeRec, ZoomGroups } from "./protocol";
 

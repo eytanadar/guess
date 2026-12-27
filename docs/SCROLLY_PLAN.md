@@ -138,6 +138,27 @@ laid out as a column instead of a tab strip (`py/guess/gui.py`, `web/src/dock.ts
   from Python scrolls to that step.
 - A `Story` is a `Tabs` and a `Step` is a `Tab`, so everything that works for tabs (live
   widgets refreshing only on the current page, `onChange`) works here unchanged.
+- **Progress.** A bar pinned to the top of the story says "Step 3 of 10" (a `role="status"`
+  element) and lists the keys. The current step carries `aria-current="step"`.
+- **Deep links.** The URL's hash names the current step by its title, `#step=doubling`, and
+  follows the reader with `history.replaceState` (no history entry per step). Opening a link
+  with `#step=…` scrolls straight to that step, whose `onEnter` then runs. Titles rather than
+  numbers, because the titles are short already and a link keeps working when a step is
+  added above it; `#step=` rather than `#step-3`, because the hash is read as
+  `URLSearchParams` like the app's other hash keys (`#s=…&app=1`), which it keeps.
+- **Keys.** With focus in the story (click it or Tab to it; it shows a focus ring), ↓, j or
+  Page Down scrolls to the next step and ↑, k or Page Up to the previous one. Keys typed into
+  the story's own sliders, dropdowns and text fields are left to them, and the console and
+  code editor sit outside the story, so they never see these keys.
+- **Reduced motion.** When the reader's system asks for reduced motion, the story tells
+  Python, and from then on `everyPaced` makes all its calls at once instead of on a timer, so
+  a glide lands on the step's end state in one redraw. `every` and `PlayButton` are
+  unchanged: those run when the reader presses Play.
+- **Charts on faded steps.** A faded step's live charts and text are drawn once when it
+  scrolls on screen, so the next step shows the graph as it is rather than whatever it drew
+  when the story was built. They then wait, as on a hidden tab, until the step is current;
+  following every glide on two steps at once would double the work and animate the faded
+  step too.
 
 **A story is told over an existing explainer, not copied from it.** A manifest's
 `"script"` can now be a list, run in order: `["../ch11-giant-component/main.gy",
@@ -203,6 +224,8 @@ These came out of building the two examples:
    - Add a test that checks each step's state and the claims in its text.
    - `web/e2e/explainers.spec.ts` scrolls through every story in the browser
      automatically (`SHOT=dir` saves a screenshot per step).
+   - `web/e2e/storynav.spec.ts` covers the progress bar, deep links, keys and reduced motion
+     once, on the giant component story.
 
 About an hour per explainer, mostly writing and checking the text.
 
@@ -218,12 +241,5 @@ explainers would show the format without converting all 108.
 
 ## Not done yet
 
-- **Narrow screens.** On a phone, the graph should be pinned at the top with the steps
-  scrolling under it. Today the right panel just narrows.
-- **Progress and deep links.** There's no "step 3 of 9" marker, and no `#step` in the
-  URL to link to a step.
-- **Keyboard.** Arrow keys or Page Down move between steps only by scrolling. A
-  "next step" key would be clearer.
-- **Reduced motion.** The step fading respects `prefers-reduced-motion`. Glides
-  don't yet: they should jump straight to the step's state.
-- **Charts on faded steps** keep their last drawing until the step is current.
+- **Narrow screens** (skipped on purpose for now). On a phone, the graph should be pinned at
+  the top with the steps scrolling under it. Today the right panel just narrows.

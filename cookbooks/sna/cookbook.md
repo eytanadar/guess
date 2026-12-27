@@ -2662,6 +2662,114 @@ program appears to compute it differently (see docs/SAOM_PLAN.md).
 Fifty girls and three times is a small panel: a non-significant
 influence effect is weak evidence of no influence.
 
+## Does one habit lead to another? [Advanced]{.level}
+
+**You have** friendships and two behaviours, or one behaviour measured on
+a fine scale, observed at several times. **You want** to know whether
+one behaviour pushes the other along, and how friends affect each.
+
+::: ingredients
+**Ingredients:** `loadStatnetData` · `saveState` · `saom` · `Behaviour` (several; `effFrom`, `continuous=`)
+:::
+
+The Glasgow girls of [Do friends become alike, or do alike people become
+friends?](#do-friends-become-alike-or-do-alike-people-become-friends-advanced)
+also said whether they smoked: 1 not at all, 2 occasionally, 3 regularly
+(`s50s`). Save both behaviours with each year:
+
+```python
+drinking = loadStatnetData("s50a")
+smoking = loadStatnetData("s50s")
+for k in [1, 2, 3]:
+    loadStatnetData("s50%d" % k);
+    addNodeField("alcohol", INT, 0)
+    addNodeField("smoke", INT, 0)
+    for n in g.nodes:
+        n.alcohol = drinking[int(n.name) - 1]["V%d" % k]
+        n.smoke = smoking[int(n.name) - 1]["V%d" % k]
+    saveState("w%d" % k)
+```
+
+Two `Behaviour(...)` terms let both change along with the friendships,
+each with its own rate and effects. `effFrom(smoke)` inside the drinking
+asks whether a girl who smokes more tends to move her drinking up;
+`effFrom(alcohol)` inside the smoking asks the reverse. Influence is
+`avSim` for drinking, as before, and `avAlt` for smoking (a step toward
+a higher level is worth more the more her friends smoke on average).
+
+```python
+s = saom(outdegree + recip + transTrip + egoX(alcohol) + simX(alcohol) + egoX(smoke) + Behaviour(alcohol, linear + quad + avSim + effFrom(smoke)) + Behaviour(smoke, linear + quad + avAlt + effFrom(alcohol)), waves=["w1", "w2", "w3"], seed=1)
+s
+```
+
+It takes about 9 seconds, and the overall maximum convergence ratio is
+0.13. (The fit notes that phase 3 ran twice as long because the standard
+errors were noisy; that is automatic.) The network part reads as before:
+`simX(alcohol)` 1.37 (s.e. 0.60). For the habits:
+
+- Neither leads to the other. `alcohol: effFrom(smoke)` is −0.29 (s.e.
+  0.34) and `smoke: effFrom(alcohol)` 0.12 (s.e. 0.26), each well
+  within one standard error of 0. Over these two years, a girl's
+  level of one habit didn't move the other.
+- Smoking moves to the ends. Its `linear` is −1.88 and its `quad` 1.93
+  (s.e. 0.42 and 0.47): with a positive quadratic, a girl who smokes
+  regularly is drawn to stay there, and one who doesn't smoke stays
+  away; occasional smoking is the unstable middle. Smoking changes
+  often, about 3 chances per girl per year.
+- Friends' smoking, `avAlt` 1.60 (s.e. 1.19), points toward influence
+  but is too uncertain to call, as is drinking's `avSim`, 4.74 (2.85).
+
+A behaviour with many values, or a measure like a score or a
+proportion, need not move one step at a time. `continuous=true` makes
+it drift between the network's changes, as Niezink and Snijders (2017)
+proposed: a pull back toward its own average (`feedback`), a constant
+(`intercept`) and the effects inside, here `avAlt`, the friends'
+average. Treat drinking that way:
+
+```python
+c = saom(outdegree + recip + transTrip + Behaviour(alcohol, avAlt, continuous=true), waves=["w1", "w2", "w3"], seed=1)
+c
+```
+
+This takes about 25 seconds (overall ratio 0.11). Instead of a rate,
+each year gets a time `scale` (0.83 and 0.99) that says how far the
+drift runs in it. `feedback` is −0.73 (s.e. 0.18): a girl's drinking is
+pulled back toward the group's average. `avAlt` is 0.75 (s.e. 0.33),
+2.3 standard errors: drinking drifts toward the friends' average. It is
+a different effect on a different model from `avSim` above, so the two
+can't be compared number for number. But both say friends pull each
+other's drinking together, and with five levels treated as a scale the
+evidence is a little stronger.
+
+**How it works.** With several behaviours, each girl gets separate
+chances to change each one, at its own rate, and effects of one
+behaviour on another read its value at that moment. A continuous
+behaviour follows a stochastic differential equation between the
+network's changes, dz = τ(a z + d) dt + √τ dW, where a is the feedback,
+d the intercept plus the other effects, and τ the period's scale; the
+network reads the behaviour as it stands when a girl changes a tie.
+
+**Variations.** `rate(outRate)` inside a `Behaviour` lets girls with more
+friends change it more often; for drinking here it is 0.06 (s.e. 0.21),
+no sign of that. `creation(avSim)` inside a `Behaviour` gives influence
+a separate size for steps up (endowment, `maintenance(...)`, for steps
+down); on drinking it is −6.3 with a standard error of 21: about 60
+drinking steps over two years are far too few to tell the two
+directions apart. `a:b` inside a `Behaviour` is an interaction, such as
+`indeg:effFrom(alcohol)` on smoking (does drinking lead to smoking more
+among popular girls?): 0.04 (s.e. 0.25). If in some period a
+behaviour only rose (or only fell), the model lets it move only that
+way in that period, as RSiena does; if it only ever rises, `linear`
+can't be estimated, and `saom` stops and says so.
+
+**Pitfalls.** Two behaviours double the parameters to estimate from the
+same fifty girls; here several effects have standard errors as large
+as the estimates, so don't read much into their signs. A continuous behaviour can't yet be
+fitted beside an ordinal one, and it takes no `creation(...)`,
+`maintenance(...)` or rate effects. The five drinking levels are
+categories, not amounts: treating them as a scale assumes the steps are
+equal.
+
 ## Does the model need another effect, and does it fit? [Advanced]{.level}
 
 **You have** a SAOM fitted to panel data. **You want** to know whether
@@ -2712,6 +2820,12 @@ Seeds 2 to 4 give 24.4 to 25.3 for `outAct`. The held effects show
 convergence t-ratios of 0.32 and 0.96, but those measure the misfit
 the tests read, not convergence, so the convergence check skips them;
 the estimated effects are all below 0.09.
+
+The last line of the printout gives *one-step estimates*: one Newton step
+from the fit toward where the estimates would go if the held effects
+were freed (as RSiena prints them). `outAct`'s is −0.31 and `cycle3`'s
+−0.24. They are rough guesses of size and direction, not estimates; see
+Pitfalls for how far the full fit of `outAct` ends up.
 
 For effects already in the model, the familiar test is the Wald test,
 each estimate against its standard error:
@@ -2771,7 +2885,18 @@ test is the same test with the period-2 copies as the held effects.
 `saomGOF` runs fresh simulations, so it works on any fit.
 
 **Variations.** `saomTest(s)` lists the score tests again as a table,
-and `test(fix(cycle3, 0.5))` tests a value other than 0. `saomGOF(s,
+with each held effect's one-step estimate, and `test(fix(cycle3, 0.5))`
+tests a value other than 0. `saomGOF(s, join=false)` checks each period
+on its own instead of summing them. Here it shows that the misfit is
+not all in one period: outdegree gives 0.030 and 0.019, distances
+0.017 and 0.101. Indegree fails in the first period (0.029) and passes
+in the second (0.420), which the sum (0.18) hid. `twoTailed=true` also
+counts a fit that is too good: p is twice the smaller of the two tails,
+so indegree's 0.18 becomes 0.37. With `missing=`, `saomGOF` leaves out
+the missing ties in the data and the simulations alike; with Basil's
+and Elias's second-wave answers missing, as in [Panels with
+gaps](#panels-with-gaps-missing-answers-fixed-ties-people-who-come-and-go-advanced),
+outdegree still fails (0.002). `saomGOF(s,
 stats="outdegree", samples=200)` checks one statistic, faster. On a
 model with a `Behaviour`, `stats="behaviour"` compares its distribution:
 for the drinking model of [Do friends become alike, or do alike people
@@ -2850,6 +2975,27 @@ chooses and no one chooses him (Huisman and Snijders 2003). `recip` is
 1.09 (s.e. 0.27) and `transTrip` 0.24 (0.11), again within a standard
 error.
 
+That is one way to count a newcomer's and a leaver's ties, RSiena's
+option 1 for composition change. `composition=` picks another: 2 treats
+a leaver's ties after he leaves as missing instead of carried forward,
+3 treats every absent actor's ties as missing, and 4 keeps everyone in
+the network, with absent actors' ties fixed at none:
+
+```python
+rows = []
+for option in [1, 2, 3, 4]:
+    f = saom(outdegree + recip + transTrip, waves=["w1x", "w2", "w3x"], composition=option, seed=1)
+    rows.append(dict(composition=option, rate1=round(f.coef["rate 1"], 2), recip=round(f.coef["recip"], 2), se=round(f.se["recip"], 2), transTrip=round(f.coef["transTrip"], 2), se2=round(f.se["transTrip"], 2)))
+rows >> table
+```
+
+Options 1 and 2 agree (`recip` 1.09 and 1.10): Basil's carried-forward
+ties in the last wave count for little. Options 3 and 4 change how
+Simplicius's arrival counts: under 1 and 2 his first ties count as
+changes in the first period, under 3 and 4 they don't, so the first
+period's rate drops from 4.2 to about 3.4 and `transTrip` rises to
+about 0.3. `recip` stays within 0.05 throughout.
+
 Last, ties that can't change. `structural=` takes a matrix, rows and
 columns in node order, with RSiena's codes: 10 for a tie that can't
 exist, 11 for one that can't end. Sampson's data have none, so make
@@ -2885,11 +3031,14 @@ single tie is unknown, and in a `Behaviour` model a value of `None` is a
 missing answer. `structural=` takes one matrix per wave when the rules
 change. With `makeFromWaves`, a node spell such as [0.5, 3) makes an
 actor join halfway through the first period. `rate(outRate)` and
-`rate(inRate)` let the rate of change follow a person's degree.
+`rate(inRate)` let the rate of change follow a person's degree. A
+covariate used in `egoX`, `altX` or `simX` may have missing values
+(`None`): the simulation uses the field's mean for them, or, with
+`impute={"smoke": "smoke2"}`, the values of another field (say, the
+same question from a later wave), and every count that needs a missing
+value is left out of the targets, as in RSiena.
 
-**Pitfalls.** Joining or leaving partway through a period, degree rate
-effects, and a `Behaviour` with absent actors run in the Python
-sampler: about 40 s for 50 actors, instead of a few seconds. The ties
+**Pitfalls.** The ties
 fixed above were picked from the data only to show the mechanics; in a
 real study, structural values come from outside it (a rule, a roster),
 because fixing ties for never changing throws away the evidence they
@@ -2987,6 +3136,19 @@ took for granted. The meta-analysis's standard error for `recip` is
 larger than the joint fit's (0.22 against 0.15) because it allows for
 that variation.
 
+With four schools a standard error says less than it seems, and the
+table has two more readings. `t` and `p` test the mean against a t
+distribution with 3 degrees of freedom, as `siena08` prints: `recip`'s
+p is 0.004, not the near-zero a normal test would give. `mean lo` and
+`mean hi` are a 95% interval from the profile likelihood, which allows
+for not knowing the spread: for `transTrip` it runs from 0.39 to 0.95,
+far wider above the mean than its standard error of 0.05 suggests,
+because a larger spread between schools can't be ruled out (`sd hi`
+is 0.53, though `sd` is 0). The `IWLS` columns are `siena08`'s other estimator, iterated
+weighted least squares; it gives `transTrip` 0.66 (s.e. 0.16), between
+the two large schools and the two small ones. Where the two estimators
+disagree this much, the schools are too few to pin the mean down.
+
 **How it works.** For the joint fit, `saom` simulates each school from
 its first survey to its second with its own rate, adds up the
 statistics over the schools, and matches the sum. Ties between schools
@@ -3005,7 +3167,25 @@ group=classroom)` fits them together and drops any tie between
 schools. Groups need not have the same number of waves. `saomMeta(fits,
 bound=5)` leaves out a school whose standard error for an effect is
 above 5 (the default is 10), which keeps a degenerate fit from
-counting.
+counting. An effect held with `test(...)` in every fit gets Fisher's
+combination of the schools' score tests instead of an estimate:
+
+```python
+held = []
+for w in classrooms:
+    f = saom(outdegree + recip + transTrip + test(cycle3), waves=w, seed=1)
+    if not f.converged:
+        f = saom(outdegree + recip + transTrip + test(cycle3), waves=w, seed=1, start=f)
+    held.append(f)
+saomMeta(held)
+```
+
+The `test(cycle3)` row asks whether support runs round in circles less
+(`p score left`) or more (`p score right`) than the model expects in at
+least one school. Less: p score left is below 0.0001, from schools 3404
+and 3406, whose own score tests give z of −4.0 and −4.4. The other two
+show nothing (z −0.3 and −1.1). A cycle penalty belongs in the model,
+at least for some schools.
 
 **Pitfalls.** The estimates move a little with `seed=`: seeds 2 and 3
 give the joint fit's `recip` 1.84 and `transTrip` 0.45 again, and the
@@ -3101,6 +3281,33 @@ like those who dislike them?) is −0.01 (s.e. 0.53): no sign either way.
 `fromW`, `closure`, `crprodMutual`, `outActIntn` and `inPopIntn` are
 the other cross effects.
 
+Any number of networks can co-evolve, one `Network(...)` for each. Add a
+third, again constructed: the men each one ranked fourth to sixth, his
+*warm* second tier. Does a man put his friends' friends there?
+
+```python
+addEdgeField("warm", BOOLEAN, false);
+for k, week in enumerate([rank4, rank8, rank12], 1):
+    loadState("w%d" % k)
+    ((week >= 4) & (week <= 6)).warm = true
+    saveState("w%d" % k)
+s3 = saom(outdegree + recip + transTrip + Network(disliked, outdegree + recip + to(liked)) + Network(warm, outdegree + recip + to(liked)), waves=["w1", "w2", "w3"], net=liked, seed=1)
+s3
+```
+
+With three networks a cross effect must name the network it reads,
+`to(liked)`, and `net=` must name the first. The fit takes about 2
+seconds (overall ratio 0.14). `warm: to(liked)` is 0.53 (s.e. 0.16):
+yes, a man tends to rank his friends' friends just below his friends.
+The first two networks' estimates barely move (`disliked: to` 1.35).
+The warm tier changes most, about 9 chances per man in the first
+period, and the fit warns that its first two waves share few ties
+(Jaccard index 0.21), which makes estimates less stable. `missing=` and
+`structural=` take a dict by network name when only one network has
+gaps: with `missing={"disliked": [None, ["m1"], None]}` (man 1's
+dislikes unknown in week 8), `disliked: to` is 1.34 (s.e. 0.29), and
+the other networks keep his answers.
+
 A two-mode network has two kinds of node, such as people and the
 activities they take part in, and ties run only between the kinds.
 `bipartite=` names the node field that says which is which; its first
@@ -3156,9 +3363,244 @@ never overlap. As with Sampson's monks, the survey fixed how many each
 man names (three of each), and `outdegree` takes that up. The
 estimates are stable across seeds 2 to 4 (`to` 1.34 to 1.35 alone,
 0.61 to 0.63 with `inPop`). `saomGOF` and `saomPath` look at one
-network at a time (`network=disliked`), and a two-mode network can't
-co-evolve with a one-mode one yet. The 22 authors are the few who
-stayed in the field for three decades, not a sample of it.
+network at a time (`network=disliked`). The 22 authors are the few who
+stayed in the field for three decades, not a sample of it; [Do authors
+take up the topics of those they
+cite?](#do-authors-take-up-the-topics-of-those-they-cite-advanced) lets
+their topics co-evolve with a one-mode network among them.
+
+## Do authors take up the topics of those they cite? [Advanced]{.level}
+
+**You have** a network among people and a two-mode network from them to
+things they use, such as topics, products or clubs, both at several
+times. **You want** to know whether each shapes the other: do people
+cite (or befriend) those who share their topics, and take up the
+topics of those they cite?
+
+::: ingredients
+**Ingredients:** `vis-papers.gdf` · `vis-papers-nodes.csv` · `vis-paper-authors.csv` · `vis-paper-keywords.csv` · `saom` (`Network`, `net=`, `bipartite=`)
+:::
+
+Take the 22 authors of the visualization papers who published before
+2000, in the 2000s and since 2010, as in [Do people come to dislike
+whom their friends
+dislike?](#do-people-come-to-dislike-whom-their-friends-dislike-advanced).
+Two networks, both built for this recipe from the papers of each
+period: *cited*, from an author to each of the 22 whose papers one of
+hers cites (citations come from `vis-papers.gdf`, citing paper first),
+and *topic*, from an author to each of ten graph-drawing topics her
+papers carry.
+
+```python
+import csv
+period = {r["Id"]: (int(r["year"]) >= 2000) + (int(r["year"]) >= 2010) for r in csv.DictReader(open("vis-papers-nodes.csv"))}
+writers, spans = {}, {}
+for r in csv.DictReader(open("vis-paper-authors.csv")):
+    writers.setdefault(r["paper"], []).append(r["author"])
+    spans.setdefault(r["author"], set()).add(period[r["paper"]])
+stayers = [a for a in spans if len(spans[a]) == 3]
+topics = ["network visualization", "graph layout", "graph layout algorithms", "planar graphs", "graph drawing algorithms", "force-directed layout", "large graph visualization", "straight-line drawings", "edge crossings", "crossing minimization"]
+uses = set()
+for r in csv.DictReader(open("vis-paper-keywords.csv")):
+    for a in writers.get(r["paper"], []):
+        if a in stayers and r["keyword"] in topics:
+            uses.add((a, r["keyword"], period[r["paper"]]))
+cites = set()
+for line in open("vis-papers.gdf").read().split("edgedef>")[1].splitlines()[1:]:
+    p, q = line.split(",")[:2]
+    for a in writers.get(p, []):
+        for b in writers.get(q, []):
+            if a != b and a in stayers and b in stayers:
+                cites.add((a, b, period[p]))
+newGraph("authors")
+addNodeField("kind", VARCHAR, "author");
+addEdgeField("cited", BOOLEAN, false);
+addEdgeField("topic", BOOLEAN, false);
+for a in stayers:
+    addNode(a)
+for t in topics:
+    addNode(t, kind="topic")
+for k in range(3):
+    remove(list(g.edges));
+    for a, b, p in cites:
+        if p == k:
+            addDirectedEdge(a, b, cited=true)
+    for a, t, p in uses:
+        if p == k:
+            addDirectedEdge(a, t, topic=true)
+    saveState("p%d" % k)
+```
+
+`bipartite=kind` says which nodes are authors. With `Network(...)`
+terms, each network is two-mode if its ties run from authors to topics
+and one-mode among the authors if they don't. Two cross effects ask
+the question. `fromW` on the citations: is an author more likely to
+cite one who shares her topics? `to` on the topics: is she more likely
+to take up a topic used by authors she cites?
+
+```python
+s = saom(outdegree + recip + transTrip + fromW + Network(topic, outdegree + inPopSqrt + to), waves=["p0", "p1", "p2"], net=cited, bipartite=kind, seed=1)
+s
+```
+
+The periods have 74, 113 and 116 citation ties and 53, 60 and 52 topic
+ties. The fit takes about 3 seconds (overall ratio 0.18). Citations
+changed a lot between the 2000s and the 2010s (a rate of 12 against 6
+before). Then:
+
+- Topics follow citations. `topic: to` is 0.38 (s.e. 0.11), more than
+  three standard errors: each author she cites who uses a topic makes
+  her about e^0.38^ ≈ 1.5 times as likely to take it up.
+- Citations don't clearly follow topics. `fromW` is 0.55 (s.e. 0.41),
+  positive but within 1.5 standard errors.
+- Once citations are in, popular topics draw no more than others
+  (`inPopSqrt` 0.02, s.e. 0.21), unlike in the topics-only model of the
+  other recipe (0.40). Some of what looked like a topic's popularity
+  was authors following those they cite.
+
+**How it works.** The second mode (the topics) never acts: only authors
+get chances to change a tie, in each network at its own rate. The
+citation network is constrained to authors, the topic network to ties
+from authors to topics. Cross effects between a one-mode and a two-mode
+network follow RSiena's manual (section 6.5): `fromW` and `outActIntn`
+of the two-mode network on the one-mode one, `to` and `outActIntn` of
+the one-mode network on the two-mode one.
+
+**Variations.** `egoX(...)` of an author field and `altX(...)` of a
+topic field work on the two-mode network as before. `saomGOF(s,
+network=topic)` checks the topics (the authors' outdegrees and the
+topics' indegrees); without `network=` it checks the citations among
+the authors.
+
+**Pitfalls.** These networks are aggregates over a decade, not
+snapshots; a SAOM treats each as the state at one moment, which is a
+stretch. A citation tie means any paper of one cites any paper of the
+other within this collection, so co-authors who cite their own joint
+work become citation ties between each other. Seeds 2 to 4 give `to`
+0.38 (s.e. 0.10) and `fromW` 0.51 to 0.53. `structural=` doesn't work
+with `bipartite=` yet.
+
+## Does the estimate depend on the method? (SAOM by maximum likelihood and Bayes) [Advanced]{.level}
+
+**You have** a SAOM fitted by the method of moments. **You want** a
+second opinion from a method that uses more of the data, or a posterior
+distribution, or effects that vary from one group to the next.
+
+::: ingredients
+**Ingredients:** `sampson.gdf` · `loadStatnetData` · `saveState` · `saom` (`method="ml"`, `method="bayes"`, `random=`)
+:::
+
+`saom` normally fits by the method of moments: it matches a few counts
+(ties, returned ties, transitive triplets) between simulated and
+observed waves. Maximum likelihood (Snijders, Koskinen and Schweinberger
+2010) instead asks which estimates make the observed waves most
+probable. Nobody saw the sequence of changes between two waves, so it
+samples sequences that lead from one wave to the next and averages over
+them. It is slower, but usually gives smaller standard errors. Sampson's
+monks again, saved as in [Is reciprocity or transitivity driving
+change?](#is-reciprocity-or-transitivity-driving-change-advanced):
+
+```python
+makeFromGDF("sampson.gdf")
+saveState("all")
+for k, wave in enumerate([like1, like2, like3], 1):
+    loadState("all")
+    remove(wave == false);
+    saveState("w%d" % k)
+```
+
+```python
+m = saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], method="ml", seed=1)
+m
+```
+
+It takes 7 or 8 seconds, against under one for the method of moments,
+and the overall maximum convergence ratio is 0.13. The estimates are
+close to that recipe's: `recip` 1.35 (s.e. 0.26) against 1.27 (0.27),
+`transTrip` 0.34 (0.10) against 0.27 (0.11), `outdegree` −1.65 against
+−1.48. Each difference is under one standard error, so the two methods
+tell the same story. The note under the table reports how well the
+sampled sequences mixed: the largest autocorrelation of the scores is
+0.22; above 0.4, raise `mult=` (proposals per draw, default 5).
+
+A Bayesian fit (Koskinen and Snijders 2007) gives a distribution for
+each effect instead of an estimate and a standard error. It samples the
+sequences and the effects together:
+
+```python
+b = saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], method="bayes", phase3=300, seed=1)
+b
+```
+
+`phase3=300` keeps 300 draws after a warm-up, in about 2 seconds. The
+posterior means are `recip` 1.34 (s.d. 0.29) and `transTrip` 0.34
+(0.10), near the maximum likelihood estimates, as they should be with a
+wide prior (normal, mean 0, s.d. 10, on each effect). The 95% intervals
+read directly: `recip` lies between 0.79 and 1.88 with probability 0.95
+given the data and the prior, `transTrip` between 0.16 and 0.57.
+`b.draws` holds every draw, to plot or summarize as you like. 300 draws
+whose autocorrelation is 0.62 are few: use the default 1000 or more
+before reporting an interval.
+
+The Bayesian fit does one thing the others can't: with several groups,
+`random=` lets an effect differ from group to group, each group's value
+drawn from a normal distribution whose mean and spread are estimated
+too (Koskinen, Caimo and Lomi 2015). The four Dutch schools of [Do many
+schools tell the same
+story?](#do-many-schools-tell-the-same-story-advanced), with reciprocity
+free to vary:
+
+```python
+for c in ["3401", "3403", "3404", "3406"]:
+    loadStatnetData("N" + c);
+    saveState(c + "a")
+    loadStatnetData("HN" + c);
+    saveState(c + "b")
+classrooms = [["3401a", "3401b"], ["3403a", "3403b"], ["3404a", "3404b"], ["3406a", "3406b"]]
+r = saom(outdegree + recip + transTrip, waves=classrooms, method="bayes", random=["recip"], phase3=300, seed=1)
+r
+```
+
+This takes about 40 seconds. The printed `recip`, 1.77 (s.d. 0.26), is
+the mean across schools; the between-school s.d. is 0.39, with a 95%
+interval from 0.19 to 0.80. `r.random["recip"]` holds each school's
+draws, one column per school:
+
+```python
+[dict(school=w[0][:4], recip=round(r.random["recip"][:, k].mean(), 2)) for k, w in enumerate(classrooms)] >> table
+```
+
+The schools come out at 1.42, 2.24, 1.66 and 1.75. Fitted one at a
+time, in that recipe, they gave 1.59, 2.62, 2.12 and 1.53. School 3403
+still has the highest value but is pulled toward the others, as a
+random effect does to a group that says little on its own. The values
+aren't simply the separate fits shrunk toward the mean, though: here
+`outdegree` and `transTrip` are shared, and each school's reciprocity
+adjusts to those common values.
+
+**How it works.** For maximum likelihood, each period's unobserved
+changes are a chain of ministeps; Metropolis-Hastings proposals insert,
+delete or reorder steps while keeping both ends fixed, and
+Robbins-Monro steps solve "expected score = 0". Standard errors come
+from the observed information. The Bayesian fit alternates moving the
+chains with drawing the rates (flat priors) and the effects (normal
+priors); with `random=`, it also draws each group's value and the mean
+and spread across groups, under the conjugate prior of RSiena's manual.
+
+**Variations.** `prior=1` makes every effect's prior normal with s.d. 1
+instead of 10; `prior={"transTrip": [0, 1]}` sets one (mean and s.d.).
+Maximum likelihood and Bayes take one network with a behaviour, missing
+and structural values, actors absent for whole periods,
+`rate(egoX(...))` and groups.
+
+**Pitfalls.** Neither takes several networks or behaviours, two-mode
+networks, a continuous behaviour, `test(...)`, or actors who join or
+leave partway through a period yet. With a behaviour they are slow:
+on the fifty Glasgow girls, a maximum likelihood fit of the drinking
+model takes several minutes. With four schools the between-school
+s.d. leans on its prior (a guess of 0.1 for the variance, about 0.3 for
+the s.d.): an interval that excludes 0 here is not evidence that the
+schools differ. Use `saomMeta` for that question, or more groups.
 
 ## Count a pattern only where it matters (ERGM operators) [Advanced]{.level}
 
@@ -3499,10 +3941,10 @@ and asks how often they match the real value. The `density` model keeps
 the number of ties and places them at random; the `degrees` model keeps
 every member's number of ties and rewires them. The karate club's
 transitivity, 0.26, is far above the random networks with the same
-density (mean 0.14, p = 0.005), but not above those with the same degrees
-(mean 0.22, p = 0.11). Most of its clustering comes from a few members
+density (mean 0.13, p = 0.005), but not above those with the same degrees
+(mean 0.22, p = 0.12). Most of its clustering comes from a few members
 having many ties. Its E-I index, −0.72, is far below both models (about
-0.02): ties stay inside each faction, and degrees don't explain that.
+0.03): ties stay inside each faction, and degrees don't explain that.
 
 **Variations.** `measure=` takes `"clustering"`, `"reciprocity"`,
 `"degreeAssortativity"`, `"averagePathLength"`, `"diameter"`,
@@ -4653,7 +5095,7 @@ rows >> table
 ```
 
 **How it works.** The network is a random graph: 2,000 nodes, 6,000
-edges, mean degree 6, and only 1.4 % of nodes with a single tie.
+edges, mean degree 6, and only 1.6 % of nodes with a single tie.
 `sampleGraph(300, method)` takes about 300 nodes five ways, each in its
 own tab:
 
@@ -4667,8 +5109,8 @@ own tab:
   as traceroute maps the Internet.
 
 No scheme recovers a mean degree of 6, and every one finds a network
-full of people with one tie (31–88 %, against 1.4 %). Traceroute is the
-famous case: its sample is almost a tree (309 edges among 301 nodes),
+full of people with one tie (33–92 %, against 1.6 %). Traceroute is the
+famous case: its sample is almost a tree (310 edges among 302 nodes),
 with hubs near the sources, and Lakhina and colleagues (2003) showed
 that it makes even a random graph's degrees look heavy-tailed.
 
@@ -4880,13 +5322,13 @@ bestModel(["scale-free", "makeBarabasiAlbertAging(34, 2, aging=1)", "makeWattsSt
   newcomers lose their pull as they age, for networks where only recent
   arrivals attract ties (papers, posts). It fits the club's degrees better
   than plain preferential attachment (a gap of 0.12 against 0.17) and comes
-  second overall (0.82 against 0.84).
+  second overall (0.80 against 0.83).
 - `makeWattsStrogatz(n, k, p)` is the small world with the rewiring
   chosen by you rather than fitted. With 10% rewired, path lengths miss by
   0.45.
 - `makeGeometricRandom(n, radius)` ties people who are close in space, as
   in contact between neighbors or sensors. It comes nearest the club's
-  clustering (a gap of 0.10), but misses its assortativity by 0.92: in
+  clustering (a gap of 0.07), but misses its assortativity by 0.90: in
   space, busy places neighbor busy places, while the club's hubs avoid
   each other.
 - `makeRandomRegular(n, k)` gives everyone exactly k ties. It scores

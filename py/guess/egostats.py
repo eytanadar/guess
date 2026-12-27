@@ -25,7 +25,7 @@ import numpy as np
 
 from .algorithms import _nx
 from .model import DOUBLE, INT, NODE, GuessError, Node, as_field, elements_of
-from .structure import _effsize, _undirected
+from .structure import _burt, _effsize, _undirected
 
 MODES = ("both", "out", "in")
 
@@ -94,6 +94,11 @@ def _information(graph):
 
 
 def _efficiency(graph):
+    burt = _burt(graph)
+    if burt:
+        nodes, _src, deg, _lc, eff = burt
+        eff = np.where(np.isnan(eff), 0.0, eff).tolist()          # as _effsize
+        return {v: (x / d if d else None) for v, x, d in zip(nodes, eff, deg.tolist())}
     G = _undirected(graph)
     eff = _effsize(graph)
     return {v: (eff[v] / G.degree(v) if G.degree(v) else None) for v in graph._nodes_list()}
@@ -101,6 +106,15 @@ def _efficiency(graph):
 
 def _hierarchy(graph):
     """Burt: sum_j r_j ln r_j / (N ln N), r_j = c_ij / (C / N), over the N contacts."""
+    burt = _burt(graph)
+    if burt:
+        nodes, src, deg, lc, _eff = burt
+        n = len(nodes)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            r = lc / (np.bincount(src, lc, n) / np.maximum(deg, 1))[src]
+            terms = np.where(r > 0, r * np.log(np.where(r > 0, r, 1)), 0.0)
+            h = np.bincount(src, terms, n) / (deg * np.log(np.maximum(deg, 1)))
+        return {v: (float(x) if d >= 2 else None) for v, x, d in zip(nodes, h.tolist(), deg.tolist())}
     nx = _nx()
     G = _undirected(graph)
     out = {}

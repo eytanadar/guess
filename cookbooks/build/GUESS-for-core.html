@@ -1750,12 +1750,12 @@ community. At <code>0.1</code>, a node has as many ties outside its
 group as inside, and the planted groups sit at the limit below which no
 method can find them (Decelle et al. 2011). Louvain still reports 7
 communities with modularity 0.20, but <code>clusterSignificance()</code>
-gives z = −1.0: no better than chance.</p>
+gives z = −1.5: no better than chance.</p>
 <p>The opposite mistake happens too. A 10 × 10 grid
 (<code>makeLattice2DRandom(10, false)</code>) has no groups, only
 distance, yet Louvain splits it into 6 communities with modularity 0.65,
 and <code>clusterSignificance()</code> calls that highly significant (z
-= 8.1). Random networks with the same degrees are not a fair baseline
+= 11.5). Random networks with the same degrees are not a fair baseline
 for a network laid out in space, such as roads, power lines or contacts
 between neighbors.</p>
 <p><strong>Pitfalls.</strong> A significant modularity says there is
@@ -1862,7 +1862,7 @@ pair independently with probability w_i w_j / Σw instead.
 by swapping edge ends.</p>
 <p><strong>Variations.</strong> A network laid out in space needs a
 second baseline, a grid. The regional power grid’s average path is 7.4
-hops. A random network with the same 400 nodes and 549 edges has 5.7,
+hops. A random network with the same 400 nodes and 549 edges has 5.8,
 and a 20 × 20 grid has 13.3: the power grid is much closer to the random
 end.</p>
 <div class="sourceCode" id="cb53"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;power-grid-region.gdf&quot;</span>)</span>

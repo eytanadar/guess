@@ -430,7 +430,7 @@ def graph_stats(n, pairs, rng):
     except (ValueError, ZeroDivisionError):
         assort = 0.0
     giant = max((len(c) for c in nx.connected_components(G)), default=0)
-    return {"deg": deg, "clustering": nx.average_clustering(G), "paths": total / count if count else 0.0,
+    return {"deg": deg, "clustering": igr.average_clustering(G), "paths": total / count if count else 0.0,
             "assortativity": 0.0 if not math.isfinite(assort) else assort,
             "giant": giant / n if n else 0.0, "modularity": _louvain(n, pairs)[1]}
 
@@ -514,9 +514,9 @@ def fit_models(n, pairs, which):
             out[name] = (ba, 1, None, f"makeBarabasiAlbertRandom({per}, {per}, {n - per})")
         elif name == "small-world":
             k = max(2, min(n - 1 - (n - 1) % 2, 2 * round(m / n)))
-            target = nx.average_clustering(nx.Graph(list(map(tuple, pairs.tolist()))))
+            target = igr.average_clustering(nx.Graph(list(map(tuple, pairs.tolist()))))
             best = min((0.0, 0.01, 0.03, 0.1, 0.3, 1.0), key=lambda p: abs(
-                nx.average_clustering(nx.watts_strogatz_graph(n, k, p, seed=0)) - target))
+                igr.average_clustering(nx.watts_strogatz_graph(n, k, p, seed=0)) - target))
 
             def ws(rng, k=k, p=best):
                 G = nx.watts_strogatz_graph(n, k, p, seed=int(rng.integers(1 << 30)))

@@ -256,7 +256,35 @@ def _wbetweenness(graph):
 
 
 def _wcloseness(graph):
-    return _nx().closeness_centrality(_distance_graph(graph), distance="dist")
+    ig = igr.module()
+    if ig is None:
+        return _nx().closeness_centrality(_distance_graph(graph), distance="dist")
+    # _distance_graph from arrays: weights <= 0 and self-loops dropped, parallel arcs summed
+    nodes = graph._nodes_list()
+    n = len(nodes)
+    idx = {v._id: i for i, v in enumerate(nodes)}
+    edges = graph._edges_list()
+    directed = any(e._directed for e in edges)
+    edges = [e for e in edges if e._n1 is not e._n2 and _weight(e) > 0]
+    w = np.array([_weight(e) for e in edges])
+    a = np.fromiter((idx[e._n1._id] for e in edges), np.int64, len(edges))
+    b = np.fromiter((idx[e._n2._id] for e in edges), np.int64, len(edges))
+    if directed:
+        back = ~np.fromiter((e._directed for e in edges), bool, len(edges))
+        a, b, w = np.concatenate([a, b[back]]), np.concatenate([b, a[back]]), np.concatenate([w, w[back]])
+    else:
+        a, b = np.minimum(a, b), np.maximum(a, b)
+    keys, inv = np.unique(a * n + b, return_inverse=True)
+    H = ig.Graph(n=n, edges=np.stack([keys // max(n, 1), keys % max(n, 1)], 1).tolist(), directed=directed)
+    clo = np.array(H.closeness(mode="in", weights=(1.0 / np.bincount(inv, w)).tolist(), normalized=False), float)
+    if directed:
+        reach = np.array(H.neighborhood_size(order=n, mode="in"), float) - 1
+    else:
+        comp = H.connected_components()
+        reach = np.array(comp.sizes(), float)[np.array(comp.membership, np.int64)] - 1 if n else np.zeros(0)
+    # networkx (wf_improved): (reach / total distance) * reach / (n - 1); 0 when nothing is reached
+    val = np.where(reach > 0, np.nan_to_num(clo) * reach ** 2 / max(n - 1, 1), 0.0)
+    return dict(zip(nodes, val.tolist()))
 
 
 def _stress(graph):
@@ -553,6 +581,8 @@ def install(session):
     @cmd
     def averageClustering():
         """The mean local clustering coefficient."""
+        if igr.module():
+            return igr.simple_undirected(g).transitivity_avglocal_undirected(mode="zero") if g._nodes else 0.0
         nx = _nx()
         G = to_networkx(g, directed=False)
         return nx.average_clustering(G) if G.number_of_nodes() else 0.0

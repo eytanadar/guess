@@ -362,7 +362,9 @@ class Story(Tabs):
     the current one (the others fade), its onEnter() runs, then the Story's
     onChange(title), as for Tabs. The graph beside it stays put and changes
     with the story. .selected is the current step's title; setting it
-    scrolls there."""
+    scrolls there. A faded step's live charts and text are drawn when it
+    scrolls into view, then wait until it is current. When the reader asks
+    for reduced motion, everyPaced runs straight to its end."""
     kind = "story"
 
     def __init__(self, gui, *steps, selected=None, onChange=None):
@@ -372,8 +374,13 @@ class Story(Tabs):
         super().__init__(gui, *steps, selected=selected, onChange=onChange)
 
     def _receive(self, name, value):
-        self._state["selected"] = value
+        if name == "reducedMotion":
+            self._gui.reduced_motion = bool(value)
+            return None
         step = next((t for t in self._children if t._state.get("title") == value), None)
+        if name == "peek":                # a faded step scrolled into view: draw its live widgets once
+            return step and (lambda v: self._gui.refresh_bound(also=step))
+        self._state["selected"] = value
         enter, change = step and step.onEnter, self._handlers.get("onChange")
 
         def run(v):
@@ -514,11 +521,14 @@ class PacedTimer:
     """Calls fn() repeatedly, slowly at first, faster in the middle and slowly
     again near the end (see everyPaced)."""
 
-    def __init__(self, gui, fn, steps, slow, fast, ramp, onDone=None):
-        self._gui, self.fn, self.steps, self.onDone = gui, fn, steps, onDone
+    def __init__(self, gui, fn, steps, slow, fast, ramp, onDone=None, still=False):
+        self._gui, self.fn, self.steps, self.onDone, self.still = gui, fn, steps, onDone, still
         self.slow, self.fast, self.ramp = float(slow), float(fast), max(1, int(ramp))
         self.count, self.running, self._timer = 0, True, None
-        self._schedule(None)
+        if not still:
+            self._schedule(None)
+        while self.still and self.running:       # reduced motion: every call now, so the end state shows at once
+            self._tick()
 
     def delay(self, left):
         """Seconds before the next call: slow for the first and last `ramp` calls."""
@@ -527,6 +537,10 @@ class PacedTimer:
         return self.slow + (self.fast - self.slow) * min(start, end)
 
     def _schedule(self, left):
+        if self.still:
+            self.still = self.count < 10000       # the loop in __init__ makes the next call; a runaway goes back to paced
+            if self.still:
+                return
         self._timer = self._gui.add_timer(self._tick, self.delay(left), False)
 
     def _tick(self):
@@ -738,6 +752,7 @@ class Gui:
         self.bound = {}          # widget id -> function giving its text (live labels)
         self.bound_charts = {}   # Chart widget id -> function making its chart
         self.chrome = {}         # "menubar" / "toolbar" / "statusbar" -> their widgets
+        self.reduced_motion = False  # a Story reports the reader's prefers-reduced-motion
 
     def next_id(self):
         self._next += 1
@@ -755,14 +770,14 @@ class Gui:
             w = w.__dict__.get("_parent")
         return None
 
-    def _shown(self, w, tabs=True):
+    def _shown(self, w, tabs=True, also=None):
         """Whether a widget is attached to the layout or a bar, and (tabs=True) not on
-        a tab page that isn't selected. Live widgets skip recomputing on hidden tabs;
-        plain updates (a button's text, a slider's value) are sent either way."""
+        a tab page that isn't selected (or is `also`). Live widgets skip recomputing on
+        hidden tabs; plain updates (a button's text, a slider's value) are sent either way."""
         top = w
         while top.__dict__.get("_parent") is not None:
             parent = top.__dict__["_parent"]
-            if tabs and isinstance(top, Tab) and isinstance(parent, Tabs) \
+            if tabs and isinstance(top, Tab) and isinstance(parent, Tabs) and top is not also \
                     and parent._state.get("selected") != top._state.get("title"):
                 return False
             top = parent
@@ -796,14 +811,15 @@ class Gui:
             s._chart_capture = prev
         return got[-1] if got else None
 
-    def refresh_bound(self):
-        """Live labels: run their functions again and send what changed."""
+    def refresh_bound(self, also=None):
+        """Live labels: run their functions again and send what changed (also on
+        the tab page `also`, though it isn't selected)."""
         for wid, fn in list(self.bound_charts.items()):
             w = self.widgets.get(wid)
             if w is None:
                 self.bound_charts.pop(wid, None)
                 continue
-            if not self._shown(w):
+            if not self._shown(w, also=also):
                 continue
             spec = self.capture_chart(fn)
             if spec != w._state.get("spec"):
@@ -814,7 +830,7 @@ class Gui:
             if w is None:
                 self.bound.pop(wid, None)
                 continue
-            if not self._shown(w):          # as for charts: a hidden tab's text waits until it is shown
+            if not self._shown(w, also=also):          # as for charts: a hidden tab's text waits until it is shown
                 continue
             text = self.evaluate(fn)
             if text != w._state.get("text"):
@@ -957,7 +973,8 @@ def install(session):
         Example: everyPaced(step)"""
         if not callable(fn):
             raise GuessError("everyPaced needs a function to call")
-        return named(name, PacedTimer(gui, fn, None if steps is None else int(steps), slow, fast, ramp))
+        return named(name, PacedTimer(gui, fn, None if steps is None else int(steps), slow, fast, ramp,
+                                     still=gui.reduced_motion))
 
     def getTimer(name):
         """The running timer started with this name (every, after, everyPaced), or

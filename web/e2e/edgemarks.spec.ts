@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { boot, lastError, run } from "./helpers";
 
-// Edge marks (docs/EDGE_MARKS_PLAN.md): a glyph on each edge saying what kind it is.
+// Edge marks (docs/archive/EDGE_MARKS_PLAN.md): a glyph on each edge saying what kind it is.
 
 const SETUP = "addEdgeField('kind', 'STRING', 'bond')\nfor i, e in enumerate(g.edges): e.kind = ['bond', 'spring', 'rope'][i % 3]\n";
 

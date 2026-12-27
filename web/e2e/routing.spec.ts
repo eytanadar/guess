@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { boot, lastError, run } from "./helpers";
 
-// Edge routing (docs/EDGE_ROUTING_PLAN.md): Graphviz routes edges around nodes, the nodes stay put.
+// Edge routing (docs/archive/EDGE_ROUTING_PLAN.md): Graphviz routes edges around nodes, the nodes stay put.
 
 const ROW = "addNode('a'); addNode('b'); addNode('c'); addNode('d')\n"
   + "a.x = 0; a.y = 0; b.x = 100; b.y = 0; c.x = 200; c.y = 0; d.x = 100; d.y = 150\n"
