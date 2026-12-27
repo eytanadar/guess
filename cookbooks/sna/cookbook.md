@@ -3013,9 +3013,10 @@ meta-analysis's `recip` mean 1.83 and 1.80, with `p Q` between 0.07
 and 0.13 for both effects. Check that each separate
 fit converged before the meta-analysis reads it. Four schools are few
 for estimating a standard deviation: a `sd` of 0 means "no evidence of
-spread", not "the same everywhere". `missing=` and `structural=` don't
-work with groups yet, and `simulateSAOM` and `saomGOF` don't take a
-group fit; fit a school on its own for those.
+spread", not "the same everywhere". With groups, `missing=` and
+`structural=` take one entry per school, and `saomGOF` checks each
+school on its own and then combines the p-values (as the RSiena manual
+advises); with only four schools a combined p says little.
 
 ## Do people come to dislike whom their friends dislike? [Advanced]{.level}
 
@@ -3154,9 +3155,9 @@ rank the same man in his top three and his bottom three, so the two
 never overlap. As with Sampson's monks, the survey fixed how many each
 man names (three of each), and `outdegree` takes that up. The
 estimates are stable across seeds 2 to 4 (`to` 1.34 to 1.35 alone,
-0.61 to 0.63 with `inPop`). `simulateSAOM`, `saomGOF` and `saomPath`
-don't take two-network or two-mode fits yet, and a two-mode network
-can't co-evolve with a one-mode one. The 22 authors are the few who
+0.61 to 0.63 with `inPop`). `saomGOF` and `saomPath` look at one
+network at a time (`network=disliked`), and a two-mode network can't
+co-evolve with a one-mode one yet. The 22 authors are the few who
 stayed in the field for three decades, not a sample of it.
 
 ## Count a pattern only where it matters (ERGM operators) [Advanced]{.level}
@@ -5006,7 +5007,7 @@ latent_group >> color
 doesn't have to sit in the middle. The clusters recover Sampson's
 groups exactly: the 7 Young Turks, the 7 Loyal opposition and the 4
 Outcasts, though the model was never told them. The receiver variance,
-1.04, says popularity differs a good deal between monks.
+0.99, says popularity differs a good deal between monks.
 
 **How it works.** The model is fitted by Markov chain Monte Carlo: each
 monk's position, the coefficients, cluster memberships and variances
@@ -5023,7 +5024,9 @@ family="binomial", trials=3)`. Add ordinary terms such as
 shows the traces.
 
 **Pitfalls.** Cluster labels are arbitrary: compare memberships, not
-numbers. Only dyad-independent terms can be added.
+numbers. Terms that depend on other ties, such as `mutual`, are allowed,
+as in latentnet, but the model then treats them as fixed at their
+observed values (a pseudo-likelihood), and a note says so.
 
 ## Case study: the karate club split [Intermediate]{.level}
 

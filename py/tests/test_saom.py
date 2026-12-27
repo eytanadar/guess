@@ -700,8 +700,32 @@ def test_groups_share_effects_with_rates_per_group():
     assert (d1.n, d2.n) == (9, 9) and f.keys[:4] == ["rate a 1", "rate a 2", "rate b 1", "rate b 2"]
     v = np.concatenate([d1.centered("cloisterville")[0], d2.centered("cloisterville")[0]])
     assert abs(v.mean()) < 1e-12 and abs(d1.centered("cloisterville")[0].mean()) > 0.01
-    for code, msg in [("simulateSAOM(__r)", "several groups"),
-                      (f"saom(outdegree, {W}, group=half, missing=[None, None, None])", "don't work with groups")]:
+    s.ns["f"] = f
+    # simulateSAOM: group=field groups share the saved states, with no ties between groups
+    assert ev(s, "simulateSAOM(f)") == ["sim2", "sim3"]
+    s.run("loadState('sim2')")
+    assert s.graph._edges_list() and all(e._n1.half == e._n2.half for e in s.graph._edges_list())
+    # saomGOF: each group on its own, joint p combined over the groups (Fisher)
+    rows = ev(s, "saomGOF(f, 'indegree', samples=40)")
+    assert {r["group"] for r in rows} == {"a", "b"}
+    for gl, d in (("a", d1), ("b", d2)):
+        obs = {r["statistic"]: r["observed"] for r in rows if r["group"] == gl}
+        for k in range(9):
+            want = sum((Y.sum(0) <= k).sum() for Y in d.Y[1:])
+            assert obs.get(f"indegree <={k}", want) == want, (gl, k)
+    ps = sorted({(r["group"], r["joint p"]) for r in rows})
+    assert rows[0]["combined p"] == round(S.combine_p([p for _g, p in ps], 40)[0], 3)
+    assert {r["group"] for r in ev(s, "saomGOF(f, 'indegree', samples=20, group='b')")} == {"b"}
+    # missing= and structural=: one entry per group, each as for one group
+    st = np.zeros((9, 9))
+    st[0, 1] = 10
+    s.ns["ST"] = [st, None]
+    g = ev(s, f"saom(outdegree + recip, {W}, group=half, missing=[None, [None, ['Romauld'], None]], structural=ST, "
+              "seed=1, phase3=20)")
+    a, b = (d for d, _r, _e in g._sim[0].parts)
+    assert a.fixed and a.fixed[0][0, 1] and b.fixed is None and a.obs is None and b.obs[0].sum() == 81 - 8
+    for code, msg in [(f"saom(outdegree, {W}, group=half, missing=[None, None, None])", "one entry per group"),
+                      ("saomGOF(f, group='c')", "names one of the fit's groups")]:
         assert not s.run(code), code
         assert msg in s.rec.of("error")[-1]["summary"]
 
@@ -850,10 +874,19 @@ def test_two_networks_read_from_relation(monkeypatch):
     assert z[6] == want_cp and z[8] == want_cr and z[2] == np.abs(d.net2.Y[1] - d.net2.Y[0]).sum()
     named = ev(s, f"saom(outdegree + Network(esteem, outdegree + crprod(like)), {W}, net='like', seed=1)")
     assert "esteem: like" in repr(named)
+    s.ns["f"] = f
+    # simulateSAOM saves both networks, each tie marked by relation; saomGOF checks the one named
+    assert ev(s, "simulateSAOM(f)") == ["sim2", "sim3"]
+    s.run("loadState('sim2')")
+    rel = [e.relation for e in s.graph._edges_list()]
+    assert rel.count("esteem") > 0 and rel.count("like") > 0 and set(rel) == {"like", "esteem"}
+    rows = ev(s, "saomGOF(f, 'outdegree', samples=20, network='esteem')")
+    for k in range(9):
+        want = sum((Y.sum(1) <= k).sum() for Y in d.net2.Y[1:])
+        assert {r["statistic"]: r["observed"] for r in rows}.get(f"outdegree <={k}", want) == want
     for code, msg in [(f"saom(outdegree + crprod, {W})", "needs a second network"),
                       (f"saom(outdegree + Network(esteem, outdegree + crprod(like)), {W})", "takes no argument"),
-                      (f"saom(outdegree + Network(esteem, outdegree + rate(outRate)), {W})", "no rate effects"),
-                      ("simulateSAOM(f)", "not for two networks")]:
+                      ("saomGOF(f, network='advice')", "names one of the fit's two networks")]:
         s.ns["f"] = f
         assert not s.run(code), code
         assert msg in s.rec.of("error")[-1]["summary"], (code, s.rec.of("error")[-1]["summary"])
@@ -922,7 +955,95 @@ def test_two_mode_fit_from_a_bipartite_field():
     assert f.engine == ("kernel" if ergmkernel.backend() else "python") and "12 actors x 4" in repr(f)
     assert d.z[0] == len(set(ties[0]) ^ set(ties[1]))
     assert (S._rates_at(d, [], f.theta, 0)[0][12:] == 0).all()
-    for code, msg in [("simulateSAOM(__r)", "two-mode"),
+    s.ns["f"] = f
+    assert ev(s, "simulateSAOM(f)") == ["sim2", "sim3"]
+    s.run("loadState('sim2')")
+    es = s.graph._edges_list()
+    assert es and all(not e._directed and e._n1.kind != e._n2.kind for e in es)
+    rows = ev(s, "saomGOF(f, samples=20)")         # the actors' outdegrees, the clubs' indegrees
+    assert {r["statistic"].split()[0] for r in rows} == {"indegree", "outdegree"}
+    obs = {r["statistic"]: r["observed"] for r in rows}
+    for k in range(9):
+        for key, want in [("indegree", sum((Y[:, 12:].sum(0) <= k).sum() for Y in d.Y[1:])),
+                          ("outdegree", sum((Y[:12].sum(1) <= k).sum() for Y in d.Y[1:]))]:
+            assert obs.get(f"{key} <={k}", want) == want, (key, k)
+    for code, msg in [("saomGOF(f, 'triads')", "no statistic"),
                       (f"saom(outdegree + recip, {W}, bipartite=kind)", "isn't for two-mode")]:
         assert not s.run(code), code
         assert msg in s.rec.of("error")[-1]["summary"]
+
+
+def test_behaviour_with_a_two_mode_network():
+    """A behaviour of the actors of a two-mode network: the second mode has none (it never moves and
+    isn't counted), both engines agree, and effects that need alters' behaviour are refused."""
+    n1, n2 = 10, 4
+    n = n1 + n2
+    rng = np.random.default_rng(2)
+    x = np.zeros((n, n))
+    x[:n1, n1:] = rng.random((n1, n2)) < 0.4
+    zw = [rng.integers(1, 5, n).astype(float) for _ in range(2)]
+    v = rng.random(n)
+    data = S.Data([str(k) for k in range(n)], [x, x], lambda nm: list(v), None, ["a", "b"], waves=lambda nm: zw)
+    data.mode1 = np.arange(n) < n1
+    data.constrain(data.Y, None, [np.where(data.mode1[:, None] & ~data.mode1[None, :], 0.0, 10.0)] * 2)
+    rates, effs = S.effects("outdegree + inPopSqrt + egoX(z) + Behaviour(z, linear + quad + outdeg + effFrom(v))", data)
+    bh = data.beh
+    assert bh.mean == pytest.approx(np.mean([w[:n1].mean() for w in zw])) and (bh.obs[0] == data.mode1).all()
+    theta = np.array([3.0, 2.0, -1.0, 0.5, 0.3, 0.2, -0.3, 0.4, 0.5])
+    for eng, (_Z, _J, _e, zends) in _engines(data, rates, effs, theta, seed=3).items():
+        assert (zends[0][:, n1:] == bh.waves[0][n1:]).all() and np.ptp(zends[0][:, :n1]) > 0, eng
+    for form, msg in [("outdegree + Behaviour(z, linear + avSim)", "isn't for a behaviour with a two-mode"),
+                      ("outdegree + altX(z) + Behaviour(z, linear)", "use egoX")]:
+        with pytest.raises(GuessError, match=msg):
+            S.effects(form, data)
+
+
+def test_second_network_missing_and_structural_values():
+    """missing= and structural= hold for both networks: the second's fixed ties never change (both
+    engines) and its missing ties are left out of its statistics."""
+    x, w, data = two_networks(n=10, seed=4)
+    rng = np.random.default_rng(4)
+    flip = lambda a: np.where(rng.random(a.shape) < 0.15, 1 - a, a) * (1 - np.eye(len(a)))   # noqa: E731
+    W1 = flip(w)
+    data.Y, data.net2.Y = [x, flip(x)], [w, W1]
+    code = np.zeros((10, 10))
+    code[1, 2], code[3, 4] = 10, 11
+    d2 = S.Data(data.names, None, None, None, ["a", "b"])
+    Wm = [w.copy(), W1.copy()]
+    Wm[1][5] = np.nan                                      # actor 5's ties in the second wave are missing
+    d2.constrain(Wm, None, [code, code])
+    data.net2 = S.Net2("advice", d2.Y)
+    data.net2.obs, data.net2.fixed, data.net2.post, data.net2.Yend = d2.obs, d2.fixed, d2.post, d2.Yend
+    rates, effs = S.effects("outdegree + recip + crprod + Network(advice, outdegree + recip + to)", data)
+    zp = S._stats(data, rates, effs, 0, data.Y[1][None], None, data.net2.Yend[0][None])[0]
+    o = d2.obs[0]
+    assert zp[1] == (np.abs(d2.Y[1] - d2.Y[0]) * o).sum() and zp[5] == (d2.Y[1] * o).sum() and o[5].sum() == 1
+    theta = np.array([3.0, 2.5, -1.2, 0.8, 0.5, -1.0, 0.6, 0.3])
+    out = _engines(data, rates, effs, theta, seed=5)
+    for eng, (_Z, _J, ends, _z) in out.items():
+        W = ends[0][1]
+        assert (W[:, 1, 2] == 0).all() and (W[:, 3, 4] == 1).all() and np.ptp(W.sum((1, 2))) > 0, eng
+
+
+def test_second_network_rate_effects():
+    """rate(egoX(v)), rate(outRate) and rate(inRate) inside Network(...): on the second network's
+    rates and its own degrees; both engines agree and every score has mean 0; the targets weigh
+    the second network's changes."""
+    x, w, data = two_networks(n=10, seed=4)
+    rng = np.random.default_rng(8)
+    v = rng.random(10)
+    data._values = lambda nm: list(v)
+    flip = lambda a: np.where(rng.random(a.shape) < 0.15, 1 - a, a) * (1 - np.eye(len(a)))   # noqa: E731
+    data.Y, data.net2.Y = [x, flip(x)], [w, flip(w)]
+    data.net2.Yend = data.net2.Y[1:]
+    rates, effs = S.effects("outdegree + recip + rate(outRate) + Network(advice, outdegree + crprod + rate(egoX(v)) + "
+                            "rate(outRate) + rate(inRate))", data)
+    assert [r[0] for r in rates] == ["rate(outRate)", "advice: rate(egoX(v))", "advice: rate(outRate)",
+                                     "advice: rate(inRate)"] and [r[3] for r in rates] == [False, True, True, True]
+    zp = S._stats(data, rates, effs, 0, data.Y[1][None], None, data.net2.Y[1][None])[0]
+    dW = np.abs(data.net2.Y[1] - w)
+    vc = v - v.mean()
+    assert zp[3] == pytest.approx((dW.sum(1) * vc).sum()) and zp[4] == (dW.sum(1) * w.sum(1)).sum() \
+        and zp[5] == (dW.sum(1) * w.sum(0)).sum() and zp[2] == (np.abs(data.Y[1] - x).sum(1) * x.sum(1)).sum()
+    theta = np.array([3.0, 2.5, 0.1, 0.8, 0.15, -0.1, -1.2, 0.8, -1.0, 0.6])
+    _engines(data, rates, effs, theta, seed=9)

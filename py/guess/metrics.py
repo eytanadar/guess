@@ -847,9 +847,20 @@ def install(session):
         nx = __import__("networkx")
         seed = 0 if seed is None else seed
         G, last = None, None
-        for tries in range(10):                       # networkx gives up on some seeds: try the next few
+        # networkx derives the minimum degree from the mean by a slow pure-Python search, the
+        # same on every retry: do it once and pass it on (its own code path, so the same graphs)
+        target = dict(average_degree=float(degree))
+        try:
+            from networkx.generators.community import _generate_min_degree
+            target = dict(min_degree=_generate_min_degree(float(tau1), float(degree),
+                                                         int(maxDegree) if maxDegree else int(n), 1.0e-7, 500))
+        except ImportError:
+            pass                                      # a networkx without it: let each try derive it
+        except Exception as ex:  # noqa: BLE001      # no such degree: every try would fail the same way
+            last, target = ex, None
+        for tries in range(10 if target else 0):      # networkx gives up on some seeds: try the next few
             try:
-                G = nx.LFR_benchmark_graph(int(n), float(tau1), float(tau2), float(mu), average_degree=float(degree),
+                G = nx.LFR_benchmark_graph(int(n), float(tau1), float(tau2), float(mu), **target,
                                            max_degree=int(maxDegree) if maxDegree else None,
                                            min_community=int(minCommunity), seed=int(seed) + tries, max_iters=500)
                 break

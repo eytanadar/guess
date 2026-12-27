@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 SRC = Path(__file__).parent / "kernel" / "ergm_kernel.c"
+SRCS = [SRC, SRC.with_name("latent_kernel.c")]   # linked into one library (and one .wasm)
 CACHE_DIR = None          # the shared library's folder (None: the user's cache); tests may set it
 CHUNK = 100_000           # toggles per call: the time limit and interrupts are checked between calls
 _BACKEND = [None]         # the loaded backend, or False once CPython couldn't build one
@@ -60,7 +61,7 @@ class _Native(_Mem):
                "vergm_new": (P, [I, I, P, I, P, I, P, P, P, P, I, D, D, D, I, P, P, P, P, U, U]),
                "vergm_run": (I, [P, I, I, P]), "vergm_delta": (None, [P, P]), "vergm_values": (None, [P, P]),
                "vergm_change": (None, [P, I, I, D, P]), "vergm_free": (None, [P]),
-               "saom_period": (I, [P, P, P, P, D, I, P, P, P, P, P, I, D, D, I, U, U, P, P, P, P, P, D, P]),
+               "saom_period": (I, [P, P, P, P, D, I, P, P, P, P, P, I, D, D, I, U, U, P, P, P, P, P, P, P, P, D, D]),
                "saom_change": (I, [P, P, P, P, P, I, P])}
         for name, (res, args) in sig.items():
             f = getattr(lib, name)
@@ -136,10 +137,11 @@ def _cache_dir():
 
 
 def build(folder=None):
-    """The shared library built from SRC (once per version of the source), or None without a compiler."""
+    """The shared library built from SRCS (once per version of the source), or None without a compiler."""
     folder = Path(folder) if folder is not None else _cache_dir()
     ext = {"darwin": ".dylib", "win32": ".dll"}.get(sys.platform, ".so")
-    lib = folder / f"ergm_kernel-{hashlib.sha1(SRC.read_bytes()).hexdigest()[:12]}{ext}"
+    digest = hashlib.sha1(b"".join(f.read_bytes() for f in SRCS)).hexdigest()[:12]
+    lib = folder / f"ergm_kernel-{digest}{ext}"
     if lib.exists():
         return lib
     # Windows: MinGW's gcc / clang, or cl.exe from a Visual Studio developer prompt
@@ -153,9 +155,9 @@ def build(folder=None):
         fd, tmp = tempfile.mkstemp(suffix=ext, dir=folder)
         os.close(fd)
         if Path(cc).stem.lower() == "cl":
-            cmd = [cc, "/nologo", "/O2", "/LD", str(SRC), f"/Fe{tmp}", f"/Fo{tmp}.obj"]
+            cmd = [cc, "/nologo", "/O2", "/LD", *map(str, SRCS), f"/Fe{tmp}", f"/Fo{tmp}.obj"]
         else:   # -static-libgcc: no libgcc DLL beside it; -lm: sqrt
-            cmd = [cc, "-O2", "-shared", *(["-static-libgcc"] if win else ["-fPIC"]), "-o", tmp, str(SRC),
+            cmd = [cc, "-O2", "-shared", *(["-static-libgcc"] if win else ["-fPIC"]), "-o", tmp, *map(str, SRCS),
                    *([] if win else ["-lm"])]
         r = subprocess.run(cmd, capture_output=True, timeout=120, cwd=folder)
         for junk in (".obj", ".lib", ".exp"):             # cl's by-products
@@ -672,9 +674,14 @@ class _SaomSpec:
                 beh.append([SAOM_BEH.index(name), at[0] if len(d) else 0])
                 tables.append(np.asarray(d, float))
                 at[0] += len(d)
+            bmask = 0
+            if b is not None and data.mode1 is not None:     # two-mode: only the actors have the behaviour
+                bmask = at[0]
+                tables.append(data.mode1.astype(float))
+                at[0] += n
             self.why = None
             self.spec = np.array([n, len(slots), len(pars), len(beh), *np.ravel(slots), *np.ravel(pars),
-                                  *np.ravel(beh), ns1, kn2], np.int32)
+                                  *np.ravel(beh), ns1, kn2, bmask], np.int32)
             self.data = np.concatenate(tables)
         except Unsupported as ex:
             self.why = str(ex)
@@ -693,16 +700,18 @@ def saom_unsupported(data, effs):
 
 
 def saom_period(data, effs, theta, lam, lz, B, x0, z0, score, rng, fixed=None, act0=None, events=(), ao=0.0,
-                ai=0.0, w0=None, l2=0.0):
+                ai=0.0, w0=None, lam2=None, wfixed=None, ao2=0.0, ai2=0.0):
     """B runs of one period in the kernel (saom.py's _period): networks (B, n, n), behaviours
-    (B, n), counts (B, 2n + 7: network and behaviour opportunities, network ones per actor,
+    (B, n), counts (B, 4n + 9: network and behaviour opportunities, network ones per actor,
     each actor's network rate integrated over the period, the behaviour's, the out- and
     indegree rate effects' score functions, the second network's opportunities and its rate
-    integrated), score functions (B, effects; zero unless score) and the second networks
-    reached (B, n, n, or None); fixed (n x n bool, or None): ties that can't change; act0 (n
+    integrated, its opportunities per actor, each actor's rate for it integrated, its out- and
+    indegree rate effects' score functions), score functions (B, effects; zero unless score)
+    and the second networks reached (B, n, n, or None); fixed (n x n bool, or None): ties that can't change; act0 (n
     bool, or None): actors present at the start; events [(time, actor, joins)]; ao, ai: the
-    out- and indegree rate effects' weights; w0, l2: a second network's start and rate per
-    actor. None if there's no kernel here."""
+    out- and indegree rate effects' weights; w0, lam2, ao2, ai2: a second network's start, rates
+    per actor and degree rate effects' weights; wfixed (n x n bool, or None): the second network's ties that can't change. None if
+    there's no kernel here."""
     from . import ergm as E
     b = backend()
     if b is None:
@@ -713,7 +722,7 @@ def saom_period(data, effs, theta, lam, lz, B, x0, z0, score, rng, fixed=None, a
     seed = int(rng.integers(2 ** 63))
     spec, dat = b.statics(sp, lambda: (sp.spec, sp.data))
     try:
-        p_x, p_z, p_c, p_j = (b.put(np.zeros(B * n * n, np.uint8)), b.put(np.zeros(B * n)), b.put(np.zeros(B * (2 * n + 7))),
+        p_x, p_z, p_c, p_j = (b.put(np.zeros(B * n * n, np.uint8)), b.put(np.zeros(B * n)), b.put(np.zeros(B * (4 * n + 9))),
                               b.put(np.zeros(B * p if score else 1)))
         p_w = b.put(np.zeros(B * n * n, np.uint8)) if w0 is not None else 0
         r = b.call("saom_period", spec, dat, b.put(np.asarray(theta, float)), b.put(np.asarray(lam, float)), float(lz),
@@ -723,14 +732,15 @@ def saom_period(data, effs, theta, lam, lz, B, x0, z0, score, rng, fixed=None, a
                    b.put(np.asarray(events, float).reshape(-1)) if len(events) else 0, len(events), float(ao), float(ai),
                    int(score),
                    seed & 0xFFFFFFFF, seed >> 32, p_x, p_z, p_c, p_j,
-                   0 if w0 is None else b.put(np.asarray(w0, np.uint8)), float(l2), p_w)
+                   0 if w0 is None else b.put(np.asarray(w0, np.uint8)), 0 if lam2 is None else b.put(np.asarray(lam2, float)),
+                   p_w, 0 if wfixed is None else b.put(np.asarray(wfixed, np.uint8)), float(ao2), float(ai2))
         if r == -1:
             raise E.GuessError("saom: the rates grew without bound (the model may be degenerate); try fixing an effect")
         if r < 0:
             raise MemoryError("the ERGM kernel ran out of memory")
         X = b.read(p_x, np.uint8, B * n * n).reshape(B, n, n).astype(float)
         Z = b.read(p_z, float, B * n).reshape(B, n)
-        C = b.read(p_c, float, B * (2 * n + 7)).reshape(B, 2 * n + 7)
+        C = b.read(p_c, float, B * (4 * n + 9)).reshape(B, 4 * n + 9)
         J = b.read(p_j, float, B * p).reshape(B, p) if score else np.zeros((B, p))
         X2 = b.read(p_w, np.uint8, B * n * n).reshape(B, n, n).astype(float) if w0 is not None else None
     finally:
@@ -758,3 +768,49 @@ def saom_change(data, effs, x, z, i, w=None):
     finally:
         b.release(b.static[2])
     return out[:ns * n].reshape(ns, n), out[ns * n:].reshape(kz, 3)
+
+
+# ---- ergmm's latent space sampler (kernel/latent_kernel.c) --------------------------------
+# Separate from the ERGM and SAOM code above: ergmm.sample hands its iterations here.
+LATENT_KINDS = {"sender": 0, "receiver": 1, "sociality": 2}
+LATENT_FAMILIES = {"Bernoulli": 0, "binomial": 1, "Poisson": 2, "normal": 3}
+
+
+def latent_backend():
+    """The kernel if it has latent_run (a page's older .wasm may not), else None."""
+    b = backend()
+    if b is None:
+        return None
+    if isinstance(b, _Native):
+        f = b.lib.latent_run
+        if not f.argtypes:
+            P = ctypes.c_void_p
+            f.restype, f.argtypes = ctypes.c_int, [P, P, P, P, P, ctypes.c_int, ctypes.c_int, P, P,
+                                                   ctypes.c_uint32, ctypes.c_uint32]
+        return b
+    return b if hasattr(b.ex, "latent_run") else None
+
+
+def latent_run(spec, prior, Y, X, state, iters, every, rng):
+    """`iters` iterations of ergmm's sampler from `state` (updated in place; layout in
+    latent_run's comment in latent_kernel.c): with every = 0 the pilot history (iters x
+    gdim), else a draw row each `every` iterations."""
+    b = latent_backend()
+    n, p, d, G, nre = spec[:5]
+    Gc = max(G, 1)
+    gdim = p + (1 if d else 0) + nre
+    W = p + n * d + n + Gc * d + 2 * Gc + 2 + nre * n + nre
+    rows = iters * gdim if not every else (iters // every) * W
+    seed = int(rng.integers(2 ** 63))
+    mark = b.mark()
+    try:
+        p_st, p_out = b.put(state), b.put(np.zeros(max(rows, 1)))
+        r = b.call("latent_run", b.put(np.asarray(spec, np.int32)), b.put(prior), b.put(Y), b.put(X), p_st,
+                   int(iters), int(every), p_out, p_out, seed & 0xFFFFFFFF, seed >> 32)
+        if r < 0:
+            raise MemoryError("the ERGM kernel ran out of memory")
+        state[:] = b.read(p_st, float, len(state))
+        out = b.read(p_out, float, rows)
+    finally:
+        b.release(mark)
+    return out.reshape(-1, gdim if not every else W)

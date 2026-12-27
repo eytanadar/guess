@@ -33,3 +33,17 @@ test("saom runs its ministeps in the WebAssembly kernel", async ({ page }) => {
   expect(await lastError(page)).toBeNull();
   await expect(page.locator(".cell").last()).toContainText("kernel True True");
 });
+
+// ergmm's latent space sampler (py/guess/kernel/latent_kernel.c, linked into the same .wasm); R's latentnet
+// gives Sampson's intercept 2.06 for euclidean(d=2, G=3) + rreceiver
+test("ergmm samples its posterior in the WebAssembly kernel", async ({ page }) => {
+  await boot(page);
+  await expect.poll(async () => {
+    await run(page, "import guess.ergmkernel as K\nprint('latent', K.latent_backend() is not None)");
+    return page.locator(".cell").last().textContent();
+  }, { timeout: 60_000 }).toContain("latent True");
+  await run(page, "makeFromGDF('sampson.gdf')\nf = ergmm(euclidean(d=2, G=3) + rreceiver)\n"
+    + "print(f.engine, round(f.coef['(Intercept)'], 1), 'compiled sampler' in repr(f))");
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText("kernel 2.1 True");
+});

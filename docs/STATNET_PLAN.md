@@ -16,7 +16,7 @@ Re-rank after each piece.
 | ergm.count | `ergm(..., response=, reference=)` (step 3) |
 | ergm.ego, egor | `egoSample`, `egoData`, `egoDegrees`, `egoMixing`, `ergmEgo` (step 6) |
 | tergm | `tergm` with Form, Persist, Diss, Cross, Change (Krivitsky & Handcock 2014; step 4), `simulateTERGM`, `ergmGOF` of a tergm fit |
-| latentnet | `ergmm` (Bayesian: `euclidean(d, G)` clusters, `rsender`/`rreceiver`/`rsociality`, Bernoulli/binomial/Poisson; step 8); `latentSpace` (maximum likelihood) |
+| latentnet | `ergmm` (Bayesian: `euclidean(d, G)` clusters, `rsender`/`rreceiver`/`rsociality`, Bernoulli/binomial/Poisson/normal, MKL estimates, `ergmGOF` as gof.ergmm; step 8); `latentSpace` (maximum likelihood) |
 | Bergm | `bergm` (exchange algorithm; `ergmGOF` is bgof; step 8) |
 | btergm | `btergm` (pooled MPLE, bootstrapped time steps; memory, delrecip, timecov; step 8) |
 | relevent | `relationalEvents` (Butts 2008; rem.dyad's terms, ordinal and temporal likelihoods; step 4b), `simulateEvents`, `pShiftCount` (tsna) |
@@ -306,8 +306,25 @@ census). Skip 3D plots.
   ties, latentnet's default priors; Procrustes-aligned positions, Stephens'
   relabelling, membership probabilities in `latent_p0..` for `pieChart`;
   `ergmDiagnostics` draws the traces. Posterior means match latentnet 2.12
-  (tests/test_ergmm.py). Left: dyad-dependent terms, the normal family,
-  `gof.ergmm`, MKL positions
+  (tests/test_ergmm.py). Added 2026-12-27: the normal family
+  (`family="normal", priorVar=, priorVarDf=`, latentnet's fam.par; the
+  variance drawn by Gibbs), `ergmGOF(fit)` as gof.ergmm (each network from
+  a random posterior draw; degree, ESP and distance rows), `fit.mkl`
+  (minimum Kullback-Leibler coefficients, positions and random effects: the
+  fit to the posterior mean tie values, best of two starts), and
+  dyad-dependent terms as latentnet takes them (change statistics in the
+  observed network, a pseudo-likelihood, with a printed note). All checked
+  against latentnet 2.12. Left: the `bilinear` latent term, latentnet's
+  `-1`/`1(mean=, var=)` intercept and per-term prior options, `predict`,
+  BIC, `mcmc.pmode`/`mle` point estimates, MKL for `mbc`, GOF of normal fits.
+  Compiled 2026-12-27 (docs/WASM_PLAN.md, phase 5): the MCMC iterations run in
+  py/guess/kernel/latent_kernel.c for every ergmm model (`engine="auto"`;
+  `engine="python"` keeps the reference sampler; `fit.engine` says which ran).
+  Its random draws are its own, so posteriors agree within Monte Carlo error,
+  not draw for draw (tests/test_ergmm.py). Default Sampson fit 7.5-8.1 s →
+  0.55 s (CPython), 14.5 → 0.9 s (Pyodide), against R's 3.9 s for its longer
+  run; karate normal, 20k iterations, 13.1-14.4 s → 0.9-1.1 s (CPython), 22.4 →
+  1.2 s (Pyodide), against R's 4 s for 28k
 - Bayesian ERGM: done 2026-12-25, `bergm(formula, priorMean=, priorSD=)`
   (py/guess/bergm.py): Caimo & Friel's exchange algorithm with adaptive
   direction sampling; `ergmGOF(fit)` simulates from posterior draws (bgof),

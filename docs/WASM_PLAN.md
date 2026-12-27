@@ -228,6 +228,46 @@ Python sampler before:
 Models without these features keep their speed (1.8–2.1 s). The `.wasm` is
 now 56.7 KB (55.8 KB before).
 
+### 5. ergmm's latent space sampler
+
+**Status (built 2026-12-27).** Profiling showed `ergmm.sample` itself was 98%
+of a fit (numpy calls on 18- or 34-element rows, n of them per iteration), so
+the whole iteration went to C, in its own file `py/guess/kernel/latent_kernel.c`
+linked with ergm_kernel.c into the same library and `.wasm` (it uses that file's
+`kalloc`, `kfree` and `kexp`; its log, normal, gamma and xoshiro256** are its
+own). `latent_run` runs a chunk of iterations from a state vector Python passes
+in and gets back: each node's position and random effects (one Metropolis
+step, random order), the group move (coefficients, positions' scale and
+random-effect shifts, drawn from the tuned covariance's Cholesky factor), the
+normal family's variance, the random effects' variances, and the clusters'
+Gibbs steps (memberships, Dirichlet shares, means, variances) or the positions'
+spread. Every family, term, `G` and random effect is in C, so `engine="auto"`
+always uses it when the kernel is there. Python keeps: the start (MLE
+positions, gmm clusters, intercept level), the four pilot runs' tuning between
+chunks (the kernel returns each iteration's coefficients, log scale and mean
+effects), the time limit between chunks, Procrustes alignment, Stephens'
+relabelling, the MKL fit and GOF. `ergmm(..., engine=)` takes "auto",
+"python" or "kernel"; `fit.engine` and the printout say which ran.
+
+Its random numbers differ from numpy's, so the chains differ for a seed;
+`test_kernel_and_python_samplers_agree` checks each coefficient, variance and
+lpY agree within 4 Monte Carlo s.e. (ESS from the autocorrelation) and in
+spread, on Sampson G=3 + rreceiver, karate normal and Sampson binomial (G=3);
+the latentnet comparison tests pass under `engine="auto"`. Longer runs (2000
+draws, two seeds per engine) agree to 0.02 in the intercept and variances on
+Sampson's `rsender + rreceiver` and karate's Poisson and sociality models too.
+
+| fit | Python sampler | kernel | R latentnet |
+|---|---|---|---|
+| Sampson `euclidean(d=2, G=3) + rreceiver`, defaults (15k iterations), CPython | 7.5–8.1 s | 0.55 s (0.45 s in C) | 3.9 s (100k) |
+| the same, Pyodide | 14.5 s | 0.9 s | |
+| karate normal, 20k iterations, CPython | 13.1–14.4 s | 0.9–1.1 s (0.36 s in C) | 4 s (28k) |
+| the same, Pyodide | 22.4 s | 1.2 s | |
+
+What's left of a kernel fit is the MKL fit and the alignment, in numpy.
+`latent_run` is compiled with clang's `minsize` attribute: same speed here,
+and the `.wasm` grew 12.2 KB (60.2 KB → 72.4 KB) instead of 21 KB at -O2.
+
 ### Later
 Event simulators only if larger data make them slow.
 
@@ -236,7 +276,7 @@ triadcensus, balance, cycle(k), user-registered terms, the operators
 (F, S, Symmetrize, Prod, the L/CMBL family, the tergm Form/Persist/Diss/
 Cross/Change), the MPLE's logistic fit (its design is C's when the terms
 are), the estimation steps and everything outside the chain; for SAOMs the
-target statistics, rate scores and the Robbins–Monro estimation.
+target statistics, rate scores and the Robbins–Monro estimation. For ergmm: the start, pilot tuning, alignment, relabelling, MKL and GOF.
 
 ### ergmGOF speed (2026-12-25)
 With the sampler compiled, ergmGOF's own statistics were most of its time

@@ -53,3 +53,39 @@ def test_saom_path_shows_each_change():
     k = next(r["step"] for r in rows if r["change"].startswith("names"))
     a, b = rows[k - 1]["actor"], rows[k - 1]["change"].split(" ", 1)[1]        # names may have spaces
     assert not shown(k - 1)[0][idx[a], idx[b]] and shown(k)[0][idx[a], idx[b]]
+
+
+def test_saom_path_on_two_networks_groups_and_two_mode():
+    """network= plays the second network (the first stays as it was), group= one group's waves, and a
+    two-mode network its actors' ties to the second mode, ending at the recorded run's networks."""
+    from tests.test_saom import sampson
+    s = sampson()
+    assert s.run("Edge.relation = 'like'\n"
+                 "for st in ['w1', 'w2', 'w3']:\n    loadState(st)\n"
+                 "    for e in list(g.edges):\n        if e.nominations > 1:\n"
+                 "            a = addDirectedEdge(e.node2, e.node1)\n            a.relation = 'esteem'\n"
+                 "    saveState(st)"), s.rec.of("error")
+    f = ev(s, f"saom(outdegree + recip + crprod + Network(esteem, outdegree + crprodRecip), {W}, seed=1, phase3=50)")
+    data = f._sim[0]
+    rec, _X, _z = record(f, 0, np.random.default_rng(4))
+    W2 = data.net2.Y[0].copy()
+    for k, i, j in rec:
+        if k == "net2" and i != j:
+            W2[i, j] = 1 - W2[i, j]
+    rows = ev(s, "saomPath(__r, network='esteem', seed=4)")
+    assert len(rows) == sum(k == "net2" and i != j for k, i, j in rec)
+    idx = {nm: k for k, nm in enumerate(data.names)}
+    s.run(f"showTime({len(rows)})")
+
+    def shown(rel):
+        A = np.zeros_like(W2)
+        for e in s.graph._edges_list():
+            if e.visible and e.relation == rel:
+                A[idx[e._n1._name], idx[e._n2._name]] = 1
+        return A
+    assert (shown("esteem") == W2).all() and (shown("like") == data.Y[0]).all()
+    # groups as lists of waves: the group's own saved states
+    g2 = ev(s, "saom(outdegree + recip, waves=[['w1', 'w2'], ['w2', 'w3']], seed=1, phase3=50)")
+    s.ns["g2"] = g2
+    rows = ev(s, "saomPath(g2, group='g2')")
+    assert rows and any("g2: w2 -> w3" in m["text"] for m in s.rec.of("text"))

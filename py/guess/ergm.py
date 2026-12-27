@@ -5398,6 +5398,7 @@ def install(session):
         Arguments:
             fit      the result of ergm(...), bergm(...) (each network
                      from its own posterior draw, as Bergm's bgof),
+                     ergmm(...) (likewise, as latentnet's gof.ergmm),
                      tergm(...) or btergm(...) (each wave simulated from
                      the pooled coefficients, rows "<state>.degree 2"),
                      or a model formula with coef=
@@ -5419,7 +5420,7 @@ def install(session):
                      "kernel"
 
         Example: ergmGOF(fit, chart=true)"""
-        fit = as_fit(fit, coef, "ergmGOF")
+        fit = fit if hasattr(fit, "set_mkl") and coef is None else as_fit(fit, coef, "ergmGOF")
         if hasattr(fit, "ops"):
             out = tergm_gof(fit, samples, seed)
             if chart:
@@ -5427,7 +5428,9 @@ def install(session):
             for r in out.value:
                 del r["_sims"]
             return out
-        if fit.parts[0][0] == "ego":                   # against the ego data's own statistics
+        if hasattr(fit, "set_mkl"):                    # ergmm: networks from posterior draws (gof.ergmm)
+            rows = fit.gof(samples, seed)
+        elif fit.parts[0][0] == "ego":                 # against the ego data's own statistics
             from .ergmego import gof
             rows = gof(fit, samples, seed)
         elif fit.parts[0][0] == "btergm":              # each wave simulated from the pooled coefficients

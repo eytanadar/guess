@@ -4,9 +4,13 @@ Tantrum 2007), and random sender, receiver or sociality effects (Krivitsky et al
 
     eta_ij = beta . x_ij - |z_i - z_j| + s_i + r_j        (or c_i + c_j for sociality)
 
-with Bernoulli (logit), binomial (logit) or Poisson (log) ties. The posterior is sampled
-by Metropolis-within-Gibbs; positions are Procrustes-aligned and cluster labels matched
-by Stephens' (2000) relabelling. The default priors are latentnet's documented ones.
+with Bernoulli (logit), binomial (logit), Poisson (log) or normal (identity) ties. The
+posterior is sampled by Metropolis-within-Gibbs; positions are Procrustes-aligned and
+cluster labels matched by Stephens' (2000) relabelling. The default priors are latentnet's
+documented ones. The minimum Kullback-Leibler (MKL) estimates fit the posterior mean tie
+values; ergmGOF simulates networks from posterior draws, as gof.ergmm. Dyad-dependent
+terms enter, as in latentnet, through their change statistics in the observed network
+(in effect a pseudo-likelihood).
 Written from the papers and latentnet's documentation, not its GPL code."""
 import itertools
 import math
@@ -35,11 +39,37 @@ def _sinvchisq(rng, df, scale, m=0, ss=0.0):
 
 
 def _ll(eta, Y, family, trials):
+    """Each dyad's log-likelihood; trials is the binomial's trials or the normal's variance."""
     if family == "Bernoulli":
         return Y * eta - np.logaddexp(0, eta)
     if family == "binomial":
         return Y * eta - trials * np.logaddexp(0, eta)
+    if family == "normal":
+        return -0.5 * (Y - eta) ** 2 / trials - 0.5 * math.log(2 * math.pi * trials)
     return Y * eta - np.exp(eta)
+
+
+def _mean(eta, family, trials):
+    """The expected tie value given the linear predictor."""
+    if family == "normal":
+        return eta
+    if family == "Poisson":
+        return np.exp(eta)
+    return (trials if family == "binomial" else 1) / (1 + np.exp(-eta))
+
+
+def _eta(X, b, Z, Rd, directed):
+    """eta_ij = b . x_ij - |z_i - z_j| + random effects (zero diagonal; undirected symmetric)."""
+    n = len(Z)
+    E = np.tensordot(X, b, ([0], [0])) if len(b) else np.zeros((n, n))
+    E = E - np.sqrt(((Z[:, None] - Z[None]) ** 2).sum(-1))
+    if "sender" in Rd:
+        E = E + Rd["sender"][:, None]
+    if "receiver" in Rd:
+        E = E + Rd["receiver"][None, :]
+    if "sociality" in Rd:
+        E = E + Rd["sociality"][:, None] + Rd["sociality"][None, :]
+    return E * ~np.eye(n, dtype=bool) if directed else np.triu(E, 1) + np.triu(E, 1).T
 
 
 def procrustes(Z, ref):
@@ -88,20 +118,8 @@ def sample(Y, X, names, d, G, re, directed, family, trials, prior, samples, burn
     def dist(A):
         return np.sqrt(((A[:, None] - A[None]) ** 2).sum(-1)) if d else np.zeros((n, n))
 
-    def re_mat(Rd):
-        E = np.zeros((n, n))
-        if "sender" in Rd:
-            E += Rd["sender"][:, None]
-        if "receiver" in Rd:
-            E += Rd["receiver"][None, :]
-        if "sociality" in Rd:
-            E += Rd["sociality"][:, None] + Rd["sociality"][None, :]
-        return E
-
     def full_eta(b, Zz, Rd):
-        E = np.tensordot(X, b, ([0], [0])) if p else np.zeros((n, n))
-        E = E - dist(Zz) + re_mat(Rd)
-        return E if directed else np.triu(E, 1) + np.triu(E, 1).T
+        return _eta(X, b, Zz, Rd, directed)
 
     def z_prior(Zz):
         if not d:
@@ -118,8 +136,19 @@ def sample(Y, X, names, d, G, re, directed, family, trials, prior, samples, burn
     one = [k for k in range(p) if np.all(X[k][M] == 1)]
     if one:
         ybar = Y[M].mean() / (trials if family == "binomial" else 1)
-        lvl = math.log(max(ybar, 1e-3)) if family == "Poisson" else math.log(max(ybar, 1e-3) / max(1 - ybar, 1e-3))
+        lvl = (ybar if family == "normal" else math.log(max(ybar, 1e-3)) if family == "Poisson"
+               else math.log(max(ybar, 1e-3) / max(1 - ybar, 1e-3)))
         beta[one[0]] = lvl + dist(Z)[M].mean()
+    from .ergm import ENGINE, ENGINES_RUN, _python_sampler
+    why = 'engine="python"' if ENGINE[0] == "python" else None
+    if why is None:
+        from . import ergmkernel
+        if ergmkernel.latent_backend() is not None:
+            ENGINES_RUN.add("kernel")
+            return _sample_kernel(Y, X, d, G, re, directed, family, trials, prior, samples, burnin, interval, rng,
+                                  beta, Z, R, Rv, K, mu, var, pK)
+        why = "no compiled kernel here (no C compiler, or the page hasn't loaded it yet)"
+    _python_sampler(why)
     E = full_eta(beta, Z, R)
     LL = _ll(E, Y, family, trials)
     zd, red = 0.6 if d else 0.0, 0.6        # latentnet's starting Z.delta and RE.delta
@@ -129,7 +158,7 @@ def sample(Y, X, names, d, G, re, directed, family, trials, prior, samples, burn
     plen = max(1, burnin // pilots)
     hist, acc_node, acc_grp, tries_node, tries_grp = [], 0, 0, 0, 0
     total = burnin + samples * interval
-    out = {k: [] for k in ("beta", "Z", "K", "mu", "var", "pK", "lpY")}
+    out = {k: [] for k in ("beta", "Z", "K", "mu", "var", "pK", "lpY", "dispersion")}
     out.update({k: [] for k in re}, **{k + ".var": [] for k in re})
     for it in range(total):
         if it % 200 == 0:
@@ -193,7 +222,11 @@ def sample(Y, X, names, d, G, re, directed, family, trials, prior, samples, burn
         if math.log(rng.random()) < lp:
             acc_grp += 1
             beta, Z, R, E, LL = b2, Z2, R2, E2, LL2
-        # Gibbs steps: random effect variances, then the clusters (or the positions' spread)
+        # Gibbs steps: the normal's variance, random effect variances, then the clusters (or the positions' spread)
+        if family == "normal":
+            trials = _sinvchisq(rng, prior["dispersion.df"], prior["dispersion"], int(M.sum()),
+                                float(((Y - E)[M] ** 2).sum()))
+            LL = _ll(E, Y, family, trials)
         for k in re:
             Rv[k] = _sinvchisq(rng, prior[k + ".var.df"], prior[k + ".var"], n, float((R[k] ** 2).sum()))
         if d and G > 1:
@@ -217,13 +250,7 @@ def sample(Y, X, names, d, G, re, directed, family, trials, prior, samples, burn
             if (it + 1) % plen == 0 and (it + 1) // plen <= pilots:
                 # pilot run over: tune the node step to latentnet's target rate, the group move to the
                 # pilot sample's covariance (Roberts & Rosenthal's 2.38^2 / dim scaling)
-                an, ag = acc_node / max(tries_node, 1), acc_grp / max(tries_grp, 1)
-                f = min(2.0, max(0.3, an / TARGET))
-                zd, red = zd * f, red * f
-                cs *= min(2.0, max(0.2, ag / TARGET))
-                H = np.array(hist[len(hist) // 2:])
-                if len(H) > 2:
-                    C = cs * (2.38 ** 2 / gdim) * np.atleast_2d(np.cov(H.T)) + 1e-8 * np.eye(gdim)
+                zd, red, cs, C = _tune(zd, red, cs, C, acc_node / max(tries_node, 1), acc_grp / max(tries_grp, 1), hist)
                 hist, acc_node, acc_grp, tries_node, tries_grp = [], 0, 0, 0, 0
             continue
         if (it - burnin + 1) % interval == 0:
@@ -234,11 +261,76 @@ def sample(Y, X, names, d, G, re, directed, family, trials, prior, samples, burn
             out["var"].append(var.copy())
             out["pK"].append(pK.copy())
             out["lpY"].append(float(LL[M].sum()))
+            out["dispersion"].append(trials)
             for k in re:
                 out[k].append(R[k].copy())
                 out[k + ".var"].append(Rv[k])
     out = {k: np.array(v) for k, v in out.items()}
     return out, acc_node / max(tries_node, 1), acc_grp / max(tries_grp, 1)
+
+
+def _tune(zd, red, cs, C, an, ag, hist):
+    """A pilot run's end: the node steps scaled toward latentnet's target acceptance rate, the
+    group move's covariance from the pilot's second half (Roberts & Rosenthal's 2.38^2 / dim)."""
+    f = min(2.0, max(0.3, an / TARGET))
+    cs *= min(2.0, max(0.2, ag / TARGET))
+    H = np.array(hist[len(hist) // 2:])
+    if len(H) > 2:
+        gdim = len(C)
+        C = cs * (2.38 ** 2 / gdim) * np.atleast_2d(np.cov(H.T)) + 1e-8 * np.eye(gdim)
+    return zd * f, red * f, cs, C
+
+
+def _sample_kernel(Y, X, d, G, re, directed, family, trials, prior, samples, burnin, interval, rng,
+                   beta, Z, R, Rv, K, mu, var, pK):
+    """sample()'s iterations in the compiled kernel (ergmkernel.latent_run), from the same
+    start, with the same pilot tuning here between calls; its random draws are its own."""
+    from . import ergmkernel
+    from .ergm import check_time
+    n, p, nre, Gc = len(Y), len(beta), len(re), max(G, 1)
+    gdim = p + (1 if d else 0) + nre
+    kinds = [ergmkernel.LATENT_KINDS[k] for k in re] + [0, 0]
+    spec = [n, p, d, G, nre, kinds[0], kinds[1], int(directed), ergmkernel.LATENT_FAMILIES[family]]
+    prior_v = np.concatenate([prior["beta.mean"], prior["beta.var"],
+                              [prior.get(k, 1.0) for k in ("Z.var", "Z.var.df", "Z.mean.var", "Z.pK")],
+                              [prior[k + s] for k in re for s in (".var", ".var.df")],
+                              [prior.get("dispersion", 1.0), prior.get("dispersion.df", 1.0)]]).astype(float)
+    Yc, Xc = np.ascontiguousarray(Y, float), np.ascontiguousarray(X, float)
+    zd, red, cs, C = (0.6 if d else 0.0), 0.6, 1.0, np.eye(gdim) * 0.01
+    st = np.concatenate([[zd, red, float(trials), 0, 0, 0, 0], beta, Z.ravel(), *[R[k] for k in re],
+                         [Rv[k] for k in re], K, mu.ravel(), var, pK, np.linalg.cholesky(C).ravel()]).astype(float)
+    step = max(1, min(200, 4_000_000 // (n * n)))     # iterations per call: the time limit is checked between
+
+    def run(iters, every):
+        rows = []
+        while iters > 0:
+            check_time()
+            k = min(iters, step if not every else max(1, step // every) * every)
+            rows.append(ergmkernel.latent_run(spec, prior_v, Yc, Xc, st, k, every, rng))
+            iters -= k
+        return np.concatenate(rows) if rows else np.zeros((0, 1))
+
+    pilots = 4
+    plen = max(1, burnin // pilots)
+    npil = min(pilots, burnin // plen)
+    for _ in range(npil):
+        hist = run(plen, 0)
+        zd, red, cs, C = _tune(st[0], st[1], cs, C, st[3] / max(st[4], 1), st[5] / max(st[6], 1), hist)
+        st[0], st[1], st[3:7] = zd, red, 0
+        st[-gdim * gdim:] = np.linalg.cholesky(C).ravel()
+    run(burnin - npil * plen, 0)
+    D = run(samples * interval, interval)
+    out, at, T = {}, 0, len(D)
+    for k, w, shape in [("beta", p, (p,)), ("Z", n * d, (n, d)), ("K", n, (n,)), ("mu", Gc * d, (Gc, d)),
+                        ("var", Gc, (Gc,)), ("pK", Gc, (Gc,)), ("lpY", 1, ()), ("dispersion", 1, ())]:
+        out[k] = D[:, at:at + w].reshape((T,) + shape)
+        at += w
+    out["K"] = out["K"].astype(int)
+    for k in re:
+        out[k], at = D[:, at:at + n], at + n
+    for k in re:
+        out[k + ".var"], at = D[:, at], at + 1
+    return out, st[3] / max(st[4], 1), st[5] / max(st[6], 1)
 
 
 def default_prior(n, d, G, re, X, M, names):
@@ -259,10 +351,12 @@ def default_prior(n, d, G, re, X, M, names):
 
 class LatentFit:
     """An ergmm fit: coef (posterior means), se (sds), table, positions, groups, pZK (cluster
-    membership probabilities), draws (the aligned, relabelled posterior sample)."""
+    membership probabilities), draws (the aligned, relabelled posterior sample), mkl (the
+    minimum Kullback-Leibler estimates: coef, positions and random effects)."""
 
-    def __init__(self, title, names, draws, rates, nodes, re, G):
+    def __init__(self, title, names, draws, rates, nodes, re, G, family="Bernoulli"):
         self.title, self.names, self.draws, self.rates, self.nodes, self.G = title, names, draws, rates, nodes, G
+        self.family = family
         B = draws["beta"]
         q = np.quantile(B, [0.025, 0.975], axis=0) if len(B) else np.zeros((2, len(names)))
         self.coef = {nm: float(B[:, c].mean()) for c, nm in enumerate(names)}
@@ -270,10 +364,10 @@ class LatentFit:
         self.table = [{"term": nm, "mean": round(self.coef[nm], 4), "sd": round(self.se[nm], 4),
                        "2.5%": round(float(q[0, c]), 4), "97.5%": round(float(q[1, c]), 4)}
                       for c, nm in enumerate(names)]
-        for k in re:
-            v = draws[k + ".var"]
+        for k in re + (["dispersion"] if family == "normal" else []):
+            v = draws[k if k == "dispersion" else k + ".var"]
             qv = np.quantile(v, [0.025, 0.975])
-            self.table.append({"term": f"{k} variance", "mean": round(float(v.mean()), 4),
+            self.table.append({"term": "dispersion (variance)" if k == "dispersion" else f"{k} variance", "mean": round(float(v.mean()), 4),
                                "sd": round(float(v.std(ddof=1)), 4), "2.5%": round(float(qv[0]), 4),
                                "97.5%": round(float(qv[1]), 4)})
         Zm = draws["Z"].mean(0)
@@ -288,10 +382,14 @@ class LatentFit:
         w = max(len(r["term"]) for r in self.table) + 2
         cols = ["mean", "sd", "2.5%", "97.5%"]
         T = len(self.draws["beta"])
-        lines = [self.title, f"Posterior from {T} draws; acceptance: nodes {self.rates[0]:.2f}, "
+        how = {"kernel": " (compiled sampler)", "python": " (Python sampler)"}.get(getattr(self, "engine", None), "")
+        lines = [self.title, f"Posterior from {T} draws{how}; acceptance: nodes {self.rates[0]:.2f}, "
                              f"coefficients {self.rates[1]:.2f}", "",
                  f"{'':{w}}" + "".join(f"{c:>10}" for c in cols)]
         lines += [f"{r['term']:{w}}" + "".join(f"{r[c]:>10.4f}" for c in cols) for r in self.table]
+        if getattr(self, "mkl", None):
+            lines += ["", "minimum Kullback-Leibler estimates: "
+                      + ", ".join(f"{nm} {v:.4f}" for nm, v in self.mkl["coef"].items())]
         if self.G > 1:
             P = self.draws["pZK"]
             sizes = np.bincount(P.argmax(1), minlength=self.G)
@@ -301,11 +399,81 @@ class LatentFit:
                              f"variance {self.draws['var'][:, g].mean():.3f}")
         return "\n".join(lines)
 
+    def _draw_eta(self, t):
+        Y, X, directed, family, fpar, re = self.model
+        D = self.draws
+        return _eta(X, D["beta"][t], D["Z"][t], {k: D[k][t] for k in re}, directed)
+
+    def set_mkl(self):
+        """latentnet's MKL estimates (Handcock, Raftery & Tantrum 2007): the coefficients, positions
+        and random effects whose tie distribution is closest, in Kullback-Leibler divergence, to the
+        posterior predictive one: the fit to the posterior mean tie values, as if observed."""
+        from .latentspace import lbfgs
+        Y, X, directed, family, fpar, re = self.model
+        D = self.draws
+        T, n, p, d = len(D["beta"]), len(Y), len(self.names), D["Z"].shape[-1]
+        if not T:
+            self.mkl = None
+            return
+        fp = 1.0 if family == "normal" else fpar
+        EY = sum(_mean(self._draw_eta(t), family, fp) for t in range(T)) / T
+        M = ~np.eye(n, dtype=bool) if directed else np.triu(np.ones((n, n), bool), 1)
+
+        def unpack(th):
+            return th[:p], th[p:p + n * d].reshape(n, d), {k: th[p + n * d + c * n:p + n * d + (c + 1) * n]
+                                                           for c, k in enumerate(re)}
+
+        def f(th):
+            b, Z, R = unpack(th)
+            eta = _eta(X, b, Z, R, directed)
+            r = M * (EY - _mean(eta, family, fp))
+            Ws = r + r.T
+            Wm = Ws / (np.sqrt(((Z[:, None] - Z[None]) ** 2).sum(-1)) + np.eye(n) + 1e-12)
+            g = [np.tensordot(X, r, ([1, 2], [0, 1])) if p else np.zeros(0),
+                 -(Wm.sum(1)[:, None] * Z - Wm @ Z).ravel()]
+            g += [r.sum(1) if k == "sender" else r.sum(0) if k == "receiver" else Ws.sum(1) for k in re]
+            return -float(_ll(eta, EY, family, fp)[M].sum()), -np.concatenate(g)
+
+        # the KL surface has local minima: start from the posterior means and from the likeliest draw
+        t = int(D["lpY"].argmax())
+        starts = [np.concatenate([D["beta"].mean(0), D["Z"].mean(0).ravel()] + [D[k].mean(0) for k in re]),
+                  np.concatenate([D["beta"][t], D["Z"][t].ravel()] + [D[k][t] for k in re])]
+        th = min((lbfgs(f, th0, iters=2000, tol=1e-10) for th0 in starts), key=lambda r: r[1])[0]
+        b, Z, R = unpack(th)
+        if d:
+            Zm = D["Z"].mean(0)
+            Z = (Z - Z.mean(0)) @ procrustes(Z, Zm - Zm.mean(0))
+        self.mkl = {"coef": dict(zip(self.names, map(float, b))),
+                    "positions": {v: tuple(map(float, Z[i])) for i, v in enumerate(self.nodes)}}
+        for k in re:
+            self.mkl[k] = {v: float(R[k][i]) for i, v in enumerate(self.nodes)}
+
+    def gof(self, samples, seed):
+        """gof.ergmm: GOF table rows (ergm.gof_rows) for networks simulated from posterior draws,
+        each from a draw picked at random; a valued network's ties are its nonzero values."""
+        from .ergm import gof_rows
+        Y, X, directed, family, fpar, re = self.model
+        if family == "normal":
+            raise GuessError("ergmGOF compares the network of ties; a normal family fit's simulated values are "
+                             "never exactly 0, so every dyad would be a tie")
+        rng = np.random.default_rng(seed)
+        n, T = len(Y), len(self.draws["beta"])
+        sims = []
+        for _ in range(int(samples)):
+            mu = _mean(self._draw_eta(rng.integers(T)), family, 1)
+            A = (rng.binomial(fpar, mu) if family == "binomial" else rng.poisson(mu) if family == "Poisson"
+                 else rng.random((n, n)) < mu).astype(float)
+            A *= ~np.eye(n, dtype=bool)
+            sims.append(A if directed else np.triu(A, 1) + np.triu(A, 1).T)
+        return gof_rows((Y != 0).astype(float), sims, directed)
+
     def diagnostics(self, session, chart=True, top=8):
         """mcmc.diagnostics: each coefficient's (and the log-likelihood's) trace and density."""
         from .ergm import _autocorr, _density
         series = [("lpY", self.draws["lpY"])] + [(nm, self.draws["beta"][:, c]) for c, nm in enumerate(self.names)]
         series += [(k, v) for k, v in self.draws.items() if k.endswith(".var") and v.ndim == 1]
+        if self.family == "normal":
+            series.append(("dispersion", self.draws["dispersion"]))
         rows = []
         for nm, x in series:
             ac1, ess = _autocorr(x)
@@ -322,8 +490,8 @@ class LatentFit:
 
 def install(session):
     @takes_formula(formula="latent")
-    def ergmm(formula, response=None, family="Bernoulli", trials=None, samples=1000, burnin=10000, interval=5,
-              seed=0, layout=True):
+    def ergmm(formula, response=None, family="Bernoulli", trials=None, priorVar=None, priorVarDf=None, samples=1000,
+              burnin=10000, interval=5, seed=0, layout=True, engine="auto"):
         """Fits a Bayesian latent space model, as statnet's latentnet ergmm:
         each node gets a position in an unseen social space and ties are
         likelier between close nodes, beside the dyad-independent ERGM terms
@@ -332,31 +500,46 @@ def install(session):
         rsender, rreceiver and rsociality add each node's random effect
         (Krivitsky et al. 2009). The posterior is sampled by MCMC with
         latentnet's default priors. Prints the coefficients' posterior
-        means, sds and 95% intervals (and the random effects' variances);
-        stores the posterior mean positions in latent0, latent1, ..., and
+        means, sds and 95% intervals (and the random effects' variances)
+        and their minimum Kullback-Leibler estimates (fit.mkl: coef,
+        positions and random effects closest to the posterior's tie
+        distribution); stores the posterior mean positions in latent0, latent1, ..., and
         with clusters the most likely one in latent_group and each
         cluster's membership probability in latent_p0, latent_p1, ...
         (pieChart([latent_p0, latent_p1, latent_p2]) draws latentnet's pie
-        plot). ergmDiagnostics(fit) draws the traces. latentSpace is the
-        quick maximum likelihood version.
+        plot). ergmDiagnostics(fit) draws the traces; ergmGOF(fit) compares
+        the degrees, shared partners and distances of networks simulated
+        from posterior draws with the observed ones (latentnet's
+        gof.ergmm). Dyad-dependent terms (mutual, triangle) enter as in
+        latentnet, through their change statistics in the observed network:
+        in effect a pseudo-likelihood. latentSpace is the quick maximum
+        likelihood version.
 
         Arguments:
             formula   euclidean(d, G=0) and the random effects, plus
-                      dyad-independent ergm terms (nodematch(group),
-                      nodefactor(leader), absdiff(age), ...)
+                      ergm terms (nodematch(group), nodefactor(leader),
+                      absdiff(age), ...; not curved ones)
             response  an edge field of counts for the binomial or Poisson
-                      family (no edge: 0)
+                      family, or of values for the normal (no edge: 0)
             family    "Bernoulli" (ties, default), "binomial" (counts out
-                      of trials=) or "Poisson" (counts)
+                      of trials=), "Poisson" (counts) or "normal" (values,
+                      Gaussian with the linear predictor as mean)
             trials    the binomial family's number of trials
+            priorVar  the normal family's prior scale for the values'
+                      variance (scaled inverse chi-squared; latentnet's
+                      fam.par prior.var)
+            priorVarDf  its degrees of freedom (prior.var.df)
             samples   posterior draws kept
             burnin    iterations dropped first, while the proposals tune
             interval  iterations between kept draws
             seed      random seed
             layout    true (default) moves the nodes to their positions
+            engine    the sampler: "auto" (default) the compiled one when
+                      there is one, "python" or "kernel"
 
-        Example: fit = ergmm(euclidean(d=2, G=3) + rreceiver)"""
-        from .ergm import MAX_NODES, coef_names, parse
+        Example: fit = ergmm(euclidean(d=2, G=3) + rreceiver)
+                 ergmm(euclidean(d=2), response=weight, family="normal", priorVar=1, priorVarDf=2)"""
+        from .ergm import MAX_NODES, coef_names, engine_used, parse, use_engine
         from .latentspace import fit as mle_fit
         f = as_formula(formula)
         lat = [t for t in f.terms if t.name in LATENT_DOCS]
@@ -383,9 +566,14 @@ def install(session):
         directed = any(e._directed for e in edges)
         if not directed and re and re != ["sociality"]:
             raise GuessError("rsender and rreceiver are for directed networks; use rsociality")
-        family = {"bernoulli": "Bernoulli", "binomial": "binomial", "poisson": "Poisson"}.get(str(family).lower())
+        family = {"bernoulli": "Bernoulli", "binomial": "binomial", "poisson": "Poisson",
+                  "normal": "normal"}.get(str(family).lower())
         if family is None:
-            raise GuessError('family is "Bernoulli", "binomial" or "Poisson"')
+            raise GuessError('family is "Bernoulli", "binomial", "Poisson" or "normal"')
+        if family == "normal" and (priorVar is None or priorVarDf is None or float(priorVar) <= 0
+                                   or float(priorVarDf) <= 0):
+            raise GuessError('family="normal" needs priorVar= and priorVarDf= (> 0), the prior scale and degrees of '
+                             "freedom of the values' variance (latentnet's fam.par)")
         if family == "binomial" and (trials is None or int(trials) < 1):
             raise GuessError('family="binomial" needs trials= (how many trials each count is out of)')
         if family != "Bernoulli" and response is None:
@@ -406,18 +594,19 @@ def install(session):
             Y[i, j] = v
             if not (directed and e._directed):
                 Y[j, i] = v
-        if family != "Bernoulli" and ((Y < 0).any() or (Y != np.round(Y)).any()):
+        if family in ("binomial", "Poisson") and ((Y < 0).any() or (Y != np.round(Y)).any()):
             raise GuessError(f"ergmm(..., response={fr.name}): counts must be whole numbers, 0 or more")
         if family == "binomial" and (Y > int(trials)).any():
             raise GuessError(f"ergmm: a count is above trials={int(trials)}")
         terms = parse(Formula(rest), g, nodes, directed) if rest else []
-        if any(t.dependent for t in terms):
-            # shortcut: dyad-independent terms only (latentnet's pseudo-likelihood for others isn't built)
-            raise GuessError("ergmm takes dyad-independent terms (nodematch, nodefactor, absdiff, ...)")
         names = coef_names(terms)
         if sum(len(t.names) for t in terms) != len(names):
             raise GuessError("ergmm takes no curved terms")
-        A0 = np.zeros((n, n))
+        dependent = [nm for t in terms if t.dependent for nm in t.names]
+        if dependent:                                 # as latentnet: their change statistics in the observed network
+            print(f"ergmm: {', '.join(dependent)} make ties depend on each other; the likelihood is in effect a "
+                  "pseudo-likelihood (each tie given the rest of the observed network), as in latentnet")
+        A0 = (Y != 0).astype(float)                    # the terms' binary versions, whatever the family
         X = [np.moveaxis(t.all(A0, directed), -1, 0) for t in terms]
         X = np.concatenate(X) if X else np.zeros((0, n, n))
         if "edges" not in names:                     # latentnet's intercept
@@ -425,12 +614,17 @@ def install(session):
             names = ["(Intercept)"] + names
         M = ~np.eye(n, dtype=bool) if directed else np.triu(np.ones((n, n), bool), 1)
         prior = default_prior(n, d, G, re, X, M, names)
+        if family == "normal":
+            prior["dispersion"], prior["dispersion.df"] = float(priorVar), float(priorVarDf)
+        fpar = float(priorVar) if family == "normal" else int(trials or 1)
         rng = np.random.default_rng(seed)
         Z0 = np.zeros((n, 0))
         if d:
-            Z0 = mle_fit((Y > 0).astype(float), np.zeros((0, n, n)), d, directed, rng)[2]
-        draws, a_node, a_grp = sample(Y, X, names, d, G, re, directed, family, int(trials or 1), prior,
-                                      int(samples), int(burnin), int(interval), rng, Z0)
+            Z0 = mle_fit(A0, np.zeros((0, n, n)), d, directed, rng)[2]
+        with use_engine(engine):
+            draws, a_node, a_grp = sample(Y, X, names, d, G, re, directed, family, fpar, prior,
+                                          int(samples), int(burnin), int(interval), rng, Z0)
+            used = engine_used()
         if d:                                         # align every draw's positions (and cluster means)
             ref = Z0 - Z0.mean(0)
             for _ in range(3):
@@ -455,8 +649,9 @@ def install(session):
         title = (f"Latent space model (ergmm): {f}\n{n} nodes, {'directed' if directed else 'undirected'}, "
                  f"{family}" + (f"({int(trials)})" if family == "binomial" else "")
                  + (f" on {fr.name}" if fr is not None else ""))
-        out = LatentFit(title, names, draws, (a_node, a_grp), nodes, re, G)
-        out.prior = prior
+        out = LatentFit(title, names, draws, (a_node, a_grp), nodes, re, G, family)
+        out.prior, out.model, out.engine = prior, (Y, X, directed, family, fpar, re), used
+        out.set_mkl()
         if d:
             Zm = draws["Z"].mean(0)
             for j in range(d):

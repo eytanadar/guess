@@ -3137,9 +3137,13 @@ fixed, so they are too small; there is no MCMC.
 **Bayesian latent space models and ERGMs.** `ergmm(euclidean(d=2, G=3) +
 rreceiver)` is latentnet's model: positions, clusters and random sender,
 receiver or sociality effects (`rsender`, `rreceiver`, `rsociality`) fitted
-together by MCMC with latentnet's priors, beside any dyad-independent ERGM
-terms (`nodematch(group)`). `response=nominations, family="binomial",
-trials=3` or `family="Poisson"` model counts. It prints the posterior means,
+together by MCMC with latentnet's priors, beside ERGM terms such as
+`nodematch(group)` (terms like `mutual` that depend on other ties make it a
+pseudo-likelihood, as in latentnet). `response=nominations,
+family="binomial", trials=3` or `family="Poisson"` model counts, and
+`family="normal", priorVar=1, priorVarDf=2` real values. `ergmGOF(fit)`
+checks the fit, and `fit.mkl` holds latentnet's minimum Kullback-Leibler
+estimates. It prints the posterior means,
 sds and 95% intervals, stores the mean positions in `latent0`, `latent1`
 and, with clusters, each node's membership probabilities in `latent_p0`,
 `latent_p1`, ... (`pieChart([latent_p0, latent_p1, latent_p2])` draws the
@@ -9108,7 +9112,7 @@ before it and compares the model's statistics, a row per transition
 
 **Arguments**
 
-- `fit`: the result of ergm(...), bergm(...) (each network from its own posterior draw, as Bergm's bgof), tergm(...) or btergm(...) (each wave simulated from the pooled coefficients, rows "<state>.degree 2"), or a model formula with coef=
+- `fit`: the result of ergm(...), bergm(...) (each network from its own posterior draw, as Bergm's bgof), ergmm(...) (likewise, as latentnet's gof.ergmm), tergm(...) or btergm(...) (each wave simulated from the pooled coefficients, rows "<state>.degree 2"), or a model formula with coef=
 - `samples`: how many networks to simulate
 - `seed`: random seed for the simulation
 - `coef`: the coefficients of a formula given as fit, one per statistic (a list, or {"edges": -2, ...})
@@ -9118,7 +9122,7 @@ before it and compares the model's statistics, a row per transition
 
 Example: ergmGOF(fit, chart=true)
 
-### `ergmm(formula, response=None, family='Bernoulli', trials=None, samples=1000, burnin=10000, interval=5, seed=0, layout=True)`
+### `ergmm(formula, response=None, family='Bernoulli', trials=None, priorVar=None, priorVarDf=None, samples=1000, burnin=10000, interval=5, seed=0, layout=True, engine='auto')`
 
 Fits a Bayesian latent space model, as statnet's latentnet ergmm:
 each node gets a position in an unseen social space and ties are
@@ -9128,27 +9132,41 @@ positions into 3 groups (Handcock, Raftery & Tantrum 2007);
 rsender, rreceiver and rsociality add each node's random effect
 (Krivitsky et al. 2009). The posterior is sampled by MCMC with
 latentnet's default priors. Prints the coefficients' posterior
-means, sds and 95% intervals (and the random effects' variances);
-stores the posterior mean positions in latent0, latent1, ..., and
+means, sds and 95% intervals (and the random effects' variances)
+and their minimum Kullback-Leibler estimates (fit.mkl: coef,
+positions and random effects closest to the posterior's tie
+distribution); stores the posterior mean positions in latent0, latent1, ..., and
 with clusters the most likely one in latent_group and each
 cluster's membership probability in latent_p0, latent_p1, ...
 (pieChart([latent_p0, latent_p1, latent_p2]) draws latentnet's pie
-plot). ergmDiagnostics(fit) draws the traces. latentSpace is the
-quick maximum likelihood version.
+plot). ergmDiagnostics(fit) draws the traces; ergmGOF(fit) compares
+the degrees, shared partners and distances of networks simulated
+from posterior draws with the observed ones (latentnet's
+gof.ergmm). Dyad-dependent terms (mutual, triangle) enter as in
+latentnet, through their change statistics in the observed network:
+in effect a pseudo-likelihood. latentSpace is the quick maximum
+likelihood version.
 
 **Arguments**
 
-- `formula`: euclidean(d, G=0) and the random effects, plus dyad-independent ergm terms (nodematch(group), nodefactor(leader), absdiff(age), ...)
-- `response`: an edge field of counts for the binomial or Poisson family (no edge: 0)
-- `family`: "Bernoulli" (ties, default), "binomial" (counts out of trials=) or "Poisson" (counts)
+- `formula`: euclidean(d, G=0) and the random effects, plus ergm terms (nodematch(group), nodefactor(leader), absdiff(age), ...; not curved ones)
+- `response`: an edge field of counts for the binomial or Poisson family, or of values for the normal (no edge: 0)
+- `family`: "Bernoulli" (ties, default), "binomial" (counts out of trials=), "Poisson" (counts) or "normal" (values, Gaussian with the linear predictor as mean)
 - `trials`: the binomial family's number of trials
+- `priorVar`: the normal family's prior scale for the values' variance (scaled inverse chi-squared; latentnet's fam.par prior.var)
+- `priorVarDf`: its degrees of freedom (prior.var.df)
 - `samples`: posterior draws kept
 - `burnin`: iterations dropped first, while the proposals tune
 - `interval`: iterations between kept draws
 - `seed`: random seed
 - `layout`: true (default) moves the nodes to their positions
+- `engine`: the sampler: "auto" (default) the compiled one when there is one, "python" or "kernel"
 
 Example: fit = ergmm(euclidean(d=2, G=3) + rreceiver)
+
+```
+ergmm(euclidean(d=2), response=weight, family="normal", priorVar=1, priorVarDf=2)
+```
 
 ### `ergmStats(formula, states=None, response=None, bipartite=None, layers=None, networks=None)`
 
@@ -13606,10 +13624,12 @@ separate fits instead). Network(w, effects) adds a second network w
 co-evolving with the first (an edge field of 0/1, or a value of the
 edge field relation), with its own rate and effects, and
 cross-network effects crprod, crprodRecip, crprodMutual,
-outActIntn, inPopIntn, fromW, to and closure on either network.
+outActIntn, inPopIntn, fromW, to and closure on either network,
+and rate effects of its own (rate(...) inside Network(...)).
 bipartite=field fits a two-mode network (people and activities):
 effects outdegree, outAct(Sqrt), inPop(Sqrt), cycle4, egoX of the
-people and altX of the activities.
+people and altX of the activities; a Behaviour of the people takes
+linear, quad, outdeg and effFrom, and egoX of it on the network.
 
 **Arguments**
 
@@ -13619,8 +13639,8 @@ people and altX of the activities.
 - `start`: an earlier fit of the same model: start from its estimates and derivatives (RSiena's prevAns)
 - `phase3`: simulations in phase 3 (standard errors, t-ratios)
 - `engine`: the simulator: "auto" (default) the compiled one when there is one here, else Python's; "python" always Python's; "kernel" the compiled one or an error
-- `missing`: per wave, the actors whose ties out are missing (they didn't answer), or an n x n matrix (true: missing); None for a complete wave. Missing ties are imputed (wave 1: none, then the last observed value)
-- `structural`: an n x n matrix in the waves' actor order, or one per wave, with RSiena's codes: 10 a tie that can't exist, 11 one that can't end (others free)
+- `missing`: per wave, the actors whose ties out are missing (they didn't answer), or an n x n matrix (true: missing); None for a complete wave. Missing ties are imputed (wave 1: none, then the last observed value). With two networks it holds for both; with groups, a list with one such entry per group (or None)
+- `structural`: an n x n matrix in the waves' actor order, or one per wave, with RSiena's codes: 10 a tie that can't exist, 11 one that can't end (others free). With two networks it holds for both; with groups, one entry per group
 - `group`: a node field: each of its values is a group of actors (ties between groups are left out), fitted together
 - `net`: with Network(w, ...): the first network's name (a 0/1 edge field or a value of relation); default: the edges that aren't in w
 - `bipartite`: a node field whose first value marks the actors of a two-mode network (the rest are its second mode); ties go from actors to the second mode, edges may be undirected
@@ -13632,9 +13652,10 @@ saom(outdegree + recip + simX(drink) + Behaviour(drink, linear + quad + avSim), 
 saom(outdegree + recip + rate(outRate), waves=["w1", "w2", "w3"], missing=[None, ["Ann"], None])
 saom(outdegree + recip + transTrip, waves=[["a1", "a2"], ["b1", "b2", "b3"]])
 saom(outdegree + recip + crprod + Network(advice, outdegree + recip + crprod + to), waves=["w1", "w2", "w3"])
+saom(outdegree + cycle4 + egoX(z) + Behaviour(z, linear + outdeg), waves=["w1", "w2", "w3"], bipartite=kind)
 ```
 
-### `saomGOF(fit, stats=None, samples=1000, seed=0, chart=False, engine='auto')`
+### `saomGOF(fit, stats=None, samples=1000, seed=0, chart=False, engine='auto', network=None, group=None)`
 
 Checks a saom(...) fit, as RSiena's sienaGOF (Lospinoso &
 Snijders 2019): it simulates every period from its observed wave
@@ -13650,18 +13671,30 @@ compares the whole distribution at once, by the Mahalanobis
 distance of the observed statistics from the simulated ones
 against the simulated networks' own distances: small p marks
 where the model misses. Degree and behaviour rows link to the
-actors they count (last wave). Returns the table.
+actors they count (last wave). Two networks: the statistics are
+of one of them (network=). A two-mode network: the actors'
+outdegrees and the second mode's indegrees. Several groups: as
+the RSiena manual advises, each group is checked on its own (rows
+name the group) and each statistic's joint p-values are combined
+over the groups by Fisher's method ("combined p") and the inverse
+normal method (printed). Returns the table.
 
 **Arguments**
 
 - `fit`: the result of saom(...)
-- `stats`: which statistics: "indegree", "outdegree", "distance", "triads", "behaviour", or a list (default: all)
+- `stats`: which statistics: "indegree", "outdegree", "distance", "triads", "behaviour", or a list (default: all; two-mode: the degrees and behaviour)
 - `samples`: how many simulated panels
 - `seed`: random seed
 - `chart`: true also draws the simulated values as boxes and the observed ones as a black line, a panel per statistic
 - `engine`: "auto", "python" or "kernel", as saom's
+- `network`: with two networks, the one to check (its name); default the first
+- `group`: with several groups, check only this one (g1, g2, ... or the group field's value)
 
 Example: saomGOF(s, chart=true)
+
+```
+saomGOF(s2, network=advice)
+```
 
 ### `saomMeta(fits, bound=10)`
 
@@ -13683,7 +13716,7 @@ effect's row. Returns the table.
 
 Example: saomMeta([fa, fb, fc])
 
-### `saomPath(fit, period=1, seed=0)`
+### `saomPath(fit, period=1, seed=0, network=None, group=None)`
 
 Plays one simulated path between two waves of a saom(...) fit,
 change by change: the graph goes back to the period's first wave
@@ -13697,13 +13730,24 @@ names them back, two-paths the tie closes, the two values of the
 behaviour, which way the friends' mean lies); they describe the
 step, they don't say which effect caused it. One run of the
 fitted model, not the observed path (which no one saw).
-loadState(wave) goes back.
+loadState(wave) goes back. Two networks: network= picks the one
+played (the other stays as it was); a two-mode network plays the
+actors' ties to the second mode; several groups: group= picks one
+(default the first).
 
 **Arguments**
 
 - `fit`: the result of saom(...) with waves=[...] (saved states)
 - `period`: which period: 1 runs from the first wave to the second
 - `seed`: random seed
+
+```
+network with two networks, the one to play (its name); default
+        the first
+group   with several groups, the one to play (g1, g2, ... or
+        the group field's value)
+```
+
 
 Example: saomPath(s, period=2) >> table
 
@@ -14179,7 +14223,11 @@ and the network it reaches is saved as a state (save + the wave's
 number: sim2, sim3, ...) for loadState, morph or ergmStats. The
 graph stays as it is; a Behaviour's field gets its simulated values
 in the saved states too. Prints, per period, how many ties (and
-behaviour steps) changed in the data and in the simulation.
+behaviour steps) changed in the data and in the simulation. Two
+networks: both are saved (each tie marked as its network's, by its
+edge field or relation); a two-mode network: ties from the actors to
+the second mode. Groups from group=field share the saved states;
+groups given as lists of waves get their own (save_g1_2, ...).
 
 **Arguments**
 
@@ -23050,6 +23098,8 @@ ergmGOF(f)
 f = ergmm(euclidean(d=2, G=3) + rreceiver)
 pieChart([latent_p0, latent_p1, latent_p2])
 ergmDiagnostics(f)
+ergmGOF(f, chart=true)
+f.mkl
 ```
 
 **Panel networks: friends over waves (SAOM, RSiena)**
@@ -23080,6 +23130,10 @@ saom(outdegree + recip, waves=[['a1', 'a2'], ['b1', 'b2', 'b3']])
 saomMeta([fa, fb, fc])
 saom(outdegree + recip + crprod + Network(advice, outdegree + recip + crprod + to), waves=['w1', 'w2', 'w3'])
 saom(outdegree + cycle4 + inPopSqrt + altX(members), waves=['w1', 'w2', 'w3'], bipartite=kind)
+saom(outdegree + cycle4 + egoX(z) + Behaviour(z, linear + quad + outdeg), waves=['w1', 'w2', 'w3'], bipartite=kind)
+saomGOF(s2, network=advice)
+saomPath(sg, group='b')
+simulateSAOM(sg)
 ```
 
 **SAOM: real panels (missing answers, joiners and leavers, fixed ties, rate effects)**
@@ -23088,6 +23142,8 @@ saom(outdegree + cycle4 + inPopSqrt + altX(members), waves=['w1', 'w2', 'w3'], b
 saom(outdegree + recip + transTrip, waves=['w1', 'w2', 'w3'], missing=[None, ['Ann', 'Bob'], None])
 saom(outdegree + recip, waves=['w1', 'w2', 'w3'], structural=M)        # M: 10 can't exist, 11 can't end
 saom(outdegree + recip + rate(outRate) + rate(egoX(age)), waves=['w1', 'w2', 'w3'])
+saom(outdegree + Network(advice, outdegree + rate(inRate)), waves=['w1', 'w2', 'w3'], missing=[None, ['Ann'], None])
+saom(outdegree + recip, waves=['w1', 'w2', 'w3'], group=classroom, missing=[[None, ['Ann'], None], None])
 ```
 
 **Box plots and density curves**

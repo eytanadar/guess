@@ -3137,9 +3137,13 @@ fixed, so they are too small; there is no MCMC.
 **Bayesian latent space models and ERGMs.** `ergmm(euclidean(d=2, G=3) +
 rreceiver)` is latentnet's model: positions, clusters and random sender,
 receiver or sociality effects (`rsender`, `rreceiver`, `rsociality`) fitted
-together by MCMC with latentnet's priors, beside any dyad-independent ERGM
-terms (`nodematch(group)`). `response=nominations, family="binomial",
-trials=3` or `family="Poisson"` model counts. It prints the posterior means,
+together by MCMC with latentnet's priors, beside ERGM terms such as
+`nodematch(group)` (terms like `mutual` that depend on other ties make it a
+pseudo-likelihood, as in latentnet). `response=nominations,
+family="binomial", trials=3` or `family="Poisson"` model counts, and
+`family="normal", priorVar=1, priorVarDf=2` real values. `ergmGOF(fit)`
+checks the fit, and `fit.mkl` holds latentnet's minimum Kullback-Leibler
+estimates. It prints the posterior means,
 sds and 95% intervals, stores the mean positions in `latent0`, `latent1`
 and, with clusters, each node's membership probabilities in `latent_p0`,
 `latent_p1`, ... (`pieChart([latent_p0, latent_p1, latent_p2])` draws the

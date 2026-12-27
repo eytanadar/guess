@@ -413,10 +413,54 @@ Status: built 2026-12-26 (`py/guess/saom.py`, `tests/test_saom.py`), checked aga
   RSiena / GUESS rates 3.30, 2.75 / 3.29, 2.77; outdegree -3.90 / -3.87 (s.e. 0.46), cycle4 0.054 /
   0.050 (0.021), inPopSqrt 0.799 / 0.798, egoX 0.250 / 0.254, altX 0.214 / 0.219; 2 s per fit
   (RSiena 3 s). With outActSqrt too neither converges (overall ratio 0.5-0.98 both).
-- Not yet: more than two networks, a two-mode network co-evolving with a one-mode one, behaviour
-  with two-mode networks, rate effects and missing/structural/composition change for the second
-  network, missing= and structural= with groups, and simulateSAOM, saomGOF and saomPath for group,
-  two-network or two-mode fits (they say so).
+- **Filled in 2026-12-27** (`py/guess/saom.py`, `saomviz.py`, `ergm_kernel.c`; `tests/test_saom.py`,
+  `tests/test_saomviz.py`), checked against RSiena 1.6.6 as above (5 seeds each, means and ranges):
+  - `simulateSAOM`, `saomGOF`, `saomPath` on group, two-network and two-mode fits. Groups: as the
+    manual (section 6.15.3) says, sienaGOF checks one group at a time (`groupName=`), then the
+    p-values are combined; `saomGOF` does each group (rows get a `group` column; `group=` picks
+    one) and adds Fisher's combination per statistic ("combined p"; the inverse normal one is
+    printed). s50 halves (outdegree, recip, transTrip, egoX/simX(alc)), joint p RSiena / GUESS:
+    group 1 indegree 0.509 (0.499-0.515) / 0.504 (0.475-0.525), outdegree 0.721 / 0.730, triads
+    0.660 / 0.675; group 2 indegree 0.249 (0.193-0.286) / 0.251 (0.218-0.293), outdegree 0.589 /
+    0.566, triads 0.098 / 0.101. 0.7-0.8 s for the three statistics on both groups (RSiena's six
+    sienaGOF calls 6.6-7.0 s after a `returnDeps=TRUE` fit). Two networks: `network=` names the one
+    checked (default the first). The synthetic friend/advice panel: friend indegree 0.920 / 0.920,
+    outdegree 0.866 / 0.863, triads 0.314 / 0.302; advice 0.699 / 0.718, 0.887 / 0.890, 0.276 /
+    0.329. Two-mode: the actors' outdegrees and the second mode's indegrees (distances and triads
+    are refused). RSiena's Indegree/OutdegreeDistribution zero the "diagonal" of the actors x
+    activities matrix (ties actor k -> activity k; its observed counts on our 40 x 12 panel equal
+    the waves' only after `diag(Y) <- 0`), so we compare under that quirk but keep the plain
+    counts: indegree 0.778 (0.741-0.803) / 0.731 (0.682-0.768), outdegree 0.520 / 0.531; 0.5 s
+    (RSiena 1.3 s). `simulateSAOM`: group=field groups share the saved states, groups given as
+    lists of waves get `sim_g1_2` and so on; both networks are saved, each tie marked by its edge
+    field or relation; two-mode ties are undirected when the waves' were. `saomPath(network=,
+    group=)` plays one network (the other stays) or one group; two-mode ties from the actors.
+  - `missing=` and `structural=` with groups: one entry per group, each as for one group. s50
+    halves with 2 + 1 missing rows and 40 structural zeros per group: targets equal RSiena's;
+    rates 4.88, 2.72, 2.67, 2.29 / 4.85, 2.73, 2.64, 2.31, outdegree -3.014 / -3.010 (s.e. 0.25),
+    recip 2.863 / 2.858, transTrip 0.904 / 0.899; 1.1 s (RSiena 2 s).
+  - A Behaviour of a two-mode network's actors: effects linear, quad, outdeg, effFrom, and egoX of
+    it on the network. The second mode's values count as missing (never in the statistics) and it
+    gets no behaviour opportunities (a mask in both samplers). A synthetic 40 x 12 panel with a
+    5-level behaviour (outdegree, inPopSqrt, egoX(z); linear, quad, outdeg): all ten targets equal
+    RSiena's; outdegree -2.546 / -2.540 (s.e. 0.38), inPopSqrt 0.544 / 0.542, egoX 0.436 / 0.439,
+    linear -0.988 / -1.000 (0.67), quad -0.407 / -0.408, outdeg 0.442 / 0.446, rates within 0.05
+    s.e.; 1.4-1.7 s (RSiena 2.5 s).
+  - The second network: `missing=` and `structural=` hold for both networks (its fixed ties are
+    masked in both samplers, its missing ties left out of its statistics), and `rate(...)` inside
+    `Network(...)` gives it rate effects (egoX, outRate, inRate on its own degrees; the kernel's
+    second-network rate is now per actor). Friend/advice with 3 missing rows and 100 structural
+    zeros: all 13 targets equal RSiena's, every estimate within 0.07 s.e. (advice transTrip 0.717 /
+    0.662, s.e. 0.85; the rest closer), 5 s (RSiena 11 s). With advice rate(egoX(v)) +
+    rate(inRate): targets equal; egoX -0.062 / -0.064 (s.e. 0.11), inRate -0.288 / -0.286 (0.35),
+    the rest within 0.05 s.e.; 8-9 s (RSiena 16 s).
+  - One-network fits, GOF, simulateSAOM and paths are bit-identical to before for a given seed on
+    both engines.
+- Not yet: more than two networks; a two-mode network co-evolving with a one-mode one (both held
+  as one n x n set would need covariates, similarity and GOF over the actors only, and RSiena's
+  mixed one-mode/two-mode cross effects); composition change with two networks; separate
+  missing=/structural= per network; behaviour effects of a two-mode network that read the second
+  mode (it has no behaviour).
 
 ### 6. Where GUESS can show more than RSiena
 - Built 2026-12-26 (`saomPath`, py/guess/saomviz.py): animate a simulated
