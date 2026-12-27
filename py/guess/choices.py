@@ -64,6 +64,7 @@ FIXED = {
     "ergmGOF.engine": ["auto", "python", "kernel"],
     "simulateERGM.engine": ["auto", "python", "kernel"],
     "saom.engine": ["auto", "python", "kernel"],
+    "saom.method": ["mom", "ml", "bayes"],
     "simulateSAOM.engine": ["auto", "python", "kernel"],
     "saomGOF.engine": ["auto", "python", "kernel"],
     "saomGOF.stats": ["indegree", "outdegree", "distance", "triads", "behaviour"],

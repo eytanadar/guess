@@ -358,7 +358,7 @@ estimates (5 seeds each unless said) as follows.
 - Two networks co-evolving (friendship and advice), and two-mode networks
   (people and activities).
 - Continuous behaviour (Niezink and Snijders 2017) and maximum likelihood or
-  Bayesian estimation: later, only if asked.
+  Bayesian estimation: later, only if asked (built 2026-12-27: see step 7).
 
 Status: built 2026-12-26 (`py/guess/saom.py`, `tests/test_saom.py`), checked against RSiena 1.6.6
 (`cond=FALSE`, 5 seeds each unless said; RSiena's data stay in the scratchpad).
@@ -484,6 +484,66 @@ Status: built 2026-12-26 (`py/guess/saom.py`, `tests/test_saom.py`), checked aga
 - Recipes: "Do friends become alike, or do alike people become friends?"
   (s50 smoking or alcohol, via the data loader), "Is reciprocity or
   transitivity driving change?" (Sampson's waves, repo data).
+
+### 7. Maximum likelihood, continuous behaviour, Bayesian estimation (the extras of step 5)
+
+Status: built 2026-12-27 (`py/guess/saomml.py`, `saom.py`, `ergm_kernel.c`; `tests/test_saom.py`,
+`web/e2e/ergmkernel.spec.ts`), checked against RSiena 1.6.6 (5 seeds each; data in the scratchpad only).
+- **Maximum likelihood** (`saom(..., method="ml", mult=5)`; RSiena's maxlike=TRUE, Snijders, Koskinen &
+  Schweinberger 2010). Each period's unobserved changes are a chain of ministeps from one wave to the
+  next; with the period's length integrated out its probability is exp(-n lam) lam^R / R! times the
+  choice probabilities, so its score is R / lam - n for the rate and the method of moments' score
+  functions for the effects. Metropolis-Hastings over such chains (our proposals, after the paper's:
+  insert or delete a no-change step, permute a stretch of 2 to 40 steps with the length adapted, insert
+  or delete a cancelling pair of identical steps; each keeps the ends), `mult` x the observed changes
+  proposals per draw (RSiena's mult); Robbins-Monro on "expected score = 0" with the observed
+  information (mean complete-data information less the scores' covariance; Louis) as its matrix; the
+  s.e. from that information, phase 3 run longer (up to 4x) if it isn't positive definite. Checked
+  exactly: on 3 actors (64 networks) the chains' mean score and information equal the finite-difference
+  gradient and Hessian of the exact log-likelihood (matrix exponential of the generator), in Python and
+  in the kernel (`saom_ml`). s50, outdegree + recip + transTrip, means RSiena / GUESS: rates 6.00, 5.06 /
+  6.15, 5.18 (0.16 and 0.12 s.e.), outdegree -2.655 / -2.652, recip 2.219 / 2.227, transTrip 0.709 / 0.708
+  (all within 0.04 s.e.); median s.e. 0.81, 0.86, 0.111, 0.181, 0.072 / 1.17, 0.85, 0.106, 0.177, 0.072 (the
+  rates' s.e. swing from seed to seed in both: 0.61-1.42 / 0.69-1.63); scores' autocorrelations 0.4-0.6 in
+  both at mult=5, overall maximum ratios 0.25-0.48 in both. 106 s per fit (RSiena 260-300 s). Not yet: a
+  behaviour (mixed chains with range limits), missing and structural values, composition change, rate
+  effects, groups, test() (each refused with a message); `saomTest(time=true)` is for method-of-moments fits.
+- **Continuous behaviour** (`Behaviour(z, avAlt + indeg, continuous=true)`; Niezink & Snijders 2017).
+  Between the network's ministeps z (centered) drifts as dz = tau (a z + d) dt + sqrt(tau) dW: a the
+  feedback, d the intercept plus the other effects' statistics per unit of z_i (avAlt, indeg, outdeg,
+  effFrom), taken at each span's start, tau a time scale per period (keys `scale z 1`); each span is the
+  linear SDE's exact Gaussian step (with RSiena's help-page example, dZ = [aZ + b] dt + dW over time tau,
+  its null-model start values agree). Targets: the squared change per period (scales), next times last
+  value (feedback), the effects' discrete statistics at the next value with the network at the start;
+  all equal RSiena's on s50 alcohol. The SDE's variance parameters (scales, feedback) get their
+  derivatives by central differences with common random numbers (their score functions sum over many
+  short steps: too noisy, and fits wandered off); the others keep score functions. Python first, then the
+  kernel (`sa_sde`, 4x faster). s50, outdegree + recip + transTrip + alcohol (centered) with avAlt, means
+  RSiena (firstg=0.1, diagonalize=0.9 as its tutorial; with the defaults one of two seeds diverged) /
+  GUESS: rates 6.54, 5.26 / 6.51, 5.26, scales 0.828, 0.990 / 0.831, 0.989, outdegree -2.649 / -2.646,
+  recip 2.423 / 2.426, transTrip 0.610 / 0.605, feedback -0.729 / -0.730, intercept 0.223 / 0.226, avAlt
+  0.747 / 0.745: all within 0.05 s.e. Median s.e. RSiena / GUESS: feedback 0.19 / 0.18, intercept 0.13 /
+  0.12, avAlt 0.34 / 0.30, scales 0.17, 0.22 / 0.20, 0.24 (RSiena's swing: scale 2 0.11-8.7, avAlt
+  0.26-0.67; ours 0.23-0.25 and 0.27-0.33). 18 s per fit (RSiena 10 s). saomGOF's "behaviour" statistic
+  for it counts actors at or below the observed deciles. Not yet: missing values, groups, two networks,
+  two-mode, absent actors, interactions, saomPath, the time test, ML.
+- **Bayesian estimation, one group** (`saom(..., method="bayes", prior=10, phase3=1000)`; Koskinen & Snijders
+  2007, RSiena's sienaBayes without the groups and random effects of Koskinen et al. 2015). One Markov
+  chain over the parameters and the periods' chains of ministeps: each iteration moves the chains as
+  method="ml" does, draws each rate from its posterior given its chain (flat prior: Gamma(ministeps + 1,
+  n)), then 5 random-walk Metropolis steps of the effects (normal prior N(0, prior^2); proposals from the
+  inverse complete-data information, scaled toward a quarter accepted in the warm-up of max(200, phase3 /
+  2) iterations); `phase3` draws kept (`fit.draws`), printed as posterior means, s.d. and 95% intervals.
+  The kernel's `saom_ml` now also returns the chain's log-probability (one replay with no proposals
+  gives the effects' likelihood). RSiena has no single-group Bayesian estimator (its manual: multilevel
+  only, now multiSiena, which isn't installable here), so we compare with RSiena's maximum likelihood on
+  s50 (outdegree + recip + transTrip, 5 seeds): posterior means rates 6.57, 5.34, outdegree -2.658, recip
+  2.249, transTrip 0.701 against RSiena's ML 6.00, 5.06, -2.655, 2.219, 0.709 (effects within 0.17 s.e.;
+  the rates' flat-prior posterior is skewed, its mean 0.3-0.6 s.e. above the MLE); median posterior s.d.
+  0.89, 0.74, 0.104, 0.177, 0.066 against RSiena's s.e. 0.81, 0.86, 0.111, 0.181, 0.072. Lag-1
+  autocorrelation of the draws 0.6-0.9 (the augmented data hold most of the information): about 70 s per
+  1000 draws. Not yet: groups and random effects (sienaBayes proper), the ML restrictions above, other
+  priors.
 
 ## Risks
 - Speed: estimation needs thousands of simulated wave-to-wave paths. Each

@@ -61,8 +61,9 @@ class _Native(_Mem):
                "vergm_new": (P, [I, I, P, I, P, I, P, P, P, P, I, D, D, D, I, P, P, P, P, U, U]),
                "vergm_run": (I, [P, I, I, P]), "vergm_delta": (None, [P, P]), "vergm_values": (None, [P, P]),
                "vergm_change": (None, [P, I, I, D, P]), "vergm_free": (None, [P]),
-               "saom_period": (I, [P, P, P, P, D, I, P, P, P, P, P, I, D, D, I, U, U, P, P, P, P, P, P, P, P, D, D]),
-               "saom_change": (I, [P, P, P, P, P, I, P])}
+               "saom_period": (I, [P, P, P, P, D, I, P, P, P, P, P, I, D, D, I, U, U, P, P, P, P, P, P, P, P, D, D, D]),
+               "saom_change": (I, [P, P, P, P, P, I, P]),
+               "saom_ml": (I, [P, P, P, D, P, P, P, P, I, I, I, U, U, P])}
         for name, (res, args) in sig.items():
             f = getattr(lib, name)
             f.restype, f.argtypes = res, args
@@ -614,7 +615,7 @@ SAOM_SLOTS = ["outdegree", "recip", "transTrip", "transTies", "cycle3", "gwespFF
               "outPopSqrt", "inAct", "inActSqrt", "outAct", "outActSqrt", "table", "egoX", "altX", "simX", "sameX",
               "egoXaltX", "inter", "cycle4", "crprod", "crprodRecip", "crprodMutual", "outActIntn", "inPopIntn",
               "fromW", "to", "closure"]
-SAOM_BEH = ["linear", "quad", "avSim", "totSim", "avAlt", "indeg", "outdeg", "effFrom"]
+SAOM_BEH = ["linear", "quad", "avSim", "totSim", "avAlt", "indeg", "outdeg", "effFrom", "feedback", "intercept"]
 
 
 class _SaomSpec:
@@ -700,7 +701,7 @@ def saom_unsupported(data, effs):
 
 
 def saom_period(data, effs, theta, lam, lz, B, x0, z0, score, rng, fixed=None, act0=None, events=(), ao=0.0,
-                ai=0.0, w0=None, lam2=None, wfixed=None, ao2=0.0, ai2=0.0):
+                ai=0.0, w0=None, lam2=None, wfixed=None, ao2=0.0, ai2=0.0, tau=0.0):
     """B runs of one period in the kernel (saom.py's _period): networks (B, n, n), behaviours
     (B, n), counts (B, 4n + 9: network and behaviour opportunities, network ones per actor,
     each actor's network rate integrated over the period, the behaviour's, the out- and
@@ -710,7 +711,8 @@ def saom_period(data, effs, theta, lam, lz, B, x0, z0, score, rng, fixed=None, a
     and the second networks reached (B, n, n, or None); fixed (n x n bool, or None): ties that can't change; act0 (n
     bool, or None): actors present at the start; events [(time, actor, joins)]; ao, ai: the
     out- and indegree rate effects' weights; w0, lam2, ao2, ai2: a second network's start, rates
-    per actor and degree rate effects' weights; wfixed (n x n bool, or None): the second network's ties that can't change. None if
+    per actor and degree rate effects' weights; wfixed (n x n bool, or None): the second network's ties that can't change;
+    tau > 0: a continuous behaviour's time scale (counts[:, 2n + 2] is then its score function). None if
     there's no kernel here."""
     from . import ergm as E
     b = backend()
@@ -733,7 +735,7 @@ def saom_period(data, effs, theta, lam, lz, B, x0, z0, score, rng, fixed=None, a
                    int(score),
                    seed & 0xFFFFFFFF, seed >> 32, p_x, p_z, p_c, p_j,
                    0 if w0 is None else b.put(np.asarray(w0, np.uint8)), 0 if lam2 is None else b.put(np.asarray(lam2, float)),
-                   p_w, 0 if wfixed is None else b.put(np.asarray(wfixed, np.uint8)), float(ao2), float(ai2))
+                   p_w, 0 if wfixed is None else b.put(np.asarray(wfixed, np.uint8)), float(ao2), float(ai2), float(tau))
         if r == -1:
             raise E.GuessError("saom: the rates grew without bound (the model may be degenerate); try fixing an effect")
         if r < 0:
@@ -746,6 +748,39 @@ def saom_period(data, effs, theta, lam, lz, B, x0, z0, score, rng, fixed=None, a
     finally:
         b.release(b.static[2])
     return X, Z, C, J, X2
+
+
+def saom_ml(data, effs, beta, lam, x0, I, J, steps, rng, lmax):
+    """saomml._mh in the kernel: steps Metropolis-Hastings proposals on a period's chain of
+    ministeps (I, J) from network x0 at the effects' weights beta and rate lam, then the
+    chain's score functions and information. Returns (I, J, score (k,), information (k, k),
+    accepted (5,), tried (5,), the chain's log-probability of its choices), or None if there's no
+    kernel here."""
+    from . import ergm as E
+    b = backend()
+    if b is None:
+        return None
+    sp = _saom_spec(data, effs)
+    k, R = len(beta), len(I)
+    cap = 2 * R + 2 * steps + 64
+    E.check_time()
+    seed = int(rng.integers(2 ** 63))
+    spec, dat = b.statics(sp, lambda: (sp.spec, sp.data))
+    try:
+        pad = np.zeros(cap - R, np.int32)
+        p_i, p_j = b.put(np.concatenate([np.asarray(I, np.int32), pad])), b.put(np.concatenate([np.asarray(J, np.int32), pad]))
+        p_n, p_o = b.put(np.array([R], np.int32)), b.put(np.zeros(k + k * k + 11))
+        r = b.call("saom_ml", spec, dat, b.put(np.asarray(beta, float)), float(lam), b.put(np.asarray(x0, np.uint8)),
+                   p_i, p_j, p_n, cap, int(steps), int(lmax), seed & 0xFFFFFFFF, seed >> 32, p_o)
+        if r < 0:
+            raise MemoryError("the ERGM kernel ran out of memory")
+        R = int(b.read(p_n, np.int32, 1)[0])
+        I, J = b.read(p_i, np.int32, R), b.read(p_j, np.int32, R)
+        out = b.read(p_o, float, k + k * k + 11)
+    finally:
+        b.release(b.static[2])
+    return (I, J, out[:k], out[k:k + k * k].reshape(k, k), out[k + k * k:k + k * k + 5], out[k + k * k + 5:-1],
+            float(out[-1]))
 
 
 def saom_change(data, effs, x, z, i, w=None):

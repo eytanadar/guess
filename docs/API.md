@@ -6484,7 +6484,7 @@ and the schemes of survey and measurement studies (Crane 2018, ch. 3):
 
 Example: sampleGraph(100)
 
-### `saom(formula, waves=None, seed=0, start=None, phase3=1000, engine='auto', missing=None, structural=None, group=None, net=None, bipartite=None)`
+### `saom(formula, waves=None, seed=0, start=None, phase3=1000, engine='auto', missing=None, structural=None, group=None, net=None, bipartite=None, method='mom', mult=5, prior=10)`
 
 Fits a stochastic actor-oriented model to panel network data, as
 RSiena's siena07: between waves, actors get chances to change one
@@ -6528,10 +6528,29 @@ bipartite=field fits a two-mode network (people and activities):
 effects outdegree, outAct(Sqrt), inPop(Sqrt), cycle4, egoX of the
 people and altX of the activities; a Behaviour of the people takes
 linear, quad, outdeg and effFrom, and egoX of it on the network.
+method="ml" estimates by maximum likelihood instead (RSiena's
+maxlike=TRUE; Snijders, Koskinen & Schweinberger 2010): it samples
+chains of ministeps that lead from each wave to the next
+(Metropolis-Hastings) and solves "expected score = 0"; standard
+errors come from the observed information. Slower than the method
+of moments; one network without a behaviour, missing or structural
+ties, joiners and leavers, rate effects or test() for now.
+method="bayes" samples the posterior instead (Koskinen &
+Snijders 2007; RSiena's sienaBayes, one group): the same chains of
+ministeps and the parameters in one Markov chain, a normal prior
+with s.d. prior on the effects and a flat one on the rates; prints
+posterior means, s.d. and 95% intervals (fit.draws holds the
+draws). Same restrictions as "ml".
+Behaviour(z, avAlt + indeg, continuous=true) makes z continuous
+(Niezink & Snijders 2017): between the network's ministeps it
+drifts as the SDE dz = tau (feedback z + intercept + effects) dt
++ sqrt(tau) dW, with a time scale tau per period ("scale z 1",
+...); feedback and intercept are always in, and the effects are
+avAlt, indeg, outdeg and effFrom(v).
 
 **Arguments**
 
-- `formula`: the effects joined by +, e.g. outdegree + recip + transTrip + simX(smoke); include outdegree; and Behaviour(z, linear + quad + ...) for a behaviour
+- `formula`: the effects joined by +, e.g. outdegree + recip + transTrip + simX(smoke); include outdegree; and Behaviour(z, linear + quad + ...) for a behaviour (continuous=true inside it for a continuous one)
 - `waves`: saved states in time order (directed ties; an actor not in a state is absent then); default: the graph from makeFromWaves, whose node spells [a, b) make an actor present from a to b - 1 in waves from 0 (so [0.5, 3) joins halfway between the first two waves)
 - `seed`: random seed
 - `start`: an earlier fit of the same model: start from its estimates and derivatives (RSiena's prevAns)
@@ -6542,6 +6561,9 @@ linear, quad, outdeg and effFrom, and egoX of it on the network.
 - `group`: a node field: each of its values is a group of actors (ties between groups are left out), fitted together
 - `net`: with Network(w, ...): the first network's name (a 0/1 edge field or a value of relation); default: the edges that aren't in w
 - `bipartite`: a node field whose first value marks the actors of a two-mode network (the rest are its second mode); ties go from actors to the second mode, edges may be undirected
+- `method`: "mom" (default) the method of moments; "ml" maximum likelihood; "bayes" the posterior (phase3= draws kept)
+- `mult`: with method="ml": Metropolis-Hastings proposals per draw of each period's chain, as a multiple of the ties that changed (RSiena's mult); raise it when the fit's note says the scores' autocorrelation is above 0.4
+- `prior`: with method="bayes": the s.d. of the effects' normal prior (mean 0)
 
 Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])
 
@@ -6551,6 +6573,9 @@ saom(outdegree + recip + rate(outRate), waves=["w1", "w2", "w3"], missing=[None,
 saom(outdegree + recip + transTrip, waves=[["a1", "a2"], ["b1", "b2", "b3"]])
 saom(outdegree + recip + crprod + Network(advice, outdegree + recip + crprod + to), waves=["w1", "w2", "w3"])
 saom(outdegree + cycle4 + egoX(z) + Behaviour(z, linear + outdeg), waves=["w1", "w2", "w3"], bipartite=kind)
+saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], method="ml")
+saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], method="bayes", phase3=2000)
+saom(outdegree + recip + egoX(mood) + Behaviour(mood, avAlt, continuous=true), waves=["w1", "w2", "w3"])
 ```
 
 ### `saomGOF(fit, stats=None, samples=1000, seed=0, chart=False, engine='auto', network=None, group=None)`
@@ -16002,6 +16027,9 @@ saom(s.model + inPopSqrt, waves=['w1', 'w2', 'w3'])
 saom(outdegree + recip + transTrip + egoX(drink) + altX(drink) + simX(drink) + Behaviour(drink, linear + quad + avSim), waves=['w1', 'w2', 'w3'])
 simulateSAOM(s)
 saomPath(s, period=1) >> table
+saom(outdegree + recip + transTrip, waves=['w1', 'w2', 'w3'], method='ml')
+saom(outdegree + recip + transTrip, waves=['w1', 'w2', 'w3'], method='bayes')
+saom(outdegree + recip + egoX(mood) + Behaviour(mood, avAlt, continuous=true), waves=['w1', 'w2', 'w3'])
 ```
 
 **SAOM: test effects and check the fit**

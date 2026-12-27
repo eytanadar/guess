@@ -2263,6 +2263,8 @@ def term_options(name, kind="terms", valued=None):
     if kind == "latent" and name in ("euclidean", "rsender", "rreceiver", "rsociality"):
         from .ergmm import LATENT_KEYWORDS
         return LATENT_KEYWORDS.get(name, ())
+    if kind == "saom" and name == "Behaviour":
+        return ("continuous",)
     if kind == "btergm" and name in ("memory", "delrecip", "timecov"):
         from .btergm import BTERGM_KEYWORDS
         return BTERGM_KEYWORDS[name]

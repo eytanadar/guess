@@ -32,6 +32,14 @@ test("saom runs its ministeps in the WebAssembly kernel", async ({ page }) => {
     + "print(s.engine, s.coef['recip'] > 0, 'compiled sampler' in repr(s))");
   expect(await lastError(page)).toBeNull();
   await expect(page.locator(".cell").last()).toContainText("kernel True True");
+  // maximum likelihood's Metropolis-Hastings chains (saom_ml) and a continuous behaviour's SDE (sa_sde)
+  await run(page, "m = saom(outdegree + recip, waves=['w1', 'w2', 'w3'], seed=1, phase3=100, method='ml')\n"
+    + "Node.mood = 0.0\nfor k in [1, 2, 3]:\n    loadState('w%d' % k)\n    for i, v in enumerate(g.nodes):\n        v.mood = (i * k) % 7 / 3.0\n"
+    + "    saveState('w%d' % k)\n"
+    + "c = saom(outdegree + recip + Behaviour(mood, avAlt, continuous=true), waves=['w1', 'w2', 'w3'], seed=1, phase3=100)\n"
+    + "print(m.engine, c.engine, m.coef['recip'] > 0)");
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText("kernel kernel True");
 });
 
 // ergmm's latent space sampler (py/guess/kernel/latent_kernel.c, linked into the same .wasm); R's latentnet

@@ -228,6 +228,22 @@ Python sampler before:
 Models without these features keep their speed (1.8–2.1 s). The `.wasm` is
 now 56.7 KB (55.8 KB before).
 
+SAOM extras (2026-12-27, docs/SAOM_PLAN.md step 7): `saom_ml` runs maximum
+likelihood's Metropolis-Hastings proposals on one period's chain of ministeps
+(the chain passed in and out as two int32 arrays; the network before any step
+found by toggling from a cursor, since toggles undo themselves; each step's
+log-probability cached) and returns the chain's score functions, complete-data
+information and log-probability; `sa_util` (the utilities half of `sa_net`,
+split out with the same arithmetic) serves both. A continuous behaviour's SDE
+(`sa_sde`, Gaussian draws by Marsaglia's polar method) runs between events in
+`saom_period` when its new last argument tau > 0. Method-of-moments fits are
+byte for byte as before (s50 network, co-evolution and Python-sampler rate
+fits and a GOF compared against the previous build). The `.wasm` is now 87.0 KB.
+Python first, then compiled where profiling said so: s50 ML would take about 35
+minutes in Python's sampler (0.74 ms per proposal, 0.8 s per draw, against 35 us
+and 40 ms compiled); the
+continuous behaviour's fit took 125 s in Python and 18 s compiled.
+
 ### 5. ergmm's latent space sampler
 
 **Status (built 2026-12-27).** Profiling showed `ergmm.sample` itself was 98%

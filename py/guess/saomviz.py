@@ -64,6 +64,9 @@ def install(session):
         gl, data = parts[0][:2]
         net = which_net(data, network, "saomPath")
         M, bh = len(data.Y) - 1, data.beh
+        if bh is not None and bh.cont:
+            # shortcut: ministeps only; a continuous behaviour's path (timed values between them) when someone needs it
+            raise GuessError("saomPath plays ministeps; a continuous behaviour has none (it moves all the time)")
         if period not in range(1, M + 1):
             raise GuessError(f"period should be 1 to {M}")
         m = period - 1

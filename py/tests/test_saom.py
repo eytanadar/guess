@@ -1047,3 +1047,214 @@ def test_second_network_rate_effects():
         and zp[5] == (dW.sum(1) * w.sum(0)).sum() and zp[2] == (np.abs(data.Y[1] - x).sum(1) * x.sum(1)).sum()
     theta = np.array([3.0, 2.5, 0.1, 0.8, 0.15, -0.1, -1.2, 0.8, -1.0, 0.6])
     _engines(data, rates, effs, theta, seed=9)
+
+
+# ---- maximum likelihood (method="ml") ----------------------------------------------------------
+
+def _exact_loglik(effs, theta, x0, x1):
+    """log P(x1 at time 1 | x0 at 0) of a tiny network: the matrix exponential of the generator
+    over all its networks (Taylor series after scaling, then squaring)."""
+    import itertools
+    n = len(x0)
+    dy = [(i, j) for i in range(n) for j in range(n) if i != j]
+    states = list(itertools.product([0, 1], repeat=len(dy)))
+    Q = np.zeros((len(states), len(states)))
+    for a, st in enumerate(states):
+        X = np.zeros((n, n))
+        X[tuple(np.array(dy).T)] = st
+        for i in range(n):
+            R = S._Row(X[None], np.array([i]), X.sum(0)[None], X.sum(1)[None])
+            d = 1 - 2 * R.xi
+            d[0, i] = 0
+            U = sum(b * e.row(R)[0] * d[0] for b, e in zip(theta[1:], effs))
+            P = np.exp(U - U.max())
+            P /= P.sum()
+            for j in range(n):
+                if j != i:
+                    t = list(st)
+                    t[dy.index((i, j))] ^= 1
+                    Q[a, states.index(tuple(t))] += theta[0] * P[j]
+        Q[a, a] = -Q[a].sum()
+    s = 8
+    B, E, T = Q / 2 ** s, np.eye(len(Q)), np.eye(len(Q))
+    for k in range(1, 20):
+        T = T @ B / k
+        E = E + T
+    for _ in range(s):
+        E = E @ E
+    key = lambda x: states.index(tuple(int(x[i, j]) for i, j in dy))     # noqa: E731
+    return math.log(E[key(x0), key(x1)])
+
+
+@pytest.mark.parametrize("engine", ["python", "kernel"])
+def test_ml_chains_give_the_exact_score_and_information(engine):
+    """The Metropolis-Hastings chains between two waves of 3 actors: their mean complete-data
+    score is the gradient of the exact log-likelihood (Fisher's identity), and the mean information
+    less the scores' covariance is its negative Hessian (Louis), both by finite differences."""
+    from guess import saomml as ML
+    from guess.ergm import use_engine
+    if engine == "kernel":
+        kernel()
+    x0 = np.array([[0, 1, 0], [0, 0, 0], [1, 0, 0]], float)
+    x1 = np.array([[0, 1, 1], [1, 0, 0], [0, 0, 0]], float)
+    data = S.Data(["a", "b", "c"], [x0, x1], None, None, ["w1", "w2"])
+    data.constrain([x0, x1])
+    _r, effs = S.effects("outdegree + recip", data)
+    theta, h, E3 = np.array([1.5, -0.5, 0.8]), 1e-4, np.eye(3) * 1e-4
+    f = lambda th: _exact_loglik(effs, th, x0, x1)     # noqa: E731
+    grad = np.array([(f(theta + e) - f(theta - e)) / (2 * h) for e in E3])
+    hess = np.array([[(f(theta + a + b) - f(theta + a - b) - f(theta - a + b) + f(theta - a - b)) / (4 * h * h)
+                      for b in E3] for a in E3])
+    rng = np.random.default_rng(1)
+    with use_engine(engine):
+        ch = ML.Chains(data, rng, 5)
+        ch.steps = [20]
+        for _ in range(100):
+            ML.draw(data, effs, theta, ch, rng)
+        Ss, Hs = map(np.array, zip(*[ML.draw(data, effs, theta, ch, rng) for _ in range(3000)]))
+    assert np.allclose(Ss.mean(0), grad, atol=0.1), (Ss.mean(0), grad)
+    assert np.allclose(Hs.mean(0) - np.cov(Ss.T, bias=True), -hess, atol=0.15), (Hs.mean(0) - np.cov(Ss.T), -hess)
+
+
+def test_ml_kernel_matches_python_step_probabilities():
+    """The kernel's chain (score functions and information) against path_eval's on the same chain."""
+    from guess import saomml as ML
+    k = kernel()
+    x, v, _w, data = toy(n=9, seed=2)
+    x1 = np.where(np.random.default_rng(3).random(x.shape) < 0.2, 1 - x, x) * (1 - np.eye(9))
+    data.constrain([x, x1])
+    _r, effs = S.effects("outdegree + recip + transTrip + creation(inPop) + maintenance(transTies) + egoX(v) + "
+                         "gwespFF + recip:egoX(v)", data)
+    beta = np.array([-1.0, 1.2, 0.3, -0.2, 0.4, 0.3, 0.2, -0.5])
+    ch = ML.Chains(data, np.random.default_rng(0), 5)
+    I, J, s, H, _a, tried, ll = k.saom_ml(data, effs, beta, 2.0, x, *ch.paths[0], 300, np.random.default_rng(4), 10)
+    assert tried.sum() == 300 and (ML._state(x, I, J, len(I)) == x1).all()
+    lp, s2, H2 = ML.path_eval(effs, beta, x, I, J, info=True)
+    assert np.allclose(s, s2) and np.allclose(H, H2) and ll == pytest.approx(lp.sum())
+
+
+def test_ml_fit_recovers_a_simulated_panels_effects():
+    kernel()
+    n, rng = 16, np.random.default_rng(3)
+    x = (rng.random((n, n)) < 0.2).astype(float)
+    np.fill_diagonal(x, 0)
+    v = rng.integers(0, 2, n).astype(float)
+    data = S.Data([str(k) for k in range(n)], [x, x], lambda nm: list(v), None, ["a", "b"])
+    rates, effs = S.effects("outdegree + recip + altX(v)", data)
+    truth = np.array([4.0, -1.4, 1.5, 0.8])
+    waves = [x]
+    for _ in range(2):
+        data.Y = [waves[-1], waves[-1]]
+        waves.append(S.simulate(data, rates, effs, truth, 1, rng, keep=True)[2][0][0])
+    data.constrain(waves)
+    from guess import saomml as ML
+    theta, cov, info, t, overall, _n, notes = ML.estimate_ml(data, effs, np.array([4.0, 4.0, -1.0, 0.0, 0.0]),
+                                                             np.ones(5, bool), np.random.default_rng(1), n3=300)
+    se = np.sqrt(np.diag(cov))
+    assert overall < 0.35 and (np.abs(t) < 0.25).all(), (overall, t)
+    assert (np.abs(theta[2:] - truth[1:]) < 2.5 * se[2:]).all(), (theta, se)
+    assert np.allclose(cov @ info, np.eye(5), atol=1e-8) and "Metropolis-Hastings" in notes[-1]
+
+
+def test_ml_fit_in_the_session():
+    kernel()
+    s = sampson()
+    f = ev(s, f"saom(outdegree + recip + fix(transTrip, 0.2), {W}, seed=1, method='ml', phase3=200)")
+    assert f.method == "ml" and "maximum likelihood" in repr(f) and f.se["fix(transTrip, 0.2)"] is None
+    assert f.coef["recip"] > 0 and f.coef["outdegree"] < 0 and all(e > 0 for k, e in f.se.items() if "fix" not in k)
+    assert s.run("simulateSAOM(__r, seed=2)"), s.rec.of("error")
+    g = ev(s, f"saom(outdegree + recip + fix(transTrip, 0.2), {W}, seed=2, method='ml', phase3=100, start=__r)")
+    assert abs(g.coef["recip"] - f.coef["recip"]) < f.se["recip"]
+    for code, msg in [(f"saom(outdegree + recip, {W}, method='mle')", 'method= is "mom"'),
+                      (f"saom(outdegree + recip + rate(outRate), {W}, method='ml')", "doesn't handle rate effects"),
+                      (f"saom(outdegree + test(recip), {W}, method='ml')", "test()"),
+                      (f"saom(outdegree + recip, {W}, method='ml', missing=[None, ['Ambrose'], None])", "missing ties"),
+                      ("saomTest(f, time=true)", "method-of-moments")]:
+        s.ns["f"] = f
+        assert not s.run(code), code
+        assert msg in s.rec.of("error")[-1]["summary"], (code, s.rec.of("error")[-1]["summary"])
+
+
+# ---- continuous behaviour (Behaviour(..., continuous=true)) ---------------------------------------
+
+def test_continuous_behaviour_targets_scores_and_engines():
+    """RSiena's targets for a continuous behaviour (checked on s50's alcohol: 37, 45, 86.79, 11.67
+    and 53.91 there): its squared change per period (the time scales), next times last value
+    (feedback), the next values (intercept) and the next value times the effect's statistic per
+    unit of z (avAlt: the mean of the alters' next values, ties at the start). Both engines agree and
+    every score function has mean 0."""
+    x0, v, _w, data = toy(n=10, seed=5)
+    rng = np.random.default_rng(2)
+    x1 = np.where(rng.random(x0.shape) < 0.15, 1 - x0, x0) * (1 - np.eye(10))
+    zs = [rng.normal(0, 1, 10) for _ in range(2)]
+    data = S.Data(data.names, [x0, x1], data._values, None, ["a", "b"], lambda nm: [list(z) for z in zs])
+    data.constrain([x0, x1])
+    rates, effs = S.effects("outdegree + recip + egoX(z) + Behaviour(z, avAlt + indeg, continuous=true)", data)
+    assert [e.key for e in effs][3:] == ["z: feedback", "z: intercept", "z: avAlt", "z: indeg"]
+    mean = np.mean([z.mean() for z in zs])
+    a, b = zs[0] - mean, zs[1] - mean
+    zp = S._stats(data, rates, effs, 0, x1[None], zs[1][None])[0]
+    av = (x0 @ b) / np.maximum(x0.sum(1), 1)
+    assert np.allclose(zp[[1, 5, 6, 7, 8]], [((b - a) ** 2).sum(), (b * a).sum(), b.sum(), (b * av).sum(),
+                                            (b * x0.sum(0)).sum()])
+    _engines(data, rates, effs, np.array([3.0, 0.8, -1.0, 1.0, 0.3, -0.6, 0.2, 0.5, 0.1]), B=2000, seed=3)
+
+
+def test_continuous_behaviour_fit_in_the_session():
+    kernel()
+    s = behaviour_sampson()
+    assert s.run("addNodeField('q', DOUBLE, 0.0)\nfor k in [1, 2, 3]:\n    loadState('w%d' % k)\n"
+                 "    for i, v in enumerate(g.nodes):\n        v.q = v.z + 0.37 * ((i * k) % 5) - 0.1 * k\n"
+                 "    saveState('w%d' % k)"), s.rec.of("error")
+    f = ev(s, f"saom(outdegree + recip + egoX(q) + Behaviour(q, avAlt, continuous=true), {W}, seed=1, phase3=200)")
+    assert f.keys[2:4] == ["scale q 1", "scale q 2"] and "q: feedback" in f.keys and f.engine == "kernel"
+    assert f.coef["q: feedback"] < 0 and f.maxratio < 0.3 and all(e > 0 for e in f.se.values())
+    assert "q scale period 1" in repr(f)
+    gof = ev(s, "saomGOF(__r, 'behaviour', samples=50)")
+    assert len(gof) == 9
+    for code, msg in [(f"saom(outdegree + Behaviour(q, quad, continuous=true), {W})", "isn't for a continuous behaviour"),
+                      (f"saom(outdegree + Behaviour(z, feedback), {W})", "is for a continuous behaviour"),
+                      (f"saom(outdegree + Behaviour(q, avAlt, continuous=true), {W}, method='ml')", "a behaviour"),
+                      (f"saom(outdegree + Behaviour(q, avAlt), {W})", "integer values"),
+                      ("saomPath(f)", "continuous behaviour has none")]:
+        s.ns["f"] = f
+        assert not s.run(code), code
+        assert msg in s.rec.of("error")[-1]["summary"], (code, s.rec.of("error")[-1]["summary"])
+
+
+# ---- Bayesian estimation (method="bayes") ------------------------------------------------------
+
+def test_bayes_posterior_agrees_with_ml_on_a_simulated_panel():
+    """With a vague prior the posterior mean is near the maximum likelihood estimate and the
+    posterior s.d. near its standard error."""
+    from guess import saomml as ML
+    kernel()
+    n, rng = 16, np.random.default_rng(3)
+    x = (rng.random((n, n)) < 0.2).astype(float)
+    np.fill_diagonal(x, 0)
+    data = S.Data([str(k) for k in range(n)], [x, x], None, None, ["a", "b"])
+    rates, effs = S.effects("outdegree + recip", data)
+    waves = [x]
+    for _ in range(2):
+        data.Y = [waves[-1], waves[-1]]
+        waves.append(S.simulate(data, rates, effs, np.array([4.0, -1.4, 1.5]), 1, rng, keep=True)[2][0][0])
+    data.constrain(waves)
+    start, free = np.array([4.0, 4.0, -1.0, 0.0]), np.ones(4, bool)
+    ml, cov, *_x = ML.estimate_ml(data, effs, start, free, np.random.default_rng(1), n3=300)
+    mean, pcov, draws, notes = ML.estimate_bayes(data, effs, start, free, np.random.default_rng(2), n3=1500)
+    se, sd = np.sqrt(np.diag(cov)), np.sqrt(np.diag(pcov))
+    assert draws.shape == (1500, 4) and "Posterior from 1500 draws" in notes[0]
+    assert (np.abs(mean[2:] - ml[2:]) < 0.6 * se[2:]).all(), (mean, ml, se)
+    assert (np.abs(sd[2:] / se[2:] - 1) < 0.4).all(), (sd, se)
+
+
+def test_bayes_fit_in_the_session():
+    kernel()
+    s = sampson()
+    f = ev(s, f"saom(outdegree + recip, {W}, seed=1, method='bayes', phase3=200, prior=5)")
+    text = repr(f)
+    assert f.method == "bayes" and "Bayesian" in text and "Posterior means" in text and "Convergence" not in text
+    assert f.draws.shape == (200, 4) and "recip: 95% interval" in text and "N(0, 5^2)" in text
+    assert f.coef["recip"] > 0 and all(e > 0 for e in f.se.values())
+    assert not s.run(f"saom(outdegree + recip + rate(outRate), {W}, method='bayes')")
+    assert 'method="bayes" doesn\'t handle rate effects' in s.rec.of("error")[-1]["summary"]
