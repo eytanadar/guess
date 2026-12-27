@@ -429,7 +429,7 @@ contacts than you
 <div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;school-contacts-SIMULATED.gdf&quot;</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>mine <span class="op">=</span> g.nodes.degree.avg</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>theirs <span class="op">=</span> <span class="bu">sum</span>(n.getNeighbors().degree.avg <span class="cf">for</span> n <span class="kw">in</span> g.nodes) <span class="op">/</span> <span class="bu">len</span>(g.nodes)</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="bu">round</span>(mine, <span class="dv">1</span>), <span class="bu">round</span>(theirs, <span class="dv">1</span>)</span></code></pre></div>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>{<span class="st">&quot;mean contacts&quot;</span>: <span class="bu">round</span>(mine, <span class="dv">1</span>), <span class="st">&quot;their contacts&#39; mean&quot;</span>: <span class="bu">round</span>(theirs, <span class="dv">1</span>)} <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p><strong>How it works.</strong> The average person here has 16.6
 contacts, but the average contact of a person has 19.9. That’s the
 <em>friendship paradox</em> (Feld 1991): well-connected people appear in
@@ -714,7 +714,7 @@ what a model that ignores the contact network gets wrong.</p>
 <div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;school-contacts-SIMULATED.gdf&quot;</span>)</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>counts <span class="op">=</span> spread([p001], <span class="st">&quot;SIR&quot;</span>, beta<span class="op">=</span><span class="fl">0.03</span>, gamma<span class="op">=</span><span class="fl">0.2</span>, seed<span class="op">=</span><span class="dv">1</span>, show<span class="op">=</span>false)</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>fit <span class="op">=</span> fitEpidemic()</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>fit.R0, <span class="dv">1</span> <span class="op">/</span> fit.gamma</span></code></pre></div>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>{<span class="st">&quot;R0&quot;</span>: fit.R0, <span class="st">&quot;days infectious&quot;</span>: <span class="dv">1</span> <span class="op">/</span> fit.gamma} <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p><strong>How it works.</strong> <code>fitEpidemic()</code> with no
 argument takes <code>infected_at</code> from the last
 <code>spread</code>, counts new cases a day, and fits the textbook SIR
@@ -1094,7 +1094,7 @@ pick someone who isn’t a hub but sits next to several:</p>
 <span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>dose <span class="op">=</span> <span class="bu">round</span>(<span class="fl">0.2</span> <span class="op">*</span> <span class="bu">len</span>(g.nodes))</span>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>collectiveInfluence()</span>
 <span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>outbreaks(<span class="dv">300</span>, beta<span class="op">=</span><span class="fl">0.03</span>, gamma<span class="op">=</span><span class="fl">0.2</span>, immune<span class="op">=</span>highest(ci, dose), show<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>dismantle(<span class="st">&quot;ci&quot;</span>, show<span class="op">=</span><span class="va">False</span>)[<span class="st">&quot;removed&quot;</span>], dismantle(<span class="st">&quot;degree&quot;</span>, show<span class="op">=</span><span class="va">False</span>)[<span class="st">&quot;removed&quot;</span>]</span></code></pre></div>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>{<span class="st">&quot;removed, by ci&quot;</span>: dismantle(<span class="st">&quot;ci&quot;</span>, show<span class="op">=</span><span class="va">False</span>)[<span class="st">&quot;removed&quot;</span>], <span class="st">&quot;removed, by degree&quot;</span>: dismantle(<span class="st">&quot;degree&quot;</span>, show<span class="op">=</span><span class="va">False</span>)[<span class="st">&quot;removed&quot;</span>]} <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p>In this school it makes no difference. Of the 51 people it picks, 41
 are among the 51 with the most contacts, and outbreaks average 15 people
 against 14. It is designed to break a network into pieces, and
@@ -1673,7 +1673,7 @@ Should they look <em>forward</em>, for the people this case may have
 infected, or <em>backward</em>, for whoever infected them?</p>
 <div class="sourceCode" id="cb36"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;outbreak-transmissions-SIMULATED.csv&quot;</span>, <span class="st">&quot;outbreak-cases-SIMULATED.csv&quot;</span>, directed<span class="op">=</span>true)</span>
 <span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>o <span class="op">=</span> offspring(show<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a><span class="bu">round</span>(o.R, <span class="dv">2</span>), <span class="bu">round</span>(g.edges.node1.offspring.avg, <span class="dv">1</span>)</span></code></pre></div>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>{<span class="st">&quot;R&quot;</span>: <span class="bu">round</span>(o.R, <span class="dv">2</span>), <span class="st">&quot;infector&#39;s offspring&quot;</span>: <span class="bu">round</span>(g.edges.node1.offspring.avg, <span class="dv">1</span>)} <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p>A typical case infected 0.88 people (R over the whole outbreak). The
 person who infected a typical case had infected 5.6. That’s the
 friendship paradox once more: a case is most likely to come from a large

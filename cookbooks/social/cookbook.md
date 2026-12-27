@@ -439,7 +439,7 @@ treeLayout(root)
 camp >> color({"yes": "#2a9d8f", "no": "#e76f51", "none": "#8d99ae"})   # the same colors in every recipe
 g.edges.color = "120,120,120,90"
 dagLevel()
-root.text, len(g.nodes), len(set(author)), max(dag_level)
+{"root post": root.text, "posts": len(g.nodes), "authors": len(set(author)), "deepest level": max(dag_level)} >> table
 ```
 
 ![The longest thread as a tree, colored by each author's camp](img/soc-thread.png)

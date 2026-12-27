@@ -25,7 +25,8 @@ import traceback
 from . import colors, compiler, igr, multiedges, runtime, sandbox
 from . import colors as colors_mod
 from .model import (DEADLINE, EDGE, NODE, DistinctValues, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Journal,
-                    Node, TimeLimitReached, at_line, check_time, progress_start)
+                    Node, TimeLimitReached, _AT, QUIET, _Quiet, at_line, check_time,
+                    progress_start)
 from .visuals import ConvexHull
 from .groups import matrix_record
 from .messages import Message
@@ -121,6 +122,7 @@ class Session:
         self.ns["__gnot__"] = self._gnot
         self.ns["__gfstr__"] = fstring
         self.ns["__at__"] = at_line
+        self.ns["__quiet__"] = _Quiet
         self.ns["print"] = self._print
         from . import commands
         commands.install(self)
@@ -149,6 +151,8 @@ class Session:
         messages.install(self)
         from . import inference, egostats, cohesion   # UCINET-style tests, ego composition, cohesion
         inference.install(self)
+        from . import statrows                         # fit >> table rows, compareModels([...])
+        statrows.install(self)
         egostats.install(self)
         cohesion.install(self)
         from . import snaextra                         # sna: Gil-Schmidt, prestige, flow/load, consensus, bbnam
@@ -744,7 +748,7 @@ class Session:
     def _run(self, source, interactive, filename):
         old_out, old_err = sys.stdout, sys.stderr
         sys.stdout = sys.stderr = _Writer(self)
-        ok = True
+        ok, untagged = True, self.emit
         try:
             names, imports = set(), set()
             # the console's ring follows the running line: markers only in a console cell's own code
@@ -761,11 +765,18 @@ class Session:
             if self._run_depth <= 1:         # the outer run sets the clock; nested runs share it
                 limit = getattr(self, "time_limit", 0)
                 DEADLINE[0] = (time.monotonic() + limit, limit) if limit else None
+                QUIET[0] = 0
             if ring:
                 progress_start(self.emit)
                 g = self.graph
                 self.emit({"type": "cellStart", "n": len(g._nodes), "m": len(g._edges),
                            "igraph": bool(igr.ENABLED[0] and "igraph" in sys.modules)})
+
+                def tagged(m):          # output says which top-level line made it (the console's line labels)
+                    if _AT["top"] is not None and m.get("type") in ("out", "text", "error"):
+                        m["at"] = _AT["top"]
+                    untagged(m)
+                self.emit = tagged
             exec(code, self.ns)
             if self.log_lines is not None and interactive:
                 self.log_lines.append(ai_redact(getattr(self, "_recorded", source)))
@@ -778,6 +789,7 @@ class Session:
             self.emit(self._error_message(e, _format_exception(e), filename))
         finally:
             sys.stdout, sys.stderr = old_out, old_err
+            self.emit = untagged
             if self._run_depth <= 1:
                 DEADLINE[0] = None
                 progress_start(None)
@@ -1507,7 +1519,7 @@ class Session:
         states and styles, for the Variables panel."""
         import types
         out = []
-        hidden = set(runtime.HELPERS) | {"__name__", "__builtins__", "__display__", "__display_attr__", "__gnot__", "__gfstr__", "__at__", "_", "print", "__result__"}
+        hidden = set(runtime.HELPERS) | {"__name__", "__builtins__", "__display__", "__display_attr__", "__gnot__", "__gfstr__", "__at__", "__quiet__", "_", "print", "__result__"}
         for name, v in self.ns.items():
             if name in hidden or name.startswith("__") or name in self.system:
                 continue

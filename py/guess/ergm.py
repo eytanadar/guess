@@ -43,8 +43,9 @@ import re
 
 from .formula import FILTER_OPS, TERGM_OPS, Expr, Formula, Ref, as_formula, takes_formula, term_wrappers, unknown
 from .formula import Term as FTerm
-from .model import GuessError, progress, progress_range, progress_span
+from .model import GuessError, progress, progress_range, progress_span, note
 from .model import check_time as session_time
+from .statrows import HINT, Row
 
 MAX_NODES = 3000
 DEADLINE = [None]          # (time.monotonic() to stop at, seconds): ergm(timeout=)
@@ -3845,10 +3846,13 @@ class Fit:
         k = int((~self.fixed & np.isfinite(self.theta)).sum())     # as statnet: -inf / inf coefficients don't count
         self.aic = None if loglik is None else -2 * loglik + 2 * k
         self.bic = None if loglik is None or not nobs else -2 * loglik + k * math.log(nobs)
-        self.table = [{"term": nm, "estimate": round(float(t), 4), "std.error": None if f else round(float(e), 4),
-                       "z": round(float(t / e), 3) if e > 0 and not f else None,
-                       "p": round(_p(t / e), 4) if e > 0 and not f else None}
+        self.table = [Row(effect=nm, estimate=round(float(t), 4), se=None if f else round(float(e), 4),
+                          z=round(float(t / e), 3) if e > 0 and not f else None,
+                          p=round(_p(t / e), 4) if e > 0 and not f else None)
                       for nm, t, e, f in zip(names, self.theta, se, self.fixed)]
+
+    def rows(self):
+        return self.table
 
     def __repr__(self):
         w = max(len(r["term"]) for r in self.table) + 2
@@ -3869,7 +3873,7 @@ class Fit:
             lines += ["", f"log-likelihood {self.loglik:.2f}, AIC {self.aic:.2f}"
                       + ("" if self.bic is None else f", BIC {self.bic:.2f}")]
         lines += [""] + self.notes if self.notes else []
-        return "\n".join(lines)
+        return "\n".join(lines + ["", HINT])
 
 
 def _adjacency(nodes, edges, directed):
@@ -5677,7 +5681,7 @@ def install(session):
             g.ranges[e] = [(float(a), float(b)) for a, b in iv]
         for v in nodes:
             g.ranges[v] = [(0.0, float(end))]
-        print(f"ranges written: {len(spells)} ties over 0..{end} (spells [onset, terminus))")
+        note(f"ranges written: {len(spells)} ties over 0..{end} (spells [onset, terminus))")
 
     def save_nets(nets, names, nodes, directed, fld=None, multi=None):
         """Saves each network as a state; the graph goes back as it was. Hidden edges

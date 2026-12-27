@@ -21,6 +21,7 @@ import numpy as np
 from .formula import Formula, Ref, Term, as_formula, takes_formula, unknown
 from . import saomml
 from .model import GuessError, progress, progress_span
+from .statrows import HINT, Row
 
 EFFECT_DOCS = {line.split(":")[0].split("(")[0]: line for line in """\
 outdegree: outdegree (density): every tie the actor sends
@@ -1345,12 +1346,12 @@ def meta(est, se):
     pmu = lambda m: L(m, _argmax(lambda x: L(m, x), 0, big)) - cut      # noqa: E731
     psd = lambda x: prof(x)[0] - cut                                    # noqa: E731
     imu, isem, isd = iwls(est, se)
-    return {"groups": N, "mean": float(mu), "std.error": sem, "t": float(mu / sem), "p": t2_p(mu / sem, N - 1),
-            "mean lo": _root(pmu, mu - wide, mu), "mean hi": _root(pmu, mu, mu + wide), "sd": float(sd),
+    return Row({"estimate": float(mu), "se": sem, "t": float(mu / sem), "p": t2_p(mu / sem, N - 1),
+            "lower": _root(pmu, mu - wide, mu), "upper": _root(pmu, mu, mu + wide), "groups": N, "sd": float(sd),
             "sd lo": 0.0 if psd(0) > 0 else _root(psd, 0, sd), "sd hi": _root(psd, sd, big),
             "IWLS mean": imu, "IWLS std.error": isem, "IWLS p": t2_p(imu / isem, N - 1), "IWLS sd": isd,
             "T2": T2, "p T2": chi2_p(T2, N), "Q": Q, "p Q": chi2_p(Q, N - 1) if N > 1 else None,
-            "Fisher right": right, "p right": chi2_p(right, 2 * N), "Fisher left": left, "p left": chi2_p(left, 2 * N)}
+            "Fisher right": right, "p right": chi2_p(right, 2 * N), "Fisher left": left, "p left": chi2_p(left, 2 * N)})
 
 
 def meta_scores(z):
@@ -1638,8 +1639,34 @@ class SaomFit:
         self.se = {k: None if f else float(e) for k, e, f in zip(keys, se, fixed)}
         self.tratio = dict(zip(keys, map(float, tratio)))
         self.maxratio, self.converged = maxratio, maxratio <= 0.25
-        self.table = [{"effect": k, "estimate": round(float(t), 4), "std.error": None if f else round(float(e), 4),
-                       "t-ratio": round(float(r), 4)} for k, t, e, f, r in zip(keys, theta, se, fixed, tratio)]
+
+    @property
+    def table(self):
+        return self.rows()
+
+    def rows(self):
+        """A row per parameter: effect, estimate, se, then z and p (Wald, not for the period rates),
+        tratio (convergence) and onestep; Bayesian fits: lower and upper (95% credible interval)
+        and sd (between-group s.d. of a random effect)."""
+        bayes = self.method == "bayes"
+        q = np.quantile(self.draws, [0.025, 0.975], axis=0) if bayes else None
+        sds, one = getattr(self, "randomSD", None) or {}, getattr(self, "onestep", None)
+        out = []
+        for c, (k, t, f) in enumerate(zip(self.keys, self.theta, self.fixed)):
+            se = self.se[k]
+            r = Row(effect=k, estimate=round(float(t), 4), se=None if se is None else round(se, 4))
+            if bayes:
+                r.update(lower=None if f else round(float(q[0, c]), 4), upper=None if f else round(float(q[1, c]), 4))
+                if sds:
+                    r["sd"] = round(float(sds[k].mean()), 4) if k in sds else None
+            else:
+                z = float(t) / se if c >= self.M and se else None
+                r.update(z=None if z is None else round(z, 4), p=None if z is None else round(math.erfc(abs(z) / math.sqrt(2)), 4),
+                         tratio=round(self.tratio[k], 4))
+            if one:
+                r["onestep"] = round(one[k], 4)
+            out.append(r)
+        return out
 
     def __repr__(self):
         if self.method == "bayes":
@@ -1665,7 +1692,7 @@ class SaomFit:
                       if not f and abs(t) > 0.1]:   # held test()/fix() effects don't count, as in RSiena
             lines.append(f"A convergence t-ratio is above 0.1 in absolute value ({', '.join(high)}): "
                          "run again with saom(..., start=fit)")
-        return "\n".join(lines + ([""] + self.notes if self.notes else []))
+        return "\n".join(lines + ([""] + self.notes if self.notes else []) + ["", HINT])
 
     def _posterior(self):
         w = max(len(f"{k} {l}") for k, l in zip(self.kinds, self.labels)) + 2
@@ -1677,7 +1704,7 @@ class SaomFit:
             num = f"0.{k + 1}" if k < self.M else f"{k + 1 - self.M}."
             name = lab if k < self.M else f"{kind} {lab}"
             lines.append(f"{num:>5} {name:{w - 1}}{th:>10.4f}  ({'fixed' if se is None else f'{se:.4f}':>9})")
-        return "\n".join(lines + ([""] + self.notes if self.notes else []))
+        return "\n".join(lines + ([""] + self.notes if self.notes else []) + ["", HINT])
 
 
 def install(session):
@@ -2193,9 +2220,9 @@ def install(session):
             except np.linalg.LinAlgError:
                 raise GuessError("saom: the score test's covariance is singular (a tested effect may be "
                                  "collinear with the model's)") from None
-            tests.append({"effect": keys[idx[0]] if len(idx) == 1 else "joint", "chi-squared": round(chi, 4),
-                          "df": df, "p": round(pv, 4), "z": None if z is None else round(z, 4),
-                          "one-step": None if onestep is None or len(idx) > 1 else round(float(onestep[idx[0]]), 4)})
+            tests.append(Row({"effect": keys[idx[0]] if len(idx) == 1 else "joint", "z": None if z is None else round(z, 4),
+                              "p": round(pv, 4), "chi-squared": round(chi, 4), "df": df,
+                              "onestep": None if onestep is None or len(idx) > 1 else round(float(onestep[idx[0]]), 4)}))
         if tests:
             notes.append("Score-type tests (Schweinberger 2012) of the effects held at their test value:")
             notes += [f"  {r['effect']}: chi-squared = {r['chi-squared']:.2f}, df = {r['df']}, p = {r['p']:.4f}"
@@ -2227,6 +2254,7 @@ def install(session):
         if method == "bayes":
             fit.draws, fit.D = draws, None
             fit.random = rnd and {k: rnd[1][:, :, a] for a, k in enumerate(random)}
+            fit.randomSD = rnd and {k: rnd[0][:, a] for a, k in enumerate(random)}
         return fit
 
     def simulateSAOM(fit, seed=0, save=None, engine="auto"):
@@ -2353,9 +2381,9 @@ def install(session):
                 got = time_test(*fit._ph3, data.zp, ~fit.fixed, idx)
             except np.linalg.LinAlgError:
                 raise GuessError("saomTest: the time test's covariance is singular") from None
-            rows = [{"effect": "joint" if k is None else fit.keys[k],
-                     "period": None if m is None else m + 1, "chi-squared": round(chi, 4), "df": df,
-                     "p": round(pv, 4), "z": None if z is None else round(z, 4)} for k, m, chi, df, pv, z in got]
+            rows = [Row({"effect": "joint" if k is None else fit.keys[k], "z": None if z is None else round(z, 4),
+                         "p": round(pv, 4), "period": None if m is None else m + 1, "chi-squared": round(chi, 4),
+                         "df": df}) for k, m, chi, df, pv, z in got]
             print(f"Time heterogeneity (Lospinoso et al. 2011), joint over {rows[-1]['df']} dummies: chi-squared = "
                   f"{rows[-1]['chi-squared']:.2f}, p = {rows[-1]['p']:.4f}")
             return table(rows)
@@ -2363,7 +2391,7 @@ def install(session):
             if not fit.tests:
                 raise GuessError("this fit has no test(...) effects; for a Wald test name effects, "
                                  "e.g. saomTest(fit, transTrip + cycle3)")
-            return table([dict(r) for r in fit.tests])
+            return table([Row(r) for r in fit.tests])
         keys = []
         for x in effects if isinstance(effects, (list, tuple)) else [effects]:
             keys += [x] if isinstance(x, str) and x in fit.keys else [repr(t) for t in as_formula(x)]
@@ -2378,12 +2406,12 @@ def install(session):
         rows = []
         for k, i in zip(keys, idx):
             chi, df, p = wald(fit.theta, fit.cov, [i])
-            rows.append({"effect": k, "estimate": round(float(fit.theta[i]), 4), "std.error": round(fit.se[k], 4),
-                         "chi-squared": round(chi, 4), "df": df, "p": round(p, 4)})
+            rows.append(Row({"effect": k, "estimate": round(float(fit.theta[i]), 4), "se": round(fit.se[k], 4),
+                             "p": round(p, 4), "chi-squared": round(chi, 4), "df": df}))
         if len(idx) > 1:
             chi, df, p = wald(fit.theta, fit.cov, idx)
-            rows.append({"effect": "joint", "estimate": None, "std.error": None, "chi-squared": round(chi, 4),
-                         "df": df, "p": round(p, 4)})
+            rows.append(Row({"effect": "joint", "estimate": None, "se": None, "p": round(p, 4),
+                             "chi-squared": round(chi, 4), "df": df}))
         print(f"Wald test that {', '.join(keys)} {'is' if len(keys) == 1 else 'are'} 0: chi-squared = "
               f"{rows[-1]['chi-squared']:.2f}, df = {len(idx)}, p = {rows[-1]['p']:.4f}")
         return table(rows)
@@ -2559,12 +2587,13 @@ def install(session):
     def saomMeta(fits, bound=10):
         """Meta-analysis of separate saom(...) fits of the same model (say,
         one per classroom), as RSiena's siena08 (Snijders & Baerveldt
-        2003): for each effect, the mean and standard deviation of its
-        true value across the groups (maximum likelihood, the values taken
-        as normal) with 95% profile-likelihood intervals ("mean lo", "mean
-        hi", "sd lo", "sd hi"), the mean's standard error and t test (N - 1
-        df, as siena08 prints), siena08's IWLS estimates (iterated weighted
-        least squares: "IWLS mean", its s.e. and p, "IWLS sd"), T^2 (is
+        2003): for each effect, the mean ("estimate") and standard
+        deviation ("sd") of its true value across the groups (maximum
+        likelihood, the values taken as normal) with 95% profile-likelihood
+        intervals ("lower", "upper", "sd lo", "sd hi"), the mean's standard
+        error ("se") and t test (N - 1 df, as siena08 prints), siena08's
+        IWLS estimates (iterated weighted least squares: "IWLS mean", its
+        s.e. and p, "IWLS sd"), T^2 (is
         the effect 0 in every group?), Q (is it the same in every group?)
         and Fisher's combinations of one-sided p-values (is it above 0, or
         below 0, in at least one group?). Fits where an effect's standard
@@ -2598,14 +2627,14 @@ def install(session):
                 r = meta_scores(zs)
             else:
                 continue
-            rows.append({"effect": k, **{c: v if v is None or isinstance(v, int) else round(v, 4) for c, v in r.items()}})
+            rows.append(Row(effect=k, **{c: v if v is None or isinstance(v, int) else round(v, 4) for c, v in r.items()}))
         for r in rows:
-            if "mean" not in r:
+            if "estimate" not in r:
                 print(f"{r['effect']} (score-type tests): right p = {r['p score right']:.4f}, left p = "
                       f"{r['p score left']:.4f} ({r['groups']} groups)")
                 continue
-            print(f"{r['effect']}: mean {r['mean']:.4f} ({r['std.error']:.4f}), p = {r['p']:.4f}, 95% interval "
-                  f"[{r['mean lo']:.4f}, {r['mean hi']:.4f}]; sd {r['sd']:.4f}"
+            print(f"{r['effect']}: mean {r['estimate']:.4f} ({r['se']:.4f}), p = {r['p']:.4f}, 95% interval "
+                  f"[{r['lower']:.4f}, {r['upper']:.4f}]; sd {r['sd']:.4f}"
                   + ("" if r["p Q"] is None else f", Q p = {r['p Q']:.4f}")
                   + f"; IWLS mean {r['IWLS mean']:.4f} ({r['IWLS std.error']:.4f}) ({r['groups']} groups)")
         return table(rows)

@@ -16,7 +16,7 @@ import re
 from collections import Counter
 
 from . import colors
-from .model import Field, GuessError, NODE, STRING, group_by
+from .model import Field, GuessError, NODE, STRING, group_by, note
 
 MAX_SLICES = 8
 _NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
@@ -238,7 +238,7 @@ def install(session):
                      beta * y + (1 - beta) * (pa[1] + (pb[1] - pa[1]) * i / last)) for i, (x, y) in enumerate(ctrl)]
             g.set_bends(e, _bspline(ctrl, 14)[1:-1])
             n_bundled += 1
-        print(f"bundled {n_bundled} edges between {len(cent)} groups")
+        note(f"bundled {n_bundled} edges between {len(cent)} groups")
 
     def _bundle_geometric(method, beta, **opts):
         from . import bundling
@@ -282,7 +282,7 @@ def install(session):
             inner = pts[(0 if stub[0] else 1):(len(pts) if stub[1] else -1)]
             g.set_bends(e, inner or None)
             bundled += bool(inner)
-        print(f"bundled {bundled} edges ({'MINGLE' if method == 'mingle' else 'FDEB'})")
+        note(f"bundled {bundled} edges ({'MINGLE' if method == 'mingle' else 'FDEB'})")
 
     def _ends(e):
         """((a, b), stubs): the edge's end points (a NodeTrix matrix end at its

@@ -10,6 +10,7 @@ import numpy as np
 from .ergm import Fit, _autocorr, _density, simulate
 from .formula import takes_formula
 from .model import GuessError, progress_range
+from .statrows import HINT, Row
 
 QUANTILES = (0.025, 0.25, 0.5, 0.75, 0.975)
 
@@ -56,10 +57,11 @@ def summary_rows(names, draws):
         x = flat[:, c]
         ess = sum(_autocorr(draws[:, h, c])[1] for h in range(H))
         q = np.quantile(x, QUANTILES)
-        rows.append({"term": nm, "mean": round(float(x.mean()), 4), "sd": round(float(x.std(ddof=1)), 4),
-                     "naive.se": round(float(x.std(ddof=1) / math.sqrt(len(x))), 4),
-                     "ts.se": round(float(x.std(ddof=1) / math.sqrt(ess)), 4), "ess": round(ess, 1),
-                     **{f"{100 * a:g}%": round(float(v), 4) for a, v in zip(QUANTILES, q)}})
+        qs = {f"{100 * a:g}%": round(float(v), 4) for a, v in zip(QUANTILES, q)}
+        rows.append(Row(effect=nm, estimate=round(float(x.mean()), 4), se=round(float(x.std(ddof=1)), 4),
+                        lower=qs.pop("2.5%"), upper=qs.pop("97.5%"),
+                        **{"naive.se": round(float(x.std(ddof=1) / math.sqrt(len(x))), 4),
+                           "ts.se": round(float(x.std(ddof=1) / math.sqrt(ess)), 4), "ess": round(ess, 1)}, **qs))
     return rows
 
 
@@ -88,7 +90,7 @@ class BayesFit(Fit):
                  f"{'':{w}}" + "".join(f"{c:>10}" for c in cols)]
         lines += [f"{r['term']:{w}}" + "".join(f"{r[c]:>10.4f}" for c in cols) for r in self.table]
         lines += ["", f"acceptance rate {self.acceptance.mean():.2f} (chains {', '.join(f'{a:.2f}' for a in self.acceptance)})"]
-        return "\n".join(lines)
+        return "\n".join(lines + ["", HINT])
 
     def diagnostics(self, session, chart=True, top=8):
         """Bergm's plot: each coefficient's trace (every chain) and posterior density, and a

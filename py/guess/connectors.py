@@ -20,7 +20,7 @@ import json
 import os
 import tempfile
 import zipfile
-from .model import scatter_position
+from .model import scatter_position, note
 import re
 import urllib.parse
 
@@ -220,7 +220,7 @@ def install(session):
         text = http(str(url))
         with open(name, "w", encoding="utf-8") as fh:
             fh.write(text)
-        print(f"saved {name} ({len(text.splitlines())} lines)")
+        note(f"saved {name} ({len(text.splitlines())} lines)")
         return name
 
     @cmd
@@ -359,7 +359,7 @@ def install(session):
                     setattr(e, _ident(k), str(r[k]))
         _scatter(g)
         session.scene()
-        print(f"built {len(g._nodes)} nodes, {len(g._edges)} edges from {len(rows)} rows")
+        note(f"built {len(g._nodes)} nodes, {len(g._edges)} edges from {len(rows)} rows")
 
     # ---- NDEx -----------------------------------------------------------------
     @cmd
@@ -378,7 +378,7 @@ def install(session):
         g.clear()
         cyformats.build(g, net, scatter=800)
         session.scene()
-        print(f"loaded NDEx network {title or uuid!r}: {len(g._nodes)} nodes, {len(g._edges)} edges")
+        note(f"loaded NDEx network {title or uuid!r}: {len(g._nodes)} nodes, {len(g._edges)} edges")
 
     @cmd
     def makeFromSTRING(genes, species=9606, score=0.7, add=0, server="https://string-db.org"):
@@ -640,7 +640,7 @@ def install(session):
                         _set(e, _ident(k), val, create=g.addEdgeField)
         _scatter(g)
         session.scene()
-        print(f"loaded {len(g._nodes)} nodes, {len(g._edges)} relationships from Neo4j")
+        note(f"loaded {len(g._nodes)} nodes, {len(g._edges)} relationships from Neo4j")
 
     @cmd
     def graphql(query, endpoint, token=None, headers=None, variables=None):
@@ -746,7 +746,7 @@ def install(session):
             raise GuessError("no objects with an id in the answer: ask for id on the things you want as nodes")
         _scatter(g)
         session.scene()
-        print(f"loaded {len(g._nodes)} nodes, {len(g._edges)} edges from GraphQL")
+        note(f"loaded {len(g._nodes)} nodes, {len(g._edges)} edges from GraphQL")
 
     @cmd
     def makeFromGraphQLSchema(endpoint, token=None, headers=None):
@@ -795,7 +795,7 @@ def install(session):
                     e.field = "possibleType"
         _scatter(g)
         session.scene()
-        print(f"loaded {len(made)} types, {len(g._edges)} links from the GraphQL schema")
+        note(f"loaded {len(made)} types, {len(g._edges)} links from the GraphQL schema")
 
     # ---- extra packages ------------------------------------------------------
     @cmd

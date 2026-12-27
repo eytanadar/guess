@@ -127,7 +127,7 @@ rows >> table(columns=["true share", "estimated", "largest in-degree"])
 ```python
 makeFromGDF("world-trade-2009.gdf")
 fd = fitDistribution()
-round(fd["powerlaw"]["alpha"], 2), fd["xmin"], fd["n"]
+{"alpha": round(fd["powerlaw"]["alpha"], 2), "xmin": fd["xmin"], "n": fd["n"]} >> table
 ```
 
 **How it works.** The first table reads the six networks the paper
@@ -210,7 +210,7 @@ linked = degree > 0
 mine = linked.degree.avg
 theirs = sum(n.getNeighbors().degree.avg for n in linked) / len(linked)
 fewer = [n for n in linked if n.getNeighbors().degree.avg > n.degree]
-round(mine, 1), round(theirs, 1), len(fewer), len(linked)
+{"mean relations": round(mine, 1), "their contacts' mean": round(theirs, 1), "fewer than their contacts": len(fewer), "households": len(linked)} >> table
 ```
 
 **How it works.** The 200 households with any relation have 9.2
@@ -242,7 +242,7 @@ segregationIndex(electricity)
 ```
 
 ```python
-assortativity(leader, categorical=true), assortativity(rooms)
+{"by leader": assortativity(leader, categorical=true), "by rooms": assortativity(rooms)} >> table
 ```
 
 **How it works.** Households with private electricity, the largest
@@ -327,14 +327,14 @@ plotScatter(leader_eigenvector, takeup, xlabel="leaders' mean eigenvector centra
 lead = [n.leader_eigenvector for n in g.nodes]
 take = [n.takeup for n in g.nodes]
 slope = np.polyfit(lead, take, 1)[0]
-round(float(np.corrcoef(lead, take)[0, 1]), 2), round(float(slope), 2), round(float(np.std(lead)), 3)
+{"correlation": round(float(np.corrcoef(lead, take)[0, 1]), 2), "slope": round(float(slope), 2), "sd of centrality": round(float(np.std(lead)), 3)} >> table
 ```
 
 ![Each dot is a village: where the leaders who heard first were more central, more households joined](img/app-econ-takeup.png)
 
 ```python
 corr = lambda a, b: round(float(np.corrcoef(a, b)[0, 1]), 2)
-corr([n.mean_degree for n in g.nodes], take), corr([n.leader_share for n in g.nodes], take), corr([n.households for n in g.nodes], take)
+{"mean degree": corr([n.mean_degree for n in g.nodes], take), "leader share": corr([n.leader_share for n in g.nodes], take), "households": corr([n.households for n in g.nodes], take)} >> table
 ```
 
 ```python
@@ -352,8 +352,8 @@ center(giantComponent())
 ![Village 19: households sized by diffusion centrality, orange if they joined, leaders as squares](img/econ-village.png)
 
 ```python
-corr([n.diffusion for n in g.nodes], [n.degree for n in g.nodes]), corr([n.diffusion for n in g.nodes], [n.eigenvector for n in g.nodes])
-round((leader == true).diffusion.avg, 1), round((leader == false).diffusion.avg, 1)
+{"with degree": corr([n.diffusion for n in g.nodes], [n.degree for n in g.nodes]), "with eigenvector": corr([n.diffusion for n in g.nodes], [n.eigenvector for n in g.nodes])} >> table
+{"leaders": round((leader == true).diffusion.avg, 1), "others": round((leader == false).diffusion.avg, 1)} >> table
 ```
 
 **How it works.** Across the 43 villages, the leaders' mean eigenvector
@@ -431,9 +431,9 @@ helps.
 ```python
 makeFromGDF("village-19-households.gdf")
 sizes = outbreaks(300, beta=0.05, gamma=0.2)
-round(sizes.mean, 1), round(sizes.large, 2), round(sizes.meanLarge, 1)
+{"mean size": round(sizes.mean, 1), "share taking off": round(sizes.large, 2), "size when it does": round(sizes.meanLarge, 1)} >> table
 shot = outbreaks(300, beta=0.05, gamma=0.2, immune=highest(degree, 20), show=false)
-round(shot.mean, 1), round(shot.large, 2)
+{"mean size, hubs immune": round(shot.mean, 1), "share taking off, hubs immune": round(shot.large, 2)} >> table
 ```
 
 ```python
@@ -486,7 +486,7 @@ for t in range(500):
     for n in g.nodes: n.signal = 10 + rng.gauss(0, 2)
     err_consensus += (sum(w[n] * n.signal for n in g.nodes) - 10) ** 2
     err_average += (g.nodes.signal.avg - 10) ** 2
-round((err_consensus / 500) ** 0.5, 3), round((err_average / 500) ** 0.5, 3), round(1 / sum(v * v for v in w.values()))
+{"consensus error": round((err_consensus / 500) ** 0.5, 3), "average error": round((err_average / 500) ** 0.5, 3), "effective households": round(1 / sum(v * v for v in w.values()))} >> table
 ```
 
 **How it works.** `opinionInfluence(signal, 1)` makes every household
@@ -769,7 +769,7 @@ publicGoodsEquilibrium()
 invests >> color({1: orange, 0: lightgray})
 g.edges.color = "120,120,120,40"
 center(giantComponent())
-round((invests == 1).degree.avg, 1), round((invests == 0).degree.avg, 1)
+{"providers' mean degree": round((invests == 1).degree.avg, 1), "others' mean degree": round((invests == 0).degree.avg, 1)} >> table
 ```
 
 ![The specialized equilibrium: orange households provide the good, gray ones take it from a neighbour](img/econ-publicgoods.png)
@@ -1115,7 +1115,7 @@ makeFromGDF("world-trade-2009.gdf")
 trading = set(frozenset((e.node1.name, e.node2.name)) for e in g.edges)
 n = len(g.nodes)
 pairs = [p for p in allied if all(g.getNodeByName(c) for c in p)]
-round(sum(p in trading for p in pairs) / float(len(pairs)), 2), round(len(g.edges) / (n * (n - 1) / 2.0), 2)
+{"allies that trade": round(sum(p in trading for p in pairs) / float(len(pairs)), 2), "density": round(len(g.edges) / (n * (n - 1) / 2.0), 2)} >> table
 ```
 
 **How it works.** China trades with 175 of the 193 other states, the
@@ -1228,7 +1228,7 @@ sorted(dr, key=lambda d: -d[1]) >> table(columns=["shocked", "DebtRank"])
 
 ```python
 en = financialContagion("eisenberg-noe", value=gdpm, shock=[Greece], show=false)
-round(Greece.paid, 3), en.shortfall
+{"Greece paid": round(Greece.paid, 3), "shortfall": en.shortfall} >> table
 ```
 
 **How it works.** The shock is the fall in each country's GDP from 2008 to

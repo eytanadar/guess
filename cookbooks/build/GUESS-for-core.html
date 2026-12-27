@@ -647,7 +647,7 @@ those facts as node fields.</p>
 </div>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;friends.csv&quot;</span>)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;friends-nodes.csv&quot;</span>)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>ana.team, ana.age</span></code></pre></div>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>ana <span class="op">&gt;&gt;</span> table(team, age)</span></code></pre></div>
 <p><strong>How it works.</strong> Opening a CSV with an <code>Id</code>
 column but no Source/Target doesn’t replace the graph. It adds the
 columns to the nodes whose names match the Id, and creates nodes for Ids
@@ -1407,7 +1407,7 @@ cells shrink below a pixel.</p>
 <span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>p <span class="op">=</span> shortestPath(Napoleon, Javert)</span>
 <span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>p.color <span class="op">=</span> red</span>
 <span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>heatMap(Valjean)                       <span class="co"># color everyone by hops from Valjean</span></span>
-<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>averagePathLength(), diameter()</span></code></pre></div>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>{<span class="st">&quot;average path length&quot;</span>: averagePathLength(), <span class="st">&quot;diameter&quot;</span>: diameter()} <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p><strong>How it works.</strong> <code>shortestPath(a, b)</code>
 returns the nodes and edges of one shortest path.
 <code>weight=&quot;weight&quot;</code> treats the edge weight as a length (so

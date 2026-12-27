@@ -353,8 +353,9 @@ export type FromWorker =
   | { type: "patch"; nodes: NodeRec[]; edges: EdgeRec[]; removedNodes: number[]; removedEdges: number[]; morph?: Morph; pos?: number[];
       /** elements with only a few simple fields changed: ids, and one list per record key (see Columns) */
       ncols?: Columns; ecols?: Columns }
-  | { type: "out"; segs: Seg[]; gid?: number }
-  | { type: "text"; text: string }
+  /** at: the top-level line of the running console cell that printed it (line labels) */
+  | { type: "out"; segs: Seg[]; gid?: number; at?: number }
+  | { type: "text"; text: string; at?: number }
   /** the running console cell: how far its command is, which line runs, the graph's size at the start (progress.ts) */
   | RingMsg
   /** summary: one line (with a "did you mean" hint); line: the cell line it happened on */
@@ -367,7 +368,7 @@ export type FromWorker =
   | { type: "demo"; steps: TourStep[]; at: number | null }
   /** pauseDisplay(): updates to the view are held until it's resumed */
   | { type: "displayPaused"; on: boolean }
-  | { type: "error"; text: string; summary?: string; line?: number;
+  | { type: "error"; text: string; summary?: string; line?: number; at?: number;
       /** syntax errors: where on the line (0-based columns of the code as typed; end == col: something missing there) */
       col?: number; end?: number;
       /** the summary with the nodes and edges it names linked; gid: the graph they belong to */

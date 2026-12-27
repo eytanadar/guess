@@ -165,7 +165,7 @@ project(kind, "person")
 removeDisconnected();
 squares = findPattern([("a", "b"), ("b", "c"), ("c", "d"), ("d", "a")], induced=True)
 suspects = set(n for sq in squares for n in sq)
-len(squares), len(suspects), set(n.ring for n in suspects)
+{"squares": len(squares), "people": len(suspects), "rings": set(n.ring for n in suspects)} >> table
 ```
 
 `induced=True` demands that the matched nodes have no other edges among
@@ -515,7 +515,7 @@ changePoints(money)
 changePoints(money, method="shewhart")
 mule = sortBy(indegree)[-1]
 ch = tieChange(43, 57, day, width=14)
-len([e for e in ch["formed"] if e.node2 == mule]), len([e for e in ch["kept"] if e.node2 == mule])
+{"new payers to the mule": len([e for e in ch["formed"] if e.node2 == mule]), "kept": len([e for e in ch["kept"] if e.node2 == mule])} >> table
 ```
 
 **How it works.** `slidingWindow(day, 14)` cuts the 180 days into

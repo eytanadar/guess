@@ -684,7 +684,7 @@ makeFromCSV("org-hightech-perceptions.csv", directed=true)
 remove(relation != "advice");
 consensus(by=perceiver)
 majority = set((e.node1.name, e.node2.name) for e in g.edges)
-len(majority), len(majority & actual)
+{"majority ties": len(majority), "also reported by the askers": len(majority & actual)} >> table
 ```
 
 `consensus` keeps the ties at least half the managers report and opens

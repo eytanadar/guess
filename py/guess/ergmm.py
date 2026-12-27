@@ -19,6 +19,7 @@ import numpy as np
 
 from .formula import Formula, as_formula, takes_formula
 from .model import DOUBLE, EDGE, INT, GuessError, as_field, progress
+from .statrows import HINT, Row
 
 LATENT_DOCS = {
     "euclidean": "euclidean(d, G=0): ergmm only: latent positions in d dimensions, the tie's log-odds falling "
@@ -366,15 +367,15 @@ class LatentFit:
         q = np.quantile(B, [0.025, 0.975], axis=0) if len(B) else np.zeros((2, len(names)))
         self.coef = {nm: float(B[:, c].mean()) for c, nm in enumerate(names)}
         self.se = {nm: float(B[:, c].std(ddof=1)) for c, nm in enumerate(names)}
-        self.table = [{"term": nm, "mean": round(self.coef[nm], 4), "sd": round(self.se[nm], 4),
-                       "2.5%": round(float(q[0, c]), 4), "97.5%": round(float(q[1, c]), 4)}
+        self.table = [Row(effect=nm, estimate=round(self.coef[nm], 4), se=round(self.se[nm], 4),
+                          lower=round(float(q[0, c]), 4), upper=round(float(q[1, c]), 4))
                       for c, nm in enumerate(names)]
         for k in re + (["dispersion"] if family == "normal" else []):
             v = draws[k if k == "dispersion" else k + ".var"]
             qv = np.quantile(v, [0.025, 0.975])
-            self.table.append({"term": "dispersion (variance)" if k == "dispersion" else f"{k} variance", "mean": round(float(v.mean()), 4),
-                               "sd": round(float(v.std(ddof=1)), 4), "2.5%": round(float(qv[0]), 4),
-                               "97.5%": round(float(qv[1]), 4)})
+            self.table.append(Row(effect="dispersion (variance)" if k == "dispersion" else f"{k} variance",
+                                  estimate=round(float(v.mean()), 4), se=round(float(v.std(ddof=1)), 4),
+                                  lower=round(float(qv[0]), 4), upper=round(float(qv[1]), 4)))
         Zm = draws["Z"].mean(0)
         self.positions = {v: tuple(map(float, Zm[i])) for i, v in enumerate(nodes)}
         self.pZK = None
@@ -402,7 +403,10 @@ class LatentFit:
             for g in range(self.G):
                 lines.append(f"  {g}: {sizes[g]} nodes, share {self.draws['pK'][:, g].mean():.3f}, "
                              f"variance {self.draws['var'][:, g].mean():.3f}")
-        return "\n".join(lines)
+        return "\n".join(lines + ["", HINT])
+
+    def rows(self):
+        return self.table
 
     def _draw_eta(self, t):
         Y, X, directed, family, fpar, re = self.model

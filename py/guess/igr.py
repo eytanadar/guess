@@ -24,7 +24,7 @@ import random
 
 import numpy as np
 
-from .model import DOUBLE, EDGE, INT, STRING, Field, GSet, GuessError, Node, elements_of
+from .model import DOUBLE, EDGE, INT, STRING, Field, GSet, GuessError, Node, elements_of, note
 
 ENABLED = [True]
 
@@ -1378,7 +1378,7 @@ def install(session):
                 removed += es[1:]
         if removed:
             gr.remove(removed)
-        print(f"removed {len(removed)} edges ({len(loops_out)} self-loops)")
+        note(f"removed {len(removed)} edges ({len(loops_out)} self-loops)")
 
     @cmd
     def rewire(times=None, name=None, seed=0, keep=None):

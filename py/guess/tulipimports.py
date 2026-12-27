@@ -15,7 +15,7 @@ import re
 import unicodedata
 
 from .builders import _ident
-from .model import DOUBLE, INT, STRING, GuessError
+from .model import DOUBLE, INT, STRING, GuessError, note
 
 MAX_ENTRIES = 5000      # makeFromFolder stops after this many files and folders
 
@@ -259,7 +259,7 @@ def install(session):
         elif root is not None and n:
             session.ns["treeLayout"](nodes[root])
             session.scene()
-        print(f"generated {label}: {n} nodes, {len(edges)} edges")
+        note(f"generated {label}: {n} nodes, {len(edges)} edges")
 
     def count(name, v, low):
         if isinstance(v, bool) or int(v) != float(v) or int(v) < low:
@@ -385,7 +385,7 @@ def install(session):
         if not ids:
             raise GuessError(f"{filename} has no nodes")
         layout()
-        print(f"loaded {len(ids)} nodes, {edges} edges from {os.path.basename(str(filename))} (TGF)")
+        note(f"loaded {len(ids)} nodes, {edges} edges from {os.path.basename(str(filename))} (TGF)")
 
     @cmd
     def makeFromFolder(path=".", bundled=False):
@@ -517,7 +517,7 @@ def install(session):
                     gr.addEdge(nodes[i], nodes[j], directed, weight=M[i][j])
                     ne += 1
         layout()
-        print(f"loaded {n} nodes, {ne} {'directed' if directed else 'undirected'} edges "
+        note(f"loaded {n} nodes, {ne} {'directed' if directed else 'undirected'} edges "
               f"from {os.path.basename(str(filename))} (matrix)")
 
     @cmd

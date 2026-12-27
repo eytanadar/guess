@@ -24,7 +24,7 @@ from collections import Counter, deque
 import numpy as np
 
 from .algorithms import _nx
-from .model import DOUBLE, INT, NODE, GuessError, Node, as_field, elements_of
+from .model import DOUBLE, INT, NODE, GuessError, Node, as_field, elements_of, note
 from .structure import _burt, _effsize, _undirected
 
 MODES = ("both", "out", "in")
@@ -478,5 +478,5 @@ def install(session):
                 fw = gr.addNodeField(f"{prefix}_{col}", typ, 0 if typ == INT else 0.0)
                 for r in rows:
                     fw.set(r["node"], r[col])
-            print(f"stored {prefix}_size, {prefix}_density, ... for {len(rows)} egos")
+            note(f"stored {prefix}_size, {prefix}_density, ... for {len(rows)} egos")
         return table(rows)

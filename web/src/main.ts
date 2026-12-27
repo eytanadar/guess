@@ -1445,9 +1445,11 @@ function handle(m: FromWorker) {
       if (m.removedNodes.length || m.removedEdges.length || (anyGone && (m.nodes.length || m.edges.length))) markGone();
       break;
     case "out":
+      term.outAt = m.at;
       term.print(m.segs, m.gid);
       break;
     case "text":
+      term.outAt = m.at;
       term.text(m.text);
       break;
     case "progress":
@@ -1456,6 +1458,7 @@ function handle(m: FromWorker) {
       term.ringMsg(m);
       break;
     case "error": {
+      term.outAt = m.at;
       const d = term.error(m.text, m.summary, m.line, m.segs, m.gid, m.col, m.end);
       if (m.missing) offerUpload(d, m.missing, term.runningCode);
       break;
@@ -3682,8 +3685,9 @@ function dragBehaviour(id: number, alt: boolean): DragBehaviour | null {
 
 // ---- gesture guide and one-time tips -------------------------------------------------
 $("#btn-gestures").addEventListener("click", () => void openSide("help", "gestures"));
-// the built manual is deployed next to the app (scripts/copy-manuals.mjs; the dev server serves it too)
-$("#btn-manual").addEventListener("click", () => window.open(new URL("manuals/GUESS-manual.html", document.baseURI).href, "_blank", "noopener"));
+// the built manual and cookbooks are deployed next to the app (scripts/copy-manuals.mjs; the dev server serves them too);
+// Help shows them, with a link to open each in a tab
+$("#btn-manual").addEventListener("click", () => void openSide("help", "manual"));
 $("#btn-explainers").addEventListener("click", () => window.open(new URL("explainers/networks/index.html", document.baseURI).href, "_blank", "noopener"));
 $("#btn-crowds").addEventListener("click", () => window.open(new URL("explainers/crowds/index.html", document.baseURI).href, "_blank", "noopener"));
 // Help → About GUESS
@@ -3710,7 +3714,7 @@ $("#about-copy").addEventListener("click", (ev) => {
     setTimeout(() => (b.textContent = "Copy version"), 1200);
   });
 });
-$("#btn-cookbooks").addEventListener("click", () => window.open(new URL("manuals/cookbooks/", document.baseURI).href, "_blank", "noopener"));
+$("#btn-cookbooks").addEventListener("click", () => void openSide("help", "cookbook"));
 $("#btn-github").addEventListener("click", () => window.open("https://github.com/eytanadar/guess", "_blank", "noopener"));
 const TIPS: Record<string, string> = {
   ring: "Tip: drag a node around the circle to reorder it; the others make room.",

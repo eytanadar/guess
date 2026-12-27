@@ -5,7 +5,7 @@ import os
 import random
 
 from . import colors, formats, gdf, gexf
-from .model import DEADLINE, EDGE, NODE, Edge, Field, GSet, GuessError, Node, TimeLimitReached, as_field, elements_of, encoded, group_by, natural_key, order_key, ordered_groups, sort_by
+from .model import DEADLINE, EDGE, NODE, Edge, Field, GSet, GuessError, Node, TimeLimitReached, as_field, elements_of, encoded, group_by, natural_key, order_key, ordered_groups, sort_by, note
 
 
 def install(session):
@@ -26,7 +26,7 @@ def install(session):
         g.clear()
         nn, ne = reader(g, text)
         session.scene()
-        print(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} ({label})")
+        note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} ({label})")
 
     @cmd
     def makeFromGDF(filename):
@@ -81,7 +81,7 @@ def install(session):
         g.clear()
         nn, ne = gephi.read_gephi(g, data)
         session.scene()
-        print(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (Gephi)")
+        note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (Gephi)")
 
     @cmd
     def makeFromRData(filename, name=None):
@@ -210,7 +210,7 @@ def install(session):
         text = _read_text(filename)
         name = name or os.path.splitext(os.path.basename(filename))[0]
         f = formats.read_pajek_values(g, text, name, ftype, order)
-        print(f"added node field {f.name} from {os.path.basename(filename)}")
+        note(f"added node field {f.name} from {os.path.basename(filename)}")
         return f
 
     @cmd
@@ -262,7 +262,7 @@ def install(session):
         Example: readCluster("core.cls")"""
         text = _read_text(filename)
         f, nodes = formats.read_pajek_cluster(g, text, name or os.path.splitext(os.path.basename(filename))[0])
-        print(f"added node field {f.name} from {os.path.basename(filename)}: {len(nodes)} nodes")
+        note(f"added node field {f.name} from {os.path.basename(filename)}: {len(nodes)} nodes")
         return GSet(nodes, f.name)
 
     @cmd
@@ -361,7 +361,7 @@ def install(session):
         for title, members in groups.items():
             session.ns["encircle"](members, "hull").label = title
         session.scene()
-        print(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (Mermaid {direction})")
+        note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (Mermaid {direction})")
 
     @cmd
     def makeFromDL(filename):
@@ -488,7 +488,7 @@ def install(session):
             if nodes is not None:
                 gexf.read_csv(g, read(nodes, True))
             session.scene()
-            print(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(filename)} (CSV edge table)")
+            note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(filename)} (CSV edge table)")
             return
         kind, _rows = gexf.table_kind(text)
         if kind == "nodes" and nodes is None and len(g._nodes):
@@ -505,7 +505,7 @@ def install(session):
             _k, more, _ = gexf.read_csv(g, read(nodes, True))
             nn += more
         session.scene()
-        print(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(filename)} "
+        note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(filename)} "
               f"(CSV {'edge table' if kind == 'edges' else 'adjacency ' + kind if kind in ('matrix', 'list') else kind})")
 
     def _offer(filename, text, ext=""):

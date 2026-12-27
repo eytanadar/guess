@@ -13,7 +13,7 @@ import os
 
 from . import colors
 
-from .model import GuessError
+from .model import GuessError, note
 
 # fields left out of the tooltip: they are drawn, not read
 _PLUMBING = {"x", "y", "visible", "color", "strokecolor", "strokewidth", "labelcolor", "fixed", "style", "width", "height", "degree",
@@ -186,7 +186,7 @@ def install(session):
         text = render(_data(str(name), hidden, fields, states, sliders), str(name))
         _write_and_offer(session, str(filename), text, ".html")
         n = sum(1 for _ in session.graph._nodes_list())
-        print(f"wrote {filename}: a standalone page of {n} nodes")
+        note(f"wrote {filename}: a standalone page of {n} nodes")
 
     def exportEmbed(filename="graph.json", title=None, hidden=False, fields=True, states=None, sliders=None,
                     script=True):

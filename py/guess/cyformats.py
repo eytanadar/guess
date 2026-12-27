@@ -16,7 +16,7 @@ import csv
 import io
 import json
 import os
-from .model import scatter_position
+from .model import scatter_position, note
 import re
 import xml.etree.ElementTree as ET
 import zipfile
@@ -927,7 +927,7 @@ def install(session):
 
     def done(filename, label, nn, ne, extra=""):
         session.scene()
-        print(f"loaded {nn} nodes, {ne} edges from {os.path.basename(str(filename))} ({label}){extra}")
+        note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(str(filename))} ({label}){extra}")
 
     @cmd
     def makeFromSIF(filename, directed=False):

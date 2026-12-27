@@ -13,7 +13,7 @@ names are made readable (gene names rather than accession numbers) and kept
 unique (a clash gets its identifier appended).
 """
 import os
-from .model import scatter_position
+from .model import scatter_position, note
 import re
 import xml.etree.ElementTree as ET
 
@@ -1165,7 +1165,7 @@ def install(session):
         result = reader(g, text, **kw)
         session.scene()
         nn, ne = result
-        print(f"loaded {nn} nodes, {ne} edges from {os.path.basename(str(filename))} ({label})")
+        note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(str(filename))} ({label})")
 
     def mi(reader):
         def read(gr, text, merge=True):
@@ -1312,7 +1312,7 @@ def install(session):
         g.clear()
         nn, ne = read_pdb(text, float(cutoff), chain).build(g)
         session.scene()
-        print(f"loaded {nn} residues, {ne} edges from {name} (contacts within {float(cutoff):g} Å)")
+        note(f"loaded {nn} residues, {ne} edges from {name} (contacts within {float(cutoff):g} Å)")
 
     for fn in (makeFromMITAB, makeFromPSIMI, makeFromSBML, makeFromBioPAX, makeFromKGML, makeFromGPML, makeFromPDB):
         session.register_command(fn.__name__, fn)

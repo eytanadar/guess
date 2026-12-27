@@ -28,7 +28,7 @@ by hi, so "1-3" lasts 2 and a tie on at steps 1 and 2 is "1-3", as in
 networkDynamic. showTime and the searches above keep lo and hi both inside.
 A range lo-lo is one instant. Elements without ranges count as on all the time.
 """
-from .model import EDGE, NODE, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Node, elements_of
+from .model import EDGE, NODE, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Node, elements_of, note
 
 
 def parse(spec):
@@ -453,7 +453,7 @@ def install(session):
                 if k not in skip and r[k].strip():
                     timed(e, k.replace(".", "_"), _cell(r[k]), sp)
         session.scene()
-        print(f"loaded {len(g._nodes_list())} nodes, {len(edges)} edges, {len(erows)} edge spells"
+        note(f"loaded {len(g._nodes_list())} nodes, {len(edges)} edges, {len(erows)} edge spells"
               + (f", {len(vrows)} node spells" if vrows else ""))
 
     def makeFromWaves(waves, start=0):

@@ -594,21 +594,25 @@ test("2006 manual compatibility: custom menu items and old export formats", asyn
   expect(errors).toEqual([]);
 });
 
-test("Help menu: Manual, Cookbooks and GitHub open in a new tab", async ({ page, context }) => {
+test("Help menu: Manual and Cookbooks open in the Help panel, GitHub in a new tab", async ({ page, context }) => {
   const errors = await boot(page);
-  const [manual] = await Promise.all([context.waitForEvent("page"), menu(page, "Help", "#btn-manual")]);
-  expect(new URL(manual.url()).pathname).toBe("/manuals/GUESS-manual.html");
-  // the dev server serves docs/manual/build when the manual has been built
+  await menu(page, "Help", "#btn-manual");
+  await expect(page.locator("#side-help [data-tab=manual]")).toHaveAttribute("aria-selected", "true");
+  await menu(page, "Help", "#btn-cookbooks");
+  await expect(page.locator("#side-help [data-tab=cookbooks]")).toHaveAttribute("aria-selected", "true");
+  // the pages themselves, which the panel's "Open in a tab" opens (the dev server serves them when built)
   if (existsSync(new URL("../../docs/manual/build/index.html", import.meta.url))) {
+    const manual = await context.newPage();
+    await manual.goto("/manuals/GUESS-manual.html");
     await expect(manual).toHaveTitle("GUESS manual");
-    await expect(manual.locator(".formats a", { hasText: "PDF" }).first()).toHaveAttribute("href", "GUESS-manual.pdf");
     // the HTML manual links its other formats at the top
+    await expect(manual.locator(".formats a", { hasText: "PDF" }).first()).toHaveAttribute("href", "GUESS-manual.pdf");
     await expect(manual.locator(".formats a[href='GUESS-manual.docx']")).toHaveCount(1);
+    await manual.close();
   }
-  await manual.close();
-  const [books] = await Promise.all([context.waitForEvent("page"), menu(page, "Help", "#btn-cookbooks")]);
-  expect(new URL(books.url()).pathname).toBe("/manuals/cookbooks/");
   if (existsSync(new URL("../../cookbooks/build/index.html", import.meta.url))) {
+    const books = await context.newPage();
+    await books.goto("/manuals/cookbooks/");
     await expect(books).toHaveTitle("GUESS cookbooks");
     await expect(books.locator("a[href='GUESS-for-sna.html']")).toHaveCount(1);
     // each book's data files are linked, and download
@@ -616,8 +620,8 @@ test("Help menu: Manual, Cookbooks and GitHub open in a new tab", async ({ page,
     const res = await books.request.get(new URL("data/karate.gdf", books.url()).href);
     expect(res.ok()).toBe(true);
     expect((await res.text()).startsWith("nodedef>")).toBe(true);
+    await books.close();
   }
-  await books.close();
   const [gh] = await Promise.all([context.waitForEvent("page"), menu(page, "Help", "#btn-github")]);
   expect(gh.url()).toContain("github.com/eytanadar/guess");
   await gh.close();
@@ -2173,7 +2177,7 @@ test("right-clicking a shape renames its label or deletes it", async ({ page }) 
   await run(page, "print(len(getConvexHulls()))");
   await expect(page.locator(".stdout").last()).toHaveText("0");
   await run(page, "undo()\nprint(len(getConvexHulls()))");   // and back
-  await expect(page.locator(".stdout").last()).toHaveText(/undid: removeConvexHull\(\d+\)\s+1\s*$/);
+  await expect(page.locator(".cell").last().locator(".cell-out")).toHaveText(/undid: removeConvexHull\(\d+\)\s*2?\s*1\s*$/);   // two lines: each output labelled with its line
 });
 
 test("shapes, their labels and notes can be handled on the canvas", async ({ page }) => {
@@ -2337,18 +2341,60 @@ test("cookbooks in Help: the list first, and ?cookbook= links", async ({ page })
   const errors = await boot(page);
   await page.keyboard.press("F1");
   await page.locator("#side-help button[data-tab=cookbooks]").click();
-  await expect(page.locator("#side-help [data-book]")).not.toHaveCount(0);           // a list, not a book
+  await expect(page.locator("#side-help [data-book]")).not.toHaveCount(0);           // an outline, not a book
   await expect(page.locator("#side-help iframe.help-book")).toHaveCount(0);
-  await page.locator("#side-help [data-book=sna]").click();
+  await page.locator("#side-help [data-book=sna] > summary").click();                // a book's group opens
+  await page.locator("#side-help [data-book=sna] .help-whole-book").click();
   await expect(page.locator("#side-help iframe.help-book")).toHaveAttribute("src", /GUESS-for-sna\.html$/);
-  await page.locator("#side-help .help-book-bar select").selectOption("list");     // and back
+  await expect(page.locator("#side-help .help-book-back")).toBeFocused();
+  await page.locator("#side-help .help-book-back").click();                         // and back
   await expect(page.locator("#side-help [data-book=sna]")).toBeVisible();
+  await expect(page.locator(".help-search")).toBeFocused();
+  // search finds a recipe; its chapter in the outline lists it too
+  await page.locator(".help-search").fill("brokers between groups");
+  await expect(page.locator("#side-help a.help-recipe").first()).toContainText("Find the brokers between groups");
+  await page.locator(".help-search").fill("");
+  await page.locator("#side-help [data-book=sna] > summary").click();
+  await page.locator("#side-help [data-book=sna] .help-subgroup > summary").first().click();
+  await expect(page.locator("#side-help [data-book=sna] .help-subgroup a.help-recipe").first()).toBeVisible();
   // a link straight to a recipe
   await boot(page, "/app/?cookbook=sna&recipe=the-medici-power-from-position-intermediate");
   await expect(page.locator("#side-help iframe.help-book")).toHaveAttribute("src", /GUESS-for-sna\.html#the-medici-power-from-position-intermediate$/);
   await expect(page.frameLocator("#side-help iframe.help-book").locator(".guess-run").first()).toBeVisible();
   await boot(page, "/app/?cookbook");
   await expect(page.locator("#side-help [data-book=core]")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("manual in Help: outline, search, a section at its anchor, Run on its code", async ({ page }) => {
+  test.skip(!existsSync("../docs/manual/build/GUESS-manual.html"), "manual not built");
+  const errors = await boot(page);
+  await page.keyboard.press("F1");
+  await page.locator("#side-help button[data-tab=manual]").click();
+  await expect(page.locator("#side-help button[data-tab=manual]")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".help-search")).toHaveAttribute("placeholder", "Search the manual…");
+  // the outline: a group per chapter, collapsed
+  const chapter = page.locator("#side-help details.help-group", { hasText: "Manipulating and querying" });
+  await expect(chapter).not.toHaveAttribute("open", "");
+  await chapter.locator("summary").click();
+  const section = chapter.locator("a.help-section", { hasText: "Nodes, edges and fields" });
+  await expect(section).toBeVisible();
+  await section.click();
+  await expect(page.locator("#side-help iframe.help-book")).toHaveAttribute("src", /GUESS-manual\.html#nodes-edges-and-fields$/);
+  const bar = page.frameLocator("#side-help iframe.help-book").locator("h2#nodes-edges-and-fields ~ .guess-run").first();
+  await bar.getByRole("button", { name: "Run" }).click();
+  await expect(bar.locator(".ran")).toHaveText("✓ ran");
+  await expect(page.locator(".cell").last()).toContainText("freq.min");
+  // search: headings and text
+  await page.locator("#side-help .help-book-back").click();
+  await page.locator(".help-search").fill("opening guess");
+  await expect(page.locator("#side-help a.help-section").first()).toContainText("Opening GUESS");
+  await page.keyboard.press("Enter");
+  // the manual's reader is kept, so a second section moves the same page to its anchor (no reload)
+  const loc = () => page.locator("#side-help iframe.help-book").evaluate((f: HTMLIFrameElement) => f.contentWindow!.location.hash);
+  await expect.poll(loc).toBe("#opening-guess");
+  await expect(page.locator("#side-help iframe.help-book")).toHaveCount(1);
+  await expect(bar.locator(".ran")).toHaveText("✓ ran");                     // same page: not reloaded
   expect(errors).toEqual([]);
 });
 

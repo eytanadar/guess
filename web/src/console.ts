@@ -22,6 +22,7 @@ import { classHighlighter, highlightCode } from "@lezer/highlight";
 import type { Seg } from "./protocol";
 import { closeWidget, openWidget, type LiveSpot } from "./livewidgets";
 import { Ring, type RingMsg } from "./progress";
+import { lineHover, runText, tidyOutput } from "./outruns";
 
 /** a node, an edge, or a hull (a shape drawn by encircle) */
 export type Item = ["n" | "e" | "h", number];
@@ -227,6 +228,7 @@ export class Console {
       const peek = fn ? null : this.peekAt(ev.target as HTMLElement);
       if (!peek) this.host.doc(fn ? fn.dataset.doc ?? fn.textContent : null, fn ? ev : null);
       this.setPeek(peek, ev);
+      lineHover(ev.target as HTMLElement);
       this.onOver(ev);
       this.previewRow((ev.target as HTMLElement).closest("tr"));
     });
@@ -235,6 +237,7 @@ export class Console {
     });
     this.out.addEventListener("mouseleave", (ev) => {
       this.previewRow(null);
+      lineHover(this.out);
       this.setHot(null, null);
       this.setPeek(null, ev);
     });
@@ -541,6 +544,7 @@ export class Console {
         root.classList.remove("refreshing");
         this.current = null;
         this.currentCell = null;
+        tidyOutput(w.out, w.code.split("\n").length);
       }
     }
     this.host.afterRun?.();
@@ -566,6 +570,7 @@ export class Console {
     const o = c.querySelector<HTMLElement>(".cell-out");
     const output = o ? [...o.children].map((x) => {
       const full = x.querySelector(".error-full");
+      if (x.classList.contains("out-run")) return runText(x as HTMLElement);
       return full ? full.textContent : (x as HTMLElement).innerText ?? x.textContent;
     }).join("\n") : "";
     return { n: Number(c.dataset.n), code, output: output.replace(/\n+$/, ""), failed: c.classList.contains("failed"), undone: c.classList.contains("undone"),
@@ -951,6 +956,7 @@ export class Console {
     this.currentCell = cell.root;
     this.currentCode = code;
     this.lastText = null;
+    this.outAt = undefined;
     this.setBusy(true, cell);
     if (!hidden) this.ring = new Ring(cell.root, code, () => this.host.interrupt(), this.lineTimes);
     const t0 = performance.now();
@@ -961,6 +967,7 @@ export class Console {
     } finally {
       this.ring?.end(ok);
       this.ring = null;
+      tidyOutput(cell.out, code.split("\n").length);
       this.current = null;
       this.currentCell = null;
       this.lastText = null;
@@ -1387,6 +1394,7 @@ export class Console {
       try {
         ok = await this.host.replace(code, cell.n);
       } finally {
+        tidyOutput(cell.out, code.split("\n").length);
         this.current = null;
         this.currentCell = null;
         this.lastText = null;
@@ -1587,7 +1595,7 @@ export class Console {
 
   text(t: string) {
     const tgt = this.target();
-    if (this.lastText && this.lastText === tgt.lastElementChild) {
+    if (this.lastText && this.lastText === tgt.lastElementChild && this.lastText.dataset.at === this.atAttr()) {
       this.lastText.textContent += t;
       this.scroll();
       return;
@@ -1677,7 +1685,15 @@ export class Console {
     this.lastText = null;
   }
 
+  /** The top-level line of the running cell that the next output comes from (Python's "at"). */
+  outAt?: number;
+  private atAttr() {
+    return this.current && this.outAt !== undefined ? String(this.outAt) : undefined;
+  }
+
   private append(node: HTMLElement) {
+    const at = this.atAttr();
+    if (at) node.dataset.at = at;
     const tgt = this.target();
     tgt.append(node);
     while (tgt.childElementCount > 2000) tgt.firstElementChild?.remove();

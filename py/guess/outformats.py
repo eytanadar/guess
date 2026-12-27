@@ -503,6 +503,10 @@ def _records(recs, fields, sort_name, descending, rows):
 
 def table(ctx, fields=None, sort=None, descending=None, rows=TABLE_ROWS, docked=False, columns=None, **_):
     v, kind = ctx.value, ctx.kind
+    from .statrows import rows_of
+    stat = rows_of(v)
+    if stat is not None:                   # fit >> table: a row per parameter or statistic
+        v, kind = stat, "other"
     cols = [v] if isinstance(v, Field) else list(v) if isinstance(v, (list, tuple)) and v and all(isinstance(f, Field) for f in v) else None
     if cols:                               # freq >> table, [degree, pagerank] >> table: every element, those columns
         if len({f.kind for f in cols}) > 1:

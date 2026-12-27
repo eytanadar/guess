@@ -13,7 +13,7 @@ import random
 
 from .algorithms import _nx
 from .metanet import sample_org
-from .model import BOOL, DOUBLE, EDGE, INT, STRING, Edge, GuessError, Node, coerce
+from .model import BOOL, DOUBLE, EDGE, INT, STRING, Edge, GuessError, Node, coerce, note
 
 # fields that describe the structure itself, not attributes to copy
 _SKIP_NODE = {"name", "indegree", "outdegree", "totaldegree"}
@@ -257,7 +257,7 @@ def install(session):
         session.scene()
         if g().__dict__.pop("_needs_layout", False):
             session.ns["frLayout"]()          # networkx's spring layout failed (no scipy): GUESS's own instead
-        print(f"loaded {nn} nodes, {ne} edges from networkx")
+        note(f"loaded {nn} nodes, {ne} edges from networkx")
 
     @cmd
     def setField(values, name, kind=None):
@@ -362,5 +362,5 @@ def install(session):
         G = samples[key][0](_nx())
         nn, ne = nx_into(g(), G)
         session.scene()
-        print(f"loaded sample '{key}': {nn} nodes, {ne} edges")
+        note(f"loaded sample '{key}': {nn} nodes, {ne} edges")
 

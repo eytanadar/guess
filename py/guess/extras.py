@@ -18,7 +18,7 @@ import random
 
 import numpy as np
 
-from .model import DOUBLE, INT, NODE, STRING, GSet, GuessError, Node, elements_of, progress_range
+from .model import DOUBLE, INT, NODE, STRING, GSet, GuessError, Node, elements_of, progress_range, note
 from .provenance import describe, sparkline
 
 
@@ -329,7 +329,7 @@ def install(session):
             out = text + "\n"
         from .webexport import _offer_text      # a name ending in .zip gets a zip
         _offer_text(session, name, out, ".md")
-        print(f"wrote {name}")
+        note(f"wrote {name}")
         return text
 
     # ---- rich club -------------------------------------------------------------

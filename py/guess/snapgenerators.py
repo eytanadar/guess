@@ -25,7 +25,7 @@ import random
 import numpy as np
 
 from . import igr
-from .model import INT, GuessError, scatter_position
+from .model import INT, GuessError, scatter_position, note
 
 
 def rmat_edges(n, m, probs, directed, rng):
@@ -133,7 +133,7 @@ def install(session):
         session.scene()
         if layout and xy is None and names:
             session.lay_out_generated(len(names))
-        print(f"generated {label}: {len(names)} nodes, {len(edges)} edges")
+        note(f"generated {label}: {len(names)} nodes, {len(edges)} edges")
 
     def whole(name, **vals):
         out = []

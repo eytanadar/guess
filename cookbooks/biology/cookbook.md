@@ -195,7 +195,7 @@ identifier added, so check `aliases` before merging them with
 ```python
 makeFromGDF("yeast-modules.gdf")
 makeFromCSV("pheromone-expression-SIMULATED.csv")
-FUS1.description, FUS1.lfc60
+FUS1 >> table(description, lfc60)
 ```
 
 **How it works.** The second file is a node table (an `Id` column plus

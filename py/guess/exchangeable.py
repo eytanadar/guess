@@ -11,7 +11,7 @@ import random as _r
 
 import numpy as np
 
-from .model import DOUBLE, INT, Edge, GuessError, scatter_position
+from .model import DOUBLE, INT, Edge, GuessError, scatter_position, note
 
 
 # ---- Hollywood model ------------------------------------------------------------
@@ -141,7 +141,7 @@ def install(session):
         session.scene()
         if layout and n > 0:
             session.lay_out_generated(n)
-        print(f"generated {label}: {n} nodes, {len(edges)} edges")
+        note(f"generated {label}: {n} nodes, {len(edges)} edges")
 
     @cmd
     def makeHollywood(edges, alpha=0.5, theta=1.0, seed=0, layout=True):

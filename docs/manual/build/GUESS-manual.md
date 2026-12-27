@@ -6116,9 +6116,23 @@ replayed.
 | **Delete** | remove the cell from the console, `history()`, `saveHistory()` and the exports. What it did to the graph stays (`undo()` takes that back), so a saved script may then rebuild something different |
 | `[n]` | click to hide the output, again to fold the cell to one muted line (to keep the console tidy), and again to open it; clicking a folded line also opens it. Hover it to highlight everything that cell changed |
 | Cmd/Ctrl-drag into the input | carry something to the code as you write it: a node, edge or shape on the display (or the selection, from an empty spot), a node or set in a cell's output, a legend row, a chart's bar or point, or a cell's code (the part selected in it, else all of it). It drops where you let go, as the node's name, the set's query, or a new variable for a large set; Esc cancels. Alt-click inserts the same at the caret |
-| `;` at the end of a line | don't print its value (`louvainClusters();`) |
+| `;` at the end of a line | don't print its value, nor the routine notes of the commands it runs (`louvainClusters();`, `makeUMAN(...);` in a loop). Warnings, `note:` advisories, results the command prints, errors and your own `print()` still show |
 
 *Edit → Settings → Console → Vim keys* switches the editor to vim bindings.
+
+**Long output.** Within a cell's output, repeated lines show once with a count
+(`… ×200`), and a run of lines that differ only in their numbers shows its first
+line and "… 199 similar lines"; click either to see them all. A line of another
+kind ends the run, so a warning in the middle stands out. *Copy output* copies
+every line. In a cell of several lines where more than one line prints, each
+output block has its line's number beside it (`3│`); pointing at the output
+highlights its line of code, and the other way round.
+
+A routine note is a line that reports what a command just did and asks nothing
+of you: "generated makeUMAN: 18 nodes, 61 edges", "loaded 402 nodes …", "wrote
+graph.html". A trailing `;` hides those. Anything you should read (a warning, a
+`note:` that something was approximated, skipped or left out, a result) always
+shows.
 
 **Changing values in the last command.** The values in the most recent
 command are underlined. Click one to change it, and the command is undone and
@@ -6211,6 +6225,15 @@ g.nodes >> table(docked=true)                    # every node, in the data table
 (degree > 8) >> table(docked=true, sort=degree)  # the hubs, busiest first
 dept == 'dept1' >> table(docked=true)            # the whole query, as with >> table
 ```
+
+A model fit (`ergm`, `saom`, `bergm`, `ergmm`, `qapRegression`,
+`relationalEvents`, ...) piped to `>> table`, or given to `table(fit)`,
+prints a row per parameter with the same columns whatever the model:
+`effect`, `estimate`, `se`, `z` or `t`, `p`, then `lower` and `upper`
+where the method gives an interval, then the method's own (`tratio` for
+SAOM convergence, say). `compareModels([m1, m2], names=["base", "full"])` puts
+several fits side by side, a row per effect, with n, log-likelihood, AIC
+and BIC below where the fits have them.
 
 The chart formats take fields too, and every option of the plot command
 behind them, so a pipe never needs the longer name:
@@ -6962,7 +6985,7 @@ Gython is Python 3 with these additions:
 | `x >> a >> b` | `b` gets what `a` passes on: a format's value, a command's result, or `x` when the command returns nothing |
 | `x >> heatmap` (`barchart`, `linechart`, `scatterplot`, `histogram`) | draws `x` as a chart under the cell instead of printing it (`inline=false` puts it in the dock) |
 | `x >> table["a", "b"]`, `x >> scatterplot[x, y]` | square brackets after a format pick the columns, the same as `table("a", "b")` |
-| a trailing `;` | hides the echo of the line's value (`louvainClusters();`) |
+| a trailing `;` | hides the echo of the line's value and its commands' routine notes (`louvainClusters();`) |
 | `sel` | the nodes selected in the graph |
 | `set.field = lambda x: ...`, `= other_field`, `= field.map({...})`, `= [values]` | one value per member, computed or looked up (a list must be as long as the set) |
 | `set.field * 2 + 1` | field values from a set do arithmetic element by element |
@@ -13754,12 +13777,13 @@ saomGOF(s2, network=advice)
 
 Meta-analysis of separate saom(...) fits of the same model (say,
 one per classroom), as RSiena's siena08 (Snijders & Baerveldt
-2003): for each effect, the mean and standard deviation of its
-true value across the groups (maximum likelihood, the values taken
-as normal) with 95% profile-likelihood intervals ("mean lo", "mean
-hi", "sd lo", "sd hi"), the mean's standard error and t test (N - 1
-df, as siena08 prints), siena08's IWLS estimates (iterated weighted
-least squares: "IWLS mean", its s.e. and p, "IWLS sd"), T^2 (is
+2003): for each effect, the mean ("estimate") and standard
+deviation ("sd") of its true value across the groups (maximum
+likelihood, the values taken as normal) with 95% profile-likelihood
+intervals ("lower", "upper", "sd lo", "sd hi"), the mean's standard
+error ("se") and t test (N - 1 df, as siena08 prints), siena08's
+IWLS estimates (iterated weighted least squares: "IWLS mean", its
+s.e. and p, "IWLS sd"), T^2 (is
 the effect 0 in every group?), Q (is it the same in every group?)
 and Fisher's combinations of one-sided p-values (is it above 0, or
 below 0, in at least one group?). Fits where an effect's standard
@@ -20658,6 +20682,23 @@ report.
 
 - `save`: false prints the summary without saving the log or images
 
+## Statistical results: fit >> table, compare models
+
+### `compareModels(fits, names=None)`
+
+Lines up several fits (ergm, saom, bergm, qapRegression, ...) in one
+table: a row per effect, with each model's estimate and standard
+error side by side ("m1 estimate", "m1 se", ...; empty where a model
+doesn't have the effect), then rows for n, log-likelihood, AIC and
+BIC where the fits have them. Show it with >> table.
+
+**Arguments**
+
+- `fits`: a list of fits
+- `names`: a name per fit for the column headers (default m1, m2, ...)
+
+Example: compareModels([m1, m2], names=["edges", "edges + mutual"]) >> table
+
 ## SQL
 
 ### `sql(query)`
@@ -23161,6 +23202,15 @@ egoMixing(e, 'race', rowprob=true)
 f = ergmEgo(e, edges + degree(0) + nodematch(race), popsize=1000)
 ergmGOF(f)
 simulateERGM(f, count=5, popsize=2000)
+```
+
+**Results as a table; comparing models**
+
+```python
+m1 = ergm(edges)
+m2 = ergm(edges + triangle)
+m2 >> table
+compareModels([m1, m2], names=['edges', '+ triangle'])
 ```
 
 **Bayesian ERGM (Bergm)**

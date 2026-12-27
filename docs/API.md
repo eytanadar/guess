@@ -50,6 +50,7 @@ Commands can be called without parentheses when they take no arguments
 - [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (29)
 - [Sessions and apps](#sessions-and-apps) (3)
 - [Checking an install (selfCheck)](#checking-an-install-selfcheck) (1)
+- [Statistical results: fit >> table, compare models](#statistical-results-fit->>-table-compare-models) (1)
 - [SQL](#sql) (1)
 - [Output formats: tables, summaries and counts in the console](#output-formats-tables-summaries-and-counts-in-the-console) (4)
 - [Colors](#colors) (4)
@@ -6653,12 +6654,13 @@ saomGOF(s2, network=advice)
 
 Meta-analysis of separate saom(...) fits of the same model (say,
 one per classroom), as RSiena's siena08 (Snijders & Baerveldt
-2003): for each effect, the mean and standard deviation of its
-true value across the groups (maximum likelihood, the values taken
-as normal) with 95% profile-likelihood intervals ("mean lo", "mean
-hi", "sd lo", "sd hi"), the mean's standard error and t test (N - 1
-df, as siena08 prints), siena08's IWLS estimates (iterated weighted
-least squares: "IWLS mean", its s.e. and p, "IWLS sd"), T^2 (is
+2003): for each effect, the mean ("estimate") and standard
+deviation ("sd") of its true value across the groups (maximum
+likelihood, the values taken as normal) with 95% profile-likelihood
+intervals ("lower", "upper", "sd lo", "sd hi"), the mean's standard
+error ("se") and t test (N - 1 df, as siena08 prints), siena08's
+IWLS estimates (iterated weighted least squares: "IWLS mean", its
+s.e. and p, "IWLS sd"), T^2 (is
 the effect 0 in every group?), Q (is it the same in every group?)
 and Fisher's combinations of one-sided p-values (is it above 0, or
 below 0, in at least one group?). Fits where an effect's standard
@@ -13557,6 +13559,23 @@ report.
 
 - `save`: false prints the summary without saving the log or images
 
+## Statistical results: fit >> table, compare models
+
+### `compareModels(fits, names=None)`
+
+Lines up several fits (ergm, saom, bergm, qapRegression, ...) in one
+table: a row per effect, with each model's estimate and standard
+error side by side ("m1 estimate", "m1 se", ...; empty where a model
+doesn't have the effect), then rows for n, log-likelihood, AIC and
+BIC where the fits have them. Show it with >> table.
+
+**Arguments**
+
+- `fits`: a list of fits
+- `names`: a name per fit for the column headers (default m1, m2, ...)
+
+Example: compareModels([m1, m2], names=["edges", "edges + mutual"]) >> table
+
 ## SQL
 
 ### `sql(query)`
@@ -16060,6 +16079,15 @@ egoMixing(e, 'race', rowprob=true)
 f = ergmEgo(e, edges + degree(0) + nodematch(race), popsize=1000)
 ergmGOF(f)
 simulateERGM(f, count=5, popsize=2000)
+```
+
+**Results as a table; comparing models**
+
+```python
+m1 = ergm(edges)
+m2 = ergm(edges + triangle)
+m2 >> table
+compareModels([m1, m2], names=['edges', '+ triangle'])
 ```
 
 **Bayesian ERGM (Bergm)**

@@ -27,7 +27,7 @@ import numpy as np
 from . import igr
 from .algorithms import _betweenness_nodes, _nx, to_networkx
 from .analysis import _arrays, _weight
-from .model import scatter_position, BOOL, DOUBLE, EDGE, INT, NODE, STRING, Edge, Field, GSet, GuessError, Node, as_field, elements_of, normalize_type
+from .model import scatter_position, BOOL, DOUBLE, EDGE, INT, NODE, STRING, Edge, Field, GSet, GuessError, Node, as_field, elements_of, normalize_type, note
 
 KATZ_ALPHA = 0.1
 
@@ -827,7 +827,7 @@ def install(session):
             if born:
                 e.born = G.edges[a, b].get("born", 0)
         session.scene()
-        print(f"generated {label}: {len(g._nodes)} nodes, {len(g._edges)} edges")
+        note(f"generated {label}: {len(g._nodes)} nodes, {len(g._edges)} edges")
 
     def ring(G):
         n = max(G.number_of_nodes(), 1)

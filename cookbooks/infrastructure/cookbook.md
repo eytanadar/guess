@@ -239,7 +239,7 @@ cuts = cutNodes()
 cuts.color = red
 cuts.size = 12
 bridges().color = red
-len(cuts), len(bridges())
+{"cut nodes": len(cuts), "bridges": len(bridges())} >> table
 ```
 
 **How it works.** A *cut node* is one whose loss disconnects part of the
@@ -274,7 +274,7 @@ saveState("open")
 remove(ANC);
 component >> color
 g.edges.color = "150,150,150,60"
-len(giantComponent()), len(component.distinct)
+{"largest piece": len(giantComponent()), "pieces": len(component.distinct)} >> table
 ```
 
 ![Without Anchorage, Alaska falls into pieces](img/infra-anchorage.png)
@@ -443,10 +443,10 @@ cascade sizes as relative, not as forecasts.
 makeFromGDF("us-airports.gdf")
 geoDistance()
 hops = shortestPath(BRW, MIA)
-[n.iata for n in hops if n in g.nodes], round(sum(e.km for e in hops if e in g.edges))
+{"fewest hops": [n.iata for n in hops if n in g.nodes], "km": round(sum(e.km for e in hops if e in g.edges))} >> table
 g.edges.weight = km
 short = shortestPath(BRW, MIA, weight="weight")
-[n.iata for n in short if n in g.nodes], round(sum(e.km for e in short if e in g.edges))
+{"shortest distance": [n.iata for n in short if n in g.nodes], "km": round(sum(e.km for e in short if e in g.edges))} >> table
 ```
 
 **How it works.** `geoDistance()` stores each route's great-circle length
@@ -479,7 +479,7 @@ geoLayout(projection="albers")
 geoDistance()
 trip = travelingSalesman([SEA, BOS, MIA, LAX, DEN], weight="km")
 trip.color = red
-[n.iata for n in trip if n in g.nodes], round(trip.length)
+{"trip": [n.iata for n in trip if n in g.nodes], "km": round(trip.length)} >> table
 ```
 
 **How it works.** `travelingSalesman(stops, weight)` finds a short round

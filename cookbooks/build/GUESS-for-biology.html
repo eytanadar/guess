@@ -594,7 +594,7 @@ measurements
 <span class="level" data-level="Basic" title="Basic level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Basic level" stroke="currentColor" stroke-width="1"><title>Basic level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="none" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;yeast-modules.gdf&quot;</span>)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;pheromone-expression-SIMULATED.csv&quot;</span>)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>FUS1.description, FUS1.lfc60</span></code></pre></div>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>FUS1 <span class="op">&gt;&gt;</span> table(description, lfc60)</span></code></pre></div>
 <p><strong>How it works.</strong> The second file is a node table (an
 <code>Id</code> column plus values), so GUESS adds its columns to the
 matching nodes instead of replacing the graph (<a href="GUESS-for-core.html#add-attributes-from-a-second-table-basic"><em>Kitchen:

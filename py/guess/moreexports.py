@@ -16,7 +16,7 @@ from xml.sax.saxutils import escape, quoteattr
 from . import colors
 from .cyformats import _SHAPES_OUT, _hex
 from .formats import pajek_order, write_pajek, write_pajek_values
-from .model import BOOL, DOUBLE, INT, NODE, Field, GuessError, Node, elements_of
+from .model import BOOL, DOUBLE, INT, NODE, Field, GuessError, Node, elements_of, note
 from .webexport import _offer_bytes, _offer_text
 
 
@@ -298,7 +298,7 @@ def install(session):
 
     def text(filename, body, ext=""):
         _offer_text(session, filename, body, ext)
-        print(f"wrote {os.path.basename(filename)}")
+        note(f"wrote {os.path.basename(filename)}")
 
     @cmd
     def exportTGF(filename="graph.tgf"):
@@ -470,7 +470,7 @@ def install(session):
             for name, body in files.items():
                 z.writestr(f"{stem}/{name}", body)
         _offer_bytes(session, filename, buf.getvalue())
-        print(f"wrote {os.path.basename(filename)}: " + ", ".join(files))
+        note(f"wrote {os.path.basename(filename)}: " + ", ".join(files))
 
     @cmd
     def exportExcel(filename="graph.xlsx"):
@@ -482,7 +482,7 @@ def install(session):
         Arguments:
             filename  the name to save under (default "graph.xlsx")"""
         _offer_bytes(session, filename, write_xlsx(excel_sheets(session.graph)), ".xlsx")
-        print(f"wrote {os.path.basename(filename)}")
+        note(f"wrote {os.path.basename(filename)}")
 
     @cmd
     def exportRDF(filename="graph.nt"):

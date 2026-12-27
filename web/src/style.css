@@ -317,6 +317,28 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 .echo { color: var(--echo); }
 .log + .log { border-top: 0; }
 .stdout { color: var(--echo); }
+.stdout:empty::before { content: "\200b"; }   /* a blank line split off keeps its height */
+/* a run of repeated or similar lines (outruns.ts): the first, a toggle, the rest hidden */
+.out-run > :first-child { display: inline; }
+.run-toggle {
+  font: 11px system-ui, sans-serif; margin-left: 1ch; padding: 0 5px; border: 1px solid var(--border);
+  border-radius: 8px; background: none; color: var(--muted); cursor: pointer; vertical-align: 1px;
+}
+.run-toggle:hover, .run-toggle:focus-visible { color: var(--text); border-color: var(--hover-border); }
+/* line labels: in cells of several lines, which line printed each block of output (left of the gutter rule) */
+.cell-out.labelled::before { display: none; }
+.cell-out.labelled > .at-start::before {
+  content: attr(data-at); position: absolute; left: 0; width: calc(4ch - 5px); text-align: right;
+  color: var(--hint); opacity: 0.8; user-select: none; cursor: default;
+}
+.cell-out.labelled > .line-hot, .code-line.line-hot { background: var(--running-bg); }
+.cell-out.labelled > .line-hot.at-start::before { color: var(--accent); opacity: 1; }
+/* pointing at a label (or its output) puts a dot beside the line that printed it */
+.code-line.line-hot { position: relative; }
+.code-line.line-hot::before {
+  content: ""; position: absolute; left: -6px; top: calc(0.725em - 2.5px); width: 5px; height: 5px;
+  border-radius: 50%; background: var(--accent); pointer-events: none;
+}
 .error { color: var(--error); }
 .note { color: var(--muted); }
 .cell > .live-hint { padding-left: calc(4ch + 6px); font: 11px system-ui, sans-serif; }
@@ -1205,15 +1227,16 @@ body.has-app-toolbar header.toolbar > #stop { display: none; }
 }
 .paused-note button { margin-left: 8px; }
 
-.help-recipe { display: block; text-decoration: none; color: inherit; }
+.help-recipe, .help-section { display: block; text-decoration: none; color: inherit; }
 .help-recipe > span:first-child { font-weight: 600; }
 .help-level svg { height: 7px; width: 21px; margin-left: 2px; vertical-align: 0; }
 .help-tabs button + button { margin-left: -1px; }
 .help.help-book-mode { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 8px; }
-.help-book-mode .help-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.help-book-mode .help-body:not(:empty), .help-manual-view:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .help-book-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .help-book-bar select { flex: 1; min-width: 0; }
-.help-book-open { font-size: 12px; white-space: nowrap; color: var(--link-node); }
+.help-book-open { margin-left: auto; font-size: 12px; white-space: nowrap; color: var(--link-node); }
+.help-section-sub { padding-left: 18px !important; }
 .help-book { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
 
 /* side by side (sideBySide): the live display and a saved state, each half the width */

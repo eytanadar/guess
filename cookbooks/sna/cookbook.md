@@ -210,8 +210,7 @@ kkLayout()
 betweenness >> size(10, 50)
 degree >> color(lightgray, red)
 name >> label
-Medici.degree, Strozzi.degree
-round(Medici.betweenness, 1), round(Strozzi.betweenness, 1)
+[(n, n.degree, round(n.betweenness, 1)) for n in [Medici, Strozzi]] >> table(columns=["family", "degree", "betweenness"])
 ```
 
 ![Florentine marriages, sized by betweenness](img/sna-medici.png)
@@ -527,7 +526,7 @@ for n in g.nodes: n.ndepts = len(set(m.dept for m in n.getNeighbors()))
 brokers = (ndepts >= 3)
 brokers.color = orange
 sortBy(brokers, constraint)[:5]
-len(crossing), len(brokers)
+{"ties across departments": len(crossing), "brokers": len(brokers)} >> table
 ```
 
 **How it works.** A *structural hole* is a gap between two groups with no
@@ -823,9 +822,9 @@ classic relaxations of the clique that UCINET offers.
 
 ```python
 makeFromGDF("karate.gdf")
-len(nCliques(2, smallest=5)), len(nClans(2, smallest=5))
+{"2-cliques": len(nCliques(2, smallest=5)), "2-clans": len(nClans(2, smallest=5))} >> table
 [sorted(int(n.label) for n in c) for c in kPlexes(2, smallest=5)]
-[len(s) for s in lambdaSets(3)], [len(s) for s in lambdaSets(4)]
+{"lambda 3 set sizes": [len(s) for s in lambdaSets(3)], "lambda 4 set sizes": [len(s) for s in lambdaSets(4)]} >> table
 ```
 
 **How it works.** Each relaxes a different part of "everyone tied to
@@ -2982,11 +2981,8 @@ a leaver's ties after he leaves as missing instead of carried forward,
 the network, with absent actors' ties fixed at none:
 
 ```python
-rows = []
-for option in [1, 2, 3, 4]:
-    f = saom(outdegree + recip + transTrip, waves=["w1x", "w2", "w3x"], composition=option, seed=1)
-    rows.append(dict(composition=option, rate1=round(f.coef["rate 1"], 2), recip=round(f.coef["recip"], 2), se=round(f.se["recip"], 2), transTrip=round(f.coef["transTrip"], 2), se2=round(f.se["transTrip"], 2)))
-rows >> table
+fits = [saom(outdegree + recip + transTrip, waves=["w1x", "w2", "w3x"], composition=option, seed=1) for option in [1, 2, 3, 4]]
+compareModels(fits, names=["option 1", "option 2", "option 3", "option 4"])
 ```
 
 Options 1 and 2 agree (`recip` 1.09 and 1.10): Basil's carried-forward
@@ -3131,7 +3127,7 @@ for w in classrooms:
     if not f.converged:
         f = saom(outdegree + recip + transTrip, waves=w, seed=1, start=f)
     fits.append(f)
-[dict(classroom=w[0][:4], converged=round(f.maxratio, 2), recip=round(f.coef["recip"], 2), se=round(f.se["recip"], 2), transTrip=round(f.coef["transTrip"], 2), se2=round(f.se["transTrip"], 2)) for w, f in zip(classrooms, fits)] >> table
+compareModels(fits, names=[w[0][:4] for w in classrooms])
 ```
 
 The two large schools, 3401 and 3406, look alike: `recip` 1.59 and
@@ -3146,7 +3142,7 @@ its precision:
 saomMeta(fits)
 ```
 
-Read the row for each effect. `mean` is the typical value across
+Read the row for each effect. `estimate` is the mean, the typical value across
 schools: `recip` 1.85 (s.e. 0.22) and `transTrip` 0.49 (s.e. 0.05),
 close to the joint fit's. `sd` is how much the true value varies from
 school to school: 0.29 for `recip`, and 0 for `transTrip`, which means
@@ -3162,8 +3158,8 @@ that variation.
 With four schools a standard error says less than it seems, and the
 table has two more readings. `t` and `p` test the mean against a t
 distribution with 3 degrees of freedom, as `siena08` prints: `recip`'s
-p is 0.004, not the near-zero a normal test would give. `mean lo` and
-`mean hi` are a 95% interval from the profile likelihood, which allows
+p is 0.004, not the near-zero a normal test would give. `lower` and
+`upper` are a 95% interval from the profile likelihood, which allows
 for not knowing the spread: for `transTrip` it runs from 0.39 to 0.95,
 far wider above the mean than its standard error of 0.05 suggests,
 because a larger spread between schools can't be ruled out (`sd hi`
@@ -3990,7 +3986,9 @@ null = []
 for k in range(200):
     makeUMAN(18, census["mutual"], census["asymmetric"], census["null"], exact=true, seed=k, layout=false)
     null.append(transitivity(directed=true))
-census, round(observed, 2), round(sum(null) / 200, 2), sum(x >= observed for x in null)
+{"mutual pairs": census["mutual"], "one-way pairs": census["asymmetric"], "empty pairs": census["null"],
+ "transitivity": round(observed, 2), "random mean": round(sum(null) / 200, 2),
+ "random at least as high": sum(x >= observed for x in null)} >> table
 ```
 
 Of the 153 pairs, 15 are mutual, 26 one-way and 112 empty. Of the
@@ -4130,7 +4128,7 @@ makeFromGDF("adamic-glance.gdf")
 reciprocity()
 mutualEdges().color = red
 triadCensus()
-sortBy(authority)[-3:], sortBy(hub)[-3:]
+{"top authorities": sortBy(authority)[-3:], "top hubs": sortBy(hub)[-3:]} >> table
 ```
 
 **How it works.** *Reciprocity* is the share of directed ties returned.
@@ -4200,7 +4198,7 @@ krackhardt()
 addDirectedEdge("ann", "ceo")             # straight to the top
 addDirectedEdge("bob", "cat")             # across departments
 krackhardt()
-transitivity(directed=true), cyclicity()
+{"transitivity": transitivity(directed=true), "cyclicity": cyclicity()} >> table
 ```
 
 **How it works.** Krackhardt (1994) defined a pure hierarchy as an
@@ -4225,9 +4223,9 @@ two-step paths i → j → k, none is closed forward by i → k
 ```python
 makeFromGDF("adamic-glance.gdf")
 krackhardt()["hierarchy"]                  # 0: everyone reaches everyone
-reciprocity(), reciprocity(method="dyad")  # 0.61 of links, 0.44 of pairs
+{"of links": reciprocity(), "of pairs": reciprocity(method="dyad")} >> table   # 0.61 and 0.44
 reciprocity(by=leaning)
-transitivity(directed=true), cyclicity()   # 0.62 and 0.49
+{"transitivity": transitivity(directed=true), "cyclicity": cyclicity()} >> table   # 0.62 and 0.49
 ```
 
 Hierarchy is 0: with this many returned links, every blog can reach every
@@ -4264,7 +4262,7 @@ r = structuralBalance(sign)
 camp >> color
 (sign < 0).linestyle = "dashed"
 r["frustrated"].color = red
-r["balanced"], r["unbalanced"]
+{"balanced": r["balanced"], "unbalanced": r["unbalanced"]} >> table
 ```
 
 ![Two camps, with the one tie that doesn't fit in red](img/sna-balance.png)
@@ -5246,7 +5244,7 @@ send many ties, some receive many, and ties tend to be returned.
 ```python
 makeFromGDF("adamic-glance.gdf")
 fit = ergm(edges + sender + receiver + mutual, estimate="MPLE")
-[(k, round(v, 2)) for k, v in fit.coef.items() if not k.startswith(("sender", "receiver"))] >> table(columns=["term", "coefficient"])
+[r for r in fit.table if not r["effect"].startswith(("sender", "receiver"))] >> table
 top = sorted(((v, k) for k, v in fit.coef.items() if k.startswith("receiver")), reverse=True)[:3]
 [(g.nodes[k[len("receiver."):]], round(v, 2)) for v, k in top] >> table(columns=["blog", "receiver effect"])
 ```

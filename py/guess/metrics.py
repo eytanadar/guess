@@ -2,7 +2,7 @@
 Katz centrality with a chosen alpha and beta, structural balance of signed
 networks, k-components, and regular-equivalence similarity."""
 from .algorithms import store_partition
-from .model import scatter_position, INT as INTEGER, GSet, GuessError
+from .model import scatter_position, INT as INTEGER, GSet, GuessError, note
 
 
 def regular_similarity(graph, alpha=0.9):
@@ -349,7 +349,7 @@ def install(session):
                 key = (min(a, b), max(a, b))
                 pairs[key] = pairs.get(key, 0) + 1
         multi = sum(c - 1 for c in pairs.values())
-        print(f"generated {label}: {n} nodes, {len(edges)} edges"
+        note(f"generated {label}: {n} nodes, {len(edges)} edges"
               + (f" ({loops} self-loops, {multi} repeated edges)" if report_loops else ""))
         return {"selfloops": loops, "multiedges": multi}
 
@@ -451,7 +451,7 @@ def install(session):
         session.scene()
         if layout and n > 0:
             session.lay_out_generated(n)
-        print(f"generated {label}: {n} nodes, {len(edges)} edges")
+        note(f"generated {label}: {n} nodes, {len(edges)} edges")
 
     def makePriceModel(n, c=3, a=1.0, seed=0, layout=True):
         """Replace the graph with a citation network grown by Price's model

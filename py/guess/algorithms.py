@@ -1,7 +1,7 @@
 """Graph algorithms backed by networkx (available in Pyodide via loadPackage)."""
 import random
 
-from .model import scatter_position, INT, GSet, GuessError
+from .model import scatter_position, INT, GSet, GuessError, note
 
 
 def _plural(word):
@@ -188,7 +188,7 @@ def install(session):
             if "born" in G.edges[a, b]:
                 e.born = G.edges[a, b]["born"]
         session.scene()
-        print(f"generated {label}: {len(g._nodes)} nodes, {len(g._edges)} edges")
+        note(f"generated {label}: {len(g._nodes)} nodes, {len(g._edges)} edges")
 
     def add_born(G):
         """Growth models record when each node (and edge) arrived: a `born` field, for revealUpTo;

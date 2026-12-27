@@ -666,7 +666,7 @@ other modules could be affected.</p>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>affected <span class="op">=</span> ancestors(guess_model)</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>affected.color <span class="op">=</span> red</span>
 <span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>guess_model.color <span class="op">=</span> orange</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="bu">len</span>(affected), <span class="bu">len</span>(g.nodes)</span></code></pre></div>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>{<span class="st">&quot;affected modules&quot;</span>: <span class="bu">len</span>(affected), <span class="st">&quot;modules&quot;</span>: <span class="bu">len</span>(g.nodes)} <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p><strong>How it works.</strong> An edge runs from importer to
 imported, so the modules that can be affected by a change to
 <code>model</code> are its <em>ancestors</em>: everything that imports

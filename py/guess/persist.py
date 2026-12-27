@@ -12,7 +12,7 @@ import json
 import os
 
 from .colors import normalize
-from .model import EDGE, NODE, Edge, GuessError, Node
+from .model import EDGE, NODE, Edge, GuessError, Node, note
 from .states import Snapshot
 
 VERSION = 2   # 2: background None means "follow the light/dark theme"
@@ -334,7 +334,7 @@ def install(session):
         load(session, data)
         if data.get("script"):
             session.run_script(data["script"], filename=f"{filename}:script")
-        print(f"loaded session {os.path.basename(filename)}: "
+        note(f"loaded session {os.path.basename(filename)}: "
               f"{len(session.graph._nodes)} nodes, {len(session.graph._edges)} edges")
 
     def exportApp(filename="app.guess", script=None):

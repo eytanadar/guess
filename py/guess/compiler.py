@@ -750,8 +750,26 @@ def transform(source, *, is_protected=None, interactive=True, filename="<console
     tr = _Transformer(is_protected, interactive, imports)
     tr.quiet = quiet_rows(source)
     tree = tr.visit(tree)
+    hush(tree, tr.quiet)
     ast.fix_missing_locations(tree)
     return tree
+
+
+def hush(tree, rows):
+    """Run each simple statement on a row that ends in `;` (rows) inside `with __quiet__():`,
+    so the commands it runs print no routine notes (model.note), also in a loop's body."""
+    if not rows:
+        return
+    for node in ast.walk(tree):
+        for field in ("body", "orelse", "finalbody"):
+            stmts = getattr(node, field, None)
+            if not isinstance(stmts, list):
+                continue
+            for i, s in enumerate(stmts):
+                if (isinstance(s, ast.stmt) and not hasattr(s, "body") and s.end_lineno in rows
+                        and any(isinstance(n, ast.Call) for n in ast.walk(s))):
+                    stmts[i] = ast.copy_location(
+                        ast.With(items=[ast.withitem(context_expr=_call("__quiet__"))], body=[s]), s)
 
 
 def compile_gython(source, *, is_protected=None, interactive=True, filename="<console>", names=None,

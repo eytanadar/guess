@@ -15,7 +15,7 @@ import posixpath
 import sys
 import zipfile
 
-from .model import GuessError
+from .model import GuessError, note
 
 MAIN = "__init__.gy"
 
@@ -151,5 +151,5 @@ def install(session):
                 z.write(f, rel)
             z.writestr(MAIN, script)
         _offer_bytes(session, str(filename), buf.getvalue())
-        print(f"wrote {os.path.basename(str(filename))}: {MAIN} and {len(seen)} other file"
+        note(f"wrote {os.path.basename(str(filename))}: {MAIN} and {len(seen)} other file"
               + ("" if len(seen) == 1 else "s"))

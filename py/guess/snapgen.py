@@ -25,7 +25,7 @@ import random
 import numpy as np
 
 from . import igr, persist
-from .model import DOUBLE, EDGE, INT, Field, GuessError, Node, as_field, scatter_position
+from .model import DOUBLE, EDGE, INT, Field, GuessError, Node, as_field, scatter_position, note
 
 EPS = 1e-64           # SNAP's probability of an infection with no known parent
 
@@ -242,7 +242,7 @@ def install(session):
         session.scene()
         if layout and n > 0:
             session.lay_out_generated(n)
-        print(f"generated makeForestFire: {n} nodes, {len(edges)} edges")
+        note(f"generated makeForestFire: {n} nodes, {len(edges)} edges")
 
     # ---- sampling ----------------------------------------------------------------
     def stats(nodes, edges):

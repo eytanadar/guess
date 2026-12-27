@@ -9,6 +9,7 @@ import numpy as np
 from .ergm import Dyadic, Fit, Problem, _adjacency, _logistic, coef_names, gof_row, gof_rows, parse, simulate
 from .formula import Formula, as_formula, takes_formula
 from .model import GuessError, progress_range
+from .statrows import HINT, Row
 
 BTERGM_DOCS = {
     "memory": 'memory(type="stability", lag=1): btergm only: the tie lag waves before, as a dyadic covariate: '
@@ -103,15 +104,16 @@ class BootFit(Fit):
         a = (1 - level) / 2
         q = np.nanquantile(draws, [a, 1 - a], axis=0) if len(draws) else np.full((2, len(names)), np.nan)
         self.cols = [f"{100 * a:g}%", f"{100 * (1 - a):g}%"]
-        self.table = [{"term": nm, "estimate": round(float(t), 4), self.cols[0]: round(float(q[0, c]), 4),
-                       self.cols[1]: round(float(q[1, c]), 4)} for c, (nm, t) in enumerate(zip(names, self.theta))]
+        self.table = [Row(effect=nm, estimate=round(float(t), 4), se=self.table[c]["se"],
+                          lower=round(float(q[0, c]), 4), upper=round(float(q[1, c]), 4))
+                      for c, (nm, t) in enumerate(zip(names, self.theta))]
 
     def __repr__(self):
         w = max(len(r["term"]) for r in self.table) + 2
         lines = [self.title, f"Estimated by {self.method}: {len(self.draws)} replications, percentile intervals.",
                  "", f"{'':{w}}{'estimate':>10}" + "".join(f"{c:>10}" for c in self.cols)]
-        lines += [f"{r['term']:{w}}" + "".join(f"{r[c]:>10.4f}" for c in ["estimate"] + self.cols) for r in self.table]
-        return "\n".join(lines + ([""] + self.notes if self.notes else []))
+        lines += [f"{r['term']:{w}}" + "".join(f"{r[c]:>10.4f}" for c in ["estimate", "lower", "upper"]) for r in self.table]
+        return "\n".join(lines + ([""] + self.notes if self.notes else []) + ["", HINT])
 
 
 def gof(fit, samples, seed, mcmc_defaults):

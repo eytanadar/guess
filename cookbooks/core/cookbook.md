@@ -155,7 +155,7 @@ team, gene expression…). **You want** those facts as node fields.
 ```python
 makeFromCSV("friends.csv")
 makeFromCSV("friends-nodes.csv")
-ana.team, ana.age
+ana >> table(team, age)
 ```
 
 **How it works.** Opening a CSV with an `Id` column but no Source/Target
@@ -869,7 +869,7 @@ makeFromGDF("lesmis.gdf")
 p = shortestPath(Napoleon, Javert)
 p.color = red
 heatMap(Valjean)                       # color everyone by hops from Valjean
-averagePathLength(), diameter()
+{"average path length": averagePathLength(), "diameter": diameter()} >> table
 ```
 
 **How it works.** `shortestPath(a, b)` returns the nodes and edges of one

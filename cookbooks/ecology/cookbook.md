@@ -92,7 +92,7 @@ needs = ancestors(top)
 needs.color = orange
 top.color = red
 g.edges.color = "90,90,90,60"           # light edges, so the colors show
-len(needs), len(g.nodes)
+{"species it depends on": len(needs), "species": len(g.nodes)} >> table
 ```
 
 ![Everything the top predator (red) depends on (orange)](img/eco-depends.png)
@@ -268,7 +268,7 @@ vals = []
 for k in range(10):
     makeRandomBipartite(15, 25, 165, seed=k, layout=false)    # 15 plants (kind 1), 25 bees, 165 links
     vals.append(float(nestedness(kind, rows=1)[0]))
-min(vals), sum(vals) / 10, max(vals)
+{"lowest": min(vals), "mean": sum(vals) / 10, "highest": max(vals)} >> table
 ```
 
 `makeRandomBipartite(n1, n2, m)` places m links at random between two sets

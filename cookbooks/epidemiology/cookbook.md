@@ -80,7 +80,7 @@ repeat and the weak ones change.
 makeFromGDF("school-contacts-SIMULATED.gdf")
 mine = g.nodes.degree.avg
 theirs = sum(n.getNeighbors().degree.avg for n in g.nodes) / len(g.nodes)
-round(mine, 1), round(theirs, 1)
+{"mean contacts": round(mine, 1), "their contacts' mean": round(theirs, 1)} >> table
 ```
 
 **How it works.** The average person here has 16.6 contacts, but the
@@ -331,7 +331,7 @@ network gets wrong.
 makeFromGDF("school-contacts-SIMULATED.gdf")
 counts = spread([p001], "SIR", beta=0.03, gamma=0.2, seed=1, show=false)
 fit = fitEpidemic()
-fit.R0, 1 / fit.gamma
+{"R0": fit.R0, "days infectious": 1 / fit.gamma} >> table
 ```
 
 **How it works.** `fitEpidemic()` with no argument takes `infected_at` from
@@ -688,7 +688,7 @@ makeFromGDF("school-contacts-SIMULATED.gdf")
 dose = round(0.2 * len(g.nodes))
 collectiveInfluence()
 outbreaks(300, beta=0.03, gamma=0.2, immune=highest(ci, dose), show=False)
-dismantle("ci", show=False)["removed"], dismantle("degree", show=False)["removed"]
+{"removed, by ci": dismantle("ci", show=False)["removed"], "removed, by degree": dismantle("degree", show=False)["removed"]} >> table
 ```
 
 In this school it makes no difference. Of the 51 people it picks, 41 are
@@ -1231,7 +1231,7 @@ whoever infected them?
 ```python
 makeFromCSV("outbreak-transmissions-SIMULATED.csv", "outbreak-cases-SIMULATED.csv", directed=true)
 o = offspring(show=False)
-round(o.R, 2), round(g.edges.node1.offspring.avg, 1)
+{"R": round(o.R, 2), "infector's offspring": round(g.edges.node1.offspring.avg, 1)} >> table
 ```
 
 A typical case infected 0.88 people (R over the whole outbreak). The

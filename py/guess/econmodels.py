@@ -19,7 +19,7 @@ import random as _random
 
 import numpy as np
 
-from .model import DOUBLE, INT, Field, GSet, GuessError, Node, NODE, as_field, elements_of, scatter_position
+from .model import DOUBLE, INT, Field, GSet, GuessError, Node, NODE, as_field, elements_of, scatter_position, note
 
 MODELS = ("egj", "eisenberg-noe", "debtrank")
 
@@ -223,7 +223,7 @@ def install(session):
         session.scene()
         if layout:
             session.lay_out_generated(n)
-        print(f"generated makeHybridGrowth: {n} nodes, {len(edges)} edges")
+        note(f"generated makeHybridGrowth: {n} nodes, {len(edges)} edges")
 
     @cmd
     def fitHybridGrowth(degree=None, show=True):

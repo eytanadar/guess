@@ -132,6 +132,28 @@ def check_time():
         raise err
 
 
+QUIET = [0]             # > 0 while a statement that ends in `;` runs: note() prints nothing
+
+
+def note(*parts, **kw):
+    """A command's routine note: a line that reports what it just did and needs nothing
+    from the user (generated, loaded, built, wrote, saved, added, removed ... with counts).
+    It prints like print(), except while a statement ending in `;` runs. Warnings,
+    "note:" advisories, results and anything a user prints always show: use print() for them."""
+    if not QUIET[0]:
+        print(*parts, **kw)
+
+
+class _Quiet:
+    """with __quiet__(): the compiler wraps statements that end in `;` (see compiler.hush)."""
+
+    def __enter__(self):
+        QUIET[0] += 1
+
+    def __exit__(self, *exc):
+        QUIET[0] -= 1
+
+
 # The console's progress ring (docs/PROGRESS_PLAN.md). The session sets the sink while a
 # console cell runs; elsewhere (scripts, desktop Python, timers) progress() returns at once.
 _PSINK = [None]          # where messages go (session.emit) or None
@@ -181,7 +203,7 @@ def progress_range(n, label=None, start=0):
 
 # which line of the running cell is running: the compiler puts __at__(line) before each
 # top-level statement, and __at__(line, 1) before calls in a top-level loop's body
-_AT = {"line": None, "shown": None, "t": 0.0, "next": 0.0, "acc": {}, "dwell": {}}
+_AT = {"line": None, "top": None, "shown": None, "t": 0.0, "next": 0.0, "acc": {}, "dwell": {}}
 AT_EVERY = 0.25          # seconds between line messages from inside a loop
 
 
@@ -190,7 +212,7 @@ def progress_start(sink):
     _PSINK[0] = sink
     _PNEXT[0] = 0.0
     _PSPAN[0] = (0.0, 1.0)
-    _AT.update(line=None, shown=None, t=_time.monotonic(), next=0.0, acc={}, dwell={})
+    _AT.update(line=None, top=None, shown=None, t=_time.monotonic(), next=0.0, acc={}, dwell={})
 
 
 def at_line(k, inner=0):
@@ -198,6 +220,8 @@ def at_line(k, inner=0):
     In a loop, the clock gates them, and a line known to be quick hands the ring to
     the line where the loop has spent its time (the next slow one runs soon again)."""
     a = _AT
+    if not inner:
+        a["top"] = k                     # output is labelled with the top-level line that made it
     if k == a["line"] or _PSINK[0] is None:
         return
     now = _time.monotonic()

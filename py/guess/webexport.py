@@ -18,7 +18,7 @@ import itertools
 import json
 import math
 import os
-from .model import scatter_position
+from .model import scatter_position, note
 import re
 import struct
 import urllib.parse
@@ -930,7 +930,7 @@ def install(session):
         Example: exportJSON("graph.json")"""
         data = to_json(session.graph, format)
         _offer_text(session, filename, json.dumps(data, indent=1, ensure_ascii=False), ".json")
-        print(f"wrote {len(data['nodes'])} nodes, {len(data['edges'])} edges to {os.path.basename(filename)}")
+        note(f"wrote {len(data['nodes'])} nodes, {len(data['edges'])} edges to {os.path.basename(filename)}")
 
     @cmd
     def makeFromJSON(filename):
@@ -949,7 +949,7 @@ def install(session):
         session.graph.clear()
         nn, ne = read_json(session.graph, text)
         session.scene()
-        print(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (graphology / sigma.js JSON)")
+        note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (graphology / sigma.js JSON)")
 
     @cmd
     def exportKML(filename="graph.kml", lat=None, lon=None):
@@ -1069,7 +1069,7 @@ def install(session):
             extra = f", nodes from {nodes_from}"
         session.scene()
         what = "edge table" if kind == "edges" else "adjacency " + kind if kind in ("matrix", "list") else kind
-        print(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(filename)} "
+        note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(filename)} "
               f"(sheet {sheet!r}: {what}{extra})")
 
     @cmd
@@ -1128,7 +1128,7 @@ def install(session):
         for (a, b), w in pairs.items():
             g.addEdge(g._nodes[a], g._nodes[b], False, weight=float(w))
         session.scene()
-        print(f"built {len(g._nodes)} nodes, {len(pairs)} edges from {len(rows) - 1} rows "
+        note(f"built {len(g._nodes)} nodes, {len(pairs)} edges from {len(rows) - 1} rows "
               f"of {head[col] if col < len(head) else 'column ' + str(col)!r}")
 
     @cmd
@@ -1170,7 +1170,7 @@ def install(session):
         g.clear()
         nn, ne = build_rdf(g, triples, bool(types))
         session.scene()
-        print(f"loaded {nn} nodes, {ne} edges from {len(triples)} triples in {os.path.basename(filename)}")
+        note(f"loaded {nn} nodes, {ne} edges from {len(triples)} triples in {os.path.basename(filename)}")
 
     @cmd
     def makeFromBluesky(handle, depth=1, limit=100, mode="follows", maxNodes=500):
@@ -1312,7 +1312,7 @@ def install(session):
         for a, b in edges:
             g.addEdge(nodes[a], nodes[b], True)
         session.scene()
-        print(f"built {len(nodes)} accounts and {len(edges)} follows around {handle}")
+        note(f"built {len(nodes)} accounts and {len(edges)} follows around {handle}")
 
 
 __all__ = ["install", "to_json", "to_kml", "to_shapefiles", "read_xlsx", "parse_turtle", "parse_rdfxml",

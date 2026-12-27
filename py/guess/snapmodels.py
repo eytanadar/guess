@@ -41,7 +41,7 @@ import math
 import numpy as np
 
 from . import igr
-from .model import INT, GuessError, scatter_position
+from .model import INT, GuessError, scatter_position, note
 
 MAX_FIT_NODES = 1 << 17         # padded Kronecker size kronFit / magFit accept
 MAX_GEN_NODES = 1 << 17
@@ -525,7 +525,7 @@ def install(session):
         session.scene()
         if layout and n > 0:
             session.lay_out_generated(n)
-        print(f"generated {label}: {n} nodes, {len(edges_s)} edges")
+        note(f"generated {label}: {n} nodes, {len(edges_s)} edges")
 
     def _check_levels(n1, k):
         if k < 1 or n1 ** k > MAX_GEN_NODES:

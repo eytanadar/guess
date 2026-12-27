@@ -11,7 +11,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from .model import DOUBLE, INT, GSet, GuessError, Node, elements_of
+from .model import DOUBLE, INT, GSet, GuessError, Node, elements_of, note
 
 ROLES = ("coordinator", "itinerant", "representative", "gatekeeper", "liaison")
 
@@ -708,7 +708,7 @@ def install(session):
               and e._directed and gr._alive(e)]
         made = [replace_edge(e, e._n2, e._n1, True) for e in es]
         gr.remove(es, keep=False)
-        print(f"reversed {len(made)} directed edges")
+        note(f"reversed {len(made)} directed edges")
         return GSet(made, "reversed edges")
 
     @cmd

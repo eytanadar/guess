@@ -12,7 +12,7 @@ import re
 
 from . import colors
 from ._colorscales import DISCRETE, SCALES
-from .model import GuessError
+from .model import GuessError, note
 
 # Pajek's partition colors, in Pajek's order (class 0 cyan, 1 yellow, 2 lime green, 3 red, ... 39 Gray70;
 # Pajek manual, "Colors in Pajek"). colorize gives whole-number classes the color of their number
@@ -247,7 +247,7 @@ def install(session):
         # shortcut: kept in this module, not in saved sessions; persist them if people rely on reloading
         SCALES[str(name)] = (kind, "yours", " ".join(sc._hex))
         _BY_KEY[_key(name)] = str(name)
-        print(f"added palette {name!r} ({len(sc._hex)} {kind} colors)")
+        note(f"added palette {name!r} ({len(sc._hex)} {kind} colors)")
         return sc
 
     @cmd

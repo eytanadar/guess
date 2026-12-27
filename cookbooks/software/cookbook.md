@@ -349,7 +349,7 @@ makeFromGDF("guess-imports.gdf")
 affected = ancestors(guess_model)
 affected.color = red
 guess_model.color = orange
-len(affected), len(g.nodes)
+{"affected modules": len(affected), "modules": len(g.nodes)} >> table
 ```
 
 **How it works.** An edge runs from importer to imported, so the modules

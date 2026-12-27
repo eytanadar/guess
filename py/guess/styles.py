@@ -397,6 +397,11 @@ def install(session):
                 session.emit({"type": "table", "kind": "n", "ids": None})
                 return
             return session.out_formats["table"](*fields, **opts)
+        from .statrows import rows_of
+        stat = rows_of(seq)
+        if stat is not None:               # table(fit): as fit >> table
+            from .outformats import Formatted
+            return Formatted(stat, session.out_formats["table"](*more))
         if more:
             raise GuessError("table(seq) takes one set of nodes or edges; for columns use "
                              "seq >> table(field, ...)")
