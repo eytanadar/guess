@@ -9,7 +9,7 @@ import numpy as np
 
 from .ergm import Fit, _autocorr, _density, simulate
 from .formula import takes_formula
-from .model import GuessError
+from .model import GuessError, progress_range
 
 QUANTILES = (0.025, 0.25, 0.5, 0.75, 0.975)
 
@@ -29,7 +29,7 @@ def exchange(prob, start, mean, sd, iterations, burnin, aux, gamma, rng, target=
     out = np.empty((iterations, H, p))
     acc = np.zeros(H)
     others = [[c for c in range(H) if c != h] for h in range(H)]
-    for it in range(burnin + iterations):
+    for it in progress_range(burnin + iterations, "iterations"):
         moved = 0
         for h in range(H):
             a, b = rng.choice(others[h], 2, replace=False)

@@ -132,6 +132,96 @@ def check_time():
         raise err
 
 
+# The console's progress ring (docs/PROGRESS_PLAN.md). The session sets the sink while a
+# console cell runs; elsewhere (scripts, desktop Python, timers) progress() returns at once.
+_PSINK = [None]          # where messages go (session.emit) or None
+_PNEXT = [0.0]           # time.monotonic() before which progress() sends nothing
+_PSPAN = [(0.0, 1.0)]    # the part of the ring the running work fills (progress_span)
+PROGRESS_EVERY = 0.1     # seconds between messages
+
+
+def progress(done, total, label=None):
+    """Long loops call this with how far they are: the running cell's ring fills.
+    Cheap in tight loops: it sends at most about 10 messages a second."""
+    if _PSINK[0] is None:
+        return
+    now = _time.monotonic()
+    if now < _PNEXT[0]:
+        return
+    _PNEXT[0] = now + PROGRESS_EVERY
+    lo, hi = _PSPAN[0]
+    f = min(max(done / total, 0.0), 1.0) if total else 0.0
+    _PSINK[0]({"type": "progress", "frac": round(lo + (hi - lo) * f, 4), "label": label,
+               "done": done, "total": total})
+
+
+class progress_span:
+    """with progress_span(0.5, 1.0): the work inside fills that part of the outer
+    work's ring (a fit that runs a simulation), so the ring never jumps back."""
+
+    def __init__(self, start, end):
+        self.start, self.end = start, end
+
+    def __enter__(self):
+        self.outer = lo, hi = _PSPAN[0]
+        _PSPAN[0] = (lo + (hi - lo) * self.start, lo + (hi - lo) * self.end)
+
+    def __exit__(self, *exc):
+        _PSPAN[0] = self.outer
+
+
+def progress_range(n, label=None, start=0):
+    """range(start, start + n) that reports progress as it goes; progress inside the
+    loop's body fills that step's part of the ring (for it in progress_range(20, "iterations"))."""
+    for i in range(n):
+        progress(i, n, label)
+        with progress_span(i / n, (i + 1) / n):
+            yield start + i
+
+
+# which line of the running cell is running: the compiler puts __at__(line) before each
+# top-level statement, and __at__(line, 1) before calls in a top-level loop's body
+_AT = {"line": None, "shown": None, "t": 0.0, "next": 0.0, "acc": {}, "dwell": {}}
+AT_EVERY = 0.25          # seconds between line messages from inside a loop
+
+
+def progress_start(sink):
+    """A console cell starts (sink: session.emit) or ends (None)."""
+    _PSINK[0] = sink
+    _PNEXT[0] = 0.0
+    _PSPAN[0] = (0.0, 1.0)
+    _AT.update(line=None, shown=None, t=_time.monotonic(), next=0.0, acc={}, dwell={})
+
+
+def at_line(k, inner=0):
+    """__at__: line k of the cell starts. Top-level lines are sent when they change.
+    In a loop, the clock gates them, and a line known to be quick hands the ring to
+    the line where the loop has spent its time (the next slow one runs soon again)."""
+    a = _AT
+    if k == a["line"] or _PSINK[0] is None:
+        return
+    now = _time.monotonic()
+    prev, d = a["line"], now - a["t"]
+    a["line"], a["t"] = k, now
+    if inner:
+        a["dwell"][prev] = d
+        a["acc"][prev] = a["acc"].get(prev, 0.0) + d
+        if now < a["next"]:
+            return
+        a["next"] = now + AT_EVERY
+        acc = a["acc"]
+        if a["dwell"].get(k, AT_EVERY) < AT_EVERY and acc:
+            k = max(acc, key=acc.get)
+        acc.clear()
+    else:
+        a["acc"].clear()
+    if k != a["shown"]:
+        a["shown"] = k
+        _PNEXT[0] = 0.0
+        _PSPAN[0] = (0.0, 1.0)
+        _PSINK[0]({"type": "at", "line": k})
+
+
 # --------------------------------------------------------------------------
 # Sets of graph elements
 # --------------------------------------------------------------------------

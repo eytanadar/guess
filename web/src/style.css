@@ -220,6 +220,24 @@ button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
 }
 .cell:hover .cell-more, .cell-menu:focus-within .cell-more { opacity: 1; }
 .cell-more:hover, .cell-menu:focus-within .cell-more { color: var(--text); }
+/* the running command's progress ring, in the ⋯ spot, beside the running line (progress.ts) */
+.cell-menu.ringed .cell-more { visibility: hidden; }
+.cell-ring {
+  position: absolute; top: 0; left: 0; width: 12px; height: 12px; margin-top: 0.2em; padding: 0; border: 0;
+  background: none; cursor: pointer; transition: transform 150ms ease-out; z-index: 1;
+}
+.cell-ring svg { display: block; width: 12px; height: 12px; transform: rotate(-90deg); }
+.cell-ring circle { fill: none; stroke-width: 2; }
+.cell-ring .track { stroke: color-mix(in srgb, #f0b429 25%, transparent); }
+.cell-ring .arc { stroke: #f0b429; stroke-linecap: round; transition: stroke-dasharray 200ms linear; }
+.cell-ring svg.spin { animation: ring-spin 1.2s linear infinite; }
+@keyframes ring-spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+@keyframes ring-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .cell-ring, .cell-ring .arc { transition: none; }
+  .cell-ring svg.spin { animation: ring-pulse 2s ease-in-out infinite; }
+}
+.line-time { position: absolute; right: 0; color: var(--muted); font-size: 11px; pointer-events: none; }
 .cell-actions {
   position: absolute; top: 100%; left: 0; z-index: 5; display: flex; flex-direction: column; gap: 2px;
   padding: 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface);

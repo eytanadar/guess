@@ -1450,6 +1450,11 @@ function handle(m: FromWorker) {
     case "text":
       term.text(m.text);
       break;
+    case "progress":
+    case "at":
+    case "cellStart":
+      term.ringMsg(m);
+      break;
     case "error": {
       const d = term.error(m.text, m.summary, m.line, m.segs, m.gid, m.col, m.end);
       if (m.missing) offerUpload(d, m.missing, term.runningCode);

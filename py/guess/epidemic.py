@@ -12,7 +12,7 @@ import random
 
 import numpy as np
 
-from .model import BOOL, DOUBLE, INT, Field, GSet, GuessError, Node, elements_of
+from .model import BOOL, DOUBLE, INT, Field, GSet, GuessError, Node, elements_of, progress_range
 
 MODELS = ("si", "sir", "sis", "sirs", "seir", "cascade", "threshold")
 MODEL_NAMES = '"SI", "SIR", "SIS", "SIRS", "SEIR", "cascade" or "threshold"'
@@ -407,7 +407,7 @@ def install(session):
         hits = {n: 0 for n in nodes}
         sizes, starts = [], []
         runs = max(1, int(runs))
-        for _ in range(runs):
+        for _ in progress_range(runs, "runs"):
             start = fixed if fixed is not None else rng.sample(pool, min(len(pool), max(1, int(seeds))))
             _st, when, _c = simulate(nodes, out, inc, start, m, gamma, threshold, steps, rng, imm,
                                      waning=waning, sigma=sigma, duration=duration)

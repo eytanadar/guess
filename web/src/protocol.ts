@@ -1,4 +1,5 @@
 // Messages exchanged between the UI thread and the Python worker.
+import type { RingMsg } from "./progress";
 import type { TourStep } from "./tour";
 
 /** One mark of a node's glyph (Glyph in grouprep.py): a wedge [turns from, to, color, inner radius],
@@ -354,6 +355,8 @@ export type FromWorker =
       ncols?: Columns; ecols?: Columns }
   | { type: "out"; segs: Seg[]; gid?: number }
   | { type: "text"; text: string }
+  /** the running console cell: how far its command is, which line runs, the graph's size at the start (progress.ts) */
+  | RingMsg
   /** summary: one line (with a "did you mean" hint); line: the cell line it happened on */
   /** an Altair (Vega-Lite) chart for the dock; cell: the console cell that made it */
   | { type: "vega"; id: string; title: string; spec: any; cell: number | null; inline?: boolean; fields: { n: string[]; e: string[] };

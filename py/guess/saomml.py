@@ -27,7 +27,7 @@ import math
 
 import numpy as np
 
-from .model import GuessError
+from .model import GuessError, progress, progress_range, progress_span
 
 # proposal probabilities: insert / delete a no-change step, permute, insert / delete a cancelling pair
 MOVES = np.cumsum([0.1, 0.1, 0.4, 0.2, 0.2])
@@ -332,6 +332,7 @@ def estimate_ml(data, effs, theta, free, rng, D=None, n3=1000, mult=MULT, rates=
         Df = np.mean(Hs, 0)[np.ix_(F, F)]
     else:
         Df = D[np.ix_(F, F)]
+    expected = sims + sum(math.ceil(2.52 ** (k + 1) * (7 + p)) for k in range(SUBPHASES)) + n3   # for the ring
     try:
         Dinv = np.linalg.inv(Df)
     except np.linalg.LinAlgError:
@@ -349,6 +350,7 @@ def estimate_ml(data, effs, theta, free, rng, D=None, n3=1000, mult=MULT, rates=
         nmin = math.ceil(2.52 ** (k + 1) * (7 + p))
         total, prev, cross = np.zeros(p), None, np.zeros(p)
         for it in range(nmin + 200):
+            progress(sims, expected, f"phase 2, subphase {k + 1} of {SUBPHASES}")
             S, _H = draw(data, effs, theta, ch, rng, adapt=True, rates=rates)
             sims += 1
             if prev is not None:
@@ -361,7 +363,9 @@ def estimate_ml(data, effs, theta, free, rng, D=None, n3=1000, mult=MULT, rates=
         theta[F] = total[F] / (it + 1)
         gain /= 2
     ch.acc[:], ch.tried[:] = 0, 0
-    Ss, Hs = map(np.array, zip(*[draw(data, effs, theta, ch, rng, rates=rates) for _ in range(n3)]))
+    with progress_span(min(1, sims / expected), 1):
+        Ss, Hs = map(np.array, zip(*[draw(data, effs, theta, ch, rng, rates=rates)
+                                     for _ in progress_range(n3, "phase 3 draws")]))
     sims += n3
     for _ in range(3):        # the information is a difference of two noisy matrices: up to 4 times the draws
         if np.linalg.eigvalsh(info(Ss, Hs)).min() > 0:
@@ -482,7 +486,7 @@ def estimate_bayes(data, effs, theta, free, rng, n3=1000, mult=MULT, prior=10.0,
     scale, acc, tried = 2.38 / math.sqrt(max(len(F), 1)), 0, 0
     rscale, racc, rtried = 2.38 / math.sqrt(max(r, 1)), 0, 0
     L = None
-    for it in range(warm + n3):
+    for it in progress_range(warm + n3, "draws"):
         if it == warm:
             acc = tried = racc = rtried = 0
         _S, H = draw(data, effs, theta, ch, rng, adapt=it < warm, rates=rates, gtheta=gth())

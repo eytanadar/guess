@@ -20,7 +20,7 @@ import numpy as np
 
 from . import igr
 from .structure import rewired_graph
-from .model import DOUBLE, STRING, Field, GuessError, check_time
+from .model import DOUBLE, STRING, Field, GuessError, check_time, progress
 
 MEASURES = ("spe", "spl", "hops", "navigation", "search", "transitivity", "mfpt", "diffusion", "communicability")
 HIGHER = {"spe": True, "spl": False, "hops": False, "navigation": False, "search": False, "transitivity": True,
@@ -143,6 +143,7 @@ def shortest(L):
     for k in range(n):
         if k % 64 == 0:
             check_time()
+            progress(k, n, "nodes")
         via = D[:, k:k + 1] + D[k:k + 1, :]
         better = via < D - 1e-12
         if better.any():
@@ -164,6 +165,7 @@ def distances(L):
     D = np.empty((n, n))
     for lo in range(0, n, 512):
         check_time()
+        progress(lo, n, "nodes")
         D[lo:lo + 512] = np.array(H.distances(source=range(lo, min(n, lo + 512)), weights=w, mode="out"), float)
     return np.minimum(D, np.where(np.eye(n, dtype=bool), np.minimum(np.diag(L), 0), np.inf)) if n else D
 
@@ -196,6 +198,7 @@ def navigation(L, W, coords):
     for j in range(n):
         if j % 64 == 0:
             check_time()
+            progress(j, n, "nodes")
         d = np.where(A, E[None, :, j], np.inf)                 # distance to j of each neighbor
         nxt = np.argmin(d, axis=1)
         nxt[~np.isfinite(d.min(axis=1))] = -1
@@ -675,6 +678,7 @@ def install(session):
         cs, ls = [], []
         for t in range(max(1, int(trials))):
             check_time()
+            progress(t, max(1, int(trials)), "trials")
             R = rewired_graph(G, seed=seed + t)
             c, l_ = stats(R)
             cs.append(c)

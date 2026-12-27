@@ -22,10 +22,10 @@ import sys
 import time
 import traceback
 
-from . import colors, compiler, multiedges, runtime, sandbox
+from . import colors, compiler, igr, multiedges, runtime, sandbox
 from . import colors as colors_mod
 from .model import (DEADLINE, EDGE, NODE, DistinctValues, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Journal,
-                    Node, TimeLimitReached, check_time)
+                    Node, TimeLimitReached, at_line, check_time, progress_start)
 from .visuals import ConvexHull
 from .groups import matrix_record
 from .messages import Message
@@ -120,6 +120,7 @@ class Session:
         self.ns["__display_attr__"] = self.display_attr
         self.ns["__gnot__"] = self._gnot
         self.ns["__gfstr__"] = fstring
+        self.ns["__at__"] = at_line
         self.ns["print"] = self._print
         from . import commands
         commands.install(self)
@@ -746,9 +747,11 @@ class Session:
         ok = True
         try:
             names, imports = set(), set()
+            # the console's ring follows the running line: markers only in a console cell's own code
+            ring = self._run_depth <= 1 and interactive and self.running_cell is not None
             code = compiler.compile_gython(source, is_protected=self.is_protected,
                                            interactive=interactive, filename=filename, names=names,
-                                           imports=imports)
+                                           imports=imports, markers=ring)
             self._take_over(imports)
             self._code_names = names          # switching graphs mid-run prepares them again
             self._prepare_fields(names)
@@ -758,6 +761,11 @@ class Session:
             if self._run_depth <= 1:         # the outer run sets the clock; nested runs share it
                 limit = getattr(self, "time_limit", 0)
                 DEADLINE[0] = (time.monotonic() + limit, limit) if limit else None
+            if ring:
+                progress_start(self.emit)
+                g = self.graph
+                self.emit({"type": "cellStart", "n": len(g._nodes), "m": len(g._edges),
+                           "igraph": bool(igr.ENABLED[0] and "igraph" in sys.modules)})
             exec(code, self.ns)
             if self.log_lines is not None and interactive:
                 self.log_lines.append(ai_redact(getattr(self, "_recorded", source)))
@@ -772,6 +780,7 @@ class Session:
             sys.stdout, sys.stderr = old_out, old_err
             if self._run_depth <= 1:
                 DEADLINE[0] = None
+                progress_start(None)
             self._restore_system()
             if self._run_depth <= 1:
                 try:
@@ -1498,7 +1507,7 @@ class Session:
         states and styles, for the Variables panel."""
         import types
         out = []
-        hidden = set(runtime.HELPERS) | {"__name__", "__builtins__", "__display__", "__display_attr__", "__gnot__", "__gfstr__", "_", "print", "__result__"}
+        hidden = set(runtime.HELPERS) | {"__name__", "__builtins__", "__display__", "__display_attr__", "__gnot__", "__gfstr__", "__at__", "_", "print", "__result__"}
         for name, v in self.ns.items():
             if name in hidden or name.startswith("__") or name in self.system:
                 continue

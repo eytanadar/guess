@@ -369,6 +369,9 @@ def install(session):
         ws["current"] = name
         announce()
 
+    from . import selfcheck             # selfCheck() works in a scratch graph of its own
+    selfcheck.install(session)
+
 
 def persist_lit(s):
     return repr(str(s))

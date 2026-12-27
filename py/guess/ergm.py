@@ -43,7 +43,7 @@ import re
 
 from .formula import FILTER_OPS, TERGM_OPS, Expr, Formula, Ref, as_formula, takes_formula, term_wrappers, unknown
 from .formula import Term as FTerm
-from .model import GuessError
+from .model import GuessError, progress, progress_range, progress_span
 from .model import check_time as session_time
 
 MAX_NODES = 3000
@@ -3241,6 +3241,7 @@ def simulate(problem, theta, steps, rng, start=None, every=0, cap=None):
     for s in range(steps):
         if s % 20000 == 0:
             check_time()
+            progress(s, steps, "MCMC steps")
         e, m, r = len(ties), len(sp), pick[s]
         if m:
             r = (r - TRI_FOCUS) / (1 - TRI_FOCUS)
@@ -3358,6 +3359,7 @@ def _simulate_valued(problem, theta, steps, rng, start, every):
     for s in range(steps):
         if s % 20000 == 0:
             check_time()
+            progress(s, steps, "MCMC steps")
         e = len(nz)
         if pick[s] < 0.5 and e:
             i, j = nz[int(w[s] * e) % e]
@@ -3421,6 +3423,7 @@ def _simulate_swaps(problem, theta, steps, rng, start, every):
     for s in range(steps):
         if s % 20000 == 0:
             check_time()
+            progress(s, steps, "MCMC steps")
         e = len(ties)
         moves = None
         if problem.proposal == "edges":
@@ -3473,13 +3476,17 @@ def sample_stats(problems, theta, samples, interval, burnin, rng, guard=False):
     """samples x k statistics (summed over the problems), relative to the observed networks.
     guard: stop with DEGENERATE if a chain piles up near the empty or complete network."""
     total = np.zeros((samples, problems[0].k))
-    for p in problems:
+    whole = (burnin + samples * interval) * len(problems) or 1     # MCMC steps, for the progress ring
+    for i, p in enumerate(problems):
         # binary chains stop as soon as they pass _guard's tie count, as statnet's density guard
         cap = 20 * max(float(p.y[p.free].sum()), 5) if guard and not isinstance(p, ValuedProblem) else None
-        A, d0, _ = simulate(p, theta, burnin, rng, cap=cap)
+        at = i * (burnin + samples * interval)
+        with progress_span(at / whole, (at + burnin) / whole):
+            A, d0, _ = simulate(p, theta, burnin, rng, cap=cap)
         if guard:
             _guard(p, A)
-        A, _, rows = simulate(p, theta, samples * interval, rng, start=A, every=interval, cap=cap)
+        with progress_span((at + burnin) / whole, (at + burnin + samples * interval) / whole):
+            A, _, rows = simulate(p, theta, samples * interval, rng, start=A, every=interval, cap=cap)
         if guard:
             _guard(p, A)
         total += d0 + np.array(rows)
@@ -3594,9 +3601,10 @@ def mcmc_mle(problems, theta, samples, interval, burnin, rng, maxit=20, est=None
         de = change(step)
         return lme(Hp @ de) - lme(G @ de)
 
-    G, H = draw(theta)
+    with progress_span(0, 1 / (maxit + 1)):
+        G, H = draw(theta)
     inside = 0
-    for it in range(1, maxit + 1):
+    for it in progress_range(maxit, "MCMLE iterations", 1):
         check_time()
         J = J_at()
         sd = (G @ J).std(0)
@@ -3677,7 +3685,7 @@ def cd_start(problems, theta, est, samples, rng, steps=8, iterations=60, obs=Non
     terms = problems[0].terms
     theta = np.asarray(theta, float).copy()
     target = np.zeros(problems[0].k) if obs is None else np.asarray(obs, float)
-    for it in range(iterations):
+    for it in progress_range(iterations, "contrastive divergence steps"):
         check_time()
         e = eta(terms, theta)
         G = np.array([sum(simulate(p, e, steps, rng)[1] for p in problems) for _ in range(samples)])
@@ -3707,7 +3715,7 @@ def bridge_loglik(problems, e, e0, ll0, samples, interval, burnin, rng, bridges=
     e0 = np.where(np.isfinite(e0), e0, 0.0)
     total = 0.0
     state = [(p.y, np.zeros(p.k)) for p in problems]  # each chain goes on from the last bridge
-    for b in range(bridges):
+    for b in progress_range(bridges, "bridges"):
         check_time()
         t = e0 + (b + 0.5) / bridges * (e - e0) + held
         mean = np.zeros(problems[0].k)
@@ -5456,11 +5464,12 @@ def install(session):
         prob = fit.parts[0][1]
         _, interval, burnin = fit.mcmc
         rng = np.random.default_rng(seed)
-        A, moved, _ = simulate(prob, fit.eta, burnin, rng)
+        with progress_span(0, burnin / (burnin + int(samples) * interval)):
+            A, moved, _ = simulate(prob, fit.eta, burnin, rng)
         sims, stats = [], []
         draws = getattr(fit, "draws", None)
         draws = None if draws is None else draws.reshape(-1, draws.shape[-1])
-        for _ in range(int(samples)):
+        for _ in progress_range(int(samples), "networks"):
             if draws is not None:                      # bergm: each network from its own posterior draw (bgof)
                 A, moved, _ = simulate(prob, draws[rng.integers(len(draws))], burnin, rng)
             else:
@@ -5782,9 +5791,10 @@ def install(session):
             mnames = [nm for t in mon for nm in t.names]
             if set(mnames) & set(fit.statnames):
                 raise GuessError(f"monitor= repeats the model's statistics: {', '.join(set(mnames) & set(fit.statnames))}")
-            A, moved, _ = simulate(prob, fit.eta, burnin, rng)
+            with progress_span(0, burnin / (burnin + int(count) * interval)):
+                A, moved, _ = simulate(prob, fit.eta, burnin, rng)
             obs, rows, nets = prob.stats(), [], []
-            for k in range(int(count)):
+            for k in progress_range(int(count), "networks"):
                 A, d, _ = simulate(prob, fit.eta, interval, rng, start=A)
                 moved = moved + d
                 ms = (ValuedProblem(A, prob.free, mon, fit.directed, prob.reference).stats() if valued

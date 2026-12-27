@@ -20,7 +20,7 @@ import numpy as np
 
 from .formula import Formula, Ref, Term, as_formula, takes_formula, unknown
 from . import saomml
-from .model import GuessError
+from .model import GuessError, progress, progress_span
 
 EFFECT_DOCS = {line.split(":")[0].split("(")[0]: line for line in """\
 outdegree: outdegree (density): every tie the actor sends
@@ -1070,7 +1070,10 @@ def simulate(data, rates, effs, theta, B, rng, keep=False, score=True, parts=Fal
 
 def _runs(data, rates, effs, theta, count, rng):
     """simulate in chunks of 100 runs (memory grows with runs x n x n), per period."""
-    parts = [simulate(data, rates, effs, theta, min(100, count - k), rng, parts=True) for k in range(0, count, 100)]
+    parts = []
+    for k in range(0, count, 100):
+        progress(k, count, "simulations")
+        parts.append(simulate(data, rates, effs, theta, min(100, count - k), rng, parts=True))
     return np.concatenate([z for z, _j in parts]), np.concatenate([j for _z, j in parts])
 
 
@@ -1140,8 +1143,14 @@ def estimate(data, rates, effs, theta, free, rng, D=None, n3=1000, phase3=None):
         if fd:
             D[:, fd] = _fd(data, rates, effs, theta, count, rng, fd)
         return D, (2 * len(fd) * count)
+    # the ring: about how many simulations the three phases run
+    expected = (N1 if D is None else 0) + sum(math.ceil(2.52 ** (k + 1) * (7 + p)) for k in range(SUBPHASES)) + n3
+
+    def span(n):
+        return progress_span(min(1, sims / expected), min(1, (sims + n) / expected))
     if D is None:
-        Zp, Jp = _runs(data, rates, effs, theta, N1, rng)
+        with span(N1):
+            Zp, Jp = _runs(data, rates, effs, theta, N1, rng)
         D, extra = deriv(Zp, Jp, N1)
         sims += N1 + extra
         Z = Zp.sum(1)
@@ -1168,6 +1177,7 @@ def estimate(data, rates, effs, theta, free, rng, D=None, n3=1000, phase3=None):
         nmin = math.ceil(2.52 ** (k + 1) * (7 + p))       # RSiena's n2start = 2.52 (p + 7), times 2.52 per subphase
         total, prev, cross = np.zeros(p), None, np.zeros(p)
         for it in range(nmin + 200):
+            progress(sims, expected, f"phase 2, subphase {k + 1} of {SUBPHASES}")
             Z, _J = simulate(data, rates, effs, theta, 1, rng, score=False)
             sims += 1
             dev = Z[0] - z
@@ -1180,7 +1190,8 @@ def estimate(data, rates, effs, theta, free, rng, D=None, n3=1000, phase3=None):
                 break
         theta[free] = total[free] / (it + 1)
         gain /= 2
-    Zp, Jp = _runs(data, rates, effs, theta, n3, rng)
+    with span(n3):
+        Zp, Jp = _runs(data, rates, effs, theta, n3, rng)
     sims += n3
     eff = np.arange(p - len(effs), p)
     for _ in range(0 if fd else 3):     # nearly collinear effects leave the s.e. noisy: up to 4 times the runs
@@ -2483,6 +2494,7 @@ def install(session):
             sims = {k: [] for k in kinds}
             with use_engine(engine):
                 for k0 in range(0, int(samples), 100):
+                    progress(k0, int(samples), "simulations")
                     _Z, _J, ends, zends = simulate(data, rates, effs, theta, min(100, int(samples) - k0), rng,
                                                    keep=True, score=False)
                     got = [auxiliary(*cut(ends[m][net] if data.nets else ends[m],

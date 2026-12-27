@@ -45,6 +45,14 @@ building on Windows avoids that. The installer is unsigned, so SmartScreen warns
 ("Windows protected your PC": More info, then Run anyway); see
 https://electron.build/code-signing.
 
+**Checking an install.** On a new machine or OS, choose Help > Run self-check (or type
+`selfCheck()`). It reads the sample graphs, saves and reopens files with unusual names (in
+the app's files and in a folder in your home folder), fits small ERGM, SAOM and latent space
+models in the compiled kernel, and checks that seeded generators, a layout and Louvain give
+the same results as the Mac the release was built on. It saves `guess-selfcheck-<date>.log`
+(platform, versions, each check's result and time, tracebacks, and a checklist to do by hand)
+and `guess-selfcheck-images.zip` (SVG, PNG and PDF exports): send both with a bug report.
+
 **Where things live.** Saved sessions, settings and the package cache are in the
 app's data folder (macOS: `~/Library/Application Support/GUESS`; Windows:
 `%APPDATA%\GUESS`).

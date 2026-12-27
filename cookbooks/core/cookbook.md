@@ -359,6 +359,26 @@ airports at random keeps 145 routes in 202 pieces: almost all structure is
 lost. `method="randomwalk"` also keeps clusters together; `"edges"` favors
 hubs.
 
+**Variations.** Sometimes you want a measure on the whole network, and only
+the measure is slow. Betweenness counts shortest paths between every pair
+of nodes. `approxBetweenness(k)` follows the paths out of k random
+airports only and scales the counts up (Brandes and Pich, 2007):
+
+```python
+use("main")
+approxBetweenness(300, seed=1);
+[(n, n.betweenness, n.approx_betweenness) for n in highest(approx_betweenness, 10)] >> table
+```
+
+On the airports, the estimate from 300 sources takes 0.07 s against 0.6 s
+for the exact field. It finds 8 of the exact top 10 (Charles de Gaulle,
+Los Angeles and Anchorage lead both), and the two correlate 0.98. The
+middle of the list is noisier: for airports with betweenness above 1,000,
+the estimate is typically off by about half. With 1,000 sources, 9 of the
+top 10 match and the typical error falls to about a quarter. The saving
+grows with size: at 100,000 nodes the exact field takes about 12 minutes
+and the estimate a few seconds.
+
 **Pitfalls.** No sample keeps everything. Check the measures you care about
 on two or three samples (`seed=`) and methods before trusting one.
 

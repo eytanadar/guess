@@ -18,7 +18,7 @@ import random
 
 import numpy as np
 
-from .model import DOUBLE, INT, NODE, STRING, GSet, GuessError, Node, elements_of
+from .model import DOUBLE, INT, NODE, STRING, GSet, GuessError, Node, elements_of, progress_range
 from .provenance import describe, sparkline
 
 
@@ -368,7 +368,7 @@ def install(session):
         if normalized:
             acc = {k: 0.0 for k in raw}
             rng = random.Random(seed)
-            for t in range(max(1, int(trials))):
+            for t in progress_range(max(1, int(trials)), "random networks"):
                 R = rewired_arcs(n, A, np.random.default_rng(rng.randint(0, 10 ** 9)), undirected=True)
                 rr = _rich_club(deg, R)
                 for k in acc:

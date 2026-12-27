@@ -51,6 +51,7 @@ export interface SettingsHost {
              showMoves: boolean; setShowMoves(on: boolean): void;
              ligatures: boolean; setLigatures(on: boolean): void;
              typingHelp: boolean; setTypingHelp(on: boolean): void;
+             lineTimes: boolean; setLineTimes(on: boolean): void;
              codeFont: string; setCodeFont(font: string): void;
              codeSize: number; setCodeSize(px: number): void };
   /** the Path and Heat tools' color (#rrggbb) */
@@ -297,6 +298,8 @@ const consoleSection: Section = {
       "Show the cells for node moves and cluster lassos (they are recorded either way).");
     const [helpRow, help] = check(!!c?.typingHelp, "Command help while typing",
       "Shows a command's arguments and a list of completions as you type. Off, Tab still completes and pointing at a name still explains it; quieter for presenting or recording.");
+    const [timesRow, times] = check(!!c?.lineTimes, "Time beside each finished line",
+      "In a cell of several lines, each line's run time appears beside it as the cell runs, so a slow cell shows where its time went.");
     const [ligRow, lig] = check(!!c?.ligatures, "Code ligatures",
       "Draw -> <- <-> >= <= != == as single symbols, in fonts that have them (JetBrains Mono, Fira Code, Cascadia Code). You still type the plain characters.");
     // a dropdown of fonts (the installed ones added on request), and Other… for any name or a Google Fonts link
@@ -358,7 +361,7 @@ const consoleSection: Section = {
     size.addEventListener("change", showSize);
     showSize();
     const sizeRow = row("Text size", size, "The size of code and output in the console. Larger is easier to read when presenting or recording.");
-    root.append(vimRow, liveRow, argsRow, movesRow, helpRow, fontRow, sizeRow, ligRow, preview);
+    root.append(vimRow, liveRow, argsRow, movesRow, helpRow, timesRow, fontRow, sizeRow, ligRow, preview);
     return {
       root,
       save: () => {
@@ -369,6 +372,7 @@ const consoleSection: Section = {
         if (moves.checked !== c.showMoves) c.setShowMoves(moves.checked);
         if (lig.checked !== c.ligatures) c.setLigatures(lig.checked);
         if (help.checked !== c.typingHelp) c.setTypingHelp(help.checked);
+        if (times.checked !== c.lineTimes) c.setLineTimes(times.checked);
         if (chosen() !== c.codeFont) c.setCodeFont(chosen());
         if (Number(size.value) !== c.codeSize) c.setCodeSize(Number(size.value));
       },

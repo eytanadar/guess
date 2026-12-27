@@ -20640,6 +20640,24 @@ file (downloaded by the browser). User variables are not saved.
 
 - `filename`: the file to write (default session.guess)
 
+## Checking an install (selfCheck)
+
+### `selfCheck(save=True)`
+
+Checks that this install of GUESS works: reading the sample graphs,
+saving and reopening files with unusual names, the compiled models,
+igraph, and that seeded generators, layouts and model fits give the
+same results as on the machine GUESS was built on. Each check prints
+PASS, FAIL or SKIP. It works in a scratch graph and goes back to yours
+after (your undo history starts afresh). The full log, with platform
+details, tracebacks and a checklist to do by hand, is saved as
+guess-selfcheck-<date>.log (downloaded in the app): send it with a bug
+report.
+
+**Arguments**
+
+- `save`: false prints the summary without saving the log or images
+
 ## SQL
 
 ### `sql(query)`
@@ -20872,6 +20890,12 @@ add(g.deleted)
 
 ```python
 undo()
+```
+
+**Check that this install works**
+
+```python
+selfCheck()
 ```
 
 **Show a result as a table**

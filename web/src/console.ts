@@ -21,6 +21,7 @@ import {
 import { classHighlighter, highlightCode } from "@lezer/highlight";
 import type { Seg } from "./protocol";
 import { closeWidget, openWidget, type LiveSpot } from "./livewidgets";
+import { Ring, type RingMsg } from "./progress";
 
 /** a node, an edge, or a hull (a shape drawn by encircle) */
 export type Item = ["n" | "e" | "h", number];
@@ -906,6 +907,30 @@ export class Console {
   }
   private lastCellText = "";
   private cellSeq = 0;
+  /** the running cell's progress ring (progress.ts) */
+  private ring: Ring | null = null;
+  /** progress, line and size messages from the running cell (none for hidden cells and live re-runs) */
+  ringMsg(m: RingMsg) {
+    this.ring?.msg(m);
+  }
+
+  /** Each finished line's time beside it in multi-line cells (Settings → Console; off by default). */
+  get lineTimes(): boolean {
+    try {
+      return localStorage.getItem("guess.lineTimes") === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  setLineTimes(on: boolean) {
+    try {
+      localStorage.setItem("guess.lineTimes", on ? "1" : "0");
+    } catch {
+      /* storage unavailable */
+    }
+  }
+
   /** where the running cell's error is (line from 1, columns from 0), to mark in the working cell */
   private errAt: { line: number; col?: number; end?: number } | null = null;
 
@@ -927,12 +952,15 @@ export class Console {
     this.currentCode = code;
     this.lastText = null;
     this.setBusy(true, cell);
+    if (!hidden) this.ring = new Ring(cell.root, code, () => this.host.interrupt(), this.lineTimes);
     const t0 = performance.now();
     let ok = false;
     try {
       ok = await this.host.run(code, cell.n);
       return ok;
     } finally {
+      this.ring?.end(ok);
+      this.ring = null;
       this.current = null;
       this.currentCell = null;
       this.lastText = null;

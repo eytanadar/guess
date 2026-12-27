@@ -26,7 +26,7 @@ import math
 import numpy as np
 
 from . import igr
-from .model import INT, NODE, GSet, GuessError, as_field
+from .model import INT, NODE, GSet, GuessError, as_field, progress_range
 
 MAX_DENSE = 5000          # nodes: consensusClusters and the omega index hold an n x n matrix
 
@@ -544,7 +544,7 @@ def install(session):
 
         q = q_of(pairs, seed)
         null = []
-        for k in range(max(2, int(samples))):
+        for k in progress_range(max(2, int(samples)), "random networks"):
             from .structure import rewired_arcs
             R = rewired_arcs(n, np.asarray(pairs, np.int64).reshape(-1, 2), np.random.default_rng(seed + 1 + k), undirected=True)
             pp = np.sort(R, axis=1).astype(np.intp)                 # each edge (low, high), edges in order

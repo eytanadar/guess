@@ -20,7 +20,7 @@ import random
 
 import numpy as np
 
-from .model import DOUBLE, NODE, GuessError, as_field, check_time
+from .model import DOUBLE, NODE, GuessError, as_field, check_time, progress
 
 MODELS = ("connections", "coauthor", "rnd")
 BRUTE = 6           # pairwiseStability(model="rnd") finds the efficient network by brute force up to this n
@@ -241,6 +241,7 @@ def shapley_sampled(n, adj, members_value, samples, seed):
     for t in range(samples):
         if t % 50 == 0:
             check_time()
+            progress(t, samples, "samples")
         rng.shuffle(order)
         parent, members, val = {}, {}, {}
 

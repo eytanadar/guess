@@ -1,6 +1,6 @@
 # Progress ring for running commands: plan
 
-Status: proposed (2026-12-27), not started.
+Status: built (2026-12-27), steps 1–5. See "As built" at the end.
 
 While a console command runs, a small ring sits where the cell's ⋯ is. It fills as
 the command gets through its work. Hovering over it says how long it has run and,
@@ -167,3 +167,39 @@ families fill properly.
   tracebacks or the error marking in the cell (`errAt`). Insert the calls with the
   statement's own line numbers, and check that error lines and `history()` output
   are unchanged.
+
+## As built (2026-12-27)
+
+- **Python** (`py/guess/model.py`): `progress(done, total, label)`, `progress_span(start, end)`,
+  `progress_range(n, label)` (a range whose steps are spans, so work inside a step fills
+  that step), `progress_start(sink)` and `at_line(k, inner)` (`__at__`). The session sets
+  the sink only for a console cell's outer run and sends `cellStart` with n, m and whether
+  igraph is on.
+- **Markers** (`compiler.add_markers`, only with `compile_gython(markers=True)`, which only
+  console cells use): `__at__(k)` before every top-level statement; `__at__(k, 1)` before
+  statements in a top-level `for`/`while` body of two or more statements **that use a GUESS
+  command** (not any call: a marker before `x = abs(i)` doubled that loop's time). Markers
+  carry the statement's own line number, so tracebacks, `errAt`, `history()`, saved and
+  exported code and undo are unchanged (tests in `py/tests/test_progress.py`). In a loop,
+  a line known to be quick hands the ring to the line where the loop has spent its time.
+- **Web**: `web/src/progress.ts` (the ring, hover text, estimates, `fitRuntime`), wired
+  in `console.ts` (`execute` only: hidden cells and live re-runs get no ring) and
+  `main.ts`. Within one line the ring never goes back (inner work that restarts, such as
+  the MCMC sampler inside each MCMLE iteration, holds it). "Time beside each finished line"
+  is in Settings → Console, off by default.
+- **Wired**: the iterative layouts (FA2 in numpy and JS, FR, spring, physics, JUNG spring
+  and KK, ISOM, SGD, fCoSE, stress, noverlap, label adjust); ergm (MCMLE iterations,
+  sample_stats spans, CD steps, bridges, the Python and compiled samplers), ergmGOF,
+  simulateERGM, tergm (through ergm), btergm bootstrap, ergmm (both samplers), bergm;
+  saom (phases), saomGOF, ML (phases) and Bayes draws; cugTest, qapCorrelation,
+  qapRegression, outbreaks, richClub, clusterSignificance, motifCensus nulls, the paths
+  kernel's source chunks, and the check_time loops in communication, econgames and
+  attacks (rewiring swaps).
+- **Skipped**: shipped first guesses (bench.py keeps no timings to ship); approxBetweenness
+  (one igraph call with nothing to count); simulateSAOM (a single simulation); best() and
+  the attack loops whose length is unknown; the finished-line ticks (the times are there).
+- **Overhead** (Chrome, Pyodide): forceAtlas2Layout(iterations=300) on a 10k-node,
+  30k-edge graph 5.45–5.72 s with progress vs 5.44–5.91 s with it switched off;
+  `for i in range(10**6): q = i` compiled by Gython 0.054–0.055 s with markers vs
+  0.054–0.060 s without; a two-statement loop body without commands is unchanged
+  (0.014 s both).

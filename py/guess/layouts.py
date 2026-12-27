@@ -22,7 +22,7 @@ from functools import cached_property
 
 import numpy as np
 
-from .model import DOUBLE, INT, NODE, Edge, Field, GSet, GuessError, Node, elements_of
+from .model import DOUBLE, INT, NODE, Edge, Field, GSet, GuessError, Node, elements_of, progress, progress_range
 
 BOX = 1000.0          # GUESS initialized every layout with Dimension(1000, 1000)
 
@@ -854,7 +854,7 @@ def _spring_gen(snap, iters, rng, lengths=None, tol=0.05):
     W = H = 10000.0
     disp = np.zeros((n, 2))
     calm = 0
-    for _ in range(iters):
+    for _ in progress_range(iters, "iterations"):
         v = P[b] - P[a]
         ln = np.hypot(v[:, 0], v[:, 1])
         f = ((ln - L) / 150.0)[:, None] * v
@@ -910,7 +910,7 @@ def _physics_gen(snap, iters, rng):
         P[moving] += rng.integers(0, 20, (int(moving.sum()), 2))
     pr = snap.pairs
     a, b = pr[:, 0], pr[:, 1]
-    for _ in range(iters):
+    for _ in progress_range(iters, "iterations"):
         F = coulomb * _repulsion(P, 3, cutoff=500.0)
         F += _accumulate(n, a, b, 0.5 * k_spring * (P[b] - P[a]))
         step = np.clip(F / mass, -max_move, max_move)
@@ -943,6 +943,7 @@ def _fr_gen(snap, width, height, rng):
 
     passes = 0
     while temp > 1 and passes < 500:
+        progress(passes, 500, "passes")
         if temp < min(gx, gy) and passes > 30:
             break  # every step now rounds to zero
         D = k4 * _repulsion(P, 2)
@@ -1090,7 +1091,7 @@ def _sgd2_gen(snap, comps, dists, rng, iters, eps, unit):
         finally:
             snap.pos = keep
 
-    for t in range(iters):
+    for t in progress_range(iters, "epochs"):
         for comp, X, D, A, B, etas, fixed in jobs:
             if A is None:
                 continue
@@ -1215,6 +1216,7 @@ def _fcose_gen(snap, comps, rng, opts):
         cycle = 0
         pa = pb = None
         for it in range(1, max_it + 1):
+            progress(it, max_it, "iterations")
             if it % 100 == 0:
                 total = old_total_now
                 osc = it > max_it / 3 and abs(total - old_total) < 2
@@ -1534,7 +1536,7 @@ def _jspring_gen(snap, iters, rng, P=None, ylock=None, tol=0.05):
     stretch = 0.70 ** np.maximum(deg[a] + deg[b] - 2, 0)
     vel = np.zeros((n, 2))
     calm = 0
-    for _ in range(iters):
+    for _ in progress_range(iters, "iterations"):
         vel /= 4
         d = P[a] - P[b]
         ln = np.hypot(d[:, 0], d[:, 1])
@@ -1571,7 +1573,7 @@ def _isom_gen(snap, rng, max_epoch=2000):
     indptr, ind = snap.csr
     radius, min_radius, rct = 5, 1, 100
     adaption = initial = 0.9
-    for epoch in range(max_epoch):
+    for epoch in progress_range(max_epoch, "epochs"):
         t = rng.random(2) * (W, H)
         d = P - t
         win = int(np.argmin((d * d).sum(1)))
@@ -1729,7 +1731,7 @@ def _stress_fast_gen(X, D, ei, ej, fixed, rng, iters=60, samples=48):
     ei, ej, de = ei[ok], ej[ok], de[ok]
     we = 1.0 / (de * de)
     free = ~np.asarray(fixed, bool)
-    for _ in range(iters):
+    for _ in progress_range(iters, "iterations"):
         J = rng.integers(0, k - 1, size=(k, s))
         J += J >= rows[:, None]                  # never sample yourself
         dj = D[rows[:, None], J].astype(float)
@@ -1869,7 +1871,7 @@ def _jung_kk_gen(snap, rng, D, max_iter, exchange=True):
     kk = _KK(P, Dm, unit)
     EPS = 0.1
     gravity = not fixed.any()
-    for _ in range(max_iter):
+    for _ in progress_range(max_iter, "iterations"):
         dm = np.hypot(kk.G[:, 0], kk.G[:, 1])
         dm[fixed] = 0
         pm = int(np.argmax(dm))
@@ -2590,7 +2592,7 @@ def _fa2_gen(snap, iters, rng, scaling=None, gravity=1.0, strong=False, linlog=F
     coef = float(mass.mean()) if dissuade else 1.0
     speed, efficiency = 1.0, 1.0
     Fold = np.zeros((n, 2))
-    for _ in range(iters):
+    for _ in progress_range(iters, "iterations"):
         F = kr * mass[:, None] * _repulsion(C, 2, mass=mass)
         if overlap:
             ii, jj = _close_pairs(C, radius)
@@ -2706,6 +2708,7 @@ def _fa2_js_gen(snap, iters, rng, scaling=None, gravity=1.0, strong=False, linlo
         out = sim.step(k)
         P = np.frombuffer(out.to_py(), dtype=np.float64).reshape(-1, 2).copy()
         done += k
+        progress(done, iters, "iterations")
         dt = time.monotonic() - t0
         chunk = max(1, min(50, int(k * 0.06 / max(dt, 1e-4))))   # about 60 ms per call
         yield P + origin - half
@@ -2721,7 +2724,7 @@ def _noverlap_gen(snap, rng, margin=5.0, ratio=1.2, max_iter=1000):
     mov = ~snap.fixed
     C = _jitter_coincident(snap.pos + half, rng, 1.0, mov)
     reach = ratio * snap.size.max(1) / 2 + margin / 2
-    for _ in range(max_iter):
+    for _ in progress_range(max_iter, "iterations"):
         ii, jj = _close_pairs(C, reach)
         if not len(ii):
             break
@@ -2834,7 +2837,7 @@ def _label_adjust_gen(snap, rng, margin=2.0, max_iter=600):
     mov = ~snap.fixed
     C = _jitter_coincident(snap.pos + snap.size / 2, rng, 1.0, mov)
     reach = np.hypot(half[:, 0], half[:, 1])
-    for _ in range(max_iter):
+    for _ in progress_range(max_iter, "iterations"):
         B = C + off
         ii, jj = _close_pairs(B, reach)
         if not len(ii):

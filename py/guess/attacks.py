@@ -22,7 +22,7 @@ import random as _random
 import numpy as np
 
 from . import igr
-from .model import INT, Field, GSet, GuessError, NODE, check_time
+from .model import INT, Field, GSet, GuessError, NODE, check_time, progress
 
 ADAPTIVE = ("adaptive degree", "adaptive betweenness", "adaptive pagerank")
 METHODS = ("degree", "betweenness", "pagerank", "random") + ADAPTIVE + ("ci", "corehd")
@@ -1045,6 +1045,7 @@ def install(session):
         for t in range(int(swaps)):
             if t % 50 == 0:
                 check_time()
+                progress(t, int(swaps), "swaps")
             i, j = rng.randrange(len(edges)), rng.randrange(len(edges))
             (a, b), (c, d) = edges[i], edges[j]
             if rng.random() < 0.5:

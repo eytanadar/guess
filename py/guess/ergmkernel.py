@@ -15,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .model import progress
+
 SRC = Path(__file__).parent / "kernel" / "ergm_kernel.c"
 SRCS = [SRC, SRC.with_name("latent_kernel.c"), SRC.with_name("paths_kernel.c")]   # one library (and one .wasm)
 CACHE_DIR = None          # the shared library's folder (None: the user's cache); tests may set it
@@ -463,6 +465,7 @@ def simulate(problem, theta, steps, rng, start=None, every=0, cap=None):
         rows, done = [], 0
         while done < steps:
             E.check_time()
+            E.progress(done, steps, "MCMC steps")
             m = min(CHUNK, steps - done)
             got = b.call("ergm_run", st, m, every, p_out, -1 if cap is None else int(math.floor(cap)))
             if got == -1:
@@ -523,6 +526,7 @@ def _vsimulate(b, problem, theta, steps, rng, start, every):
         rows, done = [], 0
         while done < steps:
             E.check_time()
+            E.progress(done, steps, "MCMC steps")
             m = min(CHUNK, steps - done)
             got = b.call("vergm_run", st, m, every, p_out)
             if got < 0:
@@ -958,6 +962,7 @@ def paths_sweep(n, a, b, w=None, stress=False):
         pw = k.put(w) if w is not None else 0
         outs = [k.put(np.zeros(max(n, 1))) for _ in range(4 if stress else 3)]
         for s0 in range(0, n, step):
+            progress(s0, n, "sources")
             if k.call("paths_sweep", n, po, pa, pw, s0, min(n, s0 + step), *outs[:3],
                       outs[3] if stress else 0) < 0:
                 raise MemoryError("the paths kernel ran out of memory")
@@ -980,6 +985,7 @@ def paths_group(n, a, b, group):
         po, pa, pg = k.put(off), k.put(adj), k.put(np.asarray(group, np.uint8))
         out = k.put(np.zeros(1))
         for s0 in range(0, n, step):
+            progress(s0, n, "sources")
             if k.call("paths_group", n, po, pa, pg, s0, min(n, s0 + step), out) < 0:
                 raise MemoryError("the paths kernel ran out of memory")
         return float(k.read(out, float, 1)[0])

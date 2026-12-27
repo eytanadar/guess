@@ -10,7 +10,7 @@ import math
 import numpy as np
 
 from .ergm import Term, check_time
-from .model import GuessError
+from .model import GuessError, progress
 
 
 def comparisons(Y):
@@ -252,6 +252,7 @@ def simulate_order(problem, theta, steps, rng, start, every, score):
     for s in range(steps):
         if s % 20000 == 0:
             check_time()
+            progress(s, steps, "MCMC steps")
         i = egos[pick[s]]
         al = alters[i]
         m = len(al)

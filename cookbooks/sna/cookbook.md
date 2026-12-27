@@ -3031,12 +3031,35 @@ single tie is unknown, and in a `Behaviour` model a value of `None` is a
 missing answer. `structural=` takes one matrix per wave when the rules
 change. With `makeFromWaves`, a node spell such as [0.5, 3) makes an
 actor join halfway through the first period. `rate(outRate)` and
-`rate(inRate)` let the rate of change follow a person's degree. A
-covariate used in `egoX`, `altX` or `simX` may have missing values
-(`None`): the simulation uses the field's mean for them, or, with
-`impute={"smoke": "smoke2"}`, the values of another field (say, the
-same question from a later wave), and every count that needs a missing
-value is left out of the targets, as in RSiena.
+`rate(inRate)` let the rate of change follow a person's degree.
+
+A covariate used in `egoX`, `altX` or `simX` may have missing values
+(`None`). Say we know where three monks lived only from a later,
+less reliable list:
+
+```python
+addNodeField("inside", DOUBLE, 0.0)
+addNodeField("inside_later", DOUBLE, 0.0)
+for n in g.nodes:
+    n.inside = n.inside_later = 1.0 if n.cloisterville else 0.0
+(name in ["Basil", "Elias", "Simplicius"]).inside = None
+saveState("all")
+for k, wave in enumerate([like1, like2, like3], 1):
+    loadState("all")
+    remove(wave == false);
+    saveState("w%d" % k)
+saom(outdegree + recip + transTrip + simX(inside), waves=["w1", "w2", "w3"], seed=1)
+saom(outdegree + recip + transTrip + simX(inside), waves=["w1", "w2", "w3"], impute={"inside": "inside_later"}, seed=1)
+```
+
+The first fit fills the three gaps with the field's mean, the second
+with the later list (`impute=`, RSiena's imputation values). Either
+way, the filled values only steer the simulation: every count that
+needs a missing value is left out of the targets, as in RSiena. Here
+the choice hardly matters. `simX(inside)` is −0.25 (s.e. 0.28) both
+times, and `recip` barely moves (1.275 against 1.265), because 3 unknown values out of
+18 change few of the pairs the effect counts. Imputation matters more
+when many values are missing, or when the effect is strong.
 
 **Pitfalls.** The ties
 fixed above were picked from the data only to show the mechanics; in a

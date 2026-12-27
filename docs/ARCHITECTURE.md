@@ -106,6 +106,13 @@ compiler or before the `.wasm` has loaded, everything still runs, more slowly.
    about 30 times a second so the display animates. The Stop button writes
    SIGINT into a `SharedArrayBuffer` Pyodide polls (`setInterruptBuffer`),
    raising `KeyboardInterrupt`.
+   For the cell's progress ring (`web/src/progress.ts`), the compiler puts
+   `__at__(line)` before each top-level statement of a console cell (and
+   before command calls in a top-level loop's body), which sends `at` messages;
+   long loops call `model.progress(done, total, label)` (throttled to about
+   10 messages a second, `progress_span`/`progress_range` for nested work),
+   which sends `progress`. The page keeps past run times per command in
+   `localStorage` to estimate commands that report nothing.
 5. Afterwards `flush()` turns the dirty sets into one `patch` (changed node
    and edge records, removals, packed positions for move-only changes,
    optional morph timing) plus an `overlay` if the view changed, and the

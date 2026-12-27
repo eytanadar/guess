@@ -755,17 +755,50 @@ def transform(source, *, is_protected=None, interactive=True, filename="<console
 
 
 def compile_gython(source, *, is_protected=None, interactive=True, filename="<console>", names=None,
-                   imports=None):
+                   imports=None, markers=False):
     """Compile Gython to a code object. If `names` is a set, the bare names the
     code reads are added to it (so computed fields can be prepared first). If
     `imports` is a set, protected names that the code imports are added to it
-    (and allowed); otherwise importing one is an error."""
+    (and allowed); otherwise importing one is an error. markers: put __at__(line)
+    calls in for the console's progress ring (see add_markers)."""
     tree = transform(source, is_protected=is_protected, interactive=interactive, filename=filename,
                      imports=imports)
     if names is not None:
         read = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
         names.update(read - _module_stores(tree))     # hits = State(): the code's own variable, not a field
+    if markers:
+        add_markers(tree, lambda name: is_protected is not None and is_protected(name) == "command")
     return compile(tree, filename, "exec")
+
+
+def _marker(stmt, *args):
+    """__at__(line, ...) with the statement's own line, so tracebacks and line numbers don't change."""
+    call = ast.Expr(_call("__at__", ast.Constant(stmt.lineno), *map(ast.Constant, args)))
+    for n in ast.walk(call):
+        n.lineno = n.end_lineno = stmt.lineno
+        n.col_offset = n.end_col_offset = stmt.col_offset
+    return call
+
+
+def add_markers(tree, is_command):
+    """__at__(k) before each top-level statement (k: its first line), and __at__(k, 1)
+    before the statements that use a GUESS command in a top-level loop's body of two or
+    more statements. Commands take far longer than the marker; a one-statement body is the
+    loop's own line, and plain Python (x = abs(i)) gets none, so tight loops stay as fast."""
+    body = []
+    for stmt in tree.body:
+        if isinstance(stmt, ast.ImportFrom) and stmt.module == "__future__":
+            body.append(stmt)               # must come first
+            continue
+        if isinstance(stmt, (ast.For, ast.While)) and len(stmt.body) > 1:
+            inner = []
+            for s in stmt.body:
+                if any(isinstance(n, ast.Name) and is_command(n.id) for n in ast.walk(s)):
+                    inner.append(_marker(s, 1))
+                inner.append(s)
+            stmt.body = inner
+        body += [_marker(stmt), stmt]
+    tree.body = body
 
 
 def _module_stores(tree):

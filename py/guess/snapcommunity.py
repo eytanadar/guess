@@ -20,7 +20,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from .model import GSet, GuessError, Node, elements_of
+from .model import GSet, GuessError, Node, elements_of, progress_range
 
 # undirected igraph isoclass ids -> names (Graph.Isoclass(k, i))
 MOTIF_NAMES = {3: {2: "open triad (path)", 3: "triangle"},
@@ -261,7 +261,7 @@ def install(session):
         rng = random.Random(seed)
         ig.set_random_number_generator(rng)
         try:
-            for _ in range(max(0, int(trials))):
+            for _ in progress_range(max(0, int(trials)), "random networks"):
                 H = I.G.copy()
                 if H.ecount() >= 2:
                     H.rewire(n=10 * H.ecount())

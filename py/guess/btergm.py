@@ -8,7 +8,7 @@ import numpy as np
 
 from .ergm import Dyadic, Fit, Problem, _adjacency, _logistic, coef_names, gof_row, gof_rows, parse, simulate
 from .formula import Formula, as_formula, takes_formula
-from .model import GuessError
+from .model import GuessError, progress_range
 
 BTERGM_DOCS = {
     "memory": 'memory(type="stability", lag=1): btergm only: the tie lag waves before, as a dyadic covariate: '
@@ -206,7 +206,8 @@ def install(session):
         if np.isnan(theta).any():
             raise GuessError("btergm: " + ", ".join(nm for nm, v in zip(coef_names(terms0), theta) if np.isnan(v))
                              + " can't be told apart from the terms before it (collinear); drop it")
-        draws = np.array([pooled(designs, rng.integers(0, T, T)) for _ in range(int(R))]).reshape(-1, len(theta))
+        draws = np.array([pooled(designs, rng.integers(0, T, T))
+                          for _ in progress_range(int(R), "bootstrap samples")]).reshape(-1, len(theta))
         steps = names_[lag:]
         title = f"TERGM (btergm): {model}\n{T} time steps: states {', '.join(map(repr, steps))}"
         fit = BootFit(title, coef_names(terms0), theta, draws, [("btergm", probs)], steps)

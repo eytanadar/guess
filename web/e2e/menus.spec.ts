@@ -231,3 +231,9 @@ test("Lay out just these: a right-click submenu and Layout → Lay out just the 
   expect(await lastError(page)).toBeNull();
   expect(await outside()).toBe(before);
 });
+
+test("Help has Run self-check, which runs selfCheck()", async ({ page }) => {
+  await boot(page);
+  const help = page.locator(".menu-root", { has: page.locator(".menu-title", { hasText: "Help" }) });
+  await expect(help.getByRole("menuitem", { name: "Run self-check", includeHidden: true })).toHaveAttribute("data-run", "selfCheck()");
+});

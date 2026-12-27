@@ -18,7 +18,7 @@ import math
 import numpy as np
 
 from .formula import Formula, as_formula, takes_formula
-from .model import DOUBLE, EDGE, INT, GuessError, as_field
+from .model import DOUBLE, EDGE, INT, GuessError, as_field, progress
 
 LATENT_DOCS = {
     "euclidean": "euclidean(d, G=0): ergmm only: latent positions in d dimensions, the tie's log-odds falling "
@@ -164,6 +164,7 @@ def sample(Y, X, names, d, G, re, directed, family, trials, prior, samples, burn
         if it % 200 == 0:
             from .model import check_time
             check_time()
+            progress(it, total, "MCMC iterations")
         # each node's position and random effects, one Metropolis step
         for i in rng.permutation(n):
             zi = Z[i] + rng.normal(0, zd, d) if d else Z[i]
@@ -301,13 +302,17 @@ def _sample_kernel(Y, X, d, G, re, directed, family, trials, prior, samples, bur
                          [Rv[k] for k in re], K, mu.ravel(), var, pK, np.linalg.cholesky(C).ravel()]).astype(float)
     step = max(1, min(200, 4_000_000 // (n * n)))     # iterations per call: the time limit is checked between
 
+    done = [0]
+
     def run(iters, every):
         rows = []
         while iters > 0:
             check_time()
+            progress(done[0], burnin + samples * interval, "MCMC iterations")
             k = min(iters, step if not every else max(1, step // every) * every)
             rows.append(ergmkernel.latent_run(spec, prior_v, Yc, Xc, st, k, every, rng))
             iters -= k
+            done[0] += k
         return np.concatenate(rows) if rows else np.zeros((0, 1))
 
     pilots = 4

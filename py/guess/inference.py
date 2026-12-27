@@ -29,7 +29,7 @@ import math
 import numpy as np
 
 from . import igr
-from .model import EDGE, NODE, Field, GuessError, as_field
+from .model import EDGE, NODE, Field, GuessError, as_field, progress, progress_range
 
 KINDS = ("same", "difference", "sender", "receiver")
 
@@ -334,7 +334,7 @@ def install(session):
         if a.std() == 0 or Y[ii, jj].std() == 0:
             raise GuessError("qapCorrelation: a relation with the same value for every pair has no correlation")
         corr = lambda b: float(np.corrcoef(a, b)[0, 1]) if b.std() > 0 else 0.0  # noqa: E731
-        null = [corr(Y[p][:, p][ii, jj]) for p in perms(len(X), k, seed)]
+        null = [corr(Y[p][:, p][ii, jj]) for _, p in zip(progress_range(k, "permutations"), perms(len(X), k, seed))]
         out = _result("r", corr(Y[ii, jj]), null, k)
         print(f"QAP correlation of {lx} and {ly}: r = {out['r']}, p = {out['p']} "
               f"(null mean {out['nullMean']}, 95% {out['range95'][0]} to {out['range95'][1]}; {k} permutations)")
@@ -381,7 +381,8 @@ def install(session):
         P = perms(len(Ym), k, seed)
         hits = np.zeros(len(b))
         if method == "y":
-            for p in P:
+            for i, p in enumerate(P):
+                progress(i, k, "permutations")
                 hits += np.abs(fit(X, Ym[p][:, p][ii, jj])[1]) >= np.abs(t) - 1e-9
         else:
             for c in range(1, X.shape[1]):
@@ -390,7 +391,8 @@ def install(session):
                 E[ii, jj] = X[:, c] - others @ np.linalg.lstsq(others, X[:, c], rcond=None)[0]
                 if not d:
                     E[jj, ii] = E[ii, jj]
-                for p in P:
+                for i, p in enumerate(P):
+                    progress((c - 1) * k + i, (X.shape[1] - 1) * k, "permutations")
                     hits[c] += abs(fit(np.column_stack([others, E[p][:, p][ii, jj]]), yv)[1][-1]) >= abs(t[c]) - 1e-9
         r = lambda v: round(float(v), 4)  # noqa: E731
         sd = X.std(0)
@@ -462,11 +464,12 @@ def install(session):
             G = ig.Graph(n=len(nodes), edges=A.tolist(), directed=dirn)
         obs = stat(G)
         rows = []
-        for model in models:
+        for mi, model in enumerate(models):
             if model not in ("density", "degrees"):
                 raise GuessError('models are "density" and "degrees"')
             null = []
-            for _ in range(k):
+            for i in range(k):
+                progress(mi * k + i, len(models) * k, "random networks")
                 s = int(rng.integers(2 ** 31))
                 if ig is not None and model == "density":
                     with igr._Seeded(s):
