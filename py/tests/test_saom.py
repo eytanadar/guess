@@ -477,6 +477,9 @@ def test_saom_test_commands():
     f = ev(s, f"saom(outdegree + recip + test(transTrip) + test(cycle3), {W}, seed=1, phase3=200)")
     assert [r["effect"] for r in f.tests] == ["test(transTrip)", "test(cycle3)", "joint"]
     assert f.coef["test(transTrip)"] == 0 and f.se["test(transTrip)"] is None and "Score-type tests" in repr(f)
+    # held effects' t-ratios read misfit, not convergence: only estimated ones may trigger the note
+    assert abs(f.tratio["test(transTrip)"]) > 0.1 and ("t-ratio is above" in repr(f)) == any(
+        abs(t) > 0.1 for k, t, fx in zip(f.keys, f.tratio.values(), f.fixed) if not fx)
     assert [r["effect"] for r in ev(s, "saomTest(__r)")] == ["test(transTrip)", "test(cycle3)", "joint"]
     assert s.run(f"f = saom(outdegree + recip + transTrip, {W}, seed=1, phase3=100)"), s.rec.of("error")
     f = s.ns["f"]

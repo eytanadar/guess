@@ -2533,9 +2533,12 @@ that, and `outdegree` takes it up. A SAOM's `recip` is not the TERGM's
 over the whole network, so their sizes can't be compared.
 
 **See also.** [How do ties form, and how long do they last?
-(TERGM)](#how-do-ties-form-and-how-long-do-they-last-tergm-advanced) and
+(TERGM)](#how-do-ties-form-and-how-long-do-they-last-tergm-advanced),
 [Do friends become alike, or do alike people become
-friends?](#do-friends-become-alike-or-do-alike-people-become-friends-advanced).
+friends?](#do-friends-become-alike-or-do-alike-people-become-friends-advanced),
+and, for testing and checking this model, [Does the model need another
+effect, and does it
+fit?](#does-the-model-need-another-effect-and-does-it-fit-advanced).
 
 ## Do friends become alike, or do alike people become friends? [Advanced]{.level}
 
@@ -2545,7 +2548,7 @@ they do (selection), or come to behave like the friends they have
 (influence).
 
 ::: ingredients
-**Ingredients:** `loadStatnetData` · `saveState` · `saom` · `Behaviour` · `simulateSAOM`
+**Ingredients:** `loadStatnetData` · `saveState` · `saom` · `Behaviour` · `simulateSAOM` · `saomPath`
 :::
 
 Fifty girls at a school in Glasgow named their best friends three times,
@@ -2630,6 +2633,26 @@ and `totSim` (similarity summed, not averaged) are other forms of
 influence; `fix(avSim, 0)` inside `Behaviour` fits the model without
 influence.
 
+The waves show only where each year ends. To watch one simulated year
+unfold, change by change:
+
+```python
+saomPath(s, seed=1) >> table
+```
+
+The graph goes back to the first year, its nodes coloured by drinking
+(dark purple for never, yellow for the most), and each change in this
+one run becomes a time step: `showTime(100)` shows the school after 100
+changes, and the Timeline bar plays them all. The run makes 268 tie
+changes and 39 drinking steps, yet only 112 ties end up different from
+where they began (the data have 115 between the first two years); the
+rest were made and dropped again within the year. The table says what
+was true at each change. Of the 138 ties made, 30 returned a tie and 39
+went to a girl who drank as much as the chooser; of the 39 drinking
+steps, 18 moved toward the girl's friends' average and 13 away. These
+are facts about the moment, not causes: one run is a story the model
+could tell, not evidence for it.
+
 **Pitfalls.** Estimates vary a little from seed to seed: seeds 2 and 3
 give `simX` 1.41 and 1.40, `avSim` 4.04 and 4.02, with standard errors
 moving more (2.02 to 2.24 for `avSim`). Raise `phase3=` before quoting
@@ -2638,6 +2661,241 @@ design: GUESS follows the RSiena manual's definition, and RSiena's
 program appears to compute it differently (see docs/SAOM_PLAN.md).
 Fifty girls and three times is a small panel: a non-significant
 influence effect is weak evidence of no influence.
+
+## Does the model need another effect, and does it fit? [Advanced]{.level}
+
+**You have** a SAOM fitted to panel data. **You want** to know whether
+an effect you left out matters, whether the effects stayed the same
+from one period to the next, and whether networks made by the model
+look like the real ones.
+
+::: ingredients
+**Ingredients:** `sampson.gdf` · `saom` · `test` · `saomTest` · `saomGOF`
+:::
+
+One way to ask whether an effect matters is to add it and fit again.
+That works, but a bigger model can fail to converge, and with several
+candidates it gets tedious. A *score test* (Schweinberger 2012) asks
+from the fit you have: hold the effect at 0 and measure how hard the
+data pull against that. Write the effect as `test(...)` in the formula.
+Sampson's monks again, saved as in [Is reciprocity or transitivity
+driving
+change?](#is-reciprocity-or-transitivity-driving-change-advanced), with
+two candidates: 3-cycles, and `outAct`, which makes each tie a monk
+names worth more or less the more he already names.
+
+```python
+makeFromGDF("sampson.gdf")
+saveState("all")
+for k, wave in enumerate([like1, like2, like3], 1):
+    loadState("all")
+    remove(wave == false);
+    saveState("w%d" % k)
+```
+
+```python
+s = saom(outdegree + recip + transTrip + test(cycle3) + test(outAct), waves=["w1", "w2", "w3"], seed=1)
+s
+```
+
+The three estimated effects come out as in that recipe (`recip` 1.27,
+`transTrip` 0.27). Below the table is a test for each held effect:
+
+- `cycle3`: chi-squared 1.23, p = 0.27. No sign that ties run in
+  circles, as the full fit found.
+- `outAct`: chi-squared 25.4, p < 0.0001, and the one-sided z is −5.04.
+  The model misses something about how many monks each one names, and
+  the sign says which way: a monk who already names several is less
+  keen to name another.
+
+Seeds 2 to 4 give 24.4 to 25.3 for `outAct`. The held effects show
+convergence t-ratios of 0.32 and 0.96, but those measure the misfit
+the tests read, not convergence, so the convergence check skips them;
+the estimated effects are all below 0.09.
+
+For effects already in the model, the familiar test is the Wald test,
+each estimate against its standard error:
+
+```python
+saomTest(s, recip + transTrip)
+```
+
+`recip` gives chi-squared 23.6 (that is, (1.27/0.26)^2^) and
+`transTrip` 6.10, p = 0.014. The joint row, 31.1 on 2 degrees of
+freedom, asks whether both could be 0 at once, and allows for the two
+estimates being correlated, which two separate tests don't.
+
+Did the monks choose the same way in both periods?
+
+```python
+saomTest(s, time=true)
+```
+
+For each estimated effect, the test adds one that applies only in the
+second period, holds it at 0, and score-tests them all, again without
+refitting (Lospinoso et al. 2011). The joint chi-squared is 0.23 on 3
+degrees of freedom, p = 0.97, and no single effect comes near (p 0.65
+or more). One set of estimates serves both periods; only the rates
+differ, and the model already gives each period its own.
+
+Last, does the model make networks like Sampson's?
+
+```python
+saomGOF(s, chart=true)
+```
+
+It simulates 1000 panels at the estimates and compares them with the
+data on statistics the model wasn't fitted to, summed over the two
+periods (36 monk-periods): degree distributions, distances and the
+triad census. The chart has a panel for each, boxes for the
+simulations and a black line for the data. Each kind gets a joint
+p-value, the share of simulations at least as far from their average
+as the data (the Mahalanobis distance, which allows for the statistics
+moving together). Indegree passes (0.18). Outdegree fails (0.000): no
+monk names fewer than three in either period, while the simulations
+have about 13 who do; 31 name exactly three, against about 22 in the
+simulations. This is the score test's finding seen from the other
+side. Sampson asked each monk for his top three, so the data hold
+everyone near three, and nothing in the model does. Distances (0.008)
+and triads (0.020) miss more mildly: the simulations leave 58 ordered
+pairs out of reach on average, against 17 in the data, presumably
+because their monks who name one or two others are easier to cut off.
+The degree rows link to the monks they count in the third wave.
+
+**How it works.** In phase 3, `saom` simulates the periods many times
+at the estimates. For a held effect, each simulation gives how far its
+statistic lands from the observed one; the score test takes the part
+of that gap the free effects can't absorb and compares it with its own
+spread, a chi-squared with one degree of freedom per effect. The time
+test is the same test with the period-2 copies as the held effects.
+`saomGOF` runs fresh simulations, so it works on any fit.
+
+**Variations.** `saomTest(s)` lists the score tests again as a table,
+and `test(fix(cycle3, 0.5))` tests a value other than 0. `saomGOF(s,
+stats="outdegree", samples=200)` checks one statistic, faster. On a
+model with a `Behaviour`, `stats="behaviour"` compares its distribution:
+for the drinking model of [Do friends become alike, or do alike people
+become
+friends?](#do-friends-become-alike-or-do-alike-people-become-friends-advanced)
+the joint p is 0.95.
+
+**Pitfalls.** The obvious repair, adding `outAct`, fails here: the fit
+doesn't converge, even with `start=`, and `outdegree` and `outAct`
+drift off together (to about 13 and −2.5, overall maximum convergence
+ratio 2.9). With every monk at three or four there is almost no
+variation in outdegree to estimate them from; the top-three design is
+better taken as a fact about the data than modelled. A score test of
+one effect at a time can mislead when candidates overlap; the joint
+row tests them together. The goodness of fit doesn't allow for the
+held effects. And a large p in the time test means no evidence of
+change across two periods of 18 monks, not proof of none.
+
+## Panels with gaps: missing answers, fixed ties, people who come and go [Advanced]{.level}
+
+**You have** a panel with holes: some people skipped a wave, some
+joined or left between waves, or some ties were fixed by a rule rather
+than chosen. **You want** a SAOM that uses what you have without
+inventing the rest.
+
+::: ingredients
+**Ingredients:** `sampson.gdf` · `saveState` · `saom` (`missing=`, `structural=`)
+:::
+
+Sampson's data are complete, so each case below makes a gap and
+compares the result with the full fit of [Is reciprocity or
+transitivity driving
+change?](#is-reciprocity-or-transitivity-driving-change-advanced):
+`recip` 1.27 (s.e. 0.27) and `transTrip` 0.27 (s.e. 0.11).
+
+```python
+makeFromGDF("sampson.gdf")
+saveState("all")
+for k, wave in enumerate([like1, like2, like3], 1):
+    loadState("all")
+    remove(wave == false);
+    saveState("w%d" % k)
+```
+
+Say Basil and Elias didn't answer the second time. `missing=` takes,
+for each wave, the people whose ties out are unknown:
+
+```python
+saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], missing=[None, ["Basil", "Elias"], None], seed=1)
+```
+
+Whatever `w2` holds for the two of them is ignored. Their ties there
+are filled in from the last wave they answered, so that the
+simulations have somewhere to start, and left out of the statistics
+the model matches. `recip` comes out at 1.11 (s.e. 0.29) and
+`transTrip` at 0.28 (0.11), each within a standard error of the full
+data's. Losing two answers out of 18 costs a little precision and
+shifts nothing.
+
+Now say Simplicius arrived after the first survey and Basil left before
+the third. A person missing from a saved state is absent at that wave:
+
+```python
+loadState("w1")
+remove(Simplicius);
+saveState("w1x")
+loadState("w3")
+remove(Basil);
+saveState("w3x")
+saom(outdegree + recip + transTrip, waves=["w1x", "w2", "w3x"], seed=1)
+```
+
+Simplicius has no ties and no chances to change any before he joins.
+After Basil leaves, his ties stay as they were, but he no longer
+chooses and no one chooses him (Huisman and Snijders 2003). `recip` is
+1.09 (s.e. 0.27) and `transTrip` 0.24 (0.11), again within a standard
+error.
+
+Last, ties that can't change. `structural=` takes a matrix, rows and
+columns in node order, with RSiena's codes: 10 for a tie that can't
+exist, 11 for one that can't end. Sampson's data have none, so make
+some up: suppose the six pairs who named each other all three times
+had taken vows that bound them.
+
+```python
+loadState("all")
+pos = {n: k for k, n in enumerate(g.nodes)}
+fixedTies = [[0] * len(pos) for n in pos]
+lasting = set((e.node1, e.node2) for e in g.edges if e.like1 and e.like2 and e.like3)
+for a, b in lasting:
+    if (b, a) in lasting:
+        fixedTies[pos[a]][pos[b]] = 11
+saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], structural=fixedTies, seed=2)
+```
+
+Twelve ties are fixed. `recip` drops to 0.97 (s.e. 0.28), while
+`transTrip` is 0.31 (0.10). Those six pairs kept a returned tie for the
+whole study, which the full model counts as six choices to keep it; fixed,
+they are no longer choices, and reciprocity loses about a quarter of
+its size.
+
+**How it works.** All three follow RSiena's manual. A missing tie is
+imputed (none in the first wave, the last observed value after) and
+counted in the targets only if it was observed at both ends of the
+period. Absent actors and fixed ties are masked in the simulation, so
+these fits stay in the compiled sampler and each takes well under a
+second.
+
+**Variations.** `missing=` also takes an n × n matrix, true where a
+single tie is unknown, and in a `Behaviour` model a value of `None` is a
+missing answer. `structural=` takes one matrix per wave when the rules
+change. With `makeFromWaves`, a node spell such as [0.5, 3) makes an
+actor join halfway through the first period. `rate(outRate)` and
+`rate(inRate)` let the rate of change follow a person's degree.
+
+**Pitfalls.** Joining or leaving partway through a period, degree rate
+effects, and a `Behaviour` with absent actors run in the Python
+sampler: about 40 s for 50 actors, instead of a few seconds. The ties
+fixed above were picked from the data only to show the mechanics; in a
+real study, structural values come from outside it (a rule, a roster),
+because fixing ties for never changing throws away the evidence they
+carry, as reciprocity's drop shows. And imputation assumes the missing
+answers are like the rest: if people skipped a wave because they fell
+out with the group, no imputation will fix it.
 
 ## Count a pattern only where it matters (ERGM operators) [Advanced]{.level}
 

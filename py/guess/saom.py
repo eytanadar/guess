@@ -969,8 +969,11 @@ class SaomFit:
         if not self.converged:
             lines.append("Not converged (the overall maximum convergence ratio is above 0.25): "
                          "run again with saom(..., start=fit)")
-        elif max(abs(t) for k, t in zip(self.keys, self.tratio.values())) > 0.1:
-            lines.append("A convergence t-ratio is above 0.1 in absolute value: run again with saom(..., start=fit)")
+        elif high := [f"{kind} {lab}".strip() if k >= self.M else f"rate {lab}"
+                      for k, (lab, kind, f, t) in enumerate(zip(self.labels, self.kinds, self.fixed, self.tratio.values()))
+                      if not f and abs(t) > 0.1]:   # held test()/fix() effects don't count, as in RSiena
+            lines.append(f"A convergence t-ratio is above 0.1 in absolute value ({', '.join(high)}): "
+                         "run again with saom(..., start=fit)")
         return "\n".join(lines + ([""] + self.notes if self.notes else []))
 
 
