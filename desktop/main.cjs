@@ -126,7 +126,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => {
     const web = online(url);
     if (web) void shell.openExternal(web);
-    else if (url.startsWith(ORIGIN + "/")) return { action: "allow" };
+    else if (url.startsWith(ORIGIN + "/") || url.startsWith("blob:" + ORIGIN + "/")) return { action: "allow" };   // blob: the report in a new window
     if (/^https?:|^mailto:/.test(url)) void shell.openExternal(url);
     return { action: "deny" };
   });

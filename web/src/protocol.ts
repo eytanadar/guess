@@ -237,6 +237,12 @@ export interface TilesMsg {
   side?: "right" | "bottom";
   /** one scale for every tile (states of one network), not each fitted to itself */
   shared?: boolean;
+  /** a picture in the console (saveState, snapshot), not a panel */
+  inline?: boolean;
+  /** snapshot(view=true): crop the picture to what the graph view shows */
+  view?: boolean;
+  /** the top-level line of the console cell that made it (as for "out") */
+  at?: number;
   /** as for charts: can be made live, is live */
   canLive?: boolean; live?: boolean;
   tiles: { label: string; caption?: string; nodes: number[]; edges: number[]; directed?: boolean;
@@ -247,6 +253,8 @@ export interface TilesMsg {
            nids?: number[];
            /** code to run when the tile is clicked (a film strip frame: morph to it) */
            code?: string;
+           /** the clickable tile's accessible name ("Load state x"), and the saved state it shows */
+           aria?: string; state?: string;
            /** changes since the frame before: new nodes and edges (indices), and where nodes left (x, y, size)* */
            added?: number[]; addedEdges?: number[]; ghosts?: number[] }[];
 }

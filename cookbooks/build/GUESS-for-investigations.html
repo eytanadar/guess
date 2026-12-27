@@ -765,7 +765,7 @@ and pass the money on in a few large ones.</p>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>addNodeField(<span class="st">&quot;small_in&quot;</span>, INTEGER, <span class="dv">0</span>)</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> g.nodes:</span>
 <span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    n.small_in <span class="op">=</span> <span class="bu">sum</span>(<span class="dv">1</span> <span class="cf">for</span> e <span class="kw">in</span> n.getInEdges() <span class="cf">if</span> <span class="dv">800</span> <span class="op">&lt;=</span> e.amount <span class="op">&lt;</span> <span class="dv">1000</span>)</span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>sortBy(small_in)[<span class="op">-</span><span class="dv">3</span>:] <span class="op">&gt;&gt;</span> table(small_in, indegree, outdegree)</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>highest(small_in, <span class="dv">3</span>) <span class="op">&gt;&gt;</span> table(small_in, indegree, outdegree)</span>
 <span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>mule <span class="op">=</span> sortBy(small_in)[<span class="op">-</span><span class="dv">1</span>]</span>
 <span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>showOnly(egoNetwork(mule))</span>
 <span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>mule.color <span class="op">=</span> red</span>

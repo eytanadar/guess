@@ -743,7 +743,16 @@ def _flatten_stmts(stmts):
     return out
 
 
+def as_script(source):
+    """A markdown cell (first line `%md`) as # comment lines, which run as nothing (and keep
+    scripts made from the history running); other code unchanged."""
+    if source.partition("\n")[0].strip() != "%md":
+        return source
+    return "\n".join("# " + line if line.strip() else "#" for line in source.split("\n"))
+
+
 def transform(source, *, is_protected=None, interactive=True, filename="<console>", imports=None):
+    source = as_script(source)
     rewritten = rewrite_tokens(source)
     tree = ast.parse(rewritten, filename=filename, mode="exec")
     tree = _LiftPipe().visit(tree)

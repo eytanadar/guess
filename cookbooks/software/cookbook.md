@@ -203,7 +203,7 @@ addNodeField("instability", DOUBLE, 0)
 for n in g.nodes:
     ca, ce = n.indegree, n.outdegree
     n.instability = ce / (ca + ce) if ca + ce else 0
-[(n, n.indegree, n.outdegree, round(n.instability, 2)) for n in sortBy(indegree)[-5:]] >> table(columns=["module", "indegree", "outdegree", "instability"])
+[(n, n.indegree, n.outdegree, round(n.instability, 2)) for n in highest(indegree, 5)] >> table(columns=["module", "indegree", "outdegree", "instability"])
 ```
 
 **How it works.** `indegree` counts the modules that import a module (its
@@ -364,7 +364,7 @@ than asking module by module, add an edge for every path:
 ```python
 makeFromGDF("guess-imports.gdf")
 transitiveClosure()
-sortBy(indegree)[-4:] >> table(indegree)
+highest(indegree, 4) >> table(indegree)
 use("main")
 ```
 
@@ -508,7 +508,7 @@ indegree >> color(lightgray, red)
 labelBy(label)
 dotLayout()
 g.edges.color = "90,90,90,60"           # light edges, so the colors show
-sortBy(lines)[-3:]
+highest(lines, 3)
 ```
 
 ![GUESS's modules, sized by lines and colored by how many modules import them](img/sw-self.png)
@@ -546,7 +546,7 @@ labelBy(label)
 g.nodes.labelpos = "inside"
 fitNodesToLabels()
 dotLayout()
-ranked = [n.module for n in reversed(sortBy(indegree))]
+ranked = [n.module for n in sortBy(indegree, descending=true)]
 
 def impact(n):
     g.nodes.color = "225,225,225"

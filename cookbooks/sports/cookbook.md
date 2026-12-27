@@ -169,7 +169,7 @@ n(n−1) possible passer-receiver pairs that were used.
 ```python
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 simplify()
-total = sum(e.weight for e in g.edges)
+total = g.edges.weight.sum
 addNodeField("made", DOUBLE, 0)
 addNodeField("received", DOUBLE, 0)
 g.nodes.made = lambda n: round(100 * n.outstrength / total, 1)

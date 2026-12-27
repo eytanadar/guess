@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { boot, input, lastError, menu, run, type, setting } from "./helpers";
 
@@ -594,4 +595,77 @@ test("part of a palette by name gets its strip", async ({ page }) => {
   const sw = page.locator(".cell").last().locator(".cell-code .palette-swatch");
   await expect(sw).toHaveCount(1);
   expect(await sw.evaluate((e) => getComputedStyle(e).getPropertyValue("--swatch"))).toContain("#7e03a8 0.0%");   // the strip starts a quarter of the way along plasma
+});
+
+test("a %md cell shows formatted text, runs nothing, and clicking it edits it", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "%md\n## Notes\nThe **hubs** are *red*.\n\n- one\n- two");
+  const cell = page.locator(".cell").last();
+  await expect(cell).toHaveClass(/md-cell/);
+  await expect(cell.locator(".cell-code strong")).toHaveText("hubs");
+  await expect(cell.locator(".cell-code li")).toHaveCount(2);
+  await expect(cell.locator(".cell-code")).not.toContainText("%md");
+  await expect(cell.locator(".cell-out")).toBeEmpty();
+  await cell.locator(".cell-code strong").click();
+  await expect(page.locator(input)).toContainText("%md");
+  await expect(page.locator(input)).toContainText("The **hubs** are *red*.");
+  // the ⋯ menu's Edit is reachable by keyboard too
+  await cell.locator(".cell-more").focus();
+  await page.keyboard.press("Tab");
+  await expect(cell.locator(".cell-edit")).toBeFocused();
+  // the HTML report shows it formatted too
+  const dl = page.waitForEvent("download");
+  await menu(page, "File", "#export-report");
+  const html = readFileSync(await (await dl).path(), "utf8");
+  expect(html).toContain("The <strong>hubs</strong> are <em>red</em>.");
+  expect(html).not.toContain("%md");
+  expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("saveState and snapshot put pictures in the log; clicking one loads its state", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "saveState('a')");
+  const pics = page.locator(".console-out .inline-pictures .tile");
+  await expect(pics).toHaveCount(1);
+  const a = page.getByRole("button", { name: "Load state a" });
+  await expect(a).toHaveCount(1);
+  await expect(a.locator("figcaption")).toContainText("a");
+  await expect(a.locator("img")).toHaveCount(1);                       // an image by default
+  await run(page, "saveState('quiet');\nremove(dept == 'dept1')");
+  await expect(pics).toHaveCount(1);                                  // `;`: no picture
+  await a.click();
+  await expect(page.locator(".cell").last().locator(".cell-code")).toContainText("loadState('a')");
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.nodes.size)).toBe(402);
+  // saved again after a change: the older picture of 'a' goes, the new one stays
+  await run(page, "remove(dept == 'dept2')\nsaveState('a')");
+  await expect(page.getByRole("button", { name: "Load state a" })).toHaveCount(1);
+  await expect(pics).toHaveCount(1);
+  // snapshot(): a picture that loads nothing; with a name it saves the state too
+  await run(page, "snapshot()\nsnapshot('b')");
+  await expect(pics).toHaveCount(3);
+  // live=true: pointing at a node in the picture highlights it in the graph
+  await run(page, "snapshot(live=true)");
+  const dot = pics.last().locator("circle").nth(10);
+  const b = (await dot.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hl.nodes.size)).toBe(1);
+  await page.mouse.move(0, 0);
+  await expect(pics).toHaveCount(4);
+  await expect(page.locator(".cell").last().locator(".tile.static")).toHaveCount(1);
+  await page.getByRole("button", { name: "Load state b" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cell").last().locator(".cell-code")).toContainText("loadState('b')");
+  // `;` in a loop: none
+  await run(page, "for i in range(3):\n    saveState(i);");
+  await expect(pics).toHaveCount(4);
+  // the HTML report has the pictures, as pictures (not buttons)
+  const dl = page.waitForEvent("download");
+  await menu(page, "File", "#export-report");
+  const html = readFileSync(await (await dl).path(), "utf8");
+  expect(html.match(/<figure class="tile/g)).toHaveLength(4);
+  expect(html).toContain("data:image/png");
+  expect(html).not.toContain("Load state a");
+  expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
 });

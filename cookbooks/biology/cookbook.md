@@ -212,7 +212,7 @@ mutation counts. Gene names must match node names. Check the message
 ```python
 makeFromGDF("yeast-modules.gdf")
 plotDistrib(degree)
-sortBy(degree)[-5:] >> table(module, degree)
+highest(degree, 5) >> table(module, degree)
 ```
 
 **How it works.** In most molecular networks a few proteins have many
@@ -264,7 +264,7 @@ legendFor(module)
 betweenness >> size(6, 40)
 forceAtlas2Layout()
 interEdges(module).color = gray
-[(n, n.module, round(n.betweenness)) for n in sortBy(betweenness)[-6:]] >> table(columns=["protein", "module", "betweenness"])
+[(n, n.module, round(n.betweenness)) for n in highest(betweenness, 6)] >> table(columns=["protein", "module", "betweenness"])
 ```
 
 ![Seven yeast modules, sized by betweenness](img/bio-bottlenecks.png)
@@ -458,7 +458,7 @@ prefs = [(a, b) for a in first for b in second] + \
 rankFromPreferences(prefs, smooth=0.1)
 rank >> color("200,210,240", "200,40,40")
 modules = sorted({n.module for n in g.nodes})
-[(m, round(sum(n.rank for n in g.nodes if n.module == m) / len([n for n in g.nodes if n.module == m]), 2)) for m in modules] >> table(columns=["module", "mean rank"])
+[(m, round((module == m).rank.avg, 2)) for m in modules] >> table(columns=["module", "mean rank"])
 ```
 
 ![Genes colored by rank: the cell cycle and pheromone response (red) above the other five modules](img/bio-rank-prefs.png)

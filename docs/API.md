@@ -44,7 +44,7 @@ Commands can be called without parentheses when they take no arguments
 - [Cytoscape formats: SIF, NNF, Cytoscape.js JSON, CX/CX2, XGMML, .cys sessions](#cytoscape-formats-sif-nnf-cytoscape.js-json-cx/cx2-xgmml-.cys-sessions) (7)
 - [Biology formats: PSI-MI (MITAB, XML), SBML, BioPAX, KEGG KGML, WikiPathways GPML](#biology-formats-psi-mi-mitab-xml-sbml-biopax-kegg-kgml-wikipathways-gpml) (7)
 - [Import and export: Excel, RDF, Bluesky, JSON, KML, shapefiles, standalone HTML](#import-and-export-excel-rdf-bluesky-json-kml-shapefiles-standalone-html) (8)
-- [States and morphing](#states-and-morphing) (18)
+- [States and morphing](#states-and-morphing) (19)
 - [Ranges (existence intervals)](#ranges-existence-intervals) (13)
 - [Charts](#charts) (12)
 - [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (29)
@@ -12923,6 +12923,20 @@ ghosts.
 
 Example: sideBySide("before"); sideBySide("a", "b")
 
+### `snapshot(name=None, live=False, view=False)`
+
+Puts a small picture of the network as it is now into the console.
+With a name it also saves the state (as saveState does), and clicking
+the picture loads it again.
+
+**Arguments**
+
+- `name`: save the state under this name too (default: just the picture)
+- `live`: true draws it so pointing at a node in it picks out the same node in the graph (up to 3000 nodes and edges; bigger networks stay a plain image)
+- `view`: true shows only what the graph view shows now (after zooming in, that region, in the view's shape); with a name the whole state is still saved
+
+Example: snapshot("before"); snapshot(live=true); snapshot(view=true)
+
 ## Ranges (existence intervals)
 
 ### `addRange(obj, spec)`
@@ -13653,8 +13667,10 @@ The color halfway between two colors, as an "r,g,b,a" string.
 
 ### `distinctColors(count, seed=1)`
 
-Clearly different colors (as "r,g,b" strings), the most different
-first: the categorical palette colorize(field) uses.
+Clearly different colors (as "r,g,b" strings): the categorical
+palette colorize(field) uses. The first 10 are Tableau 10, a palette
+chosen by hand; more are picked to stay as different as possible from
+those and from each other.
 
 **Arguments**
 
@@ -16350,6 +16366,21 @@ saveHistory('work.py')
 saveState('before')
 circleLayout()
 morph('before', 2000)
+```
+
+**A picture of the network in the console**
+
+```python
+snapshot()
+snapshot('before')
+```
+
+**A note in the console**
+
+```python
+%md
+## Degree
+The **hubs** are in red.
 ```
 
 **Random graph**

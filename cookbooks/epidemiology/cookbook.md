@@ -486,7 +486,7 @@ limits spread. statnet's tsna package has it:
 loadStatnetData("moodyContactSim");
 temporalCentrality();
 resize(temporal_reach, 8, 30);
-[(n, n.temporal_reach, n.degree) for n in sorted(g.nodes, key=lambda n: -n.temporal_reach)[:6]] >> table
+[(n, n.temporal_reach, n.degree) for n in highest(temporal_reach, 6)] >> table
 ```
 
 All 16 people are connected: ignoring time, anyone could infect all 15
@@ -935,7 +935,7 @@ from a survey that only asks "how many people do you know who ...?".
 ```python
 known = {"michael": 4800, "nurses": 9500, "postal_workers": 2200, "twins": 21000, "new_mothers": 12000, "teachers": 14000}
 scaleUp("scaleup-SIMULATED.csv", known=known, hidden="injects_drugs", N=1000000, visibility=0.7, seed=1);
-sortBy(netsize)[-3:] >> table(netsize, true_netsize)
+highest(netsize, 3) >> table(netsize, true_netsize)
 ```
 
 **How it works.** Groups of known size tell us how many people each
@@ -1045,7 +1045,7 @@ labelBy(name)
 fitNodesToLabels()
 rescaleLayout(2.0)                        # room between the labelled nodes
 cs = networkStability()
-[(n, round(n.strength, 2)) for n in sorted(g.nodes, key=lambda n: -n.strength)] >> table(columns=["symptom", "strength"])
+[(n, round(n.strength, 2)) for n in sortBy(strength, descending=true)] >> table(columns=["symptom", "strength"])
 ```
 
 ![The PHQ-9 symptom network of 5,068 US adults: thicker lines are stronger partial correlations, redder nodes are more central](img/epi-symptoms.png)
@@ -1182,7 +1182,7 @@ separate these; repeated measures can.
 makeFromTimeSeries("esm-panel-SIMULATED.csv", id="id", day="day", beep="beep", method="mlVAR")
 weight >> width(1, 10)
 labelBy(name)
-[(e.node1, e.node2, round(e.beta, 2)) for e in sorted(g.edges, key=lambda e: -e.weight)] >> table(columns=["from", "to", "beta"])
+[(e.node1, e.node2, round(e.beta, 2)) for e in sortBy(weight, descending=true)] >> table(columns=["from", "to", "beta"])
 ```
 
 **How it works.** The data are simulated from a known model, so we can

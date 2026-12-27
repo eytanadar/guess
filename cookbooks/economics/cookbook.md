@@ -60,10 +60,10 @@ import math
 rows = []
 for f in ["village-19-households.gdf", "world-trade-2009.gdf", "alliances-2000.gdf", "economics-journals.gdf"]:
     makeFromGDF(f)
-    n, k = len(g.nodes), 2.0 * len(g.edges) / len(g.nodes)
+    n, k = len(g.nodes), g.nodes.degree.avg
     rows.append((f, n, round(k, 1), round(averagePathLength(), 2), round(math.log(n) / math.log(k), 2), round(transitivity(), 2)))
 makeErdosRenyiRandom(204, 9.0 / 203)
-rows.append(("random, as the village", 204, round(2.0 * len(g.edges) / 204, 1), round(averagePathLength(), 2), round(math.log(204) / math.log(9.0), 2), round(transitivity(), 2)))
+rows.append(("random, as the village", 204, round(g.nodes.degree.avg, 1), round(averagePathLength(), 2), round(math.log(204) / math.log(9.0), 2), round(transitivity(), 2)))
 rows >> table(columns=["network", "nodes", "mean degree", "mean distance", "log n / log k", "clustering"])
 ```
 
@@ -1088,8 +1088,8 @@ makeFromGDF("world-trade-2009.gdf")
 ```
 
 ```python
-heaviest = sorted(g.edges, key=lambda e: -e.trade)
-share = sum(e.trade for e in heaviest[:100]) / sum(e.trade for e in g.edges)
+heaviest = sortBy(trade, descending=true)
+share = heaviest[:100].trade.sum / g.edges.trade.sum
 [(e.node1, e.node2, round(e.trade / 1000)) for e in heaviest[:5]] >> table(columns=["", "", "trade, $ billion"])
 round(share, 2)
 ```
@@ -1115,7 +1115,7 @@ makeFromGDF("world-trade-2009.gdf")
 trading = set(frozenset((e.node1.name, e.node2.name)) for e in g.edges)
 n = len(g.nodes)
 pairs = [p for p in allied if all(g.getNodeByName(c) for c in p)]
-{"allies that trade": round(sum(p in trading for p in pairs) / float(len(pairs)), 2), "density": round(len(g.edges) / (n * (n - 1) / 2.0), 2)} >> table
+{"allies that trade": round(sum(p in trading for p in pairs) / float(len(pairs)), 2), "density": round(density(), 2)} >> table
 ```
 
 **How it works.** China trades with 175 of the 193 other states, the

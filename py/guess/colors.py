@@ -188,9 +188,10 @@ def _gradient(c1, c2, n):
 
 
 # --------------------------------------------------------------------------
-# Distinct categorical palettes (after Gephi's PaletteGenerator / iWantHue):
-# k-means in CIE Lab over in-gamut colors of moderate chroma and lightness,
-# then ordered so each next color is as far as possible from the ones before.
+# Distinct categorical palettes: a curated palette first (CURATED), then (after
+# Gephi's PaletteGenerator / iWantHue) k-means in CIE Lab over in-gamut colors of
+# moderate chroma and lightness, around the curated ones held fixed, ordered so each
+# next color is as far as possible from the ones before.
 # --------------------------------------------------------------------------
 
 _PALETTE_CACHE = {}
@@ -228,10 +229,31 @@ def _lab_to_rgb(L, A, B):
 
 _DISTINCT_MAX = 256
 
+# The first categorical colors: Tableau 10 (Maureen Stone's 2016 set), chosen by hand for even
+# weight and clear names; visible on light and dark grounds
+CURATED = ["#4e79a7", "#f28e2b", "#e15759", "#76b7b2", "#59a14f",
+           "#edc948", "#b07aa1", "#ff9da7", "#9c755f", "#bab0ac"]
+
+
+def _rgb_to_lab(rgb):
+    """sRGB rows (0..1) to CIE Lab (D65): the inverse of _lab_to_rgb."""
+    import numpy as np
+    lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    X = (0.4124 * lin[:, 0] + 0.3576 * lin[:, 1] + 0.1805 * lin[:, 2]) / 0.95047
+    Y = 0.2126 * lin[:, 0] + 0.7152 * lin[:, 1] + 0.0722 * lin[:, 2]
+    Z = (0.0193 * lin[:, 0] + 0.1192 * lin[:, 1] + 0.9505 * lin[:, 2]) / 1.08883
+
+    def f(t):
+        return np.where(t > 0.008856, np.cbrt(t), 7.787 * t + 16 / 116)
+    fx, fy, fz = f(X), f(Y), f(Z)
+    return np.stack([116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)], 1)
+
 
 def distinctColors(count, seed=1):
-    """Clearly different colors (as "r,g,b" strings), the most different
-    first: the categorical palette colorize(field) uses.
+    """Clearly different colors (as "r,g,b" strings): the categorical
+    palette colorize(field) uses. The first 10 are Tableau 10, a palette
+    chosen by hand; more are picked to stay as different as possible from
+    those and from each other.
 
     Arguments:
         count  how many colors (past 256 the 256 repeat)
@@ -248,15 +270,20 @@ def distinctColors(count, seed=1):
     key = (count, seed)
     if key in _PALETTE_CACHE:
         return list(_PALETTE_CACHE[key])
+    first = [",".join(str(int(h[i:i + 2], 16)) for i in (1, 3, 5)) for h in CURATED]
+    if count <= len(first):
+        return first[:count]
     if "cand" not in _PALETTE_CACHE:
         _PALETTE_CACHE["cand"] = _lab_candidates()
     lab, rgb = _PALETTE_CACHE["cand"]
     rng = np.random.default_rng(seed)
+    f = len(first)
     k = min(count, len(lab))
-    # k-means++ seeding, then Lloyd iterations
-    cent = [lab[rng.integers(len(lab))]]
-    d2 = ((lab - cent[0]) ** 2).sum(1)
-    for _ in range(1, k):
+    # the curated colors are fixed centers; k-means++ seeds the rest away from them, then Lloyd
+    # iterations move only the rest
+    cent = list(_rgb_to_lab(np.array([[int(v) / 255 for v in c.split(",")] for c in first])))
+    d2 = np.min([((lab - c) ** 2).sum(1) for c in cent], 0)
+    for _ in range(f, k):
         cent.append(lab[rng.choice(len(lab), p=d2 / d2.sum())] if d2.sum() > 0 else lab[rng.integers(len(lab))])
         d2 = np.minimum(d2, ((lab - cent[-1]) ** 2).sum(1))
     cent = np.array(cent)
@@ -264,26 +291,26 @@ def distinctColors(count, seed=1):
         lab_c = np.concatenate([((lab[i:i + 2048, None, :] - cent[None, :, :]) ** 2).sum(2).argmin(1)
                                 for i in range(0, len(lab), 2048)])   # in row blocks: bounded memory
         new = cent.copy()
-        for j in range(k):
+        for j in range(f, k):
             members = lab[lab_c == j]
             if len(members):
                 new[j] = members.mean(0)
         if np.allclose(new, cent):
             break
         cent = new
-    # snap each center to its nearest in-gamut candidate
+    # snap each new center to its nearest in-gamut candidate
     idx = np.concatenate([((lab[:, None, :] - cent[None, j:j + 16, :]) ** 2).sum(2).argmin(0)
-                          for j in range(0, k, 16)])
+                          for j in range(f, k, 16)])
     cols, lab_sel = rgb[idx], lab[idx]
-    # order: start from the most saturated, then farthest-first
-    order = [int(np.hypot(lab_sel[:, 1], lab_sel[:, 2]).argmax())]
-    dist = ((lab_sel - lab_sel[order[0]]) ** 2).sum(1)
-    while len(order) < k:
+    # order: the curated colors as given, then each next one farthest from those before
+    dist = np.min([((lab_sel - c) ** 2).sum(1) for c in cent[:f]], 0)
+    order = []
+    while len(order) < k - f:
         dist[order] = -1
         j = int(dist.argmax())
         order.append(j)
         dist = np.minimum(dist, ((lab_sel - lab_sel[j]) ** 2).sum(1))
-    out = [",".join(str(int(round(v * 255))) for v in cols[j]) for j in order]
+    out = first + [",".join(str(int(round(v * 255))) for v in cols[j]) for j in order]
     # more groups than candidates (thousands): cycle
     out = [out[i % len(out)] for i in range(count)]
     _PALETTE_CACHE[key] = out

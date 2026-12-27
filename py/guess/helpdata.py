@@ -452,6 +452,8 @@ EXAMPLES = [
         ("Save or open a project (.zip)", "exportProject(\"study.zip\")\nexportProject(\"study.zip\", files=[\"edges.csv\", \"helpers.gy\"])\nopenProject(\"study.zip\")", "project zip package bundle data files scripts __init__.gy main script share reproduce"),
         ("Save what you ran", "saveHistory('work.py')", "script history"),
         ("Snapshot and morph", "saveState('before')\ncircleLayout()\nmorph('before', 2000)", "state animate"),
+        ("A picture of the network in the console", "snapshot()\nsnapshot('before')", "thumbnail image state console log picture"),
+        ("A note in the console", "%md\n## Degree\nThe **hubs** are in red.", "markdown text comment note cell heading"),
         ("Random graph", "makeBarabasiAlbertRandom(5, 2, 300)", "generate scale free"),
         ("Small-world graph", "makeWattsStrogatz(100, 4, 0.1)", "watts strogatz generator small world"),
         ("Open an Excel workbook", "makeFromExcel('network.xlsx')", "xlsx spreadsheet sheet import excel"),

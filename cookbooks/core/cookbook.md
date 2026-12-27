@@ -181,7 +181,7 @@ makeFromGDF("karate.gdf")
 import networkx as nx
 G = toNetworkX()
 setField(nx.load_centrality(G), "load")
-sortBy(load)[-3:] >> table(load)
+highest(load, 3) >> table(load)
 ```
 
 **How it works.** `toNetworkX()` hands you the current graph with every
@@ -520,14 +520,15 @@ stay within one.
 
 ```python
 makeFromGDF("sample.gdf")
-sortBy(betweenness)[-5:] >> table(betweenness)  # the top five
+highest(betweenness, 5) >> table(betweenness)  # the top five
 [(grp[0].dept, len(grp)) for grp in groupBy(dept)] >> table(columns=["dept", "nodes"])
 dept.distinct                               # every value once
 table(dept == "dept4")                      # look at them in the data table
 ```
 
-**How it works.** `sortBy(field)` sorts ascending, so the largest values
-are at the end. `groupBy(field)` returns one set per value, and
+**How it works.** `highest(field, k)` gives the `k` largest, largest
+first (`lowest` the smallest); `sortBy(field)` sorts everything, smallest
+first. `groupBy(field)` returns one set per value, and
 `groupAndSortBy` orders the groups by size. `table(seq)` opens the data
 table on just those rows, where you can sort columns and edit values.
 
@@ -1896,7 +1897,7 @@ clusterStates()                             # communities in each state
 trackCommunities(leiden_class, show=false) >> table  # the same id for the same community
 community_track >> color
 plotFlow(community_track)                   # how they split and merge
-plotTrajectory(sortBy(degree)[-3:])         # the three hubs, state by state
+plotTrajectory(highest(degree, 3))         # the three hubs, state by state
 ```
 
 ![Six states of a growing network as a film strip (new nodes ringed in green), how its communities split and merge (bottom), and the three hubs' degree across the states (right).](img/app-through-time.png)
@@ -2079,7 +2080,7 @@ makeFromGDF("karate.gdf")
 frLayout()
 constantLabelSize(size=14)
 rnd = random.Random(4)
-first = max(g.nodes, key=lambda n: n.degree)
+first = highest(degree, 1)[0]
 run = {"sick": {first.name}, "new": [first], "curve": [(0, 1)]}
 
 def look():

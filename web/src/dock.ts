@@ -715,7 +715,7 @@ export class Dock {
     if (t.columns) grid.style.gridTemplateColumns = `repeat(${t.columns}, minmax(0, 1fr))`;
     const marks: { el: Element; keys: Set<string> }[] = [];
     // drawing units per tile: wider tiles (fewer columns) get more, so dots keep their size on screen
-    const S = t.columns ? Math.max(110, Math.round(260 / t.columns)) : 110, PAD = 8;
+    const S = t.columns ? Math.max(110, Math.round(260 / t.columns)) : 110;
     const muted = getComputedStyle(body).getPropertyValue("--muted").trim() || "#888";
     // shared: one frame around every tile's nodes
     let all: [number, number, number, number] | null = null;
@@ -724,170 +724,211 @@ export class Dock {
       const ys = t.tiles.flatMap((tl) => tl.nodes.filter((_, i) => i % 4 === 1));
       if (xs.length) all = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     }
-    for (const tile of t.tiles) {
-      const fig = document.createElement("figure");
-      fig.className = "tile";
-      const n = tile.nodes.length / 4;
-      const xs: number[] = [], ys: number[] = [], sz: number[] = [];
-      for (let k = 0; k < n; k++) {
-        xs.push(tile.nodes[4 * k]);
-        ys.push(tile.nodes[4 * k + 1]);
-        sz.push(tile.nodes[4 * k + 2]);
-      }
-      const [x0, x1, y0, y1] = all ?? [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-      const scale = (S - 2 * PAD) / Math.max(x1 - x0, y1 - y0, 1e-9);
-      const ox = (S - (x1 - x0) * scale) / 2, oy = (S - (y1 - y0) * scale) / 2;
-      const px = (k: number) => (n === 1 && !all ? S / 2 : ox + (xs[k] - x0) * scale);
-      const py = (k: number) => (n === 1 && !all ? S / 2 : oy + (ys[k] - y0) * scale);
-      // dots shrink as a tile fills, and never take more than a few percent of it
-      const mid = [...sz].sort((a, b) => a - b)[Math.floor(n / 2)] || 1;
-      const base = Math.max(1, Math.min(3.2, 24 / Math.sqrt(n + 6))) * (S / 110) ** 0.5;
-      const r = (k: number) => Math.max(0.8, Math.min(base * 1.6, base * Math.sqrt(sz[k] / mid)));
-      const added = new Set(tile.added ?? []), addedE = new Set(tile.addedEdges ?? []);
-      const ghosts = tile.ghosts ?? [];
-      const gx = (v: number) => ox + (v - x0) * scale, gy = (v: number) => oy + (v - y0) * scale;
-      let pic: Element;
-      if (t.images) {
-        // a picture (PNG) instead of an element per node and edge: much lighter for many or big clusters
-        const dpr = 2, cv = document.createElement("canvas");
-        cv.width = cv.height = S * dpr;
-        const cx = cv.getContext("2d")!;
-        cx.scale(dpr, dpr);
-        cx.strokeStyle = muted;
-        cx.globalAlpha = 0.55;
-        cx.lineWidth = 0.7;
-        cx.fillStyle = GONE;
-        for (let k = 0; k < ghosts.length; k += 3) {
-          cx.globalAlpha = 0.3;
-          cx.beginPath();
-          cx.arc(gx(ghosts[k]), gy(ghosts[k + 1]), base, 0, 2 * Math.PI);
-          cx.fill();
-        }
-        cx.globalAlpha = 0.55;
-        for (const fresh of [false, true]) {
-          cx.strokeStyle = fresh ? NEW : muted;
-          cx.lineWidth = fresh ? 1.2 : 0.7;
-          cx.beginPath();
-          for (let k = 0; k < tile.edges.length; k += 2) {
-            if (addedE.has(k / 2) !== fresh) continue;
-            cx.moveTo(px(tile.edges[k]), py(tile.edges[k]));
-            cx.lineTo(px(tile.edges[k + 1]), py(tile.edges[k + 1]));
-          }
-          cx.stroke();
-        }
-        cx.globalAlpha = 1;
-        for (let k = 0; k < n; k++) {
-          cx.fillStyle = hex(tile.nodes[4 * k + 3]);
-          cx.beginPath();
-          cx.arc(px(k), py(k), r(k), 0, 2 * Math.PI);
-          cx.fill();
-          if (added.has(k)) {
-            cx.strokeStyle = NEW;
-            cx.lineWidth = 1.2;
-            cx.stroke();
-          }
-        }
-        const img = document.createElement("img");
-        img.className = "tile-svg";
-        img.alt = `${tile.label}: ${tile.caption ?? ""}`;
-        img.src = cv.toDataURL("image/png");
-        pic = img;
-      } else {
-        const svg = document.createElementNS(SVG, "svg");
-        svg.setAttribute("viewBox", `0 0 ${S} ${S}`);
-        svg.setAttribute("class", "tile-svg");
-        for (let k = 0; k < ghosts.length; k += 3) {
-          const c = document.createElementNS(SVG, "circle");
-          c.setAttribute("cx", gx(ghosts[k]).toFixed(1));
-          c.setAttribute("cy", gy(ghosts[k + 1]).toFixed(1));
-          c.setAttribute("r", base.toFixed(1));
-          c.setAttribute("class", "tile-ghost");
-          svg.append(c);
-        }
-        const arcs = new Set<string>();
-        for (let k = 0; k < tile.edges.length; k += 2) arcs.add(`${tile.edges[k]},${tile.edges[k + 1]}`);
-        for (let k = 0; k < tile.edges.length; k += 2) {
-          const a = tile.edges[k], b = tile.edges[k + 1];
-          let x1 = px(a), y1 = py(a), x2 = px(b), y2 = py(b);
-          const cls = addedE.has(k / 2) ? "tile-edge new" : "tile-edge";
-          const len = Math.hypot(x2 - x1, y2 - y1);
-          if (tile.directed && len > 0) {
-            // an arrowhead at the target; a mutual pair as two lines side by side
-            const ux = (x2 - x1) / len, uy = (y2 - y1) / len;
-            const off = arcs.has(`${b},${a}`) ? 2 : 0;
-            x1 += -uy * off; y1 += ux * off; x2 += -uy * off; y2 += ux * off;
-            const tx = x2 - ux * (r(b) + 0.5), ty = y2 - uy * (r(b) + 0.5), h = 4.5, w = 2;
-            x2 = tx - ux * h; y2 = ty - uy * h;
-            const head = document.createElementNS(SVG, "polygon");
-            head.setAttribute("points", [[tx, ty], [x2 - uy * w, y2 + ux * w], [x2 + uy * w, y2 - ux * w]]
-              .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "));
-            head.setAttribute("class", `${cls} tile-arrow`);
-            svg.append(head);
-          }
-          const line = document.createElementNS(SVG, "line");
-          line.setAttribute("x1", x1.toFixed(1));
-          line.setAttribute("y1", y1.toFixed(1));
-          line.setAttribute("x2", x2.toFixed(1));
-          line.setAttribute("y2", y2.toFixed(1));
-          line.setAttribute("class", cls);
-          svg.append(line);
-        }
-        for (let k = 0; k < n; k++) {
-          const c = document.createElementNS(SVG, "circle");
-          c.setAttribute("cx", px(k).toFixed(1));
-          c.setAttribute("cy", py(k).toFixed(1));
-          c.setAttribute("r", r(k).toFixed(1));
-          c.setAttribute("fill", hex(tile.nodes[4 * k + 3]));
-          if (added.has(k)) c.setAttribute("class", "new");
-          svg.append(c);
-          // a named node: lit when that node is highlighted anywhere (the same node in every frame)
-          if (tile.nids) marks.push({ el: c, keys: new Set([`n${tile.nids[k]}`]) });
-        }
-        if (tile.nids) {
-          // pointing at a node in the frame: the nearest one, within a few units
-          const nids = tile.nids;
-          svg.addEventListener("mousemove", (ev) => {
-            const m = svg.getScreenCTM();
-            if (!m) return;
-            const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
-            let best = -1, bd = 36;
-            for (let k = 0; k < n; k++) {
-              const d = (px(k) - p.x) ** 2 + (py(k) - p.y) ** 2;
-              if (d < bd) { bd = d; best = k; }
-            }
-            if (best >= 0) this.host.hover([["n", nids[best]]], `${tile.label}`, [], ev);
-            else this.host.hover(null, "", [], null);
-          });
-          svg.addEventListener("mouseleave", () => this.host.hover(null, "", [], null));
-        }
-        pic = svg;
-      }
-      const cap = document.createElement("figcaption");
-      cap.append(Object.assign(document.createElement("b"), { textContent: tile.label }));
-      if (tile.caption) cap.append(Object.assign(document.createElement("span"), { textContent: tile.caption }));
-      fig.append(pic, cap);
-      if (tile.code) {
-        const code = tile.code;
-        fig.title = `Click: ${code}`;
-        fig.addEventListener("click", () => this.host.run?.(code));
-      } else if (tile.ids.length) {
-        marks.push({ el: pic, keys: new Set(tile.ids.map(([k, id]) => k + id)) });
-        const lines = tile.tip ?? (tile.caption ? [tile.caption] : []);
-        fig.addEventListener("mouseenter", (ev) => this.host.hover(tile.ids as Item[], tile.label, lines, ev));
-        fig.addEventListener("mouseleave", () => this.host.hover(null, "", [], null));
-        fig.addEventListener("click", (ev) => this.host.click(tile.ids as Item[], ev, tile.q));
-        fig.addEventListener("contextmenu", (ev) => {
-          ev.preventDefault();
-          this.host.context(tile.ids as Item[], ev, tile.q, tile.label);
-        });
-      } else {
-        fig.classList.add("static");
-        fig.title = [tile.label, ...(tile.tip ?? (tile.caption ? [tile.caption] : []))].join("\n");
-      }
-      grid.append(fig);
-    }
+    for (const tile of t.tiles) grid.append(this.tileFigure(tile, S, !!t.images, all, muted, marks));
     body.replaceChildren(grid);
     this.marks.set(t.id, marks);
+  }
+
+  /** A picture in the console (saveState, snapshot): its tile, drawn as in the gallery.
+   *  view: the graph view's corners [x0, x1, y0, y1] in graph units, to show only that region. */
+  tilesInline(t: TilesMsg, el: HTMLElement, view?: [number, number, number, number]) {
+    for (const [k, m] of this.marks) if (k.startsWith("snapshot:") && !m[0]?.el.isConnected) this.marks.delete(k);   // removed from the log
+    const marks: { el: Element; keys: Set<string> }[] = [];
+    const muted = getComputedStyle(el).getPropertyValue("--muted").trim() || "#888";
+    // drawn at 4x so the picture stays sharp when shown larger (the HTML report)
+    for (const tile of t.tiles) el.append(this.tileFigure(tile, 110, !!t.images, view ?? null, muted, marks, 4, !!view));
+    this.marks.set(t.id, marks);
+  }
+
+  /** One tile: a small drawing of its nodes and edges, with its label and caption under it. */
+  private tileFigure(tile: TilesMsg["tiles"][number], S: number, images: boolean, all: [number, number, number, number] | null,
+                     muted: string, marks: { el: Element; keys: Set<string> }[], dpr = 2, view = false): HTMLElement {
+    // view: `all` is the region to show, edge to edge in its own shape; what's outside is cut off
+    const PAD = view ? 0 : 8;
+    const fig = document.createElement("figure");
+    fig.className = "tile";
+    if (tile.state !== undefined) fig.dataset.state = tile.state;
+    const n = tile.nodes.length / 4;
+    const xs: number[] = [], ys: number[] = [], sz: number[] = [];
+    for (let k = 0; k < n; k++) {
+      xs.push(tile.nodes[4 * k]);
+      ys.push(tile.nodes[4 * k + 1]);
+      sz.push(tile.nodes[4 * k + 2]);
+    }
+    const [x0, x1, y0, y1] = all ?? [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const H = view ? Math.round(S * (y1 - y0) / Math.max(x1 - x0, 1e-9)) : S;
+    const scale = Math.min((S - 2 * PAD) / Math.max(x1 - x0, 1e-9), (H - 2 * PAD) / Math.max(y1 - y0, 1e-9));
+    const ox = (S - (x1 - x0) * scale) / 2, oy = (H - (y1 - y0) * scale) / 2;
+    const px = (k: number) => (n === 1 && !all ? S / 2 : ox + (xs[k] - x0) * scale);
+    const py = (k: number) => (n === 1 && !all ? S / 2 : oy + (ys[k] - y0) * scale);
+    // dots shrink as a tile fills, and never take more than a few percent of it
+    const mid = [...sz].sort((a, b) => a - b)[Math.floor(n / 2)] || 1;
+    const base = Math.max(1, Math.min(3.2, 24 / Math.sqrt(n + 6))) * (S / 110) ** 0.5;
+    const r = (k: number) => Math.max(0.8, Math.min(base * 1.6, base * Math.sqrt(sz[k] / mid)));
+    const added = new Set(tile.added ?? []), addedE = new Set(tile.addedEdges ?? []);
+    const ghosts = tile.ghosts ?? [];
+    // in a view, only the nodes in it, and the edges that may cross it
+    const inX = (v: number) => !view || (v >= x0 && v <= x1), inY = (v: number) => !view || (v >= y0 && v <= y1);
+    const shown = (k: number) => inX(xs[k]) && inY(ys[k]);
+    const crosses = (a: number, b: number) => !view || !(Math.max(xs[a], xs[b]) < x0 || Math.min(xs[a], xs[b]) > x1
+      || Math.max(ys[a], ys[b]) < y0 || Math.min(ys[a], ys[b]) > y1);
+    if (view) {
+      let k = 0;
+      for (let i = 0; i < n; i++) if (shown(i)) k++;
+      tile.caption = `${k} node${k === 1 ? "" : "s"} in view`;
+    }
+    const gx = (v: number) => ox + (v - x0) * scale, gy = (v: number) => oy + (v - y0) * scale;
+    let pic: Element;
+    if (images) {
+      // a picture (PNG) instead of an element per node and edge: much lighter for many or big clusters
+      const cv = document.createElement("canvas");
+      cv.width = S * dpr;
+      cv.height = H * dpr;
+      const cx = cv.getContext("2d")!;
+      cx.scale(dpr, dpr);
+      cx.strokeStyle = muted;
+      cx.globalAlpha = 0.55;
+      cx.lineWidth = 0.7;
+      cx.fillStyle = GONE;
+      for (let k = 0; k < ghosts.length; k += 3) {
+        cx.globalAlpha = 0.3;
+        cx.beginPath();
+        cx.arc(gx(ghosts[k]), gy(ghosts[k + 1]), base, 0, 2 * Math.PI);
+        cx.fill();
+      }
+      cx.globalAlpha = 0.55;
+      for (const fresh of [false, true]) {
+        cx.strokeStyle = fresh ? NEW : muted;
+        cx.lineWidth = fresh ? 1.2 : 0.7;
+        cx.beginPath();
+        for (let k = 0; k < tile.edges.length; k += 2) {
+          if (addedE.has(k / 2) !== fresh || !crosses(tile.edges[k], tile.edges[k + 1])) continue;
+          cx.moveTo(px(tile.edges[k]), py(tile.edges[k]));
+          cx.lineTo(px(tile.edges[k + 1]), py(tile.edges[k + 1]));
+        }
+        cx.stroke();
+      }
+      cx.globalAlpha = 1;
+      for (let k = 0; k < n; k++) {
+        if (!shown(k)) continue;
+        cx.fillStyle = hex(tile.nodes[4 * k + 3]);
+        cx.beginPath();
+        cx.arc(px(k), py(k), r(k), 0, 2 * Math.PI);
+        cx.fill();
+        if (added.has(k)) {
+          cx.strokeStyle = NEW;
+          cx.lineWidth = 1.2;
+          cx.stroke();
+        }
+      }
+      const img = document.createElement("img");
+      img.className = "tile-svg";
+      img.alt = `${tile.label}: ${tile.caption ?? ""}`;
+      img.src = cv.toDataURL("image/png");
+      pic = img;
+    } else {
+      const svg = document.createElementNS(SVG, "svg");
+      svg.setAttribute("viewBox", `0 0 ${S} ${H}`);
+      svg.setAttribute("class", "tile-svg");
+      for (let k = 0; k < ghosts.length; k += 3) {
+        const c = document.createElementNS(SVG, "circle");
+        c.setAttribute("cx", gx(ghosts[k]).toFixed(1));
+        c.setAttribute("cy", gy(ghosts[k + 1]).toFixed(1));
+        c.setAttribute("r", base.toFixed(1));
+        c.setAttribute("class", "tile-ghost");
+        svg.append(c);
+      }
+      const arcs = new Set<string>();
+      for (let k = 0; k < tile.edges.length; k += 2) arcs.add(`${tile.edges[k]},${tile.edges[k + 1]}`);
+      for (let k = 0; k < tile.edges.length; k += 2) {
+        const a = tile.edges[k], b = tile.edges[k + 1];
+        if (!crosses(a, b)) continue;
+        let x1 = px(a), y1 = py(a), x2 = px(b), y2 = py(b);
+        const cls = addedE.has(k / 2) ? "tile-edge new" : "tile-edge";
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        if (tile.directed && len > 0) {
+          // an arrowhead at the target; a mutual pair as two lines side by side
+          const ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+          const off = arcs.has(`${b},${a}`) ? 2 : 0;
+          x1 += -uy * off; y1 += ux * off; x2 += -uy * off; y2 += ux * off;
+          const tx = x2 - ux * (r(b) + 0.5), ty = y2 - uy * (r(b) + 0.5), h = 4.5, w = 2;
+          x2 = tx - ux * h; y2 = ty - uy * h;
+          const head = document.createElementNS(SVG, "polygon");
+          head.setAttribute("points", [[tx, ty], [x2 - uy * w, y2 + ux * w], [x2 + uy * w, y2 - ux * w]]
+            .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "));
+          head.setAttribute("class", `${cls} tile-arrow`);
+          svg.append(head);
+        }
+        const line = document.createElementNS(SVG, "line");
+        line.setAttribute("x1", x1.toFixed(1));
+        line.setAttribute("y1", y1.toFixed(1));
+        line.setAttribute("x2", x2.toFixed(1));
+        line.setAttribute("y2", y2.toFixed(1));
+        line.setAttribute("class", cls);
+        svg.append(line);
+      }
+      for (let k = 0; k < n; k++) {
+        if (!shown(k)) continue;
+        const c = document.createElementNS(SVG, "circle");
+        c.setAttribute("cx", px(k).toFixed(1));
+        c.setAttribute("cy", py(k).toFixed(1));
+        c.setAttribute("r", r(k).toFixed(1));
+        c.setAttribute("fill", hex(tile.nodes[4 * k + 3]));
+        if (added.has(k)) c.setAttribute("class", "new");
+        svg.append(c);
+        // a named node: lit when that node is highlighted anywhere (the same node in every frame)
+        if (tile.nids) marks.push({ el: c, keys: new Set([`n${tile.nids[k]}`]) });
+      }
+      if (tile.nids) {
+        // pointing at a node in the frame: the nearest one, within a few units
+        const nids = tile.nids;
+        svg.addEventListener("mousemove", (ev) => {
+          const m = svg.getScreenCTM();
+          if (!m) return;
+          const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+          let best = -1, bd = 36;
+          for (let k = 0; k < n; k++) {
+            const d = (px(k) - p.x) ** 2 + (py(k) - p.y) ** 2;
+            if (d < bd) { bd = d; best = k; }
+          }
+          if (best >= 0) this.host.hover([["n", nids[best]]], `${tile.label}`, [], ev);
+          else this.host.hover(null, "", [], null);
+        });
+        svg.addEventListener("mouseleave", () => this.host.hover(null, "", [], null));
+      }
+      pic = svg;
+    }
+    const cap = document.createElement("figcaption");
+    cap.append(Object.assign(document.createElement("b"), { textContent: tile.label }));
+    if (tile.caption) cap.append(Object.assign(document.createElement("span"), { textContent: tile.caption }));
+    fig.append(pic, cap);
+    if (tile.code) {
+      const code = tile.code;
+      fig.title = `Click: ${code}`;
+      fig.tabIndex = 0;
+      fig.setAttribute("role", "button");
+      fig.setAttribute("aria-label", tile.aria ?? `Run ${code}`);
+      // not from an earlier graph's picture in the console (its state belongs to that graph)
+      const go = () => { if (!fig.closest(".stale")) this.host.run?.(code); };
+      fig.addEventListener("click", go);
+      fig.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); }
+      });
+    } else if (tile.ids.length) {
+      marks.push({ el: pic, keys: new Set(tile.ids.map(([k, id]) => k + id)) });
+      const lines = tile.tip ?? (tile.caption ? [tile.caption] : []);
+      fig.addEventListener("mouseenter", (ev) => this.host.hover(tile.ids as Item[], tile.label, lines, ev));
+      fig.addEventListener("mouseleave", () => this.host.hover(null, "", [], null));
+      fig.addEventListener("click", (ev) => this.host.click(tile.ids as Item[], ev, tile.q));
+      fig.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        this.host.context(tile.ids as Item[], ev, tile.q, tile.label);
+      });
+    } else {
+      fig.classList.add("static");
+      fig.title = [tile.label, ...(tile.tip ?? (tile.caption ? [tile.caption] : []))].join("\n");
+    }
+    return fig;
   }
 
   /** Draw a chart into body; key names its marks (the panel, or a Chart widget). */

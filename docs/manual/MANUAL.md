@@ -304,6 +304,11 @@ Press Shift+Enter and you get 120. A longer script can be split with
 part as its own cell, in order. If one fails, the run stops there, and that
 part and the ones after it come back to the working cell to fix and run again.
 
+A cell whose first line is `%md` is a note: the rest of it shows in the log as
+formatted text (Markdown: `#` headings, `**bold**`, `*italics*`, `` `code` ``,
+lists), and nothing runs. Click the text to edit it. In a saved history the
+note becomes `#` comment lines, so the script still runs.
+
 Through the console you can also control
 what you see. Type `center` and press Shift+Enter: the display zooms to fit
 all the nodes. Commands that take no arguments don't need the parentheses.
@@ -1996,6 +2001,9 @@ GradientLegend(betweenness)             # the ramp betweenness is colored with
 and group ids (the `*_class` fields community commands write, Pajek
 partitions, and fields named like `cluster`, `community`, `group` or
 `partition`) get a distinct color each, or sizes spaced evenly by rank.
+The first ten colors are Tableau 10, a palette chosen by hand so its
+colors are easy to tell apart; past ten, more are picked to differ as
+much as possible from those and from each other.
 For other numbers that are really classes, ask for it:
 `classes >> color(palette="distinct")` gives each value its own clearly
 different color, however many there are. To choose colors, sizes or shapes
@@ -4789,6 +4797,18 @@ morph('before', 2000)       # animate back over 2 seconds
 loadState('before')                # jump back
 getStates()
 ```
+
+In the console, `saveState('before')` also puts a small picture of the network
+as saved into the log, with the state's name under it; clicking the picture
+loads the state again (as a new command, so `undo()` takes it back). Saving
+the state again replaces its older pictures. `saveState('before');` (with a `;`)
+saves without the picture, and states saved by scripts or by other commands
+show none. `snapshot()` puts a picture of the network as it is now into the
+log; `snapshot('before')` also saves the state, so its picture loads it,
+and `snapshot(live=true)` draws it so pointing at a node in it picks out the
+same node in the graph. `snapshot(view=true)` shows only what the graph view
+shows: zoom in on a region first and the picture is that region, in the view's
+shape (with a name, the whole state is still saved).
 
 A morph is staged, so a change is easy to follow: what goes turns red and fades
 out first, then the nodes move, then what comes fades in from green (a stage is

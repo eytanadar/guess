@@ -86,7 +86,7 @@ g.edges.color = "120,120,120,50"
 g.edges.width = 0.6
 g.nodes.labelvisible = true
 highest(indegree, 6) >> table(title, indegree)
-round(len(g.edges) / (21 * 20), 2)
+round(density(), 2)
 ```
 
 ![The advice network: who asks whom, sized by how many ask them](img/org-advice.png)
@@ -121,7 +121,7 @@ how much each matters.
 ```python
 makeFromGDF("org-hightech.gdf")
 r = socialRelations(edges=(relation == "advice"))
-[(n, round(n.srm_sender, 2), round(n.srm_receiver, 2), n.title) for n in sorted(g.nodes, key=lambda n: -n.srm_receiver)[:5]] >> table
+[(n, round(n.srm_sender, 2), round(n.srm_receiver, 2), n.title) for n in highest(srm_receiver, 5)] >> table
 socialRelations(edges=(relation == "advice"), covariates=[level]);
 ```
 

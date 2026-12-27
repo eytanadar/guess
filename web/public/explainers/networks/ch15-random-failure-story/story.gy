@@ -17,7 +17,7 @@ def moments(pk):
     return float((ks * pk).sum()), float((ks * ks * pk).sum())
 
 
-def snapshot():
+def net_facts():
     """What the text quotes about the network built now: piece sizes, degrees and threshold."""
     deg = [len(x) for x in st["nbrs"]]
     return {"sizes": sizes_now(), "pk": st["pk"], "pc": threshold(st["pk"]), "m": moments(st["pk"]),
@@ -25,9 +25,9 @@ def snapshot():
 
 
 build(POW)
-NET = {POW: snapshot()}
+NET = {POW: net_facts()}
 build(POIS)                      # the story opens on the Poisson network, as the explainer does
-NET[POIS] = snapshot()
+NET[POIS] = net_facts()
 
 
 def fill_trace():

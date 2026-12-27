@@ -65,7 +65,8 @@ MENU_SCRIPT = """<script>
 
 def nav(root, here, skip="#main", icon=True):
     """The landing page's header nav. root: the path from this page up to the site root."""
-    books = "".join(f'<li><a href="{root}manuals/cookbooks/GUESS-for-{v}.html">{label}</a></li>' for v, label in COOKBOOK_MENU)
+    # each book opens in the app, in its Help panel (?cookbook=), where its code runs
+    books = "".join(f'<li><a href="{root}app/?cookbook={v}">{label}</a></li>' for v, label in COOKBOOK_MENU)
     menu = (f'<li><details class="menu{" current" if here == "cookbooks" else ""}"><summary>Cookbooks</summary><ul>{books}'
             f'<li class="all"><a href="{root}manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li>')
     explainers = (f'<li><details class="menu{" current" if here == "explainers" else ""}"><summary>Explainers</summary><ul>'
@@ -89,7 +90,7 @@ def nav(root, here, skip="#main", icon=True):
             f'<ul>{items}</ul><a class="btn" href="{root}app/">Open GUESS</a></nav></header>\n' + MENU_SCRIPT)
 
 
-def nav_file(root, here, formats=(), name=None):
+def nav_file(root, here, formats=(), name=None, app=None):
     """nav() in a file, for pandoc's --include-before-body (the long HTML pages), then a line
     linking the same document's other formats: formats is [(label, file name)]."""
     f = Path(tempfile.gettempdir()) / f"guess-nav-{name or here}.html"
@@ -98,6 +99,11 @@ def nav_file(root, here, formats=(), name=None):
     if formats:
         links = " · ".join(f'<a href="{href}">{label}</a>' for label, href in formats)
         bar = f'\n<p class="formats">Also as {links}</p>'
+    if app:   # app: the query that opens this document in the app's Help panel; the section being read goes along
+        key = "recipe" if "cookbook=" in app else "at"
+        bar = (f'\n<p class="open-in"><a class="open-in-btn" href="{root}app/?{app}" '
+               f'onclick="if (location.hash) this.href += \'&{key}=\' + encodeURIComponent(location.hash.slice(1))">'
+               f'Open in GUESS</a> <span>to run each example in the app, beside a live graph</span></p>') + bar
     f.write_text(nav(root, here, skip="#title-block-header", icon=False) + bar)
     return str(f)
 
@@ -169,7 +175,7 @@ FORMATS = {
             "--include-in-header", str(HERE / "tools" / "header.tex")],
     "html": ["--standalone", "--embed-resources", "--css", str(HERE / "tools" / "chrome.css"),
              "--css", str(HERE / "tools" / "manual.css"),
-             "--include-before-body", nav_file("../", "manual", [("PDF", "GUESS-manual.pdf"), ("Word", "GUESS-manual.docx"), ("EPUB", "GUESS-manual.epub")]),
+             "--include-before-body", nav_file("../", "manual", [("PDF", "GUESS-manual.pdf"), ("Word", "GUESS-manual.docx"), ("EPUB", "GUESS-manual.epub")], app="manual"),
              "--include-after-body", str(HERE / "tools" / "copy-code.html"),
              "--include-after-body", str(HERE / "tools" / "toc.html"),
              "--metadata", "pagetitle=GUESS manual"],

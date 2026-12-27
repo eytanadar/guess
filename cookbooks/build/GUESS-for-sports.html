@@ -480,7 +480,7 @@ ways.</p>
 </div>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;france-passes.csv&quot;</span>, <span class="st">&quot;france-players.csv&quot;</span>, directed<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>simplify()</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>total <span class="op">=</span> <span class="bu">sum</span>(e.weight <span class="cf">for</span> e <span class="kw">in</span> g.edges)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>total <span class="op">=</span> g.edges.weight.<span class="bu">sum</span></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>addNodeField(<span class="st">&quot;made&quot;</span>, DOUBLE, <span class="dv">0</span>)</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>addNodeField(<span class="st">&quot;received&quot;</span>, DOUBLE, <span class="dv">0</span>)</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>g.nodes.made <span class="op">=</span> <span class="kw">lambda</span> n: <span class="bu">round</span>(<span class="dv">100</span> <span class="op">*</span> n.outstrength <span class="op">/</span> total, <span class="dv">1</span>)</span>

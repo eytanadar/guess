@@ -66,7 +66,7 @@ indegree >> size(4, 30)
 forceAtlas2Layout()
 g.edges.color = "120,120,120,30"
 g.edges.width = 0.5
-for n in sortBy(indegree)[-4:]: n.labelvisible = true
+for n in highest(indegree, 4): n.labelvisible = true
 ```
 
 ![Who replies to whom, colored by camp and sized by replies received](img/soc-replies.png)
@@ -248,16 +248,16 @@ makeFromCSV("accounts-SIMULATED.csv", id="handle")
 subgraph(kind == "repost", "reposts")
 pagerank >> size(3, 30)
 camp >> color({"yes": "#2a9d8f", "no": "#e76f51", "none": "#8d99ae"})   # the same colors in every recipe
-sortBy(pagerank)[-8:] >> table(role)
+highest(pagerank, 8) >> table(role)
 addNodeField("bridging", INTEGER, 0)
 for n in g.nodes:
     passed = [e.node2.camp for e in n.getOutEdges()]
     n.bridging = min(passed.count("yes"), passed.count("no"))
-sortBy(bridging)[-8:] >> table(role, bridging)
+highest(bridging, 8) >> table(role, bridging)
 forceAtlas2Layout()
 g.edges.color = "120,120,120,30"
 g.edges.width = 0.5
-for n in sortBy(pagerank)[-8:]: n.labelvisible = true
+for n in highest(pagerank, 8): n.labelvisible = true
 ```
 
 ![The repost network: size is PageRank, color is camp](img/soc-influencers.png)
@@ -300,7 +300,7 @@ same = [e for e in g.edges if e.node1.camp == e.node2.camp != "none"]
 cross = [e for e in g.edges if "none" not in (e.node1.camp, e.node2.camp) and e.node1.camp != e.node2.camp]
 sum(e in answered for e in same) / len(same), sum(e in answered for e in cross) / len(cross)
 reciprocity(method="node")
-[(r, round(sum(n.reciprocated for n in role == r) / len(role == r), 2)) for r in ("influencer", "bridge", "regular", "local")] >> table(columns=["role", "reciprocated"])
+[(r, round((role == r).reciprocated.avg, 2)) for r in ("influencer", "bridge", "regular", "local")] >> table(columns=["role", "reciprocated"])
 ```
 
 **How it works.** `reciprocity()` is the share of directed ties whose
@@ -394,11 +394,11 @@ for e in cross: e.color = "220,40,40,70"
 camp >> color({"yes": "#2a9d8f", "no": "#e76f51", "none": "#8d99ae"})   # the same colors in every recipe
 addNodeField("crossed", INTEGER, 0)
 for e in cross: e.node2.crossed += 1
-sortBy(crossed)[-6:] >> table(role, crossed)
+highest(crossed, 6) >> table(role, crossed)
 crossed >> size(4, 30)
 forceAtlas2Layout()
 g.edges.width = 0.5
-for n in sortBy(crossed)[-6:]: n.labelvisible = true
+for n in highest(crossed, 6): n.labelvisible = true
 ```
 
 ![Replies across the camps (red) aim at a few accounts](img/soc-cross.png)
@@ -515,8 +515,8 @@ reply at noon can't carry something posted at three.
 makeFromCSV("posts-SIMULATED.csv", source="author", target="parent_author", directed=true)
 makeFromCSV("accounts-SIMULATED.csv", id="handle")
 temporalCentrality(created_at, start="2026-03-15", end="1d", direction="in")
-sortBy(temporal_reach)[-5:] >> table(camp, temporal_reach, indegree)
-sortBy(indegree)[-5:] >> table(camp, temporal_reach, indegree)
+highest(temporal_reach, 5) >> table(camp, temporal_reach, indegree)
+highest(indegree, 5) >> table(camp, temporal_reach, indegree)
 ```
 
 **How it works.** Each edge is one interaction at its `created_at` time.
@@ -597,7 +597,7 @@ Each row is a windsurfer; each bar a stretch of days on the beach.
 
 ```python
 spellDurations("nodes");
-[(n, n.node_duration, n.group1) for n in sorted(g.nodes, key=lambda n: -n.node_duration)[:5]] >> table
+[(n, n.node_duration, n.group1) for n in highest(node_duration, 5)] >> table
 ```
 
 95 windsurfers, present 4.9 days on average (median 3). Windsurfer 1
@@ -617,7 +617,7 @@ For everyone:
 
 ```python
 temporalCentrality(start=1, end=8, stepTime=1);
-[(n, n.temporal_reach, n.node_duration) for n in sorted(g.nodes, key=lambda n: -n.temporal_reach)[:5]] >> table
+[(n, n.temporal_reach, n.node_duration) for n in highest(temporal_reach, 5)] >> table
 ```
 
 The average windsurfer reaches 13.6 others in that week, against 32.4
@@ -863,7 +863,7 @@ got = list(top.getInEdges())
 new = [e for e in got if e.node1.created >= "2026"]
 top.name, len(got), len(new), len(set(e.node1 for e in new))
 remove(created >= "2026");
-sortBy(pagerank)[-4:] >> table(pagerank)
+highest(pagerank, 4) >> table(pagerank)
 ```
 
 The tag is on 526 of the 895 original posts, from both camps. Their

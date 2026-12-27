@@ -731,7 +731,7 @@ centrality, which counts every path, not just the shortest.</p>
 <p><strong>You want</strong> to know who is important, and to understand
 why the measures disagree.</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;karate.gdf&quot;</span>)</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>[(n, n.degree, <span class="bu">round</span>(n.betweenness, <span class="dv">1</span>), <span class="bu">round</span>(n.eigenvector, <span class="dv">3</span>)) <span class="cf">for</span> n <span class="kw">in</span> sortBy(betweenness)[<span class="op">-</span><span class="dv">5</span>:]] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;member&quot;</span>, <span class="st">&quot;degree&quot;</span>, <span class="st">&quot;betweenness&quot;</span>, <span class="st">&quot;eigenvector&quot;</span>])</span></code></pre></div>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>[(n, n.degree, <span class="bu">round</span>(n.betweenness, <span class="dv">1</span>), <span class="bu">round</span>(n.eigenvector, <span class="dv">3</span>)) <span class="cf">for</span> n <span class="kw">in</span> highest(betweenness, <span class="dv">5</span>)] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;member&quot;</span>, <span class="st">&quot;degree&quot;</span>, <span class="st">&quot;betweenness&quot;</span>, <span class="st">&quot;eigenvector&quot;</span>])</span></code></pre></div>
 <p><strong>How it works.</strong> Each measure models a different idea
 of importance. <em>Degree</em> is activity: how many ties.
 <em>Betweenness</em> is control: how often a node lies on the shortest
@@ -748,7 +748,7 @@ point to. <em>Katz centrality</em> gives every node a free amount β as
 well, so it works on any network:</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>f <span class="op">=</span> katzCentrality(alpha<span class="op">=</span><span class="fl">0.1</span>)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>f.limit                                   <span class="co"># alpha must stay below this: 1/κ₁</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>sortBy(katz)[<span class="op">-</span><span class="dv">3</span>:] <span class="op">&gt;&gt;</span> table(katz)</span></code></pre></div>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>highest(katz, <span class="dv">3</span>) <span class="op">&gt;&gt;</span> table(katz)</span></code></pre></div>
 <p>With α near 0 it ranks almost by degree; as α approaches the limit it
 ranks almost like eigenvector centrality.</p>
 <p>When what matters is how steadily something passing at random comes
@@ -4351,7 +4351,7 @@ they form a hierarchy.</p>
 <span id="cb142-2"><a href="#cb142-2" aria-hidden="true" tabindex="-1"></a>reciprocity()</span>
 <span id="cb142-3"><a href="#cb142-3" aria-hidden="true" tabindex="-1"></a>mutualEdges().color <span class="op">=</span> red</span>
 <span id="cb142-4"><a href="#cb142-4" aria-hidden="true" tabindex="-1"></a>triadCensus()</span>
-<span id="cb142-5"><a href="#cb142-5" aria-hidden="true" tabindex="-1"></a>{<span class="st">&quot;top authorities&quot;</span>: sortBy(authority)[<span class="op">-</span><span class="dv">3</span>:], <span class="st">&quot;top hubs&quot;</span>: sortBy(hub)[<span class="op">-</span><span class="dv">3</span>:]} <span class="op">&gt;&gt;</span> table</span></code></pre></div>
+<span id="cb142-5"><a href="#cb142-5" aria-hidden="true" tabindex="-1"></a>{<span class="st">&quot;top authorities&quot;</span>: highest(authority, <span class="dv">3</span>), <span class="st">&quot;top hubs&quot;</span>: highest(hub, <span class="dv">3</span>)} <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p><strong>How it works.</strong> <em>Reciprocity</em> is the share of
 directed ties returned. The <em>triad census</em> counts the 16 kinds of
 three-node configuration. Many transitive triads (A→B, B→C, A→C) and few
@@ -4370,7 +4370,7 @@ are read the other way with <code>endorsements=true</code>. It stores
 the position in <code>rank</code> and returns that field, with the share
 of ties that agree with the ladder in <code>.agreement</code>:</p>
 <div class="sourceCode" id="cb143"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb143-1"><a href="#cb143-1" aria-hidden="true" tabindex="-1"></a>rankNodes(endorsements<span class="op">=</span>true).agreement    <span class="co"># 0.65 of the links agree with the ladder</span></span>
-<span id="cb143-2"><a href="#cb143-2" aria-hidden="true" tabindex="-1"></a>sortBy(rank)[<span class="op">-</span><span class="dv">3</span>:] <span class="op">&gt;&gt;</span> table(rank)   <span class="co"># the top: Wonkette, JuanCole, BlogJohnKerry</span></span></code></pre></div>
+<span id="cb143-2"><a href="#cb143-2" aria-hidden="true" tabindex="-1"></a>highest(rank, <span class="dv">3</span>) <span class="op">&gt;&gt;</span> table(rank)   <span class="co"># the top: BlogJohnKerry, JuanCole, Wonkette</span></span></code></pre></div>
 <p>Raw counts mostly reflect how many ties each blog has. To see which
 triads are more or less common than chance, compare them with random
 networks. <code>trials=20</code> builds 20 of them and gives each type a
@@ -5208,7 +5208,7 @@ and whose adoption mattered.</p>
 <span id="cb174-3"><a href="#cb174-3" aria-hidden="true" tabindex="-1"></a>adoptionThresholds(adopted)</span>
 <span id="cb174-4"><a href="#cb174-4" aria-hidden="true" tabindex="-1"></a>[(n, n.adopted, n.threshold, n.indegree) <span class="cf">for</span> n <span class="kw">in</span> g.nodes <span class="cf">if</span> n.adopter_type <span class="op">==</span> <span class="st">&quot;late, low threshold&quot;</span>] <span class="op">&gt;&gt;</span> table</span>
 <span id="cb174-5"><a href="#cb174-5" aria-hidden="true" tabindex="-1"></a>adoptionInfluence(adopted, window<span class="op">=</span><span class="dv">3</span>)</span>
-<span id="cb174-6"><a href="#cb174-6" aria-hidden="true" tabindex="-1"></a>[(n, n.adopted, n.infectiousness, n.indegree) <span class="cf">for</span> n <span class="kw">in</span> sortBy(infectiousness)[<span class="op">-</span><span class="dv">5</span>:]] <span class="op">&gt;&gt;</span> table</span></code></pre></div>
+<span id="cb174-6"><a href="#cb174-6" aria-hidden="true" tabindex="-1"></a>[(n, n.adopted, n.infectiousness, n.indegree) <span class="cf">for</span> n <span class="kw">in</span> highest(infectiousness, <span class="dv">5</span>)] <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p><strong>How it works.</strong> <code>adopted</code> is the month each
 of 120 clinicians first prescribed a new treatment (empty: not by month
 18). An edge a -&gt; b means a asks b for advice, so b’s adoption
@@ -5671,7 +5671,7 @@ and the Medici
 <span id="cb189-2"><a href="#cb189-2" aria-hidden="true" tabindex="-1"></a>kkLayout()</span>
 <span id="cb189-3"><a href="#cb189-3" aria-hidden="true" tabindex="-1"></a>name <span class="op">&gt;&gt;</span> label</span>
 <span id="cb189-4"><a href="#cb189-4" aria-hidden="true" tabindex="-1"></a>heatMap(Medici)</span>
-<span id="cb189-5"><a href="#cb189-5" aria-hidden="true" tabindex="-1"></a>[(n, n.degree, <span class="bu">round</span>(n.betweenness, <span class="dv">1</span>), <span class="bu">round</span>(n.constraint, <span class="dv">2</span>)) <span class="cf">for</span> n <span class="kw">in</span> sortBy(betweenness)[<span class="op">-</span><span class="dv">4</span>:]] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;family&quot;</span>, <span class="st">&quot;degree&quot;</span>, <span class="st">&quot;betweenness&quot;</span>, <span class="st">&quot;constraint&quot;</span>])</span></code></pre></div>
+<span id="cb189-5"><a href="#cb189-5" aria-hidden="true" tabindex="-1"></a>[(n, n.degree, <span class="bu">round</span>(n.betweenness, <span class="dv">1</span>), <span class="bu">round</span>(n.constraint, <span class="dv">2</span>)) <span class="cf">for</span> n <span class="kw">in</span> highest(betweenness, <span class="dv">4</span>)] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;family&quot;</span>, <span class="st">&quot;degree&quot;</span>, <span class="st">&quot;betweenness&quot;</span>, <span class="st">&quot;constraint&quot;</span>])</span></code></pre></div>
 <p>The heat map colors families by marriage distance from the Medici.
 Eleven of the other fourteen families are within two steps, and several
 reach each other only through them. Their constraint is the lowest of

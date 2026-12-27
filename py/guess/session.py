@@ -306,6 +306,7 @@ class Session:
         self.undo_stack = []
         self.redo_stack = []
         self._run_depth = 0
+        self.pictures = 0
         self.current_cell = None  # console cell number of the next run (marks undone cells)
         self.quiet_next = False   # the next run is a watched-cell refresh: no history or undo step
         self._history_op = False
@@ -336,7 +337,7 @@ class Session:
             Example: saveHistory("work.py")"""
             import os
             text = "# GUESS history: each '# %%' line starts a cell\n" + "".join(
-                f"\n# %%\n{src.rstrip()}\n" for src in self.executed)
+                f"\n# %%\n{compiler.as_script(src).rstrip()}\n" for src in self.executed)
             from .webexport import _offer_text      # a name ending in .zip gets a zip
             _offer_text(self, filename, text, ".py")
 
@@ -641,13 +642,15 @@ class Session:
         cell, self.current_cell = self.current_cell, None
         self.running_cell, self.chart_seq = cell, 0
         quiet, self.quiet_next = self.quiet_next, False
+        self.pictures = 12 if cell is not None and not quiet else 0   # saveState pictures this cell may show
         before = self._undo_snapshot()
         fields_before = (set(g.node_schema), set(g.edge_schema), g.source)
         top = self.undo_stack[-1] if self.undo_stack else None
         ns_before = dict(self.ns)
         g.journal = Journal()
         self._history_op = False
-        self._recorded = self._pin_selection(source) + source if interactive and not quiet else source
+        self._recorded = self._pin_selection(source) + source if interactive and not quiet and \
+            compiler.as_script(source) is source else source
         # history() and saveHistory() only report; they aren't part of the work
         self._recorded_at = None
         if interactive and not quiet and not re.fullmatch(r"\s*(history|saveHistory)\(.*\)\s*;?\s*", source, re.S):
@@ -676,6 +679,7 @@ class Session:
                 self._lay_out_new_graph()
         finally:
             self._run_depth -= 1
+            self.pictures = 0
             if self.emit is not emit and cell is not None:
                 self.emit = emit
             if ok:
@@ -773,13 +777,13 @@ class Session:
                            "igraph": bool(igr.ENABLED[0] and "igraph" in sys.modules)})
 
                 def tagged(m):          # output says which top-level line made it (the console's line labels)
-                    if _AT["top"] is not None and m.get("type") in ("out", "text", "error"):
+                    if _AT["top"] is not None and (m.get("type") in ("out", "text", "error") or m.get("inline")):
                         m["at"] = _AT["top"]
                     untagged(m)
                 self.emit = tagged
             exec(code, self.ns)
             if self.log_lines is not None and interactive:
-                self.log_lines.append(ai_redact(getattr(self, "_recorded", source)))
+                self.log_lines.append(compiler.as_script(ai_redact(getattr(self, "_recorded", source))))
         except SyntaxError as e:
             ok = False
             self.emit(self._error_message(e, _format_syntax_error(e), filename, source=source))

@@ -85,3 +85,50 @@ def test_hidden_edges_in_a_saved_state_are_not_ties():
     assert r is not None
     assert s.run(f"f = tergm('edges', 'edges', {names!r})")
     assert all(abs(v) < 20 for v in s.ns["f"].coef.values())
+
+
+
+def _pictures(s, code, cell=1, **kw):
+    s.rec.clear()
+    s.current_cell = cell
+    assert s.run(code, **kw), s.rec.of("error")
+    return [m for m in s.rec.of("tiles") if m.get("inline")]
+
+
+def test_save_state_pictures_only_in_console_cells(s):
+    [m] = _pictures(s, 'saveState("a")')
+    [tile] = m["tiles"]
+    assert tile["code"] == "loadState('a')" and tile["aria"] == "Load state a" and tile["state"] == "a"
+    assert "nids" not in tile and m["images"]                     # an image unless asked for live
+    assert _pictures(s, 'saveState("b");') == []                  # `;`: no picture
+    assert _pictures(s, 'saveState("c")', cell=None) == []        # not a console cell
+    s.quiet_next = True                                           # a watched cell's refresh
+    assert _pictures(s, 'saveState("d")') == []
+    assert _pictures(s, 'def f():\n    saveState("e")\nf()')    # the cell's own function
+    assert len(_pictures(s, 'for i in range(30):\n    saveState(i)')) == 12   # capped per cell
+    s.ns["inner"] = lambda: s.ns["saveState"]("inside")          # another command saving a state
+    assert _pictures(s, 'inner()') == [] and "inside" in s.graph.states
+
+
+def test_snapshot(s):
+    [m] = _pictures(s, 'snapshot()')
+    assert "code" not in m["tiles"][0] and "state" not in m["tiles"][0] and m["images"]
+    [m] = _pictures(s, 'snapshot(live=true)')
+    assert m["tiles"][0]["nids"] and "images" not in m
+    [m] = _pictures(s, 'snapshot("x");')                          # the picture is its point: `;` keeps it
+    assert m["tiles"][0]["code"] == "loadState('x')" and "x" in s.graph.states
+    assert _pictures(s, 'snapshot("y")', cell=None) == [] and "y" in s.graph.states
+    [m] = _pictures(s, 'snapshot(view=true)')                    # the page crops it to the view
+    assert m["view"] is True and "view" not in _pictures(s, 'snapshot()')[0]
+    [m] = _pictures(s, 'snapshot("v", view=true)')               # a name still saves the whole state
+    assert m["tiles"][0]["code"] == "loadState('v')" and len(s.graph.states["v"].nodes) == len(s.graph._nodes_list())
+
+
+def test_markdown_cell_runs_nothing_and_exports_as_comments(s, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert _pictures(s, "%md\n# Title\nsome *text* with sel and degree\n\n- a") == []
+    assert not s.rec.of("error") and not s.rec.of("out") and not s.rec.of("text")
+    assert s.executed[-1].startswith("%md")
+    _pictures(s, 'saveHistory("h.py")', cell=2)
+    [d] = s.rec.of("download")
+    assert "\n# %md\n# # Title\n# some *text* with sel and degree\n#\n# - a\n" in d["text"]

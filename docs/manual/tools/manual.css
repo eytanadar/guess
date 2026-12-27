@@ -72,3 +72,9 @@ div.sourceCode { background: transparent !important; }
 /* the line under the header linking the same document as PDF, Word and EPUB */
 .formats { margin-top: 24px; margin-bottom: 0; font-size: var(--t-sm); color: var(--muted); }
 .formats a { font-weight: 600; }
+.open-in { margin-top: 24px; margin-bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted); }
+.open-in + .formats { margin-top: 8px; }
+.open-in-btn { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 16px; border-radius: var(--r-sm);
+  background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
+.open-in-btn:hover { color: var(--on-accent); filter: brightness(1.08); }
+@media print { .open-in { display: none; } }

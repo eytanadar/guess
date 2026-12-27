@@ -64,7 +64,8 @@ export function tidyOutput(out: HTMLElement, codeLines: number) {
     let j = i + 1;
     while (ls[i] && ls[j] && ls[j]!.key === ls[i]!.key) j++;
     const run = ls.slice(i, j) as NonNullable<Line>[];
-    if (run.length >= 3 || (run.length === 2 && run[0].text === run[1].text)) collapse(run);
+    // the same line twice or more; lines that only differ in values from 6 on (a few are easier read in full)
+    if (run.length >= 6 || (run.length >= 2 && run.every((l) => l.text === run[0].text))) collapse(run);
     i = j;
   }
   const blocks = [...out.children] as HTMLElement[];

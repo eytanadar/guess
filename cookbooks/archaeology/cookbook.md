@@ -70,10 +70,10 @@ for v in g.nodes:
     v.label = v.label.strip('"')
 geoLayout()
 geoDistance()
-print(round(sum(e.km for e in g.edges)), "km of road between", len(g.nodes), "towns")
+print(round(g.edges.km.sum), "km of road between", len(g.nodes), "towns")
 wbetweenness >> size(6, 40)
 wbetweenness >> color("lightgray", "darkred")
-for v in sortBy(wbetweenness)[-6:]:
+for v in highest(wbetweenness, 6):
     v.labelvisible = True
 ```
 
@@ -328,7 +328,7 @@ makeFromCSV(download(book + "Himalaya_visibility.csv"), download(book + "Himalay
             source="nodeID1", target="nodeID2")
 remove(Visible == false);
 geoLayout()
-print(len(g.edges), "lines of sight; mean length", round(sum(e.Distance for e in g.edges) / len(g.edges) / 1000, 1), "km")
+print(len(g.edges), "lines of sight; mean length", round(g.edges.Distance.avg / 1000, 1), "km")
 remove(Distance > 15000);
 louvainClusters() >> table
 louvain_class >> color
@@ -476,7 +476,7 @@ book = "https://raw.githubusercontent.com/mpeeples2008/ArchNetSci/main/data/"
 makeFromCooccurrence(download(book + "biblio_attr.csv"), "Authors")
 showOnly(giantComponent())
 count >> size(4, 30)
-for v in sortBy(betweenness)[-8:]:
+for v in highest(betweenness, 8):
     v.labelvisible = True
 frLayout()
 ```
@@ -518,7 +518,7 @@ for v in g.nodes:
         v.group = "Cathar" if v.cathar_aff else "Apostle"
 group >> color
 indegree >> size(3, 30)
-for v in sortBy(outdegree)[-5:]:
+for v in highest(outdegree, 5):
     v.labelvisible = True
 frLayout()
 ```
@@ -630,16 +630,16 @@ confidence >> color("lightgray", "black")
 g.edges.width = 1
 degree >> size(4, 40)
 frLayout()
-for v in sortBy(betweenness)[-5:]:
+for v in highest(betweenness, 5):
     v.labelvisible = True
 rows = []
 for t in (60, 70, 80, 90):
     with scratch():
         remove(confidence < t)
         bacon = (label == "Francis Bacon")[0]
-        linked = sum(1 for v in g.nodes if v.degree > 0)
-        top = [v.label for v in sortBy(betweenness)[-4:]]
-        rows.append((t, len(g.edges), linked, bacon.degree, ", ".join(reversed(top))))
+        linked = len(degree > 0)
+        top = [v.label for v in highest(betweenness, 4)]
+        rows.append((t, len(g.edges), linked, bacon.degree, ", ".join(top)))
 rows >> table(columns=["confidence at least", "ties", "people linked", "Bacon's ties", "most between"])
 ```
 
@@ -674,13 +674,12 @@ the network of Cicero's letters (*The Power of Networks*, ch. 2.1).
 ```python
 makeFromCSV("bacon_ties.csv", "bacon_people.csv")
 remove(label == "Francis Bacon");
-from collections import Counter
-largest = Counter(v.component for v in g.nodes).most_common(1)[0][1]
+largest = len(giantComponent())
 print("without Bacon:", largest, "of", len(g.nodes), "people still connected")
 louvainClusters() >> table
 louvain_class >> color
 betweenness >> size(3, 40)
-for v in sortBy(betweenness)[-6:]:
+for v in highest(betweenness, 6):
     v.labelvisible = True
 frLayout()
 ```
@@ -724,7 +723,7 @@ degree >> size(3, 40)
 for e in g.edges:
     if not (e.Book_Certainty and e.Person_Certainty and e.Date_Certainty):
         e.linestyle = "dashed"
-for v in sortBy(degree)[-6:]:
+for v in highest(degree, 6):
     v.labelvisible = True
 frLayout()
 Edge.year = 0
@@ -776,7 +775,7 @@ g.edges.width = 0.5
 g.edges.color = "160,160,160,60"
 indegree >> size(3, 40)
 pf.color = "darkred"
-for v in sortBy(betweenness)[-6:]:
+for v in highest(betweenness, 6):
     v.labelvisible = True
 from collections import Counter
 hands = Counter(e.Book for e in g.edges)
@@ -832,7 +831,7 @@ mergeNodes((label == "James Ryman")[0], (label == "James Rayman")[0])
 louvainClusters() >> table
 louvain_class >> color
 betweenness >> size(3, 40)
-for v in sortBy(betweenness)[-8:]:
+for v in highest(betweenness, 8):
     v.labelvisible = True
 frLayout()
 ```

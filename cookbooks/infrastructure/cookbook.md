@@ -46,7 +46,7 @@ makeFromGDF("us-airports.gdf")
 geoLayout(projection="albers")
 degree >> size(3, 30)
 degree >> color(lightgray, red)
-hubs = sortBy(degree)[-12:]
+hubs = highest(degree, 12)
 hubs.labelvisible = true
 g.edges.color = "150,150,150,40"
 ```
@@ -199,8 +199,8 @@ and draw individual routes straight when the route itself matters.
 
 ```python
 makeFromGDF("us-airports.gdf")
-[(n, n.city, n.degree, round(n.betweenness)) for n in sortBy(degree)[-5:]] >> table(columns=["airport", "city", "routes", "betweenness"])
-[(n, n.city, n.degree, round(n.betweenness)) for n in sortBy(betweenness)[-5:]] >> table(columns=["airport", "city", "routes", "betweenness"])
+[(n, n.city, n.degree, round(n.betweenness)) for n in highest(degree, 5)] >> table(columns=["airport", "city", "routes", "betweenness"])
+[(n, n.city, n.degree, round(n.betweenness)) for n in highest(betweenness, 5)] >> table(columns=["airport", "city", "routes", "betweenness"])
 ```
 
 **How it works.** The airports with the most routes (Atlanta, Chicago
@@ -522,7 +522,7 @@ makeFromGDF("us-airports.gdf")
 geoLayout(projection="albers")
 louvainClusters() >> table
 louvain_class >> color
-[{"airports": len(grp), "hubs": sortBy(grp, degree)[-3:]} for grp in groupBy(louvain_class)[:6]] >> table
+[{"airports": len(grp), "hubs": highest(degree, 3, grp)} for grp in groupBy(louvain_class)[:6]] >> table
 ```
 
 **How it works.** Communities in a transport network are regions served
@@ -601,8 +601,8 @@ which is why the bridge attack does so much damage so quickly.
 ```python
 makeFromGDF("world-airports.gdf")
 geoLayout()
-top_routes = sortBy(degree)[-10:]
-top_bridges = sortBy(betweenness)[-10:]
+top_routes = highest(degree, 10)
+top_bridges = highest(betweenness, 10)
 top_routes >> table(city, degree)
 top_bridges >> table(city, betweenness)
 (top_routes & top_bridges)

@@ -4,6 +4,7 @@
 // working cell to edit and run again.
 import { redactKeys } from "./llm";
 import { reflowDoc } from "./help";
+import { markdown } from "./dock";
 import { Compartment, EditorState, Prec, StateEffect, StateField, type Extension } from "@codemirror/state";
 import {
   Decoration, type DecorationSet, EditorView, WidgetType, hoverTooltip, keymap, placeholder, drawSelection, tooltips, showTooltip, rectangularSelection,
@@ -69,7 +70,9 @@ export interface ConsoleHost {
 const MAX_TIP_ITEMS = 15;
 const MAX_CELLS = 300;
 
-type ExportCell = { n: number; code: string; output: string; failed: boolean; undone: boolean; hidden: boolean; secs?: number };
+type ExportCell = { n: number; code: string; output: string; /** the output as static HTML (for the report) */ html: string; failed: boolean; undone: boolean; hidden: boolean; secs?: number;
+                    /** pictures of the network in its output (saveState, snapshot), as HTML */
+                    pictures: string[] };
 
 interface Cell {
   root: HTMLElement;
@@ -566,15 +569,22 @@ export class Console {
   }
 
   private exportCell(c: HTMLElement): ExportCell {
-    const code = [...c.querySelectorAll(".cell-code .code-line")].map((l) => l.textContent ?? "").join("\n");
+    const code = c.classList.contains("md-cell") ? c.querySelector<HTMLElement>(".cell-code")?.dataset.code ?? ""
+      : [...c.querySelectorAll(".cell-code .code-line")].map((l) => l.textContent ?? "").join("\n");
     const o = c.querySelector<HTMLElement>(".cell-out");
-    const output = o ? [...o.children].map((x) => {
+    const pictures = [...(o?.querySelectorAll(".inline-pictures .tile") ?? [])].map((f) => {
+      const copy = f.cloneNode(true) as HTMLElement;      // a picture only: not a button in the copy
+      for (const a of ["role", "tabindex", "aria-label", "title"]) copy.removeAttribute(a);
+      return copy.outerHTML;
+    });
+    const blocks = o ? [...o.children].filter((x) => !x.classList.contains("inline-pictures")) : [];
+    const output = blocks.map((x) => {
       const full = x.querySelector(".error-full");
       if (x.classList.contains("out-run")) return runText(x as HTMLElement);
       return full ? full.textContent : (x as HTMLElement).innerText ?? x.textContent;
-    }).join("\n") : "";
-    return { n: Number(c.dataset.n), code, output: output.replace(/\n+$/, ""), failed: c.classList.contains("failed"), undone: c.classList.contains("undone"),
-             secs: c.dataset.secs ? Number(c.dataset.secs) : undefined, hidden: c.classList.contains("hidden-move") };
+    }).join("\n");
+    return { n: Number(c.dataset.n), code, output: output.replace(/\n+$/, ""), html: blocks.map(staticHtml).join(""), failed: c.classList.contains("failed"), undone: c.classList.contains("undone"),
+             secs: c.dataset.secs ? Number(c.dataset.secs) : undefined, hidden: c.classList.contains("hidden-move"), pictures };
   }
 
   /** Vim key bindings in the working cell (remembered). */
@@ -661,6 +671,7 @@ export class Console {
 
   private async complete(ctx: CompletionContext): Promise<CompletionResult | null> {
     const before = lineBefore(ctx.state, ctx.pos);
+    if (/^\s*%/.test(before) || isMarkdown(ctx.state.doc.toString())) return null;   // %md and markdown text: not code
     const m = /([A-Za-z_]\w*)?$/.exec(before)!;
     const word = m[1] ?? "";
     const afterDot = before.slice(0, before.length - word.length).endsWith(".");
@@ -990,7 +1001,7 @@ export class Console {
       if (!ok && badge !== "assistant") this.pendFailure(cell, back);
       this.runsThisVisit++;
       if (/\bdemo\(/.test(code)) this.newcomer = false;
-      if (ok && !hidden && !badge) await this.startLive(cell, code);
+      if (ok && !hidden && !badge && !isMarkdown(code)) await this.startLive(cell, code);
       this.nextHint();
       if (this.watched.size) await this.runWatched();
       else this.host.afterRun?.();
@@ -1053,8 +1064,24 @@ export class Console {
     };
     const src = el("div", "cell-code echo");
     src.dataset.code = code;
-    src.append(this.renderCode(code));
-    src.title = "Double-click to edit";
+    const md = isMarkdown(code);
+    if (md) {
+      // a %md cell: its text formatted, no code; clicking it (not a link or node chip in it) edits it
+      root.classList.add("md-cell");
+      src.classList.add("w-markdown");
+      src.append(markdown(code.replace(/^.*\n?/, "")));
+      const chip = (ev: Event): Item[] | null => {
+        const t = (ev.target as HTMLElement).closest?.(".md-el") as HTMLElement | null;
+        return t ? [[t.dataset.k as "n" | "e", Number(t.dataset.id)]] : null;
+      };
+      src.addEventListener("mouseover", (ev) => { const it = chip(ev); if (it) this.host.hover(it, ev.target as HTMLElement, ev); });
+      src.addEventListener("mouseout", (ev) => { if (chip(ev)) this.host.hover(null, null, null); });
+      src.addEventListener("click", (ev) => {
+        const it = chip(ev);
+        if (it) this.host.click(it, ev);
+        else if (!(ev.target as HTMLElement).closest("a") && !window.getSelection()?.toString()) this.edit(src.dataset.code!);
+      });
+    } else src.append(this.renderCode(code));
     src.addEventListener("click", (ev) => {
       // a hidden cell: clicking its line shows it again
       if (!root.classList.contains("minimized")) return;
@@ -1106,7 +1133,7 @@ export class Console {
     };
     const setHidden = (h: boolean) => {
       root.classList.toggle("minimized", h);
-      src.title = h ? "Folded: click to unfold" : "Double-click to edit";
+      src.title = h ? "Folded: click to unfold" : md ? "Click to edit" : "Double-click to edit";
     };
     setHidden(false);
     actions.append(editBtn, rerun, copyCode, copyOut, watch, pin, del);
@@ -1572,6 +1599,22 @@ export class Console {
     const grow = new ResizeObserver(() => this.scroll());
     grow.observe(d);
     setTimeout(() => grow.disconnect(), 3000);
+    return d;
+  }
+
+  /** A row in the output for pictures of the network (saveState, snapshot): pictures in a row
+   *  share it. A state saved again drops its older pictures (they would load the new version). */
+  pictureBlock(state?: string): HTMLElement {
+    if (state !== undefined && this.graph) {
+      for (const f of this.out.querySelectorAll<HTMLElement>(`.inline-pictures[data-gid="${this.graph.gid}"] .tile`))
+        if (f.dataset.state === state) f.remove();
+      for (const r of this.out.querySelectorAll(".inline-pictures:empty")) r.remove();
+    }
+    const last = this.target().lastElementChild as HTMLElement | null;
+    if (last?.classList.contains("inline-pictures") && last.dataset.at === this.atAttr()) return last;
+    const d = el("div", "result inline-pictures");
+    if (this.graph) d.dataset.gid = String(this.graph.gid);
+    this.append(d);
     return d;
   }
 
@@ -2126,6 +2169,48 @@ export function renderSeg(s: Seg): Node {
   return span;
 }
 
+/** An output block as static HTML for the report: no controls or handlers, folded parts
+ *  shown (tables whole, runs and tracebacks behind <details>), numbers marked for alignment. */
+function staticHtml(x: Element): string {
+  let c = x.cloneNode(true) as HTMLElement;
+  const canvases = x.querySelectorAll("canvas");
+  c.querySelectorAll("canvas").forEach((cv, i) => {      // a cloned canvas is blank: its picture instead
+    const img = el("img") as HTMLImageElement;
+    img.src = canvases[i].toDataURL();
+    img.style.cssText = cv.style.cssText;
+    cv.replaceWith(img);
+  });
+  const more = c.classList.contains("out-run") ? c.querySelector(".run-more") : null, first = c.firstElementChild;
+  if (more && first) {        // a collapsed run (outruns.ts): its first line and a note, the rest when opened
+    const rest = [...more.children];
+    const same = rest.every((l) => l.textContent === first.textContent);
+    const d = el("details", "out-run"), sum = el("summary");
+    sum.append(first, Object.assign(el("span", "run-note"), { textContent: same ? ` ×${rest.length + 1}` : ` … ${rest.length} similar lines` }));
+    d.append(sum, ...rest);
+    c = d;
+  }
+  for (const f of c.querySelectorAll(".error-full")) {
+    const d = el("details"), sum = Object.assign(el("summary"), { textContent: "details" });
+    f.replaceWith(d);
+    f.removeAttribute("hidden");
+    d.append(sum, f);
+  }
+  c.querySelectorAll("script, button, .col-grip, .list-toggle, .tbl-short, .list-short").forEach((e) => e.remove());
+  for (const e of [c, ...c.querySelectorAll("*")]) {
+    e.classList.remove("collapsed", "hot", "linked", "line-hot");
+    for (const a of [...e.attributes]) if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) e.removeAttribute(a.name);
+  }
+  for (const t of c.querySelectorAll("table.out-tbl")) {
+    const rows = t.querySelectorAll("tbody tr").length;
+    for (const td of t.querySelectorAll("td")) if (/^\s*[-−–]?[\d,]*\.?\d+(e[-+]?\d+)?%?\s*$/i.test(td.textContent ?? "")) td.classList.add("num");
+    if (rows > 25) {
+      t.closest(".tbl-box")?.classList.add("long");
+      t.prepend(Object.assign(el("caption"), { textContent: `${rows} rows` }));
+    }
+  }
+  return c.outerHTML;
+}
+
 /** A color in the output: a small square of it; hovering gives its rgb
  *  value and name. Its text stays in the page (hidden), so copying works. */
 function renderSwatch(s: Extract<Seg, { col: unknown }>): HTMLElement {
@@ -2452,4 +2537,9 @@ export function scriptCells(text: string): string[] | null {
   const parts = text.split(/^#\s*%%.*$/m);
   if (parts.length < 2) return null;
   return parts.map((p) => p.replace(/^\s*\n|\s+$/g, "")).filter((p) => p.split("\n").some((l) => l.trim() && !l.trim().startsWith("#")));
+}
+
+/** A markdown cell: its first line is `%md` (py compiler.as_script runs it as comments). */
+export function isMarkdown(code: string): boolean {
+  return /^[ \t]*%md[ \t]*(\n|$)/.test(code);
 }

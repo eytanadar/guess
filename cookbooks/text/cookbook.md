@@ -353,8 +353,8 @@ Run it on a few thresholds before trusting a split.
 ```python
 makeFromGDF("vis-papers.gdf")
 removeDisconnected();
-[(n, n.indegree, n.cites, n.title[:50]) for n in sortBy(indegree)[-5:]] >> table(columns=["paper", "indegree", "cites", "title"])
-[(n, round(n.pagerank, 3), n.title[:50]) for n in sortBy(pagerank)[-5:]] >> table(columns=["paper", "pagerank", "title"])
+[(n, n.indegree, n.cites, n.title[:50]) for n in highest(indegree, 5)] >> table(columns=["paper", "indegree", "cites", "title"])
+[(n, round(n.pagerank, 3), n.title[:50]) for n in highest(pagerank, 5)] >> table(columns=["paper", "pagerank", "title"])
 ```
 
 **How it works.** Edges run from the citing paper to the cited one, so
@@ -404,7 +404,7 @@ theory = [paper["Kant 1996"], paper["Rosenstiehl 1986"], paper["Chrobák 1995"]]
 design = [paper["Herman 2000"], paper["Wongsuphasawat 2017"], paper["Doncheva 2012"]]
 rankFromPreferences([(a, b) for a in theory for b in design], smooth=0.1)
 rank >> color(blue, red, midpoint=0.49)
-[(n, round(n.rank, 2), n.title[:50]) for n in sortBy(rank)[-8:]] >> table(columns=["paper", "rank", "title"])
+[(n, round(n.rank, 2), n.title[:50]) for n in highest(rank, 8)] >> table(columns=["paper", "rank", "title"])
 [(n, round(n.rank, 2), n.title[:50]) for n in sortBy(rank)[:8]] >> table(columns=["paper", "rank", "title"])
 ```
 
@@ -690,7 +690,7 @@ cocitation()
 remove(shared < 5);
 removeDisconnected();
 louvainClusters()
-[{"papers": len(grp), "most cited": sortBy(grp, cites)[-3:]} for grp in groupBy(louvain_class)[:5]] >> table
+[{"papers": len(grp), "most cited": highest(cites, 3, grp)} for grp in groupBy(louvain_class)[:5]] >> table
 ```
 
 **How it works.** `cocitation()` opens a new graph on the same papers,
@@ -739,7 +739,7 @@ len(crowded)
 for p in crowded: remove(p)
 project(kind, "author")
 removeDisconnected();
-sortBy(affiliations)[-5:] >> table(affiliations, degree)
+highest(affiliations, 5) >> table(affiliations, degree)
 ```
 
 **How it works.** `makeFromTwoMode(file, "paper", "author")` reads one
@@ -769,7 +769,7 @@ people in it and who wrote with whom.
 ```python
 makeFromBibTeX("vis-papers.bib")
 papers >> size(4, 24)
-sortBy(weight)[-3:] >> table(weight)
+highest(weight, 3) >> table(weight)
 ```
 
 **How it works.** `makeFromBibTeX(file)` makes a node for each author and
@@ -1165,7 +1165,7 @@ def until(y):
 def front(name):
     g.nodes.labelvisible = false
     members = (leiden_class == fronts[name])
-    for n in sortBy(members, indegree)[-6:]: n.labelvisible = true
+    for n in highest(indegree, 6, members): n.labelvisible = true
     center(members)
 
 def main_path(on):

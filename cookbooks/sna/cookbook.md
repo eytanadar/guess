@@ -149,7 +149,7 @@ disagree.
 
 ```python
 makeFromGDF("karate.gdf")
-[(n, n.degree, round(n.betweenness, 1), round(n.eigenvector, 3)) for n in sortBy(betweenness)[-5:]] >> table(columns=["member", "degree", "betweenness", "eigenvector"])
+[(n, n.degree, round(n.betweenness, 1), round(n.eigenvector, 3)) for n in highest(betweenness, 5)] >> table(columns=["member", "degree", "betweenness", "eigenvector"])
 ```
 
 **How it works.** Each measure models a different idea of importance.
@@ -168,7 +168,7 @@ gives every node a free amount β as well, so it works on any network:
 ```python
 f = katzCentrality(alpha=0.1)
 f.limit                                   # alpha must stay below this: 1/κ₁
-sortBy(katz)[-3:] >> table(katz)
+highest(katz, 3) >> table(katz)
 ```
 
 With α near 0 it ranks almost by degree; as α approaches the limit it
@@ -4128,7 +4128,7 @@ makeFromGDF("adamic-glance.gdf")
 reciprocity()
 mutualEdges().color = red
 triadCensus()
-{"top authorities": sortBy(authority)[-3:], "top hubs": sortBy(hub)[-3:]} >> table
+{"top authorities": highest(authority, 3), "top hubs": highest(hub, 3)} >> table
 ```
 
 **How it works.** *Reciprocity* is the share of directed ties returned.
@@ -4150,7 +4150,7 @@ ties that agree with the ladder in `.agreement`:
 
 ```python
 rankNodes(endorsements=true).agreement    # 0.65 of the links agree with the ladder
-sortBy(rank)[-3:] >> table(rank)   # the top: Wonkette, JuanCole, BlogJohnKerry
+highest(rank, 3) >> table(rank)   # the top: BlogJohnKerry, JuanCole, Wonkette
 ```
 
 Raw counts mostly reflect how many ties each blog has. To see which triads
@@ -5054,7 +5054,7 @@ adoptionCurve(adopted)
 adoptionThresholds(adopted)
 [(n, n.adopted, n.threshold, n.indegree) for n in g.nodes if n.adopter_type == "late, low threshold"] >> table
 adoptionInfluence(adopted, window=3)
-[(n, n.adopted, n.infectiousness, n.indegree) for n in sortBy(infectiousness)[-5:]] >> table
+[(n, n.adopted, n.infectiousness, n.indegree) for n in highest(infectiousness, 5)] >> table
 ```
 
 **How it works.** `adopted` is the month each of 120 clinicians first
@@ -5565,7 +5565,7 @@ makeFromGDF("florentine.gdf")
 kkLayout()
 name >> label
 heatMap(Medici)
-[(n, n.degree, round(n.betweenness, 1), round(n.constraint, 2)) for n in sortBy(betweenness)[-4:]] >> table(columns=["family", "degree", "betweenness", "constraint"])
+[(n, n.degree, round(n.betweenness, 1), round(n.constraint, 2)) for n in highest(betweenness, 4)] >> table(columns=["family", "degree", "betweenness", "constraint"])
 ```
 
 The heat map colors families by marriage distance from the Medici. Eleven

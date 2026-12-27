@@ -1383,3 +1383,16 @@ body.carrying, body.carrying * { cursor: copy !important; user-select: none; }
 
 .graph canvas.minimap { position: absolute; left: auto; top: auto; right: 10px; bottom: 10px; z-index: 6; width: 180px; height: 130px; cursor: crosshair; touch-action: none;
   background: color-mix(in srgb, var(--panel) 96%, transparent); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }
+/* a %md cell: formatted text in the log, no code and no output arrow; clicking it edits it */
+.md-cell .cell-code { font-family: system-ui, sans-serif; white-space: normal; cursor: pointer; max-width: none; }
+.md-cell .cell-code > :last-child { margin-bottom: 0; }
+/* pictures of the network in the log (saveState, snapshot), side by side */
+.inline-pictures { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0; }
+.inline-pictures .tile { width: 120px; }
+.inline-pictures .tile figcaption { flex-wrap: wrap; }
+.inline-pictures.stale .tile { pointer-events: none; cursor: default; }
+/* %md headings: # is largest (the dashboard's markdown widget keeps its compact sizes) */
+.md-cell .cell-code h3 { font-size: 1.45em; margin: 6px 0 4px; }
+.md-cell .cell-code h4 { font-size: 1.25em; margin: 5px 0 3px; }
+.md-cell .cell-code h5 { font-size: 1.1em; }
+.md-cell .cell-code h6 { font-size: 1em; margin: 4px 0; }

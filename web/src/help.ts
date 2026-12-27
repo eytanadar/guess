@@ -103,7 +103,56 @@ export function searchRecipes(q: string, recipes: Recipe[], limit = 8): Recipe[]
 
 export interface HelpHost {
   insert(code: string): void;
-  run(code: string): void;
+  /** may resolve false when the code failed: a block's later statements then don't run */
+  run(code: string): void | Promise<boolean>;
+}
+
+/** Split Python into its top-level statements, one console cell each. Compound
+ *  statements stay whole (with else/elif/except/finally and decorators), as do
+ *  statements spanning lines in brackets, strings or after a backslash; comments
+ *  go with the statement below them; blank lines are dropped. */
+export function splitStatements(code: string): string[] {
+  const cells: string[][] = [];
+  let comments: string[] = [];
+  let depth = 0;          // open brackets
+  let quote = "";         // the open string's delimiter
+  let backslash = false;
+  let decorated = false;
+  for (const line of code.split("\n")) {
+    const t = line.trim();
+    if (depth || quote || backslash) cells[cells.length - 1].push(line);
+    else if (!t) continue;
+    else if (t.startsWith("#")) {
+      comments.push(line);
+      continue;
+    } else {
+      const joins = cells.length && (/^\s/.test(line) || decorated || /^(else|elif|except|finally)\b/.test(t));
+      if (joins) cells[cells.length - 1].push(...comments, line);
+      else cells.push([...comments, line]);
+      comments = [];
+      decorated = t.startsWith("@");
+    }
+    let i = 0;
+    for (; i < line.length; i++) {
+      const c = line[i];
+      if (quote) {
+        if (c === "\\") i++;
+        else if (line.startsWith(quote, i)) {
+          i += quote.length - 1;
+          quote = "";
+        }
+      } else if (c === "#") break;
+      else if (c === '"' || c === "'") {
+        quote = line.startsWith(c.repeat(3), i) ? c.repeat(3) : c;
+        i += quote.length - 1;
+      } else if ("([{".includes(c)) depth++;
+      else if (")]}".includes(c)) depth = Math.max(0, depth - 1);
+    }
+    backslash = i >= line.length && line.endsWith("\\") && quote.length !== 3;
+    if (quote.length === 1 && !backslash) quote = "";      // an unclosed '…' ends with its line
+  }
+  if (comments.length) cells.length ? cells[cells.length - 1].push(...comments) : cells.push(comments);
+  return cells.map((c) => c.join("\n"));
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
@@ -601,13 +650,21 @@ export class HelpPanel {
       run.className = "go";
       run.textContent = "▶ Run";
       run.title = before.length ? "Run in GUESS (with this recipe's earlier blocks, if not run yet)" : "Run in GUESS";
-      run.onclick = () => {
+      run.onclick = async () => {
         const todo = [...before.filter((b) => !ran.has(b.pre)), { pre, mark }];
-        for (const b of todo) {
-          ran.add(b.pre);
-          b.mark.textContent = "✓ ran";
+        for (const b of todo) ran.add(b.pre);           // claimed now, so a second click doesn't queue them again
+        for (const [i, b] of todo.entries()) {
+          b.mark.textContent = "running…";
+          for (const cell of splitStatements(code(b.pre)))
+            if ((await this.host.run(cell)) === false) {
+              for (const u of todo.slice(i)) {
+                ran.delete(u.pre);
+                u.mark.textContent = "";
+              }
+              return;
+            }
+          b.mark.textContent = "✓ ran";                  // only once its cells have all finished
         }
-        this.host.run(todo.map((b) => code(b.pre)).join("\n"));
       };
       const ins = doc.createElement("button");
       ins.textContent = "Insert";

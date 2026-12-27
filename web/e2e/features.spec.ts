@@ -2384,7 +2384,7 @@ test("manual in Help: outline, search, a section at its anchor, Run on its code"
   const bar = page.frameLocator("#side-help iframe.help-book").locator("h2#nodes-edges-and-fields ~ .guess-run").first();
   await bar.getByRole("button", { name: "Run" }).click();
   await expect(bar.locator(".ran")).toHaveText("✓ ran");
-  await expect(page.locator(".cell").last()).toContainText("freq.min");
+  await expect(page.locator(".cell", { hasText: "freq.min" })).not.toHaveCount(0);
   // search: headings and text
   await page.locator("#side-help .help-book-back").click();
   await page.locator(".help-search").fill("opening guess");
@@ -2395,6 +2395,43 @@ test("manual in Help: outline, search, a section at its anchor, Run on its code"
   await expect.poll(loc).toBe("#opening-guess");
   await expect(page.locator("#side-help iframe.help-book")).toHaveCount(1);
   await expect(bar.locator(".ran")).toHaveText("✓ ran");                     // same page: not reloaded
+  expect(errors).toEqual([]);
+});
+
+test("Run in the cookbook reader: a cell per statement, and a failure stops the rest", async ({ page }) => {
+  test.skip(!existsSync("../cookbooks/build/GUESS-for-biology.html"), "cookbooks not built");
+  const errors = await boot(page, "/app/?cookbook=biology&recipe=find-modules-and-name-them-intermediate");
+  const split = await page.evaluate(async () => {
+    const { splitStatements } = await import("/src/help.ts" as string);
+    return splitStatements([
+      "# a comment goes with its statement", "x = 1", "", "for i in range(3):", "    x += i", "",
+      "if x:", "    pass", "else:", "    x = 0", "@d", "def f(a,", "      b):", "    return '''", "", "'''",
+      "y = (1 +", "     2)  # (", "z = 1 + \\", "    2", "try:", "    pass", "except Exception:", "    pass", "finally:", "    pass",
+      "s = 'a#(' ; t = \"]\"", "# trailing",
+    ].join("\n"));
+  });
+  expect(split).toEqual([
+    "# a comment goes with its statement\nx = 1", "for i in range(3):\n    x += i", "if x:\n    pass\nelse:\n    x = 0",
+    "@d\ndef f(a,\n      b):\n    return '''\n\n'''", "y = (1 +\n     2)  # (", "z = 1 + \\\n    2",
+    "try:\n    pass\nexcept Exception:\n    pass\nfinally:\n    pass", "s = 'a#(' ; t = \"]\"\n# trailing",
+  ]);
+  // the recipe's second block (a multi-line call, a loop: six statements) runs after its first (four)
+  const seq = () => page.evaluate(() => Number([...document.querySelectorAll<HTMLElement>(".cell")].pop()?.dataset.seq ?? 0));
+  const bars = page.frameLocator("#side-help iframe.help-book").locator("h2#find-modules-and-name-them-intermediate ~ .guess-run");
+  let before = await seq();
+  await bars.nth(1).getByRole("button", { name: "Run" }).click();
+  await expect(bars.nth(0).locator(".ran")).toHaveText("✓ ran");
+  await expect.poll(seq, { timeout: 60_000 }).toBe(before + 10);
+  await expect(page.locator(".cell").last()).toContainText("top term");
+  expect(await page.locator(".cell").nth(-2).textContent()).toContain("rows.append(");    // the loop, whole
+  // a failing statement stops the rest, and the block isn't marked as run
+  await page.frameLocator("#side-help iframe.help-book").locator("h2#find-modules-and-name-them-intermediate ~ div.sourceCode pre").first()
+    .evaluate((pre) => (pre.textContent = "ok_before = 1\nno_such_name_zz\nnot_after = 2"));
+  await bars.nth(0).getByRole("button", { name: "Run" }).click();
+  await expect(bars.nth(0).locator(".ran")).toHaveText("");
+  await expect(page.locator(".cell", { hasText: "ok_before" })).toHaveCount(1);
+  await page.waitForTimeout(1000);
+  await expect(page.locator(".cell", { hasText: "not_after" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

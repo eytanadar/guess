@@ -95,7 +95,7 @@ def build(vol, fmts, force=False):
         args = list(FORMATS[fmt])
         if fmt == "html":   # this book's own header: its PDF and EPUB
             i = args.index("--include-before-body") + 1
-            args[i] = nav_file("../../", "cookbooks", [("PDF", f"GUESS-for-{vol}.pdf"), ("EPUB", f"GUESS-for-{vol}.epub")], name=f"cookbook-{vol}")
+            args[i] = nav_file("../../", "cookbooks", [("PDF", f"GUESS-for-{vol}.pdf"), ("EPUB", f"GUESS-for-{vol}.epub")], name=f"cookbook-{vol}", app=f"cookbook={vol}")
         cmd = ["pandoc", str(src), "-o", str(out), "--resource-path", f"{BOOKS / vol}:{ROOT}",
                *COMMON, *args, *extra]
         print(f"  {out.relative_to(ROOT)}")

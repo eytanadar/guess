@@ -2,11 +2,11 @@ import { Minimap } from "./minimap";
 import { SETTINGS_EVENT, Tethers } from "./tethers";
 import "@fontsource/jetbrains-mono/400.css";
 import "./style.css";
-import { Console, colorExpr, groupTip, scriptCells, type Item } from "./console";
+import { Console, colorExpr, groupTip, isMarkdown, scriptCells, type Item } from "./console";
 import type { FigureOpts, DragContext, EdgeRec, FromWorker, Info, LegendEntry, LegendRec, NodeRec, PeekInfo, ToWorker } from "./protocol";
 import { installCarry } from "./carry";
 import { Renderer, type DragBehaviour, type DragFrame, type Hit } from "./renderer";
-import { Dock } from "./dock";
+import { Dock, markdown } from "./dock";
 import { HistoryPanel, type HistoryStep } from "./history";
 import { ClusterTool, type ClusterInfo } from "./cluster";
 import { Tour } from "./tour";
@@ -1569,7 +1569,11 @@ function handle(m: FromWorker) {
       onUi(m);
       break;
     case "tiles":
-      dock.tiles(m);
+      if (m.inline) {
+        term.outAt = m.at;
+        const a = renderer.toWorld(0, 0), b = renderer.toWorld(renderer.app.screen.width, renderer.app.screen.height);
+        dock.tilesInline(m, term.pictureBlock(m.tiles[0]?.state), m.view ? [a.x, b.x, a.y, b.y] : undefined);
+      } else dock.tiles(m);
       break;
     case "chart":
       if (m.inline) dock.chartInline(m, term.chartBlock(m.id));
@@ -3924,6 +3928,10 @@ async function exportNotebook() {
   }];
   for (const c of term.cellsForExport()) {
     if (c.undone) continue;
+    if (isMarkdown(c.code)) {
+      cells.push({ cell_type: "markdown", metadata: {}, source: c.code.replace(/^.*\n?/, "") });
+      continue;
+    }
     cells.push({
       cell_type: "code", execution_count: c.n, metadata: {},
       source: c.code.split("\n").map((l, i, a) => (i < a.length - 1 ? l + "\n" : l)),
@@ -3936,7 +3944,8 @@ async function exportNotebook() {
   download("guess.ipynb", new Blob([JSON.stringify(nb, null, 1)], { type: "application/x-ipynb+json" }));
 }
 
-async function exportReport() {
+/** The report: a self-contained HTML page (light, whatever the app's theme). */
+async function reportHtml(): Promise<string> {
   const png = await renderer.exportImage("png");
   const about = await request<{ source: string; runtime: string; nodes: number; edges: number; meanDegree: number; maxDegree: number; degrees: string }>(
     (id) => ({ type: "query", id, what: "about" }));
@@ -3944,25 +3953,52 @@ async function exportReport() {
   const legendCopy = $("#legends").cloneNode(true) as HTMLElement;
   for (const b of legendCopy.querySelectorAll(".legend-close, .legend-fold")) b.remove();   // no buttons in the report
   const legends = legendCopy.innerHTML;
-  const css = getComputedStyle(document.documentElement);
-  const v = (n: string) => css.getPropertyValue(n).trim();
-  const cells = term.cellsForExport().filter((c) => !c.undone && !c.hidden).map((c) => `<section class="cell${c.failed ? " failed" : ""}"><div class="n">[${c.n}]${c.secs != null ? `<br>${c.secs}s` : ""}</div><pre class="code">${esc(c.code)}</pre>${c.output ? `<pre class="out">${esc(c.output)}</pre>` : ""}</section>`).join("\n");
+  const md = (code: string) => {        // a %md cell: its text formatted (markdown() builds elements, never parses HTML)
+    const d = document.createElement("div");
+    d.append(markdown(code.replace(/^.*\n?/, "")));
+    return d.innerHTML;
+  };
+  const cells = term.cellsForExport().filter((c) => !c.undone && !c.hidden).map((c) => isMarkdown(c.code)
+    ? `<section class="cell md"><div class="n"></div><div class="text">${md(c.code)}</div></section>` : `<section class="cell${c.failed ? " failed" : ""}"><div class="n">[${c.n}]${c.secs != null ? `<br>${c.secs}s` : ""}</div><pre class="code">${esc(c.code)}</pre>${c.html ? `<div class="out">${c.html}</div>` : ""}${c.pictures.length ? `<div class="pics">${c.pictures.join("")}</div>` : ""}</section>`).join("\n");
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GUESS report</title>
-<style>body{font:15px system-ui,sans-serif;max-width:980px;margin:24px auto;padding:0 16px;color:${v("--text")};background:${v("--bg")}}
-h1{font-size:22px}figure{margin:0;position:relative;border:1px solid ${v("--border")};border-radius:8px;overflow:hidden}figure img{display:block;width:100%}
-.legends{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:8px}.legend{background:${v("--legend-bg")};border:1px solid ${v("--border")};border-radius:6px;padding:6px 9px;font-size:12px}
+<style>:root{--text:#1f1f1d;--bg:#fff;--panel:#f6f6f4;--border:#dddcd7;--muted:#6d6c66;--echo:#3b3a36;--error:#c62828;--legend-bg:rgba(255,255,255,.92);--link-node:#1d4ed8;--link-edge:#7c3aed}
+body{font:15px system-ui,sans-serif;max-width:980px;margin:24px auto;padding:0 16px;color:var(--text);background:var(--bg)}
+h1{font-size:22px}figure{margin:0;position:relative;border:1px solid var(--border);border-radius:8px;overflow:hidden}figure img{display:block;width:100%}
+.legends{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:8px}.legend{background:var(--legend-bg);border:1px solid var(--border);border-radius:6px;padding:6px 9px;font-size:12px}
 .legend-row{display:flex;align-items:center;gap:7px}.sw{display:inline-block;width:12px;height:12px;background:var(--c);border:1px solid #0005}.sw.round{border-radius:50%}.sw-e{width:18px;height:var(--w);border:0}.ramp{width:160px;height:10px}.ramp-ends{display:flex;justify-content:space-between;font-size:11px}
-.cell{display:grid;grid-template-columns:3.5em 1fr;gap:0 8px;border-top:1px solid ${v("--border")};padding:8px 0}.n{color:${v("--muted")};font:12px ui-monospace,monospace}
-pre{margin:0;font:12.5px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap}.about{margin:0 0 16px;font-size:13px;border-collapse:collapse}.about th{text-align:left;color:${v("--muted")};font-weight:500;padding:2px 14px 2px 0;vertical-align:top}.spark{font-family:ui-monospace,monospace;letter-spacing:-1px}.out{grid-column:2;color:${v("--echo")};margin-top:4px}.failed .out{color:${v("--error")}}</style></head>
+.cell{display:grid;grid-template-columns:3.5em 1fr;gap:0 8px;border-top:1px solid var(--border);padding:8px 0}.n{color:var(--muted);font:12px ui-monospace,monospace}
+pre{margin:0;font:12.5px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap}.about{margin:0 0 16px;font-size:13px;border-collapse:collapse}.about th{text-align:left;color:var(--muted);font-weight:500;padding:2px 14px 2px 0;vertical-align:top}.spark{font-family:ui-monospace,monospace;letter-spacing:-1px}.out{grid-column:2;color:var(--echo);margin-top:4px;font:12.5px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.out .error{color:var(--error)}.md .text{font-size:14px;line-height:1.5}.md .text>:first-child{margin-top:0}.md .text>:last-child{margin-bottom:0}.md code{font:12.5px ui-monospace,monospace;background:var(--panel);padding:0 3px;border-radius:3px}.pics{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.tile{margin:0;width:360px;max-width:100%;border:1px solid var(--border);border-radius:6px;padding:3px}.tile-svg{width:100%;display:block}.tile-edge{stroke:var(--muted);stroke-opacity:.55;stroke-width:.7}.tile figcaption{display:flex;flex-wrap:wrap;gap:4px;font-size:10.5px}.tile figcaption span{color:var(--muted)}.md-table{border-collapse:collapse}.md-table th,.md-table td{border:1px solid var(--border);padding:1px 6px}
+.out summary{cursor:pointer}.out summary>*{display:inline}.run-note,.grp-label,.result.stale{color:var(--muted)}.error-full{margin-top:4px;padding:4px 6px;border-left:2px solid var(--error)}
+.obj.node{color:var(--link-node)}.obj.edge{color:var(--link-edge)}.obj.gone{text-decoration:line-through;opacity:.6}
+.swatch{display:inline-block;position:relative;width:.9em;height:.9em;vertical-align:-.12em;margin:0 1px;border:1px solid var(--border);border-radius:2px;background:linear-gradient(var(--swatch),var(--swatch)),repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/6px 6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.swatch-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.swatch.palette-swatch{width:2.6em;background:var(--swatch)}
+.out-table{display:block;max-width:100%;white-space:normal}.tbl-box{display:block;overflow-x:auto;border:1px solid var(--border);border-radius:4px;width:max-content;max-width:100%}.tbl-box.long{max-height:24em;overflow:auto}
+.out-tbl{border-collapse:collapse;font:inherit}.out-tbl caption{caption-side:top;text-align:left;color:var(--muted);padding:2px 8px;font-family:system-ui,sans-serif;font-size:12px}
+.out-tbl th,.out-tbl td{padding:1px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}.out-tbl td.num{text-align:right;font-variant-numeric:tabular-nums}.out-tbl td:first-child{white-space:nowrap}
+.out-tbl th{position:sticky;top:0;background:var(--panel);font-weight:600;white-space:nowrap}.out-tbl tbody tr:nth-child(even){background:#f7f7f5}
+@media print{.tbl-box,.tbl-box.long{max-height:none;overflow:visible}.out-tbl thead{display:table-header-group}.out-tbl tr{break-inside:avoid}.out-tbl th{position:static}.cell{break-inside:auto}}</style></head>
 <body><h1>GUESS report</h1><p>${esc(new Date().toLocaleString())}</p>
 <table class="about"><tr><th>data</th><td>${esc(about.source)}</td></tr>
 <tr><th>graph</th><td>${about.nodes} nodes, ${about.edges} edges, mean degree ${about.meanDegree}</td></tr>
 <tr><th>degrees</th><td><span class="spark">${esc(about.degrees)}</span> 0 to ${about.maxDegree}</td></tr>
 <tr><th>made with</th><td>GUESS ${esc(VERSION)}, ${esc(about.runtime)}, ${esc(navigator.userAgent)}</td></tr></table><figure><img alt="graph" src="${png}"><div class="legends">${legends}</div></figure><h2>Commands</h2>${cells}</body></html>`;
-  download("guess-report.html", new Blob([html], { type: "text/html" }));
+  return html;
+}
+
+async function exportReport() {
+  download("guess-report.html", new Blob([await reportHtml()], { type: "text/html" }));
+}
+
+async function openReport() {
+  const w = window.open("", "_blank");        // opened now, while the click still counts as a user gesture
+  const url = URL.createObjectURL(new Blob([await reportHtml()], { type: "text/html" }));
+  // not revoked: the tab may be reloaded, and a report is small
+  if (w) w.location.href = url;
+  else window.open(url, "_blank");
 }
 $("#export-notebook").addEventListener("click", () => void exportNotebook());
 $("#export-report").addEventListener("click", () => void exportReport());
+$("#export-report-window").addEventListener("click", () => void openReport());
 
 // ---- movies (startMovie / stopMovie) ---------------------------------------------------
 // WebM or MP4 through MediaRecorder; GIF from frames grabbed off the canvas's stream.
@@ -4079,7 +4115,7 @@ const panelHost: PanelHost = {
 
 const helpPanel = new HelpPanel($("#side-help"), {
   insert: (code) => term.insert(code),
-  run: (code) => void term.submit(code),
+  run: (code) => term.submit(code),
 }, loadHelp);
 const stylePanel = new StylePanel($("#side-style"), panelHost);
 const filterPanel = new FilterPanel($("#side-filter"), panelHost);
@@ -4855,6 +4891,8 @@ if (params.has("cookbook")) {
   const book = params.get("cookbook") || "list", recipe = params.get("recipe");
   void openSide("help", `cookbook:${book}${recipe ? "#" + recipe : ""}`);
 }
+// ?manual opens the manual in Help (&at=<anchor>: at that section)
+if (params.has("manual")) void openSide("help", params.get("at") ? `manual:${params.get("at")}` : "manual");
 
 async function restoreAutosave(): Promise<boolean> {
   const saved = await store.get<string>("autosave");

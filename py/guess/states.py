@@ -7,8 +7,9 @@
     freq[2000] > freq[1999]    edges whose freq grew between the states
 """
 import math
+import sys
 
-from .model import Edge, Field, GSet, GuessError, Node
+from .model import QUIET, Edge, Field, GSet, GuessError, Node
 
 
 def fit_rotation(A, B):
@@ -137,7 +138,59 @@ def install(session):
         Arguments:
             state  the state's name: a string or number (a field stands for its
                    name); saving under an existing name replaces that state"""
-        states[state_name(state)] = Snapshot(g)
+        key = state_name(state)
+        states[key] = Snapshot(g)
+        if not QUIET[0] and _console_call():
+            _picture(states[key], key)
+
+    def _console_call():
+        """True when the command was called by a console cell's own code (not by another
+        command, a script, a watched or live re-run), up to session.pictures times a cell."""
+        return session.pictures > 0 and sys._getframe(2).f_code.co_filename == "<console>"
+
+    def _picture(snap, key=None, live=False, view=False):
+        """A small picture of snap in the console; clicking it loads state key. live: drawn so
+        pointing at a node in it picks out the node in the graph (up to 3000 nodes and edges).
+        view: the page crops it to what the graph view shows."""
+        from .clusterview import state_tile
+        session.pictures -= 1
+        tile = state_tile(snap, "" if key is None else key)
+        del tile["code"]
+        if key is not None:
+            tile.update(code=f"loadState({key!r})", aria=f"Load state {key}", state=str(key))
+        # an image (PNG), coordinates rounded (a 120 px picture), so the message stays small
+        image = not live or len(tile["nids"]) + len(tile["edges"]) // 2 > 3000
+        if image:
+            tile["nodes"] = [round(v, 1) if i % 4 < 3 else v for i, v in enumerate(tile["nodes"])]
+            del tile["nids"]                    # nodes in a PNG can't be pointed at
+            step = -(-len(tile["edges"]) // 10000)   # at most ~5000 edges: more is a grey blur at this size
+            tile["edges"] = [v for k in range(0, len(tile["edges"]), 2 * step) for v in tile["edges"][k:k + 2]]
+        session._snap_seq = getattr(session, "_snap_seq", 0) + 1
+        session.emit({"type": "tiles", "id": f"snapshot:{session._snap_seq}", "title": "", "inline": True,
+                      "tiles": [tile], **({"images": True} if image else {}), **({"view": True} if view else {})})
+
+    def snapshot(name=None, live=False, view=False):
+        """Puts a small picture of the network as it is now into the console.
+        With a name it also saves the state (as saveState does), and clicking
+        the picture loads it again.
+
+        Arguments:
+            name  save the state under this name too (default: just the
+                  picture)
+            live  true draws it so pointing at a node in it picks out the
+                  same node in the graph (up to 3000 nodes and edges;
+                  bigger networks stay a plain image)
+            view  true shows only what the graph view shows now (after
+                  zooming in, that region, in the view's shape); with a
+                  name the whole state is still saved
+
+        Example: snapshot("before"); snapshot(live=true); snapshot(view=true)"""
+        key = None
+        if name is not None:
+            key = state_name(name)
+            states[key] = Snapshot(g)
+        if _console_call():
+            _picture(states[key] if key is not None else Snapshot(g), key, live, view)
 
     def loadState(state):
         """Loads a state saved with saveState: restores which nodes and edges
@@ -651,7 +704,7 @@ def install(session):
         session.flush()                  # the display has the live graph first: the right side marks changes from it
         session.emit({"type": "split", "right": str(right), "left": None if left is None else str(left)})
 
-    for fn in (saveState, loadState, morph, layoutStates, recenter, getStates, scratch, shownOnly, analyzeStates,
+    for fn in (saveState, snapshot, loadState, morph, layoutStates, recenter, getStates, scratch, shownOnly, analyzeStates,
                sideBySide):
         session.register_command(fn.__name__, fn)
     for key in timing:

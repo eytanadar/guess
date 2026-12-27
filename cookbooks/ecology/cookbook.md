@@ -66,7 +66,7 @@ food-web picture.
 makeNicheModel(40, 0.12, seed=1)
 trophicLevels()
 [(grp[0].role, len(grp)) for grp in groupBy(role)] >> table(columns=["role", "species"])
-[(n, round(n.trophic, 2), n.role, n.indegree, n.outdegree, round(n.omnivory, 2)) for n in sortBy(trophic)[-3:]] >> table(columns=["species", "trophic", "role", "prey", "predators", "omnivory"])
+[(n, round(n.trophic, 2), n.role, n.indegree, n.outdegree, round(n.omnivory, 2)) for n in highest(trophic, 3)] >> table(columns=["species", "trophic", "role", "prey", "predators", "omnivory"])
 ```
 
 **How it works.** `role` classifies species as *basal* (eats nothing in
@@ -170,7 +170,7 @@ for n in g.nodes:
                 gone += 1
                 changed = True
     n.cascade = gone - 1
-sortBy(cascade)[-5:] >> table(cascade, degree)
+highest(cascade, 5) >> table(cascade, degree)
 cascade >> size(6, 30)
 g.edges.color = "90,90,90,60"           # light edges, so the sizes show
 ```

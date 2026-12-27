@@ -21,19 +21,19 @@ test("repeated lines collapse to one with a count; Copy output copies them all",
 
 test("lines that differ in their numbers collapse; another kind of line ends the run", async ({ page }) => {
   await boot(page);
-  await run(page, 'for k in range(20):\n    print("step", k)\nprint("warning: odd")\nfor n in [v1, v2, v3, v4]:\n    print("node", n)');
+  await run(page, 'for k in range(20):\n    print("step", k)\nprint("warning: odd")\nfor n in [v1, v2, v3, v4, v5, v6]:\n    print("node", n)\nfor k in range(3):\n    print("few", k)');
   const runs = page.locator(".cell").last().locator(".out-run");
-  await expect(runs).toHaveCount(2);
+  await expect(runs).toHaveCount(2);                                  // three "few" lines stay as they are
   await expect(runs.nth(0).locator(".run-toggle")).toHaveText("… 19 similar lines");
   await expect(page.locator(".cell").last().locator(".cell-out")).toContainText("warning: odd");
   await expect(runs.nth(0)).not.toContainText("warning");
   // linked nodes stay linked, collapsed and expanded
   const nodes = runs.nth(1);
-  await expect(nodes.locator(".run-toggle")).toHaveText("… 3 similar lines");
+  await expect(nodes.locator(".run-toggle")).toHaveText("… 5 similar lines");
   await expect(nodes.locator(".obj.node").first()).toBeVisible();
   await nodes.locator(".run-toggle").click();
   await nodes.locator(".run-more .obj.node").last().hover();
-  await expect(page.locator("#tip")).toContainText("v4");
+  await expect(page.locator("#tip")).toContainText("v6");
 });
 
 test("output of a cell of several lines is labelled with its line, and hovering links them", async ({ page }) => {

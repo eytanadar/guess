@@ -482,7 +482,7 @@ makeFromGDF("transfers-SIMULATED.gdf")
 addNodeField("small_in", INTEGER, 0)
 for n in g.nodes:
     n.small_in = sum(1 for e in n.getInEdges() if 800 <= e.amount < 1000)
-sortBy(small_in)[-3:] >> table(small_in, indegree, outdegree)
+highest(small_in, 3) >> table(small_in, indegree, outdegree)
 mule = sortBy(small_in)[-1]
 showOnly(egoNetwork(mule))
 mule.color = red
