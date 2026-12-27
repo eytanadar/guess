@@ -1176,6 +1176,8 @@ const term = new Console($("#console"), {
   pin: (id, title, onClose) => dock.pane(id, title, "right", onClose),
   unpin: (id) => dock.close(id),
   afterRun: () => {
+    if (document.querySelector("#console .inline-pictures .tile[data-state]"))      // an undo may have taken a state away
+      void request<string[]>((id) => ({ type: "query", id, what: "states" })).then((s) => term.prunePictures(s));
     void tour.afterRun();
     void refreshHints();
     void historyPanel.refresh();

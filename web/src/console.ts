@@ -1602,6 +1602,15 @@ export class Console {
     return d;
   }
 
+  /** Drop the pictures of the current graph's states that are gone (an undone saveState). */
+  prunePictures(states: string[]) {
+    if (!this.graph) return;
+    const keep = new Set(states);
+    for (const f of this.out.querySelectorAll<HTMLElement>(`.inline-pictures[data-gid="${this.graph.gid}"] .tile[data-state]`))
+      if (!keep.has(f.dataset.state!)) f.remove();
+    for (const r of this.out.querySelectorAll(".inline-pictures:empty")) r.remove();
+  }
+
   /** A row in the output for pictures of the network (saveState, snapshot): pictures in a row
    *  share it. A state saved again drops its older pictures (they would load the new version). */
   pictureBlock(state?: string): HTMLElement {

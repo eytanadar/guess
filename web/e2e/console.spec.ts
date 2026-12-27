@@ -669,3 +669,15 @@ test("saveState and snapshot put pictures in the log; clicking one loads its sta
   expect(await lastError(page)).toBeNull();
   expect(errors).toEqual([]);
 });
+
+test("undoing a saveState takes its picture away; other pictures stay", async ({ page }) => {
+  await boot(page);
+  await run(page, "saveState('keep')");
+  await run(page, "snapshot()");
+  await run(page, "saveState('gone')");
+  await expect(page.getByRole("button", { name: "Load state gone" })).toHaveCount(1);
+  await run(page, "undo()");
+  await expect(page.getByRole("button", { name: "Load state gone" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Load state keep" })).toHaveCount(1);
+  await expect(page.locator(".console-out .inline-pictures .tile")).toHaveCount(2);   // keep + the unnamed snapshot
+});
