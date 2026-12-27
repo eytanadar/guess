@@ -175,6 +175,31 @@ CPython and the `.wasm` give identical fits for the same seed. s50, seed 1
 
 The `.wasm` grew from 46.5 KB to 55.5 KB.
 
+SAOM step 4's within-period features (2026-12-26): the kernel's period now
+runs in time order as `_period` does (Gillespie): actors' network rates are
+recomputed at every step, so `rate(outRate)`, `rate(inRate)` and
+`rate(outdegree)` follow the current degrees; composition events (an actor
+joining or leaving at a time in the period) switch actors on and off between
+ministeps; absent actors get no opportunities (network or behaviour, so a
+Behaviour with absent actors runs too) and no ties made or dropped to them.
+Per run it also returns each actor's integrated rate, the behaviour's, and the
+degree rate effects' score parts, which Python used to compute. Nothing in
+SAOM step 4 now needs the Python sampler. Both engines' simulated statistics
+agree at fixed parameters (s50, 2000 runs each, |z| <= 2.3 over all
+statistics, reruns of the largest at 4000 runs within 1.5; tests in
+`test_saom.py` for each feature). s50 fits, seed 1-3, kernel against the
+Python sampler before:
+
+| model | before (Python) | after (kernel) |
+|---|---|---|
+| outdegree + recip + transTrip, 2 joiners and 2 leavers (two mid-period) | 30.7 s | 1.7–2.1 s |
+| outdegree + recip + rate(inRate) | 38.6 s | 1.9–2.0 s |
+| outdegree + recip + rate(outRate) | 49.3 s | 2.1–2.3 s |
+| co-evolution (alcohol) with an actor absent from wave 1, another from wave 3 | 104.8 s | 3.8–4.0 s |
+
+Models without these features keep their speed (1.8–2.1 s). The `.wasm` is
+now 56.7 KB (55.8 KB before).
+
 ### Later
 Event simulators only if larger data make them slow.
 

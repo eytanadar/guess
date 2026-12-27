@@ -297,8 +297,7 @@ def effects(formula, data):
         if t.name == "rate":
             for x in t.args:
                 for it in as_formula(x if isinstance(x, (Term, Formula)) else str(x)):
-                    if it.name in ("outRate", "inRate", "outdegree") and not it.args:
-                        # the degree at each moment: the kernel's fixed rates can't follow it (Python's sampler)
+                    if it.name in ("outRate", "inRate", "outdegree") and not it.args:      # the degree at each moment
                         rates.append((f"rate({it!r})", f"{'in' if it.name == 'inRate' else 'out'}degree effect on rate",
                                       "in" if it.name == "inRate" else "out"))
                         continue
@@ -335,10 +334,6 @@ def effects(formula, data):
         raise GuessError("saom needs at least one effect, e.g. saom(outdegree + recip, waves=...)")
     if data.beh is not None and not bout:
         raise GuessError("Behaviour needs its effects, e.g. Behaviour(drink, linear + quad + avSim)")
-    data.python_only = ("actors join or leave within a period" if data.events and any(data.events) else
-                        "degree rate effects" if any(isinstance(v, str) for _k, _l, v in rates) else
-                        "a Behaviour with absent actors" if data.beh and data.act0 and not all(a.all() for a in data.act0)
-                        else None)
     return rates, out + bout
 
 
@@ -563,17 +558,16 @@ def simulate(data, rates, effs, theta, B, rng, keep=False, score=True, parts=Fal
         J = Jp[:, m]
         got = None
         if not why:
-            act = data.act0[m] if data.act0 else None
-            fx = data.fixed[m] if data.fixed else None
-            if act is not None and not act.all():         # absent all period: no chances, no ties to them
-                fx = (fx if fx is not None else False) | ~(act[:, None] & act[None, :])
-            got = ergmkernel.saom_period(data, effs, theta[k0:], lam if act is None else lam * act, lz, B, data.Y[m],
-                                         bh.waves[m] if bh else None, score, rng, fx)
+            got = ergmkernel.saom_period(data, effs, theta[k0:], lam, lz, B, data.Y[m], bh.waves[m] if bh else None,
+                                         score, rng, data.fixed[m] if data.fixed else None,
+                                         data.act0[m] if data.act0 else None, data.events[m] if data.events else (),
+                                         sum(a for a, k in drates if k == "out"), sum(a for a, k in drates if k == "in"))
         if got is not None:
             ENGINES_RUN.add("kernel")
             X, zr, C, Jk = got
             J[:, k0:] += Jk
-            L, Lz, Dv = np.broadcast_to(lam if act is None else lam * act, (B, n)), lz, np.zeros((B, 0))
+            Dv = C[:, [2 * n + 3 + (k == "in") for _a, k in drates]]
+            C, L, Lz = C[:, :n + 2], C[:, n + 2:2 * n + 2], C[:, 2 * n + 2]
         else:
             _python_sampler(why or "no compiled kernel here (no C compiler, or the page hasn't loaded it yet)")
             X, zr, C, L, Lz, Dv = _period(data, effs, theta[k0:k1], theta[k1:], lam, lz, m, B, rng,
@@ -829,7 +823,7 @@ class Data:
     kind): obs, tie variables observed at both ends (n x n 0/1); fixed, ties structurally fixed
     (bool); post, (where, values) of ties fixed only at the end; act0, actors present at the
     start; events, (time in the period, actor, joins) of actors joining or leaving within it."""
-    beh = obs = fixed = post = act0 = events = python_only = None
+    beh = obs = fixed = post = act0 = events = None
 
     def __init__(self, names, Y, values, edges, labels, waves=None):
         self.names, self.Y, self.n = names, Y, len(names)

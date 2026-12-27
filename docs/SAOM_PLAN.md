@@ -342,9 +342,10 @@ estimates (5 seeds each unless said) as follows.
   20 phase-3 seeds: 0.29-2.0 / 0.69-4.7, rate 2 up to 3.4); after 0.31-0.44 / 0.72-1.00 over 8 fits
   (RSiena: 0.32-0.46 / 0.76-1.07 over 8 fits; 0.31-0.62 / 0.68-1.40 over 30 phase-3 seeds). Models
   without such a pair don't trigger the extra runs.
-- The compiled kernel runs missing data, structural values and composition change at whole waves
-  (absent actors are masked); actors joining or leaving within a period, degree rate effects, and a
-  Behaviour with absent actors fall back to Python's sampler (about 35-40 s for an s50 fit).
+- The compiled kernel runs all of the above (2026-12-26): missing data, structural values,
+  composition change at whole waves and within periods, degree rate effects and a Behaviour with
+  absent actors (docs/WASM_PLAN.md, phase 4). s50 fits that took 31-105 s in Python's sampler take
+  1.7-4 s; both engines' simulated statistics agree within noise.
 - Not yet: RSiena's other composition options (2-4), several behaviours, missing covariate values
   other than mean imputation, creation/maintenance weights of behaviour similarity with missing
   values (they use the imputed values), and GOF that leaves out missing values (saomGOF uses the

@@ -541,6 +541,21 @@ def _zero_mean(J):
     return np.abs(J.mean(0)) <= 4.5 * J.std(0) / math.sqrt(len(J)) + 1e-9
 
 
+def _engines(data, rates, effs, theta, B=1500, seed=1):
+    """simulate on both engines (keep=True): their statistics agree within noise and their score
+    functions have mean 0; {engine: (Z, J, ends, zends)}."""
+    from guess.ergm import use_engine
+    kernel()
+    out = {}
+    for eng in ("kernel", "python"):
+        with use_engine(eng):
+            out[eng] = S.simulate(data, rates, effs, theta, B, np.random.default_rng(seed), keep=True)
+        assert _zero_mean(out[eng][1]).all(), (eng, out[eng][1].mean(0))
+    (a, sa), (b, sb) = ((Z.mean(0), Z.std(0) / math.sqrt(len(Z))) for Z in (out["kernel"][0], out["python"][0]))
+    assert (np.abs(a - b) <= 4.5 * np.hypot(sa, sb)).all(), (a, b)
+    return out
+
+
 def test_missing_ties_and_structural_values():
     """Missing ties are imputed (wave 1: 0, then the last observed value) and left out of the
     statistics on both sides; structural values never change in a period, and values fixed only
@@ -567,25 +582,14 @@ def test_missing_ties_and_structural_values():
     zp = [S._stats(data, rates, effs, m, data.Yend[m][None], None)[0] for m in range(2)]
     o = data.obs[0]
     assert zp[0][0] == (np.abs(data.Yend[0] - data.Y[0]) * o).sum() and zp[0][2] == (data.Yend[0] * o).sum()
-    theta = np.array([6.0, 6.0, -0.8, 0.5])
-    means = {}
-    from guess.ergm import use_engine
-    for eng in ("kernel", "python"):
-        if eng == "kernel":
-            kernel()
-        with use_engine(eng):
-            Z, J, ends, _z = S.simulate(data, rates, effs, theta, 1500, np.random.default_rng(1), keep=True)
+    for eng, (_Z, _J, ends, _z) in _engines(data, rates, effs, np.array([6.0, 6.0, -0.8, 0.5])).items():
         for m, X in enumerate(ends):
             assert (X[:, 1, 2] == 0).all() and (X[:, 3, 4] == 1).all() and (X[:, 6, 0] == 1).all(), (eng, m)
-        assert _zero_mean(J).all(), eng
-        means[eng] = (Z.mean(0), Z.std(0) / math.sqrt(len(Z)))
-    (a, sa), (b, sb) = means["kernel"], means["python"]
-    assert (np.abs(a - b) <= 4.5 * np.hypot(sa, sb)).all(), (a, b)
 
 
 def test_composition_change():
     """Huisman & Snijders' joiners and leavers: no ties before joining, a leaver's ties carried
-    forward, and absent actors neither act nor get ties made or dropped."""
+    forward, and absent actors neither act nor get ties made or dropped; both engines agree."""
     x0, v, _w, data = toy(seed=5)
     rng = np.random.default_rng(5)
     Y = [x0] + [np.where(rng.random((8, 8)) < 0.15, 1 - x0, x0) * (1 - np.eye(8)) for _ in range(2)]
@@ -596,13 +600,25 @@ def test_composition_change():
     assert not data.Y[0][[0, 2]].any() and not data.Y[0][:, [0, 2]].any()   # joiners: 0 before
     assert (data.Y[2][1] == data.Y[1][1]).all() and (data.Y[2][:, 3] == data.Y[1][:, 3]).all()  # leavers: carried
     rates, effs = S.effects("outdegree + recip + rate(egoX(v)) + rate(outRate)", data)
-    assert data.python_only == "actors join or leave within a period"
     theta = np.array([5.0, 5.0, 0.3, 0.15, -0.8, 0.6])
-    Z, J, ends, _z = S.simulate(data, rates, effs, theta, 1500, np.random.default_rng(2), keep=True)
-    assert not ends[0][:, 2].any() and not ends[0][:, :, 2].any()         # actor 2 joins at wave 2
-    assert (ends[1][:, 1] == data.Y[1][1]).all() and (ends[1][:, :, 1] == data.Y[1][:, 1]).all()  # 1 left at 1
-    assert ends[0][:, 0].any() and ends[1][:, 3].any()                    # the mid-period joiner gets ties
-    assert _zero_mean(J).all(), J.mean(0)        # the time-varying rates' scores are unbiased
+    for eng, (_Z, _J, ends, _z) in _engines(data, rates, effs, theta, seed=2).items():
+        assert not ends[0][:, 2].any() and not ends[0][:, :, 2].any(), eng          # actor 2 joins at wave 2
+        assert (ends[1][:, 1] == data.Y[1][1]).all() and (ends[1][:, :, 1] == data.Y[1][:, 1]).all(), eng  # 1 left
+        assert ends[0][:, 0].any() and ends[1][:, 3].any(), eng                     # the mid-period joiner gets ties
+
+
+def test_behaviour_with_absent_actors():
+    """A Behaviour with actors absent at the start or leaving within the period: they neither
+    act nor change; both engines agree."""
+    x, zw, _v, data = behaviour_toy(seed=7)
+    x1 = np.where(np.random.default_rng(7).random(x.shape) < 0.2, 1 - x, x) * (1 - np.eye(8))
+    data.constrain([x, x1], {2: [(1, 1)], 5: [(0, 0.5)]})
+    rates, effs = S.effects("outdegree + recip + simX(z) + Behaviour(z, linear + avSim) + rate(inRate)", data)
+    assert not data.act0[0][2] and data.events == [[(0.5, 5, False)]]
+    theta = np.array([4.0, 3.0, 0.2, -0.9, 0.7, 0.8, 0.1, 1.5])
+    for eng, (_Z, _J, _e, zends) in _engines(data, rates, effs, theta, seed=3).items():
+        assert (zends[0][:, 2] == zw[0][2]).all(), eng                  # absent all period: unchanged
+        assert np.ptp(zends[0][:, 5]) > 0, eng                          # present until halfway: it moves
 
 
 def test_waves_with_absent_actors():
@@ -629,8 +645,7 @@ def test_degree_rate_effects():
     z = S._stats(data, rates, effs, 0, x1[None], None)[0]
     ch = np.abs(x1 - x0).sum(1)
     assert z[1] == ch @ x0.sum(1) and z[2] == ch @ x0.sum(0)
-    _Z, J = S.simulate(data, rates, effs, np.array([3.0, 0.4, -0.2, -0.5]), 1500, np.random.default_rng(3))
-    assert _zero_mean(J).all(), J.mean(0)
+    _engines(data, rates, effs, np.array([3.0, 0.4, -0.2, -0.5]), seed=3)       # the scores have mean 0
 
 
 def test_derivatives_leave_out_cross_period_terms():

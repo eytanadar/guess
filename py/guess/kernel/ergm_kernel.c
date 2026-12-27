@@ -1102,10 +1102,11 @@ typedef struct {
     const int32_t *slot, *par, *beh;  /* slots: type, a, b, data offset; parameters: slot, kind (0 eval, 1 creation,
                                          2 maintenance); behaviour effects: type, data offset */
     const double *data;               /* behaviour mean, range, mean similarity, lo, hi; then the tables */
-    const uint8_t *fixed;             /* n x n: ties that can't change this period (structural, absent actors), or 0 */
+    const uint8_t *fixed;             /* n x n: ties that can't change this period (structural), or 0 */
+    uint8_t *act;                     /* actors present now (composition change) */
     uint64_t *out, *inn;
     int32_t *outdeg, *indeg;
-    double *zr, *zc, *rows, *E, *P;
+    double *zr, *zc, *rows, *E, *P, *lr;
     rng_t R;
 } sa_t;
 
@@ -1227,8 +1228,8 @@ static void sa_net(sa_t *g, int i, const double *theta, double *J) {
             U[j] += theta[p] * e;
         }
     }
-    if (g->fixed)
-        for (int j = 0; j < n; j++) if (j != i && g->fixed[(size_t)i * n + j]) U[j] = -KINF;
+    for (int j = 0; j < n; j++)
+        if (j != i && (!g->act[j] || (g->fixed && g->fixed[(size_t)i * n + j]))) U[j] = -KINF;
     int j = sa_pick(U, n, unif(&g->R), &sum);
     if (J)
         for (int p = 0; p < kn; p++) {
@@ -1281,7 +1282,9 @@ static sa_t *sa_new(const int32_t *spec, const double *data, uint32_t seed_lo, u
     g->zr = kalloc(16 * (size_t)n);
     g->rows = kalloc(8 * ((size_t)g->ns * n + 1));
     g->E = kalloc(8 * ((size_t)g->kn * n + 3 * (size_t)g->kz + 1)); g->P = kalloc(8 * (size_t)n);
-    if (!g->out || !g->outdeg || !g->zr || !g->rows || !g->E || !g->P) return 0;
+    g->lr = kalloc(8 * (size_t)n); g->act = kalloc((size_t)n);
+    if (!g->out || !g->outdeg || !g->zr || !g->rows || !g->E || !g->P || !g->lr || !g->act) return 0;
+    for (int a = 0; a < n; a++) g->act[a] = 1;
     g->inn = g->out + (size_t)n * g->W; g->indeg = g->outdeg + n; g->zc = g->zr + n;
     uint64_t seed = (uint64_t)seed_hi << 32 | seed_lo;
     g->R = (rng_t){{seed ^ 0x9E3779B97F4A7C15ull, seed * 0xBF58476D1CE4E5B9ull + 1, 0x94D049BB133111EBull,
@@ -1291,43 +1294,69 @@ static sa_t *sa_new(const int32_t *spec, const double *data, uint32_t seed_lo, u
 }
 static void sa_free(sa_t *g) {
     if (!g) return;
-    kfree(g->out); kfree(g->outdeg); kfree(g->zr); kfree(g->rows); kfree(g->E); kfree(g->P);
-    kfree(g);
+    kfree(g->out); kfree(g->outdeg); kfree(g->zr); kfree(g->rows); kfree(g->E); kfree(g->P); kfree(g->lr);
+    kfree(g->act); kfree(g);
 }
 
-/* B runs of one period from network x0 (n x n bytes) and behaviour z0 (raw values, or 0): actors
-   get opportunities at rates lam[n] (network) and lz in all (behaviour, uniform over actors) for
-   one unit of time; fixed (n x n bytes, or 0): ties that can't change. theta: the network
-   parameters' weights, then the behaviour's. Per run: the
-   network reached (xout, n x n), behaviour (zout, n), counts (n + 2: network opportunities,
-   behaviour ones, network ones per actor) and, if score, the score functions J (kn + kz). Returns
-   0, -1 if the rates aren't finite, -2 out of memory. */
+/* B runs of one period from network x0 (n x n bytes) and behaviour z0 (raw values, or 0), in time
+   order (Gillespie, as saom.py's _period): present actors get network opportunities at rates
+   lam[i] * exp(ao * outdegree_i + ai * indegree_i) (degrees as they change) and behaviour ones
+   at lz / n each, for one unit of time; fixed (n x n bytes, or 0): ties that can't change;
+   act0 (n bytes, or 0: all): actors present at the start; ev (nev triples: time, actor, 1 joins
+   or 0 leaves, in time order): composition changes within the period. Absent actors neither
+   act nor get ties made or dropped. theta: the network parameters' weights, then the
+   behaviour's. Per run: the network reached (xout, n x n), behaviour (zout, n), counts (2n + 5:
+   network opportunities, behaviour ones, network ones per actor, each actor's network rate
+   integrated over the period, the behaviour's, then the out- and indegree rate effects' score
+   functions) and, if score, the score functions J (kn + kz). Returns 0, -1 if the rates aren't
+   finite, -2 out of memory. */
 EXPORT int saom_period(const int32_t *spec, const double *data, const double *theta, const double *lam, double lz,
-                       int B, const uint8_t *x0, const double *z0, const uint8_t *fixed, int score, uint32_t seed_lo,
-                       uint32_t seed_hi, uint8_t *xout, double *zout, double *counts, double *J) {
+                       int B, const uint8_t *x0, const double *z0, const uint8_t *fixed, const uint8_t *act0,
+                       const double *ev, int nev, double ao, double ai, int score, uint32_t seed_lo, uint32_t seed_hi,
+                       uint8_t *xout, double *zout, double *counts, double *J) {
     sa_t *g = sa_new(spec, data, seed_lo, seed_hi);
     if (!g) return -2;
     g->fixed = fixed;
-    int n = g->n, kn = g->kn, kz = g->kz;
-    double sl = 0;
-    for (int a = 0; a < n; a++) sl += lam[a];
-    double tot = sl + lz;
-    if (!(tot > 0 && tot < KINF)) { sa_free(g); return -1; }
+    int n = g->n, kn = g->kn, kz = g->kz, deg = ao != 0 || ai != 0;
     for (int b = 0; b < B; b++) {
-        double *cnt = counts + (size_t)b * (n + 2), *Jb = score ? J + (size_t)b * (kn + kz) : 0;
-        zero(cnt, 8 * (size_t)(n + 2));
+        double *cnt = counts + (size_t)b * (2 * n + 5), *L = cnt + n + 2, *Jb = score ? J + (size_t)b * (kn + kz) : 0;
+        zero(cnt, 8 * (size_t)(2 * n + 5));
         if (Jb) zero(Jb, 8 * (size_t)(kn + kz));
         sa_load(g, x0, z0);
-        for (double t = -klog(1 - unif(&g->R)) / tot; t <= 1; t += -klog(1 - unif(&g->R)) / tot) {
+        for (int a = 0; a < n; a++) g->act[a] = act0 ? act0[a] : 1;
+        int e = 0;
+        for (double t = 0;;) {
+            double sl = 0, nact = 0;
+            for (int a = 0; a < n; a++) {
+                g->lr[a] = g->act[a] ? lam[a] * (deg ? kexp(ao * g->outdeg[a] + ai * g->indeg[a]) : 1) : 0;
+                sl += g->lr[a]; nact += g->act[a];
+            }
+            double lzr = lz / n * nact, tot = sl + lzr;
+            if (!(tot < KINF)) { sa_free(g); return -1; }
+            double tn = tot > 0 ? t + -klog(1 - unif(&g->R)) / tot : KINF, te = e < nev ? ev[3 * e] : KINF;
+            double stop = te < tn ? te : tn;
+            if (stop > 1) stop = 1;
+            for (int a = 0; a < n; a++) {             /* the rates integrated, and the degree rates' part of the score */
+                L[a] += g->lr[a] * (stop - t);
+                cnt[2 * n + 3] -= g->lr[a] * g->outdeg[a] * (stop - t);
+                cnt[2 * n + 4] -= g->lr[a] * g->indeg[a] * (stop - t);
+            }
+            cnt[2 * n + 2] += lzr * (stop - t);
+            t = stop;
+            if (te < tn && te <= 1) { g->act[(int)ev[3 * e + 1]] = ev[3 * e + 2] != 0; e++; continue; }
+            if (tn > 1) break;
             double r = unif(&g->R) * tot;
-            if (r < lz) {
-                sa_beh(g, (int)below(&g->R, (uint32_t)n), theta + kn, Jb ? Jb + kn : 0);
+            if (r < lzr) {
+                int i = (int)below(&g->R, (uint32_t)nact);
+                if (nact < n) for (int a = 0;; a++) if (g->act[a] && i-- == 0) { i = a; break; }
+                sa_beh(g, i, theta + kn, Jb ? Jb + kn : 0);
                 cnt[1]++;
                 continue;
             }
-            r -= lz;
+            r -= lzr;
             int i = 0;
-            while (i < n - 1 && r >= lam[i]) r -= lam[i++];
+            while (i < n - 1 && r >= g->lr[i]) r -= g->lr[i++];
+            cnt[2 * n + 3] += g->outdeg[i]; cnt[2 * n + 4] += g->indeg[i];
             sa_net(g, i, theta, Jb);
             cnt[0]++; cnt[2 + i]++;
         }

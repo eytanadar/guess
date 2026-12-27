@@ -28,7 +28,7 @@ test("saom runs its ministeps in the WebAssembly kernel", async ({ page }) => {
   }, { timeout: 60_000 }).toContain("kernel True");
   await run(page, "makeFromGDF('sampson.gdf')\nsaveState('all')\nfor k in [1, 2, 3]:\n    loadState('all')\n"
     + "    remove(eval('like%d' % k) == false)\n    saveState('w%d' % k)\n"
-    + "s = saom(outdegree + recip + transTrip, waves=['w1', 'w2', 'w3'], seed=1, phase3=200)\n"
+    + "s = saom(outdegree + recip + transTrip + rate(inRate), waves=['w1', 'w2', 'w3'], seed=1, phase3=200)\n"
     + "print(s.engine, s.coef['recip'] > 0, 'compiled sampler' in repr(s))");
   expect(await lastError(page)).toBeNull();
   await expect(page.locator(".cell").last()).toContainText("kernel True True");
