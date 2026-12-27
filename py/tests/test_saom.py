@@ -170,7 +170,8 @@ def test_dsl_scoping_and_errors():
                       (f"saom(outdegree + recipp, {W})", "did you mean recip"),
                       (f"saom('outdegree + mutual', {W})", "in a SAOM use recip"),
                       (f"saom(outdegree + transTrip:transTies, {W})", "an interaction needs"),
-                      (f"saom(outdegree + rate(outdegree), {W})", "rate effects are rate(egoX(field))"),
+                      (f"saom(outdegree + rate(recip), {W})", "rate effects are rate(egoX(field))"),
+                          (f"saom(outRate + recip, {W})", "write rate(outRate)"),
                       ("saom(outdegree + recip, waves=['w1'])", "at least two waves"),
                       ("saom(outdegree + recip, waves=['w1', 'w1'])", "same network")]:
         assert not s.run(code), code
@@ -528,3 +529,135 @@ def test_saom_gof_counts_what_it_says():
     for key, val in obs.items():
         assert val == want[key], key
     assert {r["statistic"] for r in ev(s, "saomGOF(f, 'indegree', samples=20)")} <= {f"indegree <={k}" for k in range(9)}
+
+
+# ---- step 4: missing data, structural values, composition change, rate effects, time test --------
+
+def _zero_mean(J):
+    """Score functions have mean 0 at any parameters: |mean| within 4.5 standard errors."""
+    return np.abs(J.mean(0)) <= 4.5 * J.std(0) / math.sqrt(len(J)) + 1e-9
+
+
+def test_missing_ties_and_structural_values():
+    """Missing ties are imputed (wave 1: 0, then the last observed value) and left out of the
+    statistics on both sides; structural values never change in a period, and values fixed only
+    at a period's end are set there (RSiena's rules); both engines agree."""
+    x0, v, _w, data = toy(seed=4)
+    x1, x2 = x0.copy(), x0.copy()
+    x1[0, 3], x1[4, 5] = 1 - x0[0, 3], 1 - x0[4, 5]
+    x2[6, 7] = 1 - x0[6, 7]
+    Y = [x0.copy(), x1.copy(), x2.copy()]
+    Y[1][2] = np.nan                                      # actor 2 didn't answer in wave 2
+    Y[0][5, 6] = np.nan
+    c0 = np.zeros((8, 8))
+    c0[1, 2], c0[3, 4] = 10, 11
+    c1 = c0.copy()
+    c1[6, 0] = 11                                         # fixed from wave 2 on
+    data.constrain(Y, codes=[c0, c1, None])
+    assert data.Y[0][5, 6] == 0 and (data.Y[1][2] == data.Y[0][2]).all()
+    assert data.Y[0][1, 2] == 0 and data.Y[1][3, 4] == 1 and data.Y[1][6, 0] == 1
+    gone = 1 - np.eye(8)[2]                               # the diagonal never counts
+    assert (data.obs[0][2] != gone).all() and (data.obs[1][2] != gone).all() and data.obs[0][5, 6] == 0 \
+        and data.obs[1][5, 6] == 1
+    assert data.post[0][0][6, 0] and not data.post[0][0][3, 4] and data.post[1] is None
+    rates, effs = S.effects("outdegree + recip", data)
+    zp = [S._stats(data, rates, effs, m, data.Yend[m][None], None)[0] for m in range(2)]
+    o = data.obs[0]
+    assert zp[0][0] == (np.abs(data.Yend[0] - data.Y[0]) * o).sum() and zp[0][2] == (data.Yend[0] * o).sum()
+    theta = np.array([6.0, 6.0, -0.8, 0.5])
+    means = {}
+    from guess.ergm import use_engine
+    for eng in ("kernel", "python"):
+        if eng == "kernel":
+            kernel()
+        with use_engine(eng):
+            Z, J, ends, _z = S.simulate(data, rates, effs, theta, 1500, np.random.default_rng(1), keep=True)
+        for m, X in enumerate(ends):
+            assert (X[:, 1, 2] == 0).all() and (X[:, 3, 4] == 1).all() and (X[:, 6, 0] == 1).all(), (eng, m)
+        assert _zero_mean(J).all(), eng
+        means[eng] = (Z.mean(0), Z.std(0) / math.sqrt(len(Z)))
+    (a, sa), (b, sb) = means["kernel"], means["python"]
+    assert (np.abs(a - b) <= 4.5 * np.hypot(sa, sb)).all(), (a, b)
+
+
+def test_composition_change():
+    """Huisman & Snijders' joiners and leavers: no ties before joining, a leaver's ties carried
+    forward, and absent actors neither act nor get ties made or dropped."""
+    x0, v, _w, data = toy(seed=5)
+    rng = np.random.default_rng(5)
+    Y = [x0] + [np.where(rng.random((8, 8)) < 0.15, 1 - x0, x0) * (1 - np.eye(8)) for _ in range(2)]
+    spells = {0: [(0.5, 2)], 1: [(0, 1)], 2: [(1, 2)], 3: [(0, 1.5)]}     # closed, in waves from 0
+    data.constrain(Y, spells)
+    assert list(data.act0[0][:4]) == [False, True, False, True] and list(data.act0[1][:4]) == [True, False, True, True]
+    assert data.events == [[(0.5, 0, True)], [(0.5, 3, False)]]
+    assert not data.Y[0][[0, 2]].any() and not data.Y[0][:, [0, 2]].any()   # joiners: 0 before
+    assert (data.Y[2][1] == data.Y[1][1]).all() and (data.Y[2][:, 3] == data.Y[1][:, 3]).all()  # leavers: carried
+    rates, effs = S.effects("outdegree + recip + rate(egoX(v)) + rate(outRate)", data)
+    assert data.python_only == "actors join or leave within a period"
+    theta = np.array([5.0, 5.0, 0.3, 0.15, -0.8, 0.6])
+    Z, J, ends, _z = S.simulate(data, rates, effs, theta, 1500, np.random.default_rng(2), keep=True)
+    assert not ends[0][:, 2].any() and not ends[0][:, :, 2].any()         # actor 2 joins at wave 2
+    assert (ends[1][:, 1] == data.Y[1][1]).all() and (ends[1][:, :, 1] == data.Y[1][:, 1]).all()  # 1 left at 1
+    assert ends[0][:, 0].any() and ends[1][:, 3].any()                    # the mid-period joiner gets ties
+    assert _zero_mean(J).all(), J.mean(0)        # the time-varying rates' scores are unbiased
+
+
+def test_waves_with_absent_actors():
+    """Saved states that lack an actor: present over its runs of waves; the fit runs (compiled)."""
+    s = sampson()
+    a, b = ev(s, "[v.name for v in g.nodes]")[:2]
+    assert s.run(f"loadState('w1')\nremove([v for v in g.nodes if v.name == {a!r}])\nsaveState('w1')\n"
+                 f"loadState('w3')\nremove([v for v in g.nodes if v.name == {b!r}])\nsaveState('w3')"), s.rec.of("error")
+    f = ev(s, f"saom(outdegree + recip, {W}, seed=1, phase3=50)")
+    data = f._sim[0]
+    a, b = data.names.index(a), data.names.index(b)
+    assert not data.act0[0][a] and data.act0[1][a] and data.act0[0][b] and not data.act0[1][b]
+    assert not data.Y[0][a].any() and (data.Y[2][b] == data.Y[1][b]).all() and not data.events[0]
+
+
+def test_degree_rate_effects():
+    """rate(outRate)'s statistic weighs each actor's changes by its outdegree at the period's start
+    (RSiena's target); the rate follows the outdegree as it changes."""
+    x0, v, _w, data = toy(seed=6)
+    x1 = x0.copy()
+    x1[0, 1], x1[2, 3], x1[2, 4] = 1 - x0[0, 1], 1 - x0[2, 3], 1 - x0[2, 4]
+    data.Y = [x0, x1]
+    rates, effs = S.effects("outdegree + rate(outRate) + rate(inRate)", data)
+    z = S._stats(data, rates, effs, 0, x1[None], None)[0]
+    ch = np.abs(x1 - x0).sum(1)
+    assert z[1] == ch @ x0.sum(1) and z[2] == ch @ x0.sum(0)
+    _Z, J = S.simulate(data, rates, effs, np.array([3.0, 0.4, -0.2, -0.5]), 1500, np.random.default_rng(3))
+    assert _zero_mean(J).all(), J.mean(0)
+
+
+def test_derivatives_leave_out_cross_period_terms():
+    rng = np.random.default_rng(0)
+    Zp, Jp = rng.normal(size=(50, 2, 3)), rng.normal(size=(50, 2, 3))
+    want = S._cov(Zp[:, 0], Jp[:, 0]) + S._cov(Zp[:, 1], Jp[:, 1])
+    assert np.allclose(S._deriv(Zp, Jp), want) and not np.allclose(want, S._cov(Zp.sum(1), Jp.sum(1)))
+
+
+def test_time_heterogeneity_test():
+    """A panel whose density changes between periods fails Lospinoso's test; a steady one passes."""
+    def fit(shift):
+        n, rng = 20, np.random.default_rng(7)
+        x = (rng.random((n, n)) < 0.15).astype(float)
+        np.fill_diagonal(x, 0)
+        data = S.Data([str(k) for k in range(n)], [x, x], None, None, ["a", "b"])
+        rates, effs = S.effects("outdegree + recip", data)
+        waves = [x]
+        for out in (-1.2, -1.2 + shift):
+            data.Y = [waves[-1], waves[-1]]
+            waves.append(S.simulate(data, rates, effs, np.array([4.0, out, 1.0]), 1, rng, keep=True)[2][0][0])
+        data = S.Data([str(k) for k in range(n)], waves, None, None, ["a", "b", "c"])
+        rates, effs = S.effects("outdegree + recip", data)
+        data.zp = np.array([S._stats(data, rates, effs, m, data.Y[m + 1][None], None)[0] for m in range(2)])
+        data.z = data.zp.sum(0)
+        ph3, free = {}, np.ones(4, bool)
+        S.estimate(data, rates, effs, np.array([4.0, 4.0, -1.0, 0.5]), free, np.random.default_rng(1), n3=400,
+                   phase3=ph3)
+        return S.time_test(ph3["Zp"], ph3["Jp"], data.zp, free, [2, 3])
+    rows = fit(-1.2)
+    assert [(k, m) for k, m, *_ in rows] == [(2, 1), (3, 1), (None, None)]
+    assert rows[-1][4] < 0.01 and rows[0][5] < 0            # the outdegree fell in period 2
+    assert fit(0.0)[-1][4] > 0.01

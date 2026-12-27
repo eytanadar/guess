@@ -120,3 +120,13 @@ def test_simulate_a_multilayer_fit_writes_the_layers(ht):
     assert after != {"L(advice)~edges": 190, "L(friends)~edges": 102, "L(reports)~edges": 20}
     assert sum(after.values()) == len(s.graph._edges_list())
     assert {e.relation for e in s.graph._edges_list()} == {"advice", "friends", "reports"}
+
+
+def test_network_gof_rows_link_to_their_network(emon):
+    emon.ns["fl"] = ev(emon, 'ergm("N(edges)", networks=network)')
+    rows = {r["statistic"]: r for r in ev(emon, "ergmGOF(fl, samples=5)").value}
+    linked = rows["Cheyenne edges"]["_links"]["observed"]
+    nodes = [x for x in linked if type(x).__name__ == "Node"]
+    assert nodes and all(v.network == "Cheyenne" for v in nodes)
+    assert len(linked) - len(nodes) == rows["Cheyenne edges"]["observed"]       # and its ties
+    assert emon.run("print(ergmGOF(fl, samples=5))"), emon.rec.of("error")     # the table renders

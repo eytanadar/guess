@@ -2478,34 +2478,27 @@ s = saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], seed=1)
 s
 ```
 
-It takes well under a second. The fit warns that the convergence
-t-ratio of transitive triplets, −0.14, is above 0.1, so run it again from
-where it stopped:
+It takes well under a second. Every convergence t-ratio is below 0.07
+and the overall maximum convergence ratio is 0.08, well under the 0.25
+that counts as converged. (Had a t-ratio been above 0.1, the fit would
+say so, and `saom(..., start=s)` runs it again from where it stopped.)
+Read the estimates one at a time:
 
-```python
-s = saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], seed=1, start=s)
-s
-```
-
-Now every t-ratio is below 0.05 and the overall maximum convergence
-ratio is 0.07, well under the 0.25 that counts as converged. The
-estimates hardly moved. Read them one at a time:
-
-- The rates, 3.62 and 2.63, are how many chances to change a tie each
+- The rates, 3.61 and 2.62, are how many chances to change a tie each
   monk had on average between the first and second time and between the
   second and third. 42 and 33 ties changed.
-- `outdegree`, −1.48 (s.e. 0.20), is the value of a tie that has nothing
+- `outdegree`, −1.48 (s.e. 0.21), is the value of a tie that has nothing
   else going for it. It is negative: a monk doesn't name others freely.
-- `recip`, 1.28 (s.e. 0.27), is what a tie gains when the other monk
-  already names him. A returned tie almost breaks even (−1.48 + 1.28 =
-  −0.20). Faced with two monks alike in every other way, he is
-  e^1.28^ ≈ 3.6 times as likely to pick the one who names him.
-- `transTrip`, 0.27 (s.e. 0.10), is what a tie gains for each monk he
+- `recip`, 1.27 (s.e. 0.27), is what a tie gains when the other monk
+  already names him. A returned tie almost breaks even (−1.48 + 1.27 =
+  −0.21). Faced with two monks alike in every other way, he is
+  e^1.27^ ≈ 3.6 times as likely to pick the one who names him.
+- `transTrip`, 0.27 (s.e. 0.11), is what a tie gains for each monk he
   already names who also names the new one. Three such go-betweens add
   0.80.
 
 So both matter, and reciprocity more: each estimate is well beyond twice
-its standard error (4.7 times for `recip`, 2.6 for `transTrip`), and one
+its standard error (4.6 times for `recip`, 2.4 for `transTrip`), and one
 returned tie is worth almost five shared friends.
 
 **How it works.** `saom` simulates the changes from each time to the
@@ -2522,18 +2515,18 @@ on from an earlier fit.
 **Variations.** `creation(recip)` adds a separate effect for making a
 tie and `maintenance(recip)` one for keeping it. Here
 `saom(outdegree + recip + creation(recip) + transTrip, ...)` gives
-`recip` 0.84 and `creation(recip)` 0.85, with standard errors of 0.64
-and 1.15: 75 changes among 18 monks are too few to tell making from
+`recip` 0.84 and `creation(recip)` 0.82, with standard errors of 0.60
+and 1.08: 75 changes among 18 monks are too few to tell making from
 keeping. `cycle3` asks whether ties run round in circles (A names B, B
 names C, C names A); here it is −0.22 (s.e. 0.20), no sign of it.
 `simulateSAOM(s, seed=2)` runs the fitted model from each time to the
 next, saves the results as states `sim2` and `sim3`, and lists the
-changes: 40 and 35 ties, against 42 and 33 in the data. Compare them
+changes: 44 and 35 ties, against 42 and 33 in the data. Compare them
 with `stateGallery(["w2", "sim2", "w3", "sim3"])` or `morph("sim3")`.
 
 **Pitfalls.** The estimates are from simulations and move a little
-with `seed=`: seeds 2 to 4 give `recip` 1.27 to 1.29 and `transTrip`
-0.27 to 0.28. Sampson asked for each monk's top three, so how many each
+with `seed=`: seeds 2 to 4 give `recip` 1.26 to 1.28 and `transTrip`
+0.27. Sampson asked for each monk's top three, so how many each
 named was fixed by the question, not chosen; the model doesn't know
 that, and `outdegree` takes it up. A SAOM's `recip` is not the TERGM's
 `mutual`: one is a person's preference at a choice, the other a count
@@ -2587,18 +2580,18 @@ s
 ```
 
 It takes about 3 seconds, and the overall maximum convergence ratio is
-0.13. The network effects read as in the previous recipe (`outdegree`
-−2.76, `recip` 2.37, `transTrip` 0.62). Now the two questions:
+0.21. The network effects read as in the previous recipe (`outdegree`
+−2.77, `recip` 2.37, `transTrip` 0.62). Now the two questions:
 
-- Selection: `simX(alcohol)` is 1.38 (s.e. 0.62), more than twice its
+- Selection: `simX(alcohol)` is 1.43 (s.e. 0.57), more than twice its
   standard error. Girls prefer friends who drink about as much as they
   do. `egoX` (0.05) and `altX` (−0.06) are near zero: heavier drinkers
   neither name more friends nor are named more.
-- Influence: `avSim` is 3.92 (s.e. 2.19), 1.8 standard errors. Girls
+- Influence: `avSim` is 3.92 (s.e. 2.24), 1.7 standard errors. Girls
   move toward their friends' drinking, but the evidence is weaker: a
   test at the usual 5% would not call it.
 
-The behaviour's own terms describe the drift: `linear`, 0.37 (s.e. 0.17),
+The behaviour's own terms describe the drift: `linear`, 0.38 (s.e. 0.18),
 says drinking tends to rise with age; `quad`, −0.07, is close to zero.
 Each girl had about 1.3 chances to change her drinking in the first
 year and 1.8 in the second. So both happen here, and selection is the
@@ -2627,7 +2620,7 @@ for wave in ["w3", "sim3"]:
 rows >> table
 ```
 
-The simulated third year has 3, 10, 22, 7 and 8 girls at the five
+The simulated third year has 3, 10, 20, 10 and 7 girls at the five
 levels, against 1, 9, 17, 17 and 6 in the data. That is one run: the
 model matches the data on average, not in every draw. `alcohol >>
 color` then `morph("sim3")` shows ties and colours change together, and
@@ -2638,8 +2631,8 @@ influence; `fix(avSim, 0)` inside `Behaviour` fits the model without
 influence.
 
 **Pitfalls.** Estimates vary a little from seed to seed: seeds 2 and 3
-give `simX` 1.40 and 1.41, `avSim` 4.05 and 4.03, with standard errors
-moving more (2.15 to 2.71 for `avSim`). Raise `phase3=` before quoting
+give `simX` 1.41 and 1.40, `avSim` 4.04 and 4.02, with standard errors
+moving more (2.02 to 2.24 for `avSim`). Raise `phase3=` before quoting
 a standard error. `totSim` estimates differ from RSiena 1.6.6's by
 design: GUESS follows the RSiena manual's definition, and RSiena's
 program appears to compute it differently (see docs/SAOM_PLAN.md).

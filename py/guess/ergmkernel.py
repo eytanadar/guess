@@ -60,7 +60,7 @@ class _Native(_Mem):
                "vergm_new": (P, [I, I, P, I, P, I, P, P, P, P, I, D, D, D, I, P, P, P, P, U, U]),
                "vergm_run": (I, [P, I, I, P]), "vergm_delta": (None, [P, P]), "vergm_values": (None, [P, P]),
                "vergm_change": (None, [P, I, I, D, P]), "vergm_free": (None, [P]),
-               "saom_period": (I, [P, P, P, P, D, I, P, P, I, U, U, P, P, P, P]),
+               "saom_period": (I, [P, P, P, P, D, I, P, P, P, I, U, U, P, P, P, P]),
                "saom_change": (I, [P, P, P, P, I, P])}
         for name, (res, args) in sig.items():
             f = getattr(lib, name)
@@ -682,14 +682,17 @@ def _saom_spec(data, effs):
 
 
 def saom_unsupported(data, effs):
-    """Why the kernel can't run this SAOM (a phrase), or None if it can."""
-    return _saom_spec(data, effs).why
+    """Why the kernel can't run this SAOM (a phrase), or None if it can: saom.py's data needs
+    (data.python_only: actors joining or leaving within a period, degree rate effects), then
+    the effects."""
+    return getattr(data, "python_only", None) or _saom_spec(data, effs).why
 
 
-def saom_period(data, effs, theta, lam, lz, B, x0, z0, score, rng):
+def saom_period(data, effs, theta, lam, lz, B, x0, z0, score, rng, fixed=None):
     """B runs of one period in the kernel (saom.py's simulate): networks (B, n, n), behaviours
     (B, n), counts (B, n + 2: network and behaviour opportunities, then network ones per actor)
-    and score functions (B, effects; zero unless score). None if there's no kernel here."""
+    and score functions (B, effects; zero unless score); fixed (n x n bool, or None): ties
+    that can't change. None if there's no kernel here."""
     from . import ergm as E
     b = backend()
     if b is None:
@@ -703,7 +706,8 @@ def saom_period(data, effs, theta, lam, lz, B, x0, z0, score, rng):
         p_x, p_z, p_c, p_j = (b.put(np.zeros(B * n * n, np.uint8)), b.put(np.zeros(B * n)), b.put(np.zeros(B * (n + 2))),
                               b.put(np.zeros(B * p if score else 1)))
         r = b.call("saom_period", spec, dat, b.put(np.asarray(theta, float)), b.put(np.asarray(lam, float)), float(lz),
-                   B, b.put(np.asarray(x0, np.uint8)), 0 if z0 is None else b.put(np.asarray(z0, float)), int(score),
+                   B, b.put(np.asarray(x0, np.uint8)), 0 if z0 is None else b.put(np.asarray(z0, float)),
+                   0 if fixed is None else b.put(np.asarray(fixed, np.uint8)), int(score),
                    seed & 0xFFFFFFFF, seed >> 32, p_x, p_z, p_c, p_j)
         if r == -1:
             raise E.GuessError("saom: the rates grew without bound (the model may be degenerate); try fixing an effect")

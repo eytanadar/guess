@@ -51,5 +51,5 @@ def test_saom_path_shows_each_change():
     A, zs = shown(len(rows))
     assert (A == X).all() and (zs == z).all()
     k = next(r["step"] for r in rows if r["change"].startswith("names"))
-    a, b = rows[k - 1]["actor"], rows[k - 1]["change"].split()[-1]
+    a, b = rows[k - 1]["actor"], rows[k - 1]["change"].split(" ", 1)[1]        # names may have spaces
     assert not shown(k - 1)[0][idx[a], idx[b]] and shown(k)[0][idx[a], idx[b]]

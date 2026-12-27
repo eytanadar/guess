@@ -13568,7 +13568,7 @@ and the schemes of survey and measurement studies (Crane 2018, ch. 3):
 
 Example: sampleGraph(100)
 
-### `saom(formula, waves=None, seed=0, start=None, phase3=1000, engine='auto')`
+### `saom(formula, waves=None, seed=0, start=None, phase3=1000, engine='auto', missing=None, structural=None)`
 
 Fits a stochastic actor-oriented model to panel network data, as
 RSiena's siena07: between waves, actors get chances to change one
@@ -13590,21 +13590,32 @@ together (Steglich, Snijders & Pearson 2010). Prints the rate per
 period, each effect's estimate, standard error and convergence
 t-ratio, and the overall maximum convergence ratio (above 0.25: not
 converged; run again with start=). The rate is a parameter
-(unconditional estimation, RSiena's cond=FALSE).
+(unconditional estimation, RSiena's cond=FALSE). rate(outRate) and
+rate(inRate) let actors' rates follow their degrees. Real panels:
+an actor missing from some waves (saved states without it, or
+makeFromWaves node spells) joins or leaves (Huisman & Snijders
+2003): no ties before joining, its ties kept as they were after
+leaving, and while absent it neither acts nor gets ties; missing=
+marks ties nobody reported and structural= ties that can't change.
+Missing ties and behaviour values (None) are imputed and left out
+of the moment equations, as RSiena does.
 
 **Arguments**
 
 - `formula`: the effects joined by +, e.g. outdegree + recip + transTrip + simX(smoke); include outdegree; and Behaviour(z, linear + quad + ...) for a behaviour
-- `waves`: saved states in time order (the same actors in each, directed ties); default: the graph from makeFromWaves
+- `waves`: saved states in time order (directed ties; an actor not in a state is absent then); default: the graph from makeFromWaves, whose node spells [a, b) make an actor present from a to b - 1 in waves from 0 (so [0.5, 3) joins halfway between the first two waves)
 - `seed`: random seed
 - `start`: an earlier fit of the same model: start from its estimates and derivatives (RSiena's prevAns)
 - `phase3`: simulations in phase 3 (standard errors, t-ratios)
 - `engine`: the simulator: "auto" (default) the compiled one when there is one here, else Python's; "python" always Python's; "kernel" the compiled one or an error
+- `missing`: per wave, the actors whose ties out are missing (they didn't answer), or an n x n matrix (true: missing); None for a complete wave. Missing ties are imputed (wave 1: none, then the last observed value)
+- `structural`: an n x n matrix in the waves' actor order, or one per wave, with RSiena's codes: 10 a tie that can't exist, 11 one that can't end (others free)
 
 Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])
 
 ```
 saom(outdegree + recip + simX(drink) + Behaviour(drink, linear + quad + avSim), waves=["w1", "w2", "w3"])
+saom(outdegree + recip + rate(outRate), waves=["w1", "w2", "w3"], missing=[None, ["Ann"], None])
 ```
 
 ### `saomGOF(fit, stats=None, samples=1000, seed=0, chart=False, engine='auto')`
@@ -13660,7 +13671,7 @@ loadState(wave) goes back.
 
 Example: saomPath(s, period=2) >> table
 
-### `saomTest(fit, effects=None)`
+### `saomTest(fit, effects=None, time=False)`
 
 Tests effects of a saom(...) fit. With effects, a Wald test
 that they are 0, as RSiena's Wald.RSiena and Multipar.RSiena: a
@@ -13669,14 +13680,24 @@ several, a joint row (chi-squared with as many degrees of freedom,
 from the fit's covariance of the estimates). Without, the
 score-type tests of the effects written test(...) in the model,
 which were held at 0 rather than estimated (Schweinberger 2012):
-a small p says the model needs that effect. Returns the table.
+a small p says the model needs that effect. With time=true, the
+score-type test of time heterogeneity (Lospinoso et al. 2011,
+RSiena's sienaTimeTest): whether each estimated effect differs in
+the later periods from the first (a dummy per effect and period,
+held at 0), from the fit's phase 3 without refitting; a small p
+says the effect changed over time. Returns the table.
 
 **Arguments**
 
 - `fit`: the result of saom(...)
 - `effects`: the effects to test: names as in the fit's table (transTrip + cycle3, or ["transTrip", "drink: avSim"]); default: the fit's test(...) effects
+- `time`: true: the time heterogeneity test (needs 3 or more waves)
 
 Example: saomTest(s, transTrip + cycle3)
+
+```
+saomTest(s, time=true)
+```
 
 ### `sbmClusters(count=2, degreeCorrected=True, restarts=5, seed=0, name='sbm_class')`
 
@@ -22981,7 +23002,16 @@ saomPath(s, period=1) >> table
 s = saom(outdegree + recip + transTrip + test(cycle3), waves=['w1', 'w2', 'w3'])
 saomTest(s)
 saomTest(s, recip + transTrip)
+saomTest(s, time=true)
 saomGOF(s, chart=true)
+```
+
+**SAOM: real panels (missing answers, joiners and leavers, fixed ties, rate effects)**
+
+```python
+saom(outdegree + recip + transTrip, waves=['w1', 'w2', 'w3'], missing=[None, ['Ann', 'Bob'], None])
+saom(outdegree + recip, waves=['w1', 'w2', 'w3'], structural=M)        # M: 10 can't exist, 11 can't end
+saom(outdegree + recip + rate(outRate) + rate(egoX(age)), waves=['w1', 'w2', 'w3'])
 ```
 
 **Box plots and density curves**

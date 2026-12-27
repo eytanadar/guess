@@ -107,7 +107,7 @@ RSiena's except cycle3 (RSiena reports a third of the sum of the actors' statist
 estimates), and the sqrt degree effects (ours are RSiena's internal parameter 1, its default
 for outPopSqrt/inActSqrt is 0, the start-of-period degrees). The creation and maintenance
 statistics of non-dyadic effects differed too; fixed in step 2 (see there). Degree-dependent
-rate effects wait for step 4. The ministeps run in the compiled kernel (docs/WASM_PLAN.md,
+rate effects came with step 4. The ministeps run in the compiled kernel (docs/WASM_PLAN.md,
 phase 4; numpy, one step for all runs at once, is the fallback): an s50 fit takes about 2 s
 in CPython and 3 s in the page (numpy: 27 s and 56 s; RSiena about 7 s).
 - **Data model.** Waves as saved states of one graph; the outcome is a
@@ -200,7 +200,7 @@ Deviations:
   the manual's definition (in which the centering cancels from every change), so totSim
   estimates are not comparable with RSiena 1.6.6's. avSim agrees (above).
 - Not yet: several behaviours, rate effects of or on the behaviour, creation/maintenance
-  behaviour effects, interactions inside Behaviour, missing behaviour values, and RSiena's
+  behaviour effects, interactions inside Behaviour (missing behaviour values came with step 4), and RSiena's
   up-only/down-only periods (a behaviour that only rises in a period).
 
 Creation and maintenance (endowment) statistics, fixed here: the manual defines the
@@ -220,7 +220,8 @@ now equal RSiena's (cycle3 still 3 times). With outdegree + recip + transTrip +
 maintenance(transTrip) (3 seeds each) we get transTrip 1.19 and maintenance -1.49 against
 RSiena's 1.24 and -1.58 (about 0.1 s.e. apart); our standard errors for this nearly
 collinear pair vary from seed to seed (0.29-2.1 and 0.67-4.8, RSiena 0.32-0.45 and
-0.76-1.00), so the phase 3 derivative matrix needs more runs or a better estimator there.
+0.76-1.00), so the phase 3 derivative matrix needs more runs or a better estimator there
+(fixed in step 4).
 
 ### 3. Testing and goodness of fit
 - Wald tests for single and joint effects; score-type tests for an effect
@@ -283,6 +284,71 @@ Deviations:
   moments).
 - Rate effects (rates depending on degree or covariates) and
   time-heterogeneity tests across periods.
+
+Status: built 2026-12-26 (`py/guess/saom.py`, `tests/test_saom.py`). Checked against RSiena 1.6.6
+on s50 (`cond=FALSE`): targets equal RSiena's exactly in every case below, expected statistics at
+fixed parameters (`simOnly`, 2000 runs each) agree within 2 Monte Carlo s.e. except for leavers, and
+estimates (5 seeds each unless said) as follows.
+- **Missing data.** `saom(..., missing=[None, ["3", "7"], ["12"]])`: per wave, the actors whose ties
+  out are missing (non-response), or an n x n matrix; a behaviour value of None is missing. As the
+  manual (section 5.3.2): ties are imputed with 0 in wave 1 and the last observed value later;
+  behaviour with the last observed value, else the next, else the wave's mode; the moment equations
+  (observed and simulated alike) count a tie only if observed at both ends of the period. RSiena's
+  targets showed the behaviour rules the manual leaves out, which we follow: network effects of the
+  behaviour drop actors missing at the period's start (simX: their pairs' similarity is 0);
+  behaviour effects count egos and alters observed at both ends (avSim averages over the observed
+  alters); the mean similarity is pooled over observed pairs. s50 with 4 missing rows and 100
+  structural zeros: rates 6.26-6.33 / 4.89-4.96 (RSiena 6.28-6.35 / 4.87-4.93), outdegree -2.64 to
+  -2.65 (-2.64 to -2.65), recip 2.51-2.55 (2.51-2.53), transTrip 0.607-0.611 (0.61-0.62). s50
+  co-evolution with 4 missing alcohol values (3 seeds): every estimate within 0.1 s.e. of RSiena's,
+  e.g. simX 1.44-1.47 (1.45-1.50), avSim 4.39-4.55 (4.34-4.67), linear 0.39-0.41 (0.40).
+- **Structural zeros and ones.** `structural=` an n x n matrix (or one per wave) with RSiena's codes,
+  10 and 11. A tie fixed at a period's start can't change in it (the kernel masks it, so this stays
+  compiled); one fixed only at the end is set there before the statistics; the target replaces the
+  observed end by the fixed start value (manual section 5.3.1).
+- **Composition change** (Huisman & Snijders 2003). An actor absent from some saved states is present
+  over each run of waves it is in; with makeFromWaves, a node spell [a, b) makes it present from a to
+  b - 1 in waves from 0, so fractions place joins and leaves between waves ([0.5, 3) joins halfway
+  through the first period). As RSiena's option 1: no ties before joining, a leaver's ties carried
+  forward (and counted); while absent an actor gets no opportunities and no ties are made or dropped
+  to it. Joiners agree with RSiena (actors 5 and 20 joining at 1.5 and 2: rate 1 6.45-6.49, RSiena
+  6.55-6.64; others within 0.13 s.e.). Leavers don't: RSiena 1.6.6 keeps an actor that leaves exactly at
+  a wave active through the next period (its simulated statistics equal ours with the actor
+  present), and with a leaver mid-period (2.5) its simulated period has about 4 fewer ties and
+  13 fewer transitive triplets than ours, in a way the manual doesn't describe; we keep the
+  manual's definition. With two joiners and two leavers RSiena's estimates are 0.1-0.3 s.e. from ours.
+- **Rate effects.** `rate(outRate)` and `rate(inRate)` (also `rate(outdegree)`), with the current
+  degree in the rate; the target, as RSiena's, weighs each actor's changes by its degree at the
+  period's start. The ministeps then run in time order (Gillespie) and each rate's score is its
+  events less its integrated rate. outdegree + recip + rate(inRate): rates 2.03-2.09 / 1.61-1.66,
+  inRate 0.375-0.387 (RSiena 1.98-2.12 / 1.56-1.70, 0.369-0.394), others within 0.05 s.e.; with
+  rate(outRate), RSiena's fits mostly don't converge (overall maximum ratio 0.17-0.39; outRate
+  0.31-0.35 against our 0.28-0.30, about 0.25 s.e.), but expected statistics at fixed parameters agree.
+- **Time heterogeneity.** `saomTest(fit, time=true)`: Lospinoso et al. (2011)'s score-type test from
+  the fit's phase 3, a dummy per estimated effect and later period (its statistic and score in that
+  period alone) through `score_test`; rows per dummy, per effect (more than 2 periods) and joint.
+  s50 outdegree + recip + transTrip + cycle3: joint p 0.36-0.43 (RSiena sienaTimeTest 0.36-0.41),
+  per-effect chi-squared outdegree 0.05-0.13 (0.06-0.11), recip 0.90-1.19 (0.88-0.94), transTrip
+  0.34-0.52 (0.26-0.37), cycle3 0.33-0.50 (0.30-0.33).
+- **Standard errors of nearly collinear effects.** The cause: our derivative matrix was the
+  covariance of the summed statistics with the summed score functions, which includes the
+  cross-period terms (period 1's statistic against period 2's score); those are 0 in expectation
+  but add noise, and with transTrip and maintenance(transTrip) the matrix is close to singular, so
+  the noise reached the s.e. (and the rates'). RSiena's derivative matrix has exact zeros there. We
+  now sum each period's covariance (`_deriv`), and when a jackknife over the phase 3 runs says
+  an effect's s.e. would still move by more than 15%, phase 3 runs again (up to 4 times
+  `phase3=`, with a note in the fit). s50 outdegree + recip + transTrip + maintenance(transTrip):
+  s.e. of transTrip / maintenance before 0.30-0.59 / 0.66-1.43 over 5 fits (at fixed parameters,
+  20 phase-3 seeds: 0.29-2.0 / 0.69-4.7, rate 2 up to 3.4); after 0.31-0.44 / 0.72-1.00 over 8 fits
+  (RSiena: 0.32-0.46 / 0.76-1.07 over 8 fits; 0.31-0.62 / 0.68-1.40 over 30 phase-3 seeds). Models
+  without such a pair don't trigger the extra runs.
+- The compiled kernel runs missing data, structural values and composition change at whole waves
+  (absent actors are masked); actors joining or leaving within a period, degree rate effects, and a
+  Behaviour with absent actors fall back to Python's sampler (about 35-40 s for an s50 fit).
+- Not yet: RSiena's other composition options (2-4), several behaviours, missing covariate values
+  other than mean imputation, creation/maintenance weights of behaviour similarity with missing
+  values (they use the imputed values), and GOF that leaves out missing values (saomGOF uses the
+  imputed waves).
 
 ### 5. Beyond one network
 - Several groups estimated together (sienaGroup-style; e.g. many

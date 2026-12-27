@@ -1102,6 +1102,7 @@ typedef struct {
     const int32_t *slot, *par, *beh;  /* slots: type, a, b, data offset; parameters: slot, kind (0 eval, 1 creation,
                                          2 maintenance); behaviour effects: type, data offset */
     const double *data;               /* behaviour mean, range, mean similarity, lo, hi; then the tables */
+    const uint8_t *fixed;             /* n x n: ties that can't change this period (structural, absent actors), or 0 */
     uint64_t *out, *inn;
     int32_t *outdeg, *indeg;
     double *zr, *zc, *rows, *E, *P;
@@ -1226,6 +1227,8 @@ static void sa_net(sa_t *g, int i, const double *theta, double *J) {
             U[j] += theta[p] * e;
         }
     }
+    if (g->fixed)
+        for (int j = 0; j < n; j++) if (j != i && g->fixed[(size_t)i * n + j]) U[j] = -KINF;
     int j = sa_pick(U, n, unif(&g->R), &sum);
     if (J)
         for (int p = 0; p < kn; p++) {
@@ -1294,15 +1297,17 @@ static void sa_free(sa_t *g) {
 
 /* B runs of one period from network x0 (n x n bytes) and behaviour z0 (raw values, or 0): actors
    get opportunities at rates lam[n] (network) and lz in all (behaviour, uniform over actors) for
-   one unit of time. theta: the network parameters' weights, then the behaviour's. Per run: the
+   one unit of time; fixed (n x n bytes, or 0): ties that can't change. theta: the network
+   parameters' weights, then the behaviour's. Per run: the
    network reached (xout, n x n), behaviour (zout, n), counts (n + 2: network opportunities,
    behaviour ones, network ones per actor) and, if score, the score functions J (kn + kz). Returns
    0, -1 if the rates aren't finite, -2 out of memory. */
 EXPORT int saom_period(const int32_t *spec, const double *data, const double *theta, const double *lam, double lz,
-                       int B, const uint8_t *x0, const double *z0, int score, uint32_t seed_lo, uint32_t seed_hi,
-                       uint8_t *xout, double *zout, double *counts, double *J) {
+                       int B, const uint8_t *x0, const double *z0, const uint8_t *fixed, int score, uint32_t seed_lo,
+                       uint32_t seed_hi, uint8_t *xout, double *zout, double *counts, double *J) {
     sa_t *g = sa_new(spec, data, seed_lo, seed_hi);
     if (!g) return -2;
+    g->fixed = fixed;
     int n = g->n, kn = g->kn, kz = g->kz;
     double sl = 0;
     for (int a = 0; a < n; a++) sl += lam[a];

@@ -8,22 +8,19 @@ import numpy as np
 
 from .model import GuessError
 from .outformats import Rows, to_format
-from .saom import SaomFit, _nrates, _period
+from .saom import SaomFit, _nrates, _period, _rates_at
 
 
 def record(fit, m, rng):
     """One run of period m (0-based) at the fit's estimates, in Python: the ministeps (as
     _period's rec) and the network and raw behaviour reached."""
     data, rates, effs = fit._sim
-    theta, M, n, bh = fit.theta, len(data.Y) - 1, data.n, data.beh
-    R, q = _nrates(data), len(rates)
-    k0 = R + q
+    theta = fit.theta
+    k0 = _nrates(data) + len(rates)
     k1 = k0 + sum(e.beh is None for e in effs)
-    V = np.stack([v for _k, _l, v in rates], 1) if q else np.zeros((n, 0))
-    lam = theta[m] * np.exp(V @ theta[R:k0])
-    lz = theta[M + m] * n if bh else 0.0
+    lam, drates, lz = _rates_at(data, rates, theta, m)
     rec = []
-    X, zr, *_ = _period(data, effs, theta[k0:k1], theta[k1:], lam, lz, m, 1, rng, None, None, rec)
+    X, zr, *_ = _period(data, effs, theta[k0:k1], theta[k1:], lam, lz, m, 1, rng, None, None, rec, drates)
     return rec, X[0], None if zr is None else zr[0]
 
 

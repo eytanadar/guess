@@ -5367,9 +5367,14 @@ def install(session):
                         out.append(D[ties].sum(0))
                 return np.concatenate(out) + empty
             o, S = stats(fit.parts[0][1].y), np.array([stats(A) for A in sims])
+            # each row's observed value points at its network: the nodes and the ties among them
+            own = [fit.nodes[i] for i in idx]
+            ids = set(own)
+            own += [e for e in g._edges_list() if e._n1 in ids and e._n2 in ids]
             for c, nm in enumerate(nm for t in terms for nm in t.names):
                 sd = S[:, c].std()
-                rows += [dict(r, pearson=round(float((o[c] - S[:, c].mean()) / sd), 3) if sd > 0 else None)
+                rows += [dict(r, pearson=round(float((o[c] - S[:, c].mean()) / sd), 3) if sd > 0 else None,
+                              _links={"observed": own})
                          for r in gof_row(f"{label} {nm}", o[c], S[:, c])]
         return rows
 
