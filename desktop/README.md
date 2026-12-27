@@ -1,8 +1,10 @@
 # GUESS desktop app
 
 GUESS for the web, packaged with Electron. The app serves the offline web build
-(Pyodide, numpy and networkx included) at `guess://app/`, with the cross-origin
-isolation headers its Python worker needs. Python packages that aren't bundled
+(Pyodide, numpy, networkx and igraph included) at `guess://app/`, with the cross-origin
+isolation headers its Python worker needs. Python runs in Pyodide on every OS, with the
+same compiled kernel (`web/public/kernel/ergm_kernel.wasm`), so the app needs no C
+compiler or system Python. Python packages that aren't bundled
 (scipy, pandas, altair…) download from the Pyodide CDN the first time a cell
 imports them, and are kept in the app's data folder, so they work offline after that.
 
@@ -10,7 +12,7 @@ imports them, and are kept in the app's data folder, so they work offline after 
 npm install           # once (Electron downloads its binary on first run)
 npm start             # build the site if needed, then open the app
 npm run dist:mac      # rebuild the site and package dist/GUESS-<version>-<arch>.dmg
-npm run dist:win      # …an .exe installer
+npm run dist:win      # …an NSIS .exe installer, GUESS-Setup-<version>.exe (x64 and arm64)
 npm run dist:linux    # …an .AppImage
 npm run prepare-site  # just rebuild app/site from ../web
 ```
@@ -34,11 +36,18 @@ The first build asks for your login keychain password so codesign can use the ke
 choose Always Allow. Without the certificate the build isn't signed, and without the
 variables notarization is skipped (macOS then warns that the app "can't be opened").
 Check a build with `spctl -a -vv dist/mac-arm64/GUESS.app` ("source=Notarized
-Developer ID"). Windows builds are unsigned, so SmartScreen warns; see
+Developer ID").
+
+**Windows.** `npm run dist:win` builds one NSIS installer for x64 and arm64. It can be
+built on macOS, but electron-builder (26.x, pinned in package.json) may need Wine for
+some Windows steps there, such as setting the .exe's icon and version information;
+building on Windows avoids that. The installer is unsigned, so SmartScreen warns
+("Windows protected your PC": More info, then Run anyway); see
 https://electron.build/code-signing.
 
 **Where things live.** Saved sessions, settings and the package cache are in the
-app's data folder (macOS: `~/Library/Application Support/GUESS`).
+app's data folder (macOS: `~/Library/Application Support/GUESS`; Windows:
+`%APPDATA%\GUESS`).
 
 **Updates.** Installers go on the GitHub release tagged `desktop`
 (https://github.com/eytanadar/guess/releases/tag/desktop); replace its files for each

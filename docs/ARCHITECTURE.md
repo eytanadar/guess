@@ -20,7 +20,8 @@ console ([CodeMirror 6](https://codemirror.net)). There is no server-side code.
                 │ (scene, patch, out, overlay…) │ (run, move, select…)
 ┌───────────────┴──────────── worker.ts ────────▼──────────────────────┐
 │ Pyodide + numpy + networkx, the `guess` package in /guess_py,        │
-│ user files in /data (the working directory)                          │
+│ user files in /data (the working directory); igraph and the compiled │
+│ kernel (kernel/ergm_kernel.wasm) load in the background after start  │
 │                                                                      │
 │  Session (session.py) ── namespace, run(), undo, output, patches    │
 │   ├─ compiler.py   Gython → Python 3 AST                             │
@@ -42,14 +43,53 @@ console ([CodeMirror 6](https://codemirror.net)). There is no server-side code.
 | `commands.py` | The global commands of the original `Main.py`: loading/saving formats, structure edits, grouping, colour/size mappings (`colorize`, `resize`, `colorBy`, …), `center`, `help`. |
 | `analysis.py` | Gephi-style statistics as lazily computed node fields, Louvain communities, structural filters, `shortestPath`, `heatMap`, `paint`, `showOnly`. |
 | `algorithms.py` | networkx bridge (`to_networkx`), betweenness, Girvan–Newman/components clusters, random-graph generators. |
+| `igr.py` | igraph bridge: `from_graph` builds an igraph graph straight from the GUESS graph; `average_clustering`, `transitivity`, betweenness, distances, cliques, coreness and components run there when igraph is loaded, otherwise the networkx/numpy versions run. Also the igraph-only commands (Leiden, Infomap, DrL, `maxFlow`, …). |
+| `ergmkernel.py`, `kernel/*.c` | The compiled kernel and its Python side: see [The compiled kernel](#the-compiled-kernel). |
+| `ergm.py`, `bergm.py`, `btergm.py`, `ergmm.py`, `latentspace.py`, `relevents.py` | The statnet family, written from the papers: ERGMs (MPLE, MCMC MLE, `simulate`, `ergmGOF`, count and rank ERGMs) and separable temporal ERGMs (`tergm`), Bayesian ERGMs, bootstrapped TERGMs, latent space models (`ergmm`), relational event models. `formula.py` holds the model formulas they share. |
+| `saom.py`, `saomml.py`, `saomviz.py` | Stochastic actor-oriented models (RSiena): method-of-moments estimation, simulation and GOF (`saom.py`), maximum likelihood and Bayesian estimation (`saomml.py`), and `saomPath`, a simulated period replayed on the Timeline (`saomviz.py`). |
 | `layouts.py` | All layouts on a numpy snapshot (`_Snapshot`); iterative layouts are generators driven by `_Layouts.run`, which publishes positions ~30×/s and stops cleanly on interrupt. Includes ForceAtlas2, Noverlap and the sampled-stress Kamada–Kawai fast path. Also the ports of s_gd2 (`sgdLayout`) and fCoSE with cose-base (`fcoseLayout`). |
 | `colalayout.py`, `ciselayout.py` | Ports of WebCola (stress majorization with VPSC constraints, overlap avoidance, flow) and CiSE with AVSDF (clusters on circles), each registering its command through `install(session)`. |
 | `gv.py`, `elk.py` | Graphviz and the Eclipse Layout Kernel, which run as JavaScript/WebAssembly in the worker (loaded in the background by `worker.ts`; ELK through `web/src/elk.ts`). Python builds the input (DOT, or ELK JSON), calls the page synchronously and applies positions and edge routes. |
 | `visuals.py` | The `View`: hulls, legends, background, background image, arrow sizes, curved edges, edge colour mode, label options, selection command; sent as one `overlay` message. |
 | `states.py`, `ranges.py` | Saved states (`saveState`/`loadState`/`morph`, `field[state]`) and existence-interval queries. |
-| `charts.py`, `gui.py` | Linked charts and Python-built panels/widgets/timers/graph events (rendered by `dock.ts`). |
+| `charts.py`, `gui.py` | Linked charts and Python-built panels/widgets/timers/graph events (rendered by `dock.ts`). `gui.py`'s `Story` and `Step` make a scrolling story: the steps run down a panel, and each step's `onEnter()` runs as it reaches the middle (`dock.ts`, case `"story"`). |
 | `persist.py` | `.guess` session files (JSON) and apps; also used for autosave. |
 | `formats.py`, `gdf.py`, `gexf.py`, `sqlquery.py` | Pajek/GraphML/DL, GDF, GEXF/CSV, `sql()` over SQLite. |
+
+### The compiled kernel
+
+The ERGM sampler (binary, count and rank), the SAOM ministep simulation and
+maximum likelihood chains, ergmm's latent space sampler and an all-sources
+shortest-path sweep are written in C in `py/guess/kernel/` (`ergm_kernel.c`,
+`latent_kernel.c`, `paths_kernel.c`). The path sweep serves stress, domain and
+proximity prestige, radiality, integration, `wcloseness` and
+`groupCentrality`'s betweenness. `py/guess/ergmkernel.py` loads the kernel in
+one of two ways:
+
+- **Browser and desktop app (Pyodide):** `py/tools/build_kernel.sh` compiles
+  the three files with clang into one `web/public/kernel/ergm_kernel.wasm`,
+  which is committed. `worker.ts` fetches it after igraph and puts its exports
+  at `js.guessErgmKernel`.
+- **Desktop CPython (tests, scripts):** on first use, `ergmkernel.build()`
+  compiles the same C with the system compiler (`cc`, `clang`, `gcc` or
+  `cl`) into a shared library, loaded with `ctypes`. The library is cached per
+  version of the source in `~/.cache/guess` (or `$XDG_CACHE_HOME/guess`; on
+  Windows `%LOCALAPPDATA%\guess\cache`).
+
+Commands that use it take `engine="auto"` (the default): the kernel when it is
+loaded and supports every term, otherwise the Python code, which is kept for
+each piece. `engine="kernel"` makes a missing kernel an error. Without a
+compiler or before the `.wasm` has loaded, everything still runs, more slowly.
+
+### Content outside the package
+
+- **Explainers** (`web/public/explainers/networks/`, `explainers/crowds/`):
+  each is an app (`manifest.json` + `main.gy`), and most also have a
+  scrolling story (`<id>-story/`) built with `Story`/`Step`.
+- **Apps** (`web/public/apps/`): GUESS with its own interface, opened with
+  `?app=<manifest>`.
+- **Cookbooks** (`cookbooks/<book>/cookbook.md`): recipes built into
+  `cookbooks/build/` and shown in the app under *Help → Cookbooks*.
 
 ### Execution of one console cell
 
@@ -132,10 +172,14 @@ session JSON) and restored on reload.
 - **Pyodide in a worker** keeps the UI responsive during layouts and lets the
   Stop button interrupt Python; the model stays in Python so Gython semantics
   are exactly Python's.
-- **numpy** for layouts and statistics; **networkx** (pure Python, loaded
-  without its matplotlib dependency chain) for algorithms that don't need
-  scipy. PageRank/HITS/eigenvector are numpy reimplementations because
-  networkx's versions require scipy.
+- **numpy** for layouts and statistics; **igraph** (C core, shipped with
+  Pyodide) first for heavy statistics; **networkx** (pure Python, loaded
+  without its matplotlib dependency chain) as the fallback while igraph isn't
+  loaded and for algorithms igraph lacks. PageRank/HITS/eigenvector are numpy
+  reimplementations because networkx's versions require scipy.
+- **C compiled twice** (WebAssembly and a native library) for the inner
+  loops of the samplers and path sweeps, so the browser and CPython run the
+  same code; the Python versions remain as the fallback.
 - **Patches, not polling**: Python tracks dirty elements and sends deltas, so
   large graphs stay cheap to update.
 - **Static hosting**: no backend to run or secure; `coi-serviceworker.js`

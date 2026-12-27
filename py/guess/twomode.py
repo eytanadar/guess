@@ -26,6 +26,7 @@ from collections import defaultdict, deque
 
 import numpy as np
 
+from . import igr
 from .model import DOUBLE, INT, NODE, Edge, Field, GSet, GuessError, Node
 
 
@@ -73,6 +74,32 @@ def two_mode(gr, field, rows=None, weight=None, cmd="this"):
         elif b in ri and a in ci:
             M[ri[b], ci[a]] += w(e)
     return R, C, M, f, side
+
+
+def _two_mode_paths(R, C, M, measure):
+    """networkx's bipartite closeness or betweenness of the two-mode network
+    (Borgatti and Everett's normalisation), by igraph: {node: value}."""
+    n, m = len(R), len(C)
+    i, j = np.nonzero(M)
+    H = igr.module().Graph(n=n + m, edges=np.stack([i, j + n], 1).tolist())
+    nodes = list(R) + list(C)
+    if measure == "betweenness":
+        s, t = divmod(n - 1, m)
+        top = ((m ** 2) * ((s + 1) ** 2) + (m * (s + 1) * (2 * t - s - 1)) - (t * ((2 * s) - t + 3))) / 2.0
+        p, r = divmod(m - 1, n)
+        bot = ((n ** 2) * ((p + 1) ** 2) + (n * (p + 1) * (2 * r - p - 1)) - (r * ((2 * p) - r + 3))) / 2.0
+        return {v: b / (top if k < n else bot) for k, (v, b) in enumerate(zip(nodes, H.betweenness(directed=False)))}
+    comp = H.connected_components()
+    size = np.array(comp.sizes())[comp.membership]
+    out = {}
+    for k, (v, c) in enumerate(zip(nodes, H.closeness(normalized=False))):
+        total = round(1 / c) if c == c and c > 0 else 0       # igraph: 1 / sum of distances in the component
+        if total > 0 and n + m > 1:
+            out[v] = ((m + 2 * (n - 1)) if k < n else (n + 2 * (m - 1))) / total
+            out[v] *= (int(size[k]) - 1) / (n + m - 1)
+        else:
+            out[v] = 0.0
+    return out
 
 
 def _wedges(nb, middle):
@@ -759,7 +786,9 @@ def install(session):
         R, C, M, f, _side = two_mode(g(), field, None, None, "twoModeCentrality")
         nx, G = nx_two_mode(R, C, M)
         ms = str(measure).lower()
-        if ms == "degree":
+        if ms in ("closeness", "betweenness") and igr.module() is not None:
+            vals = _two_mode_paths(R, C, M, ms)
+        elif ms == "degree":
             vals = nx.bipartite.degree_centrality(G, R)
         elif ms == "closeness":
             vals = nx.bipartite.closeness_centrality(G, R)

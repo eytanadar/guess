@@ -65,6 +65,40 @@ Times: makeRMat(n, 3n, seed=1), 10k / 100k, before → after; bowTie on the dire
   assortativity -0.278 → -0.237 (networkx / igraph -0.235); directed reciprocity and assortativity
   now match igraph and a sequential swap. ~25% slower per round. Recipe numbers updated
   (clusterSignificance z in core, smallWorld σ and richClub in brain, richClub in infrastructure).
+- Row 11 done: `twoModeCentrality` closeness / betweenness by igraph on the biadjacency matrix
+  (`twomode._two_mode_paths`), networkx's normalisations kept. 10k (alternate nodes as sides):
+  8.6 / 45 s → 0.91 / 1.43 s. Same stored values (rounded to 6 places). 100k not run: `two_mode`
+  builds a dense |R| × |C| matrix (20 GB at 100k), untouched here.
+- Row 12 done: `bridges`, `cutNodes` (igraph multigraph, so parallel edges are never bridges),
+  `spanningTree`, degree `assortativity` (`igr.simple_undirected`). 10k 0.16 / 0.04 / 0.07 /
+  0.07 s → 0.008 / 0.007 / 0.023 / 0.019 s; 100k 1.56 / 0.61 / 0.76 / 1.01 s → 0.13 / 0.12 /
+  0.56 / 0.30 s. Same sets and order. spanningTree is still networkx's tree: igraph gets each
+  pair's position in Kruskal's stable weight order as its weight, so ties break the same way;
+  a NaN weight falls back to networkx (its error). Field assortativity stays on networkx.
+- Row 14 done: `richClub` without networkx (`extras._rich_club`, numpy; rewiring straight on the
+  arc array in networkx's edge order, so the same seed gives the same values). `rewired_arcs`:
+  sorted-key lookups by searchsorted instead of `np.isin`, shared arcs by one argsort instead of
+  `np.unique`; output identical (checked on 200 graphs), 20 rounds at 300k edges 3.6 → 1.6 s.
+  richClub 10k 1.52 → 0.68 s, 100k 18.5 → 8.5 s (normalized, 5 trials; raw 0.74 → 0.20 s).
+- Batch A (rows 3, 5, 6, 13) done: one compiled all-sources sweep, `py/guess/kernel/paths_kernel.c`
+  (BFS, or Dijkstra with lengths; per source reach, distance sum and farthest distance, plus
+  stress's path-count accumulation, and group betweenness's counts with and without the group),
+  linked into the ERGM kernel library and `.wasm`, called in chunks of sources
+  (`ergmkernel.paths_sweep` / `paths_group`; tests `py/tests/test_paths_kernel.py`, e2e in
+  `ergmkernel.spec.ts`). Each field runs its own sweep (about 1.15 s at 10k). 10k before → after:
+  `stress` 67.5 → 2.1 s; `domain_prestige` / `proximity_prestige` 13.3 / 13.7 → 1.16 / 1.16 s;
+  `radiality` / `integration` 22.2 / 21.1 → 1.15 / 1.15 s; `groupCentrality` (20-node group)
+  300 → 2.6 s; `wcloseness` 3.75 (igraph) → 3.5 s (no real gain over igraph's Dijkstra, but no
+  second reach sweep and no networkx when igraph isn't loaded, 88 s before). 100k (kernel): stress 194 s
+  (~3 h est. before), domain / proximity prestige 94 / 93 s (~30 min est. before); the others
+  scale the same (80-90x their 10k time: n sources × m arcs, and cache misses at this size). Results: stress, prestige, radiality and integration identical;
+  wcloseness equal to 1e-15 (summation order). Stress counts in doubles (int64 overflows on big
+  graphs): exact below 2^53, relative error ~1e-15 above (a chain of 4-cycles past 2^63 is
+  checked against Python's exact ints). Deviation: groupCentrality's betweenness on disconnected
+  graphs is the definition (checked by listing every shortest path); networkx's
+  `group_betweenness_centrality` there depends on the order of the group's members (a 23-node
+  test graph: 0.295 vs 0.303-0.316 by order). Same on connected graphs. Without the kernel
+  (no C compiler, or before the page loads it) the old Python / igraph / networkx code runs.
 - All rows keep the old networkx code as the fallback when igraph isn't loaded.
 - Not started: the rest of the table.
 

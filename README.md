@@ -112,12 +112,16 @@ downloads a `.guess` session file you can reopen later.
 ```sh
 cd py
 uv venv -p 3.14 .venv && uv pip install -p .venv -r requirements-dev.txt
-.venv/bin/python -m pytest          # model, language, layouts, persistence
+.venv/bin/python -m pytest -n 6     # about 2,800 tests, six workers
 
 cd ../web
 npm run typecheck
 npm run test:e2e                    # Playwright, in your installed Chrome
 ```
+
+The compiled kernel (`py/guess/kernel/*.c`) needs a C compiler only for
+desktop Python (tests and scripts), and runs in Python without one; the web
+and desktop apps use the committed `web/public/kernel/ergm_kernel.wasm`.
 
 CI (`.github/workflows/ci.yml`) runs both and, on `main`, deploys `web/dist`
 to GitHub Pages.
@@ -163,7 +167,9 @@ from the current docs, in the voice of the CHI paper. See
 ## Layout
 
 - `py/guess/` — the Python package that runs inside Pyodide (compiler, model,
-  commands). Pure Python; tested under CPython 3.14 (Pyodide's version).
+  commands). Python, plus C for the samplers and path sweeps in `py/guess/kernel/`
+  (compiled to WebAssembly by `py/tools/build_kernel.sh`); tested under CPython 3.14
+  (Pyodide's version).
 - `web/` — Vite + TypeScript front end: PixiJS renderer, console, worker.
 - `desktop/` — the Electron desktop app (serves the offline web build); `desktop/icons/` has the icon designs.
 - `gdfs/` — `sample.gdf` (the built-in sample graph) and other GDF files.

@@ -48,6 +48,56 @@ def _undirected(graph, prefer=None):
     return G
 
 
+def _multi_undirected(graph):
+    """(igraph multigraph of the non-loop edges, direction ignored, nodes, edges):
+    vertex i = nodes[i], igraph edge k = edges[k]."""
+    nodes = graph._nodes_list()
+    idx = {v._id: i for i, v in enumerate(nodes)}
+    edges = [e for e in graph._edges_list() if e._n1 is not e._n2]
+    H = igr.module().Graph(n=len(nodes), edges=[(idx[e._n1._id], idx[e._n2._id]) for e in edges])
+    return H, nodes, edges
+
+
+def _spanning_edges(graph, maximum, wname):
+    """The GUESS edges networkx's Kruskal picks on _undirected(graph, prefer=...), by
+    igraph; None if a weight is NaN (networkx's error). Ranks in Kruskal's stable order
+    make the weights distinct, so the tree is unique and the same as networkx's."""
+    nodes = graph._nodes_list()
+    n = len(nodes)
+    idx = {v._id: i for i, v in enumerate(nodes)}
+    es = [e for e in graph._edges_list() if e._n1 is not e._n2]
+    a = np.fromiter((idx[e._n1._id] for e in es), np.int64, len(es))
+    b = np.fromiter((idx[e._n2._id] for e in es), np.int64, len(es))
+    w = np.array([1.0 if (x := e._vals.get("weight", 1.0)) is None else float(x) for e in es])
+    sign = -1.0 if maximum else 1.0
+    lo, hi = np.minimum(a, b), np.maximum(a, b)
+    key = lo * n + hi
+    if np.isnan(w).any():
+        return None
+    # _undirected keeps each pair's lightest (heaviest) edge, the first on ties, at the
+    # pair's first appearance; networkx lists edges node by node in that order
+    pick = np.lexsort((np.arange(len(es)), sign * w, key))
+    pick = pick[np.r_[True, key[pick][1:] != key[pick][:-1]]] if len(es) else pick
+    _, first = np.unique(key, return_index=True)
+    pick = pick[np.lexsort((first, lo[first]))]
+    chosen = [es[i] for i in pick.tolist()]
+    if wname == "weight":
+        kw = w[pick]
+    else:
+        kw = np.ones(len(chosen))
+        for i, e in enumerate(chosen if wname is not None else ()):
+            try:
+                kw[i] = float(e._vals.get(wname, 1.0))
+            except (TypeError, ValueError):
+                pass
+        if np.isnan(kw).any():
+            return None
+    rank = np.empty(len(kw), np.int64)
+    rank[np.argsort(sign * kw, kind="stable")] = np.arange(len(kw))
+    H = igr.module().Graph(n=n, edges=np.stack([lo[pick], hi[pick]], 1).tolist())
+    return [chosen[k] for k in H.spanning_tree(weights=rank.tolist(), return_tree=False)]
+
+
 TRIAD_TYPES = ("003", "012", "102", "021D", "021U", "021C", "111D", "111U",
                "030T", "030C", "201", "120D", "120U", "120C", "210", "300")
 UNDIRECTED_TRIADS = ("003", "102", "201", "300")     # all an undirected graph can have
@@ -87,6 +137,12 @@ def _arcs(graph):
     return len(nodes), np.array(sorted(arcs), dtype=np.int64).reshape(-1, 2)
 
 
+def _in_sorted(x, keys):
+    """np.isin(x, keys) for sorted keys, without sorting them again."""
+    pos = np.minimum(np.searchsorted(keys, x), len(keys) - 1)
+    return keys[pos] == x
+
+
 def rewired_arcs(n, A, rng, rounds=20, undirected=False):
     """A random graph with every node's in- and out-degree kept: rounds of arc swaps
     (a->b, c->d becomes a->d, c->b), half the arcs paired up at random each round, a swap
@@ -112,9 +168,13 @@ def rewired_arcs(n, A, rng, rounds=20, undirected=False):
         # judging them against each other's outcomes instead biased the result.
         K = np.sort(np.stack([key(A[i, 0], A[i, 1]), key(A[j, 0], A[j, 1]), k1, k2], 1), 1)
         K[:, 1:][K[:, 1:] == K[:, :-1]] = -1                 # an arc repeated within a pair counts once
-        _, inv, cnt = np.unique(K.ravel(), return_inverse=True, return_counts=True)
-        shared = ((cnt[inv] > 1).reshape(K.shape) & (K >= 0)).any(1)
-        ok = ~shared & (A[i, 0] != A[j, 1]) & (A[j, 0] != A[i, 1]) & ~np.isin(k1, keys) & ~np.isin(k2, keys)
+        flat = K.ravel()
+        order = np.argsort(flat)
+        dup = np.diff(flat[order]) == 0
+        many = np.zeros(len(flat), bool)
+        many[order[1:][dup]] = many[order[:-1][dup]] = True
+        shared = (many.reshape(K.shape) & (K >= 0)).any(1)
+        ok = ~shared & (A[i, 0] != A[j, 1]) & (A[j, 0] != A[i, 1]) & ~_in_sorted(k1, keys) & ~_in_sorted(k2, keys)
         i, j = i[ok], j[ok]
         A[i, 1], A[j, 1] = A[j, 1].copy(), A[i, 1].copy()
     return A[np.argsort(key(A[:, 0], A[:, 1]))]
@@ -453,6 +513,9 @@ def install(session):
         """bridges(): the edges whose removal would split a connected part of the
         graph in two (direction ignored; a pair joined by parallel edges is never
         a bridge). bridges().color = red shows the weak ties."""
+        if igr.module() is not None:
+            H, _nodes, edges = _multi_undirected(g())
+            return GSet(sorted((edges[k] for k in H.bridges()), key=lambda e: e._id), "bridges")
         nx = _nx()
         G = _undirected(g())
         out = [G.edges[a, b]["edge"] for a, b in nx.bridges(G) if G.edges[a, b]["count"] == 1]
@@ -462,6 +525,9 @@ def install(session):
     def cutNodes():
         """cutNodes(): the nodes whose removal would split a connected part of the
         graph (articulation points; direction ignored)."""
+        if igr.module() is not None:
+            H, nodes, _edges = _multi_undirected(g())
+            return GSet(sorted((nodes[v] for v in H.articulation_points()), key=lambda n: n._id), "cut nodes")
         nx = _nx()
         G = _undirected(g())
         return GSet(sorted(nx.articulation_points(G), key=lambda n: n._id), "cut nodes")
@@ -479,11 +545,14 @@ def install(session):
                      the same
 
         Example: showOnly(spanningTree(maximum=True))"""
-        nx = _nx()
-        G = _undirected(g(), prefer="max" if maximum else "min")
         wname = None if weight is None else str(getattr(weight, "name", weight))
         if wname is not None and wname != "weight" and wname not in g().edge_schema:
             raise GuessError(f"weight= should be an edge field, got {weight!r}")
+        out = _spanning_edges(g(), maximum, wname) if igr.module() is not None else None
+        if out is not None:
+            return GSet(sorted(out, key=lambda e: e._id), "maximum spanning tree" if maximum else "spanning tree")
+        nx = _nx()
+        G = _undirected(g(), prefer="max" if maximum else "min")
         if wname != "weight":
             for _a, _b, d in G.edges(data=True):
                 v = 1.0 if wname is None else d["edge"]._vals.get(wname, 1.0)
@@ -693,6 +762,11 @@ def install(session):
             categorical  true treats a numeric field (a grade, a class number)
                          as categories; false treats a text field's values as
                          numbers (default: decided by the field's type)"""
+        if field is None and igr.module() is not None:
+            H = igr.simple_undirected(g())
+            if H.ecount() == 0:
+                raise GuessError("no edges")
+            return float(H.assortativity_degree(directed=False))
         nx = _nx()
         G = _undirected(g())
         if field is None:

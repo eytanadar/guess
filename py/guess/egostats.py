@@ -370,7 +370,9 @@ def install(session):
           closeness    nodes outside / total distance from the group (nearest member)
           betweenness  share of pairs outside the group whose shortest paths go
                        through a member (counted fractionally)
-        Direction and weights are ignored. Uses networkx's group_* functions.
+        Direction and weights are ignored. Degree and closeness from networkx's
+        group_* functions; betweenness from the compiled path kernel when it is
+        there (on disconnected graphs networkx's value depends on the group's order).
         Returns {"degree": ..., "closeness": ..., "betweenness": ...}.
             groupCentrality([v1, v2, v3])
             groupCentrality(dept == "Sales")
@@ -387,9 +389,17 @@ def install(session):
         # set (nodes hash by address, so at random): small integers never collide
         idx = {v: i for i, v in enumerate(G)}
         G, S = nx.relabel_nodes(G, idx), [idx[v] for v in S]
+        from . import ergmkernel
+        ab = np.array(list(G.edges()), np.int64).reshape(-1, 2)
+        grp = np.zeros(len(G), bool)
+        grp[S] = True
+        # the kernel's count over ordered pairs outside the group, normalised as networkx does
+        k = ergmkernel.paths_group(len(G), np.concatenate([ab[:, 0], ab[:, 1]]), np.concatenate([ab[:, 1], ab[:, 0]]), grp)
+        out = len(G) - int(grp.sum())
         return {"degree": float(nx.group_degree_centrality(G, S)),
                 "closeness": float(nx.group_closeness_centrality(G, S)),
-                "betweenness": float(nx.group_betweenness_centrality(G, S))}
+                "betweenness": float(nx.group_betweenness_centrality(G, S)) if k is None
+                else k / (out * (out - 1)) if out > 1 else 0.0}
 
     @cmd
     def egoStats(field=None, nodes=None, mode="both", write=False, name="ego"):

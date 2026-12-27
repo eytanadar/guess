@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 
 SRC = Path(__file__).parent / "kernel" / "ergm_kernel.c"
-SRCS = [SRC, SRC.with_name("latent_kernel.c")]   # linked into one library (and one .wasm)
+SRCS = [SRC, SRC.with_name("latent_kernel.c"), SRC.with_name("paths_kernel.c")]   # one library (and one .wasm)
 CACHE_DIR = None          # the shared library's folder (None: the user's cache); tests may set it
 CHUNK = 100_000           # toggles per call: the time limit and interrupts are checked between calls
 _BACKEND = [None]         # the loaded backend, or False once CPython couldn't build one
@@ -889,3 +889,99 @@ def latent_run(spec, prior, Y, X, state, iters, every, rng):
     finally:
         b.release(mark)
     return out.reshape(-1, gdim if not every else W)
+
+
+# ---- all-sources shortest paths (kernel/paths_kernel.c) -----------------------------------
+# For the path-based node fields (stress, prestige, radiality, wcloseness, groupCentrality).
+PATHS_WORK = 20_000_000   # arcs scanned per call: interrupts are seen between calls
+
+
+def paths_backend():
+    """The kernel if it has paths_sweep (a page's older .wasm may not), else None."""
+    b = backend()
+    if b is None:
+        return None
+    if isinstance(b, _Native):
+        P, I = ctypes.c_void_p, ctypes.c_int
+        for name, args in (("paths_sweep", [I, P, P, P, I, I, P, P, P, P]), ("paths_group", [I, P, P, P, I, I, P])):
+            f = getattr(b.lib, name)
+            f.restype, f.argtypes = I, args
+        return b
+    return b if hasattr(b.ex, "paths_sweep") else None
+
+
+def graph_arcs(graph, mode="out"):
+    """(nodes, tails, heads) of a GUESS graph's arcs as node indices: "out" follows directed edges
+    forwards and undirected ones both ways, "in" the reverse, "both" ignores direction.
+    Self-loops dropped; parallel arcs stay (paths_sweep merges them)."""
+    nodes = graph._nodes_list()
+    idx = {v: i for i, v in enumerate(nodes)}
+    edges = [e for e in graph._edges_list() if e._n1 is not e._n2]
+    a = np.fromiter((idx[e._n1] for e in edges), np.int64, len(edges))
+    b = np.fromiter((idx[e._n2] for e in edges), np.int64, len(edges))
+    back = np.ones(len(edges), bool) if mode == "both" else \
+        ~np.fromiter((e._directed for e in edges), bool, len(edges))
+    a, b = np.concatenate([a, b[back]]), np.concatenate([b, a[back]])
+    return (nodes, b, a) if mode == "in" else (nodes, a, b)
+
+
+def _csr(n, a, b, w=None):
+    """CSR of arcs a -> b (int64 node indices), self-loops dropped; without weights parallel
+    arcs merge, with weights the caller has merged them."""
+    a, b = np.asarray(a, np.int64), np.asarray(b, np.int64)
+    keep = a != b
+    a, b = a[keep], b[keep]
+    if w is None:
+        key = np.unique(a * n + b)
+        a, b = key // max(n, 1), key % max(n, 1)
+    else:
+        w = np.asarray(w, float)[keep]
+        o = np.lexsort((b, a))
+        a, b, w = a[o], b[o], w[o]
+    off = np.zeros(n + 1, np.int32)
+    np.cumsum(np.bincount(a, minlength=n), out=off[1:])
+    return off, b.astype(np.int32), w
+
+
+def paths_sweep(n, a, b, w=None, stress=False):
+    """A BFS (Dijkstra with arc lengths w) from every node over arcs a -> b: arrays reach (nodes
+    reached, itself excluded), dsum (their summed distance), dmax (the farthest), and with
+    stress=True the shortest paths through each node (doubles). None without the kernel."""
+    k = paths_backend()
+    if k is None:
+        return None
+    off, adj, w = _csr(n, a, b, w)
+    step = max(1, PATHS_WORK // max(len(adj), 1))
+    mark = k.mark()
+    try:
+        po, pa = k.put(off), k.put(adj)
+        pw = k.put(w) if w is not None else 0
+        outs = [k.put(np.zeros(max(n, 1))) for _ in range(4 if stress else 3)]
+        for s0 in range(0, n, step):
+            if k.call("paths_sweep", n, po, pa, pw, s0, min(n, s0 + step), *outs[:3],
+                      outs[3] if stress else 0) < 0:
+                raise MemoryError("the paths kernel ran out of memory")
+        res = [k.read(p, float, n) for p in outs]
+    finally:
+        k.release(mark)
+    return tuple(res) + (() if stress else (None,))
+
+
+def paths_group(n, a, b, group):
+    """Sum over ordered pairs (s, t) outside `group` (a bool array), t reachable from s, of the
+    share of shortest s-t paths through a member. None without the kernel."""
+    k = paths_backend()
+    if k is None:
+        return None
+    off, adj, _ = _csr(n, a, b)
+    step = max(1, PATHS_WORK // (2 * max(len(adj), 1)))
+    mark = k.mark()
+    try:
+        po, pa, pg = k.put(off), k.put(adj), k.put(np.asarray(group, np.uint8))
+        out = k.put(np.zeros(1))
+        for s0 in range(0, n, step):
+            if k.call("paths_group", n, po, pa, pg, s0, min(n, s0 + step), out) < 0:
+                raise MemoryError("the paths kernel ran out of memory")
+        return float(k.read(out, float, 1)[0])
+    finally:
+        k.release(mark)

@@ -256,8 +256,9 @@ def _wbetweenness(graph):
 
 
 def _wcloseness(graph):
+    from . import ergmkernel
     ig = igr.module()
-    if ig is None:
+    if ig is None and ergmkernel.paths_backend() is None:
         return _nx().closeness_centrality(_distance_graph(graph), distance="dist")
     # _distance_graph from arrays: weights <= 0 and self-loops dropped, parallel arcs summed
     nodes = graph._nodes_list()
@@ -275,8 +276,17 @@ def _wcloseness(graph):
     else:
         a, b = np.minimum(a, b), np.maximum(a, b)
     keys, inv = np.unique(a * n + b, return_inverse=True)
-    H = ig.Graph(n=n, edges=np.stack([keys // max(n, 1), keys % max(n, 1)], 1).tolist(), directed=directed)
-    clo = np.array(H.closeness(mode="in", weights=(1.0 / np.bincount(inv, w)).tolist(), normalized=False), float)
+    dist = 1.0 / np.bincount(inv, w)
+    ka, kb = keys // max(n, 1), keys % max(n, 1)
+    # Dijkstra towards each node: arcs reversed (undirected: both ways)
+    r = ergmkernel.paths_sweep(n, kb, ka, dist) if directed else \
+        ergmkernel.paths_sweep(n, np.concatenate([kb, ka]), np.concatenate([ka, kb]), np.concatenate([dist, dist]))
+    if r is not None:
+        reach, tot = r[0], r[1]
+        val = np.where(reach > 0, reach / np.where(tot > 0, tot, 1.0) * reach / max(n - 1, 1), 0.0)
+        return dict(zip(nodes, val.tolist()))
+    H = ig.Graph(n=n, edges=np.stack([ka, kb], 1).tolist(), directed=directed)
+    clo = np.array(H.closeness(mode="in", weights=dist.tolist(), normalized=False), float)
     if directed:
         reach = np.array(H.neighborhood_size(order=n, mode="in"), float) - 1
     else:
@@ -290,7 +300,18 @@ def _wcloseness(graph):
 def _stress(graph):
     """Shimbel's stress: how many shortest paths (hops, following direction)
     between other nodes pass through each node; each unordered pair counted
-    once in an undirected graph."""
+    once in an undirected graph. The compiled kernel counts in doubles: exact
+    below 2^53 (9e15), relative error ~1e-15 above, where Python's ints stay exact."""
+    from . import ergmkernel
+    nodes, a, b = ergmkernel.graph_arcs(graph)
+    r = ergmkernel.paths_sweep(len(nodes), a, b, stress=True)
+    if r is None:
+        return _stress_py(graph)
+    half = 1 if any(e._directed for e in graph._edges_list()) else 2
+    return {v: int(x) // half for v, x in zip(nodes, r[3].tolist())}, INT
+
+
+def _stress_py(graph):
     G = to_networkx(graph)
     stress = dict.fromkeys(G, 0)
     for s in G:

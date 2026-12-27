@@ -1,4 +1,4 @@
-"""The fast paths of docs/SPEEDUP_PLAN.md agree with the networkx / pure-Python code they replace."""
+"""The fast paths of docs/archive/SPEEDUP_PLAN.md agree with the networkx / pure-Python code they replace."""
 import math
 import random
 

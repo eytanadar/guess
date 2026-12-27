@@ -222,3 +222,59 @@ def test_cug_statistics_match_networkx(session, directed):
             for a, b in zip(fast, slow):
                 assert a["observed"] == b["observed"], (m, field)
                 assert abs(a["nullMean"] - b["nullMean"]) < 0.1 * max(1, abs(b["nullMean"])), (m, field, a, b)
+
+
+def test_bridges_cutnodes_spanning_tree_assortativity_match_networkx(session):
+    ns = session.ns
+    ids = lambda s: [x._id for x in s]  # noqa: E731
+    session.run('addEdgeField("km", DOUBLE, 1.0)')
+    for seed in range(24):
+        for weights in ((1.0,), (1.0, 2.0, 3.5), (-1.0, 0.0, 2.0)):
+            g = build(session, seed, directed=seed % 2 == 1, weights=weights, p=0.1 + 0.02 * (seed % 5))
+            r = random.Random(seed)
+            for e in g._edges_list():
+                e.km = r.choice((1.0, 2.0, 5.0))
+            for f in (lambda: ns["bridges"](), lambda: ns["cutNodes"](),
+                      lambda: ns["spanningTree"](), lambda: ns["spanningTree"](maximum=True),
+                      lambda: ns["spanningTree"](weight=None), lambda: ns["spanningTree"](True, "km")):
+                fast, slow = networkx_too(lambda: ids(f()))
+                assert fast == slow, seed
+            if any(e._n1 is not e._n2 for e in g._edges_list()):
+                close(*networkx_too(lambda: {0: ns["assortativity"]()}))
+
+
+def test_two_mode_centrality_matches_networkx(session):
+    for seed in range(12):
+        g = build(session, seed, p=0.3)
+        if "side" not in g.node_schema:
+            session.run('addNodeField("side", INTEGER, 0)')
+        for i, v in enumerate(g._nodes_list()):
+            v.side = i % 2
+        for e in list(g._edges_list()):
+            if e._n1.side == e._n2.side and e._n1 is not e._n2:
+                g.removeEdge(e)
+        for m in ("closeness", "betweenness"):
+            fast, slow = networkx_too(lambda: dict(zip(g._nodes_list(), session.ns["twoModeCentrality"]("side", m).values())))
+            close({v: round(x * 1e5) for v, x in fast.items()}, {v: round(x * 1e5) for v, x in slow.items()})
+
+
+def test_rich_club_matches_networkx(session):
+    import networkx as nx
+    import numpy as np
+    from guess.structure import rewired_graph
+    for seed in range(10):
+        g = build(session, seed, p=0.3)
+        G = nx.Graph()
+        G.add_nodes_from(x._id for x in g._nodes_list())
+        G.add_edges_from((e._n1._id, e._n2._id) for e in g._edges_list() if e._n1 is not e._n2)
+        raw = nx.rich_club_coefficient(G, normalized=False)
+        assert session.ns["richClub"](normalized=False, show=False) == raw, seed
+        rng, acc = random.Random(seed), dict.fromkeys(raw, 0.0)
+        for _ in range(3):
+            rr = nx.rich_club_coefficient(rewired_graph(G, seed=rng.randint(0, 10 ** 9)), normalized=False)
+            for k in acc:
+                acc[k] += rr.get(k, 0.0)
+        want = {k: raw[k] / (acc[k] / 3) if acc[k] else float("nan") for k in raw}
+        got = session.ns["richClub"](trials=3, seed=seed, show=False)
+        assert got.keys() == want.keys() and np.allclose(list(got.values()), list(want.values()), rtol=0, atol=0,
+                                                         equal_nan=True), seed

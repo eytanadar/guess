@@ -55,3 +55,20 @@ test("ergmm samples its posterior in the WebAssembly kernel", async ({ page }) =
   expect(await lastError(page)).toBeNull();
   await expect(page.locator(".cell").last()).toContainText("kernel 2.1 True");
 });
+
+// All-sources shortest paths (py/guess/kernel/paths_kernel.c, same .wasm): the path-based fields match
+// the Python code they replace
+test("path fields run in the WebAssembly kernel", async ({ page }) => {
+  await boot(page);
+  await expect.poll(async () => {
+    await run(page, "import guess.ergmkernel as K\nprint('paths', K.paths_backend() is not None)");
+    return page.locator(".cell").last().textContent();
+  }, { timeout: 60_000 }).toContain("paths True");
+  await run(page, "from guess import analysis as A, measures as M, orastats as O\nmakeFromGDF('florentine.gdf')\n"
+    + "f = lambda: [A._stress(g)[0], M._domain_prestige(g), M._proximity_prestige(g), O._rd(g, 'out'), O._rd(g, 'in'), "
+    + "A._wcloseness(g), groupCentrality(g.nodes[:3])['betweenness']]\n"
+    + "k = f()\npb = K.paths_backend\nK.paths_backend = lambda: None\np = f()\nK.paths_backend = pb\n"
+    + "print('same', k[:5] == p[:5], max(abs(k[5][v] - p[5][v]) for v in g.nodes) < 1e-12, abs(k[6] - p[6]) < 1e-12)");
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText("same True True True");
+});

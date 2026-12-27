@@ -123,15 +123,30 @@ def _in_distances(graph):
     return out
 
 
+def _in_sweep(graph):
+    """(nodes, reach, summed distance) of the nodes that can reach each node, from the
+    compiled kernel, or None without it."""
+    from . import ergmkernel
+    nodes, a, b = ergmkernel.graph_arcs(graph, "in")
+    r = ergmkernel.paths_sweep(len(nodes), a, b)
+    return None if r is None else (nodes, r[0].astype(int).tolist(), r[1].tolist())
+
+
 def _domain_prestige(graph):
     n = len(graph._nodes)
     if n < 2:
         return {v: 0.0 for v in graph._nodes_list()}
+    r = _in_sweep(graph)
+    if r is not None:
+        return {v: k / (n - 1) for v, k in zip(r[0], r[1])}
     return {v: len(d) / (n - 1) for v, d in _in_distances(graph).items()}
 
 
 def _proximity_prestige(graph):
     n = len(graph._nodes)
+    r = _in_sweep(graph)
+    if r is not None:
+        return {v: (k / (n - 1)) / (int(t) / k) if k and n >= 2 else 0.0 for v, k, t in zip(*r)}
     out = {}
     for v, d in _in_distances(graph).items():
         if not d or n < 2:

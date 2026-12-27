@@ -37,6 +37,14 @@ from .twomode import two_mode, weight_of
 
 def _rd(graph, mode):
     """Valente & Foreman: sum over the reachable others of (diameter + 1 - d), / (n - 1)."""
+    from . import ergmkernel
+    nodes, a, b = ergmkernel.graph_arcs(graph, mode)
+    r = ergmkernel.paths_sweep(len(nodes), a, b)
+    if r is not None:
+        reach, tot, far, _ = r
+        diam = int(far.max()) if len(nodes) else 0
+        n1 = max(len(nodes) - 1, 1)
+        return {v: int(k * (diam + 1) - t) / n1 for v, k, t in zip(nodes, reach.tolist(), tot.tolist())}
     nb = _adj(graph, mode)
     dist = {v: _hops(nb, v) for v in nb}
     diam = max((max(d.values()) for d in dist.values()), default=0)

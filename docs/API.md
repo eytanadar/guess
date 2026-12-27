@@ -9444,7 +9444,9 @@ betweenness  share of pairs outside the group whose shortest paths go
              through a member (counted fractionally)
 ```
 
-Direction and weights are ignored. Uses networkx's group_* functions.
+Direction and weights are ignored. Degree and closeness from networkx's
+group_* functions; betweenness from the compiled path kernel when it is
+there (on disconnected graphs networkx's value depends on the group's order).
 Returns {"degree": ..., "closeness": ..., "betweenness": ...}.
 
 ```

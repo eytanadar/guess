@@ -4,6 +4,10 @@
 
 Requirements: Node 24+, Python 3.14 (Pyodide's CPython version) and
 [uv](https://docs.astral.sh/uv/) or pip, Chrome (for the Playwright tests).
+A C compiler (`cc`, `clang`, `gcc`, or `cl` on Windows) lets CPython build the
+compiled kernel on first use; without one the tests still pass on the Python
+fallback, only slower. Rebuilding the `.wasm` needs clang with the wasm32
+target and `wasm-ld` (macOS: `brew install lld`).
 
 ```sh
 # Python package (runs in Pyodide in the browser; tested under CPython)
@@ -24,11 +28,12 @@ editing them reloads the page; there is no separate Python build.
 ## Tests
 
 ```sh
-cd py && .venv/bin/python -m pytest -q        # ~160 tests, about a minute
+cd py && .venv/bin/python -m pytest -q -n 6   # about 2,800 tests, about 5 minutes
 cd web && npm run typecheck && npm run test:e2e
 ```
 
 Use `python -m pytest` (not the `pytest` script) so `tests/` imports resolve.
+`-n 6` runs six workers with pytest-xdist (in `py/requirements-dev.txt`).
 Playwright starts its own Vite server on port 5318 and uses your installed
 Chrome locally (Playwright's Chromium in CI).
 
@@ -42,6 +47,8 @@ Chrome locally (Playwright's Chromium in CI).
 | `test_persist.py` | session files and display settings round trips |
 | `test_gephi.py` | statistics, Louvain, filters, paths, palettes, GEXF/CSV, ForceAtlas2, selection |
 | `test_undo.py` | undo/redo, drags, history, linked `print` |
+| `test_docargs.py`, `test_choices.py` | every command's `Arguments:` block; every text option with fixed values listed in `choices.py` |
+| `test_ergm*.py`, `test_saom.py`, `test_paths_kernel.py` | the statnet family and SAOMs; the compiled kernel against the Python code |
 | `web/e2e/*.spec.ts` | the real app in Chrome: console, tools, files, selection, undo, theme |
 
 Python output goes through `session.emit`; tests use the `Recorder` fixture in
@@ -53,14 +60,16 @@ recorder, so read `s.rec` before calling it.
 ```
 py/guess/          the Python package (see ARCHITECTURE.md for each module)
 py/tests/          pytest suites
-py/tools/          gen_api_docs.py (writes docs/API.md)
+py/guess/kernel/   the compiled kernel's C (ERGM, SAOM, latent space, shortest paths)
+py/tools/          gen_api_docs.py (writes docs/API.md), build_kernel.sh (builds the .wasm)
 web/index.html     page shell and toolbar
 web/src/           main.ts, renderer.ts, console.ts, dock.ts, worker.ts, protocol.ts, store.ts, style.css
 web/e2e/           Playwright tests (helpers.ts: boot, type, run, lastError)
-web/public/        coi-serviceworker.js, examples/
+web/public/        coi-serviceworker.js, examples/, kernel/ergm_kernel.wasm, apps/, explainers/
+cookbooks/         the cookbooks; tools/ has build.py and check_recipes.py
 web/deploy/        server config templates copied into bundles
 web/scripts/       bundle.mjs (npm run bundle)
-docs/              this documentation
+docs/              this documentation; finished plans move to docs/archive/
 gdfs/              sample.gdf (the built-in sample graph) and other GDF files
 guess-orig/        the original Java/Jython GUESS (reference only; not in git)
 ```
@@ -128,12 +137,31 @@ against a stand-in `self`, so it doesn't take over the Pyodide worker's
 messages. Each module also has a `node_runner` that drives the same build
 through Node, for the Python tests.
 
+### Change the compiled kernel
+
+After editing `py/guess/kernel/*.c`, rebuild the WebAssembly with
+`sh py/tools/build_kernel.sh` and commit `web/public/kernel/ergm_kernel.wasm`:
+web and desktop builds use the committed file and need no toolchain. CPython
+rebuilds its own library by itself (the cache name carries a hash of the
+source). Keep the Python version of each piece working: it runs when the
+kernel isn't there, and the tests compare the two.
+
 ### Change the protocol
 
 Edit `web/src/protocol.ts` (the single source of truth), then the emitter in
 Python (`session.emit({...})`) and the handler in `main.ts` (`worker.onmessage`)
 or `worker.ts` (`handle`). Keep messages JSON-serialisable: the Python test
 recorder enforces it.
+
+### Python conventions
+
+- Docstrings describe each argument in an `Arguments:` block, with at least
+  two spaces between the name and its description (`test_docargs`).
+- A new text option with a fixed set of values goes in `py/guess/choices.py`
+  (`test_choices`), so completion and the live-value lists offer it.
+- GPL R packages (statnet, sna, ergm, RSiena, …) are implemented from their
+  papers, manuals and help pages only, never from their source code. Compare
+  with them by numbers (run R and check the results).
 
 ### Front-end conventions
 
@@ -175,15 +203,21 @@ Details are in [docs/manual/README.md](manual/README.md),
 The built manual and cookbooks are committed, so the links in the top-level
 README work. `npm run build` copies them into the site (`manuals/`, which
 *Help → Manual* and *Help → Cookbooks* open), and the explainers come along
-with the rest of `web/public/`. A usual pass after a change:
+with the rest of `web/public/`. The full check before a commit, in this order:
 
 ```sh
-cd py && .venv/bin/python tools/gen_api_docs.py && .venv/bin/python -m pytest -q
-.venv/bin/python ../docs/manual/tools/check_examples.py
+cd py && .venv/bin/python tools/gen_api_docs.py
+cd .. && py/.venv/bin/python docs/manual/build.py
+git checkout docs/manual/build/tikz/example.pdf    # rebuilt each time, not a real change
+cd py && .venv/bin/python ../docs/manual/tools/check_examples.py
 .venv/bin/python ../cookbooks/tools/check_recipes.py
-cd .. && py/.venv/bin/python docs/manual/build.py && py/.venv/bin/python cookbooks/tools/build.py
-cd web && npx playwright test             # includes the explainers
+cd .. && py/.venv/bin/python cookbooks/tools/build.py
+cd py && GUESS_EXAMPLES_CHECKED=1 .venv/bin/python -m pytest -q -n 6
+cd ../web && npx tsc --noEmit && npx playwright test    # includes the explainers
 ```
+
+`GUESS_EXAMPLES_CHECKED=1` skips the pytest test that reruns the manual's
+examples, since `check_examples.py` just did.
 
 ## Gestures guide screenshots
 

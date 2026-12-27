@@ -22,6 +22,16 @@ from .model import DOUBLE, INT, NODE, STRING, GSet, GuessError, Node, elements_o
 from .provenance import describe, sparkline
 
 
+def _rich_club(deg, A):
+    """networkx's rich_club_coefficient(normalized=False) of the simple undirected
+    graph with edges A (index pairs) and degrees deg: {k: density among degree > k}."""
+    nk = len(deg) - np.cumsum(np.bincount(deg))           # nodes with degree > k
+    nk = nk[nk > 1].tolist()
+    low = np.minimum(deg[A[:, 0]], deg[A[:, 1]])
+    ek = (len(A) - np.cumsum(np.bincount(low, minlength=len(nk) + 1)))[:len(nk)].tolist()
+    return {k: 2 * e / (c * (c - 1)) for k, (e, c) in enumerate(zip(ek, nk))}
+
+
 def install(session):
     def cmd(fn):
         session.register_command(fn.__name__, fn)
@@ -340,23 +350,27 @@ def install(session):
             show        false skips the table
 
         Example: richClub()"""
-        from .algorithms import _nx
-        nx = _nx()
+        from .structure import rewired_arcs
         gr = g()
-        G = nx.Graph()
-        G.add_nodes_from(x._id for x in gr._nodes_list())
-        G.add_edges_from((e._n1._id, e._n2._id) for e in gr._edges_list() if e._n1 is not e._n2)
-        if G.number_of_edges() < 4:
+        nodes = gr._nodes_list()
+        n = len(nodes)
+        idx = {x._id: i for i, x in enumerate(nodes)}
+        es = [(idx[e._n1._id], idx[e._n2._id]) for e in gr._edges_list() if e._n1 is not e._n2]
+        A = np.array(es, np.int64).reshape(-1, 2)
+        lo, hi = A.min(1), A.max(1)
+        first = np.unique(lo * n + hi, return_index=True)[1]
+        A = np.stack([lo, hi], 1)[first[np.lexsort((first, lo[first]))]]     # networkx's edge order
+        if len(A) < 4:
             raise GuessError("richClub needs a few edges")
-        raw = nx.rich_club_coefficient(G, normalized=False)
+        deg = np.bincount(A.ravel(), minlength=n)
+        raw = _rich_club(deg, A)
         result = dict(raw)
         if normalized:
             acc = {k: 0.0 for k in raw}
             rng = random.Random(seed)
             for t in range(max(1, int(trials))):
-                from .structure import rewired_graph
-                R = rewired_graph(G, seed=rng.randint(0, 10 ** 9))
-                rr = nx.rich_club_coefficient(R, normalized=False)
+                R = rewired_arcs(n, A, np.random.default_rng(rng.randint(0, 10 ** 9)), undirected=True)
+                rr = _rich_club(deg, R)
                 for k in acc:
                     acc[k] += rr.get(k, 0.0)
             result = {k: (raw[k] / (acc[k] / trials) if acc[k] else float("nan")) for k in raw}
@@ -364,8 +378,7 @@ def install(session):
             ks = sorted(result)
             step = max(1, len(ks) // 12)
             print(f"rich-club coefficient{' (normalized: > 1 = rich club)' if normalized else ''}")
-            node_of = {x._id: x for x in gr._nodes_list()}
-            club = [(k, [node_of[n] for n, d in G.degree() if d > k]) for k in ks[::step]]
+            club = [(k, [nodes[i] for i in np.flatnonzero(deg > k).tolist()]) for k in ks[::step]]
             session.say_table(["degree above", "coefficient", "nodes"],
                               [[k, f"{result[k]:.2f}", (str(len(m)), m)] for k, m in club], ann="rich club")
         return result

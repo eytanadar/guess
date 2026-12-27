@@ -290,6 +290,19 @@ What's left of a kernel fit is the MKL fit and the alignment, in numpy.
 `latent_run` is compiled with clang's `minsize` attribute: same speed here,
 and the `.wasm` grew 12.2 KB (60.2 KB → 72.4 KB) instead of 21 KB at -O2.
 
+### 6. All-sources shortest paths (not a sampler)
+
+**Built 2026-12-27** for docs/NX_SPEEDUP_PLAN.md's batch A: `py/guess/kernel/paths_kernel.c`,
+linked into the same library and `.wasm` (uses `kalloc` / `kfree`; the `.wasm` grew 89.6 →
+94.3 KB). `paths_sweep` runs a BFS (or Dijkstra with arc lengths) from a range of sources over a
+CSR graph and returns per source the nodes reached, their summed and largest distance, and
+optionally adds stress's shortest-path counts (doubles, Neumaier-compensated); `paths_group`
+sums group betweenness's shares from a BFS with and one without the group. Python
+(`ergmkernel.paths_sweep`, `paths_group`, `paths_backend`) builds the CSR, merges parallel arcs
+and calls in chunks of about 2e7 arcs so interrupts land between calls. Fields: stress,
+domain_prestige, proximity_prestige, radiality, integration, wcloseness, groupCentrality's
+betweenness; each keeps its Python code for when the kernel isn't there.
+
 ### Later
 Event simulators only if larger data make them slow.
 
