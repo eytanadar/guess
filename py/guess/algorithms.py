@@ -59,8 +59,21 @@ def _edge_values(graph, G, values):
     return out
 
 
+# nodes x edges above which exact betweenness gets slow: in the browser 10k nodes
+# of degree 6 (3e8) take 3.4 s and 100k (3e10) over two minutes
+BETWEENNESS_HINT = 1e9
+
+
+def _betweenness_hint(graph):
+    n, m = len(graph._nodes), len(graph._edges)
+    if n * m > BETWEENNESS_HINT:
+        print(f"note: exact betweenness on {n:,} nodes may take minutes; "
+              f"approxBetweenness(500) gives an estimate in seconds")
+
+
 def _betweenness_nodes(graph):
     from . import igr
+    _betweenness_hint(graph)
     if igr.module():
         return igr.betweenness_nodes(graph)
     nx = _nx()
@@ -69,11 +82,41 @@ def _betweenness_nodes(graph):
 
 def _betweenness_edges(graph):
     from . import igr
+    _betweenness_hint(graph)
     if igr.module():
         return igr.betweenness_edges(graph)
     nx = _nx()
     G = to_networkx(graph)
     return _edge_values(graph, G, nx.edge_betweenness_centrality(G, normalized=False))
+
+
+def _betweenness_sampled(graph, samples=None, seed=0, cutoff=None, edges=False):
+    """Betweenness from `samples` random sources (Brandes & Pich 2007), scaled by
+    n / samples so its expected value is the exact (unnormalised) one; samples=None
+    uses every source. cutoff: only paths of at most that many steps (igraph)."""
+    from . import igr
+    nodes = graph._nodes_list()
+    n = len(nodes)
+    k = n if samples is None else min(int(samples), n)
+    if n and k < 1:
+        raise GuessError("samples should be at least 1")
+    # the same draw networkx's k=/seed= makes, so both backends pick the same sources
+    sources = None if k == n else random.Random(seed).sample(nodes, k)
+    if igr.module():
+        I = igr.IG(graph, directed=None, nodes=nodes)
+        src = None if sources is None else [I.vid(v) for v in sources]
+        f = I.G.edge_betweenness if edges else I.G.betweenness
+        vals = f(directed=I.directed, cutoff=cutoff, sources=src)
+        vals = [v * n / k for v in vals] if sources is not None else vals
+        return I.edge_values(vals) if edges else I.node_values(vals)
+    if cutoff is not None:
+        igr.need("cutoff=")
+    nx = _nx()
+    G = to_networkx(graph)
+    kk = None if sources is None else k
+    if edges:
+        return _edge_values(graph, G, nx.edge_betweenness_centrality(G, k=kk, seed=seed, normalized=False))
+    return nx.betweenness_centrality(G, k=kk, seed=seed, normalized=False)
 
 
 def install(session):

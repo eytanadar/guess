@@ -2897,6 +2897,268 @@ carry, as reciprocity's drop shows. And imputation assumes the missing
 answers are like the rest: if people skipped a wave because they fell
 out with the group, no imputation will fix it.
 
+## Do many schools tell the same story? [Advanced]{.level}
+
+**You have** the same kind of panel from several separate groups, such
+as schools surveyed at the same two times. **You want** one
+answer for all of them, and to know whether the groups really agree.
+
+::: ingredients
+**Ingredients:** `loadStatnetData` · `saveState` · `saom` (several groups) · `saomMeta`
+:::
+
+One group of 18 pupils, or 18 monks, gives only a few dozen changes to
+learn from, and the standard errors show it. Most panel studies survey
+several schools, and there are two ways to use them. One fits a single
+model to all the schools at once, with the same effects everywhere and
+only the rates of change left free. The other fits each school on its
+own and then asks what the estimates have in common (a meta-analysis).
+
+RSiena's example data include pupils from four Dutch schools, numbered
+3401 to 3406, from Chris Baerveldt's study of adolescents (Snijders and
+Baerveldt 2003). Each school has two waves: `N3401` from the first
+survey and `HN3401` from the second. A tie means the pupil gives or
+gets emotional support from the other. `loadStatnetData` fetches them the first time. Save each as a
+state:
+
+```python
+for c in ["3401", "3403", "3404", "3406"]:
+    loadStatnetData("N" + c);
+    saveState(c + "a")
+    loadStatnetData("HN" + c);
+    saveState(c + "b")
+classrooms = [["3401a", "3401b"], ["3403a", "3403b"], ["3404a", "3404b"], ["3406a", "3406b"]]
+```
+
+The schools have 45, 37, 33 and 36 pupils, and between 36 and 142
+ties. A list of wave lists, one per school, fits them together:
+
+```python
+s = saom(outdegree + recip + transTrip, waves=classrooms, seed=1)
+s
+```
+
+It takes about 3 seconds, and the overall maximum convergence ratio is
+0.12. Each school gets its own rate, `g1` to `g4` in the order of the
+list: 6.5, 5.6, 2.3 and 8.0 chances to change a tie per pupil. School
+3404 was the quiet one. The other effects are shared, and estimated
+from 151 pupils instead of 18: `outdegree` −2.21 (s.e. 0.08), `recip`
+1.84 (s.e. 0.15) and `transTrip` 0.45 (s.e. 0.06). A returned
+tie is worth about as much as four shared contacts, and both
+standard errors are about half the size of Sampson's.
+
+That fit assumes the schools choose whom to lean on the same way. To see
+whether they do, fit each on its own. School 3403's fit stops at an
+overall ratio of 0.32 the first time, so the loop runs it again from
+where it stopped:
+
+```python
+fits = []
+for w in classrooms:
+    f = saom(outdegree + recip + transTrip, waves=w, seed=1)
+    if not f.converged:
+        f = saom(outdegree + recip + transTrip, waves=w, seed=1, start=f)
+    fits.append(f)
+[dict(classroom=w[0][:4], converged=round(f.maxratio, 2), recip=round(f.coef["recip"], 2), se=round(f.se["recip"], 2), transTrip=round(f.coef["transTrip"], 2), se2=round(f.se["transTrip"], 2)) for w, f in zip(classrooms, fits)] >> table
+```
+
+The two large schools, 3401 and 3406, look alike: `recip` 1.59 and
+1.53, `transTrip` 0.45 and 0.47, with small standard errors. The two
+smaller ones come out higher, `recip` 2.62 and 2.12 and `transTrip`
+1.09 and 1.01, but their standard errors are three to five times
+larger (0.29 and 0.30 for `transTrip`). Is that a real difference, or
+the noise of small schools? The meta-analysis weighs each estimate by
+its precision:
+
+```python
+saomMeta(fits)
+```
+
+Read the row for each effect. `mean` is the typical value across
+schools: `recip` 1.85 (s.e. 0.22) and `transTrip` 0.49 (s.e. 0.05),
+close to the joint fit's. `sd` is how much the true value varies from
+school to school: 0.29 for `recip`, and 0 for `transTrip`, which means
+the two high values are no further out than their standard errors
+allow. `p Q` tests whether the schools are all the same: 0.08 for
+`recip` and 0.05 for `transTrip`, borderline in both. The rates, as
+expected, differ (p Q = 0.01). So four schools give no clear evidence
+that they choose differently, which is what the joint fit
+took for granted. The meta-analysis's standard error for `recip` is
+larger than the joint fit's (0.22 against 0.15) because it allows for
+that variation.
+
+**How it works.** For the joint fit, `saom` simulates each school from
+its first survey to its second with its own rate, adds up the
+statistics over the schools, and matches the sum. Ties between schools
+don't exist and aren't simulated. Covariates are centered over all the
+pupils together, as RSiena's `sienaGroupCreate` does. `saomMeta`
+follows Snijders and Baerveldt (2003) and RSiena's `siena08`: it treats
+each school's true value as drawn from a normal distribution and finds
+its mean and standard deviation by maximum likelihood. T² (`T2`) tests
+whether the effect is 0 in every school, Q whether it is the same in
+every school, and Fisher's combinations (`p right`, `p left`) whether it
+is above, or below, 0 in at least one.
+
+**Variations.** If all the schools are in one graph, with a node field
+saying which school each pupil is in, `saom(..., waves=["t1", "t2"],
+group=classroom)` fits them together and drops any tie between
+schools. Groups need not have the same number of waves. `saomMeta(fits,
+bound=5)` leaves out a school whose standard error for an effect is
+above 5 (the default is 10), which keeps a degenerate fit from
+counting.
+
+**Pitfalls.** The estimates move a little with `seed=`: seeds 2 and 3
+give the joint fit's `recip` 1.84 and `transTrip` 0.45 again, and the
+meta-analysis's `recip` mean 1.83 and 1.80, with `p Q` between 0.07
+and 0.13 for both effects. Check that each separate
+fit converged before the meta-analysis reads it. Four schools are few
+for estimating a standard deviation: a `sd` of 0 means "no evidence of
+spread", not "the same everywhere". `missing=` and `structural=` don't
+work with groups yet, and `simulateSAOM` and `saomGOF` don't take a
+group fit; fit a school on its own for those.
+
+## Do people come to dislike whom their friends dislike? [Advanced]{.level}
+
+**You have** two relations among the same people, both observed at
+several times, such as liking and disliking, or friendship and advice.
+**You want** to know whether one relation shapes how the other
+changes.
+
+::: ingredients
+**Ingredients:** `newcomb.gdf` · `vis-papers-nodes.csv` · `vis-paper-authors.csv` · `vis-paper-keywords.csv` · `saom` (`Network`, `net=`, `bipartite=`)
+:::
+
+The 17 men of Newcomb's fraternity ranked each other every week, from
+1 for the man they liked most to 16 for the man they liked least.
+`newcomb.gdf` holds the ranks as edge fields `rank0` to `rank15`. We
+build two networks from them, and they are constructed for this
+recipe: a man *likes* the three he ranked highest that week and
+*dislikes* the three he ranked lowest. Take weeks 4, 8 and 12, four
+weeks apart:
+
+```python
+makeFromGDF("newcomb.gdf")
+addEdgeField("liked", BOOLEAN, false);
+addEdgeField("disliked", BOOLEAN, false);
+saveState("all")
+for k, week in enumerate([rank4, rank8, rank12], 1):
+    loadState("all")
+    (week <= 3).liked = true
+    (week >= 14).disliked = true
+    saveState("w%d" % k)
+```
+
+`Network(disliked, ...)` adds a second network with effects of its
+own, and `net=liked` names the first. Effects inside `Network(...)`
+belong to the disliking; those outside to the liking. The cross effect
+`to` asks the question in the title: suppose A likes B, and B dislikes
+C. `to` on the disliking says that A gains from disliking C as well.
+
+```python
+s = saom(outdegree + recip + transTrip + Network(disliked, outdegree + recip + to), waves=["w1", "w2", "w3"], net=liked, seed=1)
+s
+```
+
+It takes under a second, and the overall maximum convergence ratio is
+0.13. Each network has its own rates: about 2.2 changes per man per
+period in liking, 4.2 and 4.0 in disliking. Dislikes moved more. The
+liking reads much like Sampson's monks: `recip` 0.80 (s.e. 0.31) and
+`transTrip` 0.17 (s.e. 0.15), too small to call. Antipathy is returned
+too (`disliked: recip`, 1.12, s.e. 0.36). And `disliked: to` is 1.33
+(s.e. 0.24), more than five standard errors: a man is about e^1.33^ ≈
+3.8 times as likely to put a man at the bottom if a friend already has
+him there.
+
+Before believing that, consider a simpler story. Some men may be
+disliked by nearly everyone, and then a man's friends dislike them too,
+whatever he takes from his friends. `inPop` on the disliking makes a
+man who is already disliked by many more likely to be disliked again:
+
+```python
+s2 = saom(outdegree + recip + transTrip + Network(disliked, outdegree + recip + inPop + to), waves=["w1", "w2", "w3"], net=liked, seed=1)
+s2
+```
+
+`disliked: inPop` is 0.14 (s.e. 0.09), and `to` falls to 0.62 (s.e.
+0.52), a little more than one standard error. Half of the agreement
+with friends was agreement with everyone. With 17 men the two can't be
+told apart: the data fit "dislike whom your friends dislike" and "dislike
+whom the house dislikes" about equally well.
+
+**How it works.** Each man gets chances to change a tie in each
+network, at each network's own rate. At a chance in the disliking, the
+effects inside `Network(...)` decide, and cross effects read the
+liking as it stands at that moment, so each network can push the other
+along as they change. Effects without an argument refer to the other
+network; `to(liked)` names it. The waves give each network as a 0/1
+edge field here, or as a value of the edge field `relation`.
+
+**Variations.** `crprod` counts ties present in both networks, as when
+advice runs along friendships; `crprodRecip` asks whether a tie in one
+answers a tie in the other. Here, `crprodRecip` on the liking (do men
+like those who dislike them?) is −0.01 (s.e. 0.53): no sign either way.
+`fromW`, `closure`, `crprodMutual`, `outActIntn` and `inPopIntn` are
+the other cross effects.
+
+A two-mode network has two kinds of node, such as people and the
+activities they take part in, and ties run only between the kinds.
+`bipartite=` names the node field that says which is which; its first
+value marks the people, who make the choices. Again the data are
+constructed: from the visualization papers, take the 22 authors who
+published before 2000, in the 2000s and since 2010, and tie each to
+the graph-drawing topics (OpenAlex keywords) of their papers in that
+period.
+
+```python
+import csv
+period = {r["Id"]: (int(r["year"]) >= 2000) + (int(r["year"]) >= 2010) for r in csv.DictReader(open("vis-papers-nodes.csv"))}
+writers, spans = {}, {}
+for r in csv.DictReader(open("vis-paper-authors.csv")):
+    writers.setdefault(r["paper"], []).append(r["author"])
+    spans.setdefault(r["author"], set()).add(period[r["paper"]])
+topics = ["network visualization", "graph layout", "graph layout algorithms", "planar graphs", "graph drawing algorithms", "force-directed layout", "large graph visualization", "straight-line drawings", "edge crossings", "crossing minimization"]
+uses = set()
+for r in csv.DictReader(open("vis-paper-keywords.csv")):
+    for a in writers.get(r["paper"], []):
+        if len(spans[a]) == 3 and r["keyword"] in topics:
+            uses.add((a, r["keyword"], period[r["paper"]]))
+newGraph("authors")
+addNodeField("kind", VARCHAR, "author");
+for a in spans:
+    if len(spans[a]) == 3:
+        addNode(a)
+for t in topics:
+    addNode(t, kind="topic")
+for k in range(3):
+    remove(list(g.edges));
+    for a, t, p in uses:
+        if p == k:
+            addUndirectedEdge(a, t)
+    saveState("p%d" % k)
+saom(outdegree + cycle4 + inPopSqrt, waves=["p0", "p1", "p2"], bipartite=kind, seed=1)
+```
+
+The periods have 53, 60 and 52 ties, and the fit takes under a second
+(overall ratio 0.06). `cycle4`, 0.053 (s.e. 0.024), counts four-cycles:
+two authors who share two topics. It is positive, so an author tends to
+take up a topic used by others who already share one of hers; topics
+travel in pairs. `inPopSqrt`, 0.40 (s.e. 0.15), says that topics many
+authors use draw more (network visualization most of all). Two-mode
+effects are few: `outdegree`, `outAct(Sqrt)`, `inPop(Sqrt)`, `cycle4`,
+`egoX` of the people and `altX` of the activities.
+
+**Pitfalls.** Without `net=`, the first network is every edge not in
+the second, which here would be all 272 ranked pairs less the dislikes.
+`crprod` between liking and disliking is meaningless here: a man can't
+rank the same man in his top three and his bottom three, so the two
+never overlap. As with Sampson's monks, the survey fixed how many each
+man names (three of each), and `outdegree` takes that up. The
+estimates are stable across seeds 2 to 4 (`to` 1.34 to 1.35 alone,
+0.61 to 0.63 with `inPop`). `simulateSAOM`, `saomGOF` and `saomPath`
+don't take two-network or two-mode fits yet, and a two-mode network
+can't co-evolve with a one-mode one. The 22 authors are the few who
+stayed in the field for three decades, not a sample of it.
+
 ## Count a pattern only where it matters (ERGM operators) [Advanced]{.level}
 
 **You have** an ERGM term that counts something across the whole network.

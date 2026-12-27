@@ -164,6 +164,12 @@ def test_distinct_palette():
     assert colors.distinctColors(3) == colors.distinctColors(3)
 
 
+def test_distinct_palette_cycles_past_cap(monkeypatch):
+    monkeypatch.setattr(colors, "_DISTINCT_MAX", 8)        # k-means only on the capped count
+    pal = colors.distinctColors(5000, seed=3)
+    assert len(pal) == 5000 and pal[:8] == colors.distinctColors(8, seed=3) and pal[8:16] == pal[:8]
+
+
 def test_colorize_uses_distinct_colours(big):
     big.run("colorize(dept)")
     groups = ev(big, "groupBy(dept)")

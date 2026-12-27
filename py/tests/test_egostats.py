@@ -91,3 +91,69 @@ def test_group_betweenness_does_not_depend_on_node_hashes():
     for _ in range(60):
         s = _graph([("a", "b"), ("b", "c"), ("c", "d"), ("d", "e")])
         assert val(s, "groupCentrality([b, c])")["betweenness"] == pytest.approx(2 / 3)
+
+
+@pytest.fixture(params=[True, False], ids=["igraph", "no-igraph"])
+def both(request):
+    from guess import igr
+    old = igr.ENABLED[0]
+    igr.ENABLED[0] = request.param
+    yield request.param
+    igr.ENABLED[0] = old
+
+
+def _random_graph(n=300, m=900, seed=3, directed=False):
+    import random
+    s = _graph([])
+    r, gr = random.Random(seed), s.graph
+    for i in range(n):
+        gr.addNode(f"n{i}")
+    for _ in range(m):
+        a, b = r.sample(range(n), 2)
+        gr.addEdge(f"n{a}", f"n{b}", directed=directed)
+    return s
+
+
+@pytest.mark.parametrize("directed", [False, True])
+def test_approx_betweenness_with_every_source_is_exact(both, directed):
+    s = _random_graph(60, 150, directed=directed)
+    nodes = s.graph._nodes_list()
+    s.run("approxBetweenness(60)")
+    assert [n.approx_betweenness for n in nodes] == pytest.approx([n.betweenness for n in nodes])
+    s.run("approxBetweenness(None, edges=true)")
+    edges = s.graph._edges_list()
+    assert [e.approx_betweenness for e in edges] == pytest.approx([e.betweenness for e in edges])
+
+
+def test_approx_betweenness_estimates_and_repeats(both):
+    import numpy as np
+    s = _random_graph()
+    nodes = s.graph._nodes_list()
+    s.run("approxBetweenness(100, seed=7)")
+    est = [n.approx_betweenness for n in nodes]
+    exact = [n.betweenness for n in nodes]
+    assert np.corrcoef(est, exact)[0, 1] > 0.9     # 0.93: ER betweenness is fairly flat
+    assert sum(est) == pytest.approx(sum(exact), rel=0.15)        # unbiased: same scale as exact
+    s.run("approxBetweenness(100, seed=7)")
+    assert [n.approx_betweenness for n in nodes] == est
+    s.run("approxBetweenness(100, seed=8)")
+    assert [n.approx_betweenness for n in nodes] != est
+
+
+def test_approx_betweenness_cutoff_is_k_betweenness():
+    s = _random_graph(80, 200)
+    s.run("approxBetweenness(None, cutoff=2)\nkBetweenness(2)")
+    nodes = s.graph._nodes_list()
+    assert [n.approx_betweenness for n in nodes] == pytest.approx([n.kbetweenness for n in nodes])
+    assert not s.run("approxBetweenness(cutoff=0)")
+
+
+def test_exact_betweenness_hints_on_big_graphs(monkeypatch, capsys):
+    from guess import algorithms
+    s = _random_graph(40, 80)
+    s.graph._nodes_list()[0].betweenness
+    assert "approxBetweenness" not in capsys.readouterr().out
+    s = _random_graph(40, 80)
+    monkeypatch.setattr(algorithms, "BETWEENNESS_HINT", 100)
+    s.graph._nodes_list()[0].betweenness
+    assert "approxBetweenness(500)" in capsys.readouterr().out

@@ -360,6 +360,64 @@ estimates (5 seeds each unless said) as follows.
 - Continuous behaviour (Niezink and Snijders 2017) and maximum likelihood or
   Bayesian estimation: later, only if asked.
 
+Status: built 2026-12-26 (`py/guess/saom.py`, `tests/test_saom.py`), checked against RSiena 1.6.6
+(`cond=FALSE`, 5 seeds each unless said; RSiena's data stay in the scratchpad).
+- **Groups** (sienaGroupCreate). `saom(f, waves=[["a1", "a2"], ["b1", "b2", "b3"]])` (a list of waves
+  per group) or `saom(f, waves=[...], group=classroom)` (one set of saved states split by a node field;
+  ties between groups are dropped). Each group's periods run on their own with their own basic rates
+  (keys `rate g1 1`, or `rate <value> 1` with group=); every other parameter is shared. Actor covariates
+  are centered by the mean over all groups' actors and simX uses the range over all groups with each
+  group's own mean similarity (the manual, section 12.1); a Behaviour keeps per-group centering, which
+  gives RSiena's targets exactly on our check. `Groups` in saom.py stacks the groups' periods, so groups
+  run in the compiled kernel unchanged. s50 split into actors 1-25 and 26-50 (outdegree, recip,
+  transTrip, egoX/simX of wave-1 alcohol): targets equal RSiena's; means over 5 seeds RSiena / GUESS:
+  rates 5.54, 3.39, 3.02, 3.15 / 5.53, 3.39, 3.00, 3.18; outdegree -3.167 / -3.164, recip 3.105 /
+  3.108, transTrip 0.683 / 0.678, egoX 0.000 / 0.004, simX 0.739 / 0.728 (all within 0.05 s.e.; s.e.
+  within 10%); 1.4 s per fit (RSiena about 2 s). With alcohol as a Behaviour (linear, quad, avSim, and
+  egoX/altX/simX on the network) every estimate is within 0.1 s.e., e.g. avSim 2.31 / 2.29 (s.e.
+  1.8), simX 1.42 / 1.43; 2.3 s.
+- **Meta-analysis** (siena08, Snijders & Baerveldt 2003). `saomMeta([fa, fb, ...], bound=10)`: per
+  effect present in every fit, the maximum likelihood mean and standard deviation of the true values,
+  the mean's s.e., z and p, T^2 (all zero, N df), Q (all equal, N - 1 df) and Fisher's combinations of
+  right and left one-sided p-values (2N df); fits with s.e. above bound or the effect fixed are left
+  out. On six fits' values all of these equal siena08's (mu.ml, mu.ml.se, sigma.ml, Tsq, Qstat,
+  pttilde, cjplus, cjminus and their p) to 4+ digits. Not done: siena08's IWLS estimates (its
+  standard errors come from a robust regression's residual scale), profile-likelihood intervals and
+  the score-test combinations.
+- **Two networks** (Snijders, Lomi & Torló 2013). `saom(outdegree + recip + crprod + Network(advice,
+  outdegree + recip + crprod + to), waves=[...])`: `Network(w, effects)` names the second network, a
+  0/1 edge field or a value of the edge field `relation` (GUESS's convention for several relations);
+  the first network is the other edges, or `net=` names it the same way. Keys `rate advice 1`,
+  `advice: crprod`. Cross-network effects, the core set of the manual's section 6.5 plus inPopIntn:
+  crprod, crprodRecip, crprodMutual, outActIntn and inPopIntn (RSiena's default p = 2: square roots
+  of degrees, less the root of the mean degree over all waves), `fromW` (RSiena's `from`, a Python
+  keyword), `to` and `closure`; each takes the other network's name or nothing. Targets take the
+  other network at the period's start; all 24 targets of a model with all eight on both networks
+  equal RSiena's. A synthetic 50-actor panel (s50 friendship start, advice made by our simulator;
+  friend: outdegree, recip, transTrip, crprod; advice: the same and to): means RSiena / GUESS
+  rates 4.49, 6.25, 4.40, 2.79 / 4.46, 6.25, 4.40, 2.81; friend crprod 0.515 / 0.510 (s.e. 0.5),
+  advice crprod 2.026 / 2.029 (0.46), advice to -0.133 / -0.138 (0.6), the rest within 0.05 s.e.
+  110-140 s per fit in the Python sampler, RSiena 11 s; compiled into the kernel (2026-12-26, see
+  docs/WASM_PLAN.md), 5.0-5.2 s, seeds 1-3, every estimate within 0.1 s.e. of the Python sampler's.
+  A Behaviour with two networks (it reads the first) runs compiled too.
+- **Two-mode networks** (Koskinen & Edling 2012). `saom(outdegree + cycle4 + inPopSqrt + egoX(age) +
+  altX(members), waves=[...], bipartite=kind)`: the node field's first value marks the actors, the other
+  the second mode (as ergm's bipartite=); edges may be undirected and are read from actor to
+  activity. The network is held as a one-mode one with structural zeros everywhere but actor ->
+  activity and no rate for the second mode, so the compiled kernel runs it (cycle4 added to
+  ergm_kernel.c). Effects: outdegree, outAct(Sqrt), inPop(Sqrt), cycle4, egoX (centered over the
+  actors), altX (over the second mode), egoXaltX, X; others are refused. cycle4 counts actor i's
+  four-cycles, twice the manual's formula and RSiena's reported target: RSiena's ministeps use the
+  doubled change (its expected statistics at fixed parameters, simOnly, match ours only so), so the
+  estimates are RSiena's. A synthetic 40 x 12 panel (outdegree, cycle4, inPopSqrt, egoX, altX):
+  RSiena / GUESS rates 3.30, 2.75 / 3.29, 2.77; outdegree -3.90 / -3.87 (s.e. 0.46), cycle4 0.054 /
+  0.050 (0.021), inPopSqrt 0.799 / 0.798, egoX 0.250 / 0.254, altX 0.214 / 0.219; 2 s per fit
+  (RSiena 3 s). With outActSqrt too neither converges (overall ratio 0.5-0.98 both).
+- Not yet: more than two networks, a two-mode network co-evolving with a one-mode one, behaviour
+  with two-mode networks, rate effects and missing/structural/composition change for the second
+  network, missing= and structural= with groups, and simulateSAOM, saomGOF and saomPath for group,
+  two-network or two-mode fits (they say so).
+
 ### 6. Where GUESS can show more than RSiena
 - Built 2026-12-26 (`saomPath`, py/guess/saomviz.py): animate a simulated
   wave-to-wave path ministep by ministep, coloured by behaviour, to show

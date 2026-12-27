@@ -470,19 +470,24 @@ def install(session):
                         larger ones
             seed        random seed; None varies the result between runs
             name        the node field that gets each node's community number"""
-        nx = _nx()
-        G = to_networkx(g, directed=False)
-        if G.number_of_nodes() == 0:
+        if not g._nodes:
             return GSet(annotation="no communities")
-        _positive_weights(G)
-        comms = igr.louvain(G, weight="weight", resolution=float(resolution), seed=seed)
+        fast = igr.louvain_graph(g, float(resolution), seed)     # igraph straight from the graph
+        if fast:
+            comms, modularity = fast
+        else:
+            nx = _nx()
+            G = to_networkx(g, directed=False)
+            _positive_weights(G)
+            comms = igr.louvain(G, weight="weight", resolution=float(resolution), seed=seed)
+            modularity = lambda parts: nx.community.modularity(G, parts, weight="weight", resolution=float(resolution))
         out = partition(comms, "community")
         f = g.addNodeField(str(getattr(name, "name", name)), INT, -1)
         f.categorical = True          # group ids, not quantities
         for i, c in enumerate(out):
             for n in c:
                 f.set(n, i)
-        q = nx.community.modularity(G, [set(c) for c in out], weight="weight", resolution=float(resolution))
+        q = modularity([set(c) for c in out])
         print(f"modularity {q:.4f}: {len(out)} communities")
         return out
 

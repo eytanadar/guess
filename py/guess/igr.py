@@ -139,6 +139,84 @@ def _from_nx(G, weight=None):
     return ig, H, nodes, pairs, w
 
 
+def from_graph(graph, weight=None, directed=None):
+    """What _from_nx(to_networkx(graph, directed), weight) returns, built
+    straight from the GUESS graph: (igraph, H, nodes, edges, w), with the same
+    vertex and edge order, and edges[k] the GUESS edge to_networkx keeps
+    behind igraph edge k (the last of parallel ones). weight: an edge field
+    name (as _from_nx reads it) or a function of the GUESS edge."""
+    ig = module()
+    nodes = graph._nodes_list()
+    gedges = graph._edges_list()
+    n, m = len(nodes), len(gedges)
+    if directed is None:
+        directed = any(e._directed for e in gedges)
+    idx = {v._id: i for i, v in enumerate(nodes)}
+    a = np.fromiter((idx[e._n1._id] for e in gedges), np.int64, m)
+    b = np.fromiter((idx[e._n2._id] for e in gedges), np.int64, m)
+    eid = np.arange(m)
+    if directed:      # undirected edges go both ways, the reverse arc right after
+        back = ~np.fromiter((e._directed for e in gedges), bool, m)
+        a, b = np.stack([a, b], 1).ravel(), np.stack([b, a], 1).ravel()
+        keep = np.stack([np.ones(m, bool), back], 1).ravel()
+        a, b, eid = a[keep], b[keep], np.repeat(eid, 2)[keep]
+    else:
+        a, b = np.minimum(a, b), np.maximum(a, b)
+    # networkx keeps the first-seen order of each node's neighbors and the
+    # attributes of the last edge added; its edge list goes node by node
+    key = a * max(n, 1) + b
+    first = np.unique(key, return_index=True)[1]
+    last = len(key) - 1 - np.unique(key[::-1], return_index=True)[1]
+    order = np.lexsort((first, a[first]))
+    first, last = first[order], last[order]
+    H = ig.Graph(n=n, edges=np.stack([a[first], b[first]], 1).tolist(), directed=directed)
+    edges = [gedges[i] for i in eid[last].tolist()]
+    if weight is None:
+        w = None
+    elif callable(weight):
+        w = [weight(e) for e in edges]
+    else:
+        w = [float(e._vals.get(weight, 1.0)) for e in edges]
+    return ig, H, nodes, edges, w
+
+
+def multilevel(ig, H, nodes, w, resolution=1.0, seed=0, levels=False):
+    """igraph Louvain on H as node sets; louvain() for the arguments."""
+    ig.set_random_number_generator(random.Random(seed))
+    try:
+        res = H.community_multilevel(weights=w, resolution=float(resolution), return_levels=levels)
+    finally:
+        ig.set_random_number_generator(random)
+    sets = lambda cl: [{nodes[i] for i in c} for c in cl if c]
+    return [sets(cl) for cl in res] if levels else sets(res)
+
+
+def louvain_graph(graph, resolution=1.0, seed=0, levels=False):
+    """louvain(to_networkx(graph, directed=False)) with Louvain's positive
+    weights, without the networkx graph: (communities, modularity function of
+    a partition), or None where louvain() would run networkx."""
+    if module() is None:
+        return None
+    ig, H, nodes, _edges, w = from_graph(graph, weight=_louvain_weight, directed=False)
+    if H.ecount() < LOUVAIN_IGRAPH_EDGES:
+        return None
+    at = {v: i for i, v in enumerate(nodes)}
+
+    def modularity(parts):
+        member = [0] * len(nodes)
+        for k, c in enumerate(parts):
+            for v in c:
+                member[at[v]] = k
+        return H.modularity(member, weights=w, resolution=float(resolution))
+    return multilevel(ig, H, nodes, w, resolution, seed, levels), modularity
+
+
+def _louvain_weight(e):
+    """analysis._positive_weights's value, as _from_nx reads it."""
+    v = e._vals.get("weight", 1.0)
+    return float(v if isinstance(v, (int, float)) and v > 0 else 1e-9)
+
+
 def louvain(G, weight="weight", resolution=1.0, seed=0, levels=False):
     """Louvain communities of networkx graph G as node sets (levels=True: each
     level, finest first, as louvain_partitions), by igraph on big graphs when it
@@ -149,13 +227,7 @@ def louvain(G, weight="weight", resolution=1.0, seed=0, levels=False):
             return [list(p) for p in nx.community.louvain_partitions(G, weight=weight, resolution=resolution, seed=seed)]
         return nx.community.louvain_communities(G, weight=weight, resolution=resolution, seed=seed)
     ig, H, nodes, _pairs, w = _from_nx(G, weight)
-    ig.set_random_number_generator(random.Random(seed))
-    try:
-        res = H.community_multilevel(weights=w, resolution=float(resolution), return_levels=levels)
-    finally:
-        ig.set_random_number_generator(random)
-    sets = lambda cl: [{nodes[i] for i in c} for c in cl if c]
-    return [sets(cl) for cl in res] if levels else sets(res)
+    return multilevel(ig, H, nodes, w, resolution, seed, levels)
 
 
 def nx_betweenness(G, weight=None, normalized=False, k=None, seed=None, edges=False):

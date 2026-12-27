@@ -124,3 +124,12 @@ def test_magfit_and_makemag_commands():
     assert not s.run("makeMAG(10, [0.5], [[0.5, 0.5]])")
     assert "2x2" in s.rec.of("error")[-1]["summary"]
     assert not s.run("magFit(attributes=0)")
+
+
+def test_unique_pairs_int32_indices_past_46k_nodes():
+    # Pyodide's intp is int32, so src * n + dst wrapped once n > ~46,340
+    n = 100_000
+    src = np.array([99_999, 5, 70_000, 99_999], np.int32)
+    dst = np.array([99_998, 99_999, 99_999, 99_998], np.int32)
+    a, b = sm._unique_pairs(n, src, dst, directed=True)
+    assert list(zip(a.tolist(), b.tolist())) == [(5, 99_999), (70_000, 99_999), (99_999, 99_998)]

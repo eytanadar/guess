@@ -334,6 +334,21 @@ def test_binpack_separates_components():
             assert not overlap, (comps[i], comps[j])
 
 
+def test_binpack_many_components_shelf_without_overlap(monkeypatch):
+    monkeypatch.setattr(layouts, "_BINPACK_EXACT", 20)     # the shelf fast path past 20 components
+    sess = make_session()
+    names = [f"n{i}" for i in range(400)]
+    build(sess, names, [(names[i], names[i + 1]) for i in range(0, 120, 2)], same_pos=True)
+    run(sess, "binPackLayout()")
+    B = np.array([[n.x, n.y, n.x + n.width, n.y + n.height] for n in sess.graph._nodes_list()])
+    lo, hi = B[:, None, :2], B[None, :, 2:]
+    overlap = ((lo < hi) & (B[None, :, :2] < B[:, None, 2:])).all(2)
+    comp = np.array([i // 2 if i < 120 else i for i in range(400)])
+    overlap &= comp[:, None] != comp[None, :]                 # pairs start on one spot: only across components
+    assert not overlap.any()
+    assert np.ptp(B[:, 0]) < 10 * np.ptp(B[:, 1]) and np.ptp(B[:, 1]) < 10 * np.ptp(B[:, 0])   # roughly square
+
+
 def test_gem_seed_is_repeatable(sample_text):
     a = sample_session()
     b = sample_session()
@@ -704,3 +719,12 @@ def test_radial_layout_follows_directed_edges_backwards_into_a_sink():
     layer = 50.0
     assert np.hypot(*pos_of(sess, "a")) == pytest.approx(layer)
     assert np.hypot(*pos_of(sess, "c")) == pytest.approx(2 * layer)
+
+
+def test_snapshot_pairs_int32_indices_past_46k_nodes():
+    # Pyodide's intp is int32, so lo * n + hi wrapped once n > ~46,340
+    s = object.__new__(layouts._Snapshot)
+    s.n = 100_000
+    s.src = np.array([99_999, 5, 70_000, 99_998], np.int32)
+    s.dst = np.array([99_998, 99_999, 99_999, 99_999], np.int32)
+    assert s.pairs.tolist() == [[5, 99_999], [70_000, 99_999], [99_998, 99_999]]

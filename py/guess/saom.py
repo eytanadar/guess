@@ -57,19 +57,31 @@ totSim: behaviour total similarity: influence summed over the actor's ties
 avAlt: behaviour average alter: z times the average z of those the actor chooses
 indeg: behaviour indegree: actors chosen by many have higher z
 outdeg: behaviour outdegree: actors who choose many have higher z
-effFrom(v): behaviour effect from v: actors with high v (a node field, centered) have higher z""".splitlines()}
+effFrom(v): behaviour effect from v: actors with high v (a node field, centered) have higher z
+Network(w, effects): a second network w (a 0/1 edge field, or a value of the edge field relation) co-evolving with the first, with its own rate and effects
+crprod(w): entrainment by the other network w: a tie i -> j there leads to one here (RSiena's crprod)
+crprodRecip(w): reciprocity with w: a tie j -> i in w leads to i -> j here
+crprodMutual(w): mutuality with w: a mutual tie i <-> j in w leads to i -> j here
+outActIntn(w): outdegree^(1/2) w activity: actors with many ties in w send more here (sqrt degrees, centered)
+inPopIntn(w): indegree^(1/2) w popularity: ties here go to actors chosen by many in w (sqrt degrees, centered)
+fromW(w): from w agreement: ties i -> j between actors who choose the same others in w (RSiena's from)
+to(w): w to agreement: ties i -> j where someone i chooses in w chooses j here (two-paths i -w-> h -> j)
+closure(w): closure of w: ties i -> j closing two-paths i -> h -> j in w
+cycle4: four-cycles (two-mode networks): actors who share one activity share others (pairs of activities shared, summed over the other actors)""".splitlines()}
 
-WRAPPERS = ("fix", "test", "creation", "maintenance", "rate", "Behaviour")
+WRAPPERS = ("fix", "test", "creation", "maintenance", "rate", "Behaviour", "Network")
 BEHAVIOUR = ("linear", "quad", "avSim", "totSim", "avAlt", "indeg", "outdeg", "effFrom")
 COVARIATE = ("egoX", "altX", "simX", "sameX", "egoXaltX", "X")
+TWOMODE = ("outdegree", "outAct", "outActSqrt", "inPop", "inPopSqrt", "cycle4", "egoX", "altX", "egoXaltX", "X")
+CROSS = ("crprod", "crprodRecip", "crprodMutual", "outActIntn", "inPopIntn", "fromW", "to", "closure")
 DIAGONALIZE, FIRST_GAIN, N1, SUBPHASES = 0.2, 0.2, 100, 4     # RSiena's defaults (N1: our phase 1 length)
 
 
 class _Row:
     """What one ministep needs for its deciding actors i (one per run): rows and columns of X."""
 
-    def __init__(self, X, i, ind, outd, z=None):
-        self.X, self.i, self.b = X, i, np.arange(len(i))
+    def __init__(self, X, i, ind, outd, z=None, W=None):
+        self.X, self.i, self.b, self.W = X, i, np.arange(len(i)), W     # W: the other network (cross effects)
         self.xi, self.xc, self.ind, self.outd = X[self.b, i], X[self.b, :, i], ind, outd
         self.z = None if z is None else np.broadcast_to(z, self.xi.shape)
 
@@ -98,8 +110,8 @@ class _Row:
 
 
 class _Whole:
-    def __init__(self, X, z=None, ok=None):
-        self.X, self.ind, self.outd, self.z = X, X.sum(1), X.sum(2), z
+    def __init__(self, X, z=None, ok=None, W=None):
+        self.X, self.ind, self.outd, self.z, self.W = X, X.sum(1), X.sum(2), z, W
         # pairs whose behaviour similarity counts: both observed (RSiena's targets with missing values)
         self.pair = 1.0 if ok is None else ok[:, None] * ok[None, :]
 
@@ -122,7 +134,7 @@ class Effect:
     dyadic: the contribution doesn't depend on the actor's other ties; ego: nor on the alter.
     tie(W): each tie's own weight w_ij, s_i = sum_j x_ij w_ij, where it isn't the contribution
     (non-dyadic effects); egow: w_ij depends on the ego alone."""
-    tie, egow, tested = None, False, False
+    tie, egow, tested, on2 = None, False, False, False
 
     def __init__(self, key, label, row, stat, dyadic, ego, kind="eval", fixed=None, pair=None, beh=None):
         self.key, self.label, self.row, self.stat = key, label, row, stat
@@ -130,9 +142,39 @@ class Effect:
         self.beh = beh       # a behaviour effect: beh(xr, xc, z, zi, i), actor i's statistic with its value zi
 
 
-def _basic(name, args, data):
-    """(label, row, stat, dyadic, ego) of an effect, from the manual's definitions."""
+def _basic(name, args, data, on2=False):
+    """(label, row, stat, dyadic, ego) of an effect, from the manual's definitions; on2: an
+    effect on the second network (cross-network effects then read the first)."""
     n = data.n
+    if data.mode1 is not None and name not in TWOMODE:
+        raise GuessError(f"{name} isn't for two-mode networks; use {', '.join(TWOMODE)}")
+    if name in CROSS:
+        if data.net2 is None:
+            raise GuessError(f"{name} is a cross-network effect: it needs a second network, Network(name, effects)")
+        mine, other = (data.net2.name, data.netname) if on2 else (data.netname, data.net2.name)
+        if len(args) > 1 or args and str(args[0]) != other:
+            raise GuessError(f"{name} takes the other network, {other}, or nothing (there are two networks)"
+                             if other else f"{name} on {mine} takes no argument (the other network has no name)")
+        o = other or "the first network"
+        W0 = [data.Y, data.net2.Y][not on2]                 # the other network's waves
+        wb = math.sqrt(np.mean([w.sum() / n for w in W0]))     # the root of the mean degree over all waves
+        if name == "outActIntn":
+            return (f"outdegree^(1/2) {o} activity", lambda R: R.own(np.sqrt(R.W.sum(2)) - wb),
+                    lambda S: S.outd * (np.sqrt(S.W.sum(2)) - wb), True, True)
+        if name == "inPopIntn":
+            return (f"indegree^(1/2) {o} popularity", lambda R: np.sqrt(R.W.sum(1)) - wb,
+                    lambda S: S.to(np.sqrt(S.W.sum(1)) - wb), True, False)
+        Wt = lambda S: S.W.transpose(0, 2, 1)       # noqa: E731
+        return {"crprod": (o, lambda R: R.W[R.b, R.i], lambda S: (S.X * S.W).sum(2)),
+                "crprodRecip": (f"reciprocity with {o}", lambda R: R.W[R.b, :, R.i], lambda S: (S.X * Wt(S)).sum(2)),
+                "crprodMutual": (f"mutuality with {o}", lambda R: R.W[R.b, R.i] * R.W[R.b, :, R.i],
+                                 lambda S: (S.X * S.W * Wt(S)).sum(2)),
+                "fromW": (f"from {o} agreement", lambda R: np.einsum("bh,bjh->bj", R.W[R.b, R.i], R.W),
+                          lambda S: (S.X * (S.W @ Wt(S))).sum(2)),
+                "to": (f"{o} to agreement", lambda R: np.einsum("bh,bhj->bj", R.W[R.b, R.i], R.X),
+                       lambda S: (S.X * (S.W @ S.X)).sum(2)),
+                "closure": (f"closure of {o}", lambda R: np.einsum("bh,bhj->bj", R.W[R.b, R.i], R.W),
+                            lambda S: (S.X * (S.W @ S.W)).sum(2))}[name] + (True, False)
     if name in COVARIATE:
         if len(args) != 1:
             raise GuessError(f"{name} takes one {'edge field or matrix' if name == 'X' else 'node field'}, e.g. {name}(smoke)")
@@ -151,13 +193,12 @@ def _basic(name, args, data):
                               lambda S: (S.X * S.pair * (S.z[..., :, None] == S.z[..., None, :])).sum(2), True, False),
                     "egoXaltX": (f"{label} ego x {label} alter", lambda R: R.own(R.z) * R.z,
                                  lambda S: S.z * S.to(S.z), True, False)}[name]
-        v, label = data.covariate(args[0], numeric=name != "sameX")
         if name == "sameX":
+            v, label = data.covariate(args[0], numeric=False)
             same = (np.array(v, object)[:, None] == np.array(v, object)[None, :]).astype(float)
             return f"same {label}", lambda R: same[R.i], lambda S: (S.X * same).sum(2), True, False
-        v = v - v.mean()
+        v, label, rng = data.centered(args[0], alt=name == "altX")
         if name == "simX":
-            rng = v.max() - v.min()
             if rng == 0:
                 raise GuessError(f"simX({label}): every actor has the same {label}")
             sim = 1 - np.abs(v[:, None] - v[None, :]) / rng
@@ -180,6 +221,22 @@ def _basic(name, args, data):
                 lambda S: F[S.XX.astype(int)])
     if args:
         raise GuessError(f"{name} takes no arguments")
+    if name == "cycle4":
+        if data.mode1 is None:
+            raise GuessError("cycle4 is for two-mode networks: saom(..., bipartite=field)")
+
+        def co(S):           # actors' shared activities, i with h != i
+            C = S.X @ S.X.transpose(0, 2, 1)
+            return C * (1 - np.eye(C.shape[1]))
+
+        # actor i's four-cycles: pairs of its activities that another actor h shares, summed over h. The
+        # manual's formula is half this, as are RSiena's targets, but its ministeps use this (simOnly
+        # statistics at fixed parameters agree only so), so estimates are RSiena's and targets twice its
+        def row(R):          # sum over h != i of x_hj times the activities i and h share without j
+            T = np.einsum("bk,bhk,bhj->bj", R.xi, R.X, R.X)
+            return T - R.xi * R.own(R.outd) - R.xi * R.ind + R.xi
+        return ("4-cycles", row, lambda S: 0.5 * (co(S) * (co(S) - 1)).sum(2), False, False,
+                lambda S: 0.5 * (co(S) @ S.X - S.ind[:, None, :] + S.X))
     sq = np.sqrt
     return {
         "outdegree": ("outdegree (density)", lambda R: np.ones_like(R.xi), lambda S: S.outd, True, True),
@@ -209,8 +266,7 @@ def _behaviour(name, args, data):
     if name == "effFrom":
         if len(args) != 1:
             raise GuessError("effFrom takes one node field, e.g. effFrom(smoke)")
-        v, label = data.covariate(args[0])
-        v = v - v.mean()
+        v, label, _r = data.centered(args[0])
         return f"effect from {label}", lambda xr, xc, z, zi, i: zi * v[i]
     if args:
         raise GuessError(f"{name} takes no arguments (the model has one network)")
@@ -237,7 +293,7 @@ def _one(x, what):
 def effects(formula, data):
     """The model's rate effects (key, label, values) and objective-function effects: the
     network's, then the behaviour's (Behaviour(z, ...) also sets data.beh)."""
-    out, rates, bout = [], [], []
+    out, rates, bout, out2 = [], [], [], []
     model = as_formula(formula)
     behs = [t for t in model if t.name == "Behaviour"]
     data.beh = None
@@ -247,9 +303,19 @@ def effects(formula, data):
         if len({str(t.args[0]) for t in behs}) > 1:
             # shortcut: one behaviour; several (each with its own rate and objective) when someone needs them
             raise GuessError("saom models one behaviour for now")
+        if data.mode1 is not None:
+            # shortcut: two-mode networks without behaviour; add when someone needs it
+            raise GuessError("saom: a Behaviour with a two-mode network isn't supported yet")
         data.beh = data.behaviour(behs[0].args[0])
+    nets = [t for t in model if t.name == "Network"]
+    if nets and any(len(t.args) != 2 or t.kw for t in nets):
+        raise GuessError("Network takes a network's name and its effects, e.g. Network(advice, outdegree + recip + crprod)")
+    if nets and data.net2 is None:
+        raise GuessError("Network(...) here needs the saom(...) call to read that network from the waves")
+    if data.net2 is not None and not nets:
+        raise GuessError(f"the waves hold a second network ({data.net2.name}): add Network({data.net2.name}, effects)")
 
-    def base(t, beh):
+    def base(t, beh, on2=False):
         if t.name in WRAPPERS:
             raise GuessError(f"{t!r}: {t.name}(...) goes around effects, not inside an interaction or another wrapper")
         if t.name not in EFFECT_DOCS:
@@ -264,27 +330,27 @@ def effects(formula, data):
             label, f = _behaviour(t.name, t.args, data)
             e = Effect(repr(t), f"{data.beh.name}: {label}", None, None, False, False, beh=f)
         else:
-            label, row, stat, dy, ego, *tie = _basic(t.name, t.args, data)
+            label, row, stat, dy, ego, *tie = _basic(t.name, t.args, data, on2)
             e = Effect(repr(t), label, row, stat, dy, ego)
             e.tie, e.egow = (tie or [None])[0], ego or t.name in ("outAct", "outActSqrt")
         e.term = t           # the compiled sampler maps it by name (ergmkernel._SaomSpec)
         return e
 
-    def add(t, kind="eval", fixed=None, beh=False, test=False):
-        if t.name == "Behaviour":
-            if beh or kind != "eval" or fixed is not None:
-                raise GuessError(f"{t!r}: write Behaviour(...) on its own, not inside another wrapper")
+    def add(t, kind="eval", fixed=None, beh=False, test=False, on2=False):
+        if t.name in ("Behaviour", "Network"):
+            if beh or on2 or kind != "eval" or fixed is not None:
+                raise GuessError(f"{t!r}: write {t.name}(...) on its own, not inside another wrapper")
             for it in as_formula(t.args[1] if isinstance(t.args[1], (Term, Formula)) else str(t.args[1])):
-                add(it, beh=True)
+                add(it, beh=t.name == "Behaviour", on2=t.name == "Network")
             return
         if t.name == "fix":
             if len(t.args) != 2:
                 raise GuessError("fix takes an effect and its value, e.g. fix(transTies, 0)")
-            return add(_one(t.args[0], "fix"), kind, float(t.args[1]), beh, test)
+            return add(_one(t.args[0], "fix"), kind, float(t.args[1]), beh, test, on2)
         if t.name == "test":
             if len(t.args) != 1 or t.kw:
                 raise GuessError("test takes one effect, e.g. test(cycle3) (held at 0, with a score-type test)")
-            return add(_one(t.args[0], "test"), kind, 0.0 if fixed is None else fixed, beh, True)
+            return add(_one(t.args[0], "test"), kind, 0.0 if fixed is None else fixed, beh, True, on2)
         if beh and t.name in ("creation", "maintenance", "rate", ":"):
             raise GuessError(f"{t!r}: inside Behaviour(...) only evaluation effects and fix(...) for now")
         if t.name in ("creation", "maintenance"):
@@ -292,8 +358,11 @@ def effects(formula, data):
                 raise GuessError(f"{t!r}: write creation(...) and maintenance(...) on their own (fix inside them)")
             for x in t.args:
                 for it in as_formula(x if isinstance(x, (Term, Formula)) else str(x)):
-                    add(it, t.name)
+                    add(it, t.name, on2=on2)
             return
+        if on2 and t.name == "rate":
+            # shortcut: one rate per period for the second network; rate effects when someone needs them
+            raise GuessError(f"{t!r}: the second network has no rate effects yet")
         if t.name == "rate":
             for x in t.args:
                 for it in as_formula(x if isinstance(x, (Term, Formula)) else str(x)):
@@ -304,92 +373,131 @@ def effects(formula, data):
                     if it.name != "egoX" or len(it.args) != 1 or (data.beh and str(it.args[0]) == data.beh.name):
                         raise GuessError(f"rate({it!r}): rate effects are rate(egoX(field)) of a covariate, "
                                          "rate(outRate) and rate(inRate)")
-                    v, label = data.covariate(it.args[0])
-                    rates.append((f"rate({it!r})", f"effect {label} on rate", v - v.mean()))
+                    v, label, _r = data.centered(it.args[0])
+                    rates.append((f"rate({it!r})", f"effect {label} on rate", v))
             return
         if t.name == ":":
-            a, b = (base(_one(x, "an interaction"), False) for x in t.args)
+            a, b = (base(_one(x, "an interaction"), False, on2) for x in t.args)
             if not (a.dyadic and b.dyadic or a.ego or b.ego):
                 raise GuessError(f"{t!r}: an interaction needs both effects dyadic, or one of them an ego "
                                  "effect (egoX, inAct, outdegree)")
             e = Effect(repr(t), f"{a.label} x {b.label}", lambda R: a.row(R) * b.row(R), None,
                        a.dyadic and b.dyadic, a.ego and b.ego, pair=(a, b))
         else:
-            e = base(t, beh)
-        e.kind, e.fixed, e.tested = kind, fixed, test
+            e = base(t, beh, on2)
+        e.kind, e.fixed, e.tested, e.on2 = kind, fixed, test, on2
         if kind != "eval":
             e.key = f"{kind}({e.key})"
         if fixed is not None and not (test and fixed == 0):
             e.key = f"fix({e.key}, {fixed:g})"
         if test:
             e.key = f"test({e.key})"
-        if beh:
-            e.key = f"{data.beh.name}: {e.key}"
-        if any(x.key == e.key for x in out + bout):
+        if beh or on2:
+            e.key = f"{data.beh.name if beh else data.net2.name}: {e.key}"
+            e.label = e.label if beh else f"{data.net2.name}: {e.label}"
+        if any(x.key == e.key for x in out + out2 + bout):
             raise GuessError(f"{e.key} is in the model twice")
-        (bout if beh else out).append(e)
+        (bout if beh else out2 if on2 else out).append(e)
     for t in model:
         add(t)
     if not out:
         raise GuessError("saom needs at least one effect, e.g. saom(outdegree + recip, waves=...)")
     if data.beh is not None and not bout:
         raise GuessError("Behaviour needs its effects, e.g. Behaviour(drink, linear + quad + avSim)")
-    return rates, out + bout
+    if data.net2 is not None and not out2:
+        raise GuessError("Network needs its effects, e.g. Network(advice, outdegree + recip + crprod)")
+    return rates, out + out2 + bout
 
 
-def _contrib(e, X, z=None):
+def _contrib(e, X, z=None, W=None):
     """Each tie's contribution C[b, i, j] (the change from creating i -> j), from the rows."""
     B, n = X.shape[:2]
     ind, outd = X.sum(1), X.sum(2)
-    return np.stack([e.row(_Row(X, np.full(B, i), ind, outd, z)) for i in range(n)], 1)
+    W = None if W is None else np.broadcast_to(W, X.shape)
+    return np.stack([e.row(_Row(X, np.full(B, i), ind, outd, z, W)) for i in range(n)], 1)
 
 
-def _weights(e, X0, X1, z, made):
+def _weights(e, X0, X1, z, made, W=None):
     """Each tie's own weight w_ij (s_i = sum_j x_ij w_ij), as RSiena's creation and maintenance
     targets weigh the ties made or dropped: at the period's end for ties made, at its start
     for ties dropped, and at the start for weights of the ego alone (degrees)."""
     if e.pair:
-        return _weights(e.pair[0], X0, X1, z, made) * _weights(e.pair[1], X0, X1, z, made)
+        return _weights(e.pair[0], X0, X1, z, made, W) * _weights(e.pair[1], X0, X1, z, made, W)
     X = X1 if made and not e.egow else X0
-    return e.tie(_Whole(X, z)) if e.tie else _contrib(e, X, z)
+    return e.tie(_Whole(X, z)) if e.tie else _contrib(e, X, z, W)
 
 
-def statistics(effs, X0, X1, z0=None, z1=None, ok0=None, ok=None):
+def statistics(effs, X0, X1, z0=None, z1=None, ok0=None, ok=None, W=None):
     """(B, effects) statistics of networks X1 and behaviour z1 (centered) reached from X0 and
     z0: each actor's statistic summed; creation effects sum the weights of the ties created,
     maintenance effects minus those of the ties dropped (_weights). Network effects read the
     behaviour at the start (z0), behaviour effects the network at the start (X0). With missing
     behaviour values (as RSiena's targets): ok0, the actors observed at the start, whose
     similarities count in network effects; ok, those observed at both ends, the only egos and
-    alters behaviour effects count (z0, z1 are 0 for the others)."""
-    W, out = _Whole(X1, z0, ok0), []
+    alters behaviour effects count (z0, z1 are 0 for the others). W: the other network, for
+    cross-network effects."""
+    Wh, out = _Whole(X1, z0, ok0, None if W is None else np.broadcast_to(W, X1.shape)), []
     for e in effs:
         if e.beh is not None:
             xa = X0 if ok is None or e.term.name not in ("avSim", "totSim", "avAlt") else X0 * ok
             v = e.beh(xa, X0.swapaxes(1, 2), z1[:, None, :], z1, np.arange(X0.shape[1]))
             out.append((v if ok is None else v * ok).sum(1))
         elif e.kind == "eval" and e.stat is not None:
-            out.append(e.stat(W).sum(1))
+            out.append(e.stat(Wh).sum(1))
         elif e.kind == "eval" and not (e.pair[0].dyadic and e.pair[1].dyadic):
             a, b = e.pair if e.pair[0].ego else e.pair[::-1]
-            C = _contrib(a, X1, z0)
+            C = _contrib(a, X1, z0, W)
             n = X1.shape[1]
-            out.append((C[:, np.arange(n), (np.arange(n) + 1) % n] * b.stat(W)).sum(1))   # ego value x statistic
+            out.append((C[:, np.arange(n), (np.arange(n) + 1) % n] * b.stat(Wh)).sum(1))   # ego value x statistic
         elif e.kind == "maintenance":
-            out.append(-(X0 * (1 - X1) * _weights(e, X0, X1, z0, False)).sum((1, 2)))
+            out.append(-(X0 * (1 - X1) * _weights(e, X0, X1, z0, False, W)).sum((1, 2)))
         elif e.kind == "creation":
-            out.append((X1 * (1 - X0) * _weights(e, X0, X1, z0, True)).sum((1, 2)))
+            out.append((X1 * (1 - X0) * _weights(e, X0, X1, z0, True, W)).sum((1, 2)))
         else:
-            out.append((X1 * _contrib(e, X1, z0)).sum((1, 2)))
+            out.append((X1 * _contrib(e, X1, z0, W)).sum((1, 2)))
     return np.stack(out, 1)
 
 
 def _nrates(data):
     """The number of basic rate parameters: one per period for the network, and for the behaviour."""
-    return (len(data.Y) - 1) * (1 if data.beh is None else 2)
+    if isinstance(data, Groups):
+        return data.R
+    return (len(data.Y) - 1) * (1 + (data.net2 is not None) + (data.beh is not None))
 
 
-def _period(data, effs, beta, gamma, lam, lz, m, B, rng, Jn, Jz, rec=None, drates=()):
+def _zrate(data):
+    """Where the behaviour's rates start: after the network's, and a second network's."""
+    return (len(data.Y) - 1) * (1 + (data.net2 is not None))
+
+
+class Groups:
+    """Several groups estimated together (RSiena's sienaGroupCreate): each group's periods run
+    on its own, with its own basic rates; the rate effects and objective-function effects are
+    shared. parts: [(data, rates, effs)] per group; a group's parameters are its basic rates,
+    then the shared ones (cols), and its periods are a span of all the periods."""
+
+    def __init__(self, parts):
+        self.parts, Rs = parts, [_nrates(d) for d, _r, _e in parts]
+        self.R, shared = sum(Rs), len(parts[0][1]) + len(parts[0][2])
+        self.cols, self.spans, at, m = [], [], 0, 0
+        for (d, _r, _e), r in zip(parts, Rs):
+            self.cols.append(np.r_[at:at + r, self.R:self.R + shared])
+            self.spans.append(slice(m, m + len(d.Y) - 1))
+            at, m = at + r, m + len(d.Y) - 1
+        self.M = m
+
+    def simulate(self, theta, B, rng, keep, score, parts):
+        Zp, Jp, ends, zends = np.zeros((B, self.M, len(theta))), np.zeros((B, self.M, len(theta))), [], []
+        for (d, r, e), c, sp in zip(self.parts, self.cols, self.spans):
+            got = simulate(d, r, e, theta[c], B, rng, keep, score, parts=True)
+            Zp[:, sp, c], Jp[:, sp, c] = got[0], got[1]
+            if keep:
+                ends, zends = ends + got[2], zends + got[3]
+        Z, J = (Zp, Jp) if parts else (Zp.sum(1), Jp.sum(1))
+        return (Z, J, ends, zends) if keep else (Z, J)
+
+
+def _period(data, effs, beta, gamma, lam, lz, m, B, rng, Jn, Jz, rec=None, drates=(), beta2=(), l2=0.0, J2=None):
     """simulate's numpy ministeps of period m, one step for all runs at once, in time order
     (Gillespie): the networks and behaviours (raw) reached, the counts (B, n + 2: network and
     behaviour opportunities, then network ones per actor), each actor's network rate integrated
@@ -399,11 +507,13 @@ def _period(data, effs, beta, gamma, lam, lz, m, B, rng, Jn, Jz, rec=None, drate
     drates [(parameter, "out" or "in")], lz the behaviour's (all actors). Absent actors (data's
     composition change) get no opportunities and no ties made or dropped. rec, a list (B = 1
     only): appends each ministep as ("net", i, j), j = i for no change, or ("beh", i, step),
-    step -1, 0 or 1 (saomviz.saomPath)."""
-    n, bh = data.n, data.beh
-    net = [e for e in effs if e.beh is None]
+    step -1, 0 or 1 (saomviz.saomPath). A second network (data.net2): its effects' parameters
+    beta2, rate l2 per actor and score view J2; also returns its networks reached, its
+    opportunities (B,) and its rate integrated over the period (B,)."""
+    n, bh, n2 = data.n, data.beh, data.net2
+    nets = [[e for e in effs if e.beh is None and not e.on2], [e for e in effs if e.on2]]
+    kinds = [np.array([{"eval": 0, "creation": 1, "maintenance": 2}[e.kind] for e in es])[None, :, None] for es in nets]
     bes = [e for e in effs if e.beh is not None]
-    kinds = np.array([{"eval": 0, "creation": 1, "maintenance": 2}[e.kind] for e in net])[None, :, None]
     bb = np.arange(B)
     steps = np.array([-1.0, 0.0, 1.0])
     fixed = data.fixed[m] if data.fixed else None
@@ -414,17 +524,52 @@ def _period(data, effs, beta, gamma, lam, lz, m, B, rng, Jn, Jz, rec=None, drate
     active = np.repeat(act0[None], B, 0)
     alpha = np.array([a for a, _k in drates])
     X = np.repeat(data.Y[m][None], B, 0)
-    ind, outd = X.sum(1), X.sum(2)
+    X2 = np.repeat(n2.Y[m][None], B, 0) if n2 else None
+    degs = [[X.sum(1), X.sum(2)], [X2.sum(1), X2.sum(2)] if n2 else None]
+    ind, outd = degs[0]
     zr = np.repeat(bh.waves[m][None], B, 0) if bh else None     # raw values: exact, so sameX and the bounds compare exactly
     C, L, Lz, Dv = np.zeros((B, n + 2)), np.zeros((B, n)), np.zeros(B), np.zeros((B, len(drates)))
+    C2, L2 = np.zeros(B), np.zeros(B)
     t, nev, done = np.zeros(B), np.zeros(B, int), np.zeros(B, bool)
+
+    def tie_step(on, k, lr, zc):
+        """A ministep of network k (0 or 1) for the runs on: the deciding actor, its alter."""
+        Xk, W = (X, X2) if k == 0 else (X2, X)
+        dk, es, J, be = degs[k], nets[k], (Jn, J2)[k], (beta, beta2)[k]
+        c = lr.cumsum(1)
+        i = np.minimum((c < rng.random(B)[:, None] * c[:, -1:]).sum(1), n - 1)
+        Rw = _Row(Xk, i, dk[0], dk[1], zc, W)
+        d = 1 - 2 * Rw.xi
+        d[bb, i] = 0                             # j = i is "no change": every effect changes by 0
+        E = np.stack([e.row(Rw) for e in es], 1) * d[:, None, :]
+        if kinds[k].any():                       # creation counts when d = +1, maintenance when d = -1
+            E = E * np.where(kinds[k] == 0, 1, np.where(kinds[k] == 1, d[:, None] > 0, d[:, None] < 0))
+        U = np.einsum("bkn,k->bn", E, be)
+        shut = ~active if fixed is None or k else ~active | fixed[i]     # ties that can't change now
+        shut[bb, i] = False
+        U = np.where(shut, -np.inf, U)
+        P = np.exp(U - U.max(1, keepdims=True))
+        c = P.cumsum(1)
+        j = np.minimum((c < rng.random(B)[:, None] * c[:, -1:]).sum(1), n - 1)
+        if J is not None:
+            J += on[:, None] * (E[bb, :, j] - np.einsum("bkn,bn->bk", E, P) / c[:, -1:])
+        ch = on & (j != i)
+        if ch.any():
+            b, ii, jj = bb[ch], i[ch], j[ch]
+            s = 1 - 2 * Xk[b, ii, jj]
+            Xk[b, ii, jj] += s
+            dk[1][b, ii] += s
+            dk[0][b, jj] += s
+        return i, j
+
     while not done.all():
         lr = lam * active
         if drates:
             dv = np.stack([outd if k == "out" else ind for _a, k in drates], 2)
             lr = lr * np.exp(dv @ alpha)
         lzr = lz / n * active.sum(1)
-        tot = lr.sum(1) + lzr
+        l2r = l2 * active.sum(1)
+        tot = lr.sum(1) + lzr + l2r
         with np.errstate(divide="ignore"):
             tn = t + rng.exponential(size=B) / tot
         te = ev_t[nev]
@@ -432,6 +577,7 @@ def _period(data, effs, beta, gamma, lam, lz, m, B, rng, Jn, Jz, rec=None, drate
         span = stop - t
         L += lr * span[:, None]
         Lz += lzr * span
+        L2 += l2r * span
         if drates:
             Dv -= np.einsum("bn,bnh->bh", lr, dv) * span[:, None]
         hit = ~done & (te < tn) & (te <= 1)                # an actor joins or leaves first
@@ -444,39 +590,21 @@ def _period(data, effs, beta, gamma, lam, lz, m, B, rng, Jn, Jz, rec=None, drate
             nev[hit] += 1
         if not on.any():
             continue
-        isz = on & (rng.random(B) * tot < lzr) if bh else np.zeros(B, bool)
-        onn, onz = on & ~isz, isz
+        u = rng.random(B) * tot if bh or n2 else np.full(B, np.inf)
+        onz = on & (u < lzr)
+        on2 = on & ~onz & (u < lzr + l2r)
+        onn = on & ~onz & ~on2
         zc = zr - bh.mean if bh else None
         if onn.any():
-            c = lr.cumsum(1)
-            i = np.minimum((c < rng.random(B)[:, None] * c[:, -1:]).sum(1), n - 1)
-            Rw = _Row(X, i, ind, outd, zc)
-            d = 1 - 2 * Rw.xi
-            d[bb, i] = 0                             # j = i is "no change": every effect changes by 0
-            E = np.stack([e.row(Rw) for e in net], 1) * d[:, None, :]
-            if kinds.any():                          # creation counts when d = +1, maintenance when d = -1
-                E = E * np.where(kinds == 0, 1, np.where(kinds == 1, d[:, None] > 0, d[:, None] < 0))
-            U = np.einsum("bkn,k->bn", E, beta)
-            shut = ~active if fixed is None else ~active | fixed[i]     # ties that can't change now
-            shut[bb, i] = False
-            U = np.where(shut, -np.inf, U)
-            P = np.exp(U - U.max(1, keepdims=True))
-            c = P.cumsum(1)
-            j = np.minimum((c < rng.random(B)[:, None] * c[:, -1:]).sum(1), n - 1)
-            if Jn is not None:
-                Jn += onn[:, None] * (E[bb, :, j] - np.einsum("bkn,bn->bk", E, P) / c[:, -1:])
+            i, j = tie_step(onn, 0, lr, zc)
             C[bb[onn], 2 + i[onn]] += 1
             if drates:
                 Dv += onn[:, None] * dv[bb, i]
             if rec is not None and onn[0]:
                 rec.append(("net", int(i[0]), int(j[0])))
-            ch = onn & (j != i)
-            if ch.any():
-                b, ii, jj = bb[ch], i[ch], j[ch]
-                s = 1 - 2 * X[b, ii, jj]
-                X[b, ii, jj] += s
-                outd[b, ii] += s
-                ind[b, jj] += s
+        if on2.any():
+            tie_step(on2, 1, np.broadcast_to(active, (B, n)).astype(float), zc)
+            C2 += on2
         if onz.any():                                # a step down, none, or up, within the observed range
             c = active.cumsum(1)
             i = np.minimum((c < rng.random(B)[:, None] * c[:, -1:]).sum(1), n - 1)
@@ -496,7 +624,7 @@ def _period(data, effs, beta, gamma, lam, lz, m, B, rng, Jn, Jz, rec=None, drate
                 rec.append(("beh", int(i[0]), int(steps[j[0]])))
         C[:, 0] += onn
         C[:, 1] += onz
-    return X, zr, C, L, Lz, Dv
+    return X, zr, C, L, Lz, Dv, X2, C2, L2
 
 
 def _rates_at(data, rates, theta, m):
@@ -505,17 +633,20 @@ def _rates_at(data, rates, theta, m):
     M, R = len(data.Y) - 1, _nrates(data)
     cov = [(R + h, v) for h, (_k, _l, v) in enumerate(rates) if not isinstance(v, str)]
     lam = theta[m] * np.exp(sum((theta[k] * v for k, v in cov), np.zeros(data.n)))
+    if data.mode1 is not None:
+        lam = lam * data.mode1                       # the second mode's nodes never act
     drates = [(theta[R + h], v) for h, (_k, _l, v) in enumerate(rates) if isinstance(v, str)]
-    return lam, drates, theta[M + m] * data.n if data.beh else 0.0
+    return lam, drates, theta[_zrate(data) + m] * data.n if data.beh else 0.0
 
 
-def _stats(data, rates, effs, m, X, zr):
+def _stats(data, rates, effs, m, X, zr, X2=None):
     """(B, parameters) statistics of period m's ends X and raw behaviours zr: the rate targets
     (ties changed, behaviour steps, rate effects' weighted changes), then statistics(). Tie
     variables missing at either end count as 0, on both sides of the moment equations, and so
     do behaviour values (centered) missing at the start for network effects, or at either end
-    for the behaviour's (RSiena's targets)."""
-    M, R, bh = len(data.Y) - 1, _nrates(data), data.beh
+    for the behaviour's (RSiena's targets). A second network's ends X2: its ties changed and its
+    effects' statistics; cross-network effects take the other network at the period's start."""
+    M, R, bh, n2 = len(data.Y) - 1, _nrates(data), data.beh, data.net2
     k0 = R + len(rates)
     X0, X1 = data.Y[m][None], X
     if data.obs and data.obs[m] is not None:
@@ -526,13 +657,19 @@ def _stats(data, rates, effs, m, X, zr):
     zs = ()
     if bh:
         zo, z0k = (bh.obs[m], bh.seen[m]) if bh.obs else (1.0, None)
-        out[:, M + m] = (np.abs(zr - bh.waves[m]) * zo).sum(1)
+        out[:, _zrate(data) + m] = (np.abs(zr - bh.waves[m]) * zo).sum(1)
         zs = ((bh.waves[m] - bh.mean) * (1.0 if z0k is None else z0k), (zr - bh.mean) * zo, z0k,
               None if z0k is None else zo)
     for h, (_k, _l, v) in enumerate(rates):          # an outRate/inRate weighs changes by the degree at the start
         w = v if not isinstance(v, str) else X0.sum(2 if v == "out" else 1)
         out[:, R + h] = (dX.sum(2) * w).sum(1)
-    out[:, k0:] = statistics(effs, X0, X1, *zs)
+    if not n2:
+        out[:, k0:] = statistics(effs, X0, X1, *zs)
+        return out
+    out[:, M + m] = np.abs(X2 - n2.Y[m]).sum((1, 2))
+    two = np.array([e.on2 for e in effs])
+    out[:, k0 + np.flatnonzero(~two)] = statistics([e for e in effs if not e.on2], X0, X1, *zs, W=n2.Y[m][None])
+    out[:, k0 + np.flatnonzero(two)] = statistics([e for e in effs if e.on2], n2.Y[m][None], X2, *zs, W=X0)
     return out
 
 
@@ -545,10 +682,13 @@ def simulate(data, rates, effs, theta, B, rng, keep=False, score=True, parts=Fal
     setting, as ergm.simulate), else in numpy (_period)."""
     from . import ergmkernel
     from .ergm import ENGINE, ENGINES_RUN, _python_sampler
-    M, n, q, bh = len(data.Y) - 1, data.n, len(rates), data.beh
-    net = [e for e in effs if e.beh is None]
-    R = _nrates(data)
-    k0, k1 = R + q, R + q + len(net)             # network effects' parameters, then the behaviour's
+    if isinstance(data, Groups):
+        return data.simulate(theta, B, rng, keep, score, parts)
+    M, n, q, bh, n2 = len(data.Y) - 1, data.n, len(rates), data.beh, data.net2
+    R, zat = _nrates(data), _zrate(data)
+    k0 = R + q                                   # the network's effects' parameters, the second's, the behaviour's
+    k1 = k0 + sum(e.beh is None and not e.on2 for e in effs)
+    k2 = k1 + sum(e.on2 for e in effs)
     V = np.array([v if not isinstance(v, str) else np.zeros(n) for _k, _l, v in rates]).T.reshape(n, q)
     Zp, Jp = np.zeros((B, M, len(theta))), np.zeros((B, M, len(theta)))
     ends, zends = [], []
@@ -561,30 +701,35 @@ def simulate(data, rates, effs, theta, B, rng, keep=False, score=True, parts=Fal
             got = ergmkernel.saom_period(data, effs, theta[k0:], lam, lz, B, data.Y[m], bh.waves[m] if bh else None,
                                          score, rng, data.fixed[m] if data.fixed else None,
                                          data.act0[m] if data.act0 else None, data.events[m] if data.events else (),
-                                         sum(a for a, k in drates if k == "out"), sum(a for a, k in drates if k == "in"))
+                                         sum(a for a, k in drates if k == "out"), sum(a for a, k in drates if k == "in"),
+                                         n2.Y[m] if n2 else None, theta[M + m] if n2 else 0.0)
         if got is not None:
             ENGINES_RUN.add("kernel")
-            X, zr, C, Jk = got
+            X, zr, C, Jk, X2 = got
             J[:, k0:] += Jk
             Dv = C[:, [2 * n + 3 + (k == "in") for _a, k in drates]]
+            C2, L2 = C[:, 2 * n + 5], C[:, 2 * n + 6]
             C, L, Lz = C[:, :n + 2], C[:, n + 2:2 * n + 2], C[:, 2 * n + 2]
         else:
             _python_sampler(why or "no compiled kernel here (no C compiler, or the page hasn't loaded it yet)")
-            X, zr, C, L, Lz, Dv = _period(data, effs, theta[k0:k1], theta[k1:], lam, lz, m, B, rng,
-                                          J[:, k0:k1] if score else None, J[:, k1:] if score else None,
-                                          drates=drates)
+            X, zr, C, L, Lz, Dv, X2, C2, L2 = _period(
+                data, effs, theta[k0:k1], theta[k2:], lam, lz, m, B, rng, J[:, k0:k1] if score else None,
+                J[:, k2:] if score else None, drates=drates, beta2=theta[k1:k2], l2=theta[M + m] if n2 else 0.0,
+                J2=J[:, k1:k2] if score else None)
+        if n2:
+            J[:, M + m] = (C2 - L2) / theta[M + m]
         if data.post and data.post[m] is not None:       # ties structurally fixed at the period's end
             at, val = data.post[m]
             X = np.where(at, val, X)
         Kn, Kz, Kact = C[:, 0], C[:, 1], C[:, 2:]
         J[:, m] = (Kn - L.sum(1)) / theta[m]
         if bh:
-            J[:, M + m] = (Kz - Lz) / theta[M + m]
+            J[:, zat + m] = (Kz - Lz) / theta[zat + m]
         if q:
             J[:, R:k0] += (Kact - L) @ V
             dk = [R + h for h, (_k, _l, v) in enumerate(rates) if isinstance(v, str)]
             J[:, dk] += Dv
-        Zp[:, m] = _stats(data, rates, effs, m, X, zr)
+        Zp[:, m] = _stats(data, rates, effs, m, X, zr, X2 if n2 else None)
         if keep:
             ends.append(X)
             zends.append(zr if bh else None)
@@ -741,6 +886,38 @@ def score_test(D, S, dev, free, tested):
     return chi, len(T), chi2_p(chi, len(T)), z
 
 
+def meta(est, se):
+    """Snijders & Baerveldt (2003)'s meta-analysis of one effect's estimates est in separate fits
+    with standard errors se (arrays): the maximum likelihood mean and standard deviation of the
+    true values (normal, each estimate's error variance se^2), the mean's standard error, T^2
+    (every value 0; chi-squared, N df), Q (all values equal; N - 1 df, about the mean weighted by
+    1 / se^2), and Fisher's combinations of the right and left one-sided p-values (2N df), as
+    RSiena's siena08. Returns a dict."""
+    def prof(sd):                                        # the profile log-likelihood of the spread
+        w = 1 / (sd ** 2 + se ** 2)
+        mu = (w * est).sum() / w.sum()
+        return -0.5 * (np.log(1 / w) + w * (est - mu) ** 2).sum(), mu, w
+    grid = np.linspace(0, 3 * est.std() + 1e-9, 401)
+    k = int(np.argmax([prof(x)[0] for x in grid]))
+    lo, hi = grid[max(k - 1, 0)], grid[min(k + 1, 400)]
+    for _ in range(60):
+        a, b = lo + (hi - lo) / 3, hi - (hi - lo) / 3
+        lo, hi = (a, hi) if prof(a)[0] < prof(b)[0] else (lo, b)
+    sd = (lo + hi) / 2
+    _l, mu, w = prof(sd)
+    w0, z, N = 1 / se ** 2, est / se, len(est)
+    mu0 = (w0 * est).sum() / w0.sum()
+    sem = 1 / math.sqrt(w.sum())
+    Phi = [0.5 * math.erfc(-x / math.sqrt(2)) for x in z]
+    T2, Q = float((z ** 2).sum()), float((w0 * (est - mu0) ** 2).sum())
+    right = -2 * sum(math.log(max(1 - f, 1e-300)) for f in Phi)
+    left = -2 * sum(math.log(max(f, 1e-300)) for f in Phi)
+    return {"groups": N, "mean": float(mu), "std.error": sem, "z": float(mu / sem),
+            "p": math.erfc(abs(mu / sem) / math.sqrt(2)), "sd": float(sd), "T2": T2, "p T2": chi2_p(T2, N),
+            "Q": Q, "p Q": chi2_p(Q, N - 1) if N > 1 else None, "Fisher right": right, "p right": chi2_p(right, 2 * N),
+            "Fisher left": left, "p left": chi2_p(left, 2 * N)}
+
+
 def _square(x, n):
     """Is x an n x n matrix of numbers?"""
     try:
@@ -817,13 +994,20 @@ class Behaviour:
         return 1 - np.abs(a - b) / self.r - self.sbar
 
 
+class Net2:
+    """A second network co-evolving with the first: its name and its waves (n x n 0/1)."""
+
+    def __init__(self, name, Y):
+        self.name, self.Y = name, Y
+
+
 class Data:
     """The waves (n x n 0/1 matrices, actors in a fixed order) and wave 1's values; waves(name)
     gives a node field's values in each wave (for a behaviour). Per period (None: nothing of the
     kind): obs, tie variables observed at both ends (n x n 0/1); fixed, ties structurally fixed
     (bool); post, (where, values) of ties fixed only at the end; act0, actors present at the
     start; events, (time in the period, actor, joins) of actors joining or leaving within it."""
-    beh = obs = fixed = post = act0 = events = None
+    beh = obs = fixed = post = act0 = events = pool = net2 = netname = mode1 = None
 
     def __init__(self, names, Y, values, edges, labels, waves=None):
         self.names, self.Y, self.n = names, Y, len(names)
@@ -892,6 +1076,15 @@ class Data:
             raise GuessError(f"{name} has no values")
         v[np.isnan(v)] = np.nanmean(v)                   # a missing value counts as the mean (centered: 0)
         return v, name
+
+    def centered(self, x, alt=False):
+        """A numeric covariate centered by its mean, its label and range; in a multi-group model
+        (pool: every group's Data) the mean and range of all groups' actors, as sienaGroupCreate;
+        in a two-mode network over the actors (mode1), or the second mode's nodes for alt."""
+        v, label = self.covariate(x)
+        side = lambda d, u: u if d.mode1 is None else u[~d.mode1 if alt else d.mode1]     # noqa: E731
+        a = np.concatenate([side(d, d.covariate(x)[0]) for d in self.pool or [self]])
+        return v - a.mean(), label, a.max() - a.min()
 
     def dyadic(self, x):
         if isinstance(x, (Ref, str)):
@@ -973,7 +1166,10 @@ class SaomFit:
 
 def install(session):
     from .ergm import engine_used, use_engine
-    def read_waves(waves, missing=None, structural=None):
+    def read_waves(waves, missing=None, structural=None, only=None, nets=None, bipartite=None):
+        """The waves' Data; only: the names of the actors to keep (a group's); nets: (the first
+        network's name or None, the second's) to read two networks; bipartite: the node field
+        whose first value marks the actors of a two-mode network (the others are its second mode)."""
         g = session.graph
         spells = {}
         if waves is None:
@@ -981,7 +1177,7 @@ def install(session):
             spans = [iv for e in g._edges_list() for iv in g.ranges.get(e, [])]
             if not spans:
                 raise GuessError("saom needs waves=[...] (saved states in time order), or a graph from makeFromWaves")
-            nodes = g._nodes_list()
+            nodes = [v for v in g._nodes_list() if only is None or v._name in only]
             t0, t1 = math.floor(min(a for a, _b in spans)), math.ceil(max(b for _a, b in spans))
             names = [v._name for v in nodes]
             for k, v in enumerate(nodes):
@@ -992,13 +1188,14 @@ def install(session):
             vals = {v._name: v._vals for v in nodes}
             labels = [f"wave {k + 1}" for k in range(len(lists))]
             first = [(e, e._vals) for e in lists[0]]
+            evals = [{e: e._vals for e in es} for es in lists]
         else:
             if isinstance(waves, str) or len(waves) < 2:
                 raise GuessError('saom needs at least two waves, e.g. waves=["w1", "w2", "w3"] (saved states)')
             snaps = [g.state_lookup(w) for w in waves]
             shown = [{v._name: v for v in sn.shown_nodes()} for sn in snaps]
             byname = {nm: v for sh in shown[::-1] for nm, v in sh.items()}
-            names = sorted(byname, key=lambda nm: byname[nm]._id)
+            names = sorted((nm for nm in byname if only is None or nm in only), key=lambda nm: byname[nm]._id)
             for k, nm in enumerate(names):   # an actor missing from some waves: present over each run of waves
                 there = [nm in sh for sh in shown]
                 if not all(there):
@@ -1009,20 +1206,46 @@ def install(session):
             vals = {nm: next(sn.nodes[sh[nm]] for sn, sh in zip(snaps, shown) if nm in sh) for nm in names}
             labels = [str(w) for w in waves]
             first = [(e, snaps[0].edges[e]) for e in lists[0]]
+            evals = [{e: sn.edges[e] for e in es} for sn, es in zip(snaps, lists)]
         if len(names) < 3:
             raise GuessError("saom needs at least 3 actors")
         n = len(names)
         idx = {nm: k for k, nm in enumerate(names)}
-        Y = []
-        for es in lists:
-            A = np.zeros((n, n))
-            for e in es:
-                if not e._directed:
-                    raise GuessError("saom models directed ties (these waves have undirected edges)")
-                a, b = idx.get(e._n1._name), idx.get(e._n2._name)
-                if a is not None and b is not None and a != b:
-                    A[a, b] = 1
-            Y.append(A)
+        mode1 = None
+        if bipartite is not None:
+            from .twomode import side_field
+            f, sides = side_field(g, bipartite, "saom(..., bipartite=field)")
+            mode1 = np.array([vals[nm].get(f.name, f.default) == sides[0] for nm in names])
+            if mode1.all() or not mode1.any():
+                raise GuessError(f"saom: a two-mode network needs nodes on both sides of {f.name}")
+        def member(name):            # a 0/1 edge field, or a value of the edge field relation
+            if name in g.edge_schema:
+                d = g.edge_schema[name].default
+                return lambda vals: bool(vals.get(name, d))
+            if "relation" not in g.edge_schema:
+                raise GuessError(f"saom: no edge field {name!r} (a network is a 0/1 edge field or a value of relation)")
+            d = g.edge_schema["relation"].default
+            return lambda vals: str(vals.get("relation", d)) == name
+        sel2 = member(nets[1]) if nets else None
+        sel = member(nets[0]) if nets and nets[0] else (lambda vals: not sel2(vals)) if nets else (lambda vals: True)
+
+        def matrices(keep):
+            out = []
+            for es, ev in zip(lists, evals):
+                A = np.zeros((n, n))
+                for e in es:
+                    a, b = idx.get(e._n1._name), idx.get(e._n2._name)
+                    if mode1 is not None and a is not None and b is not None:
+                        if mode1[a] == mode1[b]:
+                            raise GuessError(f"saom: a tie joins two nodes with the same {bipartite}: not a two-mode network")
+                        a, b = (a, b) if mode1[a] else (b, a)        # from the actor to the second mode's node
+                    elif not e._directed:
+                        raise GuessError("saom models directed ties (these waves have undirected edges)")
+                    if a is not None and b is not None and a != b and keep(ev[e]):
+                        A[a, b] = 1
+                out.append(A)
+            return out
+        Y = matrices(sel)
 
         def per_wave(x, what):
             if x is None:
@@ -1046,6 +1269,11 @@ def install(session):
                     raise GuessError(f"saom: missing= names {nm!r}, which isn't an actor in these waves")
                 Y[w][idx[nm]] = np.nan
         codes = per_wave(structural, "structural")
+        if mode1 is not None:
+            if structural is not None:
+                # shortcut: the two modes' structure only; more structural values when someone needs them
+                raise GuessError("saom: structural= doesn't work with bipartite= yet")
+            codes = [np.where(mode1[:, None] & ~mode1[None, :], 0.0, 10.0)] * len(Y)    # only actor -> second mode
         for c in codes:
             if c is not None and np.shape(c) != (n, n):
                 raise GuessError(f"saom: structural= takes {n} x {n} matrices (10 a structural zero, 11 a structural one)")
@@ -1076,11 +1304,18 @@ def install(session):
             return [[b[nm].get(name, f.default) if nm in b and nm in sh else None for nm in names]
                     for b, sh in zip(by, shown)]
         data = Data(names, Y, values, edges, labels, None if waves is None else wave_values)
+        data.mode1 = mode1
         data.constrain(Y, spells, codes)
+        if nets:
+            if spells or data.obs or data.fixed:
+                # shortcut: a complete panel; missing, structural and composition change for two networks when needed
+                raise GuessError("saom: two networks need the same actors in every wave, with no missing= or structural=")
+            data.netname, data.net2 = nets[0], Net2(nets[1], matrices(sel2))
         return data
 
     @takes_formula(formula="saom")
-    def saom(formula, waves=None, seed=0, start=None, phase3=1000, engine="auto", missing=None, structural=None):
+    def saom(formula, waves=None, seed=0, start=None, phase3=1000, engine="auto", missing=None, structural=None,
+             group=None, net=None, bipartite=None):
         """Fits a stochastic actor-oriented model to panel network data, as
         RSiena's siena07: between waves, actors get chances to change one
         tie at a time and pick the change (or none) that raises their
@@ -1109,7 +1344,18 @@ def install(session):
         leaving, and while absent it neither acts nor gets ties; missing=
         marks ties nobody reported and structural= ties that can't change.
         Missing ties and behaviour values (None) are imputed and left out
-        of the moment equations, as RSiena does.
+        of the moment equations, as RSiena does. Several groups (say,
+        classrooms) are fitted together with waves=[[...], [...]] or
+        group=field, as RSiena's sienaGroupCreate: each group gets its own
+        rate per period, every other effect is shared (saomMeta combines
+        separate fits instead). Network(w, effects) adds a second network w
+        co-evolving with the first (an edge field of 0/1, or a value of the
+        edge field relation), with its own rate and effects, and
+        cross-network effects crprod, crprodRecip, crprodMutual,
+        outActIntn, inPopIntn, fromW, to and closure on either network.
+        bipartite=field fits a two-mode network (people and activities):
+        effects outdegree, outAct(Sqrt), inPop(Sqrt), cycle4, egoX of the
+        people and altX of the activities.
 
         Arguments:
             formula  the effects joined by +, e.g. outdegree + recip +
@@ -1134,37 +1380,92 @@ def install(session):
             structural  an n x n matrix in the waves' actor order, or one
                      per wave, with RSiena's codes: 10 a tie that can't
                      exist, 11 one that can't end (others free)
+            group    a node field: each of its values is a group of actors
+                     (ties between groups are left out), fitted together
+            net      with Network(w, ...): the first network's name (a 0/1
+                     edge field or a value of relation); default: the edges
+                     that aren't in w
+            bipartite  a node field whose first value marks the actors of a
+                     two-mode network (the rest are its second mode); ties
+                     go from actors to the second mode, edges may be undirected
 
         Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])
                  saom(outdegree + recip + simX(drink) + Behaviour(drink, linear + quad + avSim), waves=["w1", "w2", "w3"])
-                 saom(outdegree + recip + rate(outRate), waves=["w1", "w2", "w3"], missing=[None, ["Ann"], None])"""
+                 saom(outdegree + recip + rate(outRate), waves=["w1", "w2", "w3"], missing=[None, ["Ann"], None])
+                 saom(outdegree + recip + transTrip, waves=[["a1", "a2"], ["b1", "b2", "b3"]])
+                 saom(outdegree + recip + crprod + Network(advice, outdegree + recip + crprod + to), waves=["w1", "w2", "w3"])"""
         t_start = time.time()
         if int(phase3) < 10:
             raise GuessError("saom: phase3= needs at least 10 simulations (RSiena uses 1000)")
         model = as_formula(formula)
-        data = read_waves(waves, missing, structural)
-        rates, effs = effects(model, data)
-        M, n, bh = len(data.Y) - 1, data.n, data.beh
+        nested = isinstance(waves, (list, tuple)) and len(waves) > 0 and all(isinstance(w, (list, tuple)) for w in waves)
+        if (nested or group is not None) and (missing is not None or structural is not None):
+            # shortcut: one set of missing/structural values; per group when someone needs them
+            raise GuessError("saom: missing= and structural= don't work with groups yet")
+        if nested and group is not None:
+            raise GuessError("saom: give groups as lists of waves or as group=field, not both")
+        two = {str(t.args[0]) for t in model if t.name == "Network" and t.args}
+        if len(two) > 1:
+            # shortcut: two networks; more when someone needs them
+            raise GuessError("saom models two networks for now (one Network(...))")
+        nets = (None if net is None else str(net), two.pop()) if two else None
+        if net is not None and not nets:
+            raise GuessError("saom: net= names the first network when there's a second, Network(name, effects)")
+        if bipartite is not None and nets:
+            # shortcut: one two-mode network; its co-evolution with a one-mode network when someone needs it
+            raise GuessError("saom: bipartite= with a second network isn't supported yet")
+        rd = lambda w, **kw: read_waves(w, nets=nets, bipartite=bipartite, **kw)     # noqa: E731
+        if nested:
+            datas, glabels = [rd(w) for w in waves], [f"g{k + 1}" for k in range(len(waves))]
+        elif group is not None:
+            whole = read_waves(waves)
+            vals = [str(v) for v in whole.covariate(group, numeric=False)[0]]
+            glabels = sorted(set(vals))
+            datas = [rd(waves, only={nm for nm, v in zip(whole.names, vals) if v == gl}) for gl in glabels]
+        else:
+            datas, glabels = [rd(waves, missing=missing, structural=structural)], [""]
+        if len(datas) > 1:
+            for d in datas:
+                d.pool = datas
+        parts = [(d, *effects(model, d)) for d in datas]
         notes = []
-        for m in range(M):
-            dist = int(np.abs(data.Y[m + 1] - data.Y[m]).sum())
-            if dist == 0:
-                raise GuessError(f"saom: {data.labels[m]} and {data.labels[m + 1]} are the same network (no change to model)")
-            jac = jaccard(data.Y[m], data.Y[m + 1])
-            if jac < 0.3:
-                notes.append(f"warning: {data.labels[m]} -> {data.labels[m + 1]} has a low Jaccard index "
-                             f"({jac:.2f}; RSiena asks for 0.3 or more): estimates may be unstable")
-            if bh and (bh.waves[m + 1] == bh.waves[m]).all():
-                raise GuessError(f"saom: {bh.name} doesn't change between {data.labels[m]} and {data.labels[m + 1]}")
+        for (data, rates, effs), gl in zip(parts, glabels):
+            M, bh, at = len(data.Y) - 1, data.beh, f"{gl}: " if gl else ""
+            for m in range(M):
+                for Yk, nm in [(data.Y, "")] + ([(data.net2.Y, f" ({data.net2.name})")] if data.net2 else []):
+                    if not np.abs(Yk[m + 1] - Yk[m]).sum():
+                        raise GuessError(f"saom: {at}{data.labels[m]} and {data.labels[m + 1]} are the same network"
+                                         f"{nm} (no change to model)")
+                    jac = jaccard(Yk[m], Yk[m + 1])
+                    if jac < 0.3:
+                        notes.append(f"warning: {at}{data.labels[m]} -> {data.labels[m + 1]}{nm} has a low Jaccard index "
+                                     f"({jac:.2f}; RSiena asks for 0.3 or more): estimates may be unstable")
+                if bh and (bh.waves[m + 1] == bh.waves[m]).all():
+                    raise GuessError(f"saom: {at}{bh.name} doesn't change between {data.labels[m]} and {data.labels[m + 1]}")
+            data.zp = np.array([_stats(data, rates, effs, m, data.Yend[m][None], bh.waves[m + 1][None] if bh else None,
+                                       data.net2.Y[m + 1][None] if data.net2 else None)[0]
+                                for m in range(M)])            # the targets, per period
+            data.z = data.zp.sum(0)
+        data, rates, effs = parts[0]
+        if len(parts) > 1:
+            data = Groups(parts)
+            p = data.R + len(rates) + len(effs)
+            data.zp = np.zeros((data.M, p))
+            for (d, _r, _e), c, sp in zip(parts, data.cols, data.spans):
+                data.zp[sp, c] = d.zp
+            data.z = data.zp.sum(0)
         R = _nrates(data)
-        data.zp = np.array([_stats(data, rates, effs, m, data.Yend[m][None], bh.waves[m + 1][None] if bh else None)[0]
-                            for m in range(M)])            # the targets, per period
-        data.z = data.zp.sum(0)
         p = R + len(rates) + len(effs)
         fixed = np.array([False] * (R + len(rates)) + [e.fixed is not None for e in effs])
         rng = np.random.default_rng(seed)
-        keys = ([f"rate {m + 1}" for m in range(M)] + ([f"rate {bh.name} {m + 1}" for m in range(M)] if bh else [])
-                + [k for k, _l, _v in rates] + [e.key for e in effs])
+        keys, labels = [], []
+        for d, gl in zip(datas, glabels):
+            M, at = len(d.Y) - 1, f"{gl} " if gl else ""
+            for nm in [""] + [f"{x.name} " for x in (d.net2, d.beh) if x]:
+                keys += [f"rate {nm}{at}{m + 1}" for m in range(M)]
+                labels += [f"{at}{nm}rate period {m + 1}" for m in range(M)]
+        keys += [k for k, _l, _v in rates] + [e.key for e in effs]
+        labels += [l for _k, l, _v in rates] + [e.label for e in effs]
         D = None
         if start is not None:
             if not isinstance(start, SaomFit) or start.keys != keys:
@@ -1172,8 +1473,14 @@ def install(session):
             theta, D = start.theta.copy(), start.D
         else:
             theta = np.zeros(p)
-            theta[:R] = [max(data.z[m] / n, 0.5) for m in range(R)]
-            dens = np.mean([Y.sum() / (n * (n - 1)) for Y in data.Y])
+            at = 0
+            for d in datas:
+                r = _nrates(d)
+                n1 = d.n if d.mode1 is None else d.mode1.sum()
+                theta[at:at + r] = [max(d.z[m] / n1, 0.5) for m in range(r)]
+                at += r
+            dens = np.mean([Y.sum() / (d.n * (d.n - 1) if d.mode1 is None else d.mode1.sum() * (~d.mode1).sum())
+                            for d in datas for Y in d.Y])
             for k, e in enumerate(effs):
                 if e.key == "outdegree":
                     theta[R + len(rates) + k] = 0.5 * math.log(dens / (1 - dens))
@@ -1202,13 +1509,17 @@ def install(session):
             notes.append(f"Phase 3 ran {len(ph3['Zp'])} simulations, not {int(phase3)}: the standard errors were noisy "
                          "(nearly collinear effects, such as an effect and its maintenance)")
         notes.append(f"{sims} simulations in {time.time() - t_start:.1f} s")
-        labels = ([f"rate period {m + 1}" for m in range(M)] + ([f"{bh.name} rate period {m + 1}" for m in range(M)]
-                  if bh else []) + [l for _k, l, _v in rates] + [e.label for e in effs])
         kinds = [""] * R + ["rate"] * len(rates) + [{"maintenance": "maint", "creation": "creat"}.get(e.kind, e.kind)
                                                      for e in effs]
         how = {"kernel": ", compiled sampler", "python": ", Python sampler"}.get(used, "")
-        title = (f"SAOM (method of moments, unconditional{how}): {model}\n{n} actors, {M + 1} waves "
-                 f"({', '.join(data.labels)}); seed {seed}")
+        if len(datas) > 1:
+            who = (f"{len(datas)} groups ({', '.join(f'{gl}: {d.n} actors, {len(d.Y)} waves' for d, gl in zip(datas, glabels))}"
+                   "); rates per group, other effects shared")
+        else:
+            size = (f"{data.n} actors" if data.mode1 is None else
+                    f"{int(data.mode1.sum())} actors x {int((~data.mode1).sum())} second-mode nodes")
+            who = f"{size}, {len(data.Y)} waves ({', '.join(data.labels)})"
+        title = f"SAOM (method of moments, unconditional{how}): {model}\n{who}; seed {seed}"
         fit = SaomFit(title, keys, labels, kinds, theta, cov, fixed, t, overall, notes, R)
         fit.model, fit.D, fit.waves, fit.engine, fit.tests = model, D, waves, used, tests
         fit._sim, fit._ph3 = (data, rates, effs), (ph3["Zp"], ph3["Jp"])
@@ -1232,6 +1543,11 @@ def install(session):
         Example: simulateSAOM(s, save="sim")"""
         if not isinstance(fit, SaomFit):
             raise GuessError("simulateSAOM takes a saom(...) fit")
+        if isinstance(fit._sim[0], Groups):
+            # shortcut: one group's waves; per group (or summed, as sienaGOF) when someone needs it
+            raise GuessError("simulateSAOM: not for a fit of several groups yet")
+        if fit._sim[0].net2 is not None or fit._sim[0].mode1 is not None:
+            raise GuessError("simulateSAOM: not for two networks or a two-mode network yet")
         save = "sim" if save is None else str(save)
         data, rates, effs = fit._sim
         with use_engine(engine):
@@ -1299,7 +1615,7 @@ def install(session):
             raise GuessError("saomTest takes a saom(...) fit")
         if time:
             data = fit._sim[0]
-            if len(data.Y) < 3:
+            if len(data.zp) < 2:
                 raise GuessError("saomTest(time=true) needs three or more waves (two periods to compare)")
             idx = [k for k in range(len(fit.keys)) if fit.kinds[k] not in ("", "rate") and not fit.fixed[k]]
             try:
@@ -1372,7 +1688,12 @@ def install(session):
         Example: saomGOF(s, chart=true)"""
         if not isinstance(fit, SaomFit):
             raise GuessError("saomGOF takes a saom(...) fit")
+        if isinstance(fit._sim[0], Groups):
+            # shortcut: one group's waves; per group (or summed, as sienaGOF) when someone needs it
+            raise GuessError("saomGOF: not for a fit of several groups yet")
         data, rates, effs = fit._sim
+        if data.mode1 is not None:
+            raise GuessError("saomGOF: not for a two-mode network yet")
         bh, M = data.beh, len(data.Y) - 1
         known = list(GOF_STATS[:4]) + (["behaviour"] if bh else [])
         kinds = known if stats is None else [stats] if isinstance(stats, str) else list(stats)
@@ -1423,10 +1744,48 @@ def install(session):
             del r["_sims"]
         return table(rows)
 
+    def saomMeta(fits, bound=10):
+        """Meta-analysis of separate saom(...) fits of the same model (say,
+        one per classroom), as RSiena's siena08 (Snijders & Baerveldt
+        2003): for each effect, the mean and standard deviation of its
+        true value across the groups (maximum likelihood, the values taken
+        as normal), the mean's standard error and test, T^2 (is the effect
+        0 in every group?), Q (is it the same in every group?) and Fisher's
+        combinations of one-sided p-values (is it above 0, or below 0, in
+        at least one group?). Fits where an effect's standard error is
+        above bound, or where it was held fixed, are left out of that
+        effect's row. Returns the table.
+
+        Arguments:
+            fits   a list of saom(...) fits with the same effects
+            bound  the largest standard error a fit may have for an effect
+                   to count (siena08's bound, 10)
+
+        Example: saomMeta([fa, fb, fc])"""
+        fits = list(fits)
+        if len(fits) < 2 or not all(isinstance(f, SaomFit) for f in fits):
+            raise GuessError("saomMeta takes a list of two or more saom(...) fits")
+        keys = [k for k in fits[0].keys if all(k in f.keys for f in fits)]
+        if len(keys) < len(fits[0].keys):
+            print(f"saomMeta: left out effects not in every fit: "
+                  f"{', '.join(k for k in fits[0].keys if k not in keys)}")
+        rows = []
+        for k in keys:
+            got = [(f.coef[k], f.se[k]) for f in fits if f.se[k] is not None and 0 < f.se[k] <= float(bound)]
+            if len(got) < 2:
+                continue
+            r = meta(np.array([a for a, _s in got]), np.array([b for _a, b in got]))
+            rows.append({"effect": k, **{c: v if v is None or isinstance(v, int) else round(v, 4) for c, v in r.items()}})
+        for r in rows:
+            print(f"{r['effect']}: mean {r['mean']:.4f} ({r['std.error']:.4f}), p = {r['p']:.4f}; sd {r['sd']:.4f}"
+                  + ("" if r["p Q"] is None else f", Q p = {r['p Q']:.4f}") + f" ({r['groups']} groups)")
+        return table(rows)
+
     session.register_command("saom", saom)
     session.register_command("simulateSAOM", simulateSAOM)
     session.register_command("saomTest", saomTest)
     session.register_command("saomGOF", saomGOF)
+    session.register_command("saomMeta", saomMeta)
     for name, doc in EFFECT_DOCS.items():
         t = Term(name)
         t.kind, t.__doc__ = "saom", doc

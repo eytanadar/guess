@@ -226,18 +226,25 @@ def _lab_to_rgb(L, A, B):
     return np.where(lin <= 0.0031308, 12.92 * lin, 1.055 * np.abs(lin) ** (1 / 2.4) - 0.055)
 
 
+_DISTINCT_MAX = 256
+
+
 def distinctColors(count, seed=1):
     """Clearly different colors (as "r,g,b" strings), the most different
     first: the categorical palette colorize(field) uses.
 
     Arguments:
-        count  how many colors
+        count  how many colors (past 256 the 256 repeat)
         seed   random seed for picking them (the same seed gives the same
                palette)"""
     import numpy as np
     count = int(count)
     if count <= 0:
         return []
+    if count > _DISTINCT_MAX:
+        # shortcut: past _DISTINCT_MAX colours cycle (more aren't told apart and k-means grows with k)
+        base = distinctColors(_DISTINCT_MAX, seed)
+        return [base[i % _DISTINCT_MAX] for i in range(count)]
     key = (count, seed)
     if key in _PALETTE_CACHE:
         return list(_PALETTE_CACHE[key])
@@ -254,7 +261,8 @@ def distinctColors(count, seed=1):
         d2 = np.minimum(d2, ((lab - cent[-1]) ** 2).sum(1))
     cent = np.array(cent)
     for _ in range(25):
-        lab_c = ((lab[:, None, :] - cent[None, :, :]) ** 2).sum(2).argmin(1)
+        lab_c = np.concatenate([((lab[i:i + 2048, None, :] - cent[None, :, :]) ** 2).sum(2).argmin(1)
+                                for i in range(0, len(lab), 2048)])   # in row blocks: bounded memory
         new = cent.copy()
         for j in range(k):
             members = lab[lab_c == j]
@@ -264,7 +272,8 @@ def distinctColors(count, seed=1):
             break
         cent = new
     # snap each center to its nearest in-gamut candidate
-    idx = ((lab[:, None, :] - cent[None, :, :]) ** 2).sum(2).argmin(0)
+    idx = np.concatenate([((lab[:, None, :] - cent[None, j:j + 16, :]) ** 2).sum(2).argmin(0)
+                          for j in range(0, k, 16)])
     cols, lab_sel = rgb[idx], lab[idx]
     # order: start from the most saturated, then farthest-first
     order = [int(np.hypot(lab_sel[:, 1], lab_sel[:, 2]).argmax())]

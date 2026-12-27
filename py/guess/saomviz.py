@@ -8,7 +8,7 @@ import numpy as np
 
 from .model import GuessError
 from .outformats import Rows, to_format
-from .saom import SaomFit, _nrates, _period, _rates_at
+from .saom import Groups, SaomFit, _nrates, _period, _rates_at
 
 
 def record(fit, m, rng):
@@ -50,6 +50,10 @@ def install(session):
         Example: saomPath(s, period=2) >> table"""
         if not isinstance(fit, SaomFit):
             raise GuessError("saomPath takes a saom(...) fit")
+        if isinstance(fit._sim[0], Groups):
+            raise GuessError("saomPath: not for a fit of several groups yet")
+        if fit._sim[0].net2 is not None or fit._sim[0].mode1 is not None:
+            raise GuessError("saomPath: not for two networks or a two-mode network yet")
         if fit.waves is None:
             raise GuessError("saomPath needs a fit from saved states: saom(..., waves=[\"w1\", \"w2\", ...])")
         data = fit._sim[0]

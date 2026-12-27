@@ -56,7 +56,7 @@ def _unique_pairs(n, src, dst, directed):
     if not directed:
         src, dst = np.minimum(src, dst), np.maximum(src, dst)
     keep = src != dst
-    key = np.unique(src[keep] * n + dst[keep])
+    key = np.unique(src[keep].astype(np.int64) * n + dst[keep])
     return key // n, key % n
 
 
@@ -64,7 +64,7 @@ def _fill_pairs(n, need, draw, directed, rng):
     """Draw distinct pairs until each group g has need[g] of them.
     draw(groups, rng) -> (src, dst) for one fresh candidate per entry of groups."""
     need = np.asarray(need, np.intp)
-    have_keys = np.zeros(0, np.intp)
+    have_keys = np.zeros(0, np.int64)
     have_grp = np.zeros(0, np.intp)
     short = need.copy()
     while short.sum() > 0:
@@ -73,7 +73,7 @@ def _fill_pairs(n, need, draw, directed, rng):
         if not directed:
             s, d = np.minimum(s, d), np.maximum(s, d)
         ok = s != d
-        keys = np.concatenate([have_keys, (s * n + d)[ok]])
+        keys = np.concatenate([have_keys, (np.asarray(s, np.int64) * n + d)[ok]])
         grps = np.concatenate([have_grp, grp[ok]])
         _u, first = np.unique(keys, return_index=True)
         first.sort()                                  # kept pairs first, then fresh ones in draw order

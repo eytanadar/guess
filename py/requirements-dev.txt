@@ -1,4 +1,5 @@
 pytest
+pytest-xdist      # parallel runs: pytest -n 6
 networkx
 numpy
 igraph==1.0.0     # same version as Pyodide's (py/guess/igr.py)

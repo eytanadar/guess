@@ -13568,7 +13568,7 @@ and the schemes of survey and measurement studies (Crane 2018, ch. 3):
 
 Example: sampleGraph(100)
 
-### `saom(formula, waves=None, seed=0, start=None, phase3=1000, engine='auto', missing=None, structural=None)`
+### `saom(formula, waves=None, seed=0, start=None, phase3=1000, engine='auto', missing=None, structural=None, group=None, net=None, bipartite=None)`
 
 Fits a stochastic actor-oriented model to panel network data, as
 RSiena's siena07: between waves, actors get chances to change one
@@ -13598,7 +13598,18 @@ makeFromWaves node spells) joins or leaves (Huisman & Snijders
 leaving, and while absent it neither acts nor gets ties; missing=
 marks ties nobody reported and structural= ties that can't change.
 Missing ties and behaviour values (None) are imputed and left out
-of the moment equations, as RSiena does.
+of the moment equations, as RSiena does. Several groups (say,
+classrooms) are fitted together with waves=[[...], [...]] or
+group=field, as RSiena's sienaGroupCreate: each group gets its own
+rate per period, every other effect is shared (saomMeta combines
+separate fits instead). Network(w, effects) adds a second network w
+co-evolving with the first (an edge field of 0/1, or a value of the
+edge field relation), with its own rate and effects, and
+cross-network effects crprod, crprodRecip, crprodMutual,
+outActIntn, inPopIntn, fromW, to and closure on either network.
+bipartite=field fits a two-mode network (people and activities):
+effects outdegree, outAct(Sqrt), inPop(Sqrt), cycle4, egoX of the
+people and altX of the activities.
 
 **Arguments**
 
@@ -13610,12 +13621,17 @@ of the moment equations, as RSiena does.
 - `engine`: the simulator: "auto" (default) the compiled one when there is one here, else Python's; "python" always Python's; "kernel" the compiled one or an error
 - `missing`: per wave, the actors whose ties out are missing (they didn't answer), or an n x n matrix (true: missing); None for a complete wave. Missing ties are imputed (wave 1: none, then the last observed value)
 - `structural`: an n x n matrix in the waves' actor order, or one per wave, with RSiena's codes: 10 a tie that can't exist, 11 one that can't end (others free)
+- `group`: a node field: each of its values is a group of actors (ties between groups are left out), fitted together
+- `net`: with Network(w, ...): the first network's name (a 0/1 edge field or a value of relation); default: the edges that aren't in w
+- `bipartite`: a node field whose first value marks the actors of a two-mode network (the rest are its second mode); ties go from actors to the second mode, edges may be undirected
 
 Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])
 
 ```
 saom(outdegree + recip + simX(drink) + Behaviour(drink, linear + quad + avSim), waves=["w1", "w2", "w3"])
 saom(outdegree + recip + rate(outRate), waves=["w1", "w2", "w3"], missing=[None, ["Ann"], None])
+saom(outdegree + recip + transTrip, waves=[["a1", "a2"], ["b1", "b2", "b3"]])
+saom(outdegree + recip + crprod + Network(advice, outdegree + recip + crprod + to), waves=["w1", "w2", "w3"])
 ```
 
 ### `saomGOF(fit, stats=None, samples=1000, seed=0, chart=False, engine='auto')`
@@ -13646,6 +13662,26 @@ actors they count (last wave). Returns the table.
 - `engine`: "auto", "python" or "kernel", as saom's
 
 Example: saomGOF(s, chart=true)
+
+### `saomMeta(fits, bound=10)`
+
+Meta-analysis of separate saom(...) fits of the same model (say,
+one per classroom), as RSiena's siena08 (Snijders & Baerveldt
+2003): for each effect, the mean and standard deviation of its
+true value across the groups (maximum likelihood, the values taken
+as normal), the mean's standard error and test, T^2 (is the effect
+0 in every group?), Q (is it the same in every group?) and Fisher's
+combinations of one-sided p-values (is it above 0, or below 0, in
+at least one group?). Fits where an effect's standard error is
+above bound, or where it was held fixed, are left out of that
+effect's row. Returns the table.
+
+**Arguments**
+
+- `fits`: a list of saom(...) fits with the same effects
+- `bound`: the largest standard error a fit may have for an effect to count (siena08's bound, 10)
+
+Example: saomMeta([fa, fb, fc])
 
 ### `saomPath(fit, period=1, seed=0)`
 
@@ -16304,6 +16340,29 @@ networkx's transitive_closure.
 - `name`: the new tab's name (default: "closure")
 
 ## Centralization, reach, power and group centrality; ego-network composition (UCINET)
+
+### `approxBetweenness(samples=500, seed=0, cutoff=None, edges=False, name='approx_betweenness')`
+
+Betweenness estimated from shortest paths out of a random sample of
+source nodes (Brandes & Pich 2007), scaled up so that on average it equals
+the exact value (same scale as betweenness, not normalised). Seconds where
+the exact betweenness field takes minutes on 100k nodes; the top nodes come
+out the same, small values are noisier. The betweenness field itself stays
+exact. Stored (in a field of its own) and returned.
+
+```
+approxBetweenness(500)
+approxBetweenness(500, cutoff=3)
+approxBetweenness(edges=true)
+```
+
+**Arguments**
+
+- `samples`: how many source nodes (more: closer to exact; none or the number of nodes: exact)
+- `seed`: the same seed picks the same sources
+- `cutoff`: count only paths of at most this many steps (needs igraph)
+- `edges`: true: edge betweenness, in an edge field
+- `name`: field to store it in
 
 ### `centralization(field='degree')`
 
@@ -20553,7 +20612,7 @@ first: the categorical palette colorize(field) uses.
 
 **Arguments**
 
-- `count`: how many colors
+- `count`: how many colors (past 256 the 256 repeat)
 - `seed`: random seed for picking them (the same seed gives the same palette)
 
 ### `generateColors(*args, palette=None, count=None)`
@@ -22315,6 +22374,13 @@ kBetweenness(2)
 powerCentrality(-0.1)
 ```
 
+**Betweenness on a big graph, estimated**
+
+```python
+approxBetweenness(500)
+highest(approx_betweenness, 10)
+```
+
 **Information, efficiency and hierarchy**
 
 ```python
@@ -23004,6 +23070,16 @@ saomTest(s)
 saomTest(s, recip + transTrip)
 saomTest(s, time=true)
 saomGOF(s, chart=true)
+```
+
+**SAOM: several groups, meta-analysis, two networks, two-mode networks**
+
+```python
+saom(outdegree + recip + transTrip + egoX(age), waves=['w1', 'w2', 'w3'], group=classroom)
+saom(outdegree + recip, waves=[['a1', 'a2'], ['b1', 'b2', 'b3']])
+saomMeta([fa, fb, fc])
+saom(outdegree + recip + crprod + Network(advice, outdegree + recip + crprod + to), waves=['w1', 'w2', 'w3'])
+saom(outdegree + cycle4 + inPopSqrt + altX(members), waves=['w1', 'w2', 'w3'], bipartite=kind)
 ```
 
 **SAOM: real panels (missing answers, joiners and leavers, fixed ties, rate effects)**

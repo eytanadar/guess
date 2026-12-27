@@ -109,7 +109,7 @@ def netinf(cascades, N, k, delay, alpha):
     if not len(S):
         return []
     LP = _log_density(DT, delay, alpha)
-    key = S * N + D
+    key = S.astype(np.int64) * N + D
     order = np.argsort(key, kind="stable")
     key, LP, SL = key[order], LP[order], SL[order]
     uniq, starts = np.unique(key, return_index=True)

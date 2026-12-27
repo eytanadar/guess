@@ -100,7 +100,7 @@ class _Snapshot:
         hi = np.maximum(a[keep], b[keep])
         if not len(lo):
             return np.zeros((0, 2), np.intp)
-        key = np.unique(lo * self.n + hi)
+        key = np.unique(lo.astype(np.int64) * self.n + hi)   # int64: intp is int32 under Pyodide
         return np.stack([key // self.n, key % self.n], 1)
 
     @cached_property
@@ -1947,7 +1947,7 @@ def _eades_dag(snap):
     a = np.concatenate([s[keep], t[keep & ~dr]])
     b = np.concatenate([t[keep], s[keep & ~dr]])
     if len(a):
-        key = np.unique(a * n + b)
+        key = np.unique(a.astype(np.int64) * n + b)
         a, b = key // n, key % n
     out_adj = [[] for _ in range(n)]
     in_adj = [[] for _ in range(n)]
@@ -2009,7 +2009,7 @@ def _eades_dag(snap):
     u = np.where(fwd, a, b)
     v = np.where(fwd, b, a)
     if len(u):
-        key = np.unique(u * n + v)
+        key = np.unique(u.astype(np.int64) * n + v)
         u, v = key // n, key % n
     return u, v, order
 
@@ -2301,7 +2301,7 @@ def _mds_positions(snap, rng):
     if n < 2 or not len(a):
         return P, False
     # S = D^2 - 1 (non-zero only on edge pairs; last edge wins like dp[i][j] = w)
-    key = np.minimum(a, b) * n + np.maximum(a, b)
+    key = np.minimum(a, b).astype(np.int64) * n + np.maximum(a, b)
     _, last = np.unique(key[::-1], return_index=True)
     sel = len(key) - 1 - last
     i, j, s = np.minimum(a, b)[sel], np.maximum(a, b)[sel], w[sel] ** 2 - 1.0
@@ -2388,6 +2388,9 @@ class _Rect:
         return self.w * self.h
 
 
+_BINPACK_EXACT = 1000
+
+
 def _binpack_positions(snap, rescale=True):
     """Port of BinPack: pack the bounding boxes of the weak components."""
     P = snap.pos.copy()
@@ -2420,10 +2423,13 @@ def _binpack_positions(snap, rescale=True):
                 r.x, r.y, r.w, r.h = lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]
                 r.ox, r.oy = r.x, r.y
         rects.sort(key=lambda r: r.size)
+    # shortcut: past _BINPACK_EXACT components the smaller ones go on shelves below (the exact packer is quadratic)
+    order = rects[::-1]
+    big, rest = order[:_BINPACK_EXACT], order[_BINPACK_EXACT:]
     avail = [_Rect(0.0, 0.0, sum(r.w for r in rects), sum(r.h for r in rects))]
     xc = yc = 0.0
     bottom = 0.0
-    for k, tf in enumerate(reversed(rects)):
+    for k, tf in enumerate(big):
         best, bd = -1, math.inf
         for i in range(len(avail) - 1, -1, -1):
             t = avail[i]
@@ -2442,6 +2448,15 @@ def _binpack_positions(snap, rescale=True):
         bottom = max(bottom, tf.y + tf.h)
         if k == 0:
             xc, yc = tf.w / 2, tf.h / 2
+    if rest:
+        width = max(max(r.x + r.w for r in big), math.sqrt(sum(r.size for r in rest)))
+        x = shelf = 0.0
+        for r in sorted(rest, key=lambda r: -r.h):   # tallest first, rows left to right
+            if x > 0 and x + r.w > width:
+                bottom, x, shelf = bottom + shelf, 0.0, 0.0
+            r.x, r.y = x, bottom
+            x += r.w
+            shelf = max(shelf, r.h)
     for r in rects:
         P[r.nodes] += (r.x - r.ox, r.y - r.oy)
     return P

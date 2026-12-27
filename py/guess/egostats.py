@@ -4,6 +4,7 @@ published methods:
     centralization(field)           Freeman (1979) whole-graph centralization of degree, closeness, ...
     reachCentrality(k)              share of nodes within k steps; distance-weighted reach (Borgatti 2006)
     kBetweenness(k)                 betweenness counting only paths of length <= k (Borgatti & Everett 2006)
+    approxBetweenness(samples)      betweenness from sampled sources (Brandes & Pich 2007), for big graphs
     powerCentrality(beta)           Bonacich (1987) power centrality, beta may be negative
     groupCentrality(nodes)          group degree, closeness, betweenness of a set (Everett & Borgatti 1999)
     egoStats(field)                 ego-network composition per node (Burt 1984; Marsden 1987; UCINET Ego Networks)
@@ -276,6 +277,36 @@ def install(session):
         if not directed:
             bc = {v: x / 2 for v, x in bc.items()}
         return store(bc, name)
+
+    @cmd
+    def approxBetweenness(samples=500, seed=0, cutoff=None, edges=False, name="approx_betweenness"):
+        """Betweenness estimated from shortest paths out of a random sample of
+        source nodes (Brandes & Pich 2007), scaled up so that on average it equals
+        the exact value (same scale as betweenness, not normalised). Seconds where
+        the exact betweenness field takes minutes on 100k nodes; the top nodes come
+        out the same, small values are noisier. The betweenness field itself stays
+        exact. Stored (in a field of its own) and returned.
+            approxBetweenness(500)
+            approxBetweenness(500, cutoff=3)
+            approxBetweenness(edges=true)
+
+        Arguments:
+            samples  how many source nodes (more: closer to exact; none or
+                     the number of nodes: exact)
+            seed     the same seed picks the same sources
+            cutoff   count only paths of at most this many steps (needs igraph)
+            edges    true: edge betweenness, in an edge field
+            name     field to store it in"""
+        from .algorithms import _betweenness_sampled
+        if cutoff is not None and int(cutoff) < 1:
+            raise GuessError("cutoff should be at least 1")
+        vals = _betweenness_sampled(g(), samples, int(seed), None if cutoff is None else int(cutoff), bool(edges))
+        if not edges:
+            return store(vals, name)
+        f = g().addEdgeField(str(getattr(name, "name", name)), DOUBLE, 0.0)
+        for e, x in vals.items():
+            f.set(e, x)
+        return f
 
     @cmd
     def powerCentrality(beta, name="power"):

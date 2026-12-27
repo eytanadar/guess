@@ -2830,6 +2830,12 @@ async function pickNodeField(title: string, numeric = false): Promise<string | n
 /** Items that act on the selection are marked disabled while it can't serve them, with the
  *  reason as their tooltip (aria-disabled, not disabled: the tooltip shows and keys still reach them). */
 function syncMenuState() {
+  // Centrality › Betweenness, approximate: offered only where exact betweenness gets slow
+  const small = renderer.nodes.size < 20000;
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-large]")) {
+    b.disabled = small;
+    b.style.display = small ? "none" : "";   // menu buttons are display: block, which beats [hidden]
+  }
   // Draw groups as: checked when every collapsed group is drawn that way (none when they differ)
   const kinds = new Set<string>();
   for (const nd of renderer.nodes.values()) if (nd.m && nd.v) kinds.add(nd.mx ? "matrix" : nd.gk ?? "node");

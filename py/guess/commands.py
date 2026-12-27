@@ -1244,6 +1244,9 @@ def install(session):
                       f"explains it; {field.name} >> color(transform=..., palette=...) changes it")
                 return
             groups = ordered_groups(field, order)
+            if len(groups) > colors._DISTINCT_MAX:
+                print(f"note: {len(groups)} values but only {colors._DISTINCT_MAX} distinct colors; "
+                      f"they repeat from value {colors._DISTINCT_MAX + 1} on (the largest groups come first)")
             for grp, c in zip(groups, colors.distinctColors(len(groups))):
                 grp.color = c
             return

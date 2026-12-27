@@ -679,3 +679,250 @@ def test_time_heterogeneity_test():
     assert [(k, m) for k, m, *_ in rows] == [(2, 1), (3, 1), (None, None)]
     assert rows[-1][4] < 0.01 and rows[0][5] < 0            # the outdegree fell in period 2
     assert fit(0.0)[-1][4] > 0.01
+
+
+# ---- step 5: groups, meta-analysis, two networks ----------------------------------------------------
+
+def test_groups_share_effects_with_rates_per_group():
+    """Sampson's periods as two groups: one set of effects, a rate per group, and the same targets."""
+    s = sampson()
+    f = ev(s, "saom(outdegree + recip, waves=[['w1', 'w2'], ['w2', 'w3']], seed=1, phase3=200)")
+    assert f.keys == ["rate g1 1", "rate g2 1", "outdegree", "recip"] and "2 groups" in repr(f)
+    whole = ev(s, f"saom(outdegree + recip, {W}, seed=1, phase3=200)")
+    assert np.allclose(f._sim[0].z, whole._sim[0].z)
+    for k in ("outdegree", "recip"):
+        assert abs(f.coef[k] - whole.coef[k]) < 0.5 * whole.se[k], (k, f.coef[k], whole.coef[k])
+    # group= splits one set of waves by a node field; covariates are centered over all groups (sienaGroupCreate)
+    assert s.run("Node.half = 'a'\nfor st in ['w1', 'w2', 'w3']:\n    loadState(st)\n    g.nodes.half = 'a'\n"
+                 "    for v in g.nodes[9:]:\n        v.half = 'b'\n    saveState(st)"), s.rec.of("error")
+    f = ev(s, f"saom(outdegree + recip + egoX(cloisterville), {W}, group=half, seed=1, phase3=50)")
+    d1, d2 = (d for d, _r, _e in f._sim[0].parts)
+    assert (d1.n, d2.n) == (9, 9) and f.keys[:4] == ["rate a 1", "rate a 2", "rate b 1", "rate b 2"]
+    v = np.concatenate([d1.centered("cloisterville")[0], d2.centered("cloisterville")[0]])
+    assert abs(v.mean()) < 1e-12 and abs(d1.centered("cloisterville")[0].mean()) > 0.01
+    for code, msg in [("simulateSAOM(__r)", "several groups"),
+                      (f"saom(outdegree, {W}, group=half, missing=[None, None, None])", "don't work with groups")]:
+        assert not s.run(code), code
+        assert msg in s.rec.of("error")[-1]["summary"]
+
+
+def test_meta_analysis_matches_siena08():
+    """siena08's ML estimates, T^2, Q and Fisher combinations for six fits' estimates (RSiena 1.6.6)."""
+    est = np.array([0.218545, 0.112555, 0.557693, 0.758138, 0.548768, 0.368775])
+    se = np.array([0.170982, 0.171466, 0.109034, 0.198418, 0.291524, 0.26062])
+    r = S.meta(est, se)
+    assert r["mean"] == pytest.approx(0.4232374, abs=2e-5) and r["std.error"] == pytest.approx(0.09486757, abs=2e-5)
+    assert r["sd"] == pytest.approx(0.1392052, abs=2e-4)
+    assert r["T2"] == pytest.approx(48.3716, abs=1e-3) and r["Q"] == pytest.approx(9.273, abs=1e-3)
+    assert r["p Q"] == pytest.approx(0.09865818, abs=1e-5)
+    assert r["Fisher right"] == pytest.approx(70.00069, abs=1e-3) and r["Fisher left"] == pytest.approx(1.027271, abs=1e-4)
+    assert r["p left"] == pytest.approx(0.9999835, abs=1e-6)
+    s = sampson()
+    assert s.run(f"a = saom(outdegree + recip, waves=['w1', 'w2'], seed=1, phase3=100)\n"
+                 f"b = saom(outdegree + recip, waves=['w2', 'w3'], seed=1, phase3=100)"), s.rec.of("error")
+    rows = ev(s, "saomMeta([a, b])")
+    assert [r["effect"] for r in rows] == ["rate 1", "outdegree", "recip"] and rows[0]["groups"] == 2
+
+
+def two_networks(n=12, seed=0):
+    rng = np.random.default_rng(seed)
+    x, w = ((rng.random((2, n, n)) < 0.3)).astype(float)
+    np.fill_diagonal(x, 0)
+    np.fill_diagonal(w, 0)
+    data = S.Data([str(k) for k in range(n)], [x, x], None, None, ["a", "b"])
+    data.net2 = S.Net2("advice", [w, w])
+    return x, w, data
+
+
+@pytest.mark.parametrize("on2", [False, True])
+def test_cross_network_changes_match_statistics(on2):
+    """Each cross-network effect's change for the deciding actor is the change in its statistic."""
+    x, w, data = two_networks()
+    if on2:
+        x, w = w, x
+    cross = " + ".join(S.CROSS)
+    _r, effs = S.effects(f"outdegree + {'' if on2 else cross + ' + '}Network(advice, outdegree{' + ' + cross if on2 else ''})",
+                         data)
+    effs = [e for e in effs if e.term.name in S.CROSS]
+    assert len(effs) == len(S.CROSS) and all(e.on2 == on2 for e in effs)
+    n = len(x)
+    for i in (0, 3):
+        R = S._Row(x[None], np.array([i]), x.sum(0)[None], x.sum(1)[None], None, w[None])
+        for e in effs:
+            row = e.row(R)[0]
+            for j in range(n):
+                if j == i:
+                    continue
+                a, b = x.copy(), x.copy()
+                a[i, j], b[i, j] = 1, 0
+                st = lambda X: e.stat(S._Whole(X[None], W=w[None]))[0, i]     # noqa: E731
+                assert row[j] == pytest.approx(st(a) - st(b)), (e.key, i, j)
+    # crprod's statistic: ties here that are also ties in the other network
+    _r, effs = S.effects("crprod + Network(advice, outdegree)", data)
+    assert S.statistics(effs[:1], x[None], x[None], W=w[None])[0, 0] == (x * w).sum()
+
+
+def test_two_networks_sampler_scores_have_mean_zero():
+    """Python's sampler with a second network: every score function (both rates, both networks'
+    effects) averages 0 over simulations at any parameters, as a score must."""
+    x, w, data = two_networks(n=10, seed=4)
+    data.Y, data.net2.Y = [x, x, x], [w, w, w]
+    rates, effs = S.effects("outdegree + recip + crprod + Network(advice, outdegree + to + crprodRecip)", data)
+    theta = np.array([3.0, 2.0, 2.5, 1.5, -1.0, 1.0, 0.8, -1.2, 0.3, 0.6])
+    Z, J = S.simulate(data, rates, effs, theta, 600, np.random.default_rng(2))
+    assert (J.std(0) > 0).all() and (np.abs(J.mean(0)) < 4 * J.std(0) / math.sqrt(len(J))).all(), J.mean(0)
+    assert Z[:, 2].mean() > 0 and Z[:, 3].mean() > 0               # the second network's ties change
+
+
+CROSS_BOTH = " + ".join(S.CROSS)
+CROSS_FORM = f"outdegree + recip + transTrip + {CROSS_BOTH} + Network(advice, outdegree + recip + {CROSS_BOTH})"
+
+
+def test_kernel_cross_network_rows_match_python():
+    """The kernel's row of every cross-network effect, on either network, equals Python's."""
+    K = kernel()
+    x, w, data = two_networks(n=70, seed=1)            # past 64 actors: two words per bit row
+    _r, effs = S.effects(CROSS_FORM, data)
+    sp = K._saom_spec(data, effs)
+    assert sp.why is None
+    ns, kn = int(sp.spec[1]), int(sp.spec[2])
+    slot_of = sp.spec[4 + 4 * ns:4 + 4 * ns + 2 * kn:2]
+    for i in (0, 5, 69):
+        rows, _b = K.saom_change(data, effs, x, None, i, w=w)
+        off = np.arange(len(x)) != i
+        for e, s in zip([e for e in effs if e.beh is None], slot_of):
+            X, W = (w, x) if e.on2 else (x, w)
+            want = e.row(S._Row(X[None], np.array([i]), X.sum(0)[None], X.sum(1)[None], None, W[None]))[0]
+            assert np.allclose(rows[s][off], want[off], rtol=1e-12, atol=1e-12), (e.key, i)
+
+
+def test_engines_agree_on_two_networks():
+    """Two co-evolving networks with every cross-network effect on both: the compiled and the Python
+    sampler agree (statistics within noise, scores of mean 0), the networks reached included."""
+    x, w, data = two_networks(n=10, seed=4)
+    rng = np.random.default_rng(4)
+    flip = lambda a: np.where(rng.random(a.shape) < 0.15, 1 - a, a) * (1 - np.eye(len(a)))   # noqa: E731
+    data.Y, data.net2.Y = [x, flip(x), flip(x)], [w, flip(w), flip(w)]
+    rates, effs = S.effects(CROSS_FORM, data)
+    theta = np.array([3.0, 2.0, 2.5, 1.5, -1.2, 1.0, 0.2, 0.6, 0.4, 0.3, 0.2, -0.2, 0.1, -0.1, 0.2,
+                      -1.0, 0.8, 0.5, 0.3, 0.4, 0.2, -0.2, 0.1, -0.1, 0.2])
+    assert len(theta) == 4 + len(effs)
+    out = _engines(data, rates, effs, theta, seed=5)
+    assert out["kernel"][0][:, 2].mean() > 0                          # the second network's ties change
+
+
+def test_engines_agree_on_two_networks_and_a_behaviour():
+    """A behaviour co-evolving with two networks (it reads the first) runs compiled too."""
+    x, zw, v, data = behaviour_toy(n=10, seed=6)
+    w = (np.random.default_rng(6).random((10, 10)) < 0.3) * (1 - np.eye(10))
+    data.Y = [x, x]
+    data.net2 = S.Net2("advice", [w, w])
+    rates, effs = S.effects("outdegree + recip + crprod + simX(z) + Network(advice, outdegree + to + altX(z)) "
+                            "+ Behaviour(z, linear + avSim)", data)
+    from guess import ergmkernel
+    assert ergmkernel.saom_unsupported(data, effs) is None
+    theta = np.array([3.0, 2.5, 1.5, -1.0, 0.8, 0.5, 0.7, -1.2, 0.3, 0.4, 0.1, 1.0])
+    _engines(data, rates, effs, theta, seed=7)
+
+
+def test_two_networks_read_from_relation(monkeypatch):
+    """A friendship network and an esteem network told apart by the edge field relation: the waves,
+    the keys and the targets (the fit itself is checked against RSiena in docs/SAOM_PLAN.md)."""
+    def quick(data, rates, effs, theta, free, rng, D=None, n3=1000, phase3=None):
+        phase3.update(S=np.eye(len(theta)), dev=np.zeros(len(theta)), Zp=np.zeros((1, 1, len(theta))), Jp=None)
+        return theta, np.eye(len(theta)), np.eye(len(theta)), np.zeros(len(theta)), 0.0, 0
+    monkeypatch.setattr(S, "estimate", quick)
+    s = sampson()
+    assert s.run("Edge.relation = 'like'\n"
+                 "for st in ['w1', 'w2', 'w3']:\n    loadState(st)\n"
+                 "    for e in list(g.edges):\n        if e.nominations > 1:\n"
+                 "            a = addDirectedEdge(e.node2, e.node1)\n            a.relation = 'esteem'\n"
+                 "    saveState(st)"), s.rec.of("error")
+    f = ev(s, f"saom(outdegree + recip + crprod + Network(esteem, outdegree + crprodRecip), {W}, seed=1)")
+    assert f.keys == ["rate 1", "rate 2", "rate esteem 1", "rate esteem 2", "outdegree", "recip", "crprod",
+                      "esteem: outdegree", "esteem: crprodRecip"]
+    d = f._sim[0]
+    for m in range(3):
+        assert (d.net2.Y[m] <= d.Y[m].T).all() and d.net2.Y[m].sum() > 0     # every esteem tie reverses a like tie
+    z = d.z
+    want_cp = sum((d.Y[m + 1] * d.net2.Y[m]).sum() for m in range(2))          # the other network at the start
+    want_cr = sum((d.net2.Y[m + 1] * d.Y[m].T).sum() for m in range(2))
+    assert z[6] == want_cp and z[8] == want_cr and z[2] == np.abs(d.net2.Y[1] - d.net2.Y[0]).sum()
+    named = ev(s, f"saom(outdegree + Network(esteem, outdegree + crprod(like)), {W}, net='like', seed=1)")
+    assert "esteem: like" in repr(named)
+    for code, msg in [(f"saom(outdegree + crprod, {W})", "needs a second network"),
+                      (f"saom(outdegree + Network(esteem, outdegree + crprod(like)), {W})", "takes no argument"),
+                      (f"saom(outdegree + Network(esteem, outdegree + rate(outRate)), {W})", "no rate effects"),
+                      ("simulateSAOM(f)", "not for two networks")]:
+        s.ns["f"] = f
+        assert not s.run(code), code
+        assert msg in s.rec.of("error")[-1]["summary"], (code, s.rec.of("error")[-1]["summary"])
+
+
+def test_cycle4_matches_the_manual_and_the_kernel():
+    """Two-mode four-cycles: the statistic counts actor i's four-cycles (twice the manual's 1/4 sum over
+    j, k, h all different, as RSiena's ministeps), the row its change, and the kernel's row the same."""
+    n1, n2, rng = 7, 5, np.random.default_rng(1)
+    n = n1 + n2
+    x = np.zeros((n, n))
+    x[:n1, n1:] = rng.random((n1, n2)) < 0.5
+    v = rng.integers(1, 5, n).astype(float)
+    data = S.Data([str(k) for k in range(n)], [x, x], lambda nm: list(v), None, ["a", "b"])
+    data.mode1 = np.arange(n) < n1
+    _r, effs = S.effects("outdegree + cycle4 + inPopSqrt + outActSqrt + egoX(v) + altX(v)", data)
+    cyc = effs[1]
+
+    def brute(X, i):
+        return sum(X[i, j] * X[i, k] * X[h, j] * X[h, k] for j in range(n) for k in range(n) for h in range(n)
+                   if len({i, j, k, h}) == 4) / 2
+    assert np.allclose(cyc.stat(S._Whole(x[None]))[0], [brute(x, i) for i in range(n)])
+    assert np.allclose((x * cyc.tie(S._Whole(x[None]))[0]).sum(1), [brute(x, i) for i in range(n)])
+    for i in range(n1):
+        row = cyc.row(S._Row(x[None], np.array([i]), x.sum(0)[None], x.sum(1)[None]))[0]
+        for j in range(n1, n):
+            a, b = x.copy(), x.copy()
+            a[i, j], b[i, j] = 1, 0
+            assert row[j] == pytest.approx(brute(a, i) - brute(b, i)), (i, j)
+    # covariates centered over their own mode: egoX over the actors, altX over the second mode
+    assert effs[4].row(S._Row(x[None], np.array([0]), x.sum(0)[None], x.sum(1)[None]))[0, 0] == pytest.approx(
+        v[0] - v[:n1].mean())
+    assert effs[5].stat(S._Whole(x[None]))[0, 0] == pytest.approx((x[0] * (v - v[n1:].mean())).sum())
+    K = kernel()
+    sp = K._saom_spec(data, effs)
+    assert sp.why is None
+    ns = int(sp.spec[1])
+    for i in range(n1):
+        rows, _b = K.saom_change(data, effs, x, None, i)
+        R = S._Row(x[None], np.array([i]), x.sum(0)[None], x.sum(1)[None])
+        for e, s in zip(effs, sp.spec[4 + 4 * ns::2]):
+            assert np.allclose(rows[s][n1:], e.row(R)[0][n1:]), (e.key, i)
+    for form, msg in [("outdegree + recip", "isn't for two-mode"), ("outdegree + simX(v)", "isn't for two-mode")]:
+        with pytest.raises(GuessError, match=msg):
+            S.effects(form, data)
+    data.mode1 = None
+    with pytest.raises(GuessError, match="is for two-mode"):
+        S.effects("outdegree + cycle4", data)
+
+
+def test_two_mode_fit_from_a_bipartite_field():
+    """People and clubs (an undirected two-mode network, as GUESS draws one): actors' rates only,
+    ties oriented from the actors, the targets of the manual's effects."""
+    s = _s()
+    rng = np.random.default_rng(5)
+    ties = [[(a, c) for a in range(12) for c in range(4) if rng.random() < 0.3 + 0.1 * c] for _w in range(3)]
+    s.ns["TIES"] = ties
+    assert s.run("remove(list(g.nodes))\nNode.kind = 'person'\nfor k in range(12):\n    addNode('p%d' % k)\n"
+                 "for k in range(4):\n    v = addNode('c%d' % k)\n    v.kind = 'club'\n"
+                 "for k in range(3):\n    remove(list(g.edges))\n    for a, c in TIES[k]:\n"
+                 "        addUndirectedEdge(g.nodes[12 + c], g.nodes[a])\n    saveState('w%d' % (k + 1))"), s.rec.of("error")
+    f = ev(s, f"saom(outdegree + cycle4 + inPopSqrt, {W}, bipartite=kind, seed=1, phase3=100)")
+    d = f._sim[0]
+    assert d.mode1.sum() == 12 and d.Y[0][:12, 12:].sum() == len(ties[0]) and d.Y[0][12:].sum() == 0
+    from guess import ergmkernel
+    assert f.engine == ("kernel" if ergmkernel.backend() else "python") and "12 actors x 4" in repr(f)
+    assert d.z[0] == len(set(ties[0]) ^ set(ties[1]))
+    assert (S._rates_at(d, [], f.theta, 0)[0][12:] == 0).all()
+    for code, msg in [("simulateSAOM(__r)", "two-mode"),
+                      (f"saom(outdegree + recip, {W}, bipartite=kind)", "isn't for two-mode")]:
+        assert not s.run(code), code
+        assert msg in s.rec.of("error")[-1]["summary"]

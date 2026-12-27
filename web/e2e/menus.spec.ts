@@ -139,6 +139,20 @@ test("right-click menus: the empty canvas, and an edge's submenus", async ({ pag
   expect(errors).toEqual([]);
 });
 
+test("Centrality: approximate betweenness is offered only on big graphs", async ({ page }) => {
+  const errors = await boot(page);
+  const approx = page.getByRole("menuitem", { name: "Betweenness, approximate (faster)" });
+  await menu(page, "Analyze", "Show as size");
+  await expect(page.getByRole("menuitem", { name: "Betweenness", exact: true })).toBeVisible();
+  await expect(approx).toBeHidden();
+  await page.keyboard.press("Escape");
+  await run(page, "makeRandomRegular(20000, 2, layout=false)");
+  await menu(page, "Analyze", "Show as size");
+  await approx.click();
+  await expect(page.locator(".cell").last()).toContainText("approxBetweenness(500) >> size");
+  expect(errors).toEqual([]);
+});
+
 test("Centrality: size or color is chosen once for every measure; group links and the palette show state", async ({ page }) => {
   const errors = await boot(page);
   await page.evaluate(() => localStorage.removeItem("guess.centralityBy"));

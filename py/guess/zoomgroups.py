@@ -188,15 +188,18 @@ def install(session):
             resolution  Louvain's resolution: higher gives more, smaller
                         communities
             seed        random seed"""
-        from .algorithms import _nx, to_networkx
+        from .algorithms import to_networkx
         from .analysis import _positive_weights
-        nx = _nx()
         gr = g()
-        G = to_networkx(gr, directed=False)
-        if G.number_of_nodes() == 0:
+        if not gr._nodes:
             raise GuessError("louvainLevels needs some nodes")
-        _positive_weights(G)
-        levels = igr.louvain(G, weight="weight", resolution=float(resolution), seed=seed, levels=True)
+        fast = igr.louvain_graph(gr, float(resolution), seed, levels=True)
+        if fast:
+            levels = fast[0]
+        else:
+            G = to_networkx(gr, directed=False)
+            _positive_weights(G)
+            levels = igr.louvain(G, weight="weight", resolution=float(resolution), seed=seed, levels=True)
         levels.reverse()                                  # coarsest first
         # each level's communities numbered by size, largest 0
         out = []

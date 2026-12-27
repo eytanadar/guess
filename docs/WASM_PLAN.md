@@ -175,6 +175,34 @@ CPython and the `.wasm` give identical fits for the same seed. s50, seed 1
 
 The `.wasm` grew from 46.5 KB to 55.5 KB.
 
+SAOM step 5 (2026-12-26): groups run as several periods in the kernel
+unchanged, and two-mode networks as one-mode ones with structural zeros and no
+rate for the second mode, with one new slot, cycle4 (`.wasm` 57.0 KB).
+
+Two co-evolving networks (2026-12-26): the kernel holds both networks' bit
+rows and swaps them for a ministep of the second, so every slot reads "the
+network deciding" and "the other one"; eight new slots are the cross-network
+effects (crprod, crprodRecip, crprodMutual, outActIntn, inPopIntn, fromW, to,
+closure). The spec ends with the first network's slot count and the second's
+parameter count (its slots and parameters come last); `saom_period` takes the
+second network's start and rate per actor, adds it to the Gillespie total
+after the behaviour's, picks its actor uniformly among those present, and
+returns its networks reached, opportunities and integrated rate (counts are
+now 2n + 7 per run). A Behaviour with two networks (reading the first) runs
+too. One-network models draw exactly as before: same seed, same networks,
+behaviours, counts and scores as the previous build (checked byte for byte on
+a behaviour model with composition change and rate(inRate)). Checks:
+`saom_change` rows of all eight on both networks equal Python's (1e-12, 70
+actors); 50-actor panel, all eight on both networks plus outdegree and recip,
+4000 runs per engine at fitted parameters: all 24 statistics |z| <= 1.6
+(`test_engines_agree_on_two_networks` and `..._and_a_behaviour` in
+test_saom.py). The s50 two-network fit (outdegree, recip, transTrip, crprod;
+advice: the same and to), seeds 1-3: 109-155 s in the Python sampler, 5.0-5.2
+s compiled (RSiena 11 s); estimates as before (crprod 0.50-0.53, advice crprod
+2.00-2.04). Pyodide not timed. Nothing two-network now needs the
+Python sampler; neither engine has rate effects or missing/structural data for
+the second network, or more than two networks. The `.wasm` is now 59.1 KB.
+
 SAOM step 4's within-period features (2026-12-26): the kernel's period now
 runs in time order as `_period` does (Gillespie): actors' network rates are
 recomputed at every step, so `rate(outRate)`, `rate(inRate)` and

@@ -261,7 +261,7 @@ class _Net:
         pairs = n * (n - 1) // (1 if self.directed else 2)
         free = pairs - len(E)
         m = int(min(HO_FRAC * free, 10 * max(h, 1)))
-        codes = set((E[:, 0] * n + E[:, 1]).tolist())
+        codes = set((E[:, 0].astype(np.int64) * n + E[:, 1]).tolist())
         got = set()
         while len(got) < m:
             a, b = rng.integers(n, size=2 * m), rng.integers(n, size=2 * m)
@@ -272,7 +272,7 @@ class _Net:
                     got.add(x)
                     if len(got) >= m:
                         break
-        ne = np.array(sorted(got), dtype=np.intp)
+        ne = np.array(sorted(got), dtype=np.int64)
         ne = np.stack([ne // n, ne % n], 1).reshape(-1, 2)
         return ho_e, ne, (HO_FRAC * free / m if m else 0.0)
 
@@ -283,7 +283,7 @@ class _Net:
         if ho is not None:
             ho_e, ne, _ = ho
             hid = np.concatenate([ho_e, ne])
-            keep = ~np.isin(E[:, 0] * n + E[:, 1], ho_e[:, 0] * n + ho_e[:, 1])
+            keep = ~np.isin(E[:, 0].astype(np.int64) * n + E[:, 1], ho_e[:, 0].astype(np.int64) * n + ho_e[:, 1])
             E = E[keep]
         if self.directed:
             return (_side(n, E[:, 0], E[:, 1], hid[:, 0], hid[:, 1]),
