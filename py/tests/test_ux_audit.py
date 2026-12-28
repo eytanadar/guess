@@ -71,3 +71,10 @@ def test_session_log_comes_back(tmp_path):
     s.rec.clear()
     assert s.run(f"makeFromSession({str(f)!r})"), s.rec.of("error")
     assert s.rec.of("consoleLog") == [{"type": "consoleLog", "name": "x.guess", "cells": data["console"]}]
+
+
+def test_piped_channel_string_offers_choices():
+    from guess import livecell
+    s = _s()
+    spot = [x for x in livecell.spots(s, 'dept >> hull("hull")') if x.get("kind") == "choice"]
+    assert spot and '"ellipse"' in spot[0]["options"]

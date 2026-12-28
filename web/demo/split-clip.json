@@ -57,7 +57,13 @@
           "run": "club >> hull(\"hull\");"
         },
         {
-          "wait": 2500
+          "wait": 1600
+        },
+        {
+          "run": "bestLayout()"
+        },
+        {
+          "wait": 3500
         }
       ]
     }

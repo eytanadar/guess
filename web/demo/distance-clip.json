@@ -60,14 +60,14 @@
           "wait": 1600
         },
         {
-          "run": "bestLayout()"
+          "run": "dhLayout()"
         },
         {
           "wait": 2500
         },
         {
           "zoom": 1,
-          "steps": 4,
+          "steps": 8,
           "park": true
         },
         {

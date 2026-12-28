@@ -441,6 +441,10 @@ def _call_param(session, code, a):
         return None
     func, arg, k = ctx[:3]
     fn = session.ns.get(func)
+    from . import channels
+    if isinstance(fn, channels.Channel) and func in channels.BY_COMMAND:   # club >> hull("…") is encircleBy(club, "…")
+        func, k = channels.BY_COMMAND[func], k + 1
+        fn = session.ns.get(func)
     m = re.match(r"\s*([A-Za-z_]\w*)\s*=(?!=)", arg)
     if m:
         return func, m.group(1), fn

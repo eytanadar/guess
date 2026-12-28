@@ -274,12 +274,13 @@ name >> label</pre></div>
 louvainClusters();
 louvain_class >> color
 curvedEdges()
-club >> hull(<span class="s">"hull"</span>);</pre></div>
+club >> hull(<span class="s">"hull"</span>);
+bestLayout()</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'karate': 34 nodes, 78 edges</span></div>
           <div class="out"><span class="n"></span><span>modularity 0.4439: 4 communities</span></div>
           <video src="landing/img/split-clip.mp4" poster="landing/img/split-clip.webp" width="1280" height="720" muted loop playsinline controls preload="none"
-            aria-label="The commands are run one at a time on Zachary's karate club: Louvain colors four communities, the edges curve, and two outlines appear around the factions the club really split into."></video>
-          <p class="note">Color is what Louvain found. The two outlines are the factions the club really split into.</p>
+            aria-label="The commands are run one at a time on Zachary's karate club: Louvain colors four communities, the edges curve, and two outlines appear around the factions the club really split into. Then bestLayout() tries a layout from each family, and the drawing moves to the best one."></video>
+          <p class="note">Color is what Louvain found. The two outlines are the factions the club really split into. bestLayout() tries a layout from each family, scores them, and keeps the best.</p>
         </li>
         <li class="slide" id="ex-distance" role="group" aria-roledescription="slide" aria-label="4 of 4: Distance">
           <div class="in"><span class="n">[4]</span><pre>makeSample(<span class="s">"lesmis"</span>)
@@ -287,11 +288,11 @@ heatMap(Valjean);
 lombardiEdges();
 highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">true</span>
 labelOutlines(<span class="k">true</span>)
-bestLayout()</pre></div>
+dhLayout()</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'lesmis': 77 nodes, 254 edges</span></div>
           <video src="landing/img/distance-clip.mp4" poster="landing/img/distance-clip.webp" width="1280" height="720" muted loop playsinline controls preload="none"
-            aria-label="The commands are run one at a time on the Les Misérables network: nodes are colored by distance from Valjean, the edges become Lombardi arcs, the five characters with the highest betweenness are labeled with outlined text, bestLayout() tries several layouts and keeps the best, and the view zooms in."></video>
-          <p class="note">Color is the number of steps from Valjean. The five characters with the highest betweenness are labeled. bestLayout() tries a layout from each family, scores them, and keeps the best.</p>
+            aria-label="The commands are run one at a time on the Les Misérables network: nodes are colored by distance from Valjean, the edges become Lombardi arcs, the five characters with the highest betweenness are labeled with outlined text, dhLayout() lays the network out again, and the view zooms in."></video>
+          <p class="note">Color is the number of steps from Valjean. The five characters with the highest betweenness are labeled. dhLayout() spreads the nodes evenly with few crossings.</p>
         </li>
       </ul>
     </div>
