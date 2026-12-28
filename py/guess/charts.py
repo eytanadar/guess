@@ -98,7 +98,12 @@ def install(session):
             counts[pick(v)] += 1
         items = [{"label": f"{_label(edges[i])}–{_label(edges[i + 1])}", "value": c, "color": 0x4E79A7, "ids": []}
                  for i, c in enumerate(counts)]
-        return emit("bar", str(title or "Histogram"), "value", "count", items, logY=bool(log), horizontal=bool(horizontal))
+        return _counted(emit("bar", str(title or "Histogram"), "value", "count", items, logY=bool(log),
+                             horizontal=bool(horizontal)), counts, edges)
+
+    def _counted(chart, counts, edges):
+        chart.counts, chart.bins = list(counts), list(edges)     # numpy.histogram's two arrays
+        return chart
 
     session.chart_histogram = _list_histogram     # for x >> histogram
 
@@ -114,6 +119,10 @@ def install(session):
                         left out) and a log count axis
             title       the chart's title (default: from the field)
             horizontal  true draws the bars across, one row per bin
+
+        The chart it returns holds the numbers too: .counts (how many in
+        each bin) and .bins (the bins' edges, one more than the counts), as
+        numpy.histogram gives them.
 
         Example: plotHistogram([...], 20, title="Eigenvalues")"""
         if isinstance(field, (list, tuple)) or (hasattr(field, "tolist") and not isinstance(field, Field)):
@@ -146,8 +155,8 @@ def install(session):
             return f"({f.name} >= {a!r}) & ({f.name} {'<=' if i == bins - 1 else '<'} {b!r})"
         items = [{"label": f"{_label(edges[i])}–{_label(edges[i + 1])}",
                   "value": len(b), "color": _color(b), "ids": _ids(b), "q": q(i)} for i, b in enumerate(buckets)]
-        return emit("bar", str(title or f"Histogram of {f.name}"), f.name, f"number of {what(f)}", items, logY=bool(log),
-                    horizontal=bool(horizontal))
+        return _counted(emit("bar", str(title or f"Histogram of {f.name}"), f.name, f"number of {what(f)}", items,
+                             logY=bool(log), horizontal=bool(horizontal)), [len(b) for b in buckets], edges)
 
     def _ranges(xrange, yrange):
         out = {}

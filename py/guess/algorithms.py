@@ -122,17 +122,35 @@ def _betweenness_sampled(graph, samples=None, seed=0, cutoff=None, edges=False):
 def install(session):
     g = session.graph   # computed fields (betweenness, pagerank, ...) live in analysis.py
 
-    def edgeBetweennessClusters(count, name="edgebetweenness_class"):
+    def edgeBetweennessClusters(count=None, name="edgebetweenness_class", levels=False):
         """Splits the graph into communities with Girvan-Newman (removing the
         edges of highest betweenness), stores each node's community in a field
-        (0 = largest) and returns the communities.
+        (0 = largest) and returns the communities. With no count it removes
+        every edge once and keeps the split of highest modularity.
 
         Arguments:
-            count  how many communities to split into (it stops at the first
-                   split with at least this many)
-            name   node field to store each node's community in"""
+            count   how many communities to split into (it stops at the first
+                    split with at least this many); default: the split of
+                    highest modularity
+            name    node field to store each node's community in
+            levels  true returns every split instead, from 2 communities up
+                    to one per node (nothing is stored); modularity(split)
+                    scores one
+
+        Example: edgeBetweennessClusters()"""
         nx = _nx()
         G = to_networkx(g, directed=False)
+        if count is None or levels:
+            splits = list(nx.community.girvan_newman(G)) if G.number_of_edges() else []
+            if levels:
+                return [store_partition_sets(s) for s in splits]
+            if not splits:
+                return store_partition(g, [set(G.nodes)], name, "community")
+            q = session.ns["modularity"]
+            scores = [q(list(s)) for s in splits]
+            best = max(range(len(splits)), key=scores.__getitem__)
+            print(f"modularity {scores[best]:.4f}: {len(splits[best])} communities")
+            return store_partition(g, splits[best], name, "community")
         comps = None
         for level in nx.community.girvan_newman(G):
             comps = level
@@ -140,6 +158,10 @@ def install(session):
                 break
         comps = comps or [set(G.nodes)]
         return store_partition(g, comps, name, "community")
+
+    def store_partition_sets(groups):
+        ranked = sorted((sorted(c, key=lambda n: n._id) for c in groups), key=lambda c: (-len(c), c[0]._id))
+        return GSet((GSet(c, f"community {i}") for i, c in enumerate(ranked)), f"{len(ranked)} communities")
 
     def weakComponentClusters(name="weakcomponent_class"):
         """The connected components (ignoring edge direction), largest first;
@@ -233,6 +255,16 @@ def install(session):
         "`vert` nodes and adds `evolve` nodes with `edges` edges each. The field `born` records the "
         "step each node and edge arrived (0 for the seeds), so revealUpTo(step) can replay the growth.",
         lambda nx, v, m, ev: _barabasi(nx, int(v), int(m), int(ev)))
+    gen("makeBarabasiAlbert",
+        "makeBarabasiAlbert(nodes, edges): the textbook Barabasi-Albert model, as A First Course in "
+        "Network Science builds it: starts from a clique of edges + 1 nodes, and each new node links to "
+        "`edges` different nodes chosen with probability proportional to their degree, so the graph is "
+        "connected (networkx's barabasi_albert_graph starts from a star instead: `edges` * (edges - 1) / 2 "
+        "fewer edges). The field `born` records the step each node and edge arrived (0 for the clique). "
+        "makeBarabasiAlbertRandom is the original GUESS generator (degree + 1, from isolated seeds, as "
+        "R's sample_pa).",
+        lambda nx, n, m: _born(nx.barabasi_albert_graph(int(n), int(m), initial_graph=nx.complete_graph(int(m) + 1)),
+                               int(m)))
     gen("makeKleinbergRandom",
         "makeKleinbergRandom(size, clust): Kleinberg small world on a size x size grid with "
         "one long-range edge per node, chosen with probability ~ distance^-clust; the fields gx and gy "
@@ -286,6 +318,15 @@ def _barabasi(nx, v, m, evolve):
         for t in chosen:
             G.add_edge(new, t, born=step)
             pool += [new, t]
+    return G
+
+
+def _born(G, m):
+    """born for networkx's barabasi_albert_graph from m + 1 nodes: those are step 0, node i arrives at step i - m."""
+    for u in G:
+        G.nodes[u]["born"] = max(0, u - m)
+    for a, b in G.edges:
+        G.edges[a, b]["born"] = max(0, max(a, b) - m)
     return G
 
 

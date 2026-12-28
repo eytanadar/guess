@@ -92,9 +92,11 @@ answered most: the influencers and the local institutions.
 - **A column called `type`** is Gephi's directed/undirected column when
   that is all it holds. Holding anything else (reply, repost), it becomes
   an edge field like any other column. This export calls it `kind`.
-- **Handles as names.** GUESS turns node names into variables, so a handle
-  like `alice.bsky.social` becomes `alice_bsky_social`. Keep the original in
-  a field if you'll need to match it later.
+- **Handles as names.** GUESS makes a variable for each node name that is
+  a valid Python name, and a handle like `alice.bsky.social` isn't one.
+  Reach those nodes by name instead: `g.nodes["alice.bsky.social"]`.
+  (`makeFromBluesky` names its nodes `alice_bsky_social` and keeps the
+  handle in a field.)
 
 **See also.** [*Kitchen: Build a network from a spreadsheet*](GUESS-for-core.html#build-a-network-from-a-spreadsheet-basic) and [*Kitchen: Add attributes from a second table*](GUESS-for-core.html#add-attributes-from-a-second-table-basic).
 
@@ -122,7 +124,8 @@ left and right, and the mention network didn't. A repost says "listen to
 this", a reply or quote often says "you're wrong".
 
 **Variations.** Mentions sit inside the text, as a list in a column, so
-they need a loop. `addDirectedEdge` takes node names:
+they need a loop. `addDirectedEdge` takes node names (a name with no node
+yet adds one):
 
 ```python
 import csv

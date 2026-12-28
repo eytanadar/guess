@@ -451,7 +451,8 @@ only for commands run in the console: scripts and explainers get the nodes
 where the file or generator left them.
 
 Compressed files open too: a `.gz`, `.bz2` or `.xz` file is unpacked and the
-file inside opened as usual (`makeFromFile("net.graphml.gz")`). A `.zip`
+file inside opened as usual (`makeFromFile("net.graphml.gz")`; the readers
+themselves unpack them too: `makeFromGraphML("net.graphml.gz")`). A `.zip`
 holding one graph file opens it; one holding several asks which, and in the
 console you name it: `makeFromFile("data.zip", "edges.csv")`. 7-Zip (`.7z`)
 and Unix `.Z` files aren't read: unpack those first.
@@ -461,7 +462,7 @@ and Unix `.Z` files aren't read: unpack those first.
 | `.gdf` | GUESS data file (section 4.2) | `makeFromGDF("f.gdf")` |
 | `.gexf` | Gephi | `makeFromGEXF("f.gexf")` |
 | `.gephi` | Gephi project (the graph, its columns, colors, sizes, positions and time intervals; not the appearance or layout settings) | `makeFromGephi("f.gephi")` |
-| `.graphml`, `.xml` | GraphML | `makeFromGraphML("f.graphml")` |
+| `.graphml`, `.xml` | GraphML (a node attribute `name` names the nodes when every node has a different one; the GraphML id is kept in `graphml_id`) | `makeFromGraphML("f.graphml")` |
 | `.gml` | GML (networkx, igraph, yEd, Cytoscape) | `makeFromGML("f.gml")` |
 | `.dot`, `.gv` | Graphviz DOT | `makeFromDOT("f.dot")` |
 | `.json` | graphology / sigma.js JSON (sigma.js 2+, and the older sigma JSON that Gephi exports), or Cytoscape.js JSON: GUESS tells them apart | `makeFromJSON("f.json")` |
@@ -472,7 +473,7 @@ and Unix `.Z` files aren't read: unpack those first.
 | `.tlp` | Tulip | `makeFromTLP("f.tlp")` |
 | `.dl` | UCINET DL | `makeFromDL("f.dl")` |
 | `.csv`, `.tsv` | edge table, node table, adjacency matrix or list (as Gephi reads them) | `makeFromCSV("edges.csv", "nodes.csv")` |
-| `.txt` | an edge list split by spaces (`a b` or `a b weight` per line, `#` comments; SNAP), or any of the above | `makeFromFile("edges.txt")` |
+| `.txt`, `.edges`, `.adjlist` | an edge list split by spaces or tabs (`a b`, `a b weight` or networkx's `a b {}` per line, `#` comments, a `#Source Target Weight` header; SNAP, networkx) or an adjacency list (networkx's `.adjlist`), or any of the above | `makeFromFile("edges.txt")`, `makeFromEdgeList`, `makeFromAdjList` |
 | `.xpt` | SAS transport file (version 5): read as a table, edges or node fields | `makeFromCSV("nodes.xpt", id="row")` |
 | `.rda`, `.RData`, `.rds` | R's saved data: an igraph object, a statnet network (networkDynamic's spells as ranges, its time-varying attributes as timed fields), a list of networks (side by side, named in the node field `network`) or a square matrix; a data frame comes back as a table (`edges=true`: an edge list) | `makeFromRData("f.rda", "net")` |
 | `.guess` | a saved GUESS session | `makeFromSession("s.guess")` |
@@ -666,7 +667,24 @@ interaction="type", weight="score")` (by header, or by number from 0;
 `header=false` for a table without one). The interaction type goes in the
 edge field `interaction`.
 
+**Plain edge and adjacency lists** (the `.edges` and `.adjlist` files
+networkx writes, SNAP's text files) open with `makeFromFile` or
+`makeFromCSV`, which tell an edge list from an adjacency list by the
+lines. To say which, read them as networkx's `read_edgelist` and
+`read_adjlist` do: `makeFromEdgeList(file)` reads a source and a target per
+line, then a weight or networkx's data dict (`{}`, `{'weight': 2}`: its keys
+become edge fields); `makeFromAdjList(file)` reads a node and its
+neighbours per line. Both take `directed=`, `comments=` (`"#"`; a comment
+runs to the end of its line) and `delimiter=` (spaces or tabs by default).
+`makeFromFile` takes `directed=` too, for the readers that do. GUESS keeps
+every line's edge: a file that lists each undirected edge twice (`a b` and
+`b a`) gives two edges where networkx's `Graph` keeps one.
+
 ```{.python .norun}
+makeFromEdgeList("email-Enron.edges.gz", directed=true)
+makeFromEdgeList("pairs.txt", comments="%", delimiter=";")
+makeFromAdjList("friends.adjlist")
+makeFromFile("celegansneural.edges", directed=true)
 makeFromExcel("network.xlsx", sheet="edges", nodes="people")
 makeFromCooccurrence("papers.csv", "authors", ";")
 makeFromRDF("foaf.ttl")
@@ -817,13 +835,20 @@ addNode("ann", color=red)
 addNode("bo")
 addEdge(ann, bo, weight=3)
 addDirectedEdge(bo, ann)
+addEdge("bo", "cy")              # a name with no node yet adds the node
+addPath(["cy", "di", "ed"])      # cy-di, di-ed
+addCycle(["x", "y", "z"])        # x-y, y-z, z-x
 Node.score = 0.0                 # a new node field (Edge.kind = "" for edges)
 ann.score = 4.5
 ```
 
-`addNode` makes a node and a variable with its name. `addEdge` (or
-`addUndirectedEdge`) and `addDirectedEdge` connect two nodes. Keyword
-arguments set fields. A new field must be made before you assign to it:
+`addNode` makes a node and a variable with its name (when the name is a
+valid Python name: `alice.bsky.social` isn't, so reach it as
+`g.nodes["alice.bsky.social"]`). `addEdge` (or `addUndirectedEdge`) and
+`addDirectedEdge` connect two nodes, adding any named node that isn't there
+yet, as networkx's `add_edge` does. `addPath(nodes)` and `addCycle(nodes)`
+link a list of nodes in order (`directed=true` points each edge on).
+Keyword arguments set fields. A new field must be made before you assign to it:
 `Node.score = 0.0` makes a number field whose default is 0.0 (`0` an integer
 field, `""` text, `false` true/false), as does `addNodeField("score",
 DOUBLE, 0.0)`. GUESS won't make a new field from a typo: `ann.scroe = 1` is
@@ -836,7 +861,8 @@ Misérables co-appearances), `florentine`, `davis` (Southern Women, two-mode),
 lists them.
 
 There are also random graph generators: `makeSimpleRandom(nodes, edges)`,
-`makeErdosRenyiRandom(n, p)`, `makeBarabasiAlbertRandom(start, add, steps)`,
+`makeErdosRenyiRandom(n, p)`, `makeBarabasiAlbert(n, m)`,
+`makeBarabasiAlbertRandom(start, add, steps)`,
 `makeKleinbergRandom(side, exponent)`, `makeLattice1DRandom(n, toroidal)`,
 `makeLattice2DRandom(side, toroidal)`, `makeEppsteinRandom(n, e, r)`,
 `makeSimpleDirectedRandom(n, e)`, `makeWattsStrogatz(n, k, p)` (small world),
@@ -847,7 +873,19 @@ with a node's age), `makeGeometricRandom(n, radius)` and
 (node `nd0` in the middle, `make_star`) and `makeLattice(dims)`, a lattice
 of any number of dimensions (`makeLattice([5, 5, 5])` is a cube of 125
 nodes; `circular=true` joins each row's ends, R's `make_lattice`). Each one
-replaces the current graph. A note for readers coming from R:
+replaces the current graph; in a loop, end the line with `;`
+(`makeSimpleRandom(100, 200);`) to skip the "generated" note each time.
+
+`makeBarabasiAlbert(n, m)` is the textbook Barabási–Albert model, as *A
+First Course in Network Science* builds it: a clique of m + 1 nodes, then
+each new node links to m different nodes chosen in proportion to their
+degree, so the graph is connected (BA(100, 3): 294 edges, clustering about
+0.16). networkx's `barabasi_albert_graph` starts from a star instead, m(m −
+1)/2 fewer edges. `makeBarabasiAlbertRandom(start, add, steps)` is the
+original GUESS generator: it starts from `start` isolated nodes and attaches
+in proportion to degree + 1, as igraph's `sample_pa` does;
+`makeBarabasiAlbertRandom(1, 5, 249)` gives R's `sample_pa(250, m=5,
+directed=FALSE)` with its 1,235 edges. A note for readers coming from R:
 `makeWattsStrogatz`'s `p` is the chance that an edge is rewired, while
 igraph's `sample_smallworld` gives each end of an edge that chance, so it
 moves nearly twice as many edges; `endpoints=true` does it igraph's way (`k`
@@ -1663,10 +1701,22 @@ louvainClusters()                  # communities; adds the field louvain_class
 louvain_class >> color
 modularity(louvain_class)       # how good the partition is
 edgeBetweennessClusters(5)         # Girvan-Newman: 5 communities, in edgebetweenness_class
+edgeBetweennessClusters()          # Girvan-Newman's split of highest modularity
+splits = edgeBetweennessClusters(levels=true)   # every split, 2 communities up
+modularity(splits[0], weight=None) # Q of a list of groups, every edge counted as 1
+isPartition(splits[0])             # true: every node in exactly one group
 weakComponentClusters()            # connected components, in weakcomponent_class
 biComponentClusters()              # biconnected components, in bicomponent_class
 groupsOfSize(dept, 40)             # groups with at least 40 members
 ```
+
+`modularity` takes a node field or a list of groups of nodes (or names)
+that holds every node once (`isPartition` checks); it reads the edge field
+`weight` when there is one, `weight=None` counts every edge as 1 and
+`weight=` names another field. `edgeBetweennessClusters()` with no count
+removes every edge once and keeps the split of highest modularity;
+`levels=true` returns every split instead, for one run of Girvan–Newman
+rather than one per count.
 
 Every command that splits the nodes into groups works the same way: it
 stores each node's group in a field named `<method>_class` (0 is the
@@ -2311,7 +2361,9 @@ Edge fields computed the same way: `betweenness`, `wbetweenness` (edge
 betweenness with length 1/weight, raw counts like `betweenness`; R's
 `edge_betweenness(g)` reads the weight as a length instead, so compare it with
 `edge_betweenness(g, weights=1/E(g)$weight)`; `edgeBetweenness(weight=weight)`
-reads the weight as a length, as R does, and `directed=true` follows direction), and two kinds of
+reads the weight as a length, as R does, and `directed=true` follows direction;
+`normalized=true` divides by the number of node pairs, as networkx's
+`edge_betweenness_centrality` does), and two kinds of
 curvature (direction and weights ignored). `forman` is Forman curvature,
 4 − deg(a) − deg(b) + 3 × the triangles on the edge, quick on any graph.
 `ricci` is Ollivier–Ricci curvature: positive on edges inside dense groups,
@@ -2323,6 +2375,11 @@ edge, so very large or hub-heavy graphs are refused; use `forman` there.
 (pagerank > 0.01).labelvisible = true
 sortBy(betweenness)[-10:]           # the ten most "between" nodes
 ```
+
+`betweenness` holds raw counts, as R's `betweenness()` does. networkx
+normalizes by default (divides by the (n − 1)(n − 2)/2 pairs of other
+nodes): `approxBetweenness(None, normalized=true)` stores that exact value
+in `approx_betweenness`.
 
 These fields follow the graph: after you add or remove nodes or edges (or
 change edge weights), each is recalculated the next time it's read, once,
@@ -2349,6 +2406,9 @@ Path lengths ignore direction and count hops unless told otherwise.
 `diameter()` and `averagePathLength()` (R's `diameter` and
 `mean_distance`) take `directed=true` to follow edge direction, as R does by
 default, and `weight=` to read an edge field as each edge's length.
+On graphs too big for every pair, `averagePathLength(samples=300)`
+estimates it from the paths out of 300 random nodes (`seed=` picks them).
+`hasPath(a, b)` asks whether any path joins two nodes.
 `distances(a, b)` is the length of a shortest path between two nodes (None
 when there is none), `distances(a)` stores the lengths from `a` to everyone
 in the node field `geodesic`, and `distances()` gives every pair as a
@@ -2365,7 +2425,9 @@ whose removal breaks the graph apart (R's `vertex_connectivity` and
 `edge_connectivity`; 0 for a graph already in pieces).
 `degreeDistribution()` gives the share of nodes with each degree as a list,
 p[0], p[1], ... (`cumulative=true` for the share with at least k; the
-numbers `plotFrequency(degree)` draws). `neighborMean(field)` stores each
+numbers `plotFrequency(degree)` draws). `degreeHeterogeneity()` is
+⟨k²⟩/⟨k⟩²: 1 when every node has the same degree, large with hubs.
+`neighborMean(field)` stores each
 node's mean of a field over its neighbors in `neighbor_<field>`; `knn` is
 `neighborMean(degree)`.
 
@@ -2383,6 +2445,9 @@ when the club split:
 ```python
 makeSample("karate")
 averagePathLength()                       # 2.41 hops
+averagePathLength(samples=10)             # an estimate from 10 nodes
+hasPath(n0, n33)                          # true
+degreeHeterogeneity()                     # 1.69
 diameter(weight=weight)                   # weights read as lengths
 edgeConnectivity()                        # 1: member n11 hangs on a single tie
 distances(n0, n33)                        # 2
@@ -2625,6 +2690,10 @@ plotLine(sizes, title="k-cores", xlabel="k", ylabel="nodes", dots=true)
 plotLine({"degree": [(n.degree, n.betweenness) for n in g.nodes if n.degree]},
          title="Betweenness by degree", log=true, dots=true)
 ```
+
+The chart `plotHistogram` returns holds its numbers: `h.counts` (how many
+in each bin) and `h.bins` (the edges of the bins, one more), as
+`numpy.histogram` gives them: `plotHistogram(degree, 5).counts`.
 
 **Numbers that aren't a field.** `plotHistogram([...], bins, title=)`
 counts a plain list (eigenvalues, delivery times, simulation results) the
@@ -3491,7 +3560,9 @@ which makes SIR exactly bond percolation; each node's steps spent infected
 end up in `infected_steps`. `continuous=true` runs the SI, SIR, SIS, SIRS
 and SEIR models in continuous time instead (Gillespie's method, as igraph's
 `sir`): `beta`, `gamma`, `sigma` and `waning` become rates per unit of time,
-`steps` the latest time, and `infected_at` holds times. `influenceMax(k)` picks the k seeds that reach
+`steps` the latest time, and `infected_at` holds times. Like every random
+command, `spread` is seeded: run again, it gives the same outbreak, and
+`seed=1`, `seed=2`, ... (or `seed=None`) give others. `influenceMax(k)` picks the k seeds that reach
 the most nodes on average under the cascade or linear threshold model
 (greedy, on reverse-reachable samples), and stores each node's own
 expected reach in `influence`. For spread that has already happened, give
@@ -3515,6 +3586,43 @@ spread([v1], model="SIS", beta=0.3, gamma=0.2, steps=50)
 spread([v1], model="SEIR", sigma=0.3)
 o = outbreaks(200, beta=0.5, gamma=0.2, continuous=true, curves=true)
 o.curves["median"][:5]
+```
+
+**Opinions and other states.** `voter(4)` is the voter model: every node
+starts with one of four opinions (A to D) at random, and at each step
+copies the opinion of a random neighbor, until all agree or `steps=` (100)
+have run. `sync=false` updates the nodes one at a time in a random order
+instead of all at once. `unfriend=true` (with `sync=false`) is the adaptive
+version: after copying, a node looks at another random neighbor and cuts
+the tie if they disagree, so the graph splits into like-minded pieces. The
+opinions go in the field `opinion`, a chart shows the share holding each
+one at each step, and the result is the history: `h[t]` is `{node:
+opinion}` after t steps, `h.steps` how many ran and `h.stopped` whether
+they agreed. `opinions=` also takes a field of starting opinions.
+
+`simulateStates(start, rule)` runs any dynamics of this kind, as the
+Simulation class of Menczer, Fortunato and Davis's *A First Course in
+Network Science*. `start` is a node field (or `{node: state}`) of starting
+states; `rule(n)` or `rule(n, around)` (with the list of the neighbors'
+states) returns a node's next state, or None to keep it. The states live in
+the field `state` (`name=`), `stop=` takes a function of `{node: state}`,
+and `sync=` and the result are as for `voter`:
+
+```python
+saveState("before")
+h = voter(4)                              # until consensus
+h.steps, h.counts(0)
+voter(4, sync=false, unfriend=true, steps=40)
+loadState("before")
+def rule(n, around):                      # SIS with beta = gamma = 0.1
+    if n.state == "I":
+        return "S" if random.random() < 0.1 else None
+    if any(s == "I" and random.random() < 0.1 for s in around):
+        return "I"
+Node.start = "S"
+g.nodes[0].start = "I"
+h = simulateStates(start, rule, steps=50)
+h[10]
 ```
 
 **Attacks and dismantling.** How many nodes must an attacker remove to

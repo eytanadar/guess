@@ -466,10 +466,12 @@ every “in” and “out” in the book flips.</li>
 directed/undirected column when that is all it holds. Holding anything
 else (reply, repost), it becomes an edge field like any other column.
 This export calls it <code>kind</code>.</li>
-<li><strong>Handles as names.</strong> GUESS turns node names into
-variables, so a handle like <code>alice.bsky.social</code> becomes
-<code>alice_bsky_social</code>. Keep the original in a field if you’ll
-need to match it later.</li>
+<li><strong>Handles as names.</strong> GUESS makes a variable for each
+node name that is a valid Python name, and a handle like
+<code>alice.bsky.social</code> isn’t one. Reach those nodes by name
+instead: <code>g.nodes[&quot;alice.bsky.social&quot;]</code>.
+(<code>makeFromBluesky</code> names its nodes
+<code>alice_bsky_social</code> and keeps the handle in a field.)</li>
 </ul>
 <p><strong>See also.</strong> <a href="GUESS-for-core.html#build-a-network-from-a-spreadsheet-basic"><em>Kitchen:
 Build a network from a spreadsheet</em></a> and <a href="GUESS-for-core.html#add-attributes-from-a-second-table-basic"><em>Kitchen:
@@ -497,7 +499,7 @@ didn’t. A repost says “listen to this”, a reply or quote often says
 “you’re wrong”.</p>
 <p><strong>Variations.</strong> Mentions sit inside the text, as a list
 in a column, so they need a loop. <code>addDirectedEdge</code> takes
-node names:</p>
+node names (a name with no node yet adds one):</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> csv</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> r <span class="kw">in</span> csv.DictReader(<span class="bu">open</span>(<span class="st">&quot;posts-SIMULATED.csv&quot;</span>)):</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> m <span class="kw">in</span> <span class="bu">filter</span>(<span class="va">None</span>, r[<span class="st">&quot;mentions&quot;</span>].split(<span class="st">&quot;;&quot;</span>)):</span>

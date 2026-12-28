@@ -159,6 +159,8 @@ class Session:
         snaextra.install(self)
         from . import orastats                         # ORA-style measures, influence, change detection
         orastats.install(self)
+        from . import dynamics                         # voter model, general discrete-state simulator
+        dynamics.install(self)
         from . import metanet                          # ORA meta-networks: node classes, blocks, composition
         metanet.install(self)
         from . import orgdesign                        # ORA organization-design measures on meta-networks

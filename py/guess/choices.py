@@ -116,6 +116,8 @@ FIXED = {
     "networkDensity.kernel": ["quartic", "epanechnikov", "triangle", "uniform"],
     "networkDensity.method": ["equal", "simple"],
     "exportCSV.table": ["edges", "nodes"],
+    "makeFromEdgeList.comments": ["#", "%", "//"],
+    "makeFromAdjList.comments": ["#", "%", "//"],
     "exportJSON.format": ["graphology", "sigma"],
     "fcoseLayout.quality": ["default", "draft", "proof"],
     "fdpLayout.overlap": OVERLAP,
@@ -242,7 +244,7 @@ FIXED = {
 }
 
 # parameters that name an existing field, given as text: offer the graph's fields of that kind
-NODE_FIELD = ["centralityLayout.field", "classifyNodes.field", "degreeDistribution.field", "significanceClusters.initial", "surpriseClusters.initial", "imputeTies.respondent", "networkDensity.x", "networkDensity.y", "networkK.x", "networkK.y", "centralization.field","dualCircleLayout.field", "fitPowerLaw.field", "fitDistribution.field", "revealUpTo.field",
+NODE_FIELD = ["centralityLayout.field", "classifyNodes.field", "degreeDistribution.field", "degreeHeterogeneity.field", "significanceClusters.initial", "surpriseClusters.initial", "imputeTies.respondent", "networkDensity.x", "networkDensity.y", "networkK.x", "networkK.y", "centralization.field","dualCircleLayout.field", "fitPowerLaw.field", "fitDistribution.field", "revealUpTo.field",
               "labelCluster.field", "copyColors.field", "copyLayout.field", "readNames.field", "exportDOT.clusters", "exportMermaid.clusters",
               "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
               "showDendrogram.field", "sharedItemGroups.field", "cesnaClusters.fields",
@@ -256,7 +258,7 @@ NODE_FIELD = ["centralityLayout.field", "classifyNodes.field", "degreeDistributi
               "metaNetwork.field", "bestClusters.truth"]
 EDGE_FIELD = ["chineseWhispersClusters.weight", "layoutStates.weight", "ergm.missing", "ergm.response", "ergmm.response", "simulateERGM.response", "ergm.layers", "ergmStats.layers", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
-              "weightedBridging.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",
+              "weightedBridging.weight", "modularity.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",
               "pathfinder.weight", "toUndirected.weight", "signedClusters.sign", "signedTriads.sign",
               "harmonicScores.weight", "walkDistance.weight", "secondOrderCentrality.weight",
               "nestedness.weight", "twoModeStats.weight", "twoModeClusters.weight", "bicluster.weight",

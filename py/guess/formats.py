@@ -410,6 +410,10 @@ def read_graphml(graph, text):
             ids[el.get("id")] = next((d.text for d in el if _local(d.tag) == "data" and d.get("key") in name_keys), None)
     if not name_keys or None in ids.values() or len(set(ids.values())) < len(ids):
         ids, name_keys = {i: i for i in ids}, set()
+    # the GraphML id (openflights' IATA code IND) stays as a field (one named id would hide Python's id())
+    keep_id = any(i != v for i, v in ids.items())
+    if keep_id:
+        graph.addNodeField("graphml_id", STRING, None)
     missing = {"NA"} if "<!-- Created by igraph -->" in text[:2000] else set()   # igraph writes R's NA as "NA"
     keys = {}
     for k in root.iter():
@@ -438,6 +442,8 @@ def read_graphml(graph, text):
         if tag == "node":
             n = graph.addNode(ids[el.get("id")])
             n.label = n._name
+            if keep_id:
+                n.graphml_id = el.get("id")
             for d in el:
                 if _local(d.tag) == "data" and d.get("key") in keys and d.get("key") not in name_keys:
                     name = keys[d.get("key")][0]

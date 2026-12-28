@@ -293,7 +293,7 @@ def install(session):
         return store(bc, name)
 
     @cmd
-    def approxBetweenness(samples=500, seed=0, cutoff=None, edges=False, name="approx_betweenness"):
+    def approxBetweenness(samples=500, seed=0, cutoff=None, edges=False, name="approx_betweenness", normalized=False):
         """Betweenness estimated from shortest paths out of a random sample of
         source nodes (Brandes & Pich 2007), scaled up so that on average it equals
         the exact value (same scale as betweenness, not normalised). Seconds where
@@ -303,18 +303,29 @@ def install(session):
             approxBetweenness(500)
             approxBetweenness(500, cutoff=3)
             approxBetweenness(edges=true)
+            approxBetweenness(None, normalized=true)
 
         Arguments:
-            samples  how many source nodes (more: closer to exact; none or
-                     the number of nodes: exact)
-            seed     the same seed picks the same sources
-            cutoff   count only paths of at most this many steps (needs igraph)
-            edges    true: edge betweenness, in an edge field
-            name     field to store it in"""
+            samples     how many source nodes (more: closer to exact; none or
+                        the number of nodes: exact)
+            seed        the same seed picks the same sources
+            cutoff      count only paths of at most this many steps (needs
+                        igraph)
+            edges       true: edge betweenness, in an edge field
+            name        field to store it in
+            normalized  true divides by the number of pairs, as networkx's
+                        betweenness_centrality does: (n-1)(n-2)/2 for nodes,
+                        n(n-1)/2 for edges (not halved when edges are
+                        directed); with samples=None it is networkx's exact
+                        value. Default: raw counts, like the betweenness field"""
         from .algorithms import _betweenness_sampled
         if cutoff is not None and int(cutoff) < 1:
             raise GuessError("cutoff should be at least 1")
         vals = _betweenness_sampled(g(), samples, int(seed), None if cutoff is None else int(cutoff), bool(edges))
+        n = len(g()._nodes)
+        pairs = (n * (n - 1) if edges else (n - 1) * (n - 2)) / (1 if any(e._directed for e in g()._edges_list()) else 2)
+        if normalized and pairs > 0:
+            vals = {k: x / pairs for k, x in vals.items()}
         if not edges:
             return store(vals, name)
         f = g().addEdgeField(str(getattr(name, "name", name)), DOUBLE, 0.0)

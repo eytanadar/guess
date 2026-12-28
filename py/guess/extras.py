@@ -82,7 +82,8 @@ def install(session):
                        must be active before it becomes active
             steps      the most steps to run (it stops early once nothing more
                        can change)
-            seed       random seed
+            seed       random seed: the same seed gives the same outbreak; use
+                       another number (or None) for a different one
             show       false skips the summary line and the chart
             immune     nodes that can't be infected (vaccinated, say: state V)
             weight     an edge field that makes long contacts riskier: an edge

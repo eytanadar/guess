@@ -259,19 +259,30 @@ def _val(v):
 # --------------------------------------------------------------------------
 
 def _rows(text):
-    text = text.lstrip("﻿")
-    sample = "\n".join(text.splitlines()[:20])
+    text = text.lstrip("\ufeff")
+    lines = text.splitlines()
+    k = 0
+    while k < len(lines) and (not lines[k].strip() or lines[k].lstrip().startswith(("#", "%"))):
+        k += 1
+    if k:
+        # leading # and % lines are comments ("# Unweighted, undirected" mustn't make the delimiter a
+        # comma), but "#Source Target Weight" is the header
+        last = lines[k - 1].lstrip("#% ")
+        cells = [c.lower() for c in re.split(r"[\s,;|]+", last)]
+        lines = ([last] if "source" in cells and "target" in cells else []) + lines[k:]
+        text = "\n".join(lines)
+    sample = "\n".join(lines[:20])
     try:
         dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
         delim = dialect.delimiter
     except csv.Error:
         delim = "," if "," in sample else ("\t" if "\t" in sample else ";")
     if not any(d in sample for d in ",;\t|"):
-        # an edge list split by spaces ("1 2", "alice bob 3"; SNAP, Pajek-style): every line
-        # has two or more items and the first two columns share nodes (a list of names with
-        # spaces in them doesn't); # and % lines are comments
-        lines = [ln.split() for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith(("#", "%"))]
-        if lines and all(len(r) >= 2 for r in lines) and {r[0] for r in lines} & {r[1] for r in lines}:
+        # an edge or adjacency list split by spaces ("1 2", "alice bob 3", networkx's .adjlist
+        # with single-name lines; SNAP, Pajek-style): the first column shares nodes with the
+        # others (a list of names with spaces in them doesn't); # and % lines are comments
+        lines = [ln.split() for ln in lines if ln.strip() and not ln.lstrip().startswith(("#", "%"))]
+        if any(len(r) >= 2 for r in lines) and {r[0] for r in lines} & {c for r in lines for c in r[1:]}:
             return lines
     rows = [[c.strip() for c in r] for r in csv.reader(io.StringIO(text), delimiter=delim)]
     return [r for r in rows if any(c for c in r)]
@@ -313,11 +324,33 @@ def rows_kind(rows):
         return "edges", [["Source", "Target"] + rows[0][2:]] + rows[1:]
     if rows[0] and rows[0][0] == "" and len(rows[0]) == len(rows):
         return "matrix", rows
-    if all(len(r) == 3 for r in rows) and all(_is_number(c) for r in rows for c in r):
-        # "1 2 1" on every row, no header: source, target, weight (an edge list), not
-        # node 1's neighbours 2 and 1
-        return "edges", [["Source", "Target", "Weight"]] + [list(r) for r in rows]
+    # "1 2 1" or "alice bob 2" on every row, no header: source, target, weight (an edge list),
+    # not node 1's neighbours 2 and 1; "RDD SFO {}": networkx's edge list with its data
+    edges = len(rows[0]) >= 3 and edge_list(rows)
+    if edges:
+        return "edges", edges
     return "list", rows
+
+
+def edge_list(rows):
+    """Header-less rows of an edge list (source, target, then a number, the
+    weight, or a networkx data dict such as {} or {'weight': 2}) as an edge
+    table with a header; None when the rest of the rows isn't that."""
+    import ast
+    data = [" ".join(r[2:]) for r in rows]
+    if all(len(r) == 3 for r in rows) and all(_is_number(d) for d in data):
+        return [["Source", "Target", "Weight"]] + [list(r) for r in rows]
+    if not all(len(r) >= 3 and d.startswith("{") and d.endswith("}") for r, d in zip(rows, data)):
+        return None
+    try:
+        dicts = [ast.literal_eval(d) if d != "{}" else {} for d in data]
+    except (ValueError, SyntaxError):
+        return None
+    if not all(isinstance(d, dict) for d in dicts):
+        return None
+    keys = list(dict.fromkeys(k for d in dicts for k in d))
+    return [["Source", "Target"] + [str(k) for k in keys]] + [
+        list(r[:2]) + [_val(d[k]) if k in d else "" for k in keys] for r, d in zip(rows, dicts)]
 
 
 def _is_number(t):
@@ -364,7 +397,7 @@ def choose_columns(rows, source=None, target=None, interaction=None, weight=None
             "Weight": index(weight, "weight"), "interaction": index(interaction, "interaction")}
     chosen = {k: v for k, v in want.items() if v is not None}
     if not chosen:
-        return rows
+        return rows if header else rows[1:]       # no col1, col2 header: it would be read as data
     taken = set(chosen.values())
     new = list(head)
     for k, h in enumerate(head):              # a column already called Source etc. that isn't chosen
@@ -406,13 +439,15 @@ def _place(graph, nodes):
         n.x, n.y = scatter_position(n._name)
 
 
-def read_csv(graph, text, directed=False, rows=None):
+def read_csv(graph, text, directed=False, rows=None, kind=None):
     """Load one table into the graph (see the module docstring). Returns
     (kind, nodes added, edges added). rows: the table already split into rows
-    of strings (a spreadsheet), instead of text."""
+    of strings (a spreadsheet), instead of text. kind: "list" reads the rows
+    as an adjacency list whatever they look like."""
     if rows is not None:
         rows = [[str(c).strip() for c in r] for r in rows]
-        kind, rows = rows_kind([r for r in rows if any(c for c in r)])
+        rows = [r for r in rows if any(c for c in r)]
+        kind, rows = (kind, rows) if kind else rows_kind(rows)
     else:
         kind, rows = table_kind(text)
     added = []

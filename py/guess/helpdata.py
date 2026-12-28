@@ -329,6 +329,8 @@ EXAMPLES = [
         ("sna's gtrans transitivity measures", "transitivity(measure='strong')\ntransitivity(measure='rank')", "gtrans transitivity weak strong census rank correlation dekker valued triads"),
         ("Group centrality of a set of nodes", "groupCentrality(dept == 'dept0')", "group degree closeness betweenness everett borgatti team set"),
         ("Ego-network composition", "egoStats(dept)\negoStats(dept, write=true)", "ego network size density brokerage reach heterogeneity blau iqv homophily ei composition alters ucinet marsden burt"),
+        ("Voter model: opinions until consensus", "h = voter(4)\nvoter(4, sync=false, unfriend=true)", "voter model opinion dynamics consensus copy neighbor adaptive unfriend rewiring synchronous asynchronous course"),
+        ("Simulate any node-state dynamics", "simulateStates(start, rule, steps=50)", "simulation discrete state transition rule node dynamics sis awake asleep history proportions stop condition synchronous asynchronous course"),
         ("Opinion influence (Friedkin-Johnsen)", "opinionInfluence(degree, 0.8)", "friedkin johnsen opinion dynamics belief propagation influence susceptibility degroot consensus ora influence weights eigenvector"),
         ("Change detection over time (CUSUM)", "changePoints([5, 6, 5, 5, 6, 5, 9, 9, 10])", "change detection cusum shewhart control chart change point over time statsovertime ora"),
         ("Correspondence analysis of a two-mode network", "makeSample('davis')\ncorrespondenceAnalysis(bipartite, layout=true)", "correspondence analysis two-mode bipartite svd map rows columns ora"),

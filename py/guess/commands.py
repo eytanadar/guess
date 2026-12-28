@@ -20,8 +20,12 @@ def install(session):
         return fn
 
     # ---- loading / saving ------------------------------------------------
+    def _unpacked(filename):
+        from .connectors import unpack      # a .gz, .bz2, .xz or .zip: the file inside it
+        return unpack(str(filename)) or filename
+
     def _load(filename, reader, label):
-        with open(filename, encoding="utf-8", errors="replace") as fh:
+        with open(_unpacked(filename), encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         g.clear()
         nn, ne = reader(g, text)
@@ -228,7 +232,7 @@ def install(session):
     def _read_text(filename):
         if not os.path.isfile(str(filename)):
             raise GuessError(f"no file named {filename!r}")
-        with open(filename, encoding="utf-8", errors="replace") as fh:
+        with open(_unpacked(filename), encoding="utf-8", errors="replace") as fh:
             return fh.read()
 
     def _read_values(filename, name, ftype, order=False):
@@ -326,7 +330,7 @@ def install(session):
 
         Arguments:
             filename  path of the .gml (or GraphML) file to read"""
-        with open(filename, encoding="utf-8", errors="replace") as fh:
+        with open(_unpacked(filename), encoding="utf-8", errors="replace") as fh:
             xml = fh.read(4096).lstrip().startswith("<")
         if xml:
             _load(filename, formats.read_graphml, "GraphML")
@@ -452,7 +456,7 @@ def install(session):
             if str(name).lower().endswith(".xpt"):
                 text = xpt_text(name)
             else:
-                with open(name, encoding="utf-8", errors="replace") as fh:
+                with open(_unpacked(name), encoding="utf-8", errors="replace") as fh:
                     text = fh.read()
             key = id
             if node_table and key is None and name == nodes and gexf.table_kind(text)[0] != "nodes":
@@ -535,6 +539,62 @@ def install(session):
         session.scene()
         note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(filename)} "
               f"(CSV {'edge table' if kind == 'edges' else 'adjacency ' + kind if kind in ('matrix', 'list') else kind})")
+
+    def _split_lines(filename, comments, delimiter):
+        # as networkx reads them: a comment runs to the end of its line; no delimiter splits on spaces and tabs
+        rows = []
+        for ln in _read_text(filename).splitlines():
+            if comments and comments in ln:
+                ln = ln[:ln.index(comments)]
+            r = [c.strip() for c in ln.strip().split(delimiter)] if delimiter else ln.split()
+            if any(r):
+                rows.append(r)
+        return rows
+
+    @cmd
+    def makeFromEdgeList(filename, directed=False, comments="#", delimiter=None):
+        """Replace the graph with an edge list, one edge per line, as networkx's
+        read_edgelist reads it: a source and a target, then optionally a weight
+        or networkx's data dict ({} or {'weight': 2}; its keys become edge
+        fields). Lines with fewer than two names are skipped. Compressed files
+        (.gz, .bz2, .xz) are unpacked.
+
+        Arguments:
+            filename   path of the edge list (.edges, .edgelist, .txt, ...)
+            directed   true makes the edges directed
+            comments   text that starts a comment, to the end of the line
+            delimiter  text between the columns (default: spaces or tabs)
+
+        Example: makeFromEdgeList("openflights_usa.edges.gz")
+        Example: makeFromEdgeList("email-Enron.edges.gz", directed=true)"""
+        rows = [r for r in _split_lines(filename, comments, delimiter) if len(r) >= 2]
+        width = max((len(r) for r in rows), default=2)
+        table = (gexf.edge_list(rows) if width > 2 else None) or (
+            [["Source", "Target"] + [f"col{k + 1}" for k in range(2, width)]] + rows)
+        g.clear()
+        _kind, _nn, ne = gexf.read_csv(g, None, bool(directed), rows=table)
+        session.scene()
+        note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(str(filename))} (edge list)")
+
+    @cmd
+    def makeFromAdjList(filename, directed=False, comments="#", delimiter=None):
+        """Replace the graph with an adjacency list, as networkx's read_adjlist
+        reads it: each line is a node followed by its neighbours (a line with
+        one name is a node without edges here). Compressed files (.gz, .bz2,
+        .xz) are unpacked.
+
+        Arguments:
+            filename   path of the adjacency list (.adjlist, .txt, ...)
+            directed   true makes the edges directed, from each line's first node
+            comments   text that starts a comment, to the end of the line
+            delimiter  text between the names (default: spaces or tabs)
+
+        Example: makeFromAdjList("friends.adjlist")"""
+        rows = _split_lines(filename, comments, delimiter)
+        g.clear()
+        _kind, _nn, ne = gexf.read_csv(g, None, bool(directed), rows=rows, kind="list")
+        session.scene()
+        note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(str(filename))} (adjacency list)")
 
     def _offer(filename, text, ext=""):
         from .webexport import _offer_text      # a name ending in .zip gets a zip
@@ -684,37 +744,71 @@ def install(session):
             return name
         return g.addNode(name, **attrs)
 
+    def _end(x):
+        # a name with no node yet makes the node, as networkx's add_edge does
+        return g.addNode(x) if not isinstance(x, Node) and str(x) not in g._nodes else x
+
     @cmd
     def addEdge(source, target, **attrs):
         """Add an undirected edge between two nodes. Extra keyword arguments
-        set its fields.
+        set its fields. A name with no node yet adds the node.
 
         Arguments:
             source  one end: a node or a node's name
             target  the other end: a node or a node's name
 
         Example: addEdge(v1, v2, weight=3)"""
-        return g.addEdge(source, target, False, **attrs)
+        return g.addEdge(_end(source), _end(target), False, **attrs)
 
     @cmd
     def addUndirectedEdge(source, target, **attrs):
         """Add an undirected edge between two nodes, as addEdge does. Extra
-        keyword arguments set its fields.
+        keyword arguments set its fields. A name with no node yet adds the
+        node.
 
         Arguments:
             source  one end: a node or a node's name
             target  the other end: a node or a node's name"""
-        return g.addEdge(source, target, False, **attrs)
+        return g.addEdge(_end(source), _end(target), False, **attrs)
 
     @cmd
     def addDirectedEdge(source, target, **attrs):
         """Add a directed edge from source to target. Extra keyword arguments
-        set its fields.
+        set its fields. A name with no node yet adds the node.
 
         Arguments:
             source  the node the edge starts at (a node or its name)
             target  the node the edge points to (a node or its name)"""
-        return g.addEdge(source, target, True, **attrs)
+        return g.addEdge(_end(source), _end(target), True, **attrs)
+
+    @cmd
+    def addPath(nodes, directed=False, **attrs):
+        """Add edges along a list of nodes: the first to the second, the
+        second to the third, and so on (networkx's add_path). Names with no
+        node yet add the nodes. Extra keyword arguments set the edges'
+        fields. Returns the new edges.
+
+        Arguments:
+            nodes     the nodes in order (nodes or names)
+            directed  true points each edge to the next node
+
+        Example: addPath(["a", "b", "c", "d"])"""
+        ns = [_end(x) for x in nodes]
+        return GSet((g.addEdge(a, b, bool(directed), **attrs) for a, b in zip(ns, ns[1:])), "path")
+
+    @cmd
+    def addCycle(nodes, directed=False, **attrs):
+        """Add edges around a list of nodes, as addPath does, and one more from
+        the last back to the first (networkx's add_cycle). Returns the new
+        edges.
+
+        Arguments:
+            nodes     the nodes in order (nodes or names)
+            directed  true points each edge to the next node
+
+        Example: addCycle([0, 1, 2, 3])"""
+        ns = [_end(x) for x in nodes]
+        return GSet((g.addEdge(a, b, bool(directed), **attrs) for a, b in zip(ns, ns[1:] + ns[:1])), "cycle")
 
     @cmd
     def remove(seq):

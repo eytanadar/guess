@@ -276,7 +276,7 @@ def install(session):
         return loader("makeFromRData")(path, str(name))
 
     @cmd
-    def makeFromFile(filename, member=None):
+    def makeFromFile(filename, member=None, directed=None):
         """Opens a graph file in any format GUESS reads, choosing the reader from the
         file's extension or, when the extension doesn't say (.xml, .txt, .json,
         ...), from its content: GraphML, XGMML, SBML, PSI-MI, KGML or GPML in .xml;
@@ -291,8 +291,21 @@ def install(session):
             filename  the file to open
             member    for a zip holding several graph files, the one to open
                       (default: the only one)
+            directed  true makes the edges of an edge list or table directed
+                      (passed to makeFromCSV and the other readers that take
+                      it); files that say their direction keep it
 
-        Example: makeFromFile("data.zip", "edges.csv")"""
+        Example: makeFromFile("data.zip", "edges.csv")
+        Example: makeFromFile("email-Enron.edges.gz", directed=true)"""
+        import inspect
+
+        def open_with(name):
+            fn = loader(name)
+            if directed is None:
+                return fn
+            if "directed" not in inspect.signature(fn).parameters:
+                raise GuessError(f"directed= is for edge lists and tables; {name} reads the direction from the file")
+            return lambda *a: fn(*a, directed=directed)
         name = str(filename)
         if member is None and name.lower().endswith(".zip"):
             from .project import is_project
@@ -300,10 +313,10 @@ def install(session):
                 return session.system["openProject"][0](name)
         inner = unpack(name, member)
         if inner is not None:
-            return loader("makeFromFile")(inner)
+            return loader("makeFromFile")(inner, directed=directed)
         ext = os.path.splitext(name)[1].lower()
         if ext in _BINARY:
-            return loader(_BINARY[ext])(name)
+            return open_with(_BINARY[ext])(name)
         if ext in _ADDS:                                 # Pajek values: fields for the current graph
             return loader(_ADDS[ext])(name)
         if not os.path.exists(name):
@@ -315,7 +328,7 @@ def install(session):
             raise GuessError(f"GUESS can't tell what kind of file {name} is")
         if found != ext:
             print(f"{os.path.basename(name)}: reading it as {found[1:].upper()}")
-        loader(dict(_LOADERS)[found])(name)
+        open_with(dict(_LOADERS)[found])(name)
 
     # ---- SPARQL ---------------------------------------------------------------
     WIKIDATA = "https://query.wikidata.org/sparql"

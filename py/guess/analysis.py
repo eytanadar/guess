@@ -557,38 +557,82 @@ def install(session):
         print(f"modularity {q:.4f}: {len(out)} communities")
         return out
 
+    def _groups(parts, who):
+        """A list of groups of nodes (nodes or names) as sets of nodes."""
+        return [{_node(x if isinstance(x, Node) else str(x), f"{who}: a group's member") for x in c} for c in parts]
+
+    def _covers(sets):
+        return sum(map(len, sets)) == len(set().union(*sets)) == len(g._nodes)
+
     @cmd
-    def modularity(field, resolution=1.0, twoMode=None):
-        """The modularity Q of the partition given by a node field, e.g.
-        modularity(dept), modularity(louvain_class).
+    def isPartition(groups):
+        """Whether groups of nodes split the graph: every node in exactly one
+        group (networkx's is_partition). A node field always does.
 
         Arguments:
-            field       the node field whose values define the groups
+            groups  a list of groups of nodes (nodes or names), e.g. what a
+                    *Clusters command returns
+
+        Example: isPartition([{"a", "b"}, {"c"}])"""
+        try:
+            return _covers(_groups(groups, "isPartition"))
+        except (GuessError, TypeError):
+            return False
+
+    @cmd
+    def modularity(field, resolution=1.0, twoMode=None, weight="weight"):
+        """The modularity Q of the partition given by a node field, e.g.
+        modularity(dept), modularity(louvain_class), or by a list of groups
+        of nodes that holds every node once.
+
+        Arguments:
+            field       the node field whose values define the groups, or a
+                        list of groups of nodes (nodes or names)
             resolution  weighs the expected edges as in louvainClusters: above
                         1 favors smaller communities
             twoMode     a node field marking the two sides of a two-mode
                         network; gives Barber's bipartite modularity Q_B
                         instead (only links across the sides are expected;
-                        weighted by the edge field weight if there is one).
-                        Default: ordinary modularity
+                        weighted by the weight= field). Default: ordinary
+                        modularity
+            weight      the edge field of tie strengths (default: weight, if
+                        there is one); None counts every edge as 1
 
-        Example: modularity(twomode_class, twoMode=kind)"""
+        Example: modularity([{"a", "b"}, {"c", "d"}], weight=None)"""
         nx = _nx()
-        if not isinstance(field, Field) or field.kind != NODE:
-            raise GuessError("modularity needs a node field, e.g. modularity(dept)")
+        wname = getattr(weight, "name", weight)
+        if weight is not None and wname != "weight":
+            from .model import as_field
+            weight = as_field(g, weight, "modularity's weight=", (EDGE,))
+        if isinstance(field, (list, tuple)) and not isinstance(field, Field):
+            sets = _groups(field, "modularity")
+            if not _covers(sets):
+                raise GuessError("modularity: the groups should hold every node exactly once (see isPartition)")
+        elif not isinstance(field, Field) or field.kind != NODE:
+            raise GuessError("modularity needs a node field, e.g. modularity(dept), or a list of groups of nodes")
+        else:
+            sets = None
         if twoMode is not None:
+            if sets is not None:
+                raise GuessError("modularity: twoMode= needs a node field")
             from .twomode import barber_q, two_mode
-            R, C, M, _f, _s = two_mode(g, twoMode, None, "weight" if "weight" in g.edge_schema else None,
+            R, C, M, _f, _s = two_mode(g, twoMode, None, None if weight is None or wname not in g.edge_schema else wname,
                                        "modularity")
             return barber_q(M, [field.get(n) for n in R], [field.get(n) for n in C])
         G = to_networkx(g, directed=False)
+        if weight is not None and wname != "weight":
+            for _a, _b, d in G.edges(data=True):
+                d["weight"] = weight.get(d["edge"])
         _positive_weights(G)
-        groups = {}
-        for n in g._nodes_list():
-            groups.setdefault(field.get(n), set()).add(n)
+        if sets is None:
+            groups = {}
+            for n in g._nodes_list():
+                groups.setdefault(field.get(n), set()).add(n)
+            sets = list(groups.values())
         if G.number_of_edges() == 0:
             return 0.0
-        return nx.community.modularity(G, list(groups.values()), weight="weight", resolution=float(resolution))
+        return nx.community.modularity(G, sets, weight=None if weight is None else "weight",
+                                       resolution=float(resolution))
 
     # ---- whole-graph statistics -------------------------------------------
     def dist():
@@ -642,7 +686,7 @@ def install(session):
         return int(ecc.min()) if len(ecc) else 0
 
     @cmd
-    def averagePathLength(directed=False, weight=None):
+    def averagePathLength(directed=False, weight=None, samples=None, seed=0):
         """Mean shortest-path length over all connected pairs (R's
         mean_distance). Hidden nodes and edges count too, as in every measure: after
         showTime(...), run it inside with shownOnly(): ... to measure what is
@@ -652,7 +696,23 @@ def install(session):
             directed  true follows edge direction, over ordered pairs (R's
                       mean_distance() does by default); default: ignore it
             weight    an edge field read as each edge's length (R's weights=);
-                      default: hops"""
+                      default: hops
+            samples   estimate it from the paths out of this many random
+                      nodes (for graphs too big for every pair); default:
+                      every node, exact
+            seed      the same seed picks the same nodes
+
+        Example: averagePathLength(samples=300)"""
+        if samples is not None and int(samples) < len(g._nodes):
+            if int(samples) < 1:
+                raise GuessError("averagePathLength: samples should be at least 1")
+            I, w = path_graph(directed, weight, "averagePathLength")
+            import random
+            src = random.Random(seed).sample(range(len(I.nodes)), int(samples))
+            D = np.array(I.G.distances(source=src, weights=w, mode="out" if directed else "all"), float)
+            D[np.arange(len(src)), src] = np.inf             # a node's distance to itself isn't a pair
+            D = D[np.isfinite(D)]
+            return float(D.mean()) if len(D) else 0.0
         if directed or weight is not None:
             I, w = path_graph(directed, weight, "averagePathLength")
             if not I.G.ecount():
@@ -697,7 +757,40 @@ def install(session):
         return f
 
     @cmd
-    def edgeBetweenness(directed=False, weight=None, name="edge_betweenness"):
+    def hasPath(source, target, directed=False):
+        """Whether a path joins two nodes (networkx's has_path).
+
+        Arguments:
+            source    the node to start from (a node or its name)
+            target    the node to reach
+            directed  true follows edge direction; default: ignore it
+
+        Example: hasPath(v1, v5)"""
+        return distances(source, target, directed=directed) is not None
+
+    @cmd
+    def degreeHeterogeneity(field="degree"):
+        """The degree heterogeneity <k^2>/<k>^2: 1 when every node has the same
+        degree, large for hubs (scale-free networks); the epidemic threshold
+        and the friendship paradox scale with it.
+
+        Arguments:
+            field  a numeric node field: degree, indegree, outdegree, strength
+                   or your own
+
+        Example: degreeHeterogeneity()"""
+        from .model import as_field
+        f = as_field(g, field, "degreeHeterogeneity", (NODE,))
+        try:
+            ks = np.array([float(f.get(n)) for n in g._nodes_list()])
+        except (TypeError, ValueError):
+            raise GuessError(f"degreeHeterogeneity: {f.name} has values that aren't numbers") from None
+        if not len(ks) or not ks.mean():
+            raise GuessError(f"degreeHeterogeneity: {f.name} is 0 everywhere")
+        return float((ks ** 2).mean() / ks.mean() ** 2)
+
+    @cmd
+    def edgeBetweenness(directed=False, weight=None, name="edge_betweenness", normalized=False):
         """How many shortest paths run through each edge (R's
         edge_betweenness), stored in an edge field and returned. weight= is
         read as each edge's length, as R does; the edge field wbetweenness
@@ -706,13 +799,19 @@ def install(session):
         pair's value.
 
         Arguments:
-            directed  true follows edge direction; default: ignore it
-            weight    an edge field read as each edge's length; default: hops
-            name      the edge field to store the counts in
+            directed    true follows edge direction; default: ignore it
+            weight      an edge field read as each edge's length; default: hops
+            name        the edge field to store the counts in
+            normalized  true divides by the number of node pairs, n(n-1)/2
+                        (n(n-1) directed), as networkx's
+                        edge_betweenness_centrality does; default: raw counts
 
         Example: edgeBetweenness(weight=weight) >> width"""
         I, w = path_graph(directed, weight, "edgeBetweenness")
         vals = I.G.edge_betweenness(directed=bool(directed), weights=w)
+        n = len(I.nodes)
+        if normalized and n > 1:
+            vals = [v / (n * (n - 1) / (1 if directed else 2)) for v in vals]
         f = g.addEdgeField(str(getattr(name, "name", name)), "DOUBLE", None)
         for es, v in zip(I.pairs, vals):
             for e in es:

@@ -220,7 +220,7 @@ def install(session):
             removed += es[1:]
         if removed:
             gr.remove(removed)
-        session.say(f"groupEdges: {len(removed)} edges folded into {len(multi)}"
+        session.say(f"groupEdges: {len(removed) + len(multi)} edges folded into {len(multi)}"
                     + (f" (edge field {cf.name} counts them)" if cf is not None and multi else ""))
         return len(removed)
 
