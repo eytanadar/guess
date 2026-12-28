@@ -7765,7 +7765,7 @@ community's core. Direction and weights are ignored.
 - `name`: prefix for the stored fields
 - `minStrength`: strength a node needs to count as a member (default: sqrt(-log(1 - density)))
 
-### `bipartivity(method='spectral', seed=0, name='bipartivity')`
+### `bipartivity(method='spectral', seed=0, name='bipartivity_beta')`
 
 Measures how close the network is to two-mode (1 = it is; ignoring
 direction, weights and loops). Returns the value. Methods:
@@ -7785,7 +7785,7 @@ direction, weights and loops). Returns the value. Methods:
 
 - `method`: "spectral", "frustration" or "szeged"
 - `seed`: random seed for "frustration"'s annealing
-- `name`: node field for each node's beta ("spectral" only)
+- `name`: node field for each node's beta ("spectral" only; default bipartivity_beta)
 
 ### `bipartize(edges=False, seed=0)`
 
@@ -12461,7 +12461,7 @@ Example: nodeTTest(degree, gender)
 oddCycle(): the nodes and edges of a short cycle of odd length, the
 proof that the graph isn't two-mode (an empty set if it is).
 
-### `offspring(cases=None, show=True, name='offspring')`
+### `offspring(cases=None, show=True, name='offspring_count')`
 
 Reads a transmission tree (directed edges from infector to infected) and
 counts how many each case infected (its outdegree). Returns them with R
@@ -12474,7 +12474,7 @@ cases.
 
 - `cases`: only these cases, e.g. offspring(onset < 28); their infections count wherever they lead (default: all nodes)
 - `show`: true prints the numbers and charts the counts
-- `name`: the node field for each node's count (default offspring)
+- `name`: the node field for each node's count (default offspring_count)
 
 ### `oneSidedLinks(flow='two-way', cost=0.5, steps=200, seed=0, show=True)`
 
@@ -12725,12 +12725,12 @@ skipped.
 
 Example: pathEdges(["a", "b", "c"]).width = 4
 
-### `pathfinder(weight='weight', r=inf, q=None, distances=False, name='pathfinder')`
+### `pathfinder(weight='weight', r=inf, q=None, distances=False, name='in_pathfinder')`
 
 Finds the Pathfinder network (PFNET(r, q), Schvaneveldt 1990), the
 backbone used to map co-citation and co-word networks: an edge is kept
 only if no path of at most q edges joins its ends more closely. Each
-edge gets a true/false field; showOnly(pathfinder) shows the backbone.
+edge gets a true/false field; showOnly(in_pathfinder) shows the backbone.
 Returns the kept edges. The default (r = infinity, any number of steps,
 undirected) is fast on any size; other settings compare all paths and
 handle up to 1000 nodes.
@@ -16426,7 +16426,7 @@ only those that are close on their own.
 - `smallest`: leave out groups with fewer members than this
 - `limit`: the most groups to return
 
-### `rege(node=None, iterations=3, name='rege')`
+### `rege(node=None, iterations=3, name='rege_score')`
 
 Score how regularly equivalent each pair of nodes is (REGE, White
 and Reitz 1983): two nodes are alike when they have ties of the same
@@ -16439,7 +16439,7 @@ hierarchicalClusters("rege") groups the nodes by it. Up to 300 nodes.
 
 - `node`: a node to compare with: rege(v1) stores each node's score with v1 in a field and returns the nodes most like v1. Default: return the matrix of scores (0..1) in the order of g.nodes
 - `iterations`: rounds of refinement from all pairs alike (3 is usual)
-- `name`: the node field that gets the scores when node is given
+- `name`: the node field that gets the scores when node is given (default rege_score)
 
 ### `simmelianTies(name='simmelian')`
 
@@ -19745,7 +19745,7 @@ amino acid (named like LYS48, with `residue`, `aa` (one letter), `seq`,
 `chain`, `structure` = helix, strand or coil from the file's HELIX/SHEET
 records, and its alpha-carbon's 3D position `x3`, `y3`, `z3`). Edges join
 residues next to each other along the chain (kind "chain") and residues
-whose alpha carbons are close (kind "contact", with `distance`). Nodes
+whose alpha carbons are close (kind "contact", with `angstroms`). Nodes
 are placed by the structure's two main directions, so the picture looks
 like the folded protein seen from its widest side.
 

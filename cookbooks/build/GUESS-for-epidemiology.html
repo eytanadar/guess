@@ -1327,7 +1327,7 @@ SARS had k ≈ 0.16 (Lloyd-Smith et al. 2005), COVID-19 around 0.1 to
 average: the outbreak was growing. After, 0.54: it was shrinking.
 Throughout, most cases infected no one and a fifth caused nine in ten
 infections. <code>offspring</code> also stores the counts in the
-<code>offspring</code> field and charts them.</p>
+<code>offspring_count</code> field and charts them.</p>
 <p><strong>Pitfalls.</strong></p>
 <ul>
 <li><em>Censoring.</em> Cases near the end of the data haven’t had time
@@ -1680,7 +1680,7 @@ Should they look <em>forward</em>, for the people this case may have
 infected, or <em>backward</em>, for whoever infected them?</p>
 <div class="sourceCode" id="cb36"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;outbreak-transmissions-SIMULATED.csv&quot;</span>, <span class="st">&quot;outbreak-cases-SIMULATED.csv&quot;</span>, directed<span class="op">=</span>true)</span>
 <span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>o <span class="op">=</span> offspring(show<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>{<span class="st">&quot;R&quot;</span>: <span class="bu">round</span>(o.R, <span class="dv">2</span>), <span class="st">&quot;infector&#39;s offspring&quot;</span>: <span class="bu">round</span>(g.edges.node1.offspring.avg, <span class="dv">1</span>)} <span class="op">&gt;&gt;</span> table</span></code></pre></div>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>{<span class="st">&quot;R&quot;</span>: <span class="bu">round</span>(o.R, <span class="dv">2</span>), <span class="st">&quot;infector&#39;s offspring&quot;</span>: <span class="bu">round</span>(g.edges.node1.offspring_count.avg, <span class="dv">1</span>)} <span class="op">&gt;&gt;</span> table</span></code></pre></div>
 <p>A typical case infected 0.88 people (R over the whole outbreak). The
 person who infected a typical case had infected 5.6. That’s the
 friendship paradox once more: a case is most likely to come from a large

@@ -599,7 +599,7 @@ def _name(session, code, toks, i, a, b):
     whole = prev in ("(", ",") or (prev == "=" and i > 1 and toks[i - 2].type == tokenize.NAME
                                    and i > 2 and toks[i - 3].string in ("(", ","))
     g = session.graph
-    if kind == "node" and said is None and whole and nxt in (")", ","):
+    if kind == "node" and said is None and whole and nxt in (")", ",") and _call_param(session, code, a):
         # heatMap(Valjean): pick another node; the list starts with the best connected, typing searches them all
         named = [v for v in g._nodes_list() if session.is_protected(v._name) == "node"]
         opts = sorted(v._name for v in heapq.nlargest(30, named, key=lambda v: v.degree))

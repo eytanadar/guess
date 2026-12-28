@@ -10817,7 +10817,7 @@ is slower)</li>
 <li><code>minStrength</code>: strength a node needs to count as a member
 (default: sqrt(-log(1 - density)))</li>
 </ul>
-<h3 id="bipartivitymethodspectral-seed0-namebipartivity"><code>bipartivity(method=&#39;spectral&#39;, seed=0, name=&#39;bipartivity&#39;)</code></h3>
+<h3 id="bipartivitymethodspectral-seed0-namebipartivity_beta"><code>bipartivity(method=&#39;spectral&#39;, seed=0, name=&#39;bipartivity_beta&#39;)</code></h3>
 <p>Measures how close the network is to two-mode (1 = it is; ignoring
 direction, weights and loops). Returns the value. Methods:</p>
 <pre><code>&quot;spectral&quot;     Estrada and Rodriguez-Velazquez&#39;s beta (2005): the share
@@ -10832,8 +10832,8 @@ direction, weights and loops). Returns the value. Methods:</p>
 <ul>
 <li><code>method</code>: “spectral”, “frustration” or “szeged”</li>
 <li><code>seed</code>: random seed for “frustration”’s annealing</li>
-<li><code>name</code>: node field for each node’s beta (“spectral”
-only)</li>
+<li><code>name</code>: node field for each node’s beta (“spectral” only;
+default bipartivity_beta)</li>
 </ul>
 <h3 id="bipartizeedgesfalse-seed0"><code>bipartize(edges=False, seed=0)</code></h3>
 <p>Finds nodes whose removal leaves a two-mode network (the odd cycle
@@ -15675,7 +15675,7 @@ and {“difference” (first minus second), “nullMean”, “range95”, “p�
 <h3 id="oddcycle"><code>oddCycle()</code></h3>
 <p>oddCycle(): the nodes and edges of a short cycle of odd length, the
 proof that the graph isn’t two-mode (an empty set if it is).</p>
-<h3 id="offspringcasesnone-showtrue-nameoffspring"><code>offspring(cases=None, show=True, name=&#39;offspring&#39;)</code></h3>
+<h3 id="offspringcasesnone-showtrue-nameoffspring_count"><code>offspring(cases=None, show=True, name=&#39;offspring_count&#39;)</code></h3>
 <p>Reads a transmission tree (directed edges from infector to infected)
 and counts how many each case infected (its outdegree). Returns them
 with R (the mean), the dispersion k of a negative binomial fitted to
@@ -15689,7 +15689,7 @@ their infections count wherever they lead (default: all nodes)</li>
 <li><code>show</code>: true prints the numbers and charts the
 counts</li>
 <li><code>name</code>: the node field for each node’s count (default
-offspring)</li>
+offspring_count)</li>
 </ul>
 <h3 id="onesidedlinksflowtwo-way-cost0.5-steps200-seed0-showtrue"><code>oneSidedLinks(flow=&#39;two-way&#39;, cost=0.5, steps=200, seed=0, show=True)</code></h3>
 <p>Networks formed by one-sided links, as in Bala &amp; Goyal (2000): a
@@ -15949,14 +15949,14 @@ no edge is skipped.</p>
 <li><code>path</code>: a list of nodes (or names), in order</li>
 </ul>
 <p>Example: pathEdges([“a”, “b”, “c”]).width = 4</p>
-<h3 id="pathfinderweightweight-rinf-qnone-distancesfalse-namepathfinder"><code>pathfinder(weight=&#39;weight&#39;, r=inf, q=None, distances=False, name=&#39;pathfinder&#39;)</code></h3>
+<h3 id="pathfinderweightweight-rinf-qnone-distancesfalse-namein_pathfinder"><code>pathfinder(weight=&#39;weight&#39;, r=inf, q=None, distances=False, name=&#39;in_pathfinder&#39;)</code></h3>
 <p>Finds the Pathfinder network (PFNET(r, q), Schvaneveldt 1990), the
 backbone used to map co-citation and co-word networks: an edge is kept
 only if no path of at most q edges joins its ends more closely. Each
-edge gets a true/false field; showOnly(pathfinder) shows the backbone.
-Returns the kept edges. The default (r = infinity, any number of steps,
-undirected) is fast on any size; other settings compare all paths and
-handle up to 1000 nodes.</p>
+edge gets a true/false field; showOnly(in_pathfinder) shows the
+backbone. Returns the kept edges. The default (r = infinity, any number
+of steps, undirected) is fast on any size; other settings compare all
+paths and handle up to 1000 nodes.</p>
 <p><strong>Arguments</strong></p>
 <ul>
 <li><code>weight</code>: the edge field to use</li>
@@ -19741,7 +19741,7 @@ ordinary cliques)</li>
 this</li>
 <li><code>limit</code>: the most groups to return</li>
 </ul>
-<h3 id="regenodenone-iterations3-namerege"><code>rege(node=None, iterations=3, name=&#39;rege&#39;)</code></h3>
+<h3 id="regenodenone-iterations3-namerege_score"><code>rege(node=None, iterations=3, name=&#39;rege_score&#39;)</code></h3>
 <p>Score how regularly equivalent each pair of nodes is (REGE, White and
 Reitz 1983): two nodes are alike when they have ties of the same kinds
 (in, out, of the same value) to nodes that are themselves alike,
@@ -19756,7 +19756,7 @@ Default: return the matrix of scores (0..1) in the order of g.nodes</li>
 <li><code>iterations</code>: rounds of refinement from all pairs alike
 (3 is usual)</li>
 <li><code>name</code>: the node field that gets the scores when node is
-given</li>
+given (default rege_score)</li>
 </ul>
 <h3 id="simmeliantiesnamesimmelian"><code>simmelianTies(name=&#39;simmelian&#39;)</code></h3>
 <p>Mark the Simmelian ties (Krackhardt 1999): ties that are returned
@@ -23026,9 +23026,9 @@ per amino acid (named like LYS48, with <code>residue</code>,
 HELIX/SHEET records, and its alpha-carbon’s 3D position <code>x3</code>,
 <code>y3</code>, <code>z3</code>). Edges join residues next to each
 other along the chain (kind “chain”) and residues whose alpha carbons
-are close (kind “contact”, with <code>distance</code>). Nodes are placed
-by the structure’s two main directions, so the picture looks like the
-folded protein seen from its widest side.</p>
+are close (kind “contact”, with <code>angstroms</code>). Nodes are
+placed by the structure’s two main directions, so the picture looks like
+the folded protein seen from its widest side.</p>
 <p><strong>Arguments</strong></p>
 <ul>
 <li><code>source</code>: a four-character PDB id, downloaded from RCSB

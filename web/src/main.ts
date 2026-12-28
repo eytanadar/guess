@@ -836,9 +836,41 @@ function withConsoleLog(text: string): string {
 
 // ---- autosave (IndexedDB) -------------------------------------------------------------
 let logTimer = 0;
+// Every window of this browser autosaves to the same slot, so the last to save wins: say so when
+// another window is open or has saved since this one, and let this window stop autosaving.
+const windowId = Math.random().toString(36).slice(2);
+const savedByAtStart = store.get<string>("autosaveBy");   // who wrote the autosave this window may restore
+let savedBy: string | undefined | null = null;              // null: not read yet
+let autosaveOff = sessionStorage.getItem("guess.autosaveOff") === "1";   // this tab only, kept across reloads
+let sharedWarned = false;
+function warnShared(why: string) {
+  if (sharedWarned || autosaveOff || appMode) return;
+  sharedWarned = true;
+  const d = term.note(`${why} Every GUESS window in this browser autosaves to the same place, so only the last one to save is kept. ` +
+                      "Save session (File menu) keeps this window's work in a file. ");
+  const b = d.appendChild(document.createElement("button"));
+  b.type = "button";
+  b.className = "note-action";
+  b.textContent = "Stop autosaving in this window";
+  b.onclick = () => {
+    autosaveOff = true;
+    sessionStorage.setItem("guess.autosaveOff", "1");
+    clearTimeout(saveTimer);
+    clearTimeout(logTimer);
+    b.replaceWith("Autosave is off in this window (until it's closed); the other window's autosave is left alone.");
+  };
+}
+const peers = typeof BroadcastChannel === "function" ? new BroadcastChannel("guess-windows") : null;
+if (peers && !appMode) {
+  peers.onmessage = (ev) => {
+    if (ev.data === "hello") peers.postMessage("here");
+    warnShared("GUESS is open in another window or tab.");
+  };
+  peers.postMessage("hello");
+}
 /** The console's log, kept beside the autosaved graph (after each run, a moment later). */
 function scheduleLogSave() {
-  if (appMode || wiping || !started) return;
+  if (appMode || wiping || !started || autosaveOff) return;
   clearTimeout(logTimer);
   logTimer = window.setTimeout(() => void store.set("autosaveLog", term.sessionLog()), 2000);
 }
@@ -846,13 +878,19 @@ let saveTimer = 0;
 let savedRevision = -1;
 let wiping = false;
 function scheduleAutosave() {
-  if (appMode || wiping) return;
+  if (appMode || wiping || autosaveOff) return;
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(async () => {
     const r = await request<[number, string] | null>((id) => ({ type: "snapshot", id, since: savedRevision }));
-    if (!r) return;
+    if (!r || autosaveOff) return;
+    if (savedBy === null) savedBy = await savedByAtStart;
+    const now = await store.get<string>("autosaveBy");
+    if (now !== undefined && now !== savedBy) warnShared("Another GUESS window saved its session since this one did.");
+    if (autosaveOff) return;
     savedRevision = r[0];
     await store.set("autosave", r[1]);
+    await store.set("autosaveBy", windowId);
+    savedBy = windowId;
   }, 2000);
 }
 

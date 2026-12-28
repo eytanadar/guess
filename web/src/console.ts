@@ -1886,10 +1886,11 @@ export class Console {
     return d;
   }
 
-  note(t: string) {
+  note(t: string): HTMLElement {
     const d = el("div", "note");
     d.textContent = t;
     this.append(d);
+    return d;
   }
 
   /** Clickable snippets that load into the working cell. */

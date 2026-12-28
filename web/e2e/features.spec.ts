@@ -67,6 +67,24 @@ test("work is autosaved and restored on reload", async ({ page }) => {
   await expect(page.locator(".cell").last().locator(".result").last()).toHaveText(/red\s*\['x'\] False/);
 });
 
+test("two windows warn that they share the autosave; one can stop autosaving", async ({ page, context }) => {
+  await boot(page);
+  const other = await context.newPage();
+  await boot(other);
+  for (const p of [page, other]) await expect(p.locator(".console-out .note", { hasText: "only the last one to save is kept" })).toBeVisible();
+  await other.getByRole("button", { name: "Stop autosaving in this window" }).click();
+  await expect(other.locator(".console-out")).toContainText("Autosave is off in this window");
+  await run(other, "remove(v3)");
+  await run(page, "remove(v2)");
+  await page.waitForTimeout(3000);                 // the autosave runs 2 s after a change
+  await other.waitForTimeout(1000);
+  await page.reload();                             // the autosave is page's (v2 gone), not other's
+  await expect(page.locator(".console-out")).toContainText("Restored your previous session", { timeout: 90_000 });
+  await run(page, "print('ws', 'v2' in dir(), 'v3' in dir())");
+  await expect(page.locator(".console-out")).toContainText("ws False True");
+  await other.close();
+});
+
 test("?new skips the saved session; a file dropped during start-up opens after it", async ({ page }) => {
   await boot(page);
   await run(page, "remove(v2)");

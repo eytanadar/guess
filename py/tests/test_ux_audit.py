@@ -118,3 +118,4 @@ def test_node_argument_offers_other_nodes():
     sp = [x for x in livecell.spots(s, "heatMap(v1)") if x.get("kind") == "choice"]
     assert sp and sp[0]["text"] == "v1" and "v1" in sp[0]["options"] and set(sp[0]["options"]) <= names
     assert not [x for x in livecell.spots(s, "v1.color = red") if x.get("text") == "v1"]
+    assert not [x for x in livecell.spots(s, "(v1, v2).color = red") if x.get("search")]   # a tuple, not a call
