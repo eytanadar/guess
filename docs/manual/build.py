@@ -319,7 +319,7 @@ def write_index():
         return ('<div class="data">Data: ' + " · ".join(f'<a href="cookbooks/data/{f}" download>{f}</a>' for f in files)
                 + "</div>")
     cook = "".join(f'<li><a href="cookbooks/GUESS-for-{v}.html">{t}</a> <span class="meta">'
-                   f'<a href="cookbooks/GUESS-for-{v}.pdf">PDF</a> · <a href="cookbooks/GUESS-for-{v}.epub">EPUB</a></span>'
+                   f'<a href="../app/?cookbook={v}">Open in GUESS</a> · <a href="cookbooks/GUESS-for-{v}.pdf">PDF</a> · <a href="cookbooks/GUESS-for-{v}.epub">EPUB</a></span>'
                    f'<div class="note">{s}</div>{data_links(v)}</li>' for v, t, s in books)
     examples = ('<h2>Publishing examples</h2>\n<p class="sub"><a href="examples.html">Your graphs in a web page, a LaTeX paper, '
                 'Markdown and sigma.js</a>: four worked examples, each shown working.</p>') if (OUT / "examples.html").exists() else ""

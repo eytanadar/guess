@@ -89,18 +89,20 @@ def build(vol, fmts, force=False):
     built = False
     for fmt in fmts:
         out = OUT / f"GUESS-for-{vol}.{fmt}"
-        if not force and out.exists() and stamps.get(out.name) == digest:
-            continue
-        extra = font_args() if fmt == "pdf" else []
         args = list(FORMATS[fmt])
-        if fmt == "html":   # this book's own header: its PDF and EPUB
+        stamp = digest
+        if fmt == "html":   # this book's own header: its PDF and EPUB, and Open in GUESS
             i = args.index("--include-before-body") + 1
             args[i] = nav_file("../../", "cookbooks", [("PDF", f"GUESS-for-{vol}.pdf"), ("EPUB", f"GUESS-for-{vol}.epub")], name=f"cookbook-{vol}", app=f"cookbook={vol}")
+            stamp = hashlib.sha256((digest + Path(args[i]).read_text()).encode()).hexdigest()   # a new header rebuilds the page
+        if not force and out.exists() and stamps.get(out.name) == stamp:
+            continue
+        extra = font_args() if fmt == "pdf" else []
         cmd = ["pandoc", str(src), "-o", str(out), "--resource-path", f"{BOOKS / vol}:{ROOT}",
                *COMMON, *args, *extra]
         print(f"  {out.relative_to(ROOT)}")
         subprocess.run(cmd, check=True, cwd=BOOKS / vol)
-        stamps[out.name] = digest
+        stamps[out.name] = stamp
         built = True
         STAMPS.write_text(json.dumps(stamps, indent=1, sort_keys=True) + "\n")
     return built
@@ -143,6 +145,7 @@ def write_index():
         links = " · ".join(f'<a href="GUESS-for-{vol}.{f}">{f.upper()}</a>'
                            for f in FORMATS if (OUT / f"GUESS-for-{vol}.{f}").exists())
         if links:
+            links = f'<a href="../../app/?cookbook={vol}">Open in GUESS</a> · ' + links
             items.append(f'<li><div class="t">{html.escape(m.get("title", vol))}</div>'
                          f'<div class="note">{html.escape(m.get("subtitle", ""))}</div>'
                          f'<div class="links">{links}</div>'
