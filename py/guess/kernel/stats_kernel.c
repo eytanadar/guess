@@ -1,4 +1,4 @@
-/* Three numpy loops from the SAND parity work (docs/SAND_PLAN.md), compiled:
+/* Three numpy loops from the SAND parity work (docs/archive/SAND_PLAN.md), compiled:
 
    mb_lasso       varnets.mb_path's coordinate descent for Meinshausen & Bühlmann's neighbourhood
                   lasso at one lambda, on a stack of correlation matrices (StARS's subsamples)

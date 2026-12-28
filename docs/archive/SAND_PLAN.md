@@ -139,3 +139,7 @@ Rules for all batches:
   user decided no rewrite is needed).
 - Kernel: mb lasso path and autologistic draws compiled (stats_kernel.c); sbmClusters' search being moved,
   accepting equally good partitions that may differ from before.
+
+## Closed (2026-12-28)
+
+All batches A-G built and committed (591973e, e9b1b63, dc68b18), with the cookbook `cookbooks/statistics`. Accepted gaps: RIC is approximate, eigenmodel CV AUC about 0.78 vs 0.819, karate ICL at Q=3, ERGM GOF spread, the separable 8.24 autologistic fit, the BA start graph.

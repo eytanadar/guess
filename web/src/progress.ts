@@ -1,4 +1,4 @@
-// The progress ring beside a running console cell (docs/PROGRESS_PLAN.md): elapsed time,
+// The progress ring beside a running console cell (docs/archive/PROGRESS_PLAN.md): elapsed time,
 // the fraction a command reports (Python's progress()), or an estimate from earlier runs.
 
 export type RingMsg =

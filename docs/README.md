@@ -23,8 +23,6 @@
 | plan | status |
 |---|---|
 | [SAOM_PLAN.md](SAOM_PLAN.md) | stochastic actor-oriented models (RSiena): steps 1–7 built 2026-12-25 to 12-27, leftovers listed in the plan |
-| [NX_SPEEDUP_PLAN.md](NX_SPEEDUP_PLAN.md) | networkx and pure-Python code moved to igraph, numpy or the C kernel: most rows and batch A (compiled shortest paths) done 2026-12-27 |
-| [WASM_PLAN.md](WASM_PLAN.md) | the compiled ERGM, SAOM and latent space samplers and the shortest-path sweep: phases 1–6 built 2026-12-25 to 12-27 |
 | [SCALE_PLAN.md](SCALE_PLAN.md) | where GUESS stops scaling (10k fine, 100k slow, 1M hangs): first fixes done 2026-12-26; binary scene transfer next |
 | [COLUMNS_PLAN.md](COLUMNS_PLAN.md) | field values in numpy columns instead of per-object dicts (item 2 of SCALE_PLAN): written 2026-12-27, not started |
 | [MODEL_DSL_PLAN.md](MODEL_DSL_PLAN.md) | model formulas as Gython objects: steps 1–5 and most of 6 built 2026-12-24; `Prod` and step 7 not started |
@@ -40,7 +38,7 @@
 | [WEBGPU_PLAN.md](WEBGPU_PLAN.md) | moving the display to WebGPU: not started; worth it only together with GPU layouts |
 
 Finished plans (built; kept for their decisions and comparison notes) are in
-[archive/](archive/), among them the statnet, speed-up, summarization, menu,
+[archive/](archive/), among them the statnet, SAND (R book parity), First Course in Network Science, WebAssembly kernel, progress ring, networkx speed-up, speed-up, summarization, menu,
 editor, semantic zoom, edge marks and edge routing plans, and the graph
 libraries proposal.
 

@@ -54,3 +54,7 @@ check at the end, then commit.
   confusion), matrix embeddings (spectral vectors, SVD/GSVD of two-mode networks, random projection),
   Weisfeiler-Lehman colouring, k-centres, free value diffusion. The user decided against a GNN classifier.
   K1 hierarchy, K2 classification from seeds, K3 embeddings + K4 small items run as parallel worktrees.
+
+## Closed (2026-12-28)
+
+H, I, J committed in a64287f; K (scikit-network) in dc68b18. A GNN classifier was decided against.

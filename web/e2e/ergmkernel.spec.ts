@@ -19,7 +19,7 @@ test("ergm runs its MCMC in the WebAssembly kernel", async ({ page }) => {
   await expect(page.locator(".cell").last()).toContainText("valued kernel");
 });
 
-// SAOM ministeps run in the same kernel (docs/WASM_PLAN.md's SAOM phase); Sampson's three waves
+// SAOM ministeps run in the same kernel (docs/archive/WASM_PLAN.md's SAOM phase); Sampson's three waves
 test("saom runs its ministeps in the WebAssembly kernel", async ({ page }) => {
   await boot(page);
   await expect.poll(async () => {

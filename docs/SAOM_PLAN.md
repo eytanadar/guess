@@ -107,7 +107,7 @@ RSiena's except cycle3 (RSiena reports a third of the sum of the actors' statist
 estimates), and the sqrt degree effects (ours are RSiena's internal parameter 1, its default
 for outPopSqrt/inActSqrt is 0, the start-of-period degrees). The creation and maintenance
 statistics of non-dyadic effects differed too; fixed in step 2 (see there). Degree-dependent
-rate effects came with step 4. The ministeps run in the compiled kernel (docs/WASM_PLAN.md,
+rate effects came with step 4. The ministeps run in the compiled kernel (docs/archive/WASM_PLAN.md,
 phase 4; numpy, one step for all runs at once, is the fallback): an s50 fit takes about 2 s
 in CPython and 3 s in the page (numpy: 27 s and 56 s; RSiena about 7 s).
 - **Data model.** Waves as saved states of one graph; the outcome is a
@@ -409,7 +409,7 @@ estimates (5 seeds each unless said) as follows.
   without such a pair don't trigger the extra runs.
 - The compiled kernel runs all of the above (2026-12-26): missing data, structural values,
   composition change at whole waves and within periods, degree rate effects and a Behaviour with
-  absent actors (docs/WASM_PLAN.md, phase 4). s50 fits that took 31-105 s in Python's sampler take
+  absent actors (docs/archive/WASM_PLAN.md, phase 4). s50 fits that took 31-105 s in Python's sampler take
   1.7-4 s; both engines' simulated statistics agree within noise.
 - **Filled in 2026-12-27** (`py/guess/saom.py`, `tests/test_saom.py`), RSiena 1.6.6, s50 with joiners
   and leavers (actor 5 joins at 1.5, 20 at wave 2, 10 leaves at wave 2, 30 at 2.5; NA codes for the
@@ -502,7 +502,7 @@ Status: built 2026-12-26 (`py/guess/saom.py`, `tests/test_saom.py`), checked aga
   rates 4.49, 6.25, 4.40, 2.79 / 4.46, 6.25, 4.40, 2.81; friend crprod 0.515 / 0.510 (s.e. 0.5),
   advice crprod 2.026 / 2.029 (0.46), advice to -0.133 / -0.138 (0.6), the rest within 0.05 s.e.
   110-140 s per fit in the Python sampler, RSiena 11 s; compiled into the kernel (2026-12-26, see
-  docs/WASM_PLAN.md), 5.0-5.2 s, seeds 1-3, every estimate within 0.1 s.e. of the Python sampler's.
+  docs/archive/WASM_PLAN.md), 5.0-5.2 s, seeds 1-3, every estimate within 0.1 s.e. of the Python sampler's.
   A Behaviour with two networks (it reads the first) runs compiled too.
 - **Two-mode networks** (Koskinen & Edling 2012). `saom(outdegree + cycle4 + inPopSqrt + egoX(age) +
   altX(members), waves=[...], bipartite=kind)`: the node field's first value marks the actors, the other

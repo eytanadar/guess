@@ -1,4 +1,4 @@
-"""The igraph / numpy paths of docs/NX_SPEEDUP_PLAN.md agree with the networkx code they replace."""
+"""The igraph / numpy paths of docs/archive/NX_SPEEDUP_PLAN.md agree with the networkx code they replace."""
 import math
 import random
 

@@ -317,7 +317,7 @@ census). Skip 3D plots.
   against latentnet 2.12. Left: the `bilinear` latent term, latentnet's
   `-1`/`1(mean=, var=)` intercept and per-term prior options, `predict`,
   BIC, `mcmc.pmode`/`mle` point estimates, MKL for `mbc`, GOF of normal fits.
-  Compiled 2026-12-27 (docs/WASM_PLAN.md, phase 5): the MCMC iterations run in
+  Compiled 2026-12-27 (docs/archive/WASM_PLAN.md, phase 5): the MCMC iterations run in
   py/guess/kernel/latent_kernel.c for every ergmm model (`engine="auto"`;
   `engine="python"` keeps the reference sampler; `fit.engine` says which ran).
   Its random draws are its own, so posteriors agree within Monte Carlo error,

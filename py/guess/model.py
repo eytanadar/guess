@@ -154,7 +154,7 @@ class _Quiet:
         QUIET[0] -= 1
 
 
-# The console's progress ring (docs/PROGRESS_PLAN.md). The session sets the sink while a
+# The console's progress ring (docs/archive/PROGRESS_PLAN.md). The session sets the sink while a
 # console cell runs; elsewhere (scripts, desktop Python, timers) progress() returns at once.
 _PSINK = [None]          # where messages go (session.emit) or None
 _PNEXT = [0.0]           # time.monotonic() before which progress() sends nothing

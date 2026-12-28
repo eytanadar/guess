@@ -355,7 +355,7 @@ def test_behaviour_dsl_errors():
         assert msg in s.rec.of("error")[-1]["summary"], (code, s.rec.of("error")[-1]["summary"])
 
 
-# ---- the compiled ministeps (docs/WASM_PLAN.md's SAOM phase) -------------------------------------
+# ---- the compiled ministeps (docs/archive/WASM_PLAN.md's SAOM phase) -------------------------------------
 
 def kernel():
     from guess import ergmkernel

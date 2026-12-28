@@ -1,4 +1,4 @@
-"""The console's progress ring (docs/PROGRESS_PLAN.md): progress() throttling and spans,
+"""The console's progress ring (docs/archive/PROGRESS_PLAN.md): progress() throttling and spans,
 the compiler's __at__ line markers, and that the markers leave line numbers, errors,
 history() and saved code as they were."""
 import ast

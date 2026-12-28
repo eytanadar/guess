@@ -292,7 +292,7 @@ and the `.wasm` grew 12.2 KB (60.2 KB → 72.4 KB) instead of 21 KB at -O2.
 
 ### 6. All-sources shortest paths (not a sampler)
 
-**Built 2026-12-27** for docs/NX_SPEEDUP_PLAN.md's batch A: `py/guess/kernel/paths_kernel.c`,
+**Built 2026-12-27** for docs/archive/NX_SPEEDUP_PLAN.md's batch A: `py/guess/kernel/paths_kernel.c`,
 linked into the same library and `.wasm` (uses `kalloc` / `kfree`; the `.wasm` grew 89.6 →
 94.3 KB). `paths_sweep` runs a BFS (or Dijkstra with arc lengths) from a range of sources over a
 CSR graph and returns per source the nodes reached, their summed and largest distance, and
@@ -340,7 +340,7 @@ The tergm GOF's time is `transition` (its operator sampler, in Python).
 
 ### 7. SAND loops (not samplers)
 
-**Built 2026-12-28** for docs/SAND_PLAN.md: `py/guess/kernel/stats_kernel.c`, linked into the same
+**Built 2026-12-28** for docs/archive/SAND_PLAN.md: `py/guess/kernel/stats_kernel.c`, linked into the same
 library and `.wasm` (94.3 → 100.9 KB). `mb_lasso` runs `varnets.mb_path`'s coordinate descent at one
 lambda over the whole stack of subsample correlations, with the same sweeps, active sets and stopping
 rule; `(S B)[j]` sums only column j's nonzeros (kept as lists), so iterates match numpy to ~2e-15

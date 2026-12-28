@@ -1,4 +1,4 @@
-"""Small commands from the A First Course in Network Science check (docs/FCNS_PLAN.md batch I).
+"""Small commands from the A First Course in Network Science check (docs/archive/FCNS_PLAN.md batch I).
 Reference numbers are networkx's, from the snippets in the comments."""
 import pytest
 

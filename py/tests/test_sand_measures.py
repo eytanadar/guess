@@ -1,4 +1,4 @@
-"""SAND chapters 2-5 measures and generators against R's igraph (batch C of docs/SAND_PLAN.md).
+"""SAND chapters 2-5 measures and generators against R's igraph (batch C of docs/archive/SAND_PLAN.md).
 
 R numbers come from the repo's own samples, exported as edge lists:
     rd <- function(f, nf, dir=FALSE) graph_from_data_frame(read.csv(f), directed=dir, vertices=read.csv(nf))

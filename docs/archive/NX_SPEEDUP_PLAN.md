@@ -221,3 +221,5 @@ the table. Generator call alone, CPython, average degree 6:
 Callers: algorithms.py:223-300, measures.py:825-902, best.py:512-522, inference.py:428
 (cugTest, row 8), roles.py:204-207, snapgenerators.py:312. Queued after rows 1-15; also
 row 8 (cugTest), whose seed change is now acceptable. Done 2026-12-27: see Status.
+
+- Closed 2026-12-28: the rows above were the ones worth doing; the rest of the table was not needed.
