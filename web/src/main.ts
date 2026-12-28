@@ -2,8 +2,8 @@ import { Minimap } from "./minimap";
 import { SETTINGS_EVENT, Tethers } from "./tethers";
 import "@fontsource/jetbrains-mono/400.css";
 import "./style.css";
-import { Console, colorExpr, groupTip, isMarkdown, scriptCells, type Item } from "./console";
-import type { FigureOpts, DragContext, EdgeRec, FromWorker, Info, LegendEntry, LegendRec, NodeRec, PeekInfo, ToWorker } from "./protocol";
+import { Console, colorExpr, groupTip, isMarkdown, scriptCells, type Item, type LogCell } from "./console";
+import type { FigureOpts, DragContext, EdgeRec, FromWorker, Info, LegendEntry, LegendRec, NodeRec, PeekInfo, TilesMsg, ToWorker } from "./protocol";
 import { installCarry } from "./carry";
 import { Renderer, type DragBehaviour, type DragFrame, type Hit } from "./renderer";
 import { Dock, markdown } from "./dock";
@@ -816,7 +816,32 @@ async function uiEvent(target: string, name: string, value: unknown): Promise<un
   return r;
 }
 
+/** The state browser (stateGallery) follows the saved states: drawn again when they change. */
+let shownStates = "";
+async function refreshStateBrowser() {
+  // the tiles come only when the states changed (saved again, renamed, deleted, undone) since shownStates
+  const r = await request<{ sig: string; tiles?: TilesMsg["tiles"] }>((id) => ({ type: "query", id, what: "stateGallery", kind: shownStates }));
+  shownStates = r.sig;
+  if (r.tiles) dock.retile("tiles:states", r.tiles);
+}
+
+/** A saved session (.guess) carries the console's log, to show again when it's opened (not an app's). */
+function withConsoleLog(text: string): string {
+  try {
+    const d = JSON.parse(text);
+    if (d && typeof d === "object" && !d.app) return JSON.stringify({ ...d, console: term.sessionLog() });
+  } catch { /* not JSON: leave it */ }
+  return text;
+}
+
 // ---- autosave (IndexedDB) -------------------------------------------------------------
+let logTimer = 0;
+/** The console's log, kept beside the autosaved graph (after each run, a moment later). */
+function scheduleLogSave() {
+  if (appMode || wiping || !started) return;
+  clearTimeout(logTimer);
+  logTimer = window.setTimeout(() => void store.set("autosaveLog", term.sessionLog()), 2000);
+}
 let saveTimer = 0;
 let savedRevision = -1;
 let wiping = false;
@@ -854,6 +879,7 @@ const dock = new Dock($("#dock-bottom"), $("#dock-right"), {
   brush: (expr) => brushFromChart(expr),
   run: (code) => void term.submit(code),
   dark: () => isDark(),
+  graphBg: () => renderer.bgColor(),
   live: (chart, on) => request<boolean>((id) => ({ type: "live", id, chart, on })),
   lineAt: (expr, title, lines, ev, click) => void lineAt(expr, title, lines, ev, click),
 }, $("#dock-left"));
@@ -1176,6 +1202,8 @@ const term = new Console($("#console"), {
   pin: (id, title, onClose) => dock.pane(id, title, "right", onClose),
   unpin: (id) => dock.close(id),
   afterRun: () => {
+    scheduleLogSave();
+    if (dock.has("tiles:states")) void refreshStateBrowser();
     if (document.querySelector("#console .inline-pictures .tile[data-state]"))      // an undo may have taken a state away
       void request<string[]>((id) => ({ type: "query", id, what: "states" })).then((s) => term.prunePictures(s));
     void tour.afterRun();
@@ -1418,6 +1446,13 @@ function markGone() {
   });
 }
 
+/** An empty graph says how to fill it (not in an app or viewer, which have no console or menus). */
+function emptyHint() {
+  $("#empty-hint").hidden = renderer.nodes.size > 0 || document.body.classList.contains("app");
+}
+for (const b of document.querySelectorAll<HTMLButtonElement>("#empty-hint [data-click]"))
+  b.addEventListener("click", () => $<HTMLButtonElement>(b.dataset.click!).click());
+let canStop = false;
 function handle(m: FromWorker) {
   switch (m.type) {
     case "status":
@@ -1425,7 +1460,8 @@ function handle(m: FromWorker) {
       break;
     case "ready":
       status.textContent = "";
-      $("#stop").toggleAttribute("disabled", !m.interruptible);
+      canStop = m.interruptible;
+      $("#stop").toggleAttribute("disabled", !(canStop && term.busy));
       onReady();
       break;
     case "scene":
@@ -1436,6 +1472,7 @@ function handle(m: FromWorker) {
       requestAnimationFrame(() => renderer.center([], [], false));
       split.close();                                   // another graph: its states aren't these
       markGone();
+      emptyHint();
       break;
     case "patch":
       renderer.applyPatch(m.nodes, m.edges, m.removedNodes, m.removedEdges, m.morph, m.pos, m.ncols, m.ecols);
@@ -1445,6 +1482,7 @@ function handle(m: FromWorker) {
       }
       // deleted elements are struck through in the output (and restored by undo)
       if (m.removedNodes.length || m.removedEdges.length || (anyGone && (m.nodes.length || m.edges.length))) markGone();
+      if (m.removedNodes.length || m.nodes.length) emptyHint();
       break;
     case "out":
       term.outAt = m.at;
@@ -1570,11 +1608,30 @@ function handle(m: FromWorker) {
     case "ui":
       onUi(m);
       break;
+    case "stateRenamed":
+      term.renamePictures(m.old, m.new, m.code);
+      break;
     case "tiles":
       if (m.inline) {
         term.outAt = m.at;
         const a = renderer.toWorld(0, 0), b = renderer.toWorld(renderer.app.screen.width, renderer.app.screen.height);
-        dock.tilesInline(m, term.pictureBlock(m.tiles[0]?.state), m.view ? [a.x, b.x, a.y, b.y] : undefined);
+        const block = term.pictureBlock(m.tiles[0]?.state);
+        dock.tilesInline(m, block, m.view ? [a.x, b.x, a.y, b.y] : undefined);
+        for (const f of block.querySelectorAll<HTMLElement>(".tile:not(:has(.tile-remove))")) {
+          // a picture is not code: removing it changes nothing a replay would do (a saved state stays)
+          const x = document.createElement("button");
+          x.className = "tile-remove";
+          x.textContent = "×";
+          x.title = "Remove this picture (a saved state stays)";
+          x.setAttribute("aria-label", "Remove this picture");
+          x.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            f.remove();
+            if (!block.childElementCount) block.remove();
+          });
+          x.addEventListener("keydown", (ev) => ev.stopPropagation());
+          f.append(x);
+        }
       } else dock.tiles(m);
       break;
     case "chart":
@@ -1623,7 +1680,10 @@ function handle(m: FromWorker) {
     case "download":
       download(m.name, m.b64
         ? new Blob([Uint8Array.from(atob(m.b64), (c) => c.charCodeAt(0))], { type: "application/zip" })
-        : new Blob([m.text], { type: "text/plain" }));
+        : new Blob([/\.guess$/i.test(m.name) ? withConsoleLog(m.text) : m.text], { type: "text/plain" }));
+      break;
+    case "consoleLog":
+      term.restoreLog(m.cells, `The console from ${m.name}, as it was saved (not run again; the graph, fields and states are restored)`);
       break;
     case "keepFile":
       void store.set(m.name, Uint8Array.from(atob(m.b64), (c) => c.charCodeAt(0)));
@@ -3227,6 +3287,8 @@ document.addEventListener("keydown", (ev) => {
     term.submit(k === "y" || ev.shiftKey ? "redo()" : "undo()", QUIET);
   }
 });
+// Stop is live only while a cell runs (and the browser can interrupt it)
+document.addEventListener("guess-busy", (e) => $("#stop").toggleAttribute("disabled", !(canStop && (e as CustomEvent<boolean>).detail)));
 $("#stop").addEventListener("click", () => {
   if (interruptBuf) new Uint8Array(interruptBuf)[0] = 2;
 });
@@ -4143,6 +4205,11 @@ const varsPanel = new VarsPanel($("#side-vars"), {
   },
   insert: (code) => term.insert(code),
   submit: (code) => void term.submit(code),
+  picture: (tile) => {
+    const d = document.createElement("div");
+    dock.tilesInline({ type: "tiles", id: `vars:${tile.label}`, title: "", inline: true, images: true, tiles: [tile] }, d);
+    return d.firstElementChild as HTMLElement;
+  },
 });
 
 type Side = "help" | "style" | "filter" | "vars" | "props";
@@ -4702,7 +4769,7 @@ async function onReady() {
     } else if (loadUrl) {
       await openUrl(loadUrl);
     } else if (!params.has("new") && await restoreAutosave()) {
-      term.note("Restored your previous session (variables are not restored). Settings → Start fresh forgets it.");
+      term.note("Restored your previous session and its console (variables are not restored). Settings → Start fresh forgets it.");
     } else {
       showWelcome(!params.has("blank"));
       if (!params.has("blank")) await term.submit(`makeFromGDF("sample.gdf")`, { boot: true });
@@ -4900,6 +4967,8 @@ async function restoreAutosave(): Promise<boolean> {
   const saved = await store.get<string>("autosave");
   if (!saved) return false;
   await request((id) => ({ type: "writeFile", id, name: "autosave.guess", data: new TextEncoder().encode(saved) }));
+  const log = await store.get<LogCell[]>("autosaveLog");
+  if (log) term.restoreLog(log, "The console from your last visit (not run again; the graph, fields and states are restored)");
   return term.submit(`makeFromSession("autosave.guess")`, { boot: true });
 }
 

@@ -206,6 +206,10 @@ main > footer { color: var(--muted); font-size: var(--t-sm); border-top: 1px sol
       <div><h3>Charts select nodes</h3><p class="note">Bars, points and brushes in GUESS charts are linked to the graph. Hover a bar
         to highlight its nodes. Click or brush to select them as <code>sel</code>. Right-click to recolor them or save them
         to a variable.</p></div>
+      <div><h3>The session is the write-up</h3><p class="note"><code>%md</code> cells hold notes, and saved states leave pictures
+        in the console. A saved session keeps that log, and <i>File → Export → Report</i> turns it into a web page.</p></div>
+      <div><h3>Errors say what to type</h3><p class="note">A misspelt or half-remembered name gets a suggestion:
+        <code>louvain()</code> answers “did you mean louvainClusters()?”.</p></div>
       <div><h3>Where the others are stronger</h3><p class="note">Cypher and Gremlin run on databases far larger than a screen
         can show, and shared by many users. tidygraph and ggplot make publication figures with legends for free. networkx and
         igraph run in scripts and pipelines with no screen at all.</p></div>
@@ -819,6 +823,99 @@ g.withComputer().V().pageRank().with(PageRank.propertyName, 'pagerank').
 # drag a box on any axis, and move it: the nodes inside every box are sel
 sel.color = red`,
   note: "In GUESS you can also right-click the brushed lines to recolor the nodes or save them to a variable." },
+
+{ id: "try-and-go-back", title: "Try a layout, then go back",
+  shows: "saveState() keeps the whole graph: positions, colors and every field. morph() animates back to it, and undo() steps back one command.",
+  nx: `saved_pos = dict(pos)
+saved_color = dict(G.nodes(data="color", default="cornflowerblue"))
+pos = nx.circular_layout(G)
+nx.set_node_attributes(G, "red", "color")
+nx.draw(G, pos, node_size=20, node_color=[c for _, c in G.nodes(data="color")])
+plt.show()
+# go back: put back each thing you copied, and draw again
+pos = saved_pos
+nx.set_node_attributes(G, saved_color, "color")
+nx.draw(G, pos, node_size=20, node_color=[c for _, c in G.nodes(data="color")])
+plt.show()`,
+  ig: `saved, saved_layout = g.copy(), layout
+layout = g.layout("circle")
+g.vs["color"] = "red"
+ig.plot(g, layout=layout)
+# go back: the copies, drawn again
+g, layout = saved, saved_layout
+ig.plot(g, layout=layout)`,
+  tg: `saved <- g
+g <- g |> mutate(colour = "red")
+ggraph(g, layout = "circle") +
+  geom_edge_link(colour = "grey80") +
+  geom_node_point(aes(colour = colour), show.legend = FALSE)
+# go back: the copy, drawn again
+g <- saved
+ggraph(g, layout = "fr") +
+  geom_edge_link(colour = "grey80") +
+  geom_node_point()`,
+  cy: `// no undo for one change: copy each property before changing it, and copy it back
+MATCH (p:Person) SET p.saved_color = p.color, p.color = 'red'`,
+  gr: `// no undo for one change: copy each property before changing it, and copy it back
+g.V().hasLabel('person').as('p').
+  property('saved_color', select('p').values('color')).property('color', 'red')`,
+  guess: `saveState("before")
+circleLayout()
+g.nodes.color = red
+morph("before", 1500)     # animates back: positions, colors, every field`,
+  note: "In the libraries, going back means copying what you’ll change before you change it. A saved GUESS state also draws a picture of itself in the console; clicking it loads the state." },
+
+{ id: "fit-a-model", title: "Fit a model of who links to whom",
+  shows: "ergm() fits an exponential random graph model. fit >> table gives a row per term (estimate, se, z, p), and compareModels() lines up several fits with AIC and BIC.",
+  nx: `# networkx has no statistical models of networks (ERGMs and the like):
+# export the graph (nx.write_graphml) and fit it in R's statnet`,
+  ig: `# igraph has no statistical models of networks (ERGMs and the like):
+# export the graph (g.write_graphml) and fit it in R's statnet`,
+  tg: `library(ergm)    # statnet; it works on network objects, not tidygraph ones
+adj <- igraph::as_adjacency_matrix(g, sparse = FALSE)
+diag(adj) <- 0
+net <- network::as.network(pmin(adj, 1), directed = FALSE)
+net %v% "dept" <- pull(g, dept)
+fit1 <- ergm(net ~ edges)
+fit2 <- ergm(net ~ edges + nodematch("dept"))
+summary(fit2)
+AIC(fit1, fit2)`,
+  cy: `// no statistical models of networks: export the graph to R's statnet`,
+  gr: `// no statistical models of networks: export the graph to R's statnet`,
+  guess: `m1 = ergm(edges)
+m2 = ergm(edges + nodematch(dept))
+m2 >> table
+compareModels([m1, m2])`,
+  note: "The tidygraph tab hands the graph to statnet, R’s package for these models. GUESS writes formulas as statnet does and gives every model (ergm, saom, qapRegression and the rest) the same table columns. Analyze → Statistical models has starting points for each." },
+
+{ id: "compare-layouts", title: "Try several layouts and compare them",
+  shows: "bestLayout() runs layouts, scores each (edge crossings, overlaps, stress) in a table and saves each as a state; gallery=true shows them side by side.",
+  nx: `layouts = {"spring": nx.spring_layout(G, seed=1),
+           "kamada-kawai": nx.kamada_kawai_layout(G),
+           "spectral": nx.spectral_layout(G)}
+fig, axes = plt.subplots(1, 3, figsize=(12, 4))
+for ax, (name, p) in zip(axes, layouts.items()):
+    nx.draw(G, p, ax=ax, node_size=10)
+    ax.set_title(name)
+plt.show()
+# scoring them (crossings, overlaps) is up to you`,
+  ig: `fig, axes = plt.subplots(1, 3, figsize=(12, 4))
+for ax, name in zip(axes, ["fr", "kk", "drl"]):
+    ig.plot(g, layout=g.layout(name), target=ax, vertex_size=4)
+    ax.set_title(name)
+plt.show()
+# scoring them (crossings, overlaps) is up to you`,
+  tg: `for (l in c("fr", "kk", "stress")) {
+  print(ggraph(g, layout = l) +
+    geom_edge_link(colour = "grey80") +
+    geom_node_point() +
+    ggtitle(l))
+}
+# scoring them (crossings, overlaps) is up to you`,
+  cy: `// no layouts in the database: export the graph and lay it out elsewhere`,
+  gr: `// no layouts in the database: export the graph and lay it out elsewhere`,
+  guess: `bestLayout(["frLayout()", "kkLayout()", "stressLayout()"], gallery=true)`,
+  note: "Each layout GUESS tries stays as a saved state, so clicking a picture or a row of the table goes back to it. With no list, bestLayout() picks one layout from each family." },
 ];
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

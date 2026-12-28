@@ -375,9 +375,12 @@ undone cells are struck through in the console. Redo brings them back.
 
 A cell that stops with an error is undone by itself: nothing it did before
 the error is kept, not even its variables, the panels and charts it opened or the
-click handlers it set. Its error stays above the code
-cell until your next command, and its code goes back into the code cell
-with the error's line marked, ready to fix and run again. A command you
+click handlers it set. Its code goes back into the code cell with the
+error's line marked, ready to fix and run again. After your next command
+the failure stays in the log, greyed and marked ✕ with its code and
+error, but it is not part of the session: `history()`, `saveHistory()`,
+the notebook and the report leave it out, so a replay never meets it.
+Its *Delete* button removes it from the log. A command you
 stop yourself (the Stop button, or `setTimeLimit`) keeps what it did.
 
 GUESS also has analysis commands that simplify common tasks. First, let's
@@ -1419,7 +1422,13 @@ saved. Pointing at a node in one frame picks out the same node in every
 frame (and in the graph), so you can follow it through a sequence, and
 clicking a frame morphs to that state. `side="right"` puts the frames in a
 grid down the right instead; `pictures=true` opens full-size pictures drawn
-by the display itself, as `bestLayout(gallery=true)` does.
+by the display itself, as `bestLayout(gallery=true)` does. When the states
+keep most nodes in place (a network growing), the frames share one scale;
+when they don't (different layouts), each frame fits its own drawing.
+
+The gallery is also the state browser (*View → Panels → Saved states*):
+each frame has *Load*, *Rename…* and *Delete*, and the gallery follows the
+states as they are saved, renamed, deleted or undone.
 
 ```python
 caps = []
@@ -2796,7 +2805,10 @@ similarTo(v1, method="regular")           # similar neighbors, not shared ones
 
 **Statistical models of ties (ERGM).** `ergm(formula)` fits an exponential
 random graph model: how likely each tie is given the nodes' fields and the
-rest of the network. The formula is written as in statnet's `ergm`, terms
+rest of the network. *Analyze → Statistical models* puts a starting point for
+each kind of model (ERGM, its fit and sampler checks, simulation, CUG tests,
+regressions, latent space, SAOM, comparing fits) into the code cell to edit
+and run, and opens the point-and-click ERGM Workbench. The formula is written as in statnet's `ergm`, terms
 joined with `+`: `edges`, `mutual`, `triangle`, `ttriple`, `ctriple`,
 `kstar(k)`, `istar(k)`, `ostar(k)`, `gwesp(decay)`, `gwdegree(decay)`,
 `gwidegree`, `gwodegree`, `degree(k)`, `isolates`, `nodematch(field)`,
@@ -4581,7 +4593,7 @@ are saved with the session.
 | `exportEmbed("g.json")` | the graph and `guess-view.js`, for a `<guess-graph>` in your own web page (below) |
 | `exportJSON("g.json")` | graphology JSON for sigma.js and other web libraries (`format="sigma"` for the older sigma format); `makeFromJSON` reads both back. Worked example: *GUESS graphs in sigma.js* on the manual's web site |
 | `exportKML("g.kml")`, `exportSHP("g.zip")` | for Google Earth, and point and line shapefiles for QGIS or ArcGIS, from latitude and longitude fields |
-| `saveSession("s.guess")` | everything: graph, fields, states, styles, legends, hulls, view, slides |
+| `saveSession("s.guess")` | everything: graph, fields, states, styles, legends, hulls, view, slides, and the console's log |
 | `saveHistory("work.py")` | every command you ran, as a script |
 | `exportProject("study.zip")` | a project: data files and scripts, with `__init__.gy` as the main script (`openProject` runs it) |
 | `startMovie(30, "m.webm")` … `stopMovie()` | a movie of the display |
@@ -4808,7 +4820,13 @@ log; `snapshot('before')` also saves the state, so its picture loads it,
 and `snapshot(live=true)` draws it so pointing at a node in it picks out the
 same node in the graph. `snapshot(view=true)` shows only what the graph view
 shows: zoom in on a region first and the picture is that region, in the view's
-shape (with a name, the whole state is still saved).
+shape (with a name, the whole state is still saved). Pictures are drawn in the
+graph's colors; the × on a picture removes it (a saved state stays).
+
+`renameState('before', 'start')` renames a state and `deleteState('start')`
+deletes one; `undo()` takes either back. The *Variables* panel lists the saved
+states with a small picture of each and buttons to morph to, load, rename or
+delete them.
 
 A morph is staged, so a change is easy to follow: what goes turns red and fades
 out first, then the nodes move, then what comes fades in from green (a stage is
@@ -6133,7 +6151,8 @@ replayed.
 | **Copy code**, **Copy output** | copy the cell's code, or its output as text |
 | **Watch** | re-run it whenever the graph changes, or when you select nodes on the display (if the code uses `sel`) |
 | **Pin** (a watched cell) | show its live output in a side panel, which stays in view as the console scrolls; close the panel to put it back |
-| **Delete** | remove the cell from the console, `history()`, `saveHistory()` and the exports. What it did to the graph stays (`undo()` takes that back), so a saved script may then rebuild something different |
+| **Hide** | fold the cell to one muted line and leave it out of the report. It stays in `history()`, `saveHistory()` and the notebook, so a replay of the session still runs it; click the line to show it again |
+| **Delete** (a `%md` note) | remove the note from the console and the exports |
 | `[n]` | click to hide the output, again to fold the cell to one muted line (to keep the console tidy), and again to open it; clicking a folded line also opens it. Hover it to highlight everything that cell changed |
 | Cmd/Ctrl-drag into the input | carry something to the code as you write it: a node, edge or shape on the display (or the selection, from an empty spot), a node or set in a cell's output, a legend row, a chart's bar or point, or a cell's code (the part selected in it, else all of it). It drops where you let go, as the node's name, the set's query, or a new variable for a large set; Esc cancels. Alt-click inserts the same at the caret |
 | `;` at the end of a line | don't print its value, nor the routine notes of the commands it runs (`louvainClusters();`, `makeUMAN(...);` in a loop). Warnings, `note:` advisories, results the command prints, errors and your own `print()` still show |
@@ -6763,8 +6782,11 @@ Not yet possible:
 
 `saveSession("work.guess")` (*File → Save*) saves everything about the
 graph: the nodes, edges and fields, the states, styles, legends, hulls,
-slides, groups, the other graph tabs and the view. Opening the file
-restores it. Python variables aren't saved. If you need them, save your
+slides, groups, the other graph tabs and the view, with the console's
+cells, `%md` notes, output and pictures. Opening the file restores it and
+shows that log again, marked as saved and not run again (a picture of a
+saved state still loads it). The browser keeps the same log with its
+autosave, so a reload brings it back too. Python variables aren't saved. If you need them, save your
 history as a script.
 
 **Projects.** A project is a .zip of data files and scripts with a main

@@ -102,7 +102,7 @@
 <button role="menuitem" data-insert='streamFrom("http://localhost:8080/workspace1?operation=getGraph")' title="Follow a live graph stream in Gephi's streaming format, over HTTP or a ws:// WebSocket (streamFrom; stopStream() stops)">Live stream (Gephi streaming)…</button>
 </div></div>
 <hr />
-<button role="menuitem" id="save" title="Download a .guess session file (graph, fields, states, hulls, legends)">Save session<kbd>⌘S</kbd></button>
+<button role="menuitem" id="save" title="Download a .guess session file (graph, fields, states, hulls, legends, and the console's cells, notes and pictures)">Save session<kbd>⌘S</kbd></button>
 <button role="menuitem" data-run='saveHistory("history.py")'>Save commands as script</button>
 <button role="menuitem" data-run='exportProject("project.zip")' title="Download a .zip project: the files the open graphs came from, and this session&apos;s commands as __init__.gy. Opening the zip unpacks it and runs __init__.gy (exportProject, openProject)">Save as project (.zip)</button>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Share</button>
@@ -204,6 +204,7 @@
 <button role="menuitemcheckbox" id="btn-console" aria-pressed="true" title="Show or collapse the Gython console (Ctrl+`)">Console</button>
 <button role="menuitemcheckbox" id="btn-props" aria-pressed="false" title="The selection's fields, to edit by hand (P with Edit on)">Properties panel</button>
 <button role="menuitemcheckbox" id="btn-vars" aria-pressed="false" title="Your variables, saved states and styles">Variables</button>
+<button role="menuitem" data-run='stateGallery(side="right")' title="Every saved state as a picture, down the right: click one to morph to it; Load, Rename and Delete under each (stateGallery)">Saved states</button>
 <button role="menuitemcheckbox" id="btn-present" aria-pressed="false" title="Step through saved views with notes (← →)">Presentation</button>
 <button role="menuitemcheckbox" id="btn-timeline" aria-pressed="false" title="Scrub or play through time (ranges or a field such as year)">Timeline</button>
 <button role="menuitem" data-run="sideBySide()" title="The live graph beside a saved state, pointing linked both ways (sideBySide(state); sideBySide(false) closes)">Side by side with a saved state</button>
@@ -555,6 +556,23 @@
 <button role="menuitem" data-run="predictLinks()" title="pairs of nodes with many neighbors in common (predictLinks())">Likely missing links</button>
 <button role="menuitem" data-run="evaluateLinks()" title="hides some edges and checks how many predictLinks finds (evaluateLinks())">How good are the predictions?</button>
 </div></div>
+<div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Statistical models</button>
+<div class="menu-pop menu-sub-pop" role="menu" hidden>
+<button role="menuitem" data-insert="fit = ergm(edges + gwesp(0.5))&#10;fit >> table" title="exponential random graph model: which patterns make ties likely; edit the terms, then run (ergm)">Fit an ERGM…</button>
+<button role="menuitem" data-insert="ergmGOF(fit, chart=true)" title="does the fitted model reproduce the graph's degrees, shared partners and distances? (ergmGOF)">Check the ERGM's fit…</button>
+<button role="menuitem" data-insert="ergmDiagnostics(fit)" title="did the MCMC behind the fit settle? (ergmDiagnostics)">Check the ERGM's sampler…</button>
+<button role="menuitem" data-insert="simulateERGM(fit)" title="replace the edges with a network drawn from the fitted model; undo brings the graph back (simulateERGM)">Simulate from the ERGM…</button>
+<hr />
+<button role="menuitem" data-insert="cugTest(&quot;transitivity&quot;)" title="is a measure higher or lower than in random graphs of the same size and degrees? (cugTest)">Is a measure unusual? (CUG test)…</button>
+<button role="menuitem" data-insert="nodeRegression(betweenness, [degree]) >> table" title="regress a node field on others, with permutation p-values (nodeRegression)">Regression on node fields…</button>
+<button role="menuitem" data-insert="qapRegression(&quot;edges&quot;, [degree]) >> table" title="regress one relation on others over all pairs of nodes, MR-QAP (qapRegression)">Regression over pairs (QAP)…</button>
+<button role="menuitem" data-insert="r = latentSpace()" title="place every node in a hidden space where closeness makes ties likely (latentSpace)">Latent space model…</button>
+<hr />
+<button role="menuitem" data-insert="s = saom(outdegree + recip + transTrip, waves=[&quot;w1&quot;, &quot;w2&quot;, &quot;w3&quot;])&#10;s >> table" title="stochastic actor-oriented model of how ties change between saved states (waves), as RSiena (saom)">Change over waves (SAOM)…</button>
+<button role="menuitem" data-insert="compareModels([fit, fit2])" title="line up several fits side by side, with AIC and BIC (compareModels)">Compare models…</button>
+<hr />
+<button role="menuitem" data-app="apps/ergm/manifest.json" title="fit, check and simulate ERGMs by pointing and clicking (opens in a new tab)">ERGM Workbench</button>
+</div></div>
 <div class="menu-sub"><button role="menuitem" class="menu-sub-title" aria-haspopup="menu" aria-expanded="false">Charts</button>
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="plotHistogram(totaldegree)" title="plotHistogram(totaldegree)">Degree histogram</button>
@@ -661,7 +679,7 @@
               <button data-tool="cluster" aria-pressed="false" title="Label clusters by hand: each lasso makes the next cluster (C); or select nodes and press Ctrl/Cmd+G (labelCluster)">Cluster</button>
               <button data-tool="erase" aria-pressed="false" title="Click a node or edge to delete it; Delete removes the selection (D) (remove)">Delete</button>
               <button id="edit-props" data-toggle-icon="props" aria-pressed="false" title="Properties panel: the selection's fields, to edit (P)">Properties</button>
-            </div><div id="paused-note" class="paused-note" hidden role="status">Display paused: changes appear when you resume. <button id="resume-display" type="button">Resume</button></div>
+            </div><div id="empty-hint" class="empty-hint" hidden><p><b>This graph is empty.</b> Add nodes by hand, or bring in data.</p><p><button type="button" data-click="#edit-mode">Add nodes (Edit)</button> <button type="button" data-click="#open">Open a file…</button> <button type="button" data-click="#paste-data">Paste a table…</button> <button type="button" data-click="#sample">Sample graph</button></p><p class="empty-hint-code">Or in the console: <code>addNode("a")</code>, <code>makeFromGDF("karate.gdf")</code></p></div><div id="paused-note" class="paused-note" hidden role="status">Display paused: changes appear when you resume. <button id="resume-display" type="button">Resume</button></div>
             <div id="tipcard" class="tipcard" hidden><span class="tipcard-text"></span><button class="tipcard-show">Show me</button><button class="tipcard-close" aria-label="Dismiss">✕</button></div>
             <div id="present" class="present" hidden>
               <button id="slide-prev" title="Previous slide (←)">◀</button>

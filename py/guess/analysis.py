@@ -866,7 +866,8 @@ def install(session):
         """Color every node by its distance (hops, ignoring direction) from a
         node: red at the node, through violet, to blue for the farthest, gray
         if unreachable. The distance is stored in a node field (-1 if
-        unreachable), which is returned. Gephi's heat map tool.
+        unreachable), which is returned. Gephi's heat map tool. (To draw a
+        matrix as a chart, use the output format: x >> heatmap.)
 
         Arguments:
             node         the node to measure from
@@ -884,6 +885,8 @@ def install(session):
         Example: heatMap(v1, palette="magma_r")"""
         from . import scales
         scale = None if palette is None else scales.get(palette)
+        if isinstance(node, (list, tuple, dict)) or hasattr(node, "shape"):
+            raise GuessError("heatMap colors nodes by distance from a node; to draw a matrix, use x >> heatmap")
         c = _node(node, "heatMap's node")
         hops = {c: 0}
         frontier = [c]

@@ -560,6 +560,111 @@ export class Console {
       .map((c) => ({ ...c, hidden: c.hidden && !showMoves }));
   }
 
+  /** The console's log for a saved session (.guess) or the browser's autosave: each kept
+   *  cell's code, its output as text and its pictures (PNG). Failed and undone cells are left out.
+   *  shortcut: a live picture (snapshot(live=true)) is drawn, not an image, so it isn't kept. */
+  sessionLog(): LogCell[] {
+    return this.cellsForExport().filter((c) => !c.undone).map((c) => {
+      const pictures = c.pictures.flatMap((h) => {
+        const f = new DOMParser().parseFromString(h, "text/html").querySelector("figure");
+        const src = f?.querySelector("img")?.getAttribute("src");
+        if (!f || !src) return [];
+        return [{ src, label: f.querySelector("figcaption b")?.textContent ?? "", caption: f.querySelector("figcaption span")?.textContent ?? "",
+                  ...(f.dataset.state !== undefined ? { state: f.dataset.state } : {}) }];
+      });
+      return { n: c.n, code: c.code, output: c.output.slice(0, 50_000), ...(c.hidden ? { hidden: true } : {}), ...(pictures.length ? { pictures } : {}) };
+    });
+  }
+
+  /** A saved session's log, shown as it was (not run again): before the running cell (the one
+   *  opening the session), else at the end. The file may come from anyone: only text and PNG
+   *  pictures are used, and %md goes through markdown(), which never parses HTML. */
+  restoreLog(cells: unknown, title: string) {
+    if (!Array.isArray(cells) || !cells.length) return;
+    const str = (v: unknown, max = 50_000) => (typeof v === "string" ? v.slice(0, max) : "");
+    const block = el("div", "restored-log");
+    const head = el("div", "restored-head");
+    head.textContent = title;
+    block.append(head);
+    for (const c of cells.slice(0, 2000)) {
+      if (!c || typeof c !== "object") continue;
+      const code = str((c as LogCell).code), output = str((c as LogCell).output);
+      const root = el("div", "cell restored");
+      if (Number.isFinite((c as LogCell).n)) root.dataset.n = String((c as LogCell).n);
+      const h = el("div", "cell-head"), num = el("span", "cell-num");
+      num.textContent = root.dataset.n ? `[${root.dataset.n}]` : "";
+      const src = el("div", "cell-code echo");
+      src.dataset.code = code;
+      if (isMarkdown(code)) {
+        root.classList.add("md-cell");
+        src.classList.add("w-markdown");
+        src.append(markdown(code.replace(/^.*\n?/, "")));
+      } else {
+        src.append(this.renderCode(code));
+        src.title = "Double-click to edit";
+        src.ondblclick = () => this.edit(code);
+      }
+      h.append(num, src);
+      const out = el("div", "cell-out");
+      if (output) {
+        // runs of tab-separated lines were tables: drawn as tables again (text only)
+        let rows: string[][] = [];
+        const flush = () => {
+          if (!rows.length) return;
+          const t = el("table", "out-tbl");
+          rows.forEach((r, i) => {
+            const tr = el("tr");
+            for (const c of r) tr.append(Object.assign(el(i ? "td" : "th"), { textContent: c }));
+            t.append(tr);
+          });
+          out.append(t);
+          rows = [];
+        };
+        let text: string[] = [];
+        const flushText = () => {
+          if (text.join("").trim()) out.append(Object.assign(el("div", "result restored-out"), { textContent: text.join("\n") }));
+          text = [];
+        };
+        for (const line of output.split("\n")) {
+          if (line.includes("\t")) { flushText(); rows.push(line.split("\t")); }
+          else { flush(); text.push(line); }
+        }
+        flush();
+        flushText();
+      }
+      const pics = Array.isArray((c as LogCell).pictures) ? (c as LogCell).pictures! : [];
+      const row = el("div", "result inline-pictures");
+      for (const p of pics.slice(0, 24)) {
+        const pic = str(p?.src, 2_000_000);
+        if (!pic.startsWith("data:image/png;base64,")) continue;
+        const fig = el("figure", "tile");
+        const img = el("img", "tile-svg") as HTMLImageElement;
+        img.src = pic;
+        img.alt = `${str(p.label, 200)}: ${str(p.caption, 200)}`;
+        const cap = el("figcaption");
+        cap.append(Object.assign(el("b"), { textContent: str(p.label, 200) }), Object.assign(el("span"), { textContent: str(p.caption, 200) }));
+        fig.append(img, cap);
+        const state = str(p.state, 200);
+        if (state) {
+          fig.dataset.state = state;
+          fig.title = `Click: loadState(${JSON.stringify(state)})`;
+          fig.tabIndex = 0;
+          fig.setAttribute("role", "button");
+          fig.onclick = () => void this.submit(`loadState(${JSON.stringify(state)})`);
+        }
+        row.append(fig);
+      }
+      if (row.childElementCount) out.append(row);
+      if (!out.childElementCount) root.classList.add("empty");
+      if ((c as LogCell).hidden) root.classList.add("minimized", "user-hidden");
+      root.append(h, out);
+      block.append(root);
+    }
+    if (this.currentCell?.isConnected) this.currentCell.before(block);
+    else this.out.append(block);
+    this.scroll();
+  }
+
   /** Cells gone from the page (Ctrl+L, or past MAX_CELLS), still exported.
    *  shortcut: kept in memory without a cap; cap it if very long sessions run out of memory. */
   private archived: ExportCell[] = [];
@@ -575,16 +680,26 @@ export class Console {
     const pictures = [...(o?.querySelectorAll(".inline-pictures .tile") ?? [])].map((f) => {
       const copy = f.cloneNode(true) as HTMLElement;      // a picture only: not a button in the copy
       for (const a of ["role", "tabindex", "aria-label", "title"]) copy.removeAttribute(a);
+      copy.querySelector(".tile-remove")?.remove();
       return copy.outerHTML;
     });
     const blocks = o ? [...o.children].filter((x) => !x.classList.contains("inline-pictures")) : [];
     const output = blocks.map((x) => {
       const full = x.querySelector(".error-full");
       if (x.classList.contains("out-run")) return runText(x as HTMLElement);
+      if (!full && x.querySelector("table.out-tbl")) {     // a table as tab-separated lines (restoreLog draws it again)
+        const copy = x.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll(".col-grip, .list-toggle, .tbl-short, .list-short, button").forEach((e) => e.remove());
+        for (const t of copy.querySelectorAll("table.out-tbl"))
+          t.replaceWith([...t.querySelectorAll("tr")].map((tr) =>
+            [...tr.children].map((c) => (c.firstChild?.textContent ?? c.textContent ?? "").trim()).join("\t")).join("\n"));
+        return copy.textContent;
+      }
       return full ? full.textContent : (x as HTMLElement).innerText ?? x.textContent;
     }).join("\n");
-    return { n: Number(c.dataset.n), code, output: output.replace(/\n+$/, ""), html: blocks.map(staticHtml).join(""), failed: c.classList.contains("failed"), undone: c.classList.contains("undone"),
-             secs: c.dataset.secs ? Number(c.dataset.secs) : undefined, hidden: c.classList.contains("hidden-move"), pictures };
+    return { n: Number(c.dataset.n), code, output: output.replace(/\n+$/, ""), html: blocks.map(staticHtml).join(""), failed: c.classList.contains("failed") || c.classList.contains("failed-kept"),
+             undone: c.classList.contains("undone") || c.classList.contains("failed-kept"),
+             secs: c.dataset.secs ? Number(c.dataset.secs) : undefined, hidden: c.classList.contains("hidden-move") || c.classList.contains("user-hidden"), pictures };
   }
 
   /** Vim key bindings in the working cell (remembered). */
@@ -998,7 +1113,7 @@ export class Console {
       // a failed command comes back to the working cell (unless something is typed there), to fix in place
       const back = !ok && !hidden && badge !== "assistant" && !this.code().trim();
       if (back) this.setCode(code);
-      if (!ok && badge !== "assistant") this.pendFailure(cell, back);
+      if (!ok && badge !== "assistant") this.pendFailure(cell, back, code);
       this.runsThisVisit++;
       if (/\bdemo\(/.test(code)) this.newcomer = false;
       if (ok && !hidden && !badge && !isMarkdown(code)) await this.startLive(cell, code);
@@ -1012,8 +1127,9 @@ export class Console {
   /** A command that failed was undone (py session.run): it isn't kept as a numbered cell. Only
    *  what it printed and its error stay, at the end of the output, until the next command;
    *  its code is back in the working cell to fix (`back`). */
-  private pendFailure(cell: Cell, back: boolean) {
+  private pendFailure(cell: Cell, back: boolean, code: string) {
     const root = cell.root;
+    root.dataset.failedCode = code;
     // the spot the error points at, marked in the code that came back, with the caret there
     const at = this.errAt, doc = this.view.state.doc;
     if (back && at && at.line <= doc.lines) {
@@ -1040,8 +1156,38 @@ export class Console {
     this.scroll();
   }
 
+  /** The next command ran: a failure waiting at the end becomes a record of it, greyed, with its
+   *  code and error. It was undone and is not in history(), saveHistory() or the notebook, so a
+   *  replay never meets it; Delete (in ⋯) removes it. */
+  private keepFailure(root: HTMLElement) {
+    const code = root.dataset.failedCode ?? "";
+    root.classList.remove("pending");
+    root.classList.add("failed-kept");
+    root.querySelector(".pending-line")?.remove();
+    root.querySelector(".pending-note")?.remove();
+    root.querySelector(".cell-head")?.remove();
+    root.querySelector(":scope > .cell-code")?.remove();
+    const head = el("div", "cell-head");
+    const mark = el("span", "cell-num failed-mark");
+    mark.textContent = "✕";
+    const src = el("div", "cell-code echo");
+    src.dataset.code = code;
+    src.append(this.renderCode(code));
+    src.title = "Double-click to edit";
+    src.ondblclick = () => this.edit(code);
+    const del = el("button", "failed-delete");
+    del.textContent = "Delete";
+    del.title = "Remove this failed command from the console";
+    del.onclick = () => root.remove();
+    head.append(mark, src);
+    const note = el("div", "failed-note");
+    note.append("Failed and undone: not replayed or exported. ", del);
+    root.prepend(head);
+    root.querySelector(".cell-out")?.append(note);
+  }
+
   private newCell(code: string, hidden = false): Cell {
-    for (const p of this.out.querySelectorAll(".cell.pending")) p.remove();   // the last failure's error
+    for (const p of this.out.querySelectorAll<HTMLElement>(".cell.pending")) this.keepFailure(p);   // the last failure stays, marked
     this.errAt = null;
     this.view.dispatch({ effects: markError.of(null) });
     const n = ++this.cellCount;
@@ -1120,9 +1266,17 @@ export class Console {
     copyOut.textContent = "Copy output";
     copyOut.title = "The output as text";
     copyOut.onclick = () => copy("Copy output", this.exportCell(root).output, copyOut);
+    // a note can go; a command only hides, so a replay of the session (history, script, notebook) still runs it
+    const hide = el("button", "cell-hide");
+    hide.textContent = "Hide";
+    hide.title = "Fold this cell to one line and leave it out of the report; it stays in history(), saveHistory() and the notebook, so a replay still runs it. Click the line to show it again";
+    hide.onclick = () => {
+      setHidden(true);
+      root.classList.add("user-hidden");
+    };
     const del = el("button", "cell-delete");
     del.textContent = "Delete";
-    del.title = "Remove this cell from the console, history(), saveHistory() and the exports; what it did to the graph stays (undo() takes that back)";
+    del.title = "Remove this note from the console and the exports";
     del.onclick = () => {
       if (this.currentCell === root) return;   // still running
       if (this.watched.has(root)) this.toggleWatch(root, "", n, out, watch);
@@ -1133,10 +1287,11 @@ export class Console {
     };
     const setHidden = (h: boolean) => {
       root.classList.toggle("minimized", h);
+      if (!h) root.classList.remove("user-hidden");
       src.title = h ? "Folded: click to unfold" : md ? "Click to edit" : "Double-click to edit";
     };
     setHidden(false);
-    actions.append(editBtn, rerun, copyCode, copyOut, watch, pin, del);
+    actions.append(editBtn, rerun, copyCode, copyOut, watch, pin, md ? del : hide);
     // the actions open from a ⋯ beside the number, so they never cover the code
     const menu = el("span", "cell-menu");
     const more = el("button", "cell-more");
@@ -1611,6 +1766,23 @@ export class Console {
     for (const r of this.out.querySelectorAll(".inline-pictures:empty")) r.remove();
   }
 
+  /** renameState: the state's pictures take the new name (and pictures of the state it replaced go). */
+  renamePictures(from: string, to: string, code: string) {
+    if (!this.graph) return;
+    const tiles = [...this.out.querySelectorAll<HTMLElement>(`.inline-pictures[data-gid="${this.graph.gid}"] .tile[data-state]`)];
+    for (const f of tiles) if (f.dataset.state === to) f.remove();
+    for (const f of tiles) {
+      if (f.dataset.state !== from) continue;
+      f.dataset.state = to;
+      f.dataset.code = code;
+      f.title = `Click: ${code}`;
+      f.setAttribute("aria-label", `Load state ${to}`);
+      const b = f.querySelector("figcaption b");
+      if (b) b.textContent = to;
+    }
+    for (const r of this.out.querySelectorAll(".inline-pictures:empty")) r.remove();
+  }
+
   /** A row in the output for pictures of the network (saveState, snapshot): pictures in a row
    *  share it. A state saved again drops its older pictures (they would load the new version). */
   pictureBlock(state?: string): HTMLElement {
@@ -1771,6 +1943,7 @@ export class Console {
 
   private setBusy(busy: boolean, cell?: Cell) {
     this._busy = busy;
+    document.dispatchEvent(new CustomEvent("guess-busy", { detail: busy }));
     this.inputBox.classList.toggle("busy", busy);
     cell?.root.classList.toggle("running", busy);
   }
@@ -2547,6 +2720,10 @@ export function scriptCells(text: string): string[] | null {
   if (parts.length < 2) return null;
   return parts.map((p) => p.replace(/^\s*\n|\s+$/g, "")).filter((p) => p.split("\n").some((l) => l.trim() && !l.trim().startsWith("#")));
 }
+
+/** A cell of a saved session's console log (see sessionLog). */
+export interface LogCell { n: number; code: string; output: string; hidden?: boolean;
+  pictures?: { src: string; label: string; caption: string; state?: string }[] }
 
 /** A markdown cell: its first line is `%md` (py compiler.as_script runs it as comments). */
 export function isMarkdown(code: string): boolean {

@@ -36,6 +36,7 @@ export interface PanelHost {
 }
 
 import { ask } from "./dialog";
+import type { TilesMsg } from "./protocol";
 import { colorExpr } from "./console";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
@@ -591,7 +592,7 @@ function histogram(info: FieldInfo, range: () => [number, number]): HTMLElement 
 // ---------------------------------------------------------------------------
 
 export interface WorkspaceVar { name: string; type: string; value: string; items?: ["n" | "e", number][] }
-export interface Workspace { vars: WorkspaceVar[]; states: string[]; styles: string[] }
+export interface Workspace { vars: WorkspaceVar[]; states: string[]; thumbs?: TilesMsg["tiles"]; styles: string[] }
 
 export interface VarsHost {
   load(): Promise<Workspace>;
@@ -600,6 +601,8 @@ export interface VarsHost {
   table(items: ["n" | "e", number][]): void;
   insert(code: string): void;
   submit(code: string): void;
+  /** a saved state's thumbnail, drawn as the console's pictures are */
+  picture(tile: TilesMsg["tiles"][number]): HTMLElement;
 }
 
 export class VarsPanel {
@@ -622,10 +625,10 @@ export class VarsPanel {
         row.classList.add("linked");
         row.onmouseenter = () => this.host.hover(v.items!);
         row.onmouseleave = () => this.host.hover(null);
-        const sel = el("button", "", "select");
+        const sel = el("button", "", "Select");
         sel.title = "Select these in the graph";
         sel.onclick = () => this.host.select(v.items!);
-        const tab = el("button", "", "table");
+        const tab = el("button", "", "Table");
         tab.title = "Show them in the data table";
         tab.onclick = () => this.host.table(v.items!);
         row.append(sel, tab);
@@ -634,22 +637,37 @@ export class VarsPanel {
     }
     if (ws.states.length) {
       this.root.append(el("h3", "", "Saved states"));
-      for (const st of ws.states) {
-        const row = el("div", "ws-row");
+      ws.states.forEach((st, i) => {
+        const row = el("div", "ws-row ws-state");
         const lit = JSON.stringify(st);
-        const morph = el("button", "", "morph to");
+        const thumb = ws.thumbs?.[i];
+        if (thumb) row.append(this.host.picture({ ...thumb, code: `loadState(${lit})`, aria: `Load state ${st}` }));
+        const morph = el("button", "", "Morph to");
+        morph.title = "Animate the graph into this state";
         morph.onclick = () => this.host.submit(`morph(${lit}, 1500)`);
-        const load = el("button", "", "load");
+        const load = el("button", "", "Load");
         load.onclick = () => this.host.submit(`loadState(${lit})`);
-        row.append(el("span", "ws-name-text", st), morph, load);
+        const ren = el("button", "", "Rename…");
+        ren.onclick = async () => {
+          const v = (await ask({ title: `Rename state ${st}`, label: "New name", value: st }))?.trim();
+          if (v && v !== st) this.host.submit(`renameState(${lit}, ${JSON.stringify(v)})`);
+        };
+        const del = el("button", "", "Delete");
+        del.title = "Delete this saved state (undo brings it back)";
+        del.onclick = () => this.host.submit(`deleteState(${lit})`);
+        const btns = el("span", "ws-state-btns");
+        btns.append(morph, load, ren, del);
+        const info = el("div", "ws-state-info");
+        info.append(el("span", "ws-name-text", st), btns);
+        row.append(info);
         this.root.append(row);
-      }
+      });
     }
     if (ws.styles.length) {
       this.root.append(el("h3", "", "Styles"));
       for (const st of ws.styles) {
         const row = el("div", "ws-row");
-        const ap = el("button", "", "apply");
+        const ap = el("button", "", "Apply");
         ap.onclick = () => this.host.submit(`applyStyle(${JSON.stringify(st)})`);
         row.append(el("span", "ws-name-text", st), ap);
         this.root.append(row);

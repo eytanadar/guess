@@ -591,6 +591,42 @@ def backbone_mask(method, n, pairs, w, keep):
 
 # ---- commands ------------------------------------------------------------------------
 
+def state_gallery_names(gr, states=None):
+    """The states a gallery shows: those named that still exist, else every saved one."""
+    saved = [str(k) for k in gr.states if not str(k).startswith("slide:")]
+    if states is None:
+        return saved
+    want = [str(states)] if isinstance(states, (str, int, float)) else [str(x) for x in states]
+    return [x for x in want if x in saved]
+
+
+def _captions(names, captions):
+    caps = captions or {}
+    if isinstance(caps, (list, tuple)):
+        caps = dict(zip(names, caps))
+    return {str(k): v for k, v in caps.items()}
+
+
+def state_gallery_tiles(gr, states=None, captions=None, changes=True):
+    """stateGallery's tiles: a frame per state, each knowing its state (for Load, Rename and
+    Delete in the gallery). Kept on the states: a state never changes once saved."""
+    from .clusterview import state_tile
+    names = state_gallery_names(gr, states)
+    caps = _captions(names, captions)
+    keys = {str(k): k for k in gr.states}
+    snaps = [gr.states[keys[x]] for x in names]
+    tiles = []
+    for i, (x, sn) in enumerate(zip(names, snaps)):
+        prev = snaps[i - 1] if changes and i else None
+        memo = sn.__dict__.setdefault("_gallery", {})
+        k = (x, str(caps.get(x, "")), id(prev))
+        if k not in memo:
+            memo.clear()
+            memo[k] = dict(state_tile(sn, keys[x], str(caps.get(x, "")), prev, edge_colors=True), state=x)
+        tiles.append(memo[k])
+    return tiles
+
+
 def install(session):
     def cmd(fn):
         session.register_command(fn.__name__, fn)
@@ -643,31 +679,27 @@ def install(session):
                       before (ringed in green) and leaves faint red ghosts
                       where nodes left; the caption counts them (+5 −2 nodes)"""
         import sys
-        from .clusterview import emit_tiles, state_tile
+        from .clusterview import emit_tiles
         gr = g()
-        saved = {str(k): k for k in gr.states if not str(k).startswith("slide:")}
-        names = list(saved) if states is None else \
-            [str(states)] if isinstance(states, (str, int, float)) else [str(x) for x in states]
-        missing = [x for x in names if x not in {str(k) for k in gr.states}]
-        if missing:
-            raise GuessError(f"stateGallery: no saved state {', '.join(repr(x) for x in missing)} (saveState(name) saves one)")
-        if not names:
-            raise GuessError("stateGallery: no saved states yet (saveState(name), or bestLayout())")
-        caps = captions or {}
-        if isinstance(caps, (list, tuple)):
-            caps = dict(zip(names, caps))
-        caps = {str(k): v for k, v in caps.items()}
+        if states is not None:
+            names = [str(states)] if isinstance(states, (str, int, float)) else [str(x) for x in states]
+            missing = [x for x in names if x not in {str(k) for k in gr.states}]
+            if missing:
+                raise GuessError(f"stateGallery: no saved state {', '.join(repr(x) for x in missing)} (saveState(name) saves one)")
         if pictures:
+            names = state_gallery_names(gr, states)
+            if not names:
+                raise GuessError("stateGallery: no saved states yet (saveState(name), or bestLayout())")
+            caps = _captions(names, captions)
             session.emit({"type": "gallery", "title": str(title),
                           "items": [{"state": x, "caption": str(caps.get(x, ""))} for x in names]})
-        else:
-            keys = {str(k): k for k in gr.states}
-            snaps = [gr.states[keys[x]] for x in names]
-            tiles = [state_tile(sn, keys[x], str(caps.get(x, "")), snaps[i - 1] if changes and i else None)
-                     for i, (x, sn) in enumerate(zip(names, snaps))]
-            emit_tiles(session, "states", str(title), tiles, columns=columns, images=images, side=side, shared=True)
+            return
+        # the page redraws it as states are saved, renamed or deleted (session.panel_data("stateGallery"))
+        session.state_gallery = dict(states=states, captions=captions, changes=changes)
+        emit_tiles(session, "states", str(title), state_gallery_tiles(gr, **session.state_gallery),
+                   columns=columns, images=images, side=side, shared=True)
         if sys.platform != "emscripten":
-            print(f"{len(names)} states: the gallery shows in the GUESS app")
+            print(f"{len(gr.states)} states: the gallery shows in the GUESS app")
 
     @cmd
     def bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name="best_class",

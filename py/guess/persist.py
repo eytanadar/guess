@@ -317,7 +317,9 @@ def load(session, data):
 def install(session):
     def saveSession(filename="session.guess"):
         """Saves the graph, fields, states, hulls, legends and view to a .guess
-        file (downloaded by the browser). User variables are not saved.
+        file (downloaded by the browser), with the console's cells, notes and
+        pictures, shown again (not run) when the file is opened. User
+        variables are not saved.
 
         Arguments:
             filename  the file to write (default session.guess)"""
@@ -332,6 +334,8 @@ def install(session):
         with open(filename, encoding="utf-8") as fh:
             data = json.load(fh)
         load(session, data)
+        if isinstance(data.get("console"), list) and data["console"] and os.path.basename(filename) != "autosave.guess":
+            session.emit({"type": "consoleLog", "name": os.path.basename(filename), "cells": data["console"]})
         if data.get("script"):
             session.run_script(data["script"], filename=f"{filename}:script")
         note(f"loaded session {os.path.basename(filename)}: "

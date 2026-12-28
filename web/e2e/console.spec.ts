@@ -150,11 +150,12 @@ test("cells: Enter adds a line, Shift+Enter runs, Edit and Run again reuse a cel
 
 test("Stop interrupts a runaway command", async ({ page }) => {
   await boot(page);
-  await expect(page.locator("#stop")).toBeEnabled();
+  await expect(page.locator("#stop")).toBeDisabled();     // nothing to stop yet
   await type(page, "while True: pass");
   await page.keyboard.press("Shift+Enter");
   // wait until the command is actually running (starting a run resets the interrupt flag)
   await expect(page.locator(".cell.running")).toHaveCount(1);
+  await expect(page.locator("#stop")).toBeEnabled();
   // under load the first click can land before Python checks the flag: press
   // Stop until the run reports the interrupt (each press is idempotent)
   await expect(async () => {
@@ -162,6 +163,7 @@ test("Stop interrupts a runaway command", async ({ page }) => {
     await expect(page.locator(".console-out .error").last()).toHaveText("Interrupted", { timeout: 2000 });
   }).toPass({ timeout: 30000 });
   await expect(page.locator(".cell.running")).toHaveCount(0);
+  await expect(page.locator("#stop")).toBeDisabled();
 });
 
 test("setTimeLimit stops a runaway command by itself", async ({ page }) => {
@@ -474,7 +476,7 @@ test("a command that fails is undone and not kept: its error waits above the inp
   const color = () => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()][0].c);
   const c0 = await color();
   await run(page, "k = 1");
-  const numbered = page.locator(".cell:not(.pending)");
+  const numbered = page.locator(".cell:not(.pending):not(.failed-kept)");   // the failure stays, greyed and unnumbered
   const before = await numbered.count();
   await type(page, "g.nodes.color = red\nk = 5\nnosuchCommand()");
   await page.keyboard.press("Shift+Enter");
@@ -513,6 +515,10 @@ test("the … in a command's parentheses adds an argument at its default", async
   await boot(page);
   const code = () => page.locator(".cell").last().locator(".cell-code");
   const pop = page.locator(".live-pop");
+  await expect(async () => {   // leidenClusters needs igraph, which loads in the background
+    await run(page, "try:\n    import igraph\n    print('igraph', igraph.__version__)\nexcept ImportError:\n    print('still loading')");
+    expect(await page.locator(".cell").last().innerText()).toContain("igraph 1.");   // the output, not the code
+  }).toPass({ timeout: 60000, intervals: [1000] });
   await run(page, "leidenClusters()");
   const more = code().locator(".live-more");
   await expect(more).toHaveCount(1);
@@ -680,4 +686,94 @@ test("undoing a saveState takes its picture away; other pictures stay", async ({
   await expect(page.getByRole("button", { name: "Load state gone" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Load state keep" })).toHaveCount(1);
   await expect(page.locator(".console-out .inline-pictures .tile")).toHaveCount(2);   // keep + the unnamed snapshot
+});
+
+test("a failed cell stays, greyed and marked, after the next command; it is not exported", async ({ page }) => {
+  await boot(page);
+  await run(page, "louvain()");
+  await expect(page.locator(".console-out .error").last()).toContainText("did you mean 'louvainClusters()'");
+  await type(page, "");
+  await run(page, "x = 1");
+  const kept = page.locator(".cell.failed-kept");
+  await expect(kept).toHaveCount(1);
+  await expect(kept).toContainText("louvain()");
+  await expect(kept).toContainText("not replayed");
+  await kept.getByRole("button", { name: "Delete" }).click();
+  await expect(kept).toHaveCount(0);
+});
+
+test("Hide folds a command (still replayed); Delete is for notes; a picture can be removed", async ({ page }) => {
+  await boot(page);
+  await run(page, "snapshot()");
+  const pic = page.locator(".console-out .inline-pictures .tile");
+  await pic.hover();
+  await page.getByRole("button", { name: "Remove this picture" }).click();
+  await expect(pic).toHaveCount(0);
+  await run(page, "w = 2");
+  const cell = page.locator(".cell").last();
+  await cell.locator(".cell-head").hover();
+  await cell.locator(".cell-more").hover();
+  await expect(cell.locator(".cell-delete")).toHaveCount(0);
+  await cell.locator(".cell-hide").click();
+  await expect(cell).toHaveClass(/minimized/);
+  await run(page, "%md\nA note");
+  const note = page.locator(".cell.md-cell").last();
+  await note.locator(".cell-head").hover();
+  await note.locator(".cell-more").hover();
+  await note.locator(".cell-delete").click();
+  await expect(page.locator(".cell.md-cell")).toHaveCount(0);
+});
+
+test("saved states: thumbnails, rename and delete in Variables; pictures follow", async ({ page }) => {
+  await boot(page);
+  await run(page, "saveState('a')");
+  await menu(page, "View", "#btn-vars");
+  const row = page.locator(".ws-state");
+  await expect(row.locator(".tile img")).toHaveCount(1);
+  await row.getByRole("button", { name: "Rename…" }).click();
+  await page.locator("dialog[open] input").fill("b");
+  await page.keyboard.press("Enter");
+  await expect(row.locator(".ws-name-text")).toHaveText("b");
+  await expect(page.locator(".console-out .tile figcaption b")).toHaveText("b");
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(page.locator(".console-out .inline-pictures .tile")).toHaveCount(0);
+});
+
+test("the console's log comes back after a reload; Stop is live only while running", async ({ page }) => {
+  await boot(page);
+  await expect(page.locator("#stop")).toBeDisabled();
+  await run(page, "%md\n# Kept note");
+  await run(page, "saveState('s1')");
+  await page.waitForTimeout(2500);                       // the log is saved a moment after a run
+  await page.reload();
+  await expect(page.locator(".console-out")).toContainText(/loaded/, { timeout: 90_000 });
+  const log = page.locator(".restored-log");
+  await expect(log).toContainText("Kept note");
+  await expect(log.locator(".tile img")).toHaveCount(1);
+});
+
+test("an empty graph says how to fill it", async ({ page }) => {
+  await boot(page);
+  await run(page, "newGraph()");
+  await expect(page.locator("#empty-hint")).toBeVisible();
+  await run(page, 'addNode("a")');
+  await expect(page.locator("#empty-hint")).toBeHidden();
+});
+
+test("View → Panels → Saved states: a browser that follows saves, renames and deletes", async ({ page }) => {
+  await boot(page);
+  await run(page, "saveState('one')\nfrLayout()\nsaveState('two')");
+  await menu(page, "View", "Saved states");
+  const panel = page.locator(".tiles-panel");
+  await expect(panel.locator(".tile figcaption b")).toHaveText(["one", "two"]);
+  await expect(panel.locator("header > :first-child")).toHaveClass(/panel-close/);    // close at the left
+  await panel.locator(".tile", { hasText: "one" }).getByRole("button", { name: "Delete" }).click();
+  await expect(panel.locator(".tile figcaption b")).toHaveText(["two"]);
+  await panel.locator(".tile", { hasText: "two" }).getByRole("button", { name: "Rename…" }).click();
+  await page.locator("dialog[open] input").fill("final");
+  await page.keyboard.press("Enter");
+  await expect(panel.locator(".tile figcaption b")).toHaveText(["final"]);
+  await run(page, "saveState('three')");
+  await expect(panel.locator(".tile figcaption b")).toHaveText(["final", "three"]);
 });

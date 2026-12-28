@@ -956,11 +956,14 @@ in the code cell), choose <em>Edit → Undo</em>, or type
 struck through in the console. Redo brings them back.</p>
 <p>A cell that stops with an error is undone by itself: nothing it did
 before the error is kept, not even its variables, the panels and charts
-it opened or the click handlers it set. Its error stays above the code
-cell until your next command, and its code goes back into the code cell
-with the error’s line marked, ready to fix and run again. A command you
-stop yourself (the Stop button, or <code>setTimeLimit</code>) keeps what
-it did.</p>
+it opened or the click handlers it set. Its code goes back into the code
+cell with the error’s line marked, ready to fix and run again. After
+your next command the failure stays in the log, greyed and marked ✕ with
+its code and error, but it is not part of the session:
+<code>history()</code>, <code>saveHistory()</code>, the notebook and the
+report leave it out, so a replay never meets it. Its <em>Delete</em>
+button removes it from the log. A command you stop yourself (the Stop
+button, or <code>setTimeLimit</code>) keeps what it did.</p>
 <p>GUESS also has analysis commands that simplify common tasks. First,
 let’s put things back: <code>g.nodes.visible = true</code>,
 <code>g.edges.color = dandelion</code> and
@@ -2630,7 +2633,14 @@ same node in every frame (and in the graph), so you can follow it
 through a sequence, and clicking a frame morphs to that state.
 <code>side=&quot;right&quot;</code> puts the frames in a grid down the right
 instead; <code>pictures=true</code> opens full-size pictures drawn by
-the display itself, as <code>bestLayout(gallery=true)</code> does.</p>
+the display itself, as <code>bestLayout(gallery=true)</code> does. When
+the states keep most nodes in place (a network growing), the frames
+share one scale; when they don’t (different layouts), each frame fits
+its own drawing.</p>
+<p>The gallery is also the state browser (<em>View → Panels → Saved
+states</em>): each frame has <em>Load</em>, <em>Rename…</em> and
+<em>Delete</em>, and the gallery follows the states as they are saved,
+renamed, deleted or undone.</p>
 <div class="sourceCode" id="cb40"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>caps <span class="op">=</span> []</span>
 <span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> s <span class="kw">in</span> [<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">3</span>]:</span>
 <span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>    bigAngleLayout(sine<span class="op">=</span>s)</span>
@@ -4220,8 +4230,12 @@ on the sample graph’s largest component.</figcaption>
 <p><strong>Statistical models of ties (ERGM).</strong>
 <code>ergm(formula)</code> fits an exponential random graph model: how
 likely each tie is given the nodes’ fields and the rest of the network.
-The formula is written as in statnet’s <code>ergm</code>, terms joined
-with <code>+</code>: <code>edges</code>, <code>mutual</code>,
+<em>Analyze → Statistical models</em> puts a starting point for each
+kind of model (ERGM, its fit and sampler checks, simulation, CUG tests,
+regressions, latent space, SAOM, comparing fits) into the code cell to
+edit and run, and opens the point-and-click ERGM Workbench. The formula
+is written as in statnet’s <code>ergm</code>, terms joined with
+<code>+</code>: <code>edges</code>, <code>mutual</code>,
 <code>triangle</code>, <code>ttriple</code>, <code>ctriple</code>,
 <code>kstar(k)</code>, <code>istar(k)</code>, <code>ostar(k)</code>,
 <code>gwesp(decay)</code>, <code>gwdegree(decay)</code>,
@@ -6310,7 +6324,7 @@ from latitude and longitude fields</td>
 <tr>
 <td><code>saveSession(&quot;s.guess&quot;)</code></td>
 <td>everything: graph, fields, states, styles, legends, hulls, view,
-slides</td>
+slides, and the console’s log</td>
 </tr>
 <tr>
 <td><code>saveHistory(&quot;work.py&quot;)</code></td>
@@ -6582,7 +6596,14 @@ loads it, and <code>snapshot(live=true)</code> draws it so pointing at a
 node in it picks out the same node in the graph.
 <code>snapshot(view=true)</code> shows only what the graph view shows:
 zoom in on a region first and the picture is that region, in the view’s
-shape (with a name, the whole state is still saved).</p>
+shape (with a name, the whole state is still saved). Pictures are drawn
+in the graph’s colors; the × on a picture removes it (a saved state
+stays).</p>
+<p><code>renameState(&#39;before&#39;, &#39;start&#39;)</code> renames a state and
+<code>deleteState(&#39;start&#39;)</code> deletes one; <code>undo()</code> takes
+either back. The <em>Variables</em> panel lists the saved states with a
+small picture of each and buttons to morph to, load, rename or delete
+them.</p>
 <p>A morph is staged, so a change is easy to follow: what goes turns red
 and fades out first, then the nodes move, then what comes fades in from
 green (a stage is skipped when nothing needs it).
@@ -8265,11 +8286,15 @@ the display (if the code uses <code>sel</code>)</td>
 console scrolls; close the panel to put it back</td>
 </tr>
 <tr>
-<td><strong>Delete</strong></td>
-<td>remove the cell from the console, <code>history()</code>,
-<code>saveHistory()</code> and the exports. What it did to the graph
-stays (<code>undo()</code> takes that back), so a saved script may then
-rebuild something different</td>
+<td><strong>Hide</strong></td>
+<td>fold the cell to one muted line and leave it out of the report. It
+stays in <code>history()</code>, <code>saveHistory()</code> and the
+notebook, so a replay of the session still runs it; click the line to
+show it again</td>
+</tr>
+<tr>
+<td><strong>Delete</strong> (a <code>%md</code> note)</td>
+<td>remove the note from the console and the exports</td>
 </tr>
 <tr>
 <td><code>[n]</code></td>
@@ -9146,8 +9171,12 @@ package: it only checks the package is there</p>
 <p><code>saveSession(&quot;work.guess&quot;)</code> (<em>File → Save</em>) saves
 everything about the graph: the nodes, edges and fields, the states,
 styles, legends, hulls, slides, groups, the other graph tabs and the
-view. Opening the file restores it. Python variables aren’t saved. If
-you need them, save your history as a script.</p>
+view, with the console’s cells, <code>%md</code> notes, output and
+pictures. Opening the file restores it and shows that log again, marked
+as saved and not run again (a picture of a saved state still loads it).
+The browser keeps the same log with its autosave, so a reload brings it
+back too. Python variables aren’t saved. If you need them, save your
+history as a script.</p>
 <p><strong>Projects.</strong> A project is a .zip of data files and
 scripts with a main script, <code>__init__.gy</code>.
 <code>openProject(&quot;study.zip&quot;)</code> (or opening or dropping the zip in
@@ -18631,7 +18660,8 @@ limit)</li>
 <p>Color every node by its distance (hops, ignoring direction) from a
 node: red at the node, through violet, to blue for the farthest, gray if
 unreachable. The distance is stored in a node field (-1 if unreachable),
-which is returned. Gephi’s heat map tool.</p>
+which is returned. Gephi’s heat map tool. (To draw a matrix as a chart,
+use the output format: x &gt;&gt; heatmap.)</p>
 <p><strong>Arguments</strong></p>
 <ul>
 <li><code>node</code>: the node to measure from</li>
@@ -23183,6 +23213,12 @@ pagerank(damping=0.9))</li>
 <li><code>states</code>: a state name or list of names (default: all
 saved states except slides)</li>
 </ul>
+<h3 id="deletestatestate"><code>deleteState(state)</code></h3>
+<p>Deletes a saved state (undo brings it back).</p>
+<p><strong>Arguments</strong></p>
+<ul>
+<li><code>state</code>: the state’s name</li>
+</ul>
 <h3 id="getedgeappearafter"><code>getEdgeAppearAfter()</code></h3>
 <p>The current edgeAppearAfter fraction (see setEdgeAppearAfter).</p>
 <h3 id="getedgedisappearby"><code>getEdgeDisappearBy()</code></h3>
@@ -23271,6 +23307,14 @@ calls walks through the graph without losing your bearings.</p>
 <li><code>node</code>: the node to put at the center</li>
 <li><code>duration</code>: how long the animation takes, in
 milliseconds</li>
+</ul>
+<h3 id="renamestatestate-name"><code>renameState(state, name)</code></h3>
+<p>Renames a saved state, keeping its place in the list.</p>
+<p><strong>Arguments</strong></p>
+<ul>
+<li><code>state</code>: the state’s name now</li>
+<li><code>name</code>: its new name; a state already called that is
+replaced</li>
 </ul>
 <h3 id="savestatestate"><code>saveState(state)</code></h3>
 <p>Saves the current graph (which nodes and edges exist, and all field
@@ -23942,7 +23986,9 @@ name of a .py file (default: none)</li>
 </ul>
 <h3 id="savesessionfilenamesession.guess"><code>saveSession(filename=&#39;session.guess&#39;)</code></h3>
 <p>Saves the graph, fields, states, hulls, legends and view to a .guess
-file (downloaded by the browser). User variables are not saved.</p>
+file (downloaded by the browser), with the console’s cells, notes and
+pictures, shown again (not run) when the file is opened. User variables
+are not saved.</p>
 <p><strong>Arguments</strong></p>
 <ul>
 <li><code>filename</code>: the file to write (default

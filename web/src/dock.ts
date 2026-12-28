@@ -1,5 +1,6 @@
 // Dock area: user widget panels (from the Python `ui` API) and linked charts.
 import type { ChartMsg, PanelRec, TilesMsg, WidgetRec } from "./protocol";
+import { ask } from "./dialog";
 import { svgToPDF } from "./svgpdf";
 import { toVegaLite } from "./vegalite";
 
@@ -28,6 +29,8 @@ export interface DockHost {
   brush?(expr: string | null): void;
   /** dark theme now? (Altair charts pick their theme when drawn) */
   dark?(): boolean;
+  /** the graph's background color (0xRRGGBB): console pictures are drawn on it */
+  graphBg?(): number;
   /** make a chart live or not; resolves with its state */
   live?(id: string, on: boolean): Promise<boolean>;
   /** View(name): put one of the page's own views (table, style, …) into el */
@@ -269,7 +272,7 @@ export class Dock {
         const state = this.host.live ? await this.host.live(id, want) : false;
         this.setLive(id, state);
       };
-      head.querySelector(".panel-fold")?.before(b);
+      head.append(b);                    // at the right; × and ▾ are at the left
     }
     this.setLive(id, on);
   }
@@ -319,7 +322,8 @@ export class Dock {
       setFold(false);
       f.onclick = () => setFold(!sec.classList.contains("folded"));
       h.ondblclick = () => f.click();
-      head.append(h, f, x);
+      // close and fold first: a wide panel's right end can be out of view
+      head.append(x, f, h);
       const body = document.createElement("div");
       body.className = "panel-body";
       panel.append(head, body);
@@ -694,7 +698,9 @@ export class Dock {
       (menu.firstElementChild as HTMLElement).focus();
       setTimeout(() => document.addEventListener("click", () => menu.remove(), { once: true }));
     };
-    (head.querySelector(".panel-live") ?? head.querySelector(".panel-fold"))?.before(b);
+    const live = head.querySelector(".panel-live");
+    if (live) live.before(b);
+    else head.append(b);
   }
 
   /** The cluster viewer: a scrolling grid of small drawings, each scaled to fit its tile.
@@ -717,16 +723,79 @@ export class Dock {
     // drawing units per tile: wider tiles (fewer columns) get more, so dots keep their size on screen
     const S = t.columns ? Math.max(110, Math.round(260 / t.columns)) : 110;
     const muted = getComputedStyle(body).getPropertyValue("--muted").trim() || "#888";
-    // shared: one frame around every tile's nodes
+    // shared: one frame around every tile's nodes, so a node sits in the same place in each; but
+    // when the tiles' extents differ a lot (states from different layouts), each fits its own
     let all: [number, number, number, number] | null = null;
     if (t.shared) {
-      const xs = t.tiles.flatMap((tl) => tl.nodes.filter((_, i) => i % 4 === 0));
-      const ys = t.tiles.flatMap((tl) => tl.nodes.filter((_, i) => i % 4 === 1));
-      if (xs.length) all = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      const boxes = t.tiles.filter((tl) => tl.nodes.length).map((tl) => {
+        const xs = tl.nodes.filter((_, i) => i % 4 === 0), ys = tl.nodes.filter((_, i) => i % 4 === 1);
+        return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      });
+      if (boxes.length) {
+        const u: [number, number, number, number] = [Math.min(...boxes.map((b) => b[0])), Math.max(...boxes.map((b) => b[1])),
+          Math.min(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))];
+        // alike: most nodes the tiles share stay put (a network growing, a few nodes moved), not another layout
+        const tol = 0.02 * Math.max(u[1] - u[0], u[3] - u[2]);
+        const at = (tl: TilesMsg["tiles"][number]) => new Map((tl.nids ?? []).map((id, k) => [id, k]));
+        const first = t.tiles[0], fk = at(first);
+        const alike = t.tiles.every((tl) => {
+          if (!tl.nids || !first.nids) return true;
+          let same = 0, both = 0;
+          tl.nids.forEach((id, k) => {
+            const j = fk.get(id);
+            if (j === undefined) return;
+            both++;
+            if (Math.abs(tl.nodes[4 * k] - first.nodes[4 * j]) <= tol && Math.abs(tl.nodes[4 * k + 1] - first.nodes[4 * j + 1]) <= tol) same++;
+          });
+          return !both || same >= 0.5 * both;
+        });
+        if (alike) all = u;
+      }
     }
-    for (const tile of t.tiles) grid.append(this.tileFigure(tile, S, !!t.images, all, muted, marks));
-    body.replaceChildren(grid);
+    this.lastTiles.set(t.id, t);
+    const manage = t.id === "tiles:states";          // the state browser: Load, Rename, Delete on each
+    for (const tile of t.tiles) {
+      const fig = this.tileFigure(tile, S, !!t.images, all, muted, marks);
+      if (manage && tile.state !== undefined) fig.append(this.stateButtons(tile.state));
+      grid.append(fig);
+    }
+    if (!t.tiles.length) {
+      const p = document.createElement("p");
+      p.className = "tiles-empty";
+      p.textContent = manage ? "No saved states yet. saveState(\"name\") saves one; they appear here as they are saved." : "Nothing to show.";
+      body.replaceChildren(p);
+    } else body.replaceChildren(grid);
     this.marks.set(t.id, marks);
+  }
+
+  private lastTiles = new Map<string, TilesMsg>();
+
+  /** Draw a gallery again with new tiles (the state browser, after states change). */
+  retile(id: string, tiles: TilesMsg["tiles"]) {
+    const t = this.lastTiles.get(id);
+    if (t && this.panels.has(id)) this.tiles({ ...t, tiles });
+  }
+
+  /** Load, Rename… and Delete under a state's frame (clicking the frame morphs to it). */
+  private stateButtons(state: string): HTMLElement {
+    const lit = JSON.stringify(state);
+    const row = document.createElement("div");
+    row.className = "tile-actions";
+    const add = (label: string, title: string, act: () => void) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.title = title;
+      b.addEventListener("click", (ev) => { ev.stopPropagation(); act(); });
+      b.addEventListener("keydown", (ev) => ev.stopPropagation());
+      row.append(b);
+    };
+    add("Load", `loadState(${lit})`, () => this.host.run?.(`loadState(${lit})`));
+    add("Rename…", "Rename this state", async () => {
+      const v = (await ask({ title: `Rename state ${state}`, label: "New name", value: state }))?.trim();
+      if (v && v !== state) this.host.run?.(`renameState(${lit}, ${JSON.stringify(v)})`);
+    });
+    add("Delete", "Delete this state (undo brings it back)", () => this.host.run?.(`deleteState(${lit})`));
+    return row;
   }
 
   /** A picture in the console (saveState, snapshot): its tile, drawn as in the gallery.
@@ -778,6 +847,11 @@ export class Dock {
       tile.caption = `${k} node${k === 1 ? "" : "s"} in view`;
     }
     const gx = (v: number) => ox + (v - x0) * scale, gy = (v: number) => oy + (v - y0) * scale;
+    // the classic default colors, drawn darker on a light graph as the renderer does (renderer.themeDefaults)
+    // a console picture is drawn on the graph's background, so it looks as the graph did, on any page (the report)
+    const bg = tile.ecolors ? this.host.graphBg?.() : undefined;
+    const dark = bg !== undefined ? 0.299 * (bg >> 16) + 0.587 * ((bg >> 8) & 255) + 0.114 * (bg & 255) < 128 : this.host.dark?.() ?? true;
+    const themed = (c: number, node: boolean) => dark ? c : c === (node ? 0x9ceefd : 0xfcd870) ? (node ? 0x2b8cbe : 0xb8860b) : c;
     let pic: Element;
     if (images) {
       // a picture (PNG) instead of an element per node and edge: much lighter for many or big clusters
@@ -786,6 +860,10 @@ export class Dock {
       cv.height = H * dpr;
       const cx = cv.getContext("2d")!;
       cx.scale(dpr, dpr);
+      if (bg !== undefined) {
+        cx.fillStyle = hex(bg);
+        cx.fillRect(0, 0, S, H);
+      }
       cx.strokeStyle = muted;
       cx.globalAlpha = 0.55;
       cx.lineWidth = 0.7;
@@ -797,7 +875,17 @@ export class Dock {
         cx.fill();
       }
       cx.globalAlpha = 0.55;
-      for (const fresh of [false, true]) {
+      if (tile.ecolors) {                 // a console picture: each edge in its own color, as in the graph
+        cx.lineWidth = 0.6;
+        for (let k = 0; k < tile.edges.length; k += 2) {
+          if (!crosses(tile.edges[k], tile.edges[k + 1])) continue;
+          cx.strokeStyle = hex(themed(tile.ecolors[k / 2], false));
+          cx.beginPath();
+          cx.moveTo(px(tile.edges[k]), py(tile.edges[k]));
+          cx.lineTo(px(tile.edges[k + 1]), py(tile.edges[k + 1]));
+          cx.stroke();
+        }
+      } else for (const fresh of [false, true]) {
         cx.strokeStyle = fresh ? NEW : muted;
         cx.lineWidth = fresh ? 1.2 : 0.7;
         cx.beginPath();
@@ -811,7 +899,7 @@ export class Dock {
       cx.globalAlpha = 1;
       for (let k = 0; k < n; k++) {
         if (!shown(k)) continue;
-        cx.fillStyle = hex(tile.nodes[4 * k + 3]);
+        cx.fillStyle = hex(tile.ecolors ? themed(tile.nodes[4 * k + 3], true) : tile.nodes[4 * k + 3]);
         cx.beginPath();
         cx.arc(px(k), py(k), r(k), 0, 2 * Math.PI);
         cx.fill();
@@ -830,6 +918,7 @@ export class Dock {
       const svg = document.createElementNS(SVG, "svg");
       svg.setAttribute("viewBox", `0 0 ${S} ${H}`);
       svg.setAttribute("class", "tile-svg");
+      if (bg !== undefined) svg.style.background = hex(bg);
       for (let k = 0; k < ghosts.length; k += 3) {
         const c = document.createElementNS(SVG, "circle");
         c.setAttribute("cx", gx(ghosts[k]).toFixed(1));
@@ -865,6 +954,7 @@ export class Dock {
         line.setAttribute("x2", x2.toFixed(1));
         line.setAttribute("y2", y2.toFixed(1));
         line.setAttribute("class", cls);
+        if (tile.ecolors) line.style.stroke = hex(themed(tile.ecolors[k / 2], false));
         svg.append(line);
       }
       for (let k = 0; k < n; k++) {
@@ -873,7 +963,7 @@ export class Dock {
         c.setAttribute("cx", px(k).toFixed(1));
         c.setAttribute("cy", py(k).toFixed(1));
         c.setAttribute("r", r(k).toFixed(1));
-        c.setAttribute("fill", hex(tile.nodes[4 * k + 3]));
+        c.setAttribute("fill", hex(tile.ecolors ? themed(tile.nodes[4 * k + 3], true) : tile.nodes[4 * k + 3]));
         if (added.has(k)) c.setAttribute("class", "new");
         svg.append(c);
         // a named node: lit when that node is highlighted anywhere (the same node in every frame)
@@ -904,12 +994,13 @@ export class Dock {
     fig.append(pic, cap);
     if (tile.code) {
       const code = tile.code;
+      fig.dataset.code = code;
       fig.title = `Click: ${code}`;
       fig.tabIndex = 0;
       fig.setAttribute("role", "button");
       fig.setAttribute("aria-label", tile.aria ?? `Run ${code}`);
       // not from an earlier graph's picture in the console (its state belongs to that graph)
-      const go = () => { if (!fig.closest(".stale")) this.host.run?.(code); };
+      const go = () => { if (!fig.closest(".stale")) this.host.run?.(fig.dataset.code!); };   // renameState changes it
       fig.addEventListener("click", go);
       fig.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); }

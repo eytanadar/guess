@@ -10,6 +10,7 @@ reported as unchecked rather than failed.
 """
 import csv
 import importlib
+import os
 import re
 import shutil
 import subprocess
@@ -59,6 +60,7 @@ if stubbed:
 
 # R: the sample as two CSVs, and a runner that sources a snippet printing every ggplot to a null device
 work = Path(tempfile.mkdtemp(prefix="guess-compare-"))
+os.chdir(work)                  # a snippet that writes a file (nx.write_graphml) writes it here
 with open(work / "nodes.csv", "w", newline="") as f:
     csv.writer(f).writerows([["name", "dept"]] + [[n[0], n[4]] for n in nodes])
 with open(work / "edges.csv", "w", newline="") as f:

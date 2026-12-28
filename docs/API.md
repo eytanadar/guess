@@ -44,7 +44,7 @@ Commands can be called without parentheses when they take no arguments
 - [Cytoscape formats: SIF, NNF, Cytoscape.js JSON, CX/CX2, XGMML, .cys sessions](#cytoscape-formats-sif-nnf-cytoscape.js-json-cx/cx2-xgmml-.cys-sessions) (7)
 - [Biology formats: PSI-MI (MITAB, XML), SBML, BioPAX, KEGG KGML, WikiPathways GPML](#biology-formats-psi-mi-mitab-xml-sbml-biopax-kegg-kgml-wikipathways-gpml) (7)
 - [Import and export: Excel, RDF, Bluesky, JSON, KML, shapefiles, standalone HTML](#import-and-export-excel-rdf-bluesky-json-kml-shapefiles-standalone-html) (8)
-- [States and morphing](#states-and-morphing) (19)
+- [States and morphing](#states-and-morphing) (21)
 - [Ranges (existence intervals)](#ranges-existence-intervals) (13)
 - [Charts](#charts) (12)
 - [Interface building (panels, widgets, timers, events)](#interface-building-panels-widgets-timers-events) (29)
@@ -8190,7 +8190,8 @@ showOnly(groupsOfSize(louvain_class, 5)).
 Color every node by its distance (hops, ignoring direction) from a
 node: red at the node, through violet, to blue for the farthest, gray
 if unreachable. The distance is stored in a node field (-1 if
-unreachable), which is returned. Gephi's heat map tool.
+unreachable), which is returned. Gephi's heat map tool. (To draw a
+matrix as a chart, use the output format: x >> heatmap.)
 
 **Arguments**
 
@@ -12768,6 +12769,14 @@ The graph goes back to how it was afterward.
 - `analysis`: a command or computed field (pagerank, betweenness, louvainClusters) or any function of no arguments (lambda: pagerank(damping=0.9))
 - `states`: a state name or list of names (default: all saved states except slides)
 
+### `deleteState(state)`
+
+Deletes a saved state (undo brings it back).
+
+**Arguments**
+
+- `state`: the state's name
+
 ### `getEdgeAppearAfter()`
 
 The current edgeAppearAfter fraction (see setEdgeAppearAfter).
@@ -12846,6 +12855,15 @@ without losing your bearings.
 
 - `node`: the node to put at the center
 - `duration`: how long the animation takes, in milliseconds
+
+### `renameState(state, name)`
+
+Renames a saved state, keeping its place in the list.
+
+**Arguments**
+
+- `state`: the state's name now
+- `name`: its new name; a state already called that is replaced
 
 ### `saveState(state)`
 
@@ -13549,7 +13567,9 @@ Loads a .guess session file, replacing the current graph.
 ### `saveSession(filename='session.guess')`
 
 Saves the graph, fields, states, hulls, legends and view to a .guess
-file (downloaded by the browser). User variables are not saved.
+file (downloaded by the browser), with the console's cells, notes and
+pictures, shown again (not run) when the file is opened. User
+variables are not saved.
 
 **Arguments**
 

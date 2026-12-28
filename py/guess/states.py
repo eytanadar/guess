@@ -9,7 +9,7 @@
 import math
 import sys
 
-from .model import QUIET, Edge, Field, GSet, GuessError, Node
+from .model import QUIET, Edge, Field, GSet, GuessError, Node, note
 
 
 def fit_rotation(A, B):
@@ -154,7 +154,7 @@ def install(session):
         view: the page crops it to what the graph view shows."""
         from .clusterview import state_tile
         session.pictures -= 1
-        tile = state_tile(snap, "" if key is None else key)
+        tile = state_tile(snap, "" if key is None else key, edge_colors=True)
         del tile["code"]
         if key is not None:
             tile.update(code=f"loadState({key!r})", aria=f"Load state {key}", state=str(key))
@@ -165,6 +165,7 @@ def install(session):
             del tile["nids"]                    # nodes in a PNG can't be pointed at
             step = -(-len(tile["edges"]) // 10000)   # at most ~5000 edges: more is a grey blur at this size
             tile["edges"] = [v for k in range(0, len(tile["edges"]), 2 * step) for v in tile["edges"][k:k + 2]]
+            tile["ecolors"] = tile["ecolors"][::step]
         session._snap_seq = getattr(session, "_snap_seq", 0) + 1
         session.emit({"type": "tiles", "id": f"snapshot:{session._snap_seq}", "title": "", "inline": True,
                       "tiles": [tile], **({"images": True} if image else {}), **({"view": True} if view else {})})
@@ -565,6 +566,34 @@ def install(session):
         """Names of the saved states."""
         return list(states)
 
+    def _key(state):
+        snap = lookup(state)                     # the error names the saved states
+        return next(k for k, v in states.items() if v is snap)
+
+    def deleteState(state):
+        """Deletes a saved state (undo brings it back).
+
+        Arguments:
+            state  the state's name"""
+        key = _key(state)
+        del states[key]
+        note(f"deleted state {key!r}")
+
+    def renameState(state, name):
+        """Renames a saved state, keeping its place in the list.
+
+        Arguments:
+            state  the state's name now
+            name   its new name; a state already called that is replaced"""
+        key, new = _key(state), state_name(name)
+        if new == key:
+            return
+        items = [(new if k == key else k, v) for k, v in states.items() if k != new]
+        states.clear()
+        states.update(items)
+        session.emit({"type": "stateRenamed", "old": str(key), "new": str(new), "code": f"loadState({new!r})"})
+        note(f"renamed state {key!r} to {new!r}")
+
     def make_timing(key):
         def setter(v):
             timing[key] = max(0.0, min(1.0, float(v)))
@@ -704,7 +733,7 @@ def install(session):
         session.flush()                  # the display has the live graph first: the right side marks changes from it
         session.emit({"type": "split", "right": str(right), "left": None if left is None else str(left)})
 
-    for fn in (saveState, snapshot, loadState, morph, layoutStates, recenter, getStates, scratch, shownOnly, analyzeStates,
+    for fn in (saveState, snapshot, loadState, morph, layoutStates, recenter, getStates, deleteState, renameState, scratch, shownOnly, analyzeStates,
                sideBySide):
         session.register_command(fn.__name__, fn)
     for key in timing:

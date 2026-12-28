@@ -43,6 +43,8 @@ class Format:
         self.kinds = kinds         # kinds it handles (None: any)
 
     def __call__(self, *fields, **opts):
+        if self.name == "heatmap" and any(isinstance(f, Node) for f in fields):
+            raise GuessError("heatmap draws a matrix (x >> heatmap); to color nodes by distance from a node, use heatMap(node)")
         if fields:
             opts["fields"] = list(fields) + list(opts.get("fields") or [])
         return Format(self.name, self.fn, self.doc, {**self.opts, **opts}, self.kinds)
@@ -467,6 +469,9 @@ def _table(cols, rows, ann=None, rest=()):
     return out
 
 
+P_COLUMNS = ("p", "p-value", "pvalue", "p.value", "Pr(>|z|)")
+
+
 def _records(recs, fields, sort_name, descending, rows):
     """A list of records (a dict per row, as groupStats returns): a column per key."""
     from .session import GROUP_SHOWN
@@ -494,6 +499,8 @@ def _records(recs, fields, sort_name, descending, rows):
             return run_link(plain_text(v), code)
         if items:
             return _cell((plain_text(v) if not isinstance(v, float) else f"{v:.4g}", items))
+        if c in P_COLUMNS and isinstance(v, float) and 0 <= v < 0.0001:
+            return "<0.0001"           # as fit prints it: a p-value too small to show is not 0
         return cell(v)
     rws = [[linked_cell(r, c) for c in cols] for r in recs]
     if sort_name:
@@ -624,7 +631,7 @@ BUILTIN = [
                "(alt.Chart(...) >> inline); other values print as usual", None),
     ("heatmap", lambda ctx, **o: heatmap(ctx, **o), "a matrix as a heatmap under the cell (inline=false: in the dock): "
                 "compareClusters([a, b, c]) >> heatmap; a table of records, a dict of dicts, rows of numbers or "
-                "a 2-D array. heatmap[\"a\", \"b\"] keeps those rows and columns; title=, palette=\"viridis\", "
+                "a 2-D array (heatMap(node) is different: it colors nodes by distance). heatmap[\"a\", \"b\"] keeps those rows and columns; title=, palette=\"viridis\", "
                 "values=false hides the numbers", None),
     ("barchart", lambda ctx, **o: _inline(_barchart, ctx, **o), "a bar chart under the cell (inline=false: in the dock): a bar per group "
                  "(groupBy(dept) >> barchart, linked), per value (dept.distinct), per node (nodes >> barchart[degree]), "

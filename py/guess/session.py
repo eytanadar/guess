@@ -1495,7 +1495,15 @@ class Session:
             return None                   # the object is missing, not misspelt (e.g. no such node)
         close = difflib.get_close_matches(name, [p for p in pool if not p.startswith("_") and p != name],
                                           n=1, cutoff=0.75)
-        return f"'{close[0]}'" if close else None
+        if close:
+            return f"'{close[0]}'"
+        if isinstance(e, NameError) and len(name) >= 4:   # louvain → louvainClusters: a command that starts with it
+            low = name.lower()
+            starts = sorted((k for k, v in self.ns.items() if callable(v) and not k.startswith("_")
+                             and k.lower().startswith(low) and k != name), key=lambda k: (not k.endswith("Clusters"), len(k)))
+            if starts:
+                return f"'{starts[0]}()'"
+        return None
 
     def help_index(self):
         """Commands (name, signature, doc, group) and curated examples for the
@@ -1555,8 +1563,24 @@ class Session:
                 rec["items"] = [["n" if isinstance(x, Node) else "e", x._id] for x in items[:2000]]
             out.append(rec)
         out.sort(key=lambda r: (r["type"] == "function", r["name"].lower()))
-        return {"vars": out, "states": [str(k) for k in self.graph.states if not str(k).startswith("slide:")],
+        keys = [k for k in self.graph.states if not str(k).startswith("slide:")]
+        return {"vars": out, "states": [str(k) for k in keys], "thumbs": [self._state_thumb(k) for k in keys],
                 "styles": list(self.view.styles)}
+
+    def _state_thumb(self, key):
+        """A small picture of a saved state for the Variables panel (kept on the state: it never changes)."""
+        snap = self.graph.states[key]
+        tile = getattr(snap, "_thumb", None)
+        if tile is None:
+            from .clusterview import state_tile
+            tile = state_tile(snap, key, edge_colors=True)
+            del tile["nids"], tile["code"]
+            step = -(-len(tile["edges"]) // 4000)     # at most ~2000 edges in a thumbnail
+            tile["edges"] = [v for k in range(0, len(tile["edges"]), 2 * step) for v in tile["edges"][k:k + 2]]
+            tile["ecolors"] = tile["ecolors"][::step]
+            tile["nodes"] = [round(v, 1) if i % 4 < 3 else v for i, v in enumerate(tile["nodes"])]
+            snap._thumb = tile
+        return tile
 
     def panel_data(self, what, kind="n", ids=None):
         """Data for the page's panels: "table" rows, "fields" summaries or "workspace"."""
@@ -1591,6 +1615,12 @@ class Session:
             return menu_choices(self, kind)
         if what == "states":
             return [str(k) for k in getattr(self.graph, "states", {}) if not str(k).startswith("slide:")]
+        if what == "stateGallery":                  # the open gallery, redrawn when the states changed since kind
+            from .best import state_gallery_tiles
+            sig = str([(str(k), id(v)) for k, v in self.graph.states.items()])
+            if sig == kind:
+                return {"sig": sig}
+            return {"sig": sig, "tiles": state_gallery_tiles(self.graph, **getattr(self, "state_gallery", {}))}
         if what == "stateScene":
             # a saved state as scene records (sideBySide draws it beside the live graph)
             snap = self._state_named(kind)
@@ -3032,6 +3062,15 @@ def _plain_error(e):
         return f"Unknown name '{e.name}'"
     if isinstance(e, KeyError) and e.args:
         return f"No key {e.args[0]!r}"
+    if isinstance(e, TypeError):
+        # install.<locals>.bestCommunication() missing 1 required positional argument: 'target'
+        m = re.match(r"^([\w.]*<locals>\.|\w+\.)?(\w+)\(\) (missing|takes|got) (.*)$", str(e))
+        if m:
+            what = m.group(4).replace(" positional argument", " argument").replace(" keyword argument", " argument")
+            method = m.group(1) and "<locals>" not in m.group(1)      # Field.bin(): help(bin) would be Python's
+            return f"{m.group(2)}() {m.group(3)} {what}" + ("" if method else f" (help({m.group(2)}) lists its arguments)")
+    if isinstance(e, TypeError) and str(e) == "'Field' object is not callable":
+        return "a field is not a command: use it without parentheses (pagerank, not pagerank())"
     if isinstance(e, _PLAIN_ERRORS) and str(e):
         return str(e)
     return f"{type(e).__name__}: {e}" if str(e) else type(e).__name__

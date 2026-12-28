@@ -79,23 +79,26 @@ def _visible(snap):
 def _xy(v):
     w, h = v.get("width", 0.0) or 0.0, v.get("height", 0.0) or 0.0
     return (v.get("x", 0.0) + w / 2, v.get("y", 0.0) + h / 2, max(w, h) or 1.0,
-            colors.to_rgba_int(v.get("color"), (100, 149, 237, 255))[0])
+            colors.to_rgba_int(v.get("color") or "cornflowerblue")[0])     # unset: the default, as drawn
 
 
-def state_tile(snap, key, caption="", prev=None):
+def state_tile(snap, key, caption="", prev=None, edge_colors=False):
     """A film-strip frame: the saved state drawn as saved (its visible nodes where they
     were, in their colors), each node named so pointing at it follows it from frame to
     frame; clicking the frame morphs to the state. prev (the frame before): mark what is
     new since it and leave faint ghosts of the nodes that left."""
     nodes, edges = _visible(snap)
     index = {n._id: k for k, n in enumerate(nodes)}
+    loops = sum(1 for e, v in snap.edges.items() if e._n1 is e._n2 and e._n1._id in index and v.get("visible", True))
     tile = {
-        "label": str(key), "caption": caption or f"{len(nodes)} nodes, {len(edges)} edges",
+        "label": str(key), "caption": caption or f"{len(nodes)} nodes, {len(edges) + loops} edges",
         "nodes": [c for n in nodes for c in _xy(snap.nodes[n])],
         "edges": [c for e in edges for c in (index[e._n1._id], index[e._n2._id])],
         "nids": [n._id for n in nodes], "ids": [],
         "code": f"morph({key!r})",
     }
+    if edge_colors:                       # drawn in their own colors, as in the graph (console pictures)
+        tile["ecolors"] = [colors.to_rgba_int(snap.edges[e].get("color") or "dandelion")[0] for e in edges]
     if prev is not None:
         pn, pe = _visible(prev)
         pn_set, pe_set = set(pn), set(pe)
@@ -103,7 +106,7 @@ def state_tile(snap, key, caption="", prev=None):
         tile["added"] = [k for k, n in enumerate(nodes) if n not in pn_set]
         tile["addedEdges"] = [k for k, e in enumerate(edges) if e not in pe_set]
         tile["ghosts"] = [c for n in gone for c in _xy(prev.nodes[n])[:3]]
-        if not caption:
+        if not caption and (tile["added"] or gone):        # nothing came or went: the plain counts
             tile["caption"] = f"+{len(tile['added'])} −{len(gone)} nodes"
     return tile
 

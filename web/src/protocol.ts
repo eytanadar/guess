@@ -251,6 +251,8 @@ export interface TilesMsg {
            tip?: string[];
            /** the live node behind each drawn node: pointing at one picks it out everywhere */
            nids?: number[];
+           /** each edge's color (0xRRGGBB), for a console picture drawn as the graph is */
+           ecolors?: number[];
            /** code to run when the tile is clicked (a film strip frame: morph to it) */
            code?: string;
            /** the clickable tile's accessible name ("Load state x"), and the saved state it shows */
@@ -388,6 +390,8 @@ export type FromWorker =
   | { type: "gallery"; title: string; items: { state: string; caption: string }[] }
   | { type: "split"; right: string | null; left?: string | null }
   | TilesMsg
+  | { type: "stateRenamed"; old: string; new: string; code: string }
+  | { type: "consoleLog"; name: string; cells: unknown }
   | { type: "timeLimit"; seconds: number }
   | { type: "overviewMap"; on: boolean }
   | { type: "slides"; slides: { note: string }[]; index: number | null }
@@ -486,7 +490,7 @@ export type ToWorker =
   /** help index, field summaries (filters/style panel) or data-table rows */
   /** asking a model for code: the prompt for a request ("ask") or a check of the reply's code ("check") */
   | { type: "ai"; id: number; args: { do: "ask" | "check"; request?: string; code?: string; recent?: string[]; error?: string | null; compact?: boolean } }
-  | { type: "query"; id: number; what: "help" | "fields" | "table" | "hulls" | "workspace" | "timeline" | "suggest" | "summary" | "about" | "statePos" | "states" | "stateScene" | "best" | "fileUses"; kind?: string; ids?: number[] | null };
+  | { type: "query"; id: number; what: "help" | "fields" | "table" | "hulls" | "workspace" | "timeline" | "suggest" | "summary" | "about" | "statePos" | "states" | "stateGallery" | "stateScene" | "best" | "fileUses"; kind?: string; ids?: number[] | null };
 
 export interface DragContext {
   /** circleLayout(): nodes slide around the ring and reorder */
