@@ -144,7 +144,9 @@ def test_waves_and_spell_tables_match_networkdynamic(samp, tmp_path):
     # node spells and an extra column (a time-varying value)
     (tmp_path / "e.tsv").write_text("onset\tterminus\ttail\thead\tweight\n0\t2\ta\tb\t1\n2\t5\ta\tb\t3\n1\tInf\tb\tc\t2\n")
     (tmp_path / "v.csv").write_text("onset,terminus,vertex.id,status\n0,5,a,in\n1,3,c,new\n4,6,c,old\n")
+    s.rec.clear()
     assert s.run(f"makeFromSpells({str(tmp_path / 'e.tsv')!r}, {str(tmp_path / 'v.csv')!r})"), s.rec.of("error")
+    assert "3 edge spells (2 once overlapping and touching spells merge)" in str(s.rec.msgs)
     g = s.graph
     ab = [e for e in g._edges_list() if {e._n1.name, e._n2.name} == {"a", "b"}]
     assert len(ab) == 1 and g.ranges[ab[0]] == [(0, 5)]

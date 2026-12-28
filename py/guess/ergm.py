@@ -4330,6 +4330,12 @@ def _poisson_glm(X, y, theta, fixed, names, ref, iterations=100):
     lgy = np.array([math.lgamma(v + 1) for v in y])
     ll_glm = float(np.sum(y * eta_ - mu - lgy))       # R's logLik(glm)
     k = int(est.sum())
+
+    def poisson_dev(m):
+        return 2 * float(np.sum(np.where(y > 0, y * np.log(np.where(y > 0, y, 1) / m), 0) - (y - m)))
+    # glm's null model: the intercept alone (a constant column, e.g. sum) with the offsets, else the offsets alone
+    icpt = bool(len(y)) and any(np.ptp(c) == 0 and c[0] != 0 for c in Xe.T)
+    mu0 = np.exp(off) * (y.sum() / np.exp(off).sum() if icpt else 1.0)
     notes = [f"Deviance {d:.2f} on {len(y) - k} degrees of freedom; on R's glm scale the log-likelihood is "
              f"{ll_glm:.2f} and AIC {-2 * ll_glm + 2 * k:.2f}.",
              "The log-likelihood is relative to the reference measure (every coefficient 0), as statnet "
@@ -4340,7 +4346,9 @@ def _poisson_glm(X, y, theta, fixed, names, ref, iterations=100):
             "nobs": len(y), "method": f"maximum likelihood (a Poisson regression: the terms are dyad-independent "
                                       f"and linear in the values; exact, by IRLS), {ref.name} reference",
             "samples": None, "observed": X.T @ y, "statnames": names,
-            "fitted": mu, "residuals": resid, "y": y, "deviance": d, "glm_loglik": ll_glm}
+            "fitted": mu, "residuals": resid, "y": y, "deviance": d, "glm_loglik": ll_glm,
+            "glm_aic": -2 * ll_glm + 2 * k, "null_deviance": poisson_dev(mu0), "df_null": len(y) - int(icpt),
+            "df_residual": len(y) - k}
 
 
 CONSTRAINTS = ("edges, degrees, bd(maxout=, maxin=, minout=, minin=), blockdiag(field), blocks(field, levels2=[[a, b]]), "
@@ -4877,6 +4885,9 @@ def install(session):
             fit.fitted = [Row(source=nodes[i], target=nodes[j], value=float(v), fitted=float(m), residual=float(e))
                           for i, j, v, m, e in zip(ii, jj, r["y"], r["fitted"], r["residuals"])]
             fit.deviance = r.get("deviance")
+        for key in ("glm_loglik", "glm_aic", "null_deviance", "df_null", "df_residual"):
+            if key in r:                        # R's glm numbers, for a Poisson fit by IRLS
+                setattr(fit, key, r[key])
         return fit
 
     def missing_dyads(g, nodes, directed, missing):
@@ -5474,8 +5485,10 @@ def install(session):
         row for the null model (every coefficient 0), then one per fit with its
         degrees of freedom and the deviance it explains over the row before,
         its residual degrees of freedom and deviance, and the chi-squared test
-        of the change. Fits of the same network, simplest first. Show it with
-        >> table.
+        of the change. Fits of the same network, simplest first. Poisson
+        fits with terms linear in the values (fit as a Poisson regression)
+        start from glm's null model instead, the intercept alone, as R's
+        anova of the glm. Show it with >> table.
 
         Arguments:
             fits  one or more ergm(...) fits (or a list of them)
@@ -5494,6 +5507,18 @@ def install(session):
         n = fits[0].nobs
         if any(f.nobs != n for f in fits):
             raise GuessError("anova compares fits of the same dyads: these have different numbers of them")
+        if all(getattr(f, "null_deviance", None) is not None for f in fits):
+            # Poisson regressions (fit by IRLS): glm's analysis of deviance, from the intercept-only model
+            rows = [Row(model="NULL", df=None, deviance=None, resid_df=fits[0].df_null,
+                        resid_deviance=round(fits[0].null_deviance, 2), p=None)]
+            prev_dev, prev_df = fits[0].null_deviance, fits[0].df_null
+            for k, f in enumerate(fits):
+                dev, df = prev_dev - f.deviance, prev_df - f.df_residual
+                rows.append(Row(model=f"model {k + 1}" if len(fits) > 1 else "model", df=df, deviance=round(dev, 2),
+                                resid_df=f.df_residual, resid_deviance=round(f.deviance, 2),
+                                p=chi2_p(dev, df) if df > 0 else None))
+                prev_dev, prev_df = f.deviance, f.df_residual
+            return Rows(rows, to_format(session, "table"))
         # binary: the null model makes every dyad a coin flip; valued fits' log-likelihoods are relative to theirs
         null = 0.0 if getattr(fits[0], "reference", None) else -n * math.log(2)
         rows = [Row(model="NULL", df=None, deviance=None, resid_df=n, resid_deviance=round(-2 * null, 2), p=None)]

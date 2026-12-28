@@ -236,3 +236,9 @@ def test_poisson_with_linear_terms_is_a_glm():
     first = f.fitted[0]
     assert len(f.fitted) == 77 * 76 // 2 and first["fitted"] == pytest.approx(2487.029, abs=1e-3)
     assert first["residual"] == pytest.approx(219.9086, abs=1e-3)
+    # R: m$null.deviance, m$df.null, m$df.residual, logLik(m), AIC(m); anova(m): NULL 2925 93379801, x 1 28199861
+    assert f.null_deviance == pytest.approx(93379800.5743, rel=1e-9) and (f.df_null, f.df_residual) == (2925, 2924)
+    assert f.glm_loglik == pytest.approx(-32591563.7104, rel=1e-9) and f.glm_aic == pytest.approx(65183131.4207, rel=1e-9)
+    null, model = list(s.ns["anova"](f))
+    assert (null["resid_df"], null["resid_deviance"]) == (2925, pytest.approx(93379800.57))
+    assert (model["df"], model["deviance"], model["resid_deviance"]) == (1, pytest.approx(28199860.63), pytest.approx(65179939.95))

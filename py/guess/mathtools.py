@@ -439,7 +439,8 @@ def install(session):
                 sc.set(n, d)
         wrong = sum(pred[i] != lab[i] for i in tr)
         print(f"training error {wrong / len(tr):.4g} ({wrong} of {len(tr)} known nodes); {len(nsv)} support vectors; "
-              f"{len(nodes) - len(tr)} nodes predicted")
+              + (f"{len(nodes) - len(tr)} nodes predicted" if len(nodes) > len(tr)
+                 else "every node has a value: fitted values only"))
         return out
 
     def plotSpectrum(matrix="laplacian"):

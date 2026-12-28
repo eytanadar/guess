@@ -476,8 +476,10 @@ def install(session):
                 if k not in skip and r[k].strip():
                     timed(e, k.replace(".", "_"), _cell(r[k]), sp)
         session.scene()
+        merged = sum(len(g.ranges[e]) for e in edges.values())
         note(f"loaded {len(g._nodes_list())} nodes, {len(edges)} edges, {len(erows)} edge spells"
-              + (f", {len(vrows)} node spells" if vrows else ""))
+             + (f" ({merged} once overlapping and touching spells merge)" if merged != len(erows) else "")
+             + (f", {len(vrows)} node spells" if vrows else ""))
 
     def makeFromWaves(waves, start=0):
         """Combine several networks (panel waves) into one dynamic network,

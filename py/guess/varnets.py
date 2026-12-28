@@ -440,7 +440,10 @@ def nodewise_network(X, gamma, kinds):
 
 # ---- high-dimensional GGMs (more variables than rows), as huge ---------------
 
-def huge_lambdas(S, nlambda=10, ratio=0.1):
+NLAMBDA = 10
+
+
+def huge_lambdas(S, nlambda=NLAMBDA, ratio=0.1):
     """huge's path: nlambda log-spaced values from the largest off-diagonal
     correlation (an empty graph) down to ratio of it."""
     top = np.abs(S - np.diag(np.diag(S))).max()
@@ -595,9 +598,12 @@ def fit_network(X, opts, strict=True):
     if method == "mb" or opts.get("select") in ("stars", "ric"):
         lams = huge_lambdas(S)
         if opts["select"] == "stars":
-            lam = lams[stars(X, method, lams, opts["correlation"], seed=opts["seed"])[0]]
+            k = stars(X, method, lams, opts["correlation"], seed=opts["seed"])[0]
+            lam = lams[k]
         else:
-            lam = ric(X, seed=opts["seed"])
+            k, lam = None, ric(X, seed=opts["seed"])
+        if strict:                              # the network itself, not a resample: report the choice
+            opts["lambda"], opts["index"] = float(lam), k
         return next(huge_path(S, method, [lam]))[1]
     if method == "glasso":
         return ebic_glasso(S, len(X), gamma, opts["threshold"], opts["refit"])[0]
@@ -843,7 +849,9 @@ def install(session):
                          stay stable over subsamples; Liu, Roeder and Wasserman
                          2010) or "ric" (mb's default: the amount that keeps
                          shuffled, unrelated data empty); "stars" and "ric" use
-                         huge's path, with more variables than rows allowed
+                         huge's path, with more variables than rows allowed,
+                         and print the chosen lambda (stars: its place on the
+                         path, as huge's opt.index)
             fdr          correlation and partial1: the false discovery rate an
                          edge must beat
             seed         random seed for stars' subsamples and ric's shuffles
@@ -893,6 +901,9 @@ def install(session):
         session.scene()
         how = (f", BH q < {fdr}" if tested else f", {select}" if method == "mb" or select != "ebic"
                else f", gamma {opts['gamma']}" if method != "pcor" else "")
+        if "lambda" in opts:
+            how += f" lambda {opts['lambda']:.4g}" + (f", {opts['index'] + 1} of {NLAMBDA} on the path"
+                                                       if opts["index"] is not None else "")
         print(f"{len(use)} variables, {len(X)} rows, {len(a)} edges ({method}{how}; "
               f"{int((P[a, b] < 0).sum())} negative)")
 

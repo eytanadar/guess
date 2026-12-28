@@ -474,7 +474,7 @@ and Unix `.Z` files aren't read: unpack those first.
 | `.csv`, `.tsv` | edge table, node table, adjacency matrix or list (as Gephi reads them) | `makeFromCSV("edges.csv", "nodes.csv")` |
 | `.txt` | an edge list split by spaces (`a b` or `a b weight` per line, `#` comments; SNAP), or any of the above | `makeFromFile("edges.txt")` |
 | `.xpt` | SAS transport file (version 5): read as a table, edges or node fields | `makeFromCSV("nodes.xpt", id="row")` |
-| `.rda`, `.RData`, `.rds` | R's saved data: an igraph object, a statnet network (networkDynamic's spells as ranges, its time-varying attributes as timed fields), a list of networks (side by side, named in the node field `network`) or a square matrix; a data frame comes back as a table | `makeFromRData("f.rda", "net")` |
+| `.rda`, `.RData`, `.rds` | R's saved data: an igraph object, a statnet network (networkDynamic's spells as ranges, its time-varying attributes as timed fields), a list of networks (side by side, named in the node field `network`) or a square matrix; a data frame comes back as a table (`edges=true`: an edge list) | `makeFromRData("f.rda", "net")` |
 | `.guess` | a saved GUESS session | `makeFromSession("s.guess")` |
 | `.py` | a Gython script (it runs) | `execfile("s.py")` |
 | `.png`, `.jpg`, … | an image, for a background or node images | `setBackgroundImage("map.png")` |
@@ -644,7 +644,9 @@ A note after loading lists what was renamed, hidden or will be recomputed.
   statnet's networks. A square matrix is an adjacency matrix, directed
   unless it is symmetric; `directed=false` reads an asymmetric 0/1 matrix as
   undirected (a tie when either cell is nonzero, igraph's `mode="max"`), and
-  `directed=true` keeps a symmetric one directed.
+  `directed=true` keeps a symmetric one directed. A data frame comes back as
+  a table; `edges=true` reads it as an edge list instead, its first two
+  columns named from/to, V1/V2, ego/alter, ... (or Source and Target).
 - **Excel** workbooks (`.xlsx`) open the same way: `makeFromExcel("data.xlsx")`
   reads an edge sheet (or a matrix or list), and a node sheet with `Id` when
   there is one; `sheet=` and `nodes=` choose the sheets. `makeFromCSV` hands
@@ -1688,8 +1690,8 @@ R's blockmodels Bernoulli model, and its `.loglik` is the same number; it
 finishes with variational EM (Daudin, Picard and Robin 2008), which also
 gives each node's chance of belonging to each group in `.memberships`, the
 largest of them in the node field `sbm_class_p`, and the integrated
-classification likelihood in `.icl` (higher is better when comparing
-numbers of groups).
+classification likelihood in `.icl`, computed as blockmodels does (higher
+is better when comparing numbers of groups).
 `nonBacktrackingClusters()` is spectral clustering with the
 non-backtracking matrix (Krzakala et al. 2013). Unlike the adjacency or
 Laplacian spectra it keeps working in sparse networks, and the number of its
@@ -3814,7 +3816,8 @@ blockDensity(dept, permutations=200)
 - *Whole-network statistics (CUG tests).* `cugTest(measure)` compares a
   statistic (transitivity, clustering, reciprocity, centralization, path
   length, E-I index with `field=`, or a function of a networkx graph) with
-  random networks of the same density and of the same degrees.
+  random networks of the same density and of the same degrees. In a directed
+  network transitivity and clustering follow direction.
 - *Node-level tests.* `nodeTTest(y, group)` compares two groups' means,
   `nodeAnova(y, group)` several groups (F and r²), and
   `nodeRegression(y, [x1, ...])` regresses a node field on others. The

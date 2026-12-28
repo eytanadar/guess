@@ -510,18 +510,20 @@ def test_block_model_fit_lfr_core_periphery_and_ranks():
 #   Z <- sbm$memberships[[2]]$Z; apply(Z, 1, which.max)   # n0 n1 n2 n32 n33 apart; min max-prob 0.9758
 #   sbm$model_parameters[[2]]$pi               # 0.0476 0.3680 / 0.3680 0.4937
 #   profile log-likelihood of that partition   # -179.3892
-# R's ICL is the expected complete log-likelihood under its memberships; GUESS's uses the most
-# likely groups (Daudin et al. 2008), so they differ by about 1
+# ICL: the expected complete log-likelihood under the memberships (floored at about 1/(10n), as
+# blockmodels' are), less the penalty. At 3 groups GUESS keeps a different partition (higher profile
+# likelihood, lower ICL), so only 1, 2 and 4 are compared
 def test_sbm_plain_model_memberships_pi_icl():
     s = _s()
     assert s.run("makeSample('karate')"), s.rec.of("error")
     r = ev(s, "sbmClusters(2, degreeCorrected=false, restarts=5)")
-    assert abs(r.loglik - (-179.3892)) < 1e-3 and abs(r.icl - (-206.0553)) < 1.5
+    assert abs(r.loglik - (-179.3892)) < 1e-3 and abs(r.icl - (-206.0553)) < 1e-2
     assert ev(s, "sorted(n.name for n in g.nodes if n.sbm_class == 1)") == ["n0", "n1", "n2", "n32", "n33"]
     assert np.allclose(r.sizes, [29 / 34, 5 / 34]) and np.allclose(r.pi, [[0.0476, 0.368], [0.368, 0.4937]], atol=0.01)
     assert ev(s, "min(n.sbm_class_p for n in g.nodes)") > 0.97 and abs(sum(next(iter(r.memberships.values()))) - 1) < 1e-9
-    icl = [ev(s, f"sbmClusters({k}, degreeCorrected=false, restarts=5).icl") for k in (1, 2, 3)]
-    assert abs(icl[0] - (-229.3670)) < 1e-3 and icl[1] > icl[2] and icl[1] > icl[0]
+    icl = [ev(s, f"sbmClusters({k}, degreeCorrected=false, restarts=20).icl") for k in (1, 2, 3, 4)]
+    assert np.allclose([icl[0], icl[1], icl[3]], [-229.3670, -206.0553, -218.3212], atol=1e-2), icl
+    assert icl[1] > icl[2]
     assert ev(s, "sbmClusters(2).icl") is None                     # degree-corrected: no ICL
     assert s.run("makeBlockModel([5, 0, 5], 0.9, 0.1, layout=false)"), s.rec.of("error")
     assert ev(s, "sorted({n.block for n in g.nodes})") == [0, 2]
@@ -650,3 +652,17 @@ def test_story_peek_draws_a_faded_step_and_reduced_motion_jumps():
     assert s.run("k = [0]\ndef up():\n    k[0] += 1\n\nt = everyPaced(up, steps=30)"), s.rec.of("error")
     assert ev(s, "k[0]") == 30 and not ev(s, "t.running")
     assert not [m for m in s.rec.of("ui") if m.get("op") == "timer"]
+
+
+# R, edges of makeForestFire(40, seed=1) as from,to (1-based), A its adjacency:
+#   S <- A + t(A); d <- rowSums(S); bi <- diag(A %*% A); cyc <- diag(S %*% S %*% S)
+#   den <- 2 * (d * (d - 1) - 2 * bi); mean(ifelse(den > 0, cyc / den, 0))   # 0.196677 (Fagiolo)
+#   sna::gtrans(A, mode = "digraph", measure = "weak")                        # 0.368932
+# (the SAND book's macaque: clust_coef_dir 0.55011, which cugTest("clustering") now reports too)
+def test_cug_clustering_follows_direction():
+    s = _s()
+    assert s.run("makeForestFire(40, seed=1, layout=false)"), s.rec.of("error")
+    for m, r in (("clustering", 0.196677), ("transitivity", 0.368932)):
+        assert abs(ev(s, f"cugTest('{m}', models=['density'], samples=5).value")[0]["observed"] - r) < 1e-4, m
+    assert abs(ev(s, "averageClustering(directed=true)") - 0.196677) < 1e-6
+    assert abs(ev(s, "transitivity(directed=true)") - 0.368932) < 1e-6

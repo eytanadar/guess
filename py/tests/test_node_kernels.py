@@ -38,7 +38,8 @@ def test_fitted_classes_match_ksvm(kernel, C, wrong, nsv, capsys):
     s = karate()
     s.ns["classifyNodes"]("club", kernel, C=C)
     assert [n.name for n in s.graph.nodes if n.club_svm != n.club] == wrong
-    assert f"{nsv} support vectors" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert f"{nsv} support vectors" in out and "every node has a value: fitted values only" in out
 
 
 def test_predicts_the_unknown_nodes():

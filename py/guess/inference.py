@@ -64,6 +64,23 @@ CUG_MEASURES = ("transitivity", "clustering", "reciprocity", "degreeAssortativit
                 "diameter", "components", "centralization", "eiIndex", "assortativity")
 
 
+def _directed_triangles(G, kind):
+    """Directed "transitivity" (the share of two-step paths i -> j -> k, i != k, closed by i -> k, as
+    transitivity(directed=true)) or "clustering" (Fagiolo's mean, as averageClustering(directed=true))
+    of a simple networkx DiGraph."""
+    import networkx as nx
+    if kind == "clustering":
+        return nx.average_clustering(G) if len(G) else 0.0
+    total = closed = 0
+    for j in G:
+        for i in G.pred[j]:
+            for k in G.succ[j]:
+                if k != i:
+                    total += 1
+                    closed += G.has_edge(i, k)
+    return closed / total if total else 0.0
+
+
 def _cug_measure(nx, measure, val, directed):
     """The statistic cugTest compares, as a function of a networkx graph."""
     if callable(measure):
@@ -106,8 +123,13 @@ def _cug_measure(nx, measure, val, directed):
         d = paths(G)
         return float(max(d)) if d else None
 
-    fns = {"transitivity": lambda G: igr.transitivity(und(G)),
-           "clustering": lambda G: igr.average_clustering(und(G)),
+    def tri(G, kind):
+        if not directed:
+            return (igr.transitivity if kind == "transitivity" else igr.average_clustering)(G)
+        return _directed_triangles(G, kind)
+
+    fns = {"transitivity": lambda G: tri(G, "transitivity"),
+           "clustering": lambda G: tri(G, "clustering"),
            "reciprocity": lambda G: nx.overall_reciprocity(G) if directed else 1.0,
            "degreeAssortativity": lambda G: nx.degree_assortativity_coefficient(G),
            "averagePathLength": avg, "diameter": diam, "components": components,
@@ -137,12 +159,24 @@ def _cug_igraph(m, vals, directed):
         n = len(d)
         return float((d.max() - d).sum() / ((n - 1) * (n - 2))) if n > 2 else None
 
+    def digraph(H):
+        G = __import__("networkx").DiGraph()
+        G.add_nodes_from(range(H.vcount()))
+        G.add_edges_from(H.get_edgelist())
+        return G
+
     def transitivity(H):
-        t = und(H).transitivity_undirected()
+        if directed:
+            return _directed_triangles(digraph(H), "transitivity")
+        t = H.transitivity_undirected()
         return 0.0 if math.isnan(t) else t      # networkx: 0 without triangles
 
-    fns = {"transitivity": transitivity,
-           "clustering": lambda H: und(H).transitivity_avglocal_undirected(mode="zero"),
+    def clustering(H):
+        if directed:
+            return _directed_triangles(digraph(H), "clustering")
+        return H.transitivity_avglocal_undirected(mode="zero")
+
+    fns = {"transitivity": transitivity, "clustering": clustering,
            "reciprocity": lambda H: H.reciprocity() if directed else 1.0,
            "degreeAssortativity": lambda H: H.assortativity_degree(directed=directed),
            "averagePathLength": lambda H: H.average_path_length(directed=directed, unconn=True) if H.ecount() else None,
@@ -420,10 +454,14 @@ def install(session):
         parallel edges count once.
 
         Arguments:
-            measure  "transitivity", "clustering" (average local),
+            measure  "transitivity", "clustering" (average local; both
+                     follow direction in a directed network, as
+                     transitivity(directed=true) and averageClustering(
+                     directed=true)), "centralization" (Freeman's, of
+                     degree, direction ignored),
                      "reciprocity", "degreeAssortativity", "averagePathLength"
                      and "diameter" (over pairs that can reach each other),
-                     "components", "centralization" (Freeman's, of degree), or
+                     "components", or
                      with field: "eiIndex" and "assortativity" (the nodes keep
                      their values, the edges move). A function works too: it
                      gets a networkx graph and returns a number

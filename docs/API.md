@@ -237,8 +237,10 @@ The analysis of deviance of one or more ergm fits, as R's anova: a
 row for the null model (every coefficient 0), then one per fit with its
 degrees of freedom and the deviance it explains over the row before,
 its residual degrees of freedom and deviance, and the chi-squared test
-of the change. Fits of the same network, simplest first. Show it with
->> table.
+of the change. Fits of the same network, simplest first. Poisson
+fits with terms linear in the values (fit as a Poisson regression)
+start from glm's null model instead, the intercept alone, as R's
+anova of the glm. Show it with >> table.
 
 **Arguments**
 
@@ -1493,7 +1495,7 @@ parallel edges count once.
 
 **Arguments**
 
-- `measure`: "transitivity", "clustering" (average local), "reciprocity", "degreeAssortativity", "averagePathLength" and "diameter" (over pairs that can reach each other), "components", "centralization" (Freeman's, of degree), or with field: "eiIndex" and "assortativity" (the nodes keep their values, the edges move). A function works too: it gets a networkx graph and returns a number
+- `measure`: "transitivity", "clustering" (average local; both follow direction in a directed network, as transitivity(directed=true) and averageClustering( directed=true)), "centralization" (Freeman's, of degree, direction ignored), "reciprocity", "degreeAssortativity", "averagePathLength" and "diameter" (over pairs that can reach each other), "components", or with field: "eiIndex" and "assortativity" (the nodes keep their values, the edges move). A function works too: it gets a networkx graph and returns a number
 - `models`: which random networks to compare with, each on the same nodes: "density" (the same number of edges, placed at random, G(n, m)) and/or "degrees" (every node keeps its degree, edges rewired by swaps)
 - `field`: the node field for "eiIndex" and "assortativity"
 - `samples`: random networks drawn per model
@@ -3169,7 +3171,7 @@ kernel), the documentation is printed.
 
 **Arguments**
 
-- `obj`: a command (its documentation is shown) or a field (its type and default are printed); default: open the help browser
+- `obj`: a command or its name (its documentation is shown) or a field (its type and default are printed); default: open the help browser
 - `console`: true also prints a command's documentation in the console
 
 Example: help(colorize)
@@ -4315,13 +4317,13 @@ networkStability() then tests how far to trust it. Methods:
 - `refit`: glasso: true refits the chosen edges without shrinking
 - `binarize`: for ising: values above this number become 1, the rest 0 (default: the columns are already 0/1)
 - `id`: a column naming each row, left out of the data (default: a column named id, if any)
-- `select`: glasso and mb: how much to shrink. "ebic" (glasso's default, as qgraph), "stars" (the amount at which edges stay stable over subsamples; Liu, Roeder and Wasserman 2010) or "ric" (mb's default: the amount that keeps shuffled, unrelated data empty); "stars" and "ric" use huge's path, with more variables than rows allowed
+- `select`: glasso and mb: how much to shrink. "ebic" (glasso's default, as qgraph), "stars" (the amount at which edges stay stable over subsamples; Liu, Roeder and Wasserman 2010) or "ric" (mb's default: the amount that keeps shuffled, unrelated data empty); "stars" and "ric" use huge's path, with more variables than rows allowed, and print the chosen lambda (stars: its place on the path, as huge's opt.index)
 - `fdr`: correlation and partial1: the false discovery rate an edge must beat
 - `seed`: random seed for stars' subsamples and ric's shuffles
 
 Example: makeFromPartialCorrelations("survey.csv")
 
-### `makeFromRData(filename, name=None, directed=None)`
+### `makeFromRData(filename, name=None, directed=None, edges=False)`
 
 Replace the current graph with a network saved by R (save() or
 saveRDS(): .rda, .RData, .rds), without R: an igraph object (the
@@ -4333,13 +4335,15 @@ makeSnapshots), a list of networks side by side with the node field
 network naming each one's network (for ergm(..., networks=network);
 names become "network:name"), or a square matrix as an adjacency
 matrix (sna's; values other than 1 in weight). A data frame, or a matrix that
-isn't square (RSiena's s50a), is returned as a table instead (the graph stays). Lists the file's objects.
+isn't square (RSiena's s50a), is returned as a table instead (the graph stays), unless edges=true.
+Lists the file's objects.
 
 **Arguments**
 
 - `filename`: path of the R data file
 - `name`: which object to read (default: the first network, else the first list of networks, else the first square matrix, else the first data frame)
-- `directed`: for a matrix: true reads it as directed, false as undirected (a tie when either cell is nonzero, as igraph's mode="max"); default: directed unless the matrix is symmetric
+- `directed`: for a matrix: true reads it as directed, false as undirected (a tie when either cell is nonzero, as igraph's mode="max"); default: directed unless the matrix is symmetric; for edges=true, true makes the edges directed
+- `edges`: true reads a data frame (or a matrix that isn't square) as an edge list, as makeFromCSV reads one: the first two columns named from/to, V1/V2, ego/alter, ... (or columns Source and Target) hold the edges, the others become edge fields
 
 Example: makeFromRData("flo.rda", "flomarriage")
 Example: makeFromRData("Ecoli.data.rda", "regDB.adj", directed=False)

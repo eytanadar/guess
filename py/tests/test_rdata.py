@@ -101,3 +101,19 @@ def test_igraph_graphml_names_spaces_and_na():
     g = s.graph
     assert (len(g._nodes), len(g._edges)) == (34, 78) and "name_" not in g.node_schema
     assert ev(s, "v1.club") == " A" and ev(s, "v5.club") is None and ev(s, "v2.score") == 1
+
+
+# R: calls <- data.frame(from = c("a", "a", "b", "c"), to = c("b", "c", "c", "d"), weight = c(2, 1, 3.5, 1),
+#                        kind = factor(c("x", "y", "x", "x")))
+#    pairs <- data.frame(V1 = c(1, 2, 3), V2 = c(2, 3, 1))
+#    save(calls, pairs, file = "edge-frames.rda", version = 2)
+def test_data_frame_as_edges():
+    s = _s()
+    f = str(RDA.parent / "edge-frames.rda")
+    assert s.run(f"makeFromRData({f!r}, 'calls', edges=true)"), s.rec.of("error")
+    assert ev(s, "[(e.getNode1().name, e.getNode2().name, e.weight, e.kind) for e in g.edges]") == [
+        ("a", "b", 2.0, "x"), ("a", "c", 1.0, "y"), ("b", "c", 3.5, "x"), ("c", "d", 1.0, "x")]
+    assert s.run(f"makeFromRData({f!r}, 'pairs', edges=true, directed=true)"), s.rec.of("error")
+    assert ev(s, "sorted((e.getNode1().name, e.getNode2().name, e.directed) for e in g.edges)") == [
+        ("1", "2", True), ("2", "3", True), ("3", "1", True)]
+    assert len(ev(s, f"makeFromRData({f!r}, 'calls')")) == 4                  # without edges=: the rows

@@ -712,10 +712,11 @@ def install(session):
     def _sbm_vem(A, grp, k, iters=200):
         """Variational EM for the Bernoulli block model (Daudin, Picard and Robin 2008) from the
         partition grp: (membership probabilities tau, group shares alpha, block probabilities Pi,
-        ICL from the most likely groups)."""
+        ICL)."""
         import numpy as np
         n = len(A)
         off = 1 - np.eye(n)
+        floor = 1 / (10 * n - 1)
         tau = np.full((n, k), 1e-6)
         tau[np.arange(n), grp] = 1
         tau /= tau.sum(1, keepdims=True)
@@ -731,17 +732,16 @@ def install(session):
                 S = A @ tau @ (lP - lQ).T + off @ tau @ lQ.T + np.log(alpha)
                 new = np.exp(S - S.max(1, keepdims=True))
                 new /= new.sum(1, keepdims=True)
+                new = np.maximum(new, floor)           # as R's blockmodels: no membership below about 1/(10n)
+                new /= new.sum(1, keepdims=True)
                 done = np.abs(new - tau).max() < 1e-10
                 tau = new
                 if done:
                     break
-        lab = tau.argmax(1)
-        H = np.eye(k)[lab]
-        nr = H.sum(0)
-        # ICL (Daudin et al. 2008, section 4.2): the complete log-likelihood at the most likely groups,
+        # ICL as R's blockmodels: the expected complete log-likelihood under the memberships tau,
         # less (Q(Q+1)/2) log(n(n-1)/2) / 2 for Pi and (Q-1) log(n) / 2 for alpha
-        comp = float(_sbm_terms(H.T @ A @ H, nr, True).sum() / 2
-                     + sum(c * np.log(c / n) for c in nr if c > 0))
+        TA, TO = tau.T @ A @ tau, tau.T @ off @ tau
+        comp = float(np.sum(TA * np.log(Pi) + (TO - TA) * np.log1p(-Pi)) / 2 + np.sum(tau @ np.log(alpha)))
         icl = comp - k * (k + 1) / 4 * np.log(n * (n - 1) / 2) - (k - 1) / 2 * np.log(n)
         return tau, alpha, Pi, icl
 

@@ -122,6 +122,16 @@ def test_more_variables_than_rows(tmp_path):
     assert all(x.qvalue < 0.05 and x.pvalue <= x.qvalue for x in e)
 
 
+# R: out <- huge(X, method="mb"); set.seed(1); huge.select(out, criterion="stars")   opt.index 3, opt.lambda 0.430437
+def test_stars_prints_the_chosen_lambda(tmp_path):
+    f = tmp_path / "hub.csv"
+    np.savetxt(f, _hub_data(), delimiter=",", header=",".join(f"g{i}" for i in range(30)), comments="")
+    from tests.test_small_batch import _s as session
+    s = session()
+    assert s.run(f"makeFromPartialCorrelations({str(f)!r}, method='mb', select='stars')"), s.rec.of("error")
+    assert "stars lambda 0.4304, 3 of 10 on the path" in "".join(m["text"] for m in s.rec.of("text"))
+
+
 # fblog-style check of the exact AUC: the hold-out AUC no longer depends on which methods are asked for,
 # and equals the AUC over every pair never linked, computed directly
 def test_evaluate_links_auc_is_exact():

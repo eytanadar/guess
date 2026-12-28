@@ -84,7 +84,7 @@ def install(session):
         note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (Gephi)")
 
     @cmd
-    def makeFromRData(filename, name=None, directed=None):
+    def makeFromRData(filename, name=None, directed=None, edges=False):
         """Replace the current graph with a network saved by R (save() or
         saveRDS(): .rda, .RData, .rds), without R: an igraph object (the
         vertex attribute name as node names, other attributes as fields), a
@@ -95,7 +95,8 @@ def install(session):
         network naming each one's network (for ergm(..., networks=network);
         names become "network:name"), or a square matrix as an adjacency
         matrix (sna's; values other than 1 in weight). A data frame, or a matrix that
-        isn't square (RSiena's s50a), is returned as a table instead (the graph stays). Lists the file's objects.
+        isn't square (RSiena's s50a), is returned as a table instead (the graph stays), unless edges=true.
+        Lists the file's objects.
 
         Arguments:
             filename  path of the R data file
@@ -105,7 +106,13 @@ def install(session):
             directed  for a matrix: true reads it as directed, false as
                       undirected (a tie when either cell is nonzero, as
                       igraph's mode="max"); default: directed unless
-                      the matrix is symmetric
+                      the matrix is symmetric; for edges=true, true makes
+                      the edges directed
+            edges     true reads a data frame (or a matrix that isn't
+                      square) as an edge list, as makeFromCSV reads one:
+                      the first two columns named from/to, V1/V2, ego/alter,
+                      ... (or columns Source and Target) hold the edges,
+                      the others become edge fields
 
         Example: makeFromRData("flo.rda", "flomarriage")
         Example: makeFromRData("Ecoli.data.rda", "regDB.adj", directed=False)"""
@@ -140,7 +147,19 @@ def install(session):
         if what == "frame":
             from .outformats import Rows, to_format
             rows = rdata.table_rows(obj) if "data.frame" in obj.classes else rdata.matrix_rows(obj)
-            return Rows(rows, to_format(session, "table"))
+            if not edges:
+                return Rows(rows, to_format(session, "table"))
+            head = [c for c in (rows[0] if rows else {}) if c != "row"]
+            cell = lambda v: "" if v is None else str(int(v)) if isinstance(v, float) and v.is_integer() else str(v)  # noqa: E731
+            table = [head] + [[cell(r[c]) for c in head] for r in rows]
+            if gexf.rows_kind(table)[0] != "edges":
+                raise GuessError(f"{name}: name the edge columns from and to (or Source and Target) to read it as "
+                                 f"edges (columns: {', '.join(head)})")
+            g.clear()
+            _k, _nn, ne = gexf.read_csv(g, None, bool(directed), rows=table)
+            session.scene()
+            print(f"loaded {len(g._nodes)} nodes, {ne} edges from {name} in {base} (R data frame)")
+            return
         if what is None:
             raise GuessError(f"{name} is {rdata.what(obj)}: makeFromRData reads networks, lists of networks, square matrices and data frames")
         g.clear()
@@ -1619,14 +1638,18 @@ def install(session):
         kernel), the documentation is printed.
 
         Arguments:
-            obj      a command (its documentation is shown) or a field
-                     (its type and default are printed); default: open the
-                     help browser
+            obj      a command or its name (its documentation is shown) or a
+                     field (its type and default are printed); default: open
+                     the help browser
             console  true also prints a command's documentation in the
                      console
 
         Example: help(colorize)"""
         import sys
+        if isinstance(obj, str):                            # help("colorize") as help(colorize)
+            if obj not in session.ns:
+                raise GuessError(f"no command or field named {obj!r}")
+            obj = session.ns[obj]
         if obj is None:
             session.emit({"type": "help", "topic": None})
             print("Help is open beside the graph: search commands and examples, or "

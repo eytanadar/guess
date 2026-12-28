@@ -100,6 +100,10 @@ def test_table_command_and_help_message(s):
     s.rec.clear()
     s.run("help(colorize)")
     assert s.rec.of("help")[-1]["topic"] == "colorize"
+    s.rec.clear()
+    s.run('help("makeWattsStrogatz")')                               # a quoted name: the command, not str
+    assert s.rec.of("help")[-1]["topic"] == "makeWattsStrogatz"
+    assert not s.run('help("noSuchCommand")')
 
 
 def test_field_value_output_links_elements_with_that_value(s):
