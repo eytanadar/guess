@@ -2175,7 +2175,7 @@ pieChart([indegree, outdegree])     # each node becomes a pie of several fields
 Node.shares = ''                    # or give each node its own list of values
 v1.shares = [12, 21, 12]
 pieChart(shares, labels=['A', 'B', 'C'])
-pieNeighbors(dept)                  # a pie of the neighbors' departments (also View → Nodes as pies)
+pieNeighbors(dept)                  # a pie of the neighbors' departments (also Groups → Neighbors as pies)
 removePies()
 dept >> bundle                      # bundle edges that run between the same groups
 removeBundles()
@@ -5775,7 +5775,7 @@ useful.
 | hover a node or edge in the console output | highlight it in the graph; click to select and zoom to it |
 | hover a node, a table row, a legend row or a chart bar | mark everywhere else it appears: console output, table rows, legend rows and chart bars |
 | View → Overview map | a small map of the whole graph in the bottom-right corner, with a box around the part in view: click or drag in the map to move there, scroll over it to zoom. Useful for finding your way around a large graph while zoomed in (off until you turn it on; remembered). `overviewMap()` and `overviewMap(false)` do the same from code |
-| View → Hover lines | while hovering, also draw lines joining the names in the console output, and chart marks (bars, slices, dots, ribbons), to their nodes and edges in the graph (off until you turn it on; remembered). Pointing at a bar joins it to its nodes; pointing at a node joins it to the bar that holds it. Lines sharing an end are bundled; Edit → Settings → Appearance → Hover lines sets bundling, the line (dashed, dotted, solid, dash-dot), its width and color |
+| View → Hover lines | while hovering, also draw lines joining the names in the console output, and chart marks (bars, slices, dots, ribbons), to their nodes and edges in the graph (off until you turn it on; remembered; holding Shift shows them while it is held). Pointing at a bar joins it to its nodes; pointing at a node joins it to the bar that holds it. Lines sharing an end are bundled; Edit → Settings → Appearance → Hover lines sets bundling, the line (dashed, dotted, solid, dash-dot), its width and color |
 
 ![Hover lines: pointing at the list sortBy(degree)[-8:] joins it to its eight nodes, bundled where they leave the text.](img/hoverlines.png)
 
