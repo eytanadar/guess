@@ -187,6 +187,7 @@ FIXED = {
     "spectrum.matrix": ["laplacian", "normalized", "adjacency"],
     "kernelMatrix.kernel": ["laplacian", "diffusion", "regularized"],
     "classifyNodes.kernel": ["laplacian", "diffusion", "regularized"],
+    "classifyNodes.method": ["svm", "diffusion", "pagerank", "propagation", "knn"],
     "project.method": ["count", "jaccard", "newman", "sri", "hwi"],
     "cocitation.method": ["count", "salton"],
     "bibliographicCoupling.method": ["count", "salton"],
@@ -237,14 +238,16 @@ FIXED = {
     "flowBetweenness.measure": ["raw", "norm", "frac"],
     "consensus.method": ["central.graph", "single.reweight", "PCA.reweight", "LAS.intersection", "LAS.union", "OR.row", "OR.col"],
     "bbnam.model": ["actor", "pooled", "fixed"],
+    "dendrogramScore.measure": ["dasgupta", "cost", "tsd"],
     "hierarchicalClusters.similarity": ["structural", "rege", "hops"],
     "hierarchicalClusters.linkage": ["average", "single", "complete"],
+    "embed.method": ["node2vec", "spectral", "svd", "gsvd", "random"],
     "simplify.combine": ["sum", "max", "min", "mean", "first"],
     "useModel.model": None,                           # depends on the provider; left to useModel's own help
 }
 
 # parameters that name an existing field, given as text: offer the graph's fields of that kind
-NODE_FIELD = ["centralityLayout.field", "classifyNodes.field", "degreeDistribution.field", "degreeHeterogeneity.field", "significanceClusters.initial", "surpriseClusters.initial", "imputeTies.respondent", "networkDensity.x", "networkDensity.y", "networkK.x", "networkK.y", "centralization.field","dualCircleLayout.field", "fitPowerLaw.field", "fitDistribution.field", "revealUpTo.field",
+NODE_FIELD = ["centralityLayout.field", "classifyNodes.field", "classifyNodes.fields", "classificationScores.truth", "classificationScores.predicted", "degreeDistribution.field", "degreeHeterogeneity.field", "significanceClusters.initial", "surpriseClusters.initial", "imputeTies.respondent", "networkDensity.x", "networkDensity.y", "networkK.x", "networkK.y", "centralization.field","dualCircleLayout.field", "fitPowerLaw.field", "fitDistribution.field", "revealUpTo.field",
               "labelCluster.field", "copyColors.field", "copyLayout.field", "readNames.field", "exportDOT.clusters", "exportMermaid.clusters",
               "centralityRange.measure", "hiveLayout.position", "exportKML.lat", "exportKML.lon",
               "showDendrogram.field", "sharedItemGroups.field", "cesnaClusters.fields",
@@ -255,12 +258,13 @@ NODE_FIELD = ["centralityLayout.field", "classifyNodes.field", "degreeDistributi
               "clusterAgreement.fields", "consensusClusters.fields", "evaluateLinks.fields", "modularity.twoMode",
               "permutationTest.field", "nodeTTest.y", "nodeTTest.group", "nodeAnova.y", "nodeAnova.group",
               "nodeRegression.y", "autocorrelation.field", "joinCounts.field", "blockDensity.field",
-              "metaNetwork.field", "bestClusters.truth"]
+              "metaNetwork.field", "bestClusters.truth",
+              "embed.twoMode", "diffuseValues.field"]
 EDGE_FIELD = ["chineseWhispersClusters.weight", "layoutStates.weight", "ergm.missing", "ergm.response", "ergmm.response", "simulateERGM.response", "ergm.layers", "ergmStats.layers", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
               "weightedBridging.weight", "modularity.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",
               "pathfinder.weight", "toUndirected.weight", "signedClusters.sign", "signedTriads.sign",
-              "harmonicScores.weight", "walkDistance.weight", "secondOrderCentrality.weight",
+              "harmonicScores.weight", "walkDistance.weight", "diffuseValues.weight", "kCentersClusters.weight", "secondOrderCentrality.weight",
               "nestedness.weight", "twoModeStats.weight", "twoModeClusters.weight", "bicluster.weight",
               "stableMatching.prefer", "stableMatching.preferBack", "rankFromPreferences.weight", "bestBackbone.weight",
               "communication.weight", "bestCommunication.weight", "lesion.weight",

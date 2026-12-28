@@ -418,7 +418,9 @@ def install(session):
         to the current graph's nodes (matched by Id). Other columns become
         fields. As in Cytoscape, any columns can hold the edges (source=,
         target=). A node table needs an Id column (or id=); a name column
-        becomes the label when there is no Label column.
+        becomes the label when there is no Label column. A first column with
+        an empty header holding 1, 2, 3, ... (R's write.csv row names) is
+        skipped.
 
         Arguments:
             filename     path of the CSV/TSV file (an .xlsx is passed to
@@ -457,11 +459,26 @@ def install(session):
                 text = xpt_text(name)
             else:
                 with open(_unpacked(name), encoding="utf-8", errors="replace") as fh:
-                    text = fh.read()
+                    text = drop_row_names(fh.read())
             key = id
             if node_table and key is None and name == nodes and gexf.table_kind(text)[0] != "nodes":
                 key = 0         # a node table without an Id column (R's write.csv): the first column names the nodes
             return with_id(text, key) if node_table and key is not None else text
+
+        def drop_row_names(text):
+            # R's write.csv: a first column headed "" holding row numbers 1, 2, ... is row names, not data
+            # (unless the header repeats them: an adjacency matrix with nodes named 1, 2, ...)
+            import csv as _csv
+            import io as _io
+            rows = gexf._rows(text)
+            if len(rows) < 2 or not rows[0] or rows[0][0].strip() or len(rows[0]) < 2:
+                return text
+            first = [r[0].strip() if r else "" for r in rows[1:]]
+            if first != [str(i) for i in range(1, len(rows))] or [h.strip() for h in rows[0][1:]] == first:
+                return text
+            out = _io.StringIO()
+            _csv.writer(out).writerows(r[1:] for r in rows)
+            return out.getvalue()
 
         def xpt_text(name):
             # a SAS transport file becomes the CSV text the rest of makeFromCSV reads

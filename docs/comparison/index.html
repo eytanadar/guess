@@ -157,7 +157,7 @@ main > footer { color: var(--muted); font-size: var(--t-sm); border-top: 1px sol
 </style>
 
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><nav aria-label="Main"><a class="brand" href="../../"><img src="../../favicon.svg" alt="" width="28" height="28">GUESS</a><ul><li><a href="../../#video">Video</a></li><li><details class="menu"><summary>Explainers</summary><ul><li><a href="../../explainers/networks/index.html">Networks (Newman)</a></li><li><a href="../../explainers/crowds/index.html">Networks, Crowds, and Markets (Easley and Kleinberg)</a></li></ul></details></li><li><details class="menu"><summary>Cookbooks</summary><ul><li><a href="../../app/?cookbook=core">The GUESS Kitchen (start here)</a></li><li><a href="../../app/?cookbook=sna">Social Network Analysis</a></li><li><a href="../../app/?cookbook=organizations">Organizations and Teams</a></li><li><a href="../../app/?cookbook=social">Social Media and Online Communities</a></li><li><a href="../../app/?cookbook=biology">Biology</a></li><li><a href="../../app/?cookbook=text">Text, Knowledge and Citation Networks</a></li><li><a href="../../app/?cookbook=infrastructure">Infrastructure and Transportation</a></li><li><a href="../../app/?cookbook=software">Software and Systems</a></li><li><a href="../../app/?cookbook=investigations">Investigations</a></li><li><a href="../../app/?cookbook=ecology">Ecology</a></li><li><a href="../../app/?cookbook=epidemiology">Epidemiology</a></li><li><a href="../../app/?cookbook=sports">Sports</a></li><li><a href="../../app/?cookbook=brain">Brain Networks</a></li><li><a href="../../app/?cookbook=archaeology">Archaeology and History</a></li><li><a href="../../app/?cookbook=economics">Economic Networks</a></li><li class="all"><a href="../../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li><li><a href="../../manuals/GUESS-manual.html">Manual</a></li><li><a href="../../manuals/examples.html">Publishing</a></li><li><a href="../../manuals/comparison/" aria-current="page">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../../app/">Open GUESS</a></nav></header>
+<header class="top"><nav aria-label="Main"><a class="brand" href="../../"><img src="../../favicon.svg" alt="" width="28" height="28">GUESS</a><ul><li><a href="../../#video">Video</a></li><li><details class="menu"><summary>Explainers</summary><ul><li><a href="../../explainers/networks/index.html">Networks (Newman)</a></li><li><a href="../../explainers/crowds/index.html">Networks, Crowds, and Markets (Easley and Kleinberg)</a></li></ul></details></li><li><details class="menu"><summary>Cookbooks</summary><ul><li><a href="../../app/?cookbook=core">The GUESS Kitchen (start here)</a></li><li><a href="../../app/?cookbook=sna">Social Network Analysis</a></li><li><a href="../../app/?cookbook=statistics">Statistical Network Analysis</a></li><li><a href="../../app/?cookbook=organizations">Organizations and Teams</a></li><li><a href="../../app/?cookbook=social">Social Media and Online Communities</a></li><li><a href="../../app/?cookbook=biology">Biology</a></li><li><a href="../../app/?cookbook=text">Text, Knowledge and Citation Networks</a></li><li><a href="../../app/?cookbook=infrastructure">Infrastructure and Transportation</a></li><li><a href="../../app/?cookbook=software">Software and Systems</a></li><li><a href="../../app/?cookbook=investigations">Investigations</a></li><li><a href="../../app/?cookbook=ecology">Ecology</a></li><li><a href="../../app/?cookbook=epidemiology">Epidemiology</a></li><li><a href="../../app/?cookbook=sports">Sports</a></li><li><a href="../../app/?cookbook=brain">Brain Networks</a></li><li><a href="../../app/?cookbook=archaeology">Archaeology and History</a></li><li><a href="../../app/?cookbook=economics">Economic Networks</a></li><li class="all"><a href="../../manuals/cookbooks/">All cookbooks, as HTML, PDF or EPUB</a></li></ul></details></li><li><a href="../../manuals/GUESS-manual.html">Manual</a></li><li><a href="../../manuals/examples.html">Publishing</a></li><li><a href="../../manuals/comparison/" aria-current="page">Comparison</a></li><li><a href="https://github.com/eytanadar/guess">GitHub</a></li></ul><a class="btn" href="../../app/">Open GUESS</a></nav></header>
 <script>
   // the drop-down is a <details>; this adds closing on an outside click and on Esc
   for (const m of document.querySelectorAll(".top .menu")) {
@@ -169,7 +169,7 @@ main > footer { color: var(--muted); font-size: var(--t-sm); border-top: 1px sol
 <main id="main">
   <header>
     <span class="eyebrow">GUESS · the Graph Exploration System</span>
-    <h1>Twenty tasks in GUESS and five other tools</h1>
+    <h1>Twenty-five tasks in GUESS and five other tools</h1>
     <p class="lede">networkx, igraph and R’s tidygraph are libraries: you compute, then draw a picture. Cypher and Gremlin
       are query languages for graph databases: they find and compute, and leave the drawing to a separate viewer. GUESS is a
       live view with a small language on top. A query is a set, setting a field on a set sets it on every member, and the
@@ -887,6 +887,91 @@ m2 = ergm(edges + nodematch(dept))
 m2 >> table
 compareModels([m1, m2])`,
   note: "The tidygraph tab hands the graph to statnet, R’s package for these models. GUESS writes formulas as statnet does and gives every model (ergm, saom, qapRegression and the rest) the same table columns. Analyze → Statistical models has starting points for each." },
+
+{ id: "block-model", title: "Fit a block model and choose the number of groups",
+  shows: "sbmClusters() fits a stochastic block model: groups whose members link alike. Each fit’s .icl compares numbers of groups, and .pi holds the chance of a tie within and between groups.",
+  nx: `# networkx draws networks from a block model (nx.stochastic_block_model) but
+# doesn't fit one: export the graph (nx.write_graphml) and fit it in R's blockmodels`,
+  ig: `# igraph draws networks from a block model (ig.Graph.SBM) but doesn't fit one:
+# export the graph (g.write_graphml) and fit it in R's blockmodels`,
+  tg: `library(blockmodels)    # tidygraph has no block models
+adj <- igraph::as_adjacency_matrix(igraph::simplify(g), sparse = FALSE)
+fit <- BM_bernoulli("SBM_sym", adj, verbosity = 0, plotting = "", explore_max = 10)
+fit$estimate()    # fits 1 to 10 groups
+k <- which.max(fit$ICL)
+fit$model_parameters[[k]]$pi    # tie chances within and between the groups`,
+  cy: `// GDS has no block models: export the graph and fit it in R or Python`,
+  gr: `// no block models: export the graph and fit it in R or Python`,
+  guess: `fits = [sbmClusters(k, degreeCorrected=false) for k in range(1, 11)]
+best = max(fits, key=lambda b: b.icl)
+best.pi`,
+  note: "GUESS and R’s blockmodels fit the same Bernoulli block model by variational EM and pick the number of groups by the integrated classification likelihood (ICL). Their searches can stop at different partitions: on the sample, blockmodels picks 6 groups and GUESS 5. In Python, graph-tool fits block models too (it isn’t on this page). Each GUESS fit also holds every node’s chance of belonging to each group (.memberships); degreeCorrected=true, the default, lets members of a group differ in degree." },
+
+{ id: "experiment", title: "Estimate effects when the treated affect their neighbors",
+  shows: "exposureProbabilities() simulates a randomized design to get each node’s chance of being treated, having a treated neighbor, both or neither; exposureEffects() weights the outcomes by those chances to estimate each effect.",
+  nx: `import random
+random.seed(1)
+nodes = list(G)
+def exposure(t):    # each node's class: c11, c10, c01 or c00
+    return {v: "c" + str(int(v in t)) + str(int(any(u in t and u != v for u in G[v]))) for v in nodes}
+treated = set(random.sample(nodes, 40))
+cls = exposure(treated)
+score = {v: 10 + 4 * (v in treated) + 2 * (cls[v][2] == "1") + random.gauss(0, 1) for v in nodes}
+counts = {v: {} for v in nodes}
+for _ in range(2000):    # the chance of each class under the design
+    for v, c in exposure(set(random.sample(nodes, 40))).items():
+        counts[v][c] = counts[v].get(c, 0) + 1
+p = {v: {c: (counts[v].get(c, 0) + 1) / 2001 for c in ("c11", "c10", "c01", "c00")} for v in nodes}
+def hajek(c):    # the class mean, each node weighted by 1 / its chance
+    w = {v: 1 / p[v][c] for v in nodes if cls[v] == c}
+    return sum(score[v] * w[v] for v in w) / sum(w.values())
+{c: hajek(c) - hajek("c00") for c in ("c11", "c10", "c01")}`,
+  ig: `import random
+random.seed(1)
+n = g.vcount()
+nbrs = [set(g.neighbors(v)) - {v} for v in range(n)]
+def exposure(t):    # each node's class: c11, c10, c01 or c00
+    return ["c" + str(int(v in t)) + str(int(bool(nbrs[v] & t))) for v in range(n)]
+treated = set(random.sample(range(n), 40))
+cls = exposure(treated)
+score = [10 + 4 * (v in treated) + 2 * (cls[v][2] == "1") + random.gauss(0, 1) for v in range(n)]
+counts = [{} for v in range(n)]
+for _ in range(2000):    # the chance of each class under the design
+    for v, c in enumerate(exposure(set(random.sample(range(n), 40)))):
+        counts[v][c] = counts[v].get(c, 0) + 1
+p = [{c: (counts[v].get(c, 0) + 1) / 2001 for c in ("c11", "c10", "c01", "c00")} for v in range(n)]
+def hajek(c):    # the class mean, each node weighted by 1 / its chance
+    w = {v: 1 / p[v][c] for v in range(n) if cls[v] == c}
+    return sum(score[v] * w[v] for v in w) / sum(w.values())
+{c: hajek(c) - hajek("c00") for c in ("c11", "c10", "c01")}`,
+  tg: `set.seed(1)
+h <- igraph::simplify(g)    # self-loops don't make a node its own treated neighbor
+A <- igraph::as_adjacency_matrix(h, sparse = FALSE)
+n <- igraph::vcount(h)
+exposure <- function(z) paste0("c", z, as.integer(A %*% z > 0))   # c11, c10, c01 or c00
+z <- as.integer(seq_len(n) %in% sample(n, 40))
+cls <- exposure(z)
+score <- 10 + 4 * z + 2 * (substr(cls, 3, 3) == "1") + rnorm(n)
+classes <- c("c11", "c10", "c01", "c00")
+counts <- matrix(0, n, 4, dimnames = list(NULL, classes))
+for (i in 1:2000) {    # the chance of each class under the design
+  ci <- exposure(as.integer(seq_len(n) %in% sample(n, 40)))
+  counts[cbind(seq_len(n), match(ci, classes))] <- counts[cbind(seq_len(n), match(ci, classes))] + 1
+}
+p <- (counts + 1) / 2001
+hajek <- function(c) { w <- 1 / p[cls == c, c]; sum(score[cls == c] * w) / sum(w) }
+sapply(c("c11", "c10", "c01"), function(c) hajek(c) - hajek("c00"))`,
+  cy: `// no estimators for experiments: export the graph and the outcomes to R or Python`,
+  gr: `// no estimators for experiments: export the graph and the outcomes to R or Python`,
+  guess: `import random
+random.seed(1)
+Node.treated = false
+for v in random.sample(list(g.nodes), 40): v.treated = true
+exposureClasses(treated)
+Node.score = 0.0
+for v in g.nodes: v.score = 10 + 4 * v.treated + 2 * (v.exposure in ("c11", "c01")) + random.gauss(0, 1)
+exposureEffects(score, treated, exposureProbabilities(40, samples=2000))`,
+  note: "Every tab makes up the same experiment: 40 of the 402 employees treated at random, and a score that treatment raises by 4 and a treated colleague by 2. A treated colleague is more likely for someone with many colleagues, so each class’s mean is weighted by one over each employee’s chance of being in it (Aronow and Samii 2017’s Hájek estimator). The true effects against neither are 6, 4 and 2, and every tab comes out within half a point of them. The libraries’ tabs simulate the design by hand; GUESS also gives the Horvitz-Thompson estimates and the paper’s standard errors, which they leave out." },
 
 { id: "compare-layouts", title: "Try several layouts and compare them",
   shows: "bestLayout() runs layouts, scores each (edge crossings, overlaps, stress) in a table and saves each as a state; gallery=true shows them side by side.",

@@ -561,11 +561,11 @@ def install(session):
             count = least
         return dendrogram.as_clustering(count)
 
-    def dendro(dendrogram, I, count, fieldname, label):
+    def dendro(dendrogram, I, count, fieldname, label, heights=None):
         fieldname = str(getattr(fieldname, "name", fieldname))
         state["dendrogram"] = (dendrogram, I, fieldname, label)
         session.last_dendrogram = {"nodes": list(I.nodes), "merges": [tuple(m) for m in dendrogram.merges],
-                                   "title": f"{fieldname.split('_')[0]} hierarchy"}
+                                   "heights": heights, "title": f"{fieldname.split('_')[0]} hierarchy"}
         return store(I, cut(dendrogram, I, count).membership, fieldname, label)
 
     @cmd
@@ -604,22 +604,133 @@ def install(session):
                       I, count, name, "community")
 
     @cmd
-    def cutDendrogram(count):
-        """Re-cuts the hierarchy of the last walktrapClusters or
-        fastGreedyClusters into a different number of communities, in the same
-        field, e.g. driven by a Slider to explore coarser and finer groupings.
+    def parisClusters(count=None, name="paris_class"):
+        """Builds a hierarchy with the Paris algorithm (Bonald et al. 2018):
+        it keeps merging the two groups with the most edges between them
+        relative to their degrees (distance p(a)p(b)/p(a,b)), using edge
+        weights, and cuts it into communities; cutDendrogram(count) re-cuts it
+        and showDendrogram() draws it, at the merge distances. Fast on large
+        graphs. Returns the communities.
 
         Arguments:
-            count  how many communities (a graph in pieces gets at least one per
-                   piece)
+            count  how many communities to cut the hierarchy into (default:
+                   where modularity is highest); a graph in pieces gets at
+                   least one per piece
+            name   node field the communities are stored in
+
+        Example: parisClusters(4)"""
+        ig = need("parisClusters")
+        from .paris import paris
+        I = undirected()
+        w = I.positive_weights()
+        merges, heights, best = paris(len(I.nodes), I.G.get_edgelist(), w or [])
+        D = ig.VertexDendrogram(I.G, merges, optimal_count=best, modularity_params={"weights": w})
+        return dendro(D, I, count, name, "community", heights)
+
+    @cmd
+    def louvainHierarchy(depth=2, resolution=1.0, seed=0, name="louvain_tree_class"):
+        """Runs Louvain again inside each community it finds, down to depth
+        levels, giving a hierarchy of communities within communities. Stores
+        the finest communities; cutDendrogram(count) cuts coarser and
+        showDendrogram() draws the tree (height = level; nodes within a finest
+        community join at 0). Returns the communities.
+
+        Arguments:
+            depth       how many levels of Louvain (1 = louvainClusters)
+            resolution  above 1 gives more, smaller communities at each level
+            seed        any number repeats the result; None varies it
+            name        node field the finest communities are stored in
+
+        Example: louvainHierarchy(3)"""
+        ig = need("louvainHierarchy")
+        from .paris import reorder
+        I = undirected()
+        n, depth = len(I.nodes), max(1, int(depth))
+        if I.G.ecount():
+            I.G.es["weight"] = I.positive_weights()
+        merges, heights, finest = [], [], [0]
+
+        def join(ids, h):
+            c = ids[0]
+            for x in ids[1:]:
+                merges.append((c, x))
+                heights.append(h)
+                c = n + len(merges) - 1
+            return c
+
+        def split(vs, level):                 # vs ascending, as induced_subgraph numbers them
+            if level < depth and len(vs) > 1:
+                with _Seeded(seed):
+                    memb = I.G.induced_subgraph(vs).community_multilevel(
+                        weights="weight" if I.G.ecount() else None, resolution=float(resolution)).membership
+                if len(set(memb)) > 1:
+                    groups = {}
+                    for v, m in zip(vs, memb):
+                        groups.setdefault(m, []).append(v)
+                    return join([split(gr, level + 1) for gr in groups.values()], float(depth - level))
+            finest[0] += 1
+            return join(vs, 0.0)
+        split(list(range(n)), 0)
+        merges, heights, _ = reorder(n, merges, heights)
+        D = ig.VertexDendrogram(I.G, merges, optimal_count=finest[0], modularity_params={"weights": I.positive_weights()})
+        return dendro(D, I, None, name, "community", heights)
+
+    @cmd
+    def cutDendrogram(count=None, maxSize=None):
+        """Re-cuts the hierarchy of the last walktrapClusters,
+        fastGreedyClusters, parisClusters or louvainHierarchy into a different
+        number of communities, in the same field, e.g. driven by a Slider to
+        explore coarser and finer groupings.
+
+        Arguments:
+            count    how many communities (a graph in pieces gets at least one
+                     per piece; default: where modularity is highest)
+            maxSize  instead of count, a balanced cut: replay the merges,
+                     skipping any that would make a community larger than
+                     this (communities of similar size)
 
         Example: cutDendrogram(5)"""
         if state["dendrogram"] is None:
-            raise GuessError("run walktrapClusters() or fastGreedyClusters() first")
+            raise GuessError("run walktrapClusters(), fastGreedyClusters() or parisClusters() first")
         dendrogram, I, fieldname, label = state["dendrogram"]
         if [n._id for n in I.nodes] != [n._id for n in g()._nodes_list()]:
             raise GuessError("the graph changed since the clustering; run it again")
+        if maxSize is not None:
+            if count is not None:
+                raise GuessError("give count or maxSize, not both")
+            from .paris import cut_balanced
+            return store(I, cut_balanced(len(I.nodes), dendrogram.merges, int(maxSize)), fieldname, label)
         return store(I, cut(dendrogram, I, count).membership, fieldname, label)
+
+    @cmd
+    def dendrogramScore(measure="dasgupta"):
+        """How well the last hierarchy (parisClusters(), walktrapClusters(),
+        hierarchicalClusters()...) fits the graph's edges, as scikit-network
+        scores it.
+
+        Arguments:
+            measure  "dasgupta": Dasgupta's score, 1 - cost / node count, 0 to
+                     1, higher is better; "cost": Dasgupta's cost (2016), the
+                     average size of the smallest group holding both ends of
+                     an edge (lower is better); "tsd": tree sampling divergence
+                     (Charpentier & Bonald 2019), how much more often edges than
+                     random node pairs meet low in the tree, 0 to 1, higher is
+                     better
+
+        Example: dendrogramScore("tsd")"""
+        from .paris import scores
+        last = getattr(session, "last_dendrogram", None)
+        if not last:
+            raise GuessError("no hierarchy yet: run parisClusters() or hierarchicalClusters() first")
+        if str(measure) not in ("dasgupta", "cost", "tsd"):
+            raise GuessError('measure should be "dasgupta", "cost" or "tsd"')
+        nodes = last["nodes"]
+        if any(g()._nodes.get(x._name) is not x for x in nodes):
+            raise GuessError("the graph changed since the hierarchy; run it again")
+        I = IG(g(), directed=False, nodes=nodes)
+        if not I.G.ecount():
+            raise GuessError("dendrogramScore needs edges")
+        return scores(len(nodes), I.G.get_edgelist(), I.positive_weights(), last["merges"])[str(measure)]
 
     @cmd
     def labelPropagationClusters(field=None, seed=0, name="lpa_class"):

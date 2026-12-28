@@ -112,3 +112,15 @@ def test_edge_betweenness_weight_as_length():
     assert [round(v, 4) for v in top[:3]] == [142.5667, 110.5333, 62.5333]
     assert s.run("edgeBetweenness()"), s.rec.of("error")
     assert round(max(e.edge_betweenness for e in s.ns["g"].edges), 4) == 71.3929
+
+
+def test_configuration_model_simple_is_quick_with_hubs():
+    import time
+    s = _s()
+    assert s.run("makeSample('karate')\nk0 = sorted(n.degree for n in g.nodes)"), s.rec.of("error")
+    t = time.time()
+    assert s.run("makeConfigurationModel(degree, method='simple', layout=false)"), s.rec.of("error")
+    assert time.time() - t < 2                       # rejection alone took about 14 s
+    assert ev(s, "isSimple()") and ev(s, "sorted(n.degree for n in g.nodes)") == ev(s, "k0")
+    assert s.run("makeConfigurationModel([2, 2, 2, 2, 1, 1], method='simple', seed=2)"), s.rec.of("error")
+    assert ev(s, "isSimple()") and ev(s, "sorted(n.degree for n in g.nodes)") == [1, 1, 2, 2, 2, 2]

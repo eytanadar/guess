@@ -1754,7 +1754,7 @@ estimates come from simulation, so they move a little between seeds
 models and check the simulation, see [Which ERGM fits better, and can I
 trust it?](#which-ergm-fits-better-and-can-i-trust-it-advanced).
 
-**See also.** [Do like link to like?](#do-like-link-to-like-basic) and [*Kitchen: Compare with a random network*](GUESS-for-core.html#compare-with-a-random-network-intermediate).
+**See also.** [Do like link to like?](#do-like-link-to-like-basic) and [*Kitchen: Compare with a random network*](GUESS-for-core.html#compare-with-a-random-network-intermediate). The statistics book's [*Statistics: An exponential random graph model*](GUESS-for-statistics.html#an-exponential-random-graph-model-advanced) fits the same kind of model with the R function for each step, and goes on to [*Statistics: Does the model fit?*](GUESS-for-statistics.html#does-the-model-fit-intermediate) and [*Statistics: Stochastic block models*](GUESS-for-statistics.html#stochastic-block-models-intermediate).
 
 ## Friends at school: grade, race, and friends of friends [Advanced]{.level}
 

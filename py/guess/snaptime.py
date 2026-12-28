@@ -29,7 +29,7 @@ import numpy as np
 from . import colors
 from .outformats import run_link
 
-from .model import EDGE, INT, NODE, Field, GSet, GuessError
+from .model import EDGE, INT, NODE, Field, GSet, GuessError, density_of
 from .timeline import _num, duration, fmt_time, is_dates, to_time
 
 MEASURES = ("nodes", "edges", "density", "giant", "diameter", "clustering")
@@ -162,8 +162,9 @@ def _giant(n, pairs):
     return max(sizes.values(), default=0)
 
 
-def snapshot_stats(n, raw_edges, pairs, measures, samples=None):
-    """Measures of one snapshot: n nodes 0..n-1, raw edge count, simple undirected pairs."""
+def snapshot_stats(n, raw_edges, pairs, measures, samples=None, density=None):
+    """Measures of one snapshot: n nodes 0..n-1, raw edge count, simple undirected pairs;
+    density, when given, replaces the undirected one (as density() computes it)."""
     out = {}
     for m in measures:
         if m == "nodes":
@@ -171,7 +172,8 @@ def snapshot_stats(n, raw_edges, pairs, measures, samples=None):
         elif m == "edges":
             out[m] = raw_edges
         elif m == "density":
-            out[m] = round(2 * len(pairs) / (n * (n - 1)), 6) if n > 1 else 0.0
+            d = density if density is not None else (2 * len(pairs) / (n * (n - 1)) if n > 1 else 0.0)
+            out[m] = round(d, 6)
         elif m == "giant":
             out[m] = round(_giant(n, pairs) / n, 4) if n else 0.0
         elif m == "diameter":
@@ -528,7 +530,8 @@ def install(session):
                       saved states
             steps     how many times to measure at
             measures  the measures, a list or one name: "nodes", "edges",
-                      "density", "giant" (share of nodes in the largest
+                      "density" (as density(): ordered pairs on directed
+                      graphs), "giant" (share of nodes in the largest
                       connected piece), "diameter" (effective diameter: hops
                       within which 90% of connected pairs lie; from 200
                       sampled nodes on snapshots over 400 nodes) and
@@ -621,9 +624,10 @@ def install(session):
                 if col != "state" and rows and len(ns) == rows[-1].get("_n") and len(es) == rows[-1].get("_m"):
                     continue                       # growing: nothing new since the last step
                 idx = {v: i for i, v in enumerate(ns)}
-                pairs = _simple((idx[e._n1], idx[e._n2]) for e in es if e._n1 in idx and e._n2 in idx)
+                inside = [e for e in es if e._n1 in idx and e._n2 in idx]
+                pairs = _simple((idx[e._n1], idx[e._n2]) for e in inside)
                 r = {col: label}
-                r.update(snapshot_stats(len(ns), len(es), pairs, measures))
+                r.update(snapshot_stats(len(ns), len(es), pairs, measures, density=density_of(inside, len(ns))))
                 if custom:
                     r.update(_custom(custom, col == "state" and label, ns, es, extra))
                 r["_n"], r["_m"] = len(ns), len(es)

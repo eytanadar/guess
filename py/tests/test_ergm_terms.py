@@ -119,3 +119,19 @@ def test_edgecov_from_another_graph_a_field_and_a_matrix(tmp_path):
     f = ev(s, 'ergm("edges + edgecov(clubs)")')
     assert f.parts[0][1].stats()[1] == sum(M[a - 1, b - 1] for a, b in MARRIAGES)
     assert not s.run('ergm("edgecov(nosuch, \\"w\\")")') and "no other graph" in s.rec.of("error")[-1]["text"]
+
+
+def test_edgecov_takes_a_numpy_array_or_a_list_of_rows():
+    s = _s()
+    florentine(s)
+    M = np.arange(16 * 16, dtype=float).reshape(16, 16)
+    M = M + M.T
+    want = sum(M[a - 1, b - 1] for a, b in MARRIAGES)
+    s.ns["M"], s.ns["L"] = M, M.tolist()
+    for code in ('ergm("edges + edgecov(M)")', 'ergm("edges + edgecov(L)")', "ergm(edges + edgecov(M))",
+                 "ergm(edges + edgecov(L))"):
+        f = ev(s, code)
+        assert f.parts[0][1].stats()[1] == want, code
+    assert list(ev(s, 'ergm("edges + edgecov(M)")').coef) == ["edges", "edgecov.M"]
+    s.ns["W"] = np.ones((3, 3))
+    assert not s.run('ergm("edges + edgecov(W)")') and "16 x 16" in s.rec.of("error")[-1]["text"]

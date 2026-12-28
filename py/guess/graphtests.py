@@ -1,7 +1,7 @@
 """Graph tests: yes/no questions about the whole graph.
 
     isSimple(); isConnected(); isAcyclic(); isTree()
-    nodeConnectivity(); edgeConnectivity(); isIsomorphic("other graph")
+    nodeConnectivity(); edgeConnectivity(); isIsomorphic("other graph"); wlColors()
     isBiconnected(); isTriconnected(); isPlanar(); isOuterplanar()
     graphTests()                       all of them in one table
 
@@ -11,7 +11,7 @@ connectivity counts (igraph, or networkx without it).
 """
 from collections import defaultdict, deque
 
-from .model import GSet, GuessError
+from .model import INT, GSet, GuessError
 
 
 def _simple(gr):
@@ -448,6 +448,40 @@ def install(session):
         if igr.module() is None:
             return nx.is_isomorphic(A, B)
         return igr._from_nx(A)[1].isomorphic(igr._from_nx(B)[1])
+
+    @cmd
+    def wlColors(iterations=3, name="wl_class"):
+        """Colors the nodes by Weisfeiler-Lehman refinement: every node
+        starts with its degree as its color, then, each round, takes a new
+        color for its color together with its neighbors' colors. Two nodes
+        get different colors when their neighborhoods up to `iterations`
+        steps out differ, so nodes with the same color play the same part as
+        far as that test can tell (networkx's
+        weisfeiler_lehman_subgraph_hashes, as classes). Two graphs whose
+        color counts differ can't be isomorphic. Direction is ignored.
+        Returns the field (color 0 is the most common).
+
+        Arguments:
+            iterations  how many rounds of refinement
+            name        node field the colors are stored in
+
+        Example: wlColors()"""
+        nodes, adj = _simple(g())
+        col = [len(a) for a in adj]
+        for _ in range(int(iterations)):
+            sig = [(col[i], tuple(sorted(col[j] for j in adj[i]))) for i in range(len(nodes))]
+            ids = {s: k for k, s in enumerate(sorted(set(sig)))}
+            col = [ids[s] for s in sig]
+        count = defaultdict(int)
+        for c in col:
+            count[c] += 1
+        rank = {c: k for k, c in enumerate(sorted(count, key=lambda c: (-count[c], c)))}
+        f = g().addNodeField(str(getattr(name, "name", name)), INT, 0)
+        f.categorical = True
+        for n, c in zip(nodes, col):
+            f.set(n, rank[c])
+        print(f"{f.name}: {len(count)} colors after {int(iterations)} rounds")
+        return f
 
     @cmd
     def isAcyclic():

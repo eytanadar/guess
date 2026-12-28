@@ -666,3 +666,14 @@ def test_cug_clustering_follows_direction():
         assert abs(ev(s, f"cugTest('{m}', models=['density'], samples=5).value")[0]["observed"] - r) < 1e-4, m
     assert abs(ev(s, "averageClustering(directed=true)") - 0.196677) < 1e-6
     assert abs(ev(s, "transitivity(directed=true)") - 0.368932) < 1e-6
+
+
+def test_sbm_directed_ties_both_ways_count_once():
+    # karate with each tie as two arcs (a -> b and b -> a) is the same network to sbmClusters:
+    # the reciprocated pair used to count twice in the block counts, putting ICL above the log-likelihood
+    s = _s()
+    assert s.run("makeSample('karate')\npairs = [(e.node1.name, e.node2.name) for e in g.edges]\n"
+                 "remove(list(g.edges))\nfor a, b in pairs:\n    addDirectedEdge(a, b)\n"
+                 "    addDirectedEdge(b, a)"), s.rec.of("error")
+    r = ev(s, "sbmClusters(2, degreeCorrected=false, restarts=5)")
+    assert abs(r.loglik - (-179.3892)) < 1e-3 and abs(r.icl - (-206.0553)) < 1e-2 and r.icl < r.loglik

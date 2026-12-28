@@ -373,14 +373,20 @@ def install(session):
             seed     random seed
             layout   false skips laying out the new network (for when you lay
                      it out yourself)
-            method   "stubs" (default) as above; "simple" draws again until
-                     there is no self-loop or repeated edge, so every degree is
-                     kept (uniform over simple graphs; R's sample_degseq
-                     method "configuration.simple"); "connected" gives a simple
+            method   "stubs" (default) as above; "simple" keeps every degree
+                     with no self-loop or repeated edge, uniform over such
+                     graphs: it draws again until a draw is simple (R's
+                     sample_degseq method "configuration.simple"), or, when
+                     that would take more than about 10^5 draws (hubs, as on
+                     the karate club), randomizes a graph with these degrees
+                     by 10m random edge swaps (igraph's
+                     "edge_switching_simple"; close to uniform); "connected"
+                     gives a simple
                      connected graph by random edge swaps (Viger & Latapy
                      2005; R's method "vl"). Both need igraph
 
         Example: makeConfigurationModel([3, 2, 2, 1], method="connected")"""
+        import math
         import random as _r
         ks = [int(round(k)) for k in _degrees_arg(degrees, "makeConfigurationModel")]
         if sum(ks) % 2:
@@ -391,8 +397,15 @@ def install(session):
             from . import igr
             ig = igr.need(f'makeConfigurationModel(method="{m}")')
             try:
+                how = "vl"
+                if m == "simple":
+                    # chance a stub pairing is simple is about exp(-l/2 - l^2/4), l = <k(k-1)>/<k>
+                    # (Newman, Networks, 12.1); below 1e-5 rejection takes seconds, so swap edges instead
+                    lam = sum(k * (k - 1) for k in ks) / max(sum(ks), 1)
+                    how = "configuration_simple" if lam / 2 + lam * lam / 4 < math.log(1e5) \
+                        else "edge_switching_simple"
                 with igr._Seeded(seed):
-                    H = ig.Graph.Degree_Sequence(ks, method="configuration_simple" if m == "simple" else "vl")
+                    H = ig.Graph.Degree_Sequence(ks, method=how)
             except ig.InternalError:
                 raise GuessError(f"makeConfigurationModel: no {m} graph has these degrees") from None
             return _replace_graph(len(ks), H.get_edgelist(), "stubs", ks, f"makeConfigurationModel ({m})", layout)
@@ -760,7 +773,8 @@ def install(session):
         ({node: [p0, p1, ...]}), the largest of them in the node field
         <name>_p, and the integrated classification likelihood in .icl
         (higher is better when comparing counts). Edge direction and
-        self-loops are ignored. Meant for networks of up to a few hundred
+        self-loops are ignored (a pair tied both ways is one tie). Meant for
+        networks of up to a few hundred
         nodes.
 
         Arguments:
@@ -780,7 +794,9 @@ def install(session):
                              largest)"""
         import numpy as np
         nodes, nbrs = _adjacency_lists()
-        nbrs = [[j for j in ns if j != i] for i, ns in enumerate(nbrs)]
+        # a pair is one tie: i->j and j->i (or parallel edges) would count twice in the block
+        # counts but once in A, so the likelihood and ICL would disagree
+        nbrs = [sorted({j for j in ns if j != i}) for i, ns in enumerate(nbrs)]
         n = len(nodes)
         if count is not None and not 1 <= int(count) <= n:
             raise GuessError("sbmClusters: count should be between 1 and the number of nodes")

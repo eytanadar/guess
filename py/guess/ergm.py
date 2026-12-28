@@ -43,6 +43,7 @@ import re
 
 from .formula import FILTER_OPS, TERGM_OPS, Expr, Formula, Ref, as_formula, takes_formula, term_wrappers, unknown
 from .formula import Term as FTerm
+from .inference import is_plain_matrix
 from .model import GuessError, progress, progress_range, progress_span, note
 from .model import check_time as session_time
 from .statrows import HINT, Row
@@ -2646,7 +2647,7 @@ def _term(name, args, values, nodes, directed, kw=None, relation=None, mode1=Non
             raise GuessError(f"{name} isn't available here")
         attr = str(args[1]) if len(args) == 2 else None
         X = np.asarray(relation(args[0], attr), float)
-        label = f"{name}.{attr or args[0]}"
+        label = f"{name}.{attr or (args[0] if isinstance(args[0], str) else getattr(args[0], 'label', 'matrix'))}"
         if name == "edgecov":
             return Dyadic([label], X[..., None])
         # dyadcov reads the upper triangle, as statnet
@@ -4498,7 +4499,8 @@ def install(session):
         def get(x, attr):
             if attr is None:
                 v = session.ns.get(x) if isinstance(x, str) else None
-                return session.dyadic_relation(v if hasattr(v, "values") and hasattr(v, "nodes") else x,
+                named = (hasattr(v, "values") and hasattr(v, "nodes")) or is_plain_matrix(v)
+                return session.dyadic_relation(v if named else x,
                                                nodes, "edgecov")[0]
             ws = getattr(session, "workspaces", None)
             if not ws or x not in ws["stored"]:
@@ -4592,6 +4594,10 @@ def install(session):
         (homophily for nodematch, closure for gwesp). The network is directed
         if any edge is. Returns the fit (fit.coef, fit.se, fit.table);
         ergmGOF(fit) checks it and simulateERGM(fit) draws a network from it.
+        fit.loglik and fit.aic are on statnet's scale (relative to the
+        model with every coefficient 0); a Poisson fit of dyad-independent
+        terms also has R glm's numbers: fit.glm_loglik, fit.glm_aic,
+        fit.deviance, fit.null_deviance.
         Written from the published methods (Hunter & Handcock 2006 and
         others; see the manual), up to 3000 nodes.
 

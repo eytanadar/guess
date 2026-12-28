@@ -111,3 +111,18 @@ def test_against_networkx():
         H = G.copy()
         H.add_edges_from((n, v) for v in range(n))
         assert gt._outerplanar(adj) == nx.is_planar(H)
+
+
+def test_wl_colors_match_networkx_hashes():
+    import networkx as nx
+    s = _s()
+    assert s.run("makeSample('karate')\nwlColors(2)"), s.rec.of("error")
+    # networkx >= 3.5: hashes[v][i] is the class after i rounds (i = 0: the degree)
+    h = nx.weisfeiler_lehman_subgraph_hashes(nx.karate_club_graph(), iterations=3)
+    for rounds in (0, 1, 2):
+        assert s.run(f"wlColors({rounds})"), s.rec.of("error")
+        mine, ref = {}, {}
+        for n in s.graph._nodes_list():
+            mine.setdefault(n.wl_class, set()).add(n.name)
+            ref.setdefault(h[int(n.name[1:])][rounds], set()).add(n.name)
+        assert sorted(map(sorted, mine.values())) == sorted(map(sorted, ref.values()))

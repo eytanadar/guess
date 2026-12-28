@@ -231,6 +231,12 @@ def _logit(X, y):
     return f["b"], f["z"], f["r2"]
 
 
+
+def is_plain_matrix(x):
+    """A numpy array, or a list of rows (lists/arrays): a relation given as a plain matrix."""
+    return isinstance(x, np.ndarray) or (isinstance(x, list) and bool(x) and
+                                         all(isinstance(r, (list, tuple, np.ndarray)) for r in x))
+
 def install(session):
     def cmd(fn):
         session.register_command(fn.__name__, fn)
@@ -266,6 +272,12 @@ def install(session):
         idx = {n: i for i, n in enumerate(nodes)}
         M = np.zeros((len(nodes), len(nodes)))
         kind = None
+        if is_plain_matrix(x):                   # numpy array or list of rows, in g.nodes order
+            M = np.asarray(x, float)
+            if M.shape != (len(nodes), len(nodes)):
+                raise GuessError(f"{what}: a matrix should be {len(nodes)} x {len(nodes)}, rows and columns "
+                                 f"in g.nodes order; this one is {' x '.join(map(str, M.shape))}")
+            return np.nan_to_num(M, nan=0.0, posinf=0.0, neginf=0.0), "matrix", False
         if isinstance(x, (tuple, list)):
             if len(x) != 2:
                 raise GuessError(f'{what}: a node field made dyadic is (field, kind), e.g. (dept, "same")')

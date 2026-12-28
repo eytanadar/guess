@@ -6,6 +6,8 @@ plus overlapping communities and a way to see them.
     dbscanClusters((x, y))         density clusters of positions or fields  -> dbscan_class
     mcodeClusters()                dense protein-complex style regions      -> mcode_class
                                    (Bader & Hogue 2003)
+    kCentersClusters(k)            k clusters around PageRank centers       -> kcenter_class
+                                   (scikit-network's KCenters)
 
 Overlapping communities (a node can be in several):
 
@@ -511,6 +513,63 @@ def slpa(adj, iterations=20, threshold=0.1, seed=0):
     return kept, counts
 
 
+def _ppr(n, I, J, W, seeds, damping=0.85):
+    """Personalized PageRank from the seed indices (uniform restart on them), on
+    symmetric edge arrays; mass at nodes without edges restarts too."""
+    deg = np.bincount(I, W, n)
+    s = np.zeros(n)
+    s[list(seeds)] = 1.0 / len(seeds)
+    x = s.copy()
+    for _ in range(200):
+        share = np.where(deg > 0, x / np.where(deg > 0, deg, 1), 0.0)
+        new = damping * np.bincount(J, W * share[I], n)
+        new += (1 - new.sum()) * s
+        done = np.abs(new - x).sum() < 1e-12
+        x = new
+        if done:
+            break
+    return x
+
+
+def k_centers(n, I, J, W, k, restarts, rng):
+    """scikit-network's KCenters: centers spread out by personalized PageRank
+    (k-means++ style, far = low score), each node joins the center whose
+    PageRank ranks it highest, each cluster's center moves to the member its
+    own PageRank ranks highest, until the centers settle; the restart with
+    the highest modularity wins. Returns (labels, -1 = reaches no center; centers)."""
+    two_m = W.sum()
+    best = None
+    for _ in range(int(restarts)):
+        centers = [int(rng.integers(n))]
+        while len(centers) < k:
+            sc = _ppr(n, I, J, W, centers)
+            sc[centers] = np.inf
+            zero = np.flatnonzero(sc == 0)
+            if len(zero):
+                centers.append(int(rng.choice(zero)))
+            else:
+                p = 1 / sc
+                centers.append(int(rng.choice(n, p=p / p.sum())))
+        for _it in range(20):
+            S = np.stack([_ppr(n, I, J, W, [c]) for c in centers], 1)
+            lab = np.where(S.max(1) > 0, S.argmax(1), -1)
+            lab[centers] = np.arange(k)
+            new = []
+            for c in range(k):
+                members = np.flatnonzero(lab == c)
+                new.append(int(members[np.argmax(_ppr(n, I, J, W, members)[members])]))
+            if new == centers:
+                break
+            centers = new
+        same = lab[I] == lab[J]
+        deg = np.bincount(I, W, n)
+        q = (W[same & (lab[I] >= 0)].sum() / two_m - sum((deg[lab == c].sum() / two_m) ** 2 for c in range(k))
+             if two_m else 0.0)
+        if best is None or q > best[0]:
+            best = (q, lab, centers)
+    return best[1], best[2]
+
+
 def install(session):
     view = session.view
 
@@ -568,6 +627,36 @@ def install(session):
         ranked = store(name, groups, "community")
         print(f"Chinese Whispers: {len(ranked)} communities ({name})")
         return _result(ranked, "community")
+
+    @cmd
+    def kCentersClusters(k, restarts=5, weight="weight", seed=0, name="kcenter_class"):
+        """Splits the network into k clusters around k central nodes
+        (scikit-network's KCenters): the centers are spread out, each node
+        joins the center whose personalized PageRank ranks it highest, and
+        each cluster's center moves to the member its own PageRank ranks
+        highest, until the centers settle. Of several random starts, the one
+        with the highest modularity is kept. Directions are ignored. Nodes
+        that can't reach a center get -1. Prints the centers and returns the
+        clusters.
+
+        Arguments:
+            k         how many clusters
+            restarts  how many random starts to try
+            weight    the edge field read as tie strength (None: every tie
+                      counts 1)
+            seed      random seed for the starting centers
+            name      node field to store the cluster in, 0 = largest
+
+        Example: kCentersClusters(3)"""
+        from .walks import _edges
+        nodes, _idx, I, J, W = _edges(session.graph, weight)
+        k = int(k)
+        if not 2 <= k <= len(nodes):
+            raise GuessError(f"k should be between 2 and the number of nodes ({len(nodes)})")
+        lab, centers = k_centers(len(nodes), I, J, W, k, restarts, np.random.default_rng(seed))
+        ranked = store(name, [[x for x, c in zip(nodes, lab) if c == i] for i in range(k)], "cluster")
+        print(f"k-centers: {len(ranked)} clusters ({name}) around " + ", ".join(str(nodes[c].name) for c in centers))
+        return _result(ranked, "cluster")
 
     @cmd
     def mclClusters(inflation=2.0, expansion=2, loops=True, iterations=100, name="mcl_class"):

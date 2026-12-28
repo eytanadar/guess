@@ -47,7 +47,7 @@ INDEX_CSS = """
 
 
 # the Cookbooks drop-down, in the landing page's order and words
-COOKBOOK_MENU = [("core", "The GUESS Kitchen (start here)"), ("sna", "Social Network Analysis"),
+COOKBOOK_MENU = [("core", "The GUESS Kitchen (start here)"), ("sna", "Social Network Analysis"), ("statistics", "Statistical Network Analysis"),
                  ("organizations", "Organizations and Teams"), ("social", "Social Media and Online Communities"), ("biology", "Biology"),
                  ("text", "Text, Knowledge and Citation Networks"), ("infrastructure", "Infrastructure and Transportation"),
                  ("software", "Software and Systems"), ("investigations", "Investigations"), ("ecology", "Ecology"),

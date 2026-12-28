@@ -46,3 +46,23 @@ def test_make_from_sentences(tmp_path):
         assert node(s, "s3", "degree") == 0                 # shares no words with the others
         assert node(s, "s1", "degree") == 2
     assert not s.run(f"makeFromSentences({str(p)!r}, 'bogus')")
+
+
+def test_diffuse_values_matches_the_damped_walk():
+    import numpy as np
+    s = _s()
+    graph(s, [("a", "b"), ("b", "c"), ("c", "d"), ("b", "d")])
+    assert s.run("addNode('z')\naddNodeField('v', DOUBLE, None)\n"
+                 "[n for n in g.nodes if n.name == 'a'][0].v = 1.0\n"
+                 "[n for n in g.nodes if n.name == 'd'][0].v = 0.0\n"
+                 "diffuseValues(v, steps=3, weight=None)"), s.rec.of("error")
+    # scikit-network's Diffusion: unknowns start at the seeds' mean, x <- (I/2 + D^-1 A / 2) x, seeds move too
+    A = np.zeros((5, 5))
+    for i, j in [(0, 1), (1, 2), (2, 3), (1, 3)]:
+        A[i, j] = A[j, i] = 1
+    P = np.divide(A, A.sum(1, keepdims=True), out=np.eye(5), where=A.sum(1, keepdims=True) > 0)
+    x = np.array([1, 0.5, 0.5, 0, 0.5])
+    for _ in range(3):
+        x = (np.eye(5) / 2 + P / 2) @ x
+    assert [node(s, n, "diffused") for n in "abcdz"] == pytest.approx(x, abs=1e-6)
+    assert not s.run("diffuseValues(grp)")              # no numbers

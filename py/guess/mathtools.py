@@ -369,33 +369,56 @@ def install(session):
         nodes, K = _kernel(kernel, beta, weight, "kernelMatrix")
         return NodeMatrix(session, nodes, K, f"{str(kernel).lower()} kernel")
 
-    def classifyNodes(field, kernel="laplacian", C=1.0, beta=1.0, weight=None, name=None):
+    def classifyNodes(field, kernel="laplacian", C=1.0, beta=1.0, weight=None, name=None, method="svm",
+                      alpha=None, k=5, fields=None):
         """Predicts a node field where it is missing (None) from the nodes
-        where it is known, with a support vector machine on a graph kernel
-        (C-classification, as R's kernlab ksvm with a kernel matrix; Platt's
-        SMO). Nodes close in the graph get the same class. Known nodes get the
-        machine's fitted class, so the printed training error says how well the
-        classes follow the network. Two classes also get a decision value in
-        <name>_score (positive: the later class in sorted order), for roc().
-        More classes vote one against one. Visible nodes only. Returns the
-        field.
+        where it is known (semi-supervised: a few known labels are enough).
+        Nodes close in the graph get the same class. Every visible node gets
+        the method's class, known nodes included, so the printed training
+        error says how well the classes follow the network. Two classes also
+        get a score in <name>_score for roc() (higher: the later class in
+        sorted order). Visible nodes only; direction ignored. Nodes the method
+        can't reach from a known node get None. Returns the field.
 
         Arguments:
-            field   the node field to learn (two or more classes)
-            kernel  "laplacian", "diffusion" or "regularized" (as for
-                    kernelMatrix), or a kernel matrix: kernelMatrix's result
-                    or a numpy array in the order of the visible nodes
-            C       the cost of a training node on the wrong side: larger fits
-                    the known nodes more closely
-            beta    for "diffusion" and "regularized" kernels
-            weight  an edge field used as the Laplacian's weights
-            name    the node field for the predictions (default: field
-                    name + "_svm")
+            field    the node field to learn (two or more classes)
+            kernel   for "svm": "laplacian", "diffusion" or "regularized" (as
+                     for kernelMatrix), or a kernel matrix: kernelMatrix's
+                     result or a numpy array in the order of the visible nodes
+            C        for "svm": the cost of a training node on the wrong side;
+                     larger fits the known nodes more closely
+            beta     for "diffusion" and "regularized" kernels
+            weight   an edge field used as the edge weights
+            name     the node field for the predictions (default: field name
+                     + "_" + method, e.g. club_svm)
+            method   "svm" (a support vector machine on a graph kernel, as R's
+                     kernlab ksvm with a kernel matrix; Platt's SMO; more
+                     classes vote one against one; score: the decision value),
+                     "diffusion" (per class, the harmonic function of Zhu,
+                     Ghahramani and Lafferty 2003: the chance that a random
+                     walk reaches a known node of the class first, as
+                     networkx's harmonic_function), "pagerank" (a personalized
+                     PageRank from the known nodes of each class), "propagation"
+                     (local and global consistency, Zhou et al. 2004, as
+                     networkx's local_and_global_consistency, solved exactly)
+                     or "knn" (a vote of the k nearest known nodes in fields)
+            alpha    "pagerank"'s damping (default 0.85) or "propagation"'s
+                     share of a node's score that comes from its neighbors
+                     (default 0.99)
+            k        for "knn": how many neighbors vote; ties go to the class
+                     first in sorted order
+            fields   for "knn": the node fields giving each node's position,
+                     e.g. embed()'s result; distances are Euclidean
 
-        Example: classifyNodes(club, C=10)"""
+        Example: classifyNodes(club, method="diffusion")"""
         from .model import as_field
         f = as_field(g(), field, "classifyNodes's field=", ("node",))
-        if isinstance(kernel, str):
+        method = str(method).lower()
+        if method not in ("svm", "diffusion", "pagerank", "propagation", "knn"):
+            raise GuessError('method is "svm", "diffusion", "pagerank", "propagation" or "knn"')
+        if method != "svm":
+            nodes, A = _matrix("adjacency", weight, "classifyNodes")
+        elif isinstance(kernel, str):
             nodes, K = _kernel(kernel, beta, weight, "classifyNodes")
         else:
             nodes = [n for n in g().nodes if n.visible]
@@ -408,40 +431,143 @@ def install(session):
                 nodes = kernel.nodes
         lab = [f.get(n) for n in nodes]
         known = np.array([v is not None and v != "" for v in lab])
-        classes = sorted({v for v, k in zip(lab, known) if k}, key=str)
+        classes = sorted({v for v, kn in zip(lab, known) if kn}, key=str)
         if len(classes) < 2:
             raise GuessError(f"classifyNodes needs at least two classes among the known values of {f.name}")
-        if C <= 0:
-            raise GuessError("C should be positive")
         tr = np.flatnonzero(known)
-        y = [lab[i] for i in tr]
-        votes = np.zeros((len(nodes), len(classes)))
-        nsv = set()
-        for a in range(len(classes)):
-            for b in range(a + 1, len(classes)):
-                sub = tr[[v in (classes[a], classes[b]) for v in y]]
-                ys = np.array([1.0 if lab[i] == classes[b] else -1.0 for i in sub])
-                alpha, rho = smo(K[np.ix_(sub, sub)], ys, float(C))
-                sv = alpha > 0
-                nsv.update(sub[sv].tolist())
-                dec = K[:, sub[sv]] @ (alpha[sv] * ys[sv]) - rho
-                votes[:, b] += dec > 0
-                votes[:, a] += dec <= 0
-        pred = [classes[i] for i in votes.argmax(axis=1)]
-        out = g().addNodeField(str(getattr(name, "name", name) or f"{f.name}_svm"), f.type, None)
-        for n in g().nodes:
-            out.set(n, None)
-        for n, p in zip(nodes, pred):
-            out.set(n, p)
+        n = len(nodes)
+        Y = np.zeros((n, len(classes)))
+        Y[tr, [classes.index(lab[i]) for i in tr]] = 1
+        note = ""
+        if method == "svm":
+            if C <= 0:
+                raise GuessError("C should be positive")
+            y = [lab[i] for i in tr]
+            F = np.zeros((n, len(classes)))
+            nsv = set()
+            for a in range(len(classes)):
+                for b in range(a + 1, len(classes)):
+                    sub = tr[[v in (classes[a], classes[b]) for v in y]]
+                    ys = np.array([1.0 if lab[i] == classes[b] else -1.0 for i in sub])
+                    alpha_, rho = smo(K[np.ix_(sub, sub)], ys, float(C))
+                    sv = alpha_ > 0
+                    nsv.update(sub[sv].tolist())
+                    dec = K[:, sub[sv]] @ (alpha_[sv] * ys[sv]) - rho
+                    F[:, b] += dec > 0
+                    F[:, a] += dec <= 0
+            score = dec
+            note = f"; {len(nsv)} support vectors"
+        elif method == "diffusion":
+            from .walks import harmonic
+            I, J = np.nonzero(A)
+            F = np.column_stack([harmonic(n, I, J, A[I, J], {i: Y[i, c] for i in tr}) for c in range(len(classes))])
+        elif method == "pagerank":
+            d = 0.85 if alpha is None else float(alpha)
+            deg = A.sum(axis=1)
+            P = A / np.where(deg > 0, deg, 1)[:, None]
+            S = Y / Y.sum(axis=0)                              # restart at the class's known nodes
+            F = S.copy()
+            for _ in range(10000):
+                new = d * (P.T @ F + S * F[deg == 0].sum(axis=0)) + (1 - d) * S   # dangling mass restarts too
+                if np.abs(new - F).max() < 1e-13:
+                    break
+                F = new
+            F = new
+        elif method == "propagation":
+            a = 0.99 if alpha is None else float(alpha)
+            if not 0 < a < 1:
+                raise GuessError("alpha should be between 0 and 1")
+            deg = A.sum(axis=1)
+            s = 1 / np.sqrt(np.where(deg > 0, deg, 1))
+            F = np.linalg.solve(np.eye(n) - a * s[:, None] * A * s[None, :], (1 - a) * Y)
+        else:
+            if not fields:
+                raise GuessError('method="knn" needs fields=, the node fields of each node\'s position, e.g. fields=embed()')
+            fs = [as_field(g(), x, "classifyNodes's fields=", ("node",)) for x in
+                  (fields if isinstance(fields, (list, tuple)) else [fields])]
+            try:
+                X = np.array([[float(x.get(v)) for x in fs] for v in nodes])
+            except (TypeError, ValueError):
+                raise GuessError("classifyNodes: fields= should be numbers for every visible node") from None
+            D = np.sqrt(((X[:, None, :] - X[None, tr, :]) ** 2).sum(axis=2))
+            D[tr, np.arange(len(tr))] = np.inf                 # a known node doesn't vote for itself
+            near = np.argsort(D, axis=1, kind="stable")[:, :max(1, min(int(k), len(tr) - 1))]
+            F = Y[tr[near]].sum(axis=1)
+        if method != "svm":
+            F = np.nan_to_num(F)
+            if len(classes) == 2:
+                tot = F.sum(axis=1)
+                score = np.where(tot > 0, F[:, 1] / np.where(tot > 0, tot, 1), np.nan)
+        reached = F.max(axis=1) > 0 if method != "svm" else np.ones(n, bool)
+        pred = [classes[i] if r else None for i, r in zip(F.argmax(axis=1), reached)]
+        out = g().addNodeField(str(getattr(name, "name", name) or f"{f.name}_{method}"), f.type, None)
+        for v in g().nodes:
+            out.set(v, None)
+        for v, p in zip(nodes, pred):
+            out.set(v, p)
         if len(classes) == 2:
             sc = g().addNodeField(f"{out.name}_score", "DOUBLE", None)
-            for n, d in zip(nodes, dec.tolist()):
-                sc.set(n, d)
+            for v, x in zip(nodes, score.tolist()):
+                sc.set(v, None if np.isnan(x) else x)
         wrong = sum(pred[i] != lab[i] for i in tr)
-        print(f"training error {wrong / len(tr):.4g} ({wrong} of {len(tr)} known nodes); {len(nsv)} support vectors; "
-              + (f"{len(nodes) - len(tr)} nodes predicted" if len(nodes) > len(tr)
-                 else "every node has a value: fitted values only"))
+        lost = n - int(reached.sum())
+        print(f"training error {wrong / len(tr):.4g} ({wrong} of {len(tr)} known nodes){note}; "
+              + (f"{n - len(tr)} nodes predicted" + (f"; {lost} can't be reached from a known node (None)" if lost else "")
+                 if n > len(tr) else "every node has a value: fitted values only"))
         return out
+
+    def classificationScores(truth, predicted, positive=None):
+        """Compares predicted classes with the true ones over the nodes that
+        have both (e.g. classifyNodes' result against a held-out field):
+        prints the confusion matrix (a row per true class, a column per
+        predicted one) and each class's precision, recall and F1. Returns a
+        dictionary: accuracy, f1 (the positive class's), macro_f1 (the mean
+        of the classes' F1), micro_f1 (over all nodes; equal to the accuracy
+        when each node has one class), per_class ({class: {precision, recall,
+        f1, support}}), confusion ({true: {predicted: count}}) and n.
+
+        Arguments:
+            truth      the node field of true classes
+            predicted  the node field of predicted classes
+            positive   the class whose F1 is f1 (default with two classes:
+                       the later in sorted order; otherwise f1 is None)
+
+        Example: classificationScores(club, side_diffusion)"""
+        from .model import as_field
+        ft = as_field(g(), truth, "classificationScores's truth=", ("node",))
+        fp = as_field(g(), predicted, "classificationScores's predicted=", ("node",))
+        pairs = [(ft.get(v), fp.get(v)) for v in g().nodes]
+        pairs = [(t, p) for t, p in pairs if t not in (None, "") and p not in (None, "")]
+        if not pairs:
+            raise GuessError("no node has a value in both fields")
+        classes = sorted({x for pr in pairs for x in pr}, key=str)
+        conf = {t: {p: 0 for p in classes} for t in classes}
+        for t, p in pairs:
+            conf[t][p] += 1
+        per = {}
+        for c in classes:
+            tp, row, col = conf[c][c], sum(conf[c].values()), sum(conf[t][c] for t in classes)
+            per[c] = {"precision": tp / col if col else 0.0, "recall": tp / row if row else 0.0,
+                      "f1": 2 * tp / (row + col), "support": row}
+        if positive is None and len(classes) == 2:
+            positive = classes[1]
+        if positive is not None and positive not in per:
+            raise GuessError(f"positive={positive!r} isn't one of the classes {classes}")
+        acc = sum(conf[c][c] for c in classes) / len(pairs)
+        w = max(len(str(c)) for c in classes + ["true \\ predicted"]) + 2
+        cw = max(9, max(len(str(c)) for c in classes) + 2)
+        lines = ["true \\ predicted".ljust(w) + "".join(f"{str(c):>{cw}}" for c in classes)]
+        lines += [f"{str(t):<{w}}" + "".join(f"{conf[t][p]:>{cw}}" for p in classes) for t in classes]
+        lines.append("")
+        lines.append(f"{'class':<{w}}{'precision':>{cw}}{'recall':>{cw}}{'F1':>{cw}}{'support':>{cw}}")
+        lines += [f"{str(c):<{w}}{per[c]['precision']:>{cw}.3f}{per[c]['recall']:>{cw}.3f}{per[c]['f1']:>{cw}.3f}"
+                  f"{per[c]['support']:>{cw}}" for c in classes]
+        macro = sum(per[c]["f1"] for c in classes) / len(classes)
+        lines.append(f"accuracy {acc:.3f} ({len(pairs)} nodes); macro F1 {macro:.3f}"
+                     + (f"; F1 of {positive} {per[positive]['f1']:.3f}" if positive is not None else ""))
+        print("\n".join(lines))
+        return {"accuracy": acc, "f1": per[positive]["f1"] if positive is not None else None, "macro_f1": macro,
+                "micro_f1": acc, "per_class": per, "confusion": conf, "n": len(pairs)}
 
     def plotSpectrum(matrix="laplacian"):
         """Charts the eigenvalues in order, one dot each: count the zeros of the
@@ -659,7 +785,7 @@ def install(session):
         lombardiEdges(iterations=150)                  # polish the arcs for the final positions
         return (round(before, 1), round(lombardiness(), 1))
 
-    for fn in (makeFromMap, colorGraph, edgeCrossings, expandLayers, spectrum, spectralBisection, kernelMatrix, classifyNodes,
+    for fn in (makeFromMap, colorGraph, edgeCrossings, expandLayers, spectrum, spectralBisection, kernelMatrix, classifyNodes, classificationScores,
                plotSpectrum, lombardiness,
                lombardiEdges, straightenEdges, lombardiLayout):
         reg(fn.__name__, fn)

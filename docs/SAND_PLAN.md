@@ -27,6 +27,11 @@ Rules for all batches:
   spread across seeds about 10x smaller, SEs as R's, gof no longer flags the model's terms. gof distances
   count undirected pairs once. `anova(fit, ...)`. nodeRegression keeps full precision. Tests:
   test_ergm_valued (glm), test_ergm_estimation (defaults, distances, anova).
+- G done 2026-12-28 (not committed): cookbook `cookbooks/statistics` ("GUESS for Statistical Network
+  Analysis", 26 recipes in the book's chapter order on the repo's own data, R equivalents named; all
+  blocks run), registered in build.py, the manual's menu list, landing and comparison menus and both
+  READMEs; comparison page tasks `block-model` (sbmClusters/ICL vs R's blockmodels) and `experiment`
+  (exposure mappings). The manual's HTML picks up the new menu entry on its next build.
 - B done 2026-12-28 (merged, not committed): R write.csv edge lists and node tables, igraph objects in
   .rda, makeFromRData(directed=), GraphML name as node name, spaces and NA from igraph files.
   Tests: test_rdata, test_csv_columns.

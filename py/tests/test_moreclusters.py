@@ -174,3 +174,11 @@ def test_link_communities_karate_overlap(s):
     assert len(out) >= 2
     assert max(classes(s, "link_count").values()) >= 2     # some members belong to several
     assert s.run("showOverlaps(link_classes)"), s.rec.of("error")
+
+
+def test_k_centers_splits_two_cliques(s):
+    two_cliques(s)
+    out = ev(s, "kCentersClusters(2)")
+    assert len(out) == 2
+    assert same_split(classes(s, "kcenter_class"))
+    assert not s.run("kCentersClusters(1)")

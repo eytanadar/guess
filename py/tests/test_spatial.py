@@ -139,3 +139,14 @@ def test_tomogravity_constructed():
     many = ev(s, f"tomogravity([{(R @ xg).tolist()}, {(2 * R @ xg).tolist()}], {R.tolist()})")
     assert np.allclose(one, xg) and np.allclose(many[1], 2 * xg)
     assert not s.run(f"tomogravity([1, 2], {np.eye(9)[[1, 2]].tolist()})")
+
+
+def test_tomogravity_routing_without_self_pairs():
+    # leave/arrive links that don't count i to i: those pairs (all-zero columns) are left out, estimated 0
+    n = 3
+    R = np.vstack([np.kron(np.eye(n), np.ones(n)), np.kron(np.ones(n), np.eye(n))])
+    self_pairs = [i * n + i for i in range(n)]
+    R[:, self_pairs] = 0
+    x = np.array([0, 4, 2, 3, 0, 5, 1, 6, 0.0])
+    est = _tomogravity(R @ x, R, 0.01)
+    assert (est[self_pairs] == 0).all() and np.allclose(R @ est, R @ x, atol=0.05)

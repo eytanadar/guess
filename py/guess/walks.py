@@ -136,6 +136,45 @@ def install(session):
         return fld
 
     @cmd
+    def diffuseValues(field, steps=3, damping=0.5, weight="weight", name="diffused"):
+        """Spreads known values to their neighbors for a few steps, as heat
+        spreads (scikit-network's Diffusion). Nodes with a value in the field
+        start with it; the others start at the average of the known values.
+        At each step every node, known ones included, moves part of the way
+        toward the weighted average of its neighbors. Unlike
+        harmonicScores, the known values drift too and nothing is solved to
+        the end: few steps keep values local, many smooth them out to one
+        average per connected part. Directions are ignored. Returns the field.
+
+        Arguments:
+            field    node field with the known values (None: unknown)
+            steps    how many steps of spreading
+            damping  how far each step moves a node toward its neighbors'
+                     average (0: not at all, 1: all the way)
+            weight   edge field used as the edge weights; edges with weight
+                     0 or less are left out (None: every edge counts 1)
+            name     node field the spread values are stored in
+
+        Example: diffuseValues(score, steps=5)"""
+        fname = str(getattr(field, "name", field))
+        if fname not in g().node_schema:
+            raise GuessError(f"no node field {fname!r}")
+        nodes, _idx, I, J, W = _edges(g(), weight)
+        x = np.array([_num(_val(n, fname, None), np.nan) for n in nodes], dtype=float)
+        if np.isnan(x).all():
+            raise GuessError(f"no node has a number in {fname}")
+        x[np.isnan(x)] = np.nanmean(x)
+        deg = np.bincount(I, W, len(nodes))
+        a = float(damping)
+        for _ in range(int(steps)):
+            avg = np.where(deg > 0, np.bincount(I, W * x[J], len(nodes)) / np.where(deg > 0, deg, 1), x)
+            x = (1 - a) * x + a * avg
+        fld = g().addNodeField(str(getattr(name, "name", name)), DOUBLE, None)
+        for n, v in zip(nodes, x):
+            fld.set(n, round(float(v), 6))
+        return fld
+
+    @cmd
     def walkDistance(source, method="commute", weight="weight", name=None):
         """Measures how far every node is from the source for a random
         walker, counting every route rather than only the shortest (the

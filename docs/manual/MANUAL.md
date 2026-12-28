@@ -1894,6 +1894,7 @@ More algorithms, each storing its result in a field named after it:
 | `dbscanClusters()` | nodes close together in the layout, or in any numeric fields, with the rest marked noise (-1) (`dbscan_class`) |
 | `mcodeClusters()` | MCODE's dense complexes (Bader & Hogue), best first (`mcode_class`, `mcode_score`) |
 | `nonBacktrackingClusters()` | spectral communities that hold up in sparse networks; counts the groups itself (`nb_class`) |
+| `kCentersClusters(k)` | k clusters around central nodes: each node joins the center whose personalized PageRank ranks it highest, and centers move until they settle (scikit-network's KCenters; `kcenter_class`) |
 
 ```python
 chineseWhispersClusters()
@@ -2889,7 +2890,8 @@ degree, and the stubs are paired at random. It keeps self-loops and repeated
 edges unless `simple=true`, which deletes them afterward (so some degrees
 come out lower). To keep every degree exactly, `method="simple"` draws again
 until there is no self-loop or repeated edge (R's `sample_degseq` with
-`"configuration.simple"`), and `method="connected"` gives a simple connected
+`"configuration.simple"`; when that would take over about 10^5 draws, as with
+the karate club's hubs, it randomizes the degrees by edge swaps instead), and `method="connected"` gives a simple connected
 graph by random edge swaps (Viger & Latapy). `makeExpectedDegree` joins each pair
 independently with probability w_i w_j / Σw (the Chung–Lu model):
 
@@ -3034,7 +3036,8 @@ gives each value its own homophily term (`nodematch.grade.7`, ...); a value
 no tie could match (a group of one) gets −∞, as in statnet. `edgecov` takes
 a value for every pair of nodes: another graph's name (its ties, nodes
 matched by name), `edgecov(clubs, "overlap")` for one of its edge fields, an
-edge field of this graph, or a matrix from `readMatrix`. On directed
+edge field of this graph, a matrix from `readMatrix`, or an n × n numpy
+array or list of rows in `g.nodes` order. On directed
 networks `gwesp` counts transitive shared partners (statnet's OTP,
 `gwesp.OTP.fixed.0.5`). `sender` and `receiver` give every node but the first
 its own out-tie and in-tie effect, so `"edges + sender + receiver + mutual"`
@@ -3479,6 +3482,29 @@ similarTo(v1, method="role")              # same kind of position, anywhere
 saveState("full")
 compareGraphs("full")                     # how far the graph has moved since
 compareGraphs()                           # random, same degrees, scale-free or small-world?
+```
+
+**Node embeddings.** `embed(dims)` gives every node coordinates `emb0`,
+`emb1`, … so that nodes near each other in the network are near each other in
+space, ready for `scatterLayout(emb0, emb1)`, `similarTo` or a classifier.
+The default is node2vec (random walks, then a factorization). The other
+methods factor a matrix directly, as scikit-network does, and are exact and
+quick: `method="spectral"` (the walk's slowest-mixing directions, the
+eigenvectors of the normalized Laplacian), `"svd"` (the adjacency matrix's
+singular vectors), `"gsvd"` (the same with hubs scaled down) and `"random"`
+(FastRP, a random projection smoothed over three steps). With
+`twoMode=kind`, `"svd"` and `"gsvd"` factor the two-mode matrix, so people
+and the events they attend share one space. `wlColors(iterations=3)` colors
+the nodes by Weisfeiler-Lehman refinement into `wl_class`: nodes with
+different neighborhoods (up to that many steps out) get different colors, and
+two graphs whose color counts differ can't be isomorphic.
+
+```python
+embed(dims=2, method="spectral")
+scatterLayout(emb0, emb1)
+embed(dims=4, method="random", name="fast")
+wlColors()
+wl_class >> color
 ```
 
 **Cohesive subgroups, hierarchy and positions** (as in UCINET). Cliques
@@ -4016,6 +4042,25 @@ wrong side (larger fits the known nodes more closely). `kernelMatrix(kernel)`
 returns the kernel itself, for `qapCorrelation` or your own numpy: `.values`
 is the matrix and `.row(v)` puts one node's row in a field.
 
+Other methods need only a few known nodes. `method="diffusion"` gives each
+node the class whose known nodes a random walk from it is most likely to
+reach first (the harmonic function of Zhu et al. 2003, one per class, as
+networkx's `harmonic_function`); `"pagerank"` runs one personalized
+PageRank from each class's known nodes; `"propagation"` is the local and
+global consistency of Zhou et al. (2004), as networkx's
+`local_and_global_consistency` (`alpha=` is the PageRank damping or the
+propagation's share from neighbors); `"knn"` lets the `k` nearest known
+nodes vote in the space of `fields=`, e.g. `embed()`'s coordinates. Their
+predictions go in `<field>_<method>`; with two classes `_score` holds the
+share for the later class. When few nodes are known, try these first: on a
+sample of political blogs with one label in ten known, diffusion got 95% of
+the others right, while the SVM with its default `C` called every blog
+liberal. `classificationScores(truth, predicted)` checks
+predictions against the true classes: it prints the confusion matrix and
+each class's precision, recall and F1, and returns the accuracy, `f1` (of
+the later class of two, or `positive=`), `macro_f1`, `micro_f1` and the
+counts.
+
 ```python
 makeSample("karate")
 Node.side = ""
@@ -4023,6 +4068,12 @@ for v in g.nodes: v.side = v.club
 for v in [n2, n5, n9, n13, n19, n26, n31]: v.side = None   # pretend we don't know these
 classifyNodes(side, C=10)                 # side_svm: all seven guessed right
 K = kernelMatrix("diffusion", beta=0.5)
+for v in g.nodes: v.side = None
+n0.side = n5.side = "Mr. Hi"
+n24.side = n33.side = "Officer"
+classifyNodes(side, method="diffusion")   # side_diffusion: wrong only for n2 and n8
+r = classificationScores(club, side_diffusion)   # accuracy 0.941
+classifyNodes(side, method="knn", fields=embed(), k=1)
 makeFromGDF("sample.gdf")
 ```
 
@@ -4470,6 +4521,11 @@ makeFromGDF("sample.gdf")                 # back to the sample graph
   of its neighbors: the chance that a random walk from it reaches a positive
   node first (Zhu, Ghahramani and Lafferty 2003). Seed words give every
   word a sentiment; two characters, every word a side. Stored in `hscore`.
+- `diffuseValues(field, steps=3)`: spreads the known values of a field
+  (None: unknown) for a few steps, every node, known ones included, moving
+  halfway (`damping=0.5`) toward its neighbors' average each step
+  (scikit-network's Diffusion). Few steps keep values local; many smooth
+  them out. Stored in `diffused`.
 - `walkDistance(v)`: the commute time (expected steps there and back) from
   v to every node, or `method="resistance"`, the effective resistance with
   each edge as a resistor of 1/weight. It counts every route, not just
@@ -4480,6 +4536,7 @@ makeFromSentences("story.txt")
 for n in sorted(highest(pagerank, 5), key=lambda n: n.position): print(n.text)
 makeFromText("story.txt", by="sentence")
 harmonicScores(holmes, adler)             # which words lean to which character
+diffuseValues(rating, steps=5)            # known ratings spread to their neighbors
 walkDistance(photograph)
 ```
 
@@ -4681,17 +4738,28 @@ the modularity:
 | `leidenClusters(resolution=1)` | Leiden: like Louvain, but every community is connected; `objective="CPM"` avoids modularity's resolution limit |
 | `infomapClusters()` | Infomap: random-walk flow, best for directed graphs |
 | `walktrapClusters(count)`, `fastGreedyClusters(count)` | hierarchies; `cutDendrogram(count)` re-cuts them into `count` groups |
+| `parisClusters(count)`, `louvainHierarchy(depth=2)` | hierarchies too: Paris (Bonald et al. 2018) merges the groups with the most edges between them for their degrees, fast on large graphs; `louvainHierarchy` runs Louvain again inside each community |
 | `labelPropagationClusters(field)` | very fast; given a field, spreads its values to the nodes without one |
 | `eigenvectorClusters()`, `fluidClusters(count)`, `voronoiClusters()` | spectral; exactly `count` groups; around central nodes (the groups' `.seeds`) |
 | `spinglassClusters()`, `optimalClusters()`, `cohesiveBlocks()` | small graphs: signed networks; the exact optimum; nested cohesive groups |
 | `factions(count)` | UCINET's FACTIONS: exactly `count` groups as near as possible to cliques with no ties between them; prints the fit (correlation with that ideal) and the errors |
 | `crowds()` | Moody's CROWDS (2001): starting groups from averaging random positions over neighbours, then node moves and merges that raise modularity; finds the number of groups itself |
 
+`cutDendrogram(maxSize=20)` cuts the last of these hierarchies into
+communities of at most 20 nodes. `dendrogramScore()` rates any hierarchy,
+including `hierarchicalClusters()`'s, against the edges: Dasgupta's score
+(1 = edges join low in the tree), `"cost"` for Dasgupta's cost, or `"tsd"`
+for the tree sampling divergence (Charpentier & Bonald 2019), as
+scikit-network computes them.
+
 ```python
 makeFromGDF("sample.gdf")
 leidenClusters()
 leiden_class >> color
 compareClusters(leiden_class, dept)
+parisClusters()                            # field paris_class, cut where modularity is highest
+cutDendrogram(maxSize=20)                  # no community over 20 nodes
+dendrogramScore("tsd")
 similarTo(v1)                              # nodes whose neighbors overlap v1's
 predictLinks(5)                            # likely missing edges
 evaluateLinks("all")                       # how well each method finds hidden edges

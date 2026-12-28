@@ -188,3 +188,75 @@ def test_engine_switch_and_messages(s):
     run(s, "print(betweenness.max)")                          # the fallback still works
     run(s, "useIgraph()")
     assert "engine: igraph" in text(s)
+
+
+HOUSE = ("remove(g.nodes)\nfor i in range(5):\n    addNode(f'h{i}')\n"
+         "for a, b in [(0, 1), (0, 4), (1, 2), (1, 4), (2, 3), (3, 4)]:\n    addEdge(f'h{a}', f'h{b}')")
+
+
+def test_paris_and_dendrogram_scores_match_scikit_network(s):
+    # sknetwork's docstrings, house graph with Paris: dasgupta_cost 3.33, dasgupta_score 0.33,
+    # tree_sampling_divergence 0.05
+    run(s, HOUSE + "\nparisClusters()")
+    assert ev(s, "dendrogramScore('cost')") == pytest.approx(10 / 3)
+    assert ev(s, "dendrogramScore()") == pytest.approx(1 / 3)
+    assert ev(s, "dendrogramScore('tsd')") == pytest.approx(0.0492, abs=1e-4)
+    # first merge h2-h3 at p2 p3 / p23 = (2/12)^2 / (1/12) = 1/3 by hand
+    assert s.last_dendrogram["heights"][0] == pytest.approx(1 / 3)
+    run(s, "showDendrogram()\nhierarchicalClusters()\ndendrogramScore('tsd')")   # any hierarchy scores
+
+
+def test_paris_matches_greedy_paris_and_igraph_modularity_cut():
+    import itertools
+    import random
+
+    import igraph as ig
+    from guess.paris import paris
+
+    def greedy(n, E, W):                 # merge the closest pair over all clusters, each step
+        tot, p, A, mem, out = 2 * sum(W), [0.0] * n, {}, {i: {i} for i in range(n)}, []
+        for (i, j), w in zip(E, W):
+            A[i, j] = A[j, i] = w / tot
+            p[i] += w / tot
+            p[j] += w / tot
+        p = dict(enumerate(p))
+        while True:
+            cand = [(p[a] * p[b] / pab, a, b) for a, b in itertools.combinations(sorted(mem), 2)
+                    if (pab := sum(A.get((x, y), 0) for x in mem[a] for y in mem[b])) > 0]
+            if not cand:
+                return out
+            d, a, b = min(cand)
+            mem[n + len(out)] = mem.pop(a) | mem.pop(b)
+            p[n + len(out)] = p.pop(a) + p.pop(b)
+            out.append((frozenset(mem[n + len(out)]), d))
+
+    r = random.Random(3)
+    for _ in range(60):
+        n = r.randrange(3, 12)
+        E = [e for e in itertools.combinations(range(n), 2) if r.random() < 0.35]
+        W = [r.random() + 0.1 for _ in E]
+        merges, heights, count = paris(n, E, W)
+        mem, got = {i: {i} for i in range(n)}, []
+        for t, (a, b) in enumerate(merges):
+            mem[n + t] = mem.pop(a) | mem.pop(b)
+            got.append((frozenset(mem[n + t]), heights[t]))
+        want = greedy(n, E, W)
+        assert [m for m, _ in got] == [m for m, _ in want]
+        assert [h for _, h in got] == pytest.approx([h for _, h in want])
+        if merges:
+            assert count == ig.VertexDendrogram(ig.Graph(n, E), merges, modularity_params={"weights": W}).optimal_count
+
+
+def test_balanced_cut_and_louvain_hierarchy(s):
+    from guess.paris import cut_balanced
+    a, b, c = cut_balanced(3, [(0, 1), (2, 3)], 2)     # sknetwork's example: [0, 0, 1]
+    assert a == b != c
+    run(s, f"makeFromGDF({str(SAMPLE)!r})\nparisClusters()\ncutDendrogram(maxSize=10)")
+    sizes = ev(s, "[len(paris_class == k) for k in range(paris_class.max + 1)]")
+    assert max(sizes) <= 10 and sum(sizes) == 402
+    run(s, "makeSample('karate')\nlouvainHierarchy(1)")
+    top = ev(s, "louvain_tree_class.max") + 1
+    run(s, "louvainHierarchy(3)\ncutDendrogram(%d)\nshowDendrogram()" % top)
+    assert ev(s, "louvain_tree_class.max") + 1 == top    # the first level is Louvain's own communities
+    run(s, "louvainHierarchy(3)")
+    assert ev(s, "louvain_tree_class.max") + 1 > top

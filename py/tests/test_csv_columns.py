@@ -86,3 +86,18 @@ def test_r_write_csv_edge_list_and_node_table(s, tmp_path):
     g = s.graph
     assert sorted(g._nodes) == ["a", "b", "c", "d"] and len(g._edges) == 2     # the header isn't an edge
     assert g._nodes["a"].Age == 64 and g._nodes["b"].Age is None
+
+
+def test_r_write_csv_row_names_are_skipped(s, tmp_path):
+    # R's default write.csv(df) adds a first column headed "" with the row numbers
+    e, n, m = tmp_path / "e.csv", tmp_path / "n.csv", tmp_path / "m.csv"
+    e.write_text('"","from","to","w"\n"1","a","b",2\n"2","b","c",3\n')
+    n.write_text('"","name","age"\n"1","a",30\n"2","b",40\n"3","c",50\n')
+    assert s.run(f"makeFromCSV({str(e)!r}, {str(n)!r})"), s.rec.of("error")
+    g = s.graph
+    assert sorted(g._nodes) == ["a", "b", "c"] and [ed.w for ed in g._edges_list()] == [2, 3]
+    assert g._nodes["c"].age == 50 and "" not in g.node_schema and "" not in g.edge_schema
+    # an adjacency matrix whose nodes are named 1, 2: the first column is its row names, kept
+    m.write_text('"","1","2"\n"1",0,1\n"2",1,0\n')
+    assert s.run(f"makeFromCSV({str(m)!r})"), s.rec.of("error")
+    assert sorted(s.graph._nodes) == ["1", "2"] and len(s.graph._edges) == 1

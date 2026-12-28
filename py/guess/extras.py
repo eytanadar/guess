@@ -32,6 +32,77 @@ def _rich_club(deg, A):
     return {k: 2 * e / (c * (c - 1)) for k, (e, c) in enumerate(zip(ek, nk))}
 
 
+def _store_embedding(gr, nodes, X, name, others=()):
+    """Write X's columns to fields name0, name1, ...; `others` (nodes not embedded) get None."""
+    k = X.shape[1]
+    fields = []
+    for d in range(k):
+        f = gr.addNodeField(f"{name}{d}", DOUBLE, 0.0)
+        for i, x in enumerate(nodes):
+            f.set(x, float(X[i, d]))
+        for x in others:
+            f.set(x, None)
+        fields.append(f)
+    print(f"embedded {len(nodes)} nodes in {k} dimensions: fields {name}0 ... {name}{k - 1}")
+    return fields
+
+
+def _unit_rows(X):
+    norm = np.linalg.norm(X, axis=1, keepdims=True)
+    return X / np.where(norm > 0, norm, 1.0)
+
+
+def _matrix_embed(gr, method, dims, seed, name, twoMode):
+    """embed's matrix methods, after scikit-network's Spectral, SVD, GSVD and RandomProjection."""
+    from .walks import _components, _edges
+    from .twomode import two_mode
+    if twoMode is not None:
+        R, C, M, _f, _side = two_mode(gr, twoMode, None, None, "embed")
+        A = None
+    else:
+        nodes, _idx, I, J, W = _edges(gr, None)
+        n = len(nodes)
+        if n < 3:
+            raise GuessError("embed needs at least three nodes")
+        A = np.zeros((n, n))
+        np.add.at(A, (I, J), W)
+        R = C = nodes
+        M = A
+        if method in ("spectral", "random") and len(set(_components(n, I, J).tolist())) > 1:
+            A = A + 1.0 / n          # scikit-network regularizes a disconnected graph so every node is reached
+    if method == "spectral":
+        d = 1 / np.sqrt(A.sum(1))
+        k = max(1, min(dims, n - 2))
+        _vals, V = np.linalg.eigh(d[:, None] * A * d[None, :])
+        X = d[:, None] * V[:, ::-1][:, 1:k + 1]      # largest eigenvalues of the walk = smallest of the Laplacian
+        return _store_embedding(gr, nodes, _unit_rows(X), name)
+    if method == "random":
+        k = min(dims, n)
+        G, _r = np.linalg.qr(np.random.default_rng(seed).normal(size=(n, k)))
+        X, F = G.copy(), G
+        for _ in range(3):
+            F = 0.5 * (A @ F)
+            X += F
+        return _store_embedding(gr, nodes, _unit_rows(X), name)
+    if not M.size or not M.any():
+        raise GuessError("embed needs some links between the two sides" if twoMode is not None else "embed needs some edges")
+    dr = dc = None
+    if method == "gsvd":
+        with np.errstate(divide="ignore"):
+            dr, dc = (np.where(x > 0, 1 / np.sqrt(x), 0.0) for x in (M.sum(1), M.sum(0)))
+        M = dr[:, None] * M * dc[None, :]
+    U, S, Vt = np.linalg.svd(M, full_matrices=False)
+    k = min(dims, len(S))
+    Xr, Xc = U[:, :k] * S[:k], Vt[:k].T          # scikit-network's factor_singular=0: rows carry the singular values
+    if method == "gsvd":
+        Xr, Xc = _unit_rows(dr[:, None] * Xr), _unit_rows(dc[:, None] * Xc)
+    if twoMode is None:
+        return _store_embedding(gr, nodes, Xr, name)
+    done = set(R) | set(C)
+    return _store_embedding(gr, list(R) + list(C), np.vstack([Xr, Xc]), name,
+                            [x for x in gr._nodes_list() if x not in done])
+
+
 def install(session):
     def cmd(fn):
         session.register_command(fn.__name__, fn)
@@ -524,28 +595,52 @@ def install(session):
 
     # ---- embeddings ------------------------------------------------------------
     @cmd
-    def embed(dims=8, walks=10, length=40, window=5, p=1.0, q=1.0, seed=0, name="emb"):
+    def embed(dims=8, walks=10, length=40, window=5, p=1.0, q=1.0, seed=0, name="emb", method="node2vec",
+              twoMode=None):
         """Gives every node coordinates such that nodes in similar network
-        positions are close (node2vec, Grover and Leskovec 2016): random walks
-        from every node, then a factorization of how often nodes co-occur
-        within a few steps of each other. The coordinates are ready for
+        positions are close. The default is node2vec (Grover and Leskovec
+        2016): random walks from every node, then a factorization of how often
+        nodes co-occur within a few steps of each other. The other methods
+        factor a matrix of the network directly, as scikit-network does, and
+        are exact and quick. The coordinates are ready for
         scatterLayout(emb0, emb1), similarity searches or a classifier
         (toNetworkX(), or export the table). Fine up to a few thousand nodes.
+        Directions and edge weights are ignored.
 
         Arguments:
-            dims    how many dimensions (coordinates per node)
-            walks   how many random walks start from each node
-            length  how many nodes long each walk is
-            window  how many steps apart two nodes can be and still count as
-                    co-occurring
-            p       return bias: below 1 the walks tend to step back to where
-                    they came from
-            q       explore bias: below 1 the walks tend to move away to new
-                    nodes
-            seed    random seed for the walks
-            name    the fields' prefix: emb gives emb0, emb1, ...
+            dims     how many dimensions (coordinates per node)
+            walks    how many random walks start from each node (node2vec)
+            length   how many nodes long each walk is (node2vec)
+            window   how many steps apart two nodes can be and still count as
+                     co-occurring (node2vec)
+            p        return bias: below 1 the walks tend to step back to where
+                     they came from (node2vec)
+            q        explore bias: below 1 the walks tend to move away to new
+                     nodes (node2vec)
+            seed     random seed for the walks or the random projection
+            name     the fields' prefix: emb gives emb0, emb1, ...
+            method   "node2vec"; "spectral" (the eigenvectors of the
+                     normalized Laplacian after the constant one, as a random
+                     walk sees the graph; each node's vector has length 1);
+                     "svd" (the singular vectors of the adjacency matrix,
+                     scaled by the singular values); "gsvd" (the same after
+                     dividing each row and column by the square root of its
+                     degree, so hubs don't dominate; vectors of length 1); or
+                     "random" (FastRP: a random projection smoothed over
+                     three steps of neighbors, very fast; vectors of length 1)
+            twoMode  with "svd" or "gsvd", a node field with two values saying
+                     which side each node is on, e.g. kind: the matrix is the
+                     two-mode one (rows one side, columns the other) and both
+                     sides get coordinates in the same space, so a person sits
+                     near the events they attend
 
         Example: embed(dims=8)"""
+        if method not in ("node2vec", "spectral", "svd", "gsvd", "random"):
+            raise GuessError('method should be "node2vec", "spectral", "svd", "gsvd" or "random"')
+        if twoMode is not None and method not in ("svd", "gsvd"):
+            raise GuessError('twoMode= goes with method="svd" or "gsvd"')
+        if method != "node2vec":
+            return _matrix_embed(g(), method, int(dims), seed, str(getattr(name, "name", name)), twoMode)
         gr = g()
         nodes = gr._nodes_list()
         n = len(nodes)
@@ -587,12 +682,5 @@ def install(session):
         U, S, _vt = np.linalg.svd(P, hermitian=True)
         k = min(int(dims), n)
         X = U[:, :k] * np.sqrt(S[:k])
-        fields = []
-        for d in range(k):
-            f = gr.addNodeField(f"{name}{d}", DOUBLE, 0.0)
-            for i, x in enumerate(nodes):
-                f.set(x, float(X[i, d]))
-            fields.append(f)
-        print(f"embedded {n} nodes in {k} dimensions: fields {name}0 ... {name}{k - 1}")
-        return fields
+        return _store_embedding(gr, nodes, X, name)
 

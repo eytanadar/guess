@@ -134,3 +134,42 @@ def test_round_trip_starts_at_first_stop():
     assert s.run("__t = travelingSalesman([c, a, b, d])")
     names = [x.name for x in s.ns["__t"] if hasattr(x, "_inc")]
     assert names[0] == names[-1] == "c" and sorted(set(names)) == ["a", "b", "c", "d"]
+
+
+def test_embed_spectral_matches_numpy_eigh():
+    import networkx as nx
+    import numpy as np
+    s = _s()
+    assert s.run("makeSample('karate')\nembed(dims=3, method='spectral')"), s.rec.of("error")
+    nodes = s.graph._nodes_list()
+    A = nx.to_numpy_array(nx.karate_club_graph(), nodelist=[int(n.name[1:]) for n in nodes], weight=None)
+    d = A.sum(1)
+    _w, V = np.linalg.eigh(np.eye(len(d)) - A / np.sqrt(np.outer(d, d)))   # normalized Laplacian
+    Y = V[:, 1:4] / np.sqrt(d)[:, None]
+    Y /= np.linalg.norm(Y, axis=1, keepdims=True)
+    X = np.array([[n.emb0, n.emb1, n.emb2] for n in nodes])
+    for j in range(3):                                   # up to sign
+        assert min(abs(X[:, j] - Y[:, j]).max(), abs(X[:, j] + Y[:, j]).max()) < 1e-9
+    for m in ("svd", "gsvd", "random"):
+        assert s.run(f"embed(dims=2, method='{m}')"), s.rec.of("error")
+    assert np.allclose([np.hypot(n.emb0, n.emb1) for n in nodes], 1)      # random: unit vectors
+    assert not s.run("embed(method='spectral', twoMode=x)")
+
+
+def test_embed_svd_of_a_two_mode_network():
+    import numpy as np
+    s = _s()
+    M = np.array([[1, 1, 0], [1, 0, 1], [0, 1, 1], [1, 1, 1]], float)
+    code = ["addNodeField('kind', VARCHAR, None)"]
+    code += [f"addNode('r{i}').kind = 'p'" for i in range(4)] + [f"addNode('c{j}').kind = 'e'" for j in range(3)]
+    code += [f"addEdge(r{i}, c{j})" for i, j in zip(*np.nonzero(M))] + ["addNode('loner')"]
+    assert s.run("\n".join(code) + "\nembed(dims=2, method='svd', twoMode=kind)"), s.rec.of("error")
+    U, S, Vt = np.linalg.svd(M)
+    g = s.graph
+    rows = np.array([[g.getNodeByName(f"r{i}").emb0, g.getNodeByName(f"r{i}").emb1] for i in range(4)])
+    cols = np.array([[g.getNodeByName(f"c{j}").emb0, g.getNodeByName(f"c{j}").emb1] for j in range(3)])
+    for d in range(2):                                   # rows U * s, columns V, up to sign
+        sign = np.sign(rows[0, d] * U[0, d] * S[d])
+        assert np.allclose(rows[:, d], sign * U[:, d] * S[d]) and np.allclose(cols[:, d], sign * Vt[d])
+    assert g.getNodeByName("loner").emb0 is None
+    assert s.run("embed(dims=2, method='gsvd', twoMode=kind)"), s.rec.of("error")

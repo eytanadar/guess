@@ -270,7 +270,9 @@ def install(session):
         pair relative to its gravity guess) to fit the link counts, keeping
         every flow at 0 or above. The links must include those where traffic
         enters and leaves the network, so that each place's totals are
-        known. Returns the estimated flows: one list over the n x n
+        known. A place's traffic to itself that no link counts (its column
+        all zeros, when the leave and arrive links count only traffic
+        between different places) is left out: its estimate is 0. Returns the estimated flows: one list over the n x n
         origin-destination pairs (1 to 1, 1 to 2, ..., n to n) per row of
         loads, as R's networkTomography::tomogravity(...)$Xhat.
 
@@ -305,6 +307,8 @@ def _tomogravity(y, A, lam):
     k = A.shape[1]
     n = int(round(math.sqrt(k)))
     R = np.vstack([np.kron(np.eye(n), np.ones(n)), np.kron(np.ones(n), np.eye(n))])  # out_i, then in_j
+    seen = A.any(0) | ~np.eye(n, dtype=bool).ravel()   # i to i that no link counts is left out: its flow is 0
+    R[:, ~seen] = 0
     Ap = np.linalg.pinv(A)
     if not np.allclose(R @ Ap @ A, R, atol=1e-8):
         raise GuessError("tomogravity: the links don't tell how much each place sends and receives; "
@@ -313,7 +317,7 @@ def _tomogravity(y, A, lam):
     N = tot[:n].sum()
     if N <= 0:
         return np.zeros(k)
-    gv = np.maximum(np.outer(tot[:n], tot[n:]).ravel() / N, 0)
+    gv = np.maximum(np.outer(tot[:n], tot[n:]).ravel() / N, 0) * seen
     free = gv > 0
     while True:
         x = np.zeros(k)

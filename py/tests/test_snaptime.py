@@ -180,3 +180,15 @@ def test_timings_for_realistic_sizes():
     t0 = time.time()
     grid = motif_counts(events, 1000)
     assert sum(map(sum, grid)) > 0 and time.time() - t0 < 30
+
+
+def test_stats_over_time_density_is_density():
+    # directed: ordered pairs over n(n-1), as density(); it used to count undirected pairs over n(n-1)/2
+    import os
+    data = os.path.join(os.path.dirname(__file__), "..", "..", "cookbooks", "data", "mcfarland-classroom.gdf")
+    s = _s()
+    assert s.run(f"makeFromGDF({data!r})\nmakeSnapshots(minute, step=10, window=10, start=0, end=50)"), \
+        s.rec.of("error")
+    rows = ev(s, "statsOverTime(states=true, measures=['density'], show=false)")
+    assert s.run("showTime(10, minute, window=10)\nwith shownOnly():\n    d10 = density()"), s.rec.of("error")
+    assert rows[0]["state"] == 10 and rows[0]["density"] == round(ev(s, "d10"), 6) == 0.223684
