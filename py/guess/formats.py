@@ -398,9 +398,22 @@ def _local(tag):
 
 def read_graphml(graph, text):
     root = ET.fromstring(text)
+    gel = next((e for e in root.iter() if _local(e.tag) == "graph"), None)
+    if gel is None:
+        raise GuessError("no <graph> element in GraphML")
+    # a node attribute "name" (igraph's vertex names) names the nodes when every node has a different one
+    name_keys = {k.get("id") for k in root.iter() if _local(k.tag) == "key" and k.get("attr.name") == "name"
+                 and k.get("for", "all") in ("node", "all")}
+    ids = {}
+    for el in gel:
+        if _local(el.tag) == "node":
+            ids[el.get("id")] = next((d.text for d in el if _local(d.tag) == "data" and d.get("key") in name_keys), None)
+    if not name_keys or None in ids.values() or len(set(ids.values())) < len(ids):
+        ids, name_keys = {i: i for i in ids}, set()
+    missing = {"NA"} if "<!-- Created by igraph -->" in text[:2000] else set()   # igraph writes R's NA as "NA"
     keys = {}
     for k in root.iter():
-        if _local(k.tag) != "key":
+        if _local(k.tag) != "key" or (k.get("id") in name_keys and k.get("for", "all") == "node"):
             continue
         kind = k.get("for", "all")
         name = _ident(k.get("attr.name") or k.get("id"))
@@ -417,33 +430,30 @@ def read_graphml(graph, text):
                 graph.addNodeField(name, ftype, coerce(ftype, default))
             elif t == "edge" and name not in graph.edge_schema:
                 graph.addEdgeField(name, ftype, coerce(ftype, default))
-    gel = next((e for e in root.iter() if _local(e.tag) == "graph"), None)
-    if gel is None:
-        raise GuessError("no <graph> element in GraphML")
     default_directed = gel.get("edgedefault", "undirected") == "directed"
     nodes = edges = 0
     has_xy = False
     for el in gel:
         tag = _local(el.tag)
         if tag == "node":
-            n = graph.addNode(el.get("id"))
-            n.label = el.get("id")
+            n = graph.addNode(ids[el.get("id")])
+            n.label = n._name
             for d in el:
-                if _local(d.tag) == "data" and d.get("key") in keys:
+                if _local(d.tag) == "data" and d.get("key") in keys and d.get("key") not in name_keys:
                     name = keys[d.get("key")][0]
                     if name in ("x", "y"):
                         has_xy = True
-                    _set_data(n, graph.node_schema.get(name), d.text)
+                    _set_data(n, graph.node_schema.get(name), d.text, missing)
             nodes += 1
     for el in gel:
         if _local(el.tag) != "edge":
             continue
         directed = el.get("directed")
         directed = default_directed if directed is None else directed == "true"
-        e = graph.addEdge(el.get("source"), el.get("target"), directed)
+        e = graph.addEdge(ids.get(el.get("source"), el.get("source")), ids.get(el.get("target"), el.get("target")), directed)
         for d in el:
             if _local(d.tag) == "data" and d.get("key") in keys:
-                _set_data(e, graph.edge_schema.get(keys[d.get("key")][0]), d.text)
+                _set_data(e, graph.edge_schema.get(keys[d.get("key")][0]), d.text, missing)
         edges += 1
     if not has_xy:
         for n in graph._nodes_list():
@@ -451,11 +461,12 @@ def read_graphml(graph, text):
     return nodes, edges
 
 
-def _set_data(elem, field, text):
-    if field is None or field.readonly or text is None:
+def _set_data(elem, field, text, missing=()):
+    if field is None or field.readonly or text is None or text in missing:
         return
     try:
-        field.set(elem, text.strip())
+        # text keeps its spaces (fblog's " PS"), unless it is only layout whitespace
+        field.set(elem, text if field.type == STRING and text.strip() else text.strip())
     except GuessError:
         pass
 

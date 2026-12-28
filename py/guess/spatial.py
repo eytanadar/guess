@@ -5,6 +5,8 @@ Science, 2023, chapters 7 and 8).
 
     proximityGraph("gabriel")                 relative, gabriel, beta, delaunay, knn, distance, mst
     interactionModel("retail")                gravity, retail (Rihll and Wilson 1987), radiation
+    tomogravity(loads, routing)               traffic between places from the loads on the links
+                                              (Zhang, Roughan, Duffield and Greenberg 2003)
 """
 import math
 
@@ -257,6 +259,70 @@ def install(session):
         print(msg)
         from .communication import NodeMatrix
         return NodeMatrix(session, nodes, T, f"{mname} flows")
+
+    @cmd
+    def tomogravity(loads, routing, lam=0.01):
+        """Estimate how much traffic goes between each pair of places from the
+        traffic counted on the links between them (network tomography), by
+        Zhang, Roughan, Duffield and Greenberg's tomogravity (2003): start
+        from the gravity model, where i sends to j in proportion to all i
+        sends times all j receives, then move as little as possible (each
+        pair relative to its gravity guess) to fit the link counts, keeping
+        every flow at 0 or above. The links must include those where traffic
+        enters and leaves the network, so that each place's totals are
+        known. Returns the estimated flows: one list over the n x n
+        origin-destination pairs (1 to 1, 1 to 2, ..., n to n) per row of
+        loads, as R's networkTomography::tomogravity(...)$Xhat.
+
+        Arguments:
+            loads    the link loads: a list with one number per link, or a
+                     list of such lists (one per time)
+            routing  the routing matrix: one row per link and one 0/1 column
+                     per origin-destination pair, 1 when the pair's traffic
+                     crosses the link
+            lam      how much the gravity guess counts against the link
+                     counts (default 0.01; near 0 fits the counts exactly)
+
+        Example: tomogravity([[60, 40, 70, 30]], [[1, 1, 0, 0], [0, 0, 1, 1], [1, 0, 1, 0], [0, 1, 0, 1]])"""
+        A = np.array(routing, float)
+        Y = np.array(loads, float)
+        one = Y.ndim == 1
+        Y = np.atleast_2d(Y)
+        if A.ndim != 2 or Y.ndim != 2 or Y.shape[1] != A.shape[0]:
+            raise GuessError("tomogravity: routing needs one row per link, and loads one number per link")
+        if int(round(math.sqrt(A.shape[1]))) ** 2 != A.shape[1]:
+            raise GuessError("tomogravity: routing needs one column per origin-destination pair (n x n of them)")
+        X = [_tomogravity(y, A, float(lam)).tolist() for y in Y]
+        return X[0] if one else X
+
+
+def _tomogravity(y, A, lam):
+    """One traffic matrix (as a vector over the n x n origin-destination
+    pairs, origin-major) from link loads y = A x: the gravity prior g_ij =
+    out_i in_j / total, then x minimising |y - A x|^2 / total + lam^2
+    sum (x - g)^2 / g, refitted with the negative entries held at 0 until
+    none is left."""
+    k = A.shape[1]
+    n = int(round(math.sqrt(k)))
+    R = np.vstack([np.kron(np.eye(n), np.ones(n)), np.kron(np.ones(n), np.eye(n))])  # out_i, then in_j
+    Ap = np.linalg.pinv(A)
+    if not np.allclose(R @ Ap @ A, R, atol=1e-8):
+        raise GuessError("tomogravity: the links don't tell how much each place sends and receives; "
+                         "include the links where traffic enters and leaves")
+    tot = R @ Ap @ y
+    N = tot[:n].sum()
+    if N <= 0:
+        return np.zeros(k)
+    gv = np.maximum(np.outer(tot[:n], tot[n:]).ravel() / N, 0)
+    free = gv > 0
+    while True:
+        x = np.zeros(k)
+        G = gv[free]
+        B = A[:, free]
+        x[free] = G + G * (B.T @ np.linalg.solve((B * G) @ B.T + lam ** 2 * N * np.eye(len(y)), y - B @ G))
+        if (x >= -1e-12 * N).all():
+            return np.maximum(x, 0)
+        free &= x > 0
 
 
 def _num(v):

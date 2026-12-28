@@ -27,15 +27,8 @@ def hypergeom_sf(k, N, K, n):
 
 def bh(ps):
     """Benjamini-Hochberg adjusted p-values (q-values), in the input order."""
-    n = len(ps)
-    order = sorted(range(n), key=lambda i: ps[i])
-    q = [0.0] * n
-    best = 1.0
-    for rank in range(n, 0, -1):
-        i = order[rank - 1]
-        best = min(best, ps[i] * n / rank)
-        q[i] = best
-    return q
+    from .stattests import p_adjust
+    return [float(q) for q in p_adjust(ps, "BH")]
 
 
 def install(session):

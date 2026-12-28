@@ -1385,7 +1385,10 @@ def install(session):
         """Makes a randomized copy of the graph in a new tab keeping every node's
         degree (repeated swaps of edge ends): the null model for "is this
         structure more than chance?". Compare e.g. transitivity() or modularity
-        here and there. Edge weights travel with the swapped ends.
+        here and there. Edge weights travel with the swapped ends (as in R's
+        rewire), and weight-aware commands such as fastGreedyClusters use
+        them; for an unweighted null like R's sample_degseq, set every
+        e.weight = 1 first.
 
         Arguments:
             times  how many swaps (default: 10 x the number of edges)

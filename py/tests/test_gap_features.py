@@ -1,5 +1,7 @@
 """Chart widgets in panels, log-scale charts, plotFrequency/plotLine, and
 drawings (drawLine, drawText, drawRect, drawCircle)."""
+import numpy as np
+
 from tests.test_small_batch import _s, ev
 
 
@@ -500,6 +502,29 @@ def test_block_model_fit_lfr_core_periphery_and_ranks():
     assert s.run("newGraph('r')\nfor i in range(4):\n    addNode(f'p{i}')\n"
                  "for i in range(3):\n    addDirectedEdge(g.getNodeByName(f'p{i}'), g.getNodeByName(f'p{i+1}'))")
     assert ev(s, "rankNodes().agreement") == 1.0 and ev(s, "[n.rank for n in g.nodes] == sorted([n.rank for n in g.nodes], reverse=True)")
+
+
+# R (blockmodels 1.1.5), karate exported from makeSample('karate'):
+#   sbm <- BM_bernoulli("SBM_sym", A, verbosity=0, plotting=""); sbm$estimate()
+#   sbm$ICL[1:4]                               # -229.3670 -206.0553 -211.8087 -218.3212 (best: 2)
+#   Z <- sbm$memberships[[2]]$Z; apply(Z, 1, which.max)   # n0 n1 n2 n32 n33 apart; min max-prob 0.9758
+#   sbm$model_parameters[[2]]$pi               # 0.0476 0.3680 / 0.3680 0.4937
+#   profile log-likelihood of that partition   # -179.3892
+# R's ICL is the expected complete log-likelihood under its memberships; GUESS's uses the most
+# likely groups (Daudin et al. 2008), so they differ by about 1
+def test_sbm_plain_model_memberships_pi_icl():
+    s = _s()
+    assert s.run("makeSample('karate')"), s.rec.of("error")
+    r = ev(s, "sbmClusters(2, degreeCorrected=false, restarts=5)")
+    assert abs(r.loglik - (-179.3892)) < 1e-3 and abs(r.icl - (-206.0553)) < 1.5
+    assert ev(s, "sorted(n.name for n in g.nodes if n.sbm_class == 1)") == ["n0", "n1", "n2", "n32", "n33"]
+    assert np.allclose(r.sizes, [29 / 34, 5 / 34]) and np.allclose(r.pi, [[0.0476, 0.368], [0.368, 0.4937]], atol=0.01)
+    assert ev(s, "min(n.sbm_class_p for n in g.nodes)") > 0.97 and abs(sum(next(iter(r.memberships.values()))) - 1) < 1e-9
+    icl = [ev(s, f"sbmClusters({k}, degreeCorrected=false, restarts=5).icl") for k in (1, 2, 3)]
+    assert abs(icl[0] - (-229.3670)) < 1e-3 and icl[1] > icl[2] and icl[1] > icl[0]
+    assert ev(s, "sbmClusters(2).icl") is None                     # degree-corrected: no ICL
+    assert s.run("makeBlockModel([5, 0, 5], 0.9, 0.1, layout=false)"), s.rec.of("error")
+    assert ev(s, "sorted({n.block for n in g.nodes})") == [0, 2]
 
 
 def test_dendrogram_paint_matches_groups():

@@ -14,6 +14,13 @@ analysis" (JASA 2002). groups=k then clusters the fitted positions with a
 Gaussian mixture, a two-stage stand-in for the latent position cluster model
 of Handcock, Raftery and Tantrum, "Model-based clustering for social networks"
 (JRSS-A 2007), which fits positions and clusters together by MCMC.
+
+latentSpace(model="eigen") fits Hoff's latent eigenmodel instead ("Modeling
+homophily and stochastic equivalence in symmetric relational data", NIPS
+2007): logit P(tie i-j) = alpha + beta . x_ij + u_i' L u_j, with L diagonal,
+so a dimension with a negative entry in L ties unlike nodes together. It is
+fitted by penalised maximum likelihood (a standard normal prior on u and L),
+not by Hoff's MCMC. missing= leaves dyads out of either fit.
 """
 import math
 
@@ -92,11 +99,12 @@ def lbfgs(f, x, iters=500, m=10, tol=1e-7):
     return x, fx
 
 
-def fit(Y, X, d, directed, rng):
-    """MLE of (alpha, beta, Z). Y: n x n 0/1, X: (k, n, n) covariates.
-    Returns alpha, beta, Z (centred), P (fitted probabilities), log-likelihood."""
+def fit(Y, X, d, directed, rng, mask=None):
+    """MLE of (alpha, beta, Z). Y: n x n 0/1, X: (k, n, n) covariates, mask:
+    1 for the dyads that count (default: all but the diagonal). Returns alpha,
+    beta, Z (centred), P (fitted probabilities), log-likelihood."""
     n, k = len(Y), len(X)
-    mask = 1.0 - np.eye(n)
+    mask = 1.0 - np.eye(n) if mask is None else mask
     w = 1.0 if directed else 0.5           # undirected: each pair is in the matrix twice
     G = geodesics(n, [np.flatnonzero(Y[i] + Y[:, i]) for i in range(n)])
     Z0 = cmds(G, d) + rng.normal(0, 0.05, (n, d))    # jitter: MDS stacks equivalent nodes
@@ -129,10 +137,48 @@ def fit(Y, X, d, directed, rng):
     return a, b, Z, 1 / (1 + np.exp(-eta)), -nll
 
 
-def ses(P, X, directed):
+def fit_eigen(Y, X, d, mask, rng):
+    """Penalised MLE of Hoff's eigenmodel on symmetric Y: (alpha, beta, U, L,
+    P, log-likelihood), U with orthonormal columns and L sorted by size, as
+    eigenmodel reports them (U L U' is unchanged)."""
+    n, k = len(Y), len(X)
+    dens = Y[mask > 0].mean()
+    a0 = math.log(max(dens, 1e-6) / max(1 - dens, 1e-6))
+    w, V = np.linalg.eigh(mask * (Y - dens))
+    top = np.argsort(-np.abs(w))[:d]
+    U0 = V[:, top] * np.sqrt(np.abs(w[top]) * 4) + rng.normal(0, 0.01, (n, d))
+    L0 = np.sign(w[top]) * 1.0
+
+    def unpack(th):
+        return th[0], th[1:1 + k], th[1 + k:1 + k + d], th[1 + k + d:].reshape(n, d)
+
+    def f(th):
+        a, b, lam, U = unpack(th)
+        eta = a + (np.tensordot(b, X, 1) if k else 0) + (U * lam) @ U.T
+        ll = 0.5 * (mask * (Y * eta - np.logaddexp(0, eta))).sum()
+        R = mask * (Y - 1 / (1 + np.exp(-eta)))
+        pen = 0.5 * (lam @ lam + (U * U).sum())
+        gU = R @ U * lam - U
+        gl = 0.5 * np.einsum("ik,ij,jk->k", U, R, U) - lam
+        gb = 0.5 * np.array([(R * x).sum() for x in X])
+        return -(ll - pen), -np.concatenate([[0.5 * R.sum()], gb, gl, gU.ravel()])
+
+    th, _ = lbfgs(f, np.concatenate([[a0], np.zeros(k), L0, U0.ravel()]), iters=2000, tol=1e-10)
+    a, b, lam, U = unpack(th)
+    w, V = np.linalg.eigh((U * lam) @ U.T)
+    top = np.argsort(-np.abs(w))[:d]
+    U, L = V[:, top], w[top]
+    eta = a + (np.tensordot(b, X, 1) if k else 0) + (U * L) @ U.T
+    ll = 0.5 * (mask * (Y * eta - np.logaddexp(0, eta))).sum()
+    return a, b, U, L, 1 / (1 + np.exp(-eta)), ll
+
+
+def ses(P, X, directed, mask=None):
     """Standard errors of alpha, beta from the observed information, holding Z fixed."""
     n = len(P)
     sel = ~np.eye(n, dtype=bool) if directed else np.triu(np.ones((n, n), bool), 1)
+    if mask is not None:
+        sel &= mask > 0
     V = P[sel] * (1 - P[sel])
     F = np.column_stack([np.ones(V.size)] + [x[sel] for x in X])
     try:
@@ -142,24 +188,10 @@ def ses(P, X, directed):
 
 
 def auc(score, y):
-    """Probability a random tie scores above a random non-tie (ties count half)."""
-    order = np.argsort(score, kind="mergesort")
-    s = score[order]
-    ranks = np.empty(len(s))
-    i = 0
-    while i < len(s):                       # average ranks over ties in score
-        j = i
-        while j + 1 < len(s) and s[j + 1] == s[i]:
-            j += 1
-        ranks[i:j + 1] = (i + j) / 2 + 1
-        i = j + 1
-    r = np.empty(len(s))
-    r[order] = ranks
-    pos = y.sum()
-    neg = len(y) - pos
-    if not pos or not neg:
-        return float("nan")
-    return float((r[y == 1].sum() - pos * (pos + 1) / 2) / (pos * neg))
+    """Probability a random tie scores above a random non-tie (ties count half); nan without both."""
+    from .stattests import auc as rank_auc
+    y = np.asarray(y, bool)
+    return rank_auc(score, y) if y.any() and not y.all() else float("nan")
 
 
 def gmm(Z, k, rng, iters=200):
@@ -195,7 +227,7 @@ def install(session):
         return fn
 
     @cmd
-    def latentSpace(dims=2, covariates=None, groups=None, layout=True, seed=0):
+    def latentSpace(dims=2, covariates=None, groups=None, layout=True, seed=0, model="distance", missing=None, folds=None):
         """Fits Hoff, Raftery and Handcock's latent space model: every node gets a
         position in an unseen "social space", and the chance of a tie falls with
         distance, logit P(tie) = alpha - |z_i - z_j|. Positions are stored in
@@ -204,6 +236,17 @@ def install(session):
         separate ties from non-ties), and the absent ties the model finds most
         likely. Positions are identified only up to rotation, reflection and
         shift; they are centred at 0.
+
+        model="eigen" fits Hoff's latent eigenmodel (2007) instead, for
+        undirected networks: logit P(tie) = alpha + u_i' L u_j, where each
+        dimension of L can be positive (alike nodes tie: homophily) or
+        negative (unlike nodes tie, as between the two sides of a bipartite
+        network), so it also captures nodes that are tied alike without
+        being tied to each other. Fitted by penalised maximum likelihood
+        (standard normal priors on u and L), not by MCMC as R's eigenmodel
+        does, and on the logit scale (R's probit coefficients are about
+        1/1.7 of these). latent0, latent1, ... then hold the eigenvectors U
+        (as R's eigen(ULU)$vectors) and the result L under "eigenvalues".
 
         Arguments:
             dims        number of dimensions of the social space (default 2)
@@ -217,14 +260,27 @@ def install(session):
             layout      true (default) moves the nodes to their positions; false
                         leaves them
             seed        seed for the fitting (default 0)
+            model       "distance" (default) or "eigen"
+            missing     dyads to leave out of the fit, a list of node pairs
+                        (for cross-validation); their fitted probabilities
+                        come back under "missing" as (node, node, p)
+            folds       k-fold cross-validation (default: none): splits the
+                        dyads into k random folds (by seed), refits with each
+                        fold left out and prints the AUC of the held-out
+                        probabilities; they come back under "cv" as
+                        (node, node, tie, p). Costs k more fits
 
-        Example: r = latentSpace(covariates=[gender], groups=2)"""
+        Example: r = latentSpace(covariates=[gender], groups=2),
+        latentSpace(model="eigen", missing=[(a, b), (c, d)]),
+        latentSpace(model="eigen", folds=5)["cv"]["auc"]"""
         gr = session.graph
         nodes = gr._nodes_list()
         n = len(nodes)
         dims = int(dims)
         if n < 3 or dims < 1:
             raise GuessError("latentSpace needs at least 3 nodes and dims >= 1")
+        if model not in ("distance", "eigen"):
+            raise GuessError('latentSpace: model is "distance" or "eigen"')
         idx = {nd: i for i, nd in enumerate(nodes)}
         edges = gr._edges_list()
         directed = any(e._directed for e in edges)
@@ -237,6 +293,19 @@ def install(session):
                     Y[b, a] = 1
         if not Y.any():
             raise GuessError("latentSpace needs a graph with edges")
+        if model == "eigen" and directed:
+            raise GuessError('latentSpace: model="eigen" is for undirected networks')
+        mask = 1.0 - np.eye(n)
+        held = []
+        for pair in missing or []:
+            ab = [gr._nodes.get(x, x) if isinstance(x, str) else x for x in pair]
+            if len(ab) != 2 or any(x not in idx for x in ab):
+                raise GuessError(f"latentSpace: missing= takes pairs of nodes, not {pair!r}")
+            i, j = idx[ab[0]], idx[ab[1]]
+            held.append((i, j))
+            for u, v in ((i, j),) if directed else ((i, j), (j, i)):
+                mask[u, v] = 0
+                Y[u, v] = 0
         cov = covariates if isinstance(covariates, (list, tuple)) else [] if covariates is None else [covariates]
         X, names = [], []
         for c in cov:
@@ -253,12 +322,38 @@ def install(session):
                 names.append(f"same.{f.name}")
         X = np.array(X).reshape(len(X), n, n)
         rng = np.random.default_rng(seed)
-        a, b, Z, P, ll = fit(Y, X, dims, directed, rng)
-        se = ses(P, X, directed)
-
         sel = ~np.eye(n, dtype=bool) if directed else np.triu(np.ones((n, n), bool), 1)
+        sel &= mask > 0
+        cv = None
+        if folds:
+            k = int(folds)
+            dy = np.argwhere(sel)
+            if not 2 <= k <= len(dy):
+                raise GuessError(f"latentSpace: folds is between 2 and the number of dyads ({len(dy)})")
+            crng = np.random.default_rng(seed)             # its own stream: the full fit is the same with or without folds
+            dy = dy[crng.permutation(len(dy))]
+            pcv = np.empty(len(dy))
+            for part in np.array_split(np.arange(len(dy)), k):
+                i, j = dy[part].T
+                m = mask.copy()
+                m[i, j] = 0
+                if not directed:
+                    m[j, i] = 0
+                Pf = (fit_eigen(Y * m, X, dims, m, crng)[4] if model == "eigen"
+                      else fit(Y * m, X, dims, directed, crng, m)[3])
+                pcv[part] = Pf[i, j]
+            ycv = Y[dy[:, 0], dy[:, 1]]
+            cv = {"auc": auc(pcv, ycv), "folds": k,
+                  "heldout": [(nodes[i], nodes[j], int(t), float(p)) for (i, j), t, p in zip(dy, ycv, pcv)]}
+        if model == "eigen":
+            a, b, Z, L, P, ll = fit_eigen(Y, X, dims, mask, rng)
+            npar = 1 + len(b) + n * dims - dims * (dims - 1) // 2   # a rank-dims symmetric matrix
+        else:
+            a, b, Z, P, ll = fit(Y, X, dims, directed, rng, mask)
+            npar = 1 + len(b) + n * dims - dims * (dims + 1) // 2   # minus rotation + shift
+        se = ses(P, X, directed, mask)
+
         dyads = int(sel.sum())
-        npar = 1 + len(b) + n * dims - dims * (dims + 1) // 2   # minus rotation + shift
         a_uc = auc(P[sel], Y[sel])
         for j in range(dims):
             fld = gr.addNodeField(f"latent{j}", DOUBLE, None)
@@ -275,11 +370,17 @@ def install(session):
         top = [(nodes[absent[o, 0]], nodes[absent[o, 1]], round(float(pa[o]), 3)) for o in np.argsort(-pa)[:10]]
 
         coef = {"alpha": float(a), **{nm: float(x) for nm, x in zip(names, b)}}
-        print(f"latent space model, {dims} dimensions, {n} nodes, {'directed' if directed else 'undirected'}")
+        print(f"latent {'eigenmodel' if model == 'eigen' else 'space model'}, {dims} dimensions, {n} nodes, "
+              f"{'directed' if directed else 'undirected'}" + (f", {len(held)} dyads left out" if held else ""))
+        if model == "eigen":
+            print("  eigenvalues L: " + ", ".join(f"{x:.3f}" for x in L))
         for (nm, v), s in zip(coef.items(), se):
             print(f"  {nm:<20} {v:8.3f}  (se {s:.3f}, given the positions)")
         print(f"  log-likelihood {ll:.2f}, AIC {2 * npar - 2 * ll:.1f}, BIC {npar * math.log(dyads) - 2 * ll:.1f}")
         print(f"  AUC {a_uc:.3f} (1 = fitted probabilities rank every tie above every non-tie)")
+        if cv:
+            print(f"  cross-validated AUC {cv['auc']:.3f} ({cv['folds']} folds over {len(cv['heldout'])} dyads, "
+                  "each predicted by a fit without it)")
         if top:
             print("  most likely absent ties: " + ", ".join(f"{x.name}-{y.name} {p}" for x, y, p in top[:5]))
 
@@ -296,4 +397,5 @@ def install(session):
                 "aic": 2 * npar - 2 * ll, "bic": npar * math.log(dyads) - 2 * ll, "auc": a_uc,
                 "positions": {nd: tuple(map(float, Z[i])) for i, nd in enumerate(nodes)},
                 "groups": None if grp is None else {nd: int(grp[i]) for i, nd in enumerate(nodes)},
-                "top": top}
+                "top": top, "eigenvalues": [float(x) for x in L] if model == "eigen" else None,
+                "missing": [(nodes[i], nodes[j], float(P[i, j])) for i, j in held], "cv": cv}

@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 EXPECTED = {
     "counts": [("sample.gdf", "402 nodes, 725 edges"), ("adamic-glance.gdf", "40 nodes, 706 edges"),
                ("karate.gdf", "34 nodes, 78 edges")],
-    "ergm": {"edges": -2.173, "mutual": 2.288, "gwesp.OTP.fixed.0.5": 0.21}, "ergm tol": 0.02,
+    "ergm": {"edges": -2.201, "mutual": 2.276, "gwesp.OTP.fixed.0.5": 0.219}, "ergm tol": 0.02,
     "saom": {"rate 1": 3.614, "rate 2": 2.622, "outdegree": -1.48, "recip": 1.269, "transTrip": 0.267}, "saom tol": 0.02,
     "ergmm": {"(Intercept)": -0.282, "nodematch.group": 3.115}, "ergmm tol": 0.02,
     # generators and the layout draw differently with igraph (loaded) and networkx (its stand-in)

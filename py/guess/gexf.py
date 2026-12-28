@@ -283,6 +283,7 @@ def _infer(values):
         return STRING
     if all(v.lower() in ("true", "false") for v in vals):
         return BOOL
+    vals = [v for v in vals if v != "NA"] or ["NA"]     # R writes a missing number as NA
     if all(re.fullmatch(r"[-+]?\d+", v) for v in vals):
         return INT
     try:
@@ -306,6 +307,10 @@ def rows_kind(rows):
         return "edges", rows
     if "id" in head:
         return "nodes", rows
+    from .xport import edge_pair
+    if edge_pair(rows[0]) and all(len(r) == len(head) for r in rows):
+        # a header like R's write.csv "V1","V2" or "from","to": an edge table, not an adjacency list
+        return "edges", [["Source", "Target"] + rows[0][2:]] + rows[1:]
     if rows[0] and rows[0][0] == "" and len(rows[0]) == len(rows):
         return "matrix", rows
     if all(len(r) == 3 for r in rows) and all(_is_number(c) for r in rows for c in r):

@@ -15,6 +15,7 @@ Ranges as spells (networkDynamic's onset and terminus; tsna's durations):
     spellTable()              a row per edge spell: onset, terminus, duration, censoring
     spellDurations("edges")   time each edge is on (or "spells", "dyads", "ties", "nodes")
     plotSpells()              a timeline with a row per edge and a bar per spell
+    isActive(e, 0, 1)         is e on at some time in [0, 1) (networkDynamic's is.active)
 
 Time-varying values (networkDynamic's TEAs): a field's value on one element for a spell.
 
@@ -250,6 +251,28 @@ def install(session):
         Arguments:
             obj  the node or edge"""
         return fmt(g.ranges.get(obj, []))
+
+    def isActive(obj, onset, terminus=None, rule="any"):
+        """Is a node or edge on at a time, or over the spell [onset, terminus)
+        (networkDynamic's is.active)? Its ranges are read as spells; an
+        element without ranges is always on. Returns true or false, or for
+        a set or list a list of them.
+
+        Arguments:
+            obj       a node, an edge, or a set or list of them
+            onset     the time, or the start of the spell
+            terminus  the end of the spell (default: just the time onset)
+            rule      "any": on at some time in the spell; "all": on
+                      throughout it
+
+        Example: isActive(g.edges[0], 0, 1)"""
+        if rule not in ("any", "all"):
+            raise GuessError('isActive: rule is "any" or "all"')
+        hi = None if terminus is None else float(terminus)
+        test = lambda e: spell_on(g.ranges.get(e), float(onset), hi, rule)      # noqa: E731
+        if isinstance(obj, (Node, Edge)):
+            return test(obj)
+        return [test(e) for e in elements_of(obj)]
 
     def addTimed(obj, field, value, spec):
         """Gives a field a value on nodes or edges for a time (networkDynamic's
@@ -624,6 +647,7 @@ def install(session):
     session.register_command("plotSpells", plotSpells)
     session.register_command("addRange", addRange)
     session.register_command("getRange", getRange)
+    session.register_command("isActive", isActive)
     session.register_command("addTimed", addTimed)
     session.register_command("getTimed", getTimed)
     mk("rcontains", "searchContains", "Nodes and edges whose range contains the given range.")

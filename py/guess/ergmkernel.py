@@ -18,7 +18,8 @@ import numpy as np
 from .model import progress
 
 SRC = Path(__file__).parent / "kernel" / "ergm_kernel.c"
-SRCS = [SRC, SRC.with_name("latent_kernel.c"), SRC.with_name("paths_kernel.c")]   # one library (and one .wasm)
+SRCS = [SRC, SRC.with_name("latent_kernel.c"), SRC.with_name("paths_kernel.c"),
+        SRC.with_name("stats_kernel.c")]   # one library (and one .wasm)
 CACHE_DIR = None          # the shared library's folder (None: the user's cache); tests may set it
 CHUNK = 100_000           # toggles per call: the time limit and interrupts are checked between calls
 _BACKEND = [None]         # the loaded backend, or False once CPython couldn't build one
@@ -989,5 +990,81 @@ def paths_group(n, a, b, group):
             if k.call("paths_group", n, po, pa, pg, s0, min(n, s0 + step), out) < 0:
                 raise MemoryError("the paths kernel ran out of memory")
         return float(k.read(out, float, 1)[0])
+    finally:
+        k.release(mark)
+
+
+# ---- the SAND loops (kernel/stats_kernel.c) ------------------------------------------------
+# varnets.mb_path's lasso, autoreg._autologistic_draw's Gibbs sweeps and sbmClusters' Kernighan-Lin pass;
+# each keeps its numpy code.
+
+def stats_backend():
+    """The kernel if it has mb_lasso, autologistic and sbm_kl_pass (a page's older .wasm may not), else None."""
+    b = backend()
+    if b is None:
+        return None
+    if isinstance(b, _Native):
+        P, I, D = ctypes.c_void_p, ctypes.c_int, ctypes.c_double
+        for name, res, args in (("mb_lasso", I, [I, I, P, P, D, I, D]),
+                                ("autologistic", None, [I, P, P, P, P, D, P, P, I, P]),
+                                ("sbm_kl_pass", I, [I, I, P, P, P, I, P])):
+            f = getattr(b.lib, name)
+            f.restype, f.argtypes = res, args
+        return b
+    return b if hasattr(b.ex, "sbm_kl_pass") else None
+
+
+def mb_lasso(k, S, B, lams, iters, tol):
+    """varnets.mb_path's loop over lams with kernel k: S and B are (R, p, p); yields after each lam
+    with B (updated in place) holding its coefficients."""
+    R, p = S.shape[0], S.shape[-1]
+    mark = k.mark()
+    try:
+        pS, pB = k.put(np.asarray(S, float)), k.put(B)
+        for lam in lams:
+            if k.call("mb_lasso", R, p, pS, pB, float(lam), int(iters), float(tol)) < 0:
+                raise MemoryError("the kernel ran out of memory")
+            B[...] = k.read(pB, float, B.size).reshape(B.shape)
+            yield lam
+    finally:
+        k.release(mark)
+
+
+def autologistic(k, A, base, eta, order, y, U):
+    """Gibbs sweeps with kernel k, one per row of U (uniforms, one per node): node order[t] in turn
+    redrawn given its neighbours. A: (off, adj, w), the CSR of the weights (autologistic_csr).
+    y (0.0 / 1.0) updated in place."""
+    n = len(y)
+    mark = k.mark()
+    try:
+        py = k.put(np.asarray(y, float))
+        k.call("autologistic", n, *map(k.put, A), k.put(np.asarray(base, float)), float(eta),
+               k.put(np.asarray(order, np.int32)), k.put(np.asarray(U, float)), len(U), py)
+        y[:] = k.read(py, float, n)
+    finally:
+        k.release(mark)
+
+
+def autologistic_csr(A):
+    """(off, adj, w) of a dense weight matrix, as autologistic wants it."""
+    r, c = np.nonzero(A)
+    off = np.zeros(len(A) + 1, np.int32)
+    np.cumsum(np.bincount(r, minlength=len(A)), out=off[1:])
+    return off, c.astype(np.int32), np.asarray(A[r, c], float)
+
+
+def sbm_kl_pass(k, nbrs, deg, groups, dc, grp):
+    """sbmClusters' Kernighan-Lin pass with kernel k from grp (int array, updated in place to the
+    best state seen): nbrs the neighbour lists (no self-loops), deg their lengths."""
+    n = len(nbrs)
+    off = np.zeros(n + 1, np.int32)
+    np.cumsum([len(x) for x in nbrs], out=off[1:])
+    adj = np.fromiter((j for x in nbrs for j in x), np.int32, int(off[-1]))
+    mark = k.mark()
+    try:
+        pg = k.put(np.asarray(grp, np.int32))
+        if k.call("sbm_kl_pass", n, int(groups), k.put(off), k.put(adj), k.put(np.asarray(deg, float)), int(dc), pg) < 0:
+            raise MemoryError("the kernel ran out of memory")
+        grp[:] = k.read(pg, np.int32, n)
     finally:
         k.release(mark)

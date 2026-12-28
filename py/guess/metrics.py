@@ -353,7 +353,7 @@ def install(session):
               + (f" ({loops} self-loops, {multi} repeated edges)" if report_loops else ""))
         return {"selfloops": loops, "multiedges": multi}
 
-    def makeConfigurationModel(degrees, simple=False, seed=0, layout=True):
+    def makeConfigurationModel(degrees, simple=False, seed=0, layout=True, method="stubs"):
         """Replace the graph with a random network with exactly the given
         degrees: each node gets that many "stubs" (half-edges) and the stubs
         are paired up uniformly at random (Newman, Networks, section 12.1).
@@ -373,13 +373,31 @@ def install(session):
             seed     random seed
             layout   false skips laying out the new network (for when you lay
                      it out yourself)
+            method   "stubs" (default) as above; "simple" draws again until
+                     there is no self-loop or repeated edge, so every degree is
+                     kept (uniform over simple graphs; R's sample_degseq
+                     method "configuration.simple"); "connected" gives a simple
+                     connected graph by random edge swaps (Viger & Latapy
+                     2005; R's method "vl"). Both need igraph
 
-        Example: makeConfigurationModel([3, 2, 2, 1])"""
+        Example: makeConfigurationModel([3, 2, 2, 1], method="connected")"""
         import random as _r
         ks = [int(round(k)) for k in _degrees_arg(degrees, "makeConfigurationModel")]
         if sum(ks) % 2:
             raise GuessError(f"makeConfigurationModel: the degrees add up to {sum(ks)}, an odd number; "
                              "every edge has two ends, so the total must be even")
+        m = str(method).lower()
+        if m in ("simple", "connected"):
+            from . import igr
+            ig = igr.need(f'makeConfigurationModel(method="{m}")')
+            try:
+                with igr._Seeded(seed):
+                    H = ig.Graph.Degree_Sequence(ks, method="configuration_simple" if m == "simple" else "vl")
+            except ig.InternalError:
+                raise GuessError(f"makeConfigurationModel: no {m} graph has these degrees") from None
+            return _replace_graph(len(ks), H.get_edgelist(), "stubs", ks, f"makeConfigurationModel ({m})", layout)
+        if m != "stubs":
+            raise GuessError('makeConfigurationModel: method is "stubs", "simple" or "connected"')
         stubs = [i for i, k in enumerate(ks) for _ in range(k)]
         _r.Random(seed).shuffle(stubs)
         edges = [(stubs[i], stubs[i + 1]) for i in range(0, len(stubs), 2)]
@@ -502,7 +520,8 @@ def install(session):
         12.11.6). The node field `block` gives each node's group (0, 1, ...).
 
         Arguments:
-            sizes   the number of nodes in each group, a list
+            sizes   the number of nodes in each group, a list (a group may
+                    be empty, as in a draw of the sizes)
             p_in    the probability of a tie inside a group; or a matrix of
                     probabilities between every pair of groups
             p_out   the probability of a tie between groups (needed unless
@@ -513,8 +532,8 @@ def install(session):
         Example: makeBlockModel([30, 30, 40], 0.3, 0.02)"""
         import random as _r
         sizes = [int(x) for x in sizes]
-        if not sizes or min(sizes) < 1:
-            raise GuessError("makeBlockModel: sizes are group sizes, each at least 1")
+        if not sizes or min(sizes) < 0 or sum(sizes) < 1:
+            raise GuessError("makeBlockModel: sizes are group sizes, 0 or more, with at least 1 node in all")
         k = len(sizes)
         if isinstance(p_in, (list, tuple)):
             P = [[float(x) for x in row] for row in p_in]
@@ -667,16 +686,64 @@ def install(session):
                 nbrs[b].append(a)
         return nodes, nbrs
 
-    def _sbm_loglik(M, nr, kr, dc):
-        """Karrer and Newman's profile log-likelihoods: sum over group pairs r, s of
-        m_rs log(m_rs / (n_r n_s)), or with degree correction m_rs log(m_rs / (k_r k_s));
-        m_rr counts each inside edge twice."""
+    def _sbm_terms(M, S, bern):
+        """Each group pair's share of the log-likelihood, from the edge counts M (each counted from
+        both ends) and the group sizes S (node counts, or degree totals when degree-corrected) along
+        the last axis: m log(m / (S_r S_s)) (Karrer and Newman), or with bern the Bernoulli
+        m log p + (N - m) log(1 - p), p = m / N, N = S_r S_s less S_r on the diagonal."""
         import numpy as np
-        size = kr if dc else nr
-        den = np.outer(size, size)
+        den = S[..., :, None] * S[..., None, :]
+        if bern:
+            den = den - np.eye(S.shape[-1]) * S[..., :, None]
+        ok = (M > 0) & (den > 0)
+        p = M / np.where(ok, den, 1)
         with np.errstate(divide="ignore", invalid="ignore"):
-            t = np.where((M > 0) & (den > 0), M * np.log(M / np.where(den > 0, den, 1)), 0.0)
-        return float(t.sum())
+            t = np.where(ok, M * np.log(np.where(ok, p, 1)), 0.0)
+            if bern:
+                t = t + np.where(ok & (p < 1), (den - M) * np.log1p(-np.where(ok & (p < 1), p, 0)), 0.0)
+        return t
+
+    def _sbm_loglik(M, nr, kr, dc):
+        """Karrer and Newman's profile log-likelihood with degree correction (sum over group pairs
+        r, s of m_rs log(m_rs / (k_r k_s)), m_rr counting each inside edge twice); without it, the
+        Bernoulli block model's profile log-likelihood, as R's blockmodels reports it."""
+        return float(_sbm_terms(M, kr if dc else nr, not dc).sum() / (1 if dc else 2))
+
+    def _sbm_vem(A, grp, k, iters=200):
+        """Variational EM for the Bernoulli block model (Daudin, Picard and Robin 2008) from the
+        partition grp: (membership probabilities tau, group shares alpha, block probabilities Pi,
+        ICL from the most likely groups)."""
+        import numpy as np
+        n = len(A)
+        off = 1 - np.eye(n)
+        tau = np.full((n, k), 1e-6)
+        tau[np.arange(n), grp] = 1
+        tau /= tau.sum(1, keepdims=True)
+        prev = None
+        for _ in range(iters):
+            alpha = np.maximum(tau.mean(0), 1e-12)
+            Pi = np.clip((tau.T @ A @ tau) / np.maximum(tau.T @ off @ tau, 1e-300), 1e-10, 1 - 1e-10)
+            if prev is not None and np.abs(Pi - prev).max() < 1e-9:
+                break
+            prev = Pi
+            lP, lQ = np.log(Pi), np.log1p(-Pi)
+            for _f in range(50):                       # the fixed point for tau given alpha, Pi
+                S = A @ tau @ (lP - lQ).T + off @ tau @ lQ.T + np.log(alpha)
+                new = np.exp(S - S.max(1, keepdims=True))
+                new /= new.sum(1, keepdims=True)
+                done = np.abs(new - tau).max() < 1e-10
+                tau = new
+                if done:
+                    break
+        lab = tau.argmax(1)
+        H = np.eye(k)[lab]
+        nr = H.sum(0)
+        # ICL (Daudin et al. 2008, section 4.2): the complete log-likelihood at the most likely groups,
+        # less (Q(Q+1)/2) log(n(n-1)/2) / 2 for Pi and (Q-1) log(n) / 2 for alpha
+        comp = float(_sbm_terms(H.T @ A @ H, nr, True).sum() / 2
+                     + sum(c * np.log(c / n) for c in nr if c > 0))
+        icl = comp - k * (k + 1) / 4 * np.log(n * (n - 1) / 2) - (k - 1) / 2 * np.log(n)
+        return tau, alpha, Pi, icl
 
     def sbmClusters(count=2, degreeCorrected=True, restarts=5, seed=0, name="sbm_class"):
         """Divide the nodes into groups by fitting a stochastic block model by
@@ -684,8 +751,17 @@ def install(session):
         2011): the groups that make the observed edges most probable. Uses
         Kernighan-Lin passes of single-node moves from random starts and
         keeps the best. Returns the groups, with the fit's log-likelihood in
-        .loglik. Edge direction and self-loops are ignored. Meant for networks
-        of up to a few hundred nodes.
+        .loglik, each group's share of the nodes in .sizes and the density
+        of ties within and between groups in .pi (largest group first, as
+        makeBlockModel takes them). For the plain model (degreeCorrected=
+        false, the Bernoulli block model of R's blockmodels) the search ends
+        with variational EM (Daudin, Picard and Robin 2008), which also gives
+        each node's probability of belonging to each group in .memberships
+        ({node: [p0, p1, ...]}), the largest of them in the node field
+        <name>_p, and the integrated classification likelihood in .icl
+        (higher is better when comparing counts). Edge direction and
+        self-loops are ignored. Meant for networks of up to a few hundred
+        nodes.
 
         Arguments:
             count            how many groups. None chooses the number too, by
@@ -711,8 +787,13 @@ def install(session):
         deg = np.array([len(x) for x in nbrs], float)
         dc = bool(degreeCorrected)
         rng = np.random.default_rng(seed)
+        from . import ergmkernel
+        kern = ergmkernel.stats_backend()
 
         def kl_pass(grp):
+            if kern is not None:          # the same pass compiled, each try scored from the 4k pairs it changes
+                ergmkernel.sbm_kl_pass(kern, nbrs, deg, k, dc, grp)
+                return grp, _sbm_loglik(*_counts(grp, nbrs, deg, k), dc)
             # a move of node i from r to t changes only the rows and columns r and t, so each try
             # costs O(k) in plain Python, not a whole likelihood; neighbor counts update as nodes move
             M, nr, kr = _counts(grp, nbrs, deg, k)
@@ -741,10 +822,7 @@ def install(session):
                     S = np.broadcast_to(size, (m, k)).copy()
                     S[ar, rs] -= D
                     S[:, t] += D
-                    den = S[:, :, None] * S[:, None, :]
-                    with np.errstate(divide="ignore", invalid="ignore"):
-                        term = np.where((Mn > 0) & (den > 0), Mn * np.log(Mn / np.where(den > 0, den, 1)), 0.0)
-                    Ls[:, t] = np.where(rs == t, -np.inf, term.sum((1, 2)))
+                    Ls[:, t] = np.where(rs == t, -np.inf, _sbm_terms(Mn, S, not dc).sum((1, 2)))
                 best_ix = int(np.argmax(Ls))                # the first best, in node then group order
                 choice = None if not np.isfinite(Ls.flat[best_ix]) else (Ls.flat[best_ix], int(cand[best_ix // k]), best_ix % k)
                 if choice is None:
@@ -793,23 +871,55 @@ def install(session):
             # Peixoto (2013): fit (-L/2, constants dropped) + the model, E h(k(k+1)/2E) + n ln k
             E = max(deg.sum() / 2, 1)
             x = k * (k + 1) / (2 * E)
-            return -L / 2 + E * ((1 + x) * np.log(1 + x) - x * np.log(x)) + n * np.log(k)
+            return -L / (2 if dc else 1) + E * ((1 + x) * np.log(1 + x) - x * np.log(x)) + n * np.log(k)
+
+        A = np.zeros((n, n))
+        for i, ns in enumerate(nbrs):
+            A[i, ns] = 1
+
+        def polish(k, L, grp):
+            """The plain model: variational EM from the partition, keeping its most likely groups
+            when they fit better; returns (L, grp, tau, ICL)."""
+            if dc:
+                return L, grp, None, None
+            tau, _a, _p, icl = _sbm_vem(A, grp, k)
+            lab = tau.argmax(1)
+            L2 = _sbm_loglik(*_counts(lab, nbrs, deg, k), False)
+            return (L2, lab, tau, icl) if L2 > L + 1e-9 else (L, grp, tau, icl)
 
         if count is None:
             # shortcut: tries every k up to sqrt(n) (12 at most), the scale the SBM can resolve
             tries = []
             for k in range(1, min(12, max(2, int(np.sqrt(n)))) + 1):
-                L, grp = fit(k, [spectral(k)] if k > 1 else ())
-                tries.append((description_length(L, k), k, L, grp))
-            dl, k, L, grp = min(tries, key=lambda t: t[0])
+                L, grp, tau, icl = polish(k, *fit(k, [spectral(k)] if k > 1 else ()))
+                tries.append((description_length(L, k), k, L, grp, tau, icl))
+            dl, k, L, grp, tau, icl = min(tries, key=lambda t: t[0])
             print(f"sbmClusters: {k} group{'s' * (k != 1)} by minimum description length (" +
-                  ", ".join(f"{t[1]}: {t[0]:.1f}" for t in tries) + ")")
+                  ", ".join(f"{t[1]}: {t[0]:.1f}" for t in tries) + ")" +
+                  ("" if dc else "; ICL (higher is better): " + ", ".join(f"{t[1]}: {t[5]:.1f}" for t in tries)))
         else:
             k = int(count)
-            L, grp = fit(k)
+            L, grp, tau, icl = polish(k, *fit(k))
         members = [[nodes[i] for i in range(n) if grp[i] == r] for r in range(k)]
         out = store_partition(g(), members, name, "group")
+        fld = g().node_schema[str(getattr(name, "name", name))]
+        keep = [r for r in range(k) if members[r]]
+        keep.sort(key=lambda r: fld.get(members[r][0]))          # in the stored order: 0 = largest
+        H = np.eye(k)[grp][:, keep]
+        nr = H.sum(0)
+        E = H.T @ A @ H
         object.__setattr__(out, "loglik", round(L, 4))
+        object.__setattr__(out, "sizes", (nr / n).tolist())
+        object.__setattr__(out, "pi", (E / np.maximum(np.outer(nr, nr) - np.diag(nr), 1)).tolist())
+        object.__setattr__(out, "memberships", None)
+        object.__setattr__(out, "icl", None)
+        if tau is not None:
+            tau = tau[:, keep] / tau[:, keep].sum(1, keepdims=True)
+            fp = g().addNodeField(f"{fld.name}_p", "DOUBLE", None)
+            for i, v in enumerate(nodes):
+                fp.set(v, float(tau[i].max()))
+            object.__setattr__(out, "memberships", {v: tau[i].tolist() for i, v in enumerate(nodes)})
+            object.__setattr__(out, "icl", round(float(icl), 4))
         return out
 
     def _move(M, cnt, r, t):

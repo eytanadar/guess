@@ -9,7 +9,7 @@ symbols, attributes, references, environments, compact sequences); R functions
 (bytecode) are refused.
 
 statnet's network objects (and networkDynamic's spells and time-varying
-attributes) become a GUESS graph; a numeric square matrix an adjacency matrix; a
+attributes) and igraph objects become a GUESS graph; a numeric square matrix an adjacency matrix; a
 data frame a table."""
 import bz2
 import gzip
@@ -271,6 +271,8 @@ def what(obj):
     if not isinstance(obj, RObj):
         return type(obj).__name__
     cls = obj.classes
+    if "igraph" in cls:
+        return f"igraph ({int(obj.values[0].values[0])} nodes)"
     if "network" in cls:
         n = obj.attr("names") or []
         gal = obj.values[n.index("gal")] if "gal" in n else None
@@ -424,7 +426,8 @@ def _attributes(graph, pairs, add, schema, field_name, infer):
                           for (a, b), x in zip(_spells(sp), vs.values if isinstance(vs, RObj) else [])]
                 cols.setdefault((k[:-7], True), []).append((elem, spells))
                 continue
-            cols.setdefault((k, False), []).append((elem, _scalar(v) if isinstance(v, RObj) else None))
+            cols.setdefault((k, False), []).append(
+                (elem, _scalar(v) if isinstance(v, RObj) else v if isinstance(v, (str, int, float)) else None))
     for (k, timed), items in cols.items():
         name = "weight" if k == "weight" else field_name(k, schema)     # R's weights fill GUESS's own
         sample = [x for _e, v in items for x in ([s[2] for s in v] if timed else [v]) if x is not None]
@@ -441,9 +444,35 @@ def _attributes(graph, pairs, add, schema, field_name, infer):
                 f.set(elem, str(v) if isinstance(v, list) else v)
 
 
-def build_matrix(graph, m):
+def build_igraph(graph, obj):
+    """Fill the (cleared) graph from an igraph object: a list of the node count, directed,
+    the edges' 0-based tails and heads, ..., and as its 9th element the list (version,
+    graph, vertex, edge attributes). The vertex attribute name names the nodes; the other
+    attributes become fields. Returns (nodes, edges, notes)."""
+    from .gexf import _field_name
+    from .model import _infer_type
+    v = obj.values
+    n, directed = int(_scalar(v[0])), bool(_scalar(v[1]))
+    _gattr, vattr, eattr = [_named(a) for a in v[8].values[1:4]]
+    cols = {k: values(c) for k, c in vattr.items()}
+    names = cols.pop("name", None)
+    names = [str(i + 1) for i in range(n)] if not names or None in names else [str(x) for x in names]
+    if len(set(names)) < n:
+        names = [f"{nm}_{i + 1}" for i, nm in enumerate(names)]
+    nodes = [graph.addNode(nm) for nm in names]
+    edges = [graph.addEdge(nodes[int(a)], nodes[int(b)], directed) for a, b in zip(values(v[2]), values(v[3]))]
+    for elems, table, add, schema in (
+            (nodes, cols, graph.addNodeField, graph.node_schema),
+            (edges, {k: values(c) for k, c in eattr.items()}, graph.addEdgeField, graph.edge_schema)):
+        pairs = [(x, {k: c[i] for k, c in table.items() if i < len(c)}) for i, x in enumerate(elems)]
+        _attributes(graph, pairs, add, schema, _field_name, _infer_type)
+    return n, len(edges), []
+
+
+def build_matrix(graph, m, directed=None):
     """A square numeric matrix as an adjacency matrix (sna's): a tie for each nonzero
-    cell, directed unless the matrix is symmetric, values other than 1 in `weight`."""
+    cell, directed unless the matrix is symmetric (directed=True/False forces it: false
+    joins a[i,j] and a[j,i] as one edge, the larger value), values other than 1 in `weight`."""
     nr, nc = m.attr("dim")
     if nr != nc:
         raise GuessError(f"a {nr} x {nc} matrix isn't an adjacency matrix (it should be square)")
@@ -452,7 +481,10 @@ def build_matrix(graph, m):
     labels = values(dn[0]) if dn and isinstance(dn[0], RObj) else None
     names = [str(x) for x in labels] if labels else [str(i + 1) for i in range(nr)]
     nodes = [graph.addNode(nm) for nm in names]
-    directed = not np.array_equal(a, a.T)
+    if directed is None:
+        directed = not np.array_equal(a, a.T)
+    elif not directed:
+        a = np.maximum(a, a.T)
     weighted = bool(np.any((a != 0) & (a != 1)))
     f = graph.addEdgeField("weight", "DOUBLE", None) if weighted else None
     ne = 0

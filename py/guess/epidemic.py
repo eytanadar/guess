@@ -22,10 +22,11 @@ class Counts(list):
     """[(step, S, I, R)] per step; .exposed lists E per step for SEIR."""
 
 
-def contacts(gr, beta, weight=None, follow_direction=True):
+def contacts(gr, beta, weight=None, follow_direction=True, rates=False):
     """({node: [(neighbor, chance per step)]}, {node: [nodes that reach it]}).
     With a weight field, an edge of weight w transmits with chance
-    1 - (1 - beta)**w per step (beta per unit of weight: per minute, say)."""
+    1 - (1 - beta)**w per step (beta per unit of weight: per minute, say);
+    rates=True: beta is a rate and the edge's rate is beta * w."""
     out = {n: [] for n in gr._nodes_list()}
     inc = {n: [] for n in gr._nodes_list()}
     b = float(beta)
@@ -36,7 +37,7 @@ def contacts(gr, beta, weight=None, follow_direction=True):
         if weight is not None:
             w = weight.get(e)
             w = float(w) if isinstance(w, (int, float)) and not isinstance(w, bool) else 0.0
-            p = 1.0 - (1.0 - b) ** max(0.0, w)
+            p = b * max(0.0, w) if rates else 1.0 - (1.0 - b) ** max(0.0, w)
         out[e._n1].append((e._n2, p))
         inc[e._n2].append(e._n1)
         if not (e._directed and follow_direction):
@@ -146,6 +147,133 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
     counts.infected_steps = steps_in
     counts.infected_by = by
     return state, when, counts
+
+
+def simulate_ct(nodes, out, start, model, gamma, until, rng, immune=(), waning=0.0, sigma=0.5):
+    """One outbreak in continuous time (Gillespie's direct method): each infected
+    node infects each susceptible neighbor at rate beta (the chances in `out`, read
+    as rates), recovers at rate gamma; sigma and waning are rates too. Returns what
+    simulate does, with times instead of steps: Counts [(time, S, I, R)] after each
+    event, `when` the time a node was first reached, infected_steps the time spent
+    infectious. Stops when nothing can change or after time `until`."""
+    if model not in ("si", "sir", "sis", "sirs", "seir"):
+        raise GuessError('continuous time is for "SI", "SIR", "SIS", "SIRS" and "SEIR"')
+    n = len(nodes)
+    ix = {v: i for i, v in enumerate(nodes)}
+    nb = [[(ix[w], p) for w, p in out[v]] for v in nodes]
+    inc = [[] for _ in nodes]
+    for i, lst in enumerate(nb):
+        for j, p in lst:
+            inc[j].append((i, p))
+    state = ["S"] * n
+    for v in immune:
+        state[ix[v]] = "V"
+    pressure = np.zeros(n)                      # infection rate on each susceptible node
+    of = {"I": [], "E": [], "R": []}            # members, with O(1) random pick and removal
+    pos = {}
+    when = [-1.0] * n
+    since, spent, by = {}, [0.0] * n, {}
+    g_, s_ig, w_ = float(gamma), float(sigma), float(waning)
+    t = 0.0
+
+    def put(i, st):
+        old = state[i]
+        if old in of:
+            lst, k = of[old], pos.pop(i)
+            last = lst.pop()
+            if last != i:
+                lst[k] = last
+                pos[last] = k
+        if old == "I":
+            spent[i] += t - since.pop(i)
+            for j, p in nb[i]:
+                if state[j] == "S":
+                    pressure[j] -= p
+                    if pressure[j] < 1e-12:      # rounding left over once its last infected neighbor is gone
+                        pressure[j] = 0.0
+        if st in of:
+            pos[i] = len(of[st])
+            of[st].append(i)
+        state[i] = st
+        if st == "S":
+            pressure[i] = sum(p for j, p in inc[i] if state[j] == "I")
+        else:
+            pressure[i] = 0.0
+        if st == "I":
+            since[i] = t
+            for j, p in nb[i]:
+                if state[j] == "S":
+                    pressure[j] += p
+    for v in start:
+        i = ix[v]
+        if state[i] == "S":
+            put(i, "I")
+            when[i] = 0.0
+    n_v = state.count("V")
+
+    def row():
+        i_, e_, r_ = len(of["I"]), len(of["E"]), len(of["R"])
+        return (t, n - i_ - e_ - r_ - n_v, i_, r_)
+    counts = Counts([row()])
+    counts.exposed = [0]
+    recovers = model != "si"
+    while True:
+        # shortcut: each event scans every node (O(n)); use a sum tree (O(log n)) if 100k+ node runs matter
+        cs = np.cumsum(pressure)
+        rates = (cs[-1] if n else 0.0, g_ * len(of["I"]) if recovers else 0.0, s_ig * len(of["E"]),
+                 w_ * len(of["R"]) if model == "sirs" else 0.0)
+        total = float(sum(rates))               # a plain float, so event times print as numbers
+        if total <= 0:
+            break
+        dt = rng.expovariate(total)
+        if t + dt > until:
+            break
+        t += dt
+        u = rng.random() * total
+        if u < rates[0]:
+            j = min(int(np.searchsorted(cs, u, side="right")), n - 1)
+            while pressure[j] <= 0:             # rounding at a boundary: step back to a real candidate
+                j -= 1
+            r = rng.random() * pressure[j]
+            for i, p in inc[j]:
+                if state[i] == "I":
+                    r -= p
+                    if r < 0:
+                        break
+            by[j] = i
+            put(j, "E" if model == "seir" else "I")
+            if when[j] < 0:
+                when[j] = t
+        elif u < rates[0] + rates[1]:
+            put(of["I"][rng.randrange(len(of["I"]))], "S" if model == "sis" else "R")
+        elif u < rates[0] + rates[1] + rates[2]:
+            put(of["E"][rng.randrange(len(of["E"]))], "I")
+        else:
+            put(of["R"][rng.randrange(len(of["R"]))], "S")
+        counts.append(row())
+        counts.exposed.append(len(of["E"]))
+    for i in list(since):
+        spent[i] += t - since[i]
+    counts.infected_steps = {nodes[i]: spent[i] for i in range(n)}
+    counts.infected_by = {nodes[j]: nodes[i] for j, i in by.items()}
+    return ({nodes[i]: state[i] for i in range(n)}, {nodes[i]: when[i] for i in range(n)}, counts)
+
+
+def infected_curves(runs, until=None, points=101, low=0.1, high=0.9):
+    """Median and quantile band of the infected count over time across runs (each a
+    Counts of (time, S, I, R)), read on an even grid of times as a step function (a
+    run stays as it ended): {"time", "median", "low", "high"}."""
+    end = max(c[-1][0] for c in runs) if until is None else float(until)
+    grid = np.linspace(0.0, end, int(points))
+    ys = []
+    for c in runs:
+        ts = np.array([r[0] for r in c], float)
+        ii = np.array([r[2] for r in c], float)
+        k = np.searchsorted(ts, grid, side="right") - 1
+        ys.append(ii[k])                        # a finished run stays as it ended
+    ys = np.array(ys)
+    return {"time": grid.tolist(), "median": np.median(ys, 0).tolist(),
+            "low": np.quantile(ys, low, 0).tolist(), "high": np.quantile(ys, high, 0).tolist()}
 
 
 class OutbreakSizes(list):
@@ -359,11 +487,12 @@ def install(session):
     @cmd
     def outbreaks(runs=200, seeds=1, model="SIR", beta=0.3, gamma=0.1, threshold=0.5, immune=None,
                   weight=None, steps=1000, large=0.1, seed=0, name="risk", show=True, waning=0.05, sigma=0.5,
-                  duration=None):
+                  duration=None, continuous=False, curves=False):
         """Repeats spread() many times, because one simulated outbreak is an
         anecdote. Charts the final sizes (hover a bar to see where those
         outbreaks started), and returns them (.mean, .median, .large = share of
-        runs reaching more than `large` of the nodes).
+        runs reaching more than `large` of the nodes; with curves=true also
+        .curves, the median infected count over time).
 
         Arguments:
             runs       how many outbreaks to simulate (default 200)
@@ -390,6 +519,13 @@ def install(session):
                        becomes infectious
             duration   make every infection last exactly this many steps instead
                        of recovering with chance gamma (default: use gamma)
+            continuous  true runs in continuous time, as spread(continuous=true):
+                       beta, gamma, sigma and waning are rates and steps is
+                       the latest time
+            curves     true charts the median number infected over time
+                       across the runs, with the 10% and 90% quantiles
+                       dashed (igraph's plot of sir), instead of the sizes;
+                       they are in .curves: time, median, low, high
 
         Example: outbreaks(500)"""
         gr = g()
@@ -397,7 +533,9 @@ def install(session):
         if m not in MODELS:
             raise GuessError(f"model should be {MODEL_NAMES}")
         nodes = gr._nodes_list()
-        out, inc = contacts(gr, beta, weight_field(weight))
+        out, inc = contacts(gr, beta, weight_field(weight), rates=continuous)
+        if continuous and duration is not None:
+            raise GuessError("outbreaks: duration= is for steps (leave out continuous=true)")
         imm = set(node_list(immune, "immune")) if immune is not None else set()
         pool = [n for n in nodes if n not in imm]
         fixed = None if isinstance(seeds, (int, float)) and not isinstance(seeds, bool) else node_list(seeds, "seeds")
@@ -405,12 +543,18 @@ def install(session):
             raise GuessError("every node is immune")
         rng = random.Random(seed)
         hits = {n: 0 for n in nodes}
-        sizes, starts = [], []
+        sizes, starts, kept = [], [], []
         runs = max(1, int(runs))
         for _ in progress_range(runs, "runs"):
             start = fixed if fixed is not None else rng.sample(pool, min(len(pool), max(1, int(seeds))))
-            _st, when, _c = simulate(nodes, out, inc, start, m, gamma, threshold, steps, rng, imm,
-                                     waning=waning, sigma=sigma, duration=duration)
+            if continuous:
+                _st, when, c = simulate_ct(nodes, out, start, m, gamma, float(steps), rng, imm,
+                                           waning=waning, sigma=sigma)
+            else:
+                _st, when, c = simulate(nodes, out, inc, start, m, gamma, threshold, steps, rng, imm,
+                                        waning=waning, sigma=sigma, duration=duration)
+            if curves:
+                kept.append(c)
             reached = [n for n, t in when.items() if t >= 0]
             for n in reached:
                 hits[n] += 1
@@ -420,9 +564,22 @@ def install(session):
         for n in nodes:
             f.set(n, hits[n] / runs)
         res = OutbreakSizes(sizes, len(nodes), float(large))
+        if curves:
+            cv = infected_curves(kept)
+            object.__setattr__(res, "curves", cv)
+            if show:
+                line = lambda key: [[t, y] for t, y in zip(cv["time"], cv[key])]      # noqa: E731
+                session.chart_out({"type": "chart", "id": "chart:line:outbreaks", "kind": "line",
+                                   "title": f"Infected over time ({model}, {runs} runs)",
+                                   "xlabel": "time" if continuous else "step", "ylabel": "infected", "items": [],
+                                   "series": [{"name": "median", "color": 0xd7191c, "points": line("median")},
+                                              {"name": "10%", "color": 0xd7191c, "points": line("low"), "dash": True},
+                                              {"name": "90%", "color": 0xd7191c, "points": line("high"),
+                                               "dash": True}]})
         if show:
             print(f"{runs} outbreaks ({model}): mean size {res.mean:.1f} of {len(nodes)} "
                   f"({res.mean / max(1, len(nodes)):.0%}); {res.large:.0%} reached more than {float(large):.0%}")
+        if show and not curves:
             bins = 10
             width = max(1.0, len(nodes) / bins)
             counts = [0] * bins

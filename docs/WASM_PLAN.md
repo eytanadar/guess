@@ -337,3 +337,21 @@ CPython):
 `gof_rows` alone on 50 random graphs of mean degree 3: 1000 nodes 6.5 s
 to 1.2 s, 2000 nodes 50 s to 5.7 s (igraph's BFS is now nearly all of it).
 The tergm GOF's time is `transition` (its operator sampler, in Python).
+
+### 7. SAND loops (not samplers)
+
+**Built 2026-12-28** for docs/SAND_PLAN.md: `py/guess/kernel/stats_kernel.c`, linked into the same
+library and `.wasm` (94.3 → 100.9 KB). `mb_lasso` runs `varnets.mb_path`'s coordinate descent at one
+lambda over the whole stack of subsample correlations, with the same sweeps, active sets and stopping
+rule; `(S B)[j]` sums only column j's nonzeros (kept as lists), so iterates match numpy to ~2e-15
+and the supports exactly. `autologistic` runs `autoreg._autologistic_draw`'s Gibbs sweeps on a CSR
+of the weights, colour by colour, with numpy's uniforms passed in, so both routes give the same
+draws. `sbm_kl_pass` runs one Kernighan-Lin pass of `sbmClusters` (both models), scoring each try
+from the 4k - 4 group pairs it changes with x log x from a table (counts are whole numbers); ties
+can break differently from numpy, so partitions are equally good, not always identical; the
+pass's log-likelihood is recomputed in Python as before. Python: `ergmkernel.stats_backend`,
+`mb_lasso`, `autologistic`, `sbm_kl_pass`; each keeps its numpy code.
+StARS on the E. coli data (153 variables, 20 subsamples): 20.2 s → 4.9 s; 1000 exact autologistic
+draws on the 127-node PPI giant component: 22.6 s → 1.7 s; `sbmClusters(10, degreeCorrected=false,
+restarts=10)` on fblog: 20.8–28.7 s → 0.6–0.9 s (same log-likelihoods, -2948.872 at seed 0), the
+degree-corrected fit 5.9 s → 0.3 s.

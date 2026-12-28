@@ -165,6 +165,8 @@ class Session:
         orgdesign.install(self)
         from . import varnets                          # psychological networks (GGM), WGCNA co-expression
         varnets.install(self)
+        from . import stattests                        # ROC/AUC, p.adjust, local FDR, ranks
+        stattests.install(self)
         from . import temporalpaths                    # time-respecting paths, reach and centrality
         temporalpaths.install(self)
         from . import adoption, autoreg, orbits         # observed diffusion, network autocorrelation models, graphlet orbits
@@ -223,6 +225,8 @@ class Session:
         patterns.install(self)
         extras.install(self)
         epidemic.install(self)
+        from . import experiments
+        experiments.install(self)
         timeline.install(self)
         slides.install(self)
         from . import assistant, attacks, best, clustercompare, communication, bigangle, bioformats, cyformats, htmlexport, layoutquality, mathtools, measures, metrics, moreclusters, morelayouts, motiflayout, roles, ergm, netops, blockmodel, snapcommunity, rolx, snapgen, snaptime, snapmodels, snapgenerators, snapmisc, snapmotif, snapcasc, bigclam, walks, tuliplayouts, hierlayouts, graphtests, tulipmetrics, tulipimports, streaming, webexport, choices, clusterview

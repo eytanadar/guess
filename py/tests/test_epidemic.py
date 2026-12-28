@@ -99,3 +99,36 @@ def test_effective_distance():
     s.run("addNode('lonely')")
     assert s.run("effectiveDistance(a)")
     assert get("lonely").eff_distance is None
+
+
+def test_continuous_sir_on_one_edge():
+    # an infected node infects its neighbor before recovering with chance beta / (beta + gamma)
+    s = _s()
+    _path(s, 2)
+    assert s.run("__r = outbreaks(4000, seeds=[p0], beta=0.5, gamma=1.0, continuous=True, show=False)"), \
+        s.rec.of("error")
+    assert abs(s.ns["__r"].mean - (1 + 1 / 3)) < 0.03
+    assert s.run("__c = spread([p0], 'SI', beta=2.0, continuous=True, seed=1)")
+    t = s.graph.getNodeByName("p1").infected_at
+    assert isinstance(t, float) and 0 < t == s.ns["__c"][-1][0]
+    assert not s.run("spread([p0], 'cascade', continuous=True)")
+    assert not s.run("spread([p0], duration=3, continuous=True)")
+
+
+def test_continuous_sir_median_curve_matches_igraph():
+    # R (igraph 2.x) on the graph makeSimpleRandom(250, 1250, seed=1) makes, its edges written out:
+    #   s <- sir(g, beta=0.5, gamma=1, no.sim=2000); grid <- seq(0, 10, length.out=21)
+    #   M <- t(sapply(s, function(r) r$NI[pmax(findInterval(grid, r$times), 1)])); apply(M, 2, median)
+    r_median = [1, 4, 20, 65, 92, 76, 53, 34, 22, 14, 8, 5, 3, 2, 1, 0, 0, 0, 0, 0, 0]
+    s = _s()
+    assert s.run("makeSimpleRandom(250, 1250, seed=1)\n"
+                 "__r = outbreaks(800, beta=0.5, gamma=1.0, continuous=True, curves=True, seed=3)"), s.rec.of("error")
+    from guess.epidemic import infected_curves
+    assert s.ns["__r"].curves["median"][0] == 1
+    assert any(m.get("id") == "chart:line:outbreaks" for m in s.rec.msgs)
+    assert s.run("import random\n__rng = random.Random(4); __nl = list(g.nodes)\n"
+                 "__runs = [spread(__rng.choice(__nl), beta=0.5, gamma=1.0, steps=1e9, seed=i, show=False, "
+                 "continuous=True) for i in range(800)]")
+    got = infected_curves(s.ns["__runs"], until=10, points=21)["median"]
+    for a, b in zip(got, r_median):
+        assert abs(a - b) <= 0.12 * b + 3, (got, r_median)

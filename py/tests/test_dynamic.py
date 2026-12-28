@@ -133,3 +133,15 @@ def test_plot_line_links():
     assert s.run("plotLine({'a': [(0, 1), (1, 2)]}, links={'a': [v1]})")
     c = [m for m in s.rec.msgs if m.get("kind") == "line"][-1]
     assert c["series"][0]["of"] == [["n", s.ns["v1"]._id]]
+
+
+def test_make_snapshots_start_and_end_on_a_time_field():
+    s = _s()
+    assert s.run(TIMED + "_w = makeSnapshots(t, step=3, window=3, start=1999, end=2008)"), s.rec.of("error")
+    assert s.ns["_w"] == [2002, 2005, 2008]          # the state at 1999 would be empty: left out
+    st = s.ns["g"].states
+    edges = lambda k: sum(v.get("visible", True) for v in st[k].edges.values())      # noqa: E731
+    assert s.run("_late = len([e for e in g.edges if e.t == 2009])")
+    assert sum(edges(k) for k in s.ns["_w"]) == 725 - s.ns["_late"]       # (1999, 2002], (2002, 2005], (2005, 2008]
+    assert not s.run("makeSnapshots(t, start=2005, end=2001)")
+    assert not s.run("makeSnapshots(t, rule='all')")

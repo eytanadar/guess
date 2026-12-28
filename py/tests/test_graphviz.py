@@ -118,7 +118,7 @@ def test_needs_graphviz_message(s):
     gv._RUNNER[0] = None
     run(s, "makeSample('karate')")
     assert not s.run("dotLayout()")
-    assert "Graphviz loads in the background" in s.rec.of("error")[-1]["text"]
+    assert "this session has no Graphviz" in s.rec.of("error")[-1]["text"]   # no browser page here
     assert not s.run("graphvizLayout('bogus')")
 
 

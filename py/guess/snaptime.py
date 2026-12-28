@@ -883,10 +883,14 @@ def install(session):
                     timed fields (addTimed) take the earliest value in the
                     slice, with "all" only one lasting all of it, and with
                     "earliest" or "latest" (shown as "any") that value
-            start   over ranges: the first state's time (default: the first
-                    onset)
-            end     over ranges: no state at or after this time (default:
-                    the last terminus)
+            start   the first state's time (default: the first time; over
+                    ranges, the first onset). With a time field and a
+                    window, start=0, step=12, window=12 gives the slices
+                    (0, 12], (12, 24], ... at 12, 24, ...; the state at 0
+                    is left out when nothing has happened by then
+            end     the last state's time is at most this (default: the last
+                    time); over ranges: no state at or after this time
+                    (default: the last terminus)
             prefix  put before each state's name (prefix="w5_" saves w5_0,
                     w5_1, ...), so the states of several calls can be kept
 
@@ -897,8 +901,8 @@ def install(session):
             raise GuessError('makeSnapshots: rule is "any", "all", "earliest" or "latest"')
         if time is None:
             return spell_snapshots(gr, step, steps, window, rule, start, end, prefix)
-        if rule != "any" or start is not None or end is not None:
-            raise GuessError("makeSnapshots: rule=, start= and end= are for ranges (leave out the time field)")
+        if rule != "any":
+            raise GuessError("makeSnapshots: rule= is for ranges (leave out the time field)")
         f = _field(gr, time, "makeSnapshots")
         nodes, edges = gr._nodes_list(), gr._edges_list()
         read, dates = _reader(f, f.elements())
@@ -912,15 +916,24 @@ def install(session):
             pool = [t for t in tn.values() if t is not None]
         if not pool:
             raise GuessError(f"makeSnapshots: no times in {f.name}")
-        lo, hi = min(pool), max(pool)
+        first = lo = min(pool)
+        hi = max(pool)
+        if start is not None or end is not None:
+            lo = lo if start is None else read(start)
+            hi = hi if end is None else read(end)
+            if lo is None or hi is None or hi < lo:
+                raise GuessError("makeSnapshots: start= and end= should be times, with end not before start")
+            pool = [t for t in pool if lo <= t <= hi] or [lo]
         unit = (lambda w: duration(w)) if dates else float
         if step is not None:
             d = unit(step)
             if d <= 0:
                 raise GuessError("makeSnapshots: step= must be more than 0")
             cuts = [lo + k * d for k in range(int(math.floor((hi - lo) / d + 1e-9)) + 1)]
-            if cuts[-1] < hi:
+            if cuts[-1] < hi and end is None:
                 cuts.append(cuts[-1] + d)
+            if len(cuts) > 1 and first > cuts[0]:     # start= before the first time: that state is empty
+                cuts = cuts[1:]
         else:
             k = max(1, int(steps))
             cuts = sorted(set(pool)) if len(set(pool)) <= k else [lo + (hi - lo) * i / max(k - 1, 1) for i in range(k)]

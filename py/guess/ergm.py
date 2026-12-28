@@ -3561,10 +3561,12 @@ def mcmc_mle(problems, theta, samples, interval, burnin, rng, maxit=20, est=None
     constrained = any(p.proposal != "tnt" or p.bounds is not None for p in problems)
     say = say or (lambda *_: None)
 
+    boost = [1]                                # statnet's MCMLE.last.boost: the last iteration samples 4x
+
     def draw(th):
         e = eta(terms, th)
-        G = sample_stats(problems, e, samples, interval, burnin, rng, guard=True)
-        H = (sample_stats(cond, e, samples, interval, burnin, rng) if cond else
+        G = sample_stats(problems, e, samples * boost[0], interval, burnin, rng, guard=True)
+        H = (sample_stats(cond, e, samples * boost[0], interval, burnin, rng) if cond else
              np.zeros((1, k)) if obs is None else np.asarray(obs, float)[None, :])
         return G, H
 
@@ -3663,10 +3665,12 @@ def mcmc_mle(problems, theta, samples, interval, burnin, rng, maxit=20, est=None
         for _ in range(30):
             x = G @ change(step)
             w = np.exp(x - x.max())
-            if w.sum() ** 2 / (w ** 2).sum() >= samples / 4:
+            if w.sum() ** 2 / (w ** 2).sum() >= len(G) / 4:
                 break
             step /= 2
         theta[est] += step
+        if inside >= 1:                      # the next iteration may be the last: a bigger sample for its step
+            boost[0] = 4
         G, H = draw(theta)
         say(f"iteration {it}: distance {far:.2f}" + (f", step {gamma:.2f}" if stepping else "") + "; "
             + ", ".join(f"{n} {v:.4g}" for n, v in zip(coef_names(terms), theta)))
@@ -3791,8 +3795,10 @@ def gof_rows(y, sims, directed, cap=30):
         o = _hist(obs[key], top)
         S = np.array([_hist(s[key], top) for s in sim])
         rows += _rows(key, o, S, range(top))
-    dist_o = distances(y)
-    dist_s = [distances(A) for A in sims]
+    # pairs, as statnet counts them: an undirected pair once
+    half = (lambda d: np.asarray(d) // 2) if not directed else np.asarray
+    dist_o = half(distances(y))
+    dist_s = [half(distances(A)) for A in sims]
     top = min(cap, max([len(dist_o)] + [len(d) for d in dist_s]))
     pad = lambda d: np.array((list(d) + [0] * top)[:top])          # noqa: E731
     rows += _rows("distance", pad(dist_o), np.array([pad(d) for d in dist_s]), ["inf"] + list(range(1, top)))
@@ -3834,6 +3840,8 @@ class Fit:
     fixed marks offset coefficients (given, not estimated); nobs (observed dyads) gives BIC;
     engine: the MCMC sampler that ran ("kernel", "python"; None: no MCMC)."""
     engine = None
+    fitted = None       # exact valued fits: a row per dyad (source, target, value, fitted, residual)
+    deviance = None     # Poisson regressions: R's glm deviance
 
     def __init__(self, title, names, theta, cov, method, notes, parts, loglik=None, fixed=None, nobs=None):
         self.title, self.names, self.method, self.notes, self.parts = title, names, method, notes, parts
@@ -3842,7 +3850,7 @@ class Fit:
         se = np.sqrt(np.clip(np.diag(cov), 0, None))
         self.coef = dict(zip(names, map(float, self.theta)))
         self.se = {nm: (None if f else float(e)) for nm, e, f in zip(names, se, self.fixed)}
-        self.loglik = loglik
+        self.loglik, self.nobs = loglik, nobs
         k = int((~self.fixed & np.isfinite(self.theta)).sum())     # as statnet: -inf / inf coefficients don't count
         self.aic = None if loglik is None else -2 * loglik + 2 * k
         self.bic = None if loglik is None or not nobs else -2 * loglik + k * math.log(nobs)
@@ -4201,22 +4209,31 @@ def _exact_valued(problems, theta, fixed, iterations=100):
     names = coef_names(terms)
     if not all(isinstance(t, (VDyadic, VBinary)) for t in terms):
         return None
-    top = max(float(q.y[q.free].max(initial=0)) for q in problems)
+    rows, ys, dyads = [], [], []            # per free dyad: each term's covariates; its value; (i, j)
+    for q in problems:
+        ii, jj = np.nonzero(q.free)
+        cols = [t.base.all(np.zeros(q.y.shape), q.directed)[ii, jj] if isinstance(t, VBinary)
+                else np.ones((len(ii), 1)) if t.M is None else t.M[ii, jj] for t in terms]
+        rows.append(np.hstack(cols))
+        ys.append(q.y[ii, jj].astype(float))
+        dyads.append((ii, jj))
+    X, y = np.vstack(rows), np.concatenate(ys)
+    if ref.name == "Poisson" and all(isinstance(t, VDyadic) and t.kind == ("pow", 1) for t in terms):
+        r = _poisson_glm(X, y, theta, fixed, names, ref)
+        if r is not None and len(problems) == 1:
+            r["dyads"] = dyads[0]
+        return r
+    top = float(y.max(initial=0))
     hi = ref.hi if math.isfinite(ref.hi) else 4 * top + 30
     theta, est = theta.copy(), ~fixed
+    ob = (y - ref.lo).astype(int)
+    U, grp, cnt = np.unique(X, axis=0, return_inverse=True, return_counts=True)
+    grp = grp.ravel()
     while True:
+        if len(U) * (hi - ref.lo + 1) * X.shape[1] > 2e7:
+            return None                     # too many covariate groups and values to tabulate: MCMC
         vals = np.arange(ref.lo, hi + 1, dtype=float)
         logh = np.array([ref.logh(v) for v in vals])
-        rows, obs = [], []                  # per free dyad: each term's covariates; its value's index
-        for q in problems:
-            ii, jj = np.nonzero(q.free)
-            cols = [t.base.all(np.zeros(q.y.shape), q.directed)[ii, jj] if isinstance(t, VBinary)
-                    else np.ones((len(ii), 1)) if t.M is None else t.M[ii, jj] for t in terms]
-            rows.append(np.hstack(cols))
-            obs.append((q.y[ii, jj] - ref.lo).astype(int))
-        X, ob = np.vstack(rows), np.concatenate(obs)
-        U, grp, cnt = np.unique(X, axis=0, return_inverse=True, return_counts=True)
-        grp = grp.ravel()
         F, at = [], 0                       # G[group, value, statistic]
         for t in terms:
             k = len(t.names)
@@ -4224,8 +4241,6 @@ def _exact_valued(problems, theta, fixed, iterations=100):
             F.append(fv[None, :, None] * U[:, None, at:at + k])
             at += k
         G = np.concatenate(F, 2)
-        if G.size > 2e7:
-            return None                     # too many covariate groups to tabulate: MCMC
         gobs = G[grp, ob].sum(0)
 
         def fit_at(th):
@@ -4271,10 +4286,61 @@ def _exact_valued(problems, theta, fixed, iterations=100):
         loglik = ll - fit_at(np.zeros(len(theta)))[0]
         notes.append("The log-likelihood is relative to the reference measure (every coefficient 0), as statnet "
                      "gives it: compare it only between models with the same reference.")
+    L = G @ theta + logh
+    P = np.exp(L - L.max(1, keepdims=True))
+    mean = (P @ vals / P.sum(1))[grp]       # each dyad's expected value under the fit
     return {"theta": theta, "cov": cov, "notes": notes, "loglik": loglik, "fixed": fixed, "nobs": len(ob),
             "method": f"maximum likelihood (the terms are dyad-independent: exact, without MCMC), {ref.name} "
                       "reference", "samples": None, "observed": sum(q.stats() for q in problems),
-            "statnames": [nm for t in terms for nm in t.names]}
+            "statnames": [nm for t in terms for nm in t.names],
+            "fitted": mean, "residuals": y - mean, "y": y, "dyads": dyads[0] if len(problems) == 1 else None}
+
+
+def _poisson_glm(X, y, theta, fixed, names, ref, iterations=100):
+    """A dyad-independent Poisson model with terms linear in the values is a Poisson regression
+    (log link) of each dyad's value on its covariates: fitted by IRLS, as R's glm, with no table of
+    values (counts in the hundreds of thousands are fine). Offsets (fixed coefficients) enter the
+    linear predictor. None if it doesn't converge (an estimate off at infinity: MCMC says why)."""
+    est = ~fixed
+    off = X[:, fixed] @ theta[fixed] if fixed.any() else np.zeros(len(y))
+    Xe = X[:, est]
+    if np.linalg.matrix_rank(Xe) < Xe.shape[1]:
+        return None                         # a statistic the model can't vary: MCMC says why
+    mu = y + 0.1                            # glm's start
+    eta_ = np.log(mu)
+    dev = math.inf
+    for _ in range(iterations):
+        z = eta_ - off + (y - mu) / mu
+        XtW = Xe.T * mu
+        b = np.linalg.solve(XtW @ Xe, XtW @ z)
+        eta_ = Xe @ b + off
+        if eta_.max() > 700:
+            return None
+        mu = np.exp(eta_)
+        d = 2 * float(np.sum(np.where(y > 0, y * np.log(np.where(y > 0, y, 1) / mu), 0) - (y - mu)))
+        if abs(d - dev) <= 1e-10 * (abs(d) + 0.1):
+            break
+        dev = d
+    else:
+        return None
+    th = theta.copy()
+    th[est] = b
+    cov = np.full((len(names), len(names)), np.nan)
+    cov[np.ix_(est, est)] = np.linalg.inv((Xe.T * mu) @ Xe)
+    lgy = np.array([math.lgamma(v + 1) for v in y])
+    ll_glm = float(np.sum(y * eta_ - mu - lgy))       # R's logLik(glm)
+    k = int(est.sum())
+    notes = [f"Deviance {d:.2f} on {len(y) - k} degrees of freedom; on R's glm scale the log-likelihood is "
+             f"{ll_glm:.2f} and AIC {-2 * ll_glm + 2 * k:.2f}.",
+             "The log-likelihood is relative to the reference measure (every coefficient 0), as statnet "
+             "gives it: compare it only between models with the same reference."]
+    resid = np.sign(y - mu) * np.sqrt(np.maximum(2 * (np.where(y > 0, y * np.log(np.where(y > 0, y, 1) / mu), 0)
+                                                     - (y - mu)), 0))
+    return {"theta": th, "cov": cov, "notes": notes, "loglik": float(np.sum(y * eta_ - mu + 1)), "fixed": fixed,
+            "nobs": len(y), "method": f"maximum likelihood (a Poisson regression: the terms are dyad-independent "
+                                      f"and linear in the values; exact, by IRLS), {ref.name} reference",
+            "samples": None, "observed": X.T @ y, "statnames": names,
+            "fitted": mu, "residuals": resid, "y": y, "deviance": d, "glm_loglik": ll_glm}
 
 
 CONSTRAINTS = ("edges, degrees, bd(maxout=, maxin=, minout=, minin=), blockdiag(field), blocks(field, levels2=[[a, b]]), "
@@ -4450,9 +4516,11 @@ def install(session):
     def mcmc_defaults(n, samples, interval, burnin, valued=False):
         dyads = n * (n - 1) // 2
         # a value proposal moves one dyad by a little, so valued chains need about two sweeps per network
-        step = max(100, min(4000, 2 * dyads)) if valued else max(50, min(1000, dyads // 20))
+        # binary: statnet's 1024 toggles between draws and 16 x that to burn in; fewer gave draws so alike
+        # (lag-1 autocorrelation 0.98 on Lazega) that gof drifted far from a converged fit (SAND 6.11)
+        step = max(100, min(4000, 2 * dyads)) if valued else 1024
         return (int(samples), int(interval or step),
-                int(burnin if burnin is not None else max(2000, min(50000, 5 * dyads))))
+                int(burnin if burnin is not None else max(16 * step if not valued else 2000, min(50000, 5 * dyads))))
 
     def multi_network(g, nodes, A, directed, layers, networks):
         """(adjacency, free dyads, Multi) of a multilayer (layers=) or multi-network (networks=) model."""
@@ -4803,6 +4871,12 @@ def install(session):
         fit.statnames, fit.samples, fit.observed = r["statnames"], r["samples"], r["observed"]
         fit.response, fit.reference = f.name, ref.name
         fit.model, fit.engine = formula, engine_used()
+        if r.get("dyads") is not None:
+            # as R's fitted() and residuals(): each dyad's expected value (deviance residuals for the Poisson regression)
+            ii, jj = r["dyads"]
+            fit.fitted = [Row(source=nodes[i], target=nodes[j], value=float(v), fitted=float(m), residual=float(e))
+                          for i, j, v, m, e in zip(ii, jj, r["y"], r["fitted"], r["residuals"])]
+            fit.deviance = r.get("deviance")
         return fit
 
     def missing_dyads(g, nodes, directed, missing):
@@ -4953,7 +5027,9 @@ def install(session):
             rf, rp = part(form, cg, seed), part(pers, ~cg, seed + 1)
             p = len(names)
             theta, cov, fixed = np.zeros(p), np.zeros((p, p)), np.zeros(p, bool)
-            S, O = np.zeros((samples, len(sg))), np.zeros(len(sg))
+            # the last MCMLE iteration samples more (statnet's last boost): size S by what the parts return
+            ns = [len(r["samples"]) for r in (rf, rp) if r is not None and r.get("samples") is not None]
+            S, O = np.zeros((min(ns, default=samples), len(sg))), np.zeros(len(sg))
             ll, notes, methods = 0.0, [], []
             for r, m, ms, free in ((rf, cg, sg, n_form), (rp, ~cg, ~sg, n_pers)):
                 if r is None:                  # no terms: each of these dyads changes with chance 1/2
@@ -4965,7 +5041,7 @@ def install(session):
                 if r.get("samples") is None:
                     S = None
                 elif S is not None:
-                    S[:, ms], O[ms] = r["samples"], r["observed"]
+                    S[:, ms], O[ms] = r["samples"][:len(S)], r["observed"]
             notes = list(dict.fromkeys(notes))
             method = methods[0] if len(set(methods)) == 1 else f"formation: {methods[0]}; persistence: {methods[1]}"
             O = None if S is None else O
@@ -5391,6 +5467,46 @@ def install(session):
                               _links={"observed": own})
                          for r in gof_row(f"{label} {nm}", o[c], S[:, c])]
         return rows
+
+    @cmd
+    def anova(*fits):
+        """The analysis of deviance of one or more ergm fits, as R's anova: a
+        row for the null model (every coefficient 0), then one per fit with its
+        degrees of freedom and the deviance it explains over the row before,
+        its residual degrees of freedom and deviance, and the chi-squared test
+        of the change. Fits of the same network, simplest first. Show it with
+        >> table.
+
+        Arguments:
+            fits  one or more ergm(...) fits (or a list of them)
+
+        Example: anova(fit) >> table"""
+        from .outformats import Rows, to_format
+        from .saom import chi2_p
+        if len(fits) == 1 and isinstance(fits[0], (list, tuple)):
+            fits = tuple(fits[0])
+        if not fits:
+            raise GuessError("anova needs at least one fit")
+        for k, f in enumerate(fits):
+            if not isinstance(f, Fit) or f.loglik is None or not f.nobs:
+                raise GuessError(f"anova: fit {k + 1} has no log-likelihood (ergm fits by MCMC or exact maximum "
+                                 "likelihood have one; MPLE fits and fits with loglik=false don't)")
+        n = fits[0].nobs
+        if any(f.nobs != n for f in fits):
+            raise GuessError("anova compares fits of the same dyads: these have different numbers of them")
+        # binary: the null model makes every dyad a coin flip; valued fits' log-likelihoods are relative to theirs
+        null = 0.0 if getattr(fits[0], "reference", None) else -n * math.log(2)
+        rows = [Row(model="NULL", df=None, deviance=None, resid_df=n, resid_deviance=round(-2 * null, 2), p=None)]
+        prev_ll, prev_k = null, 0
+        for k, f in enumerate(fits):
+            kk = int((~f.fixed & np.isfinite(f.theta)).sum())
+            ll = f.loglik + (null if getattr(f, "reference", None) else 0.0)
+            dev, df = 2 * (ll - prev_ll), kk - prev_k
+            rows.append(Row(model=f"model {k + 1}" if len(fits) > 1 else "model", df=df, deviance=round(dev, 2),
+                            resid_df=n - kk, resid_deviance=round(-2 * ll, 2),
+                            p=chi2_p(dev, df) if df > 0 else None))
+            prev_ll, prev_k = ll, kk
+        return Rows(rows, to_format(session, "table"))
 
     @cmd
     @takes_formula(fit="terms", GOF="terms")

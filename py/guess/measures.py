@@ -321,20 +321,13 @@ def holdout(g, methods, hide, seed, fields=None):
         scores = link_scores(nbrs, m, groups)
         ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:k]
         precision = sum(1 for p, _s in ranked if p in hidden) / k
-        # AUC by sampling: a hidden edge against a pair that was never linked
-        wins, trials = 0.0, 0
-        hid = sorted(hidden)
-        for _ in range(min(10000, max(1000, 20 * k))):
-            h = hid[rng.randrange(len(hid))]
-            for _try in range(1000):
-                a, b = rng.randrange(n), rng.randrange(n)
-                if a != b and (min(a, b), max(a, b)) not in everything:
-                    break
-            else:
-                break                     # (almost) complete graph: no non-edges to compare
-            sh, sn = scores.get(h, 0.0), scores.get((min(a, b), max(a, b)), 0.0)
-            wins += 1.0 if sh > sn else 0.5 if sh == sn else 0.0
-            trials += 1
+        # exact AUC: each hidden edge against every pair that was never linked (most score 0), ties half
+        neg = np.sort([s for p, s in scores.items() if p not in everything])
+        zeros = n * (n - 1) // 2 - len(pairs) - len(neg)
+        hs = np.array([scores.get(h, 0.0) for h in hidden])
+        lo, hi = np.searchsorted(neg, hs, "left"), np.searchsorted(neg, hs, "right")
+        wins = float((lo + np.where(hs > 0, zeros, 0) + 0.5 * (hi - lo + np.where(hs == 0, zeros, 0))).sum())
+        trials = k * (len(neg) + zeros)
         results[m] = {"precision": precision, "auc": wins / trials if trials else None,
                       "time": time.perf_counter() - t0}
     return results, k, len(pairs)
@@ -840,17 +833,23 @@ def install(session):
                 raise GuessError(f"{name}: {k} should be at least 1")
 
     @cmd
-    def makeWattsStrogatz(n, k, p, seed=0):
+    def makeWattsStrogatz(n, k, p, seed=0, endpoints=False):
         """Replaces the graph with a Watts-Strogatz small world: nodes on a ring, each
         linked to its nearest neighbors, then each edge rewired at random. Nodes
         are drawn on the ring.
 
         Arguments:
-            n     how many nodes
-            k     how many nearest neighbors each node is linked to
-            p     chance each edge is rewired (0 keeps the ring lattice; 1 is
-                  close to random)
-            seed  random seed (the same seed gives the same graph)"""
+            n          how many nodes
+            k          how many nearest neighbors each node is linked to
+            p          chance each edge is rewired (0 keeps the ring lattice; 1 is
+                       close to random)
+            seed       random seed (the same seed gives the same graph)
+            endpoints  true: p is the chance for each end of an edge, as in
+                       igraph's sample_smallworld (R), which moves about
+                       1-(1-p)^2 of the edges; k must then be even (k/2 is
+                       R's nei)
+
+        Example: makeWattsStrogatz(100, 10, 0.05, endpoints=true)"""
         nx = _nx()
         n, k, p = int(n), int(k), float(p)
         positive("makeWattsStrogatz", n=n, k=k)
@@ -858,8 +857,67 @@ def install(session):
             raise GuessError("makeWattsStrogatz: p should be between 0 and 1")
         if k >= n:
             raise GuessError("makeWattsStrogatz: k should be smaller than n")
-        G = nx.watts_strogatz_graph(n, k, p, seed=seed)
+        if endpoints:
+            if k % 2:
+                raise GuessError("makeWattsStrogatz: with endpoints=true, k should be even (k/2 neighbors each side)")
+            ig = igr.need("makeWattsStrogatz(endpoints=true)")
+            with igr._Seeded(seed):
+                G = igr.nx_graph(ig.Graph.Watts_Strogatz(1, n, k // 2, p))
+        else:
+            G = nx.watts_strogatz_graph(n, k, p, seed=seed)
         make_from(G, "makeWattsStrogatz", ring(G))
+
+    @cmd
+    def makeComplete(n):
+        """Replaces the graph with a complete graph: n nodes, each linked to
+        every other (R's make_full_graph). Nodes are drawn on a ring.
+
+        Arguments:
+            n  how many nodes"""
+        nx = _nx()
+        positive("makeComplete", n=int(n))
+        G = nx.complete_graph(int(n))
+        make_from(G, "makeComplete", ring(G))
+
+    @cmd
+    def makeStar(n):
+        """Replaces the graph with a star: node nd0 in the middle, linked to
+        the n - 1 others around it (R's make_star(n, mode="undirected")).
+
+        Arguments:
+            n  how many nodes, the center included"""
+        nx = _nx()
+        positive("makeStar", n=int(n))
+        G = nx.star_graph(int(n) - 1)
+        pos = ring(nx.empty_graph(range(1, int(n))))
+        pos[0] = (0.5, 0.5)
+        make_from(G, "makeStar", pos)
+
+    @cmd
+    def makeLattice(dims, circular=False):
+        """Replaces the graph with a lattice of any number of dimensions (R's
+        make_lattice): makeLattice([5, 5, 5]) is a 5 x 5 x 5 cube of 125
+        nodes, each linked to its neighbors along each axis. One or two
+        dimensions are drawn as a line or grid; more are laid out.
+
+        Arguments:
+            dims      the size along each dimension, a list (or one number
+                      for a path)
+            circular  true joins each row's ends (a ring, torus, ...)
+
+        Example: makeLattice([5, 5, 5])"""
+        nx = _nx()
+        dims = [int(d) for d in (dims if isinstance(dims, (list, tuple)) else [dims])]
+        if not dims or min(dims) < 1:
+            raise GuessError("makeLattice: dims should be sizes of at least 1, e.g. [5, 5]")
+        G = nx.convert_node_labels_to_integers(nx.grid_graph(dim=dims[::-1], periodic=bool(circular)),
+                                               ordering="sorted", label_attribute="at")
+        pos = None
+        if len(dims) <= 2:
+            span = [max(d - 1, 1) for d in dims] + [1]
+            at = {v: G.nodes[v]["at"] if len(dims) == 2 else (G.nodes[v]["at"],) for v in G}     # 1-D: plain numbers
+            pos = {v: (at[v][-1] / span[0], at[v][-2] / span[1] if len(dims) == 2 else 0.5) for v in G}
+        make_from(G, "makeLattice", pos)
 
     @cmd
     def makeBarabasiAlbertAging(n, m, aging=1.0, seed=0):

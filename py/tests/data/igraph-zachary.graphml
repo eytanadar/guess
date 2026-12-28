@@ -1,0 +1,419 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns
+         http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd">
+<!-- Created by igraph -->
+  <key id="g_name" for="graph" attr.name="name" attr.type="string"/>
+  <key id="v_name" for="node" attr.name="name" attr.type="string"/>
+  <key id="v_club" for="node" attr.name="club" attr.type="string"/>
+  <key id="v_score" for="node" attr.name="score" attr.type="double"/>
+  <key id="e_weight" for="edge" attr.name="weight" attr.type="double"/>
+  <graph id="G" edgedefault="undirected">
+    <data key="g_name">Zachary</data>
+    <node id="n0">
+      <data key="v_name">v1</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">0.5</data>
+    </node>
+    <node id="n1">
+      <data key="v_name">v2</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">1</data>
+    </node>
+    <node id="n2">
+      <data key="v_name">v3</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">1.5</data>
+    </node>
+    <node id="n3">
+      <data key="v_name">v4</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">2</data>
+    </node>
+    <node id="n4">
+      <data key="v_name">v5</data>
+      <data key="v_club">NA</data>
+      <data key="v_score">2.5</data>
+    </node>
+    <node id="n5">
+      <data key="v_name">v6</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">3</data>
+    </node>
+    <node id="n6">
+      <data key="v_name">v7</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">3.5</data>
+    </node>
+    <node id="n7">
+      <data key="v_name">v8</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">4</data>
+    </node>
+    <node id="n8">
+      <data key="v_name">v9</data>
+      <data key="v_club">B</data>
+      <data key="v_score">4.5</data>
+    </node>
+    <node id="n9">
+      <data key="v_name">v10</data>
+      <data key="v_club">B</data>
+      <data key="v_score">5</data>
+    </node>
+    <node id="n10">
+      <data key="v_name">v11</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">5.5</data>
+    </node>
+    <node id="n11">
+      <data key="v_name">v12</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">6</data>
+    </node>
+    <node id="n12">
+      <data key="v_name">v13</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">6.5</data>
+    </node>
+    <node id="n13">
+      <data key="v_name">v14</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">7</data>
+    </node>
+    <node id="n14">
+      <data key="v_name">v15</data>
+      <data key="v_club">B</data>
+      <data key="v_score">7.5</data>
+    </node>
+    <node id="n15">
+      <data key="v_name">v16</data>
+      <data key="v_club">B</data>
+      <data key="v_score">8</data>
+    </node>
+    <node id="n16">
+      <data key="v_name">v17</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">8.5</data>
+    </node>
+    <node id="n17">
+      <data key="v_name">v18</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">9</data>
+    </node>
+    <node id="n18">
+      <data key="v_name">v19</data>
+      <data key="v_club">B</data>
+      <data key="v_score">9.5</data>
+    </node>
+    <node id="n19">
+      <data key="v_name">v20</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">10</data>
+    </node>
+    <node id="n20">
+      <data key="v_name">v21</data>
+      <data key="v_club">B</data>
+      <data key="v_score">10.5</data>
+    </node>
+    <node id="n21">
+      <data key="v_name">v22</data>
+      <data key="v_club"> A</data>
+      <data key="v_score">11</data>
+    </node>
+    <node id="n22">
+      <data key="v_name">v23</data>
+      <data key="v_club">B</data>
+      <data key="v_score">11.5</data>
+    </node>
+    <node id="n23">
+      <data key="v_name">v24</data>
+      <data key="v_club">B</data>
+      <data key="v_score">12</data>
+    </node>
+    <node id="n24">
+      <data key="v_name">v25</data>
+      <data key="v_club">B</data>
+      <data key="v_score">12.5</data>
+    </node>
+    <node id="n25">
+      <data key="v_name">v26</data>
+      <data key="v_club">B</data>
+      <data key="v_score">13</data>
+    </node>
+    <node id="n26">
+      <data key="v_name">v27</data>
+      <data key="v_club">B</data>
+      <data key="v_score">13.5</data>
+    </node>
+    <node id="n27">
+      <data key="v_name">v28</data>
+      <data key="v_club">B</data>
+      <data key="v_score">14</data>
+    </node>
+    <node id="n28">
+      <data key="v_name">v29</data>
+      <data key="v_club">B</data>
+      <data key="v_score">14.5</data>
+    </node>
+    <node id="n29">
+      <data key="v_name">v30</data>
+      <data key="v_club">B</data>
+      <data key="v_score">15</data>
+    </node>
+    <node id="n30">
+      <data key="v_name">v31</data>
+      <data key="v_club">B</data>
+      <data key="v_score">15.5</data>
+    </node>
+    <node id="n31">
+      <data key="v_name">v32</data>
+      <data key="v_club">B</data>
+      <data key="v_score">16</data>
+    </node>
+    <node id="n32">
+      <data key="v_name">v33</data>
+      <data key="v_club">B</data>
+      <data key="v_score">16.5</data>
+    </node>
+    <node id="n33">
+      <data key="v_name">v34</data>
+      <data key="v_club">B</data>
+      <data key="v_score">17</data>
+    </node>
+    <edge source="n0" target="n1">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n0" target="n2">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n0" target="n3">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n0" target="n4">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n0" target="n5">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n0" target="n6">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n0" target="n7">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n0" target="n8">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n0" target="n10">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n0" target="n11">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n0" target="n12">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n0" target="n13">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n0" target="n17">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n0" target="n19">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n0" target="n21">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n0" target="n31">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n1" target="n2">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n1" target="n3">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n1" target="n7">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n1" target="n13">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n1" target="n17">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n1" target="n19">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n1" target="n21">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n1" target="n30">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n2" target="n3">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n2" target="n7">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n2" target="n27">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n2" target="n28">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n2" target="n32">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n2" target="n9">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n2" target="n8">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n2" target="n13">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n3" target="n7">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n3" target="n12">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n3" target="n13">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n4" target="n6">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n4" target="n10">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n5" target="n6">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n5" target="n10">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n5" target="n16">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n6" target="n16">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n8" target="n30">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n8" target="n32">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n8" target="n33">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n9" target="n33">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n13" target="n33">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n14" target="n32">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n14" target="n33">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n15" target="n32">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n15" target="n33">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n18" target="n32">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n18" target="n33">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n19" target="n33">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n20" target="n32">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n20" target="n33">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n22" target="n32">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n22" target="n33">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n23" target="n25">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n23" target="n27">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n23" target="n32">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n23" target="n33">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n23" target="n29">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n24" target="n25">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n24" target="n27">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n24" target="n31">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n25" target="n31">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n26" target="n29">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n26" target="n33">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n27" target="n33">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n28" target="n31">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n28" target="n33">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n29" target="n32">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n29" target="n33">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n30" target="n32">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n30" target="n33">
+      <data key="e_weight">3</data>
+    </edge>
+    <edge source="n31" target="n32">
+      <data key="e_weight">1</data>
+    </edge>
+    <edge source="n31" target="n33">
+      <data key="e_weight">2</data>
+    </edge>
+    <edge source="n32" target="n33">
+      <data key="e_weight">3</data>
+    </edge>
+  </graph>
+</graphml>

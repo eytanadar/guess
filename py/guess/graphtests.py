@@ -1,15 +1,17 @@
 """Graph tests: yes/no questions about the whole graph.
 
     isSimple(); isConnected(); isAcyclic(); isTree()
+    nodeConnectivity(); edgeConnectivity(); isIsomorphic("other graph")
     isBiconnected(); isTriconnected(); isPlanar(); isOuterplanar()
     graphTests()                       all of them in one table
 
 Every node and edge counts, hidden or not, and (except in isSimple and
-isAcyclic) direction is ignored. Plain Python, no networkx needed.
+isAcyclic) direction is ignored. Plain Python, except isIsomorphic and the
+connectivity counts (igraph, or networkx without it).
 """
 from collections import defaultdict, deque
 
-from .model import GSet
+from .model import GSet, GuessError
 
 
 def _simple(gr):
@@ -340,6 +342,30 @@ def _directed_cycle_free(gr):
     return done == len(gr._nodes)
 
 
+def _add(G, a, b, directed):
+    """Edge a-b into a simple networkx graph (an undirected one in a digraph goes both ways)."""
+    if a == b:
+        return
+    G.add_edge(a, b)
+    if G.is_directed() and not directed:
+        G.add_edge(b, a)
+
+
+def _connectivity(gr, kind):
+    """Node or edge connectivity, by igraph when it is loaded, else networkx."""
+    from . import igr
+    if len(gr._nodes) < 2:
+        return 0
+    if igr.module() is not None:
+        G = igr.IG(gr, directed=None).G
+        return int(G.vertex_connectivity(checks=True) if kind == "node" else G.edge_connectivity())
+    from .algorithms import to_networkx
+    import networkx as nx
+    G = to_networkx(gr)
+    G.remove_edges_from(list(nx.selfloop_edges(G)))
+    return int(nx.node_connectivity(G) if kind == "node" else nx.edge_connectivity(G))
+
+
 def install(session):
     def cmd(fn):
         session.register_command(fn.__name__, fn)
@@ -356,11 +382,72 @@ def install(session):
         return not loops and not para
 
     @cmd
-    def isConnected():
+    def isConnected(mode="weak"):
         """isConnected() is True when every node can reach every other, ignoring
-        direction (weakly connected). An empty graph is not connected."""
+        direction (weakly connected). An empty graph is not connected.
+
+        Arguments:
+            mode  "weak" (default) ignores direction; "strong" follows it:
+                  every node reaches every other along directed edges
+                  (undirected edges go both ways), as R's
+                  is_connected(g, mode="strong")"""
+        if str(mode).lower() == "strong":
+            from .analysis import _components as comps
+            gr = g()
+            return bool(gr._nodes) and set(comps(gr, strong=True)[0].values()) == {0}
+        if str(mode).lower() != "weak":
+            raise GuessError('isConnected: mode is "weak" or "strong"')
         nodes, adj = _simple(g())
         return bool(nodes) and _components(adj) == 1
+
+    @cmd
+    def nodeConnectivity():
+        """The fewest nodes whose removal disconnects the graph (R's
+        vertex_connectivity; 0 if it is already disconnected, n - 1 for a
+        complete graph). Follows edge direction when there is any."""
+        return _connectivity(g(), "node")
+
+    @cmd
+    def edgeConnectivity():
+        """The fewest edges whose removal disconnects the graph (R's
+        edge_connectivity; 0 if it is already disconnected; parallel edges
+        count once). Follows edge direction when there is any."""
+        return _connectivity(g(), "edge")
+
+    @cmd
+    def isIsomorphic(other):
+        """isIsomorphic("g2") is True when this graph and another of this
+        session have the same shape: the nodes of one can be renamed to give
+        exactly the edges of the other (R's isomorphic). Fields, self-loops
+        and repeated edges are ignored; direction counts.
+
+        Arguments:
+            other  the other graph's name (see graphNames())"""
+        import networkx as nx
+        from . import igr
+        ws = getattr(session, "workspaces", None)
+        other = str(other)
+        if ws is None or other not in ws["stored"]:
+            names = list(ws["stored"]) if ws else []
+            raise GuessError(f"no other graph {other!r} (graphs: {', '.join(map(repr, names)) or 'only this one'})")
+        data = ws["stored"][other]
+        A = nx.Graph() if not any(e._directed for e in g()._edges_list()) else nx.DiGraph()
+        A.add_nodes_from(n._id for n in g()._nodes_list())
+        for e in g()._edges_list():
+            _add(A, e._n1._id, e._n2._id, e._directed)
+        alive = [i for i, x in enumerate(data["nodes"]) if x.get("alive", True)]
+        es = [x for x in data["edges"] if x.get("alive", True) and data["nodes"][x["s"]].get("alive", True)
+              and data["nodes"][x["t"]].get("alive", True)]
+        B = nx.DiGraph() if any(x["d"] for x in es) else nx.Graph()
+        B.add_nodes_from(alive)
+        for x in es:
+            _add(B, x["s"], x["t"], x["d"])
+        if A.is_directed() != B.is_directed() or A.number_of_nodes() != B.number_of_nodes() \
+                or A.number_of_edges() != B.number_of_edges():
+            return False
+        if igr.module() is None:
+            return nx.is_isomorphic(A, B)
+        return igr._from_nx(A)[1].isomorphic(igr._from_nx(B)[1])
 
     @cmd
     def isAcyclic():

@@ -214,3 +214,19 @@ def test_tie_change_takes_snapshot_names_as_text():
     for a, b in [(0, 1), ("0", "1")]:
         s.run(f"ch = tieChange({a!r}, {b!r})")
         assert [len(s.ns["ch"][k]) for k in ("formed", "dissolved", "kept")] == [22, 20, 35]
+
+
+def test_is_active_matches_network_dynamic():
+    # R networkDynamic on the same wheel (edge.spells / vertex.spells as in wheel()):
+    #   is.active(nd, onset=12, terminus=15, e=1) TRUE; onset=11, terminus=14, e=1 FALSE; at=11, e=1 FALSE;
+    #   at=10, e=1:9 all TRUE; onset=3, terminus=9, e=3, rule="all" TRUE; terminus=12 FALSE;
+    #   at=6, v=1 FALSE; onset=4, terminus=8, v=1, rule="all" FALSE; rule="any" TRUE
+    s = wheel()
+    run(s, "e1 = g.edges[0]; e3 = g.edges[2]")
+    assert val(s, "[isActive(e1, 12, 15), isActive(e1, 11, 14), isActive(e1, 11)]") == [True, False, False]
+    assert val(s, "isActive(g.edges[:9], 10)") == [True] * 9
+    assert val(s, "[isActive(e3, 3, 9, rule='all'), isActive(e3, 3, 12, rule='all')]") == [True, False]
+    assert val(s, "[isActive(v1, 6), isActive(v1, 4, 8, rule='all'), isActive(v1, 4, 8)]") == [False, False, True]
+    run(s, "addNode('loner')")
+    assert val(s, "isActive(loner, 100)") is True                     # no ranges: always on
+    assert not s.run("isActive(v1, 1, rule='some')")

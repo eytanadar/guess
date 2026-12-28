@@ -84,11 +84,12 @@ def install(session):
         note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (Gephi)")
 
     @cmd
-    def makeFromRData(filename, name=None):
+    def makeFromRData(filename, name=None, directed=None):
         """Replace the current graph with a network saved by R (save() or
-        saveRDS(): .rda, .RData, .rds), without R: a statnet network
-        object (vertex.names as node names, vertex and edge attributes as
-        fields, bipartite as the node field kind), networkDynamic's spells
+        saveRDS(): .rda, .RData, .rds), without R: an igraph object (the
+        vertex attribute name as node names, other attributes as fields), a
+        statnet network object (vertex.names as node names, vertex and edge
+        attributes as fields, bipartite as the node field kind), networkDynamic's spells
         as ranges and its time-varying attributes as timed fields (showTime,
         makeSnapshots), a list of networks side by side with the node field
         network naming each one's network (for ergm(..., networks=network);
@@ -101,8 +102,13 @@ def install(session):
             name      which object to read (default: the first network, else
                       the first list of networks, else the first square
                       matrix, else the first data frame)
+            directed  for a matrix: true reads it as directed, false as
+                      undirected (a tie when either cell is nonzero, as
+                      igraph's mode="max"); default: directed unless
+                      the matrix is symmetric
 
-        Example: makeFromRData("flo.rda", "flomarriage")"""
+        Example: makeFromRData("flo.rda", "flomarriage")
+        Example: makeFromRData("Ecoli.data.rda", "regDB.adj", directed=False)"""
         from . import rdata
         if not os.path.isfile(str(filename)):
             raise GuessError(f"no file named {filename!r}")
@@ -116,7 +122,7 @@ def install(session):
             if not isinstance(v, rdata.RObj):
                 return None
             dim = v.attr("dim")
-            return ("network" if "network" in v.classes else "networks" if rdata.network_list(v)
+            return ("network" if "network" in v.classes or "igraph" in v.classes else "networks" if rdata.network_list(v)
                     else "frame" if "data.frame" in v.classes or dim and len(dim) == 2 and dim[0] != dim[1]
                     else "matrix" if dim and len(dim) == 2 and dim[0] == dim[1] and
                     v.kind in ("integer", "double", "logical") else None)
@@ -139,11 +145,11 @@ def install(session):
             raise GuessError(f"{name} is {rdata.what(obj)}: makeFromRData reads networks, lists of networks, square matrices and data frames")
         g.clear()
         if what == "network":
-            nn, ne, notes = rdata.build_network(g, obj)
+            nn, ne, notes = (rdata.build_igraph if "igraph" in obj.classes else rdata.build_network)(g, obj)
         elif what == "networks":
             nn, ne, notes = rdata.build_network(g, None, rdata.network_list(obj))
         else:
-            (nn, ne), notes = rdata.build_matrix(g, obj), []
+            (nn, ne), notes = rdata.build_matrix(g, obj, directed), []
         session.scene()
         label = f"{name} in {base}" if name else base
         print(f"loaded {nn} nodes, {ne} edges from {label} (R)" + "".join(f"; {x}" for x in notes))
@@ -429,7 +435,10 @@ def install(session):
             else:
                 with open(name, encoding="utf-8", errors="replace") as fh:
                     text = fh.read()
-            return with_id(text) if node_table and id is not None else text
+            key = id
+            if node_table and key is None and name == nodes and gexf.table_kind(text)[0] != "nodes":
+                key = 0         # a node table without an Id column (R's write.csv): the first column names the nodes
+            return with_id(text, key) if node_table and key is not None else text
 
         def xpt_text(name):
             # a SAS transport file becomes the CSV text the rest of makeFromCSV reads
@@ -447,7 +456,7 @@ def install(session):
                 [columns] + [[xport.cell_text(v) for v in r] for r in rows])
             return out.getvalue()
 
-        def with_id(text):
+        def with_id(text, id):  # noqa: A002
             # the id= column becomes Id (a column already called Id keeps its values as Id_)
             import csv as _csv
             import io as _io

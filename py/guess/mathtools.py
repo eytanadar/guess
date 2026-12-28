@@ -6,7 +6,39 @@ import math
 import numpy as np
 
 from .algorithms import store_partition
-from .model import GuessError, Node
+from .model import GSet, GuessError, Node
+
+
+def smo(K, y, C, tol=1e-6):
+    """Soft-margin SVM dual by SMO (Platt 1998): min 1/2 a'Qa - sum(a), Q = yy'K,
+    0 <= a <= C, y'a = 0, two coordinates at a time. The pair is the maximal
+    violating one, the second picked by second-order gain (Fan, Chen and Lin 2005).
+    Returns (alpha, rho); the decision value is K[:, sv] @ (alpha y)[sv] - rho."""
+    n = len(y)
+    a = np.zeros(n)
+    G = -np.ones(n)                                    # gradient Qa - 1
+    d = K.diagonal()
+    for _ in range(max(100000, 100 * n)):
+        up = ((y > 0) & (a < C)) | ((y < 0) & (a > 0))
+        low = ((y < 0) & (a < C)) | ((y > 0) & (a > 0))
+        v = -y * G
+        i = np.flatnonzero(up)[np.argmax(v[up])]
+        cand = low & (v < v[i])
+        if not cand.any() or v[i] - v[low].min() < tol:
+            break
+        eta = np.maximum(d[i] + d - 2 * K[i], 1e-12)
+        gain = np.where(cand, (v[i] - v) ** 2 / eta, -1)
+        j = int(np.argmax(gain))
+        # move a_i by y_i t and a_j by -y_j t (keeps y'a), t from the 1-D Newton step, clipped to the box
+        t = (v[i] - v[j]) / eta[j]
+        t = min(t, C - a[i] if y[i] > 0 else a[i], a[j] if y[j] > 0 else C - a[j])
+        a[i] += y[i] * t
+        a[j] -= y[j] * t
+        G += y * (K[:, i] - K[:, j]) * t
+    v = -y * G
+    free = (a > 1e-12) & (a < C - 1e-12)
+    rho = float(np.mean(y[free] * G[free])) if free.any() else -(v[up].max() + v[low].min()) / 2
+    return np.where(a > 1e-12, a, 0.0), rho
 
 
 def install(session):
@@ -215,17 +247,11 @@ def install(session):
                 e.linestyle = "dashed"
         print(f"{len(values)} layers: {', '.join(map(str, values))}")
 
-    def spectrum(matrix="laplacian"):
-        """Returns the eigenvalues of a matrix of the graph (visible nodes and
-        edges). Direction and weights are ignored (edges count once each way).
-        The Laplacian has as many zero eigenvalues as the network has
-        components; the second smallest is the algebraic connectivity.
-
-        Arguments:
-            matrix  "laplacian" (default; L = D - A, smallest first),
-                    "adjacency" (A, largest first) or "normalized" (the
-                    normalized Laplacian I - D^-1/2 A D^-1/2, smallest first)"""
+    def _matrix(matrix, weight, who):
+        """(visible nodes, the matrix) for spectrum and spectralBisection."""
         import numpy as np
+        from .model import as_field
+        wf = None if weight is None else as_field(g(), weight, f"{who}'s weight=", ("edge",))
         nodes = [n for n in g().nodes if n.visible]
         idx = {n._id: i for i, n in enumerate(nodes)}
         A = np.zeros((len(nodes), len(nodes)))
@@ -233,21 +259,188 @@ def install(session):
             a, b = idx.get(e._n1._id), idx.get(e._n2._id)
             if a is None or b is None or a == b or not e.visible:
                 continue
-            A[a, b] = A[b, a] = 1
+            if wf is None:
+                A[a, b] = A[b, a] = 1
+                continue
+            try:
+                w = float(wf.get(e))
+            except (TypeError, ValueError):
+                raise GuessError(f"{who}: {wf.name} has values that aren't numbers") from None
+            A[a, b] += w                                   # parallel edges add up
+            A[b, a] = A[a, b]
         m = str(matrix).lower()
         k = A.sum(axis=1)
         if m == "laplacian":
-            M = np.diag(k) - A
-        elif m == "adjacency":
-            M = A
-        elif m in ("normalized", "normalised"):
+            return nodes, np.diag(k) - A
+        if m == "adjacency":
+            return nodes, A
+        if m in ("normalized", "normalised"):
             d = np.where(k > 0, 1 / np.sqrt(np.where(k > 0, k, 1)), 0)
-            M = np.eye(len(nodes)) - d[:, None] * A * d[None, :]
+            return nodes, np.eye(len(nodes)) - d[:, None] * A * d[None, :]
+        raise GuessError('matrix is "laplacian", "adjacency" or "normalized"')
+
+    def spectrum(matrix="laplacian", weight=None, vectors=False):
+        """Returns the eigenvalues of a matrix of the graph (visible nodes and
+        edges). Direction is ignored (edges count once each way).
+        The Laplacian has as many zero eigenvalues as the network has
+        components; the second smallest is the algebraic connectivity.
+
+        Arguments:
+            matrix   "laplacian" (default; L = D - A, smallest first),
+                     "adjacency" (A, largest first) or "normalized" (the
+                     normalized Laplacian I - D^-1/2 A D^-1/2, smallest first)
+            weight   an edge field used as the entries of A (R's
+                     laplacian_matrix of a weighted graph); default: 1 per
+                     linked pair
+            vectors  true returns (values, vectors): vectors[i] is the
+                     eigenvector of values[i] as {node: value}
+
+        Example: vals, vecs = spectrum(weight=weight, vectors=true)"""
+        import numpy as np
+        nodes, M = _matrix(matrix, weight, "spectrum")
+        vals, vecs = np.linalg.eigh(M) if len(nodes) else (np.array([]), np.zeros((0, 0)))
+        order = np.argsort(-vals if str(matrix).lower() == "adjacency" else vals, kind="stable")
+        out = [0.0 if abs(v) < 1e-9 else float(v) for v in vals[order]]
+        if not vectors:
+            return out
+        return out, [dict(zip(nodes, vecs[:, i].tolist())) for i in order]
+
+    def spectralBisection(weight=None, name="fiedler"):
+        """Splits the graph in two by the signs of the Fiedler vector (the
+        eigenvector of the Laplacian's second smallest eigenvalue; Fiedler
+        1973): stores each node's entry in a node field and returns the two
+        sides, negative first. Visible nodes only; direction ignored. On a
+        graph in several pieces the split follows the pieces.
+
+        Arguments:
+            weight  an edge field used as the Laplacian's weights; default: 1
+                    per linked pair
+            name    the node field for the Fiedler vector
+
+        Example: spectralBisection(weight) then colorize(fiedler)"""
+        import numpy as np
+        nodes, L = _matrix("laplacian", weight, "spectralBisection")
+        if len(nodes) < 2:
+            raise GuessError("spectralBisection needs at least two visible nodes")
+        vals, vecs = np.linalg.eigh(L)
+        v = vecs[:, 1]
+        if v[0] > v[-1]:
+            v = -v                                          # a fixed orientation, so reruns agree
+        f = g().addNodeField(str(getattr(name, "name", name)), "DOUBLE", 0.0)
+        for n, x in zip(nodes, v.tolist()):
+            f.set(n, x)
+        print(f"algebraic connectivity {vals[1]:.6g}")
+        neg = [n for n, x in zip(nodes, v) if x < 0]
+        pos = [n for n, x in zip(nodes, v) if x >= 0]
+        return GSet([GSet(neg, f"{name} < 0"), GSet(pos, f"{name} >= 0")], "spectral bisection")
+
+    def _kernel(kernel, beta, weight, who):
+        """(visible nodes, kernel matrix) from the Laplacian's eigen-decomposition."""
+        k = str(kernel).lower()
+        if k not in ("laplacian", "diffusion", "regularized"):
+            raise GuessError('kernel is "laplacian", "diffusion" or "regularized"')
+        nodes, L = _matrix("laplacian", weight, who)
+        vals, vecs = np.linalg.eigh(L)
+        if k == "laplacian":
+            # zero eigenvalues (one per component) stay zero: the pseudo-inverse
+            f = np.where(vals > 1e-9 * max(vals.max(initial=0), 1), 1 / np.where(vals > 0, vals, 1), 0)
         else:
-            raise GuessError('matrix is "laplacian", "adjacency" or "normalized"')
-        vals = np.linalg.eigvalsh(M) if len(nodes) else np.array([])
-        vals = [0.0 if abs(v) < 1e-9 else float(v) for v in vals]
-        return sorted(vals, reverse=(m == "adjacency"))
+            f = np.exp(-beta * vals) if k == "diffusion" else 1 / (1 + beta * vals)
+        return nodes, (vecs * f) @ vecs.T
+
+    def kernelMatrix(kernel="laplacian", beta=1.0, weight=None):
+        """Returns a graph kernel: a similarity for every pair of nodes built
+        from the Laplacian L (visible nodes; direction ignored), for
+        classifyNodes or qapCorrelation. m.values is the numpy matrix (rows in
+        the order of m.nodes), m.row(v) puts v's row in a node field.
+
+        Arguments:
+            kernel  "laplacian" (the pseudo-inverse L+, Kolaczyk and Csardi
+                    8.34), "diffusion" (exp(-beta L), Kondor and Lafferty
+                    2002) or "regularized" ((I + beta L)^-1, Smola and Kondor
+                    2003)
+            beta    how far similarity spreads, for "diffusion" and
+                    "regularized"
+            weight  an edge field used as the Laplacian's weights; default: 1
+                    per linked pair
+
+        Example: K = kernelMatrix("diffusion", beta=0.5)"""
+        from .communication import NodeMatrix
+        nodes, K = _kernel(kernel, beta, weight, "kernelMatrix")
+        return NodeMatrix(session, nodes, K, f"{str(kernel).lower()} kernel")
+
+    def classifyNodes(field, kernel="laplacian", C=1.0, beta=1.0, weight=None, name=None):
+        """Predicts a node field where it is missing (None) from the nodes
+        where it is known, with a support vector machine on a graph kernel
+        (C-classification, as R's kernlab ksvm with a kernel matrix; Platt's
+        SMO). Nodes close in the graph get the same class. Known nodes get the
+        machine's fitted class, so the printed training error says how well the
+        classes follow the network. Two classes also get a decision value in
+        <name>_score (positive: the later class in sorted order), for roc().
+        More classes vote one against one. Visible nodes only. Returns the
+        field.
+
+        Arguments:
+            field   the node field to learn (two or more classes)
+            kernel  "laplacian", "diffusion" or "regularized" (as for
+                    kernelMatrix), or a kernel matrix: kernelMatrix's result
+                    or a numpy array in the order of the visible nodes
+            C       the cost of a training node on the wrong side: larger fits
+                    the known nodes more closely
+            beta    for "diffusion" and "regularized" kernels
+            weight  an edge field used as the Laplacian's weights
+            name    the node field for the predictions (default: field
+                    name + "_svm")
+
+        Example: classifyNodes(club, C=10)"""
+        from .model import as_field
+        f = as_field(g(), field, "classifyNodes's field=", ("node",))
+        if isinstance(kernel, str):
+            nodes, K = _kernel(kernel, beta, weight, "classifyNodes")
+        else:
+            nodes = [n for n in g().nodes if n.visible]
+            K = np.asarray(getattr(kernel, "values", kernel), float)
+            if K.shape != (len(nodes), len(nodes)):
+                raise GuessError(f"the kernel matrix is {K.shape}, but there are {len(nodes)} visible nodes")
+            if hasattr(kernel, "nodes"):
+                if set(kernel.nodes) != set(nodes):
+                    raise GuessError("the kernel matrix's nodes aren't the visible nodes")
+                nodes = kernel.nodes
+        lab = [f.get(n) for n in nodes]
+        known = np.array([v is not None and v != "" for v in lab])
+        classes = sorted({v for v, k in zip(lab, known) if k}, key=str)
+        if len(classes) < 2:
+            raise GuessError(f"classifyNodes needs at least two classes among the known values of {f.name}")
+        if C <= 0:
+            raise GuessError("C should be positive")
+        tr = np.flatnonzero(known)
+        y = [lab[i] for i in tr]
+        votes = np.zeros((len(nodes), len(classes)))
+        nsv = set()
+        for a in range(len(classes)):
+            for b in range(a + 1, len(classes)):
+                sub = tr[[v in (classes[a], classes[b]) for v in y]]
+                ys = np.array([1.0 if lab[i] == classes[b] else -1.0 for i in sub])
+                alpha, rho = smo(K[np.ix_(sub, sub)], ys, float(C))
+                sv = alpha > 0
+                nsv.update(sub[sv].tolist())
+                dec = K[:, sub[sv]] @ (alpha[sv] * ys[sv]) - rho
+                votes[:, b] += dec > 0
+                votes[:, a] += dec <= 0
+        pred = [classes[i] for i in votes.argmax(axis=1)]
+        out = g().addNodeField(str(getattr(name, "name", name) or f"{f.name}_svm"), f.type, None)
+        for n in g().nodes:
+            out.set(n, None)
+        for n, p in zip(nodes, pred):
+            out.set(n, p)
+        if len(classes) == 2:
+            sc = g().addNodeField(f"{out.name}_score", "DOUBLE", None)
+            for n, d in zip(nodes, dec.tolist()):
+                sc.set(n, d)
+        wrong = sum(pred[i] != lab[i] for i in tr)
+        print(f"training error {wrong / len(tr):.4g} ({wrong} of {len(tr)} known nodes); {len(nsv)} support vectors; "
+              f"{len(nodes) - len(tr)} nodes predicted")
+        return out
 
     def plotSpectrum(matrix="laplacian"):
         """Charts the eigenvalues in order, one dot each: count the zeros of the
@@ -465,6 +658,7 @@ def install(session):
         lombardiEdges(iterations=150)                  # polish the arcs for the final positions
         return (round(before, 1), round(lombardiness(), 1))
 
-    for fn in (makeFromMap, colorGraph, edgeCrossings, expandLayers, spectrum, plotSpectrum, lombardiness,
+    for fn in (makeFromMap, colorGraph, edgeCrossings, expandLayers, spectrum, spectralBisection, kernelMatrix, classifyNodes,
+               plotSpectrum, lombardiness,
                lombardiEdges, straightenEdges, lombardiLayout):
         reg(fn.__name__, fn)

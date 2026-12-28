@@ -703,7 +703,8 @@ def install(session):
         X = np.column_stack([np.ones(len(nodes))] + [_numeric(f, nodes) for f in fs[1:]])
         if np.linalg.matrix_rank(X) < X.shape[1]:
             raise GuessError("nodeRegression: a predictor is constant or a combination of the others")
-        r = lambda v: round(float(v), 4)  # noqa: E731
+        r = float                         # full precision in the result; the printed table rounds
+        d = lambda v: "" if v is None else round(v, 4)  # noqa: E731
         names = ["intercept"] + [f.name for f in fs[1:]]
         if logistic:
             if not set(np.unique(yv)) <= {0.0, 1.0}:
@@ -719,14 +720,14 @@ def install(session):
                      for c, name in enumerate(names)}
             out = {"coefficients": coefs, "r2": r(f["r2"]), "logLik": r(f["ll"]),
                    "aic": r(-2 * f["ll"] + 2 * X.shape[1]), "nodes": len(nodes), "logistic": True}
-            title = (f"logistic regression of {fs[0].name}: log-likelihood {out['logLik']}, AIC {out['aic']}, "
-                     f"McFadden R² {out['r2']}, {len(nodes)} nodes")
+            title = (f"logistic regression of {fs[0].name}: log-likelihood {d(out['logLik'])}, AIC {d(out['aic'])}, "
+                     f"McFadden R² {d(out['r2'])}, {len(nodes)} nodes")
             if sep:
                 out["note"] = ("perfect separation: some predictors split the 0s from the 1s exactly, so the "
                                "maximum-likelihood estimates are infinite; drop or merge those predictors")
                 title += f" ({out['note']})"
             session.say_table(["term", "coef", "se", "z", "p", "odds ratio"],
-                              [[n, v["coef"]] + ["" if v[c] is None else v[c] for c in ("se", "z", "p", "oddsRatio")]
+                              [[n, d(v["coef"])] + [d(v[c]) for c in ("se", "z", "p", "oddsRatio")]
                                for n, v in coefs.items()], title)
             return out
         b, t, r2 = _ols(X, yv)
@@ -739,9 +740,9 @@ def install(session):
                  for c, name in enumerate(names)}
         out = {"coefficients": coefs, "r2": r(r2), "nodes": len(nodes), "permutations": k}
         session.say_table(["term", "coef", "std coef", "p"],
-                          [[n, v["coef"], "" if v["std"] is None else v["std"], "" if v["p"] is None else v["p"]]
+                          [[n, d(v["coef"]), d(v["std"]), d(v["p"])]
                            for n, v in coefs.items()],
-                          f"regression of {fs[0].name} ({k} permutations): R² {out['r2']}, {len(nodes)} nodes")
+                          f"regression of {fs[0].name} ({k} permutations): R² {d(out['r2'])}, {len(nodes)} nodes")
         return out
 
     # ---- autocorrelation and mixing ------------------------------------------------

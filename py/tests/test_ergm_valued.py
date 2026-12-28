@@ -218,3 +218,21 @@ def test_valued_errors_and_binary_unchanged():
         assert msg in s.rec.of("error")[-1]["text"], (code, s.rec.of("error")[-1])
     with pytest.raises(GuessError):
         read_reference("Binomial(0)")
+
+
+def test_poisson_with_linear_terms_is_a_glm():
+    # counts in the hundreds of thousands used to be tabulated value by value (4 GB on the SAND call data);
+    # R: glm(y ~ I(xi + xj), family = poisson) on the same dyads
+    s = _s()
+    assert s.run('makeSample("lesmis")\nNode.x1 = 0.0\nfor n in g.nodes: n.x1 = len(n.getNeighbors()) / 10.0\n'
+                 'Edge.big = 0\nfor e in g.edges: e.big = int(e.weight * 20000)\n'
+                 'fit = ergm("sum + nodecov(x1)", response="big", reference="Poisson")')
+    f = s.ns["fit"]
+    assert f.coef["sum"] == pytest.approx(6.691220427, abs=1e-8)
+    assert f.coef["nodecov.sum.x1"] == pytest.approx(1.025112301, abs=1e-8)
+    assert f.se["sum"] == pytest.approx(0.00052118, rel=1e-4)
+    assert f.deviance == pytest.approx(65179940, rel=1e-7)
+    assert "AIC 65183131" in f.notes[0]
+    first = f.fitted[0]
+    assert len(f.fitted) == 77 * 76 // 2 and first["fitted"] == pytest.approx(2487.029, abs=1e-3)
+    assert first["residual"] == pytest.approx(219.9086, abs=1e-3)

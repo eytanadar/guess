@@ -45,6 +45,7 @@ GROUPS = [
     ("persist", "Sessions and apps"),
     ("selfcheck", "Checking an install (selfCheck)"),
     ("statrows", "Statistical results: fit >> table, compare models"),
+    ("stattests", "Tests and scores: ROC and AUC, adjusted p-values, local false discovery rates, ranks"),
     ("sqlquery", "SQL"),
     ("outformats", "Output formats: tables, summaries and counts in the console"),
     ("colors", "Colors"),

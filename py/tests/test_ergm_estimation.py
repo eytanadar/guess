@@ -183,13 +183,13 @@ def test_mcmc_diagnostics_and_gof_model_rows():
     florentine(s)
     assert s.run('ft = ergm("edges + triangle", seed=1, samples=300)'), s.rec.of("error")
     f = ev(s, "ft")
-    assert f.samples.shape == (300, 2) and f.statnames == ["edges", "triangle"]
+    assert f.samples.shape == (1200, 2) and f.statnames == ["edges", "triangle"]   # the last iteration samples 4x
     assert abs(f.samples[:, 0].mean() - 20) < 3          # the sample centres on the observed
     s.rec.clear()
     assert s.run("d = ergmDiagnostics(ft)"), s.rec.of("error")
     rows = ev(s, "d.value if hasattr(d, 'value') else d")
     assert [r["statistic"] for r in rows] == ["edges", "triangle"] and rows[0]["observed"] == 20
-    assert all(0 < r["ess"] <= 300 for r in rows)
+    assert all(0 < r["ess"] <= 1200 for r in rows)
     titles = {c["title"] for c in s.rec.of("chart")}
     assert {"MCMC trace: edges", "MCMC density: triangle"} <= titles
     assert s.run("t = ergmGOF(ft, samples=20)"), s.rec.of("error")
@@ -256,3 +256,31 @@ def test_bridge_sampled_loglik_matches_statnet():
     f = ev(s, 'ergm("edges + gwesp(0.6)", seed=1)')
     assert f.loglik == pytest.approx(-442.5644, abs=0.6)
     assert ev(s, 'ergm("edges + gwesp(0.6)", seed=1, loglik=false)').loglik is None
+
+
+def test_sampler_defaults_follow_statnet():
+    # 50 toggles between draws on Lazega gave lag-1 autocorrelation 0.98 and a gof far from the fit (SAND 6.11)
+    s = _s()
+    florentine(s)
+    assert s.run('f1 = ergm("edges + triangle", seed=1)'), s.rec.of("error")
+    got = ev(s, "f1").mcmc
+    assert got == (500, 1024, 16384)
+
+
+def test_gof_distances_count_pairs_once_and_anova():
+    import math
+    s = _s()
+    florentine(s)
+    assert s.run('fe = ergm("edges + triangle", seed=1)\nt = ergmGOF(fe, samples=20)'), s.rec.of("error")
+    rows = ev(s, "t.value if hasattr(t, 'value') else t")
+    dist = {r["statistic"]: r["observed"] for r in rows if r["statistic"].startswith("distance")}
+    assert dist["distance 1"] == 20 and sum(dist.values()) == 16 * 15 // 2      # each undirected pair once
+    # anova of a dyad-independent fit: exact, so its deviance is the Bernoulli one in closed form
+    assert s.run('m0 = ergm("edges")\na = anova(m0)'), s.rec.of("error")
+    a = list(ev(s, "a"))
+    null, ll = 120 * math.log(2), 20 * math.log(20 / 120) + 100 * math.log(100 / 120)
+    assert a[0]["resid_deviance"] == pytest.approx(2 * null, abs=0.01) and a[0]["resid_df"] == 120
+    assert a[1]["df"] == 1 and a[1]["resid_deviance"] == pytest.approx(-2 * ll, abs=0.01)
+    assert a[1]["deviance"] == pytest.approx(2 * null + 2 * ll, abs=0.01) and a[1]["p"] < 1e-10
+    assert s.run("b = anova(m0, fe)"), s.rec.of("error")
+    assert [r["model"] for r in ev(s, "b")] == ["NULL", "model 1", "model 2"]

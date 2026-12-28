@@ -3,7 +3,7 @@ missingData and download: the commands the Archaeology cookbook added."""
 import numpy as np
 
 from guess.builders import similarity_matrix
-from guess.spatial import _delaunay, _mst, _skeleton
+from guess.spatial import _delaunay, _mst, _skeleton, _tomogravity
 from tests.test_small_batch import _s, ev
 
 
@@ -112,3 +112,30 @@ def test_genealogy_p_graph_finds_the_cousin_marriage():
     assert set(lab) == {"A & B", "C & X", "D & Y", "E & F", "Q & R", "Z"}
     assert len(s.graph.edges) == 5   # C, D, E, F and Z each link their parents to their own couple
     assert {k for k, n in lab.items() if n.core} == {"A & B", "C & X", "D & Y", "E & F"}
+
+
+def test_tomogravity_constructed():
+    # R's networkTomography isn't installable; these are cases where the answer is known.
+    # 3 places, links giving each place's total sent and received (the rows of R below), as in the
+    # book's bell.labs B.full: a gravity matrix comes back exactly
+    n = 3
+    R = np.vstack([np.kron(np.eye(n), np.ones(n)), np.kron(np.ones(n), np.eye(n))])
+    xg = np.outer([1, 2, 3], [3, 2, 1]).ravel() * 1.0
+    assert np.allclose(_tomogravity(R @ xg, R, 0.01), xg)
+    # a non-gravity matrix with enough interior links to pin it down: recovered as lam -> 0
+    x = np.array([5, 1, 0, 2, 8, 1, 0, 3, 9.0])
+    A = np.vstack([R, np.eye(9)[[1, 2, 3, 5]]])
+    assert np.allclose(_tomogravity(A @ x, A, 1e-5), x, atol=1e-3)
+    est = _tomogravity(A @ x, A, 0.01)
+    assert (est >= 0).all() and np.abs(est - x).max() < 0.1          # nonnegative, close to the truth
+    # here the plain least-squares step goes negative (-0.88 for 3 -> 2); held at 0, the links still fit
+    x = np.array([6, 0, 2, 4, 8, 9, 1, 0, 7.0])
+    A = np.vstack([R, np.eye(9)[[4, 2]]])
+    est = _tomogravity(A @ x, A, 1e-4)
+    assert est[7] == 0 and (est >= 0).all() and np.allclose(A @ est, A @ x, atol=1e-3)
+    # the command: one time or several; a routing matrix without the totals is refused
+    s = _s()
+    one = ev(s, f"tomogravity({(R @ xg).tolist()}, {R.tolist()})")
+    many = ev(s, f"tomogravity([{(R @ xg).tolist()}, {(2 * R @ xg).tolist()}], {R.tolist()})")
+    assert np.allclose(one, xg) and np.allclose(many[1], 2 * xg)
+    assert not s.run(f"tomogravity([1, 2], {np.eye(9)[[1, 2]].tolist()})")

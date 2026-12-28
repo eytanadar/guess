@@ -66,3 +66,38 @@ def test_opened_by_extension():
     s = _s()
     assert s.run(f"makeFromFile({str(RDA)!r})"), s.rec.of("error")
     assert len(s.graph._nodes) == 15
+
+
+IG = Path(__file__).resolve().parent / "data" / "igraph-objects.rda"     # make-igraph-objects.R
+
+
+def test_igraph_objects():
+    # R: vcount(zach), ecount(zach), sum(E(zach)$weight) are 34, 78, 156; cycle has 4 directed edges
+    s = _s()
+    assert s.run(f"makeFromRData({str(IG)!r})"), s.rec.of("error")      # the first network: zach
+    g = s.graph
+    assert (len(g._nodes), len(g._edges)) == (34, 78) and not any(e._directed for e in g._edges_list())
+    assert sum(e.weight for e in g._edges_list()) == 156
+    assert ev(s, "v1.club") == " A" and ev(s, "v5.club") is None and ev(s, "v34.score") == 17
+    assert s.run(f"makeFromRData({str(IG)!r}, 'cycle')"), s.rec.of("error")
+    assert len(g._edges) == 4 and all(e._directed for e in g._edges_list())
+
+
+def test_matrix_directed_option():
+    # R: ecount(graph_from_adjacency_matrix(asym, "max", weighted=TRUE)) is 3 (weights 1 1 2);
+    # with "directed" 4
+    s = _s()
+    assert s.run(f"makeFromRData({str(IG)!r}, 'asym')"), s.rec.of("error")
+    assert len(s.graph._edges) == 4 and all(e._directed for e in s.graph._edges_list())
+    assert s.run(f"makeFromRData({str(IG)!r}, 'asym', directed=false)"), s.rec.of("error")
+    assert sorted(e.weight for e in s.graph._edges_list()) == [1, 1, 2]
+    assert not any(e._directed for e in s.graph._edges_list())
+
+
+def test_igraph_graphml_names_spaces_and_na():
+    s = _s()
+    f = IG.parent / "igraph-zachary.graphml"
+    assert s.run(f"makeFromGraphML({str(f)!r})"), s.rec.of("error")
+    g = s.graph
+    assert (len(g._nodes), len(g._edges)) == (34, 78) and "name_" not in g.node_schema
+    assert ev(s, "v1.club") == " A" and ev(s, "v5.club") is None and ev(s, "v2.score") == 1

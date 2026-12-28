@@ -70,3 +70,49 @@ def test_command():
     assert a.team != b.team and 0 <= p < 1                          # only cross-team ties are absent
     r = val(s, "latentSpace(dims=1, covariates=[team, 'age'], layout=false)")
     assert set(r["coef"]) == {"alpha", "same.team", "absdiff.age"} and r["coef"]["same.team"] > 0
+
+
+def test_eigenmodel_finds_negative_dimension():
+    # a bipartite-like network: ties mostly between the two halves, which a distance model can't
+    # express; the eigenmodel's one dimension comes out negative
+    from guess.latentspace import fit_eigen
+    r = np.random.default_rng(4)
+    n = 40
+    side = np.repeat([1.0, -1.0], n // 2)
+    eta = -1.5 - 1.5 * np.outer(side, side)
+    Y = np.triu((r.random((n, n)) < 1 / (1 + np.exp(-eta))).astype(float), 1)
+    Y = Y + Y.T
+    a, b, U, L, P, ll = fit_eigen(Y, np.zeros((0, n, n)), 1, 1 - np.eye(n), np.random.default_rng(0))
+    iu = np.triu_indices(n, 1)
+    assert L[0] < 0 and auc(P[iu], Y[iu]) > auc(eta[iu], Y[iu]) - 0.01       # as good as the truth
+    assert abs(np.corrcoef(U[:, 0], side)[0, 1]) > 0.95 and np.allclose(U.T @ U, 1)
+
+
+def test_eigen_command_and_missing_dyads():
+    s = _s("makeSample('karate')")
+    r = val(s, "latentSpace(model='eigen', layout=false)")
+    assert len(r["eigenvalues"]) == 2 and r["auc"] > 0.9 and r["missing"] == []
+    held = [("n0", "n1"), ("n5", "n20"), ("n32", "n33")]           # two ties, one non-tie
+    for model in ("eigen", "distance"):
+        r2 = val(s, f"latentSpace(model={model!r}, missing={held!r}, layout=false)")
+        got = [(a.name, b.name) for a, b, _p in r2["missing"]]
+        assert got == held and all(0 < p < 1 for *_x, p in r2["missing"])
+        assert not any({a.name, b.name} in [set(h) for h in held] for a, b, _p in r2["top"])
+    assert r2["loglik"] > r["loglik"] - 400                         # a fit over fewer dyads, still sane
+    assert not s.run("latentSpace(model='eigen', missing=[('n0', 'nobody')])")
+    assert not s.run("latentSpace(model='spline')")
+    d = _s("addNode('a'); addNode('b'); addNode('c'); addDirectedEdge(a, b); addDirectedEdge(b, c)")
+    assert not d.run("latentSpace(model='eigen')")
+
+
+def test_cross_validated_auc():
+    s = _s("makeSample('karate')")
+    r = val(s, "latentSpace(model='eigen', folds=5, seed=1, layout=false)")
+    cv = r["cv"]
+    assert cv["folds"] == 5 and len(cv["heldout"]) == 34 * 33 // 2           # every dyad held out once
+    assert len({frozenset((a, b)) for a, b, _t, _p in cv["heldout"]}) == 561
+    assert sum(t for *_x, t, _p in cv["heldout"]) == 78                       # karate's ties
+    assert 0.6 < cv["auc"] < r["auc"]                                         # worse than in-sample, better than chance
+    assert val(s, "latentSpace(model='eigen', folds=5, seed=1, layout=false)")["cv"]["auc"] == cv["auc"]
+    assert val(s, "latentSpace(model='eigen', seed=1, layout=false)")["coef"] == r["coef"]   # folds leave the fit alone
+    assert not s.run("latentSpace(folds=1)")

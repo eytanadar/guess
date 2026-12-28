@@ -17,6 +17,14 @@ Doreian, "Estimating linear models with spatially distributed data"
 (Sociological Methodology 1981); Anselin, Spatial Econometrics (1988);
 Leenders, "Modeling social influence through network autocorrelation"
 (Social Networks 2002). Written from the papers; numpy only.
+
+    autologistic(y, [x1, ...])          a 0/1 node field whose chance leans
+        towards the neighbours' values: logit P(y_i = 1 | rest) = x_i b +
+        eta sum_j A_ij (y_j - mu_j), mu_j = expit(x_j b) when centred
+        (Caragea and Kaiser, JABES 2009), mu_j = 0 when not (Besag, JRSS-B
+        1974/1975). Fitted by maximum pseudolikelihood (Besag 1975).
+    simulateAutologistic(fit, runs)     draws from a fitted model by Gibbs
+        sampling
 """
 import math
 
@@ -180,6 +188,81 @@ def _weights(session, nodes, spec, what):
     return W
 
 
+def _autologistic_pl(y, X, A, centered):
+    """Maximum pseudolikelihood fit: (b, eta, log pseudolikelihood, fitted
+    conditional probabilities)."""
+    from .latentspace import lbfgs
+    k = X.shape[1]
+
+    def parts(th):
+        b, eta = th[:k], th[k]
+        mu = 1 / (1 + np.exp(-(X @ b))) if centered else np.zeros(len(y))
+        s = A @ (y - mu)
+        return b, eta, mu, s, X @ b + eta * s
+
+    def f(th):
+        b, eta, mu, s, lin = parts(th)
+        r = y - 1 / (1 + np.exp(-lin))
+        gb = X.T @ r - (eta * X.T @ (mu * (1 - mu) * (A.T @ r)) if centered else 0)
+        return -float((y * lin - np.logaddexp(0, lin)).sum()), -np.append(gb, r @ s)
+
+    th, nlpl = lbfgs(f, np.zeros(k + 1), iters=2000, tol=1e-13)
+    b, eta, _mu, _s, lin = parts(th)
+    return b, float(eta), -nlpl, 1 / (1 + np.exp(-lin))
+
+
+def _autologistic_draw(b, eta, X, A, centered, rng, sweeps=None):
+    """One draw. eta >= 0 (neighbours attract): exact, by coupling from the
+    past (Propp and Wilson 1996) with the all-0 and all-1 chains, which
+    sandwich every other start because the update is monotone. Otherwise, or
+    when sweeps is given: the state after that many Gibbs sweeps (default
+    1000) from independent draws."""
+    n = len(X)
+    mu = 1 / (1 + np.exp(-(X @ b)))
+    base = X @ b - eta * (A @ mu if centered else 0)
+    color = np.full(n, -1)
+    for i in range(n):                         # greedy colouring: nodes of one colour are updated together
+        used, c = set(color[A[i] != 0].tolist()), 0
+        while c in used:
+            c += 1
+        color[i] = c
+    groups = [np.flatnonzero(color == c) for c in range(color.max() + 1)]
+
+    from . import ergmkernel
+    k = ergmkernel.stats_backend()
+    order = np.concatenate(groups)
+    csr = ergmkernel.autologistic_csr(A) if k is not None else None
+
+    def run(y, U):                         # one sweep per row of uniforms U
+        if k is not None:                      # the same sweeps compiled (kernel/stats_kernel.c), same uniforms
+            ergmkernel.autologistic(k, csr, base, eta, order, y, U)
+            return
+        for u in U:
+            for ix in groups:
+                y[ix] = u[ix] < 1 / (1 + np.exp(-(base[ix] + eta * (A[ix] @ y))))
+
+    if sweeps is not None or eta < 0 or (A < 0).any():
+        y = (rng.random(n) < mu).astype(float)
+        left = 1000 if sweeps is None else int(sweeps)
+        while left > 0:                        # rng.random((m, n)) is the same stream as m rng.random(n)
+            m = min(left, 1000)
+            run(y, rng.random((m, n)))
+            left -= m
+        return y
+    us = [rng.random(n)]                       # us[t]: the uniforms of the sweep t + 1 steps before time 0
+    while True:
+        lo, hi = np.zeros(n), np.ones(n)
+        U = np.array(us[::-1])
+        run(lo, U)
+        run(hi, U)
+        if (lo == hi).all():
+            return lo
+        if len(us) >= 1 << 16:                 # strong attraction: coupling can take astronomically long
+            raise GuessError("exact draws did not couple within 65536 sweeps (eta is large); "
+                             "pass sweeps= for Gibbs draws instead, e.g. sweeps=1000")
+        us += [rng.random(n) for _ in range(len(us))]
+
+
 def install(session):
     def cmd(fn):
         session.register_command(fn.__name__, fn)
@@ -273,3 +356,87 @@ def install(session):
                           f"{out['logLik']}, AIC {out['aic']}, sigma² {out['sigma2']}; "
                           f"vs ordinary regression LR {out['lr']}, p = {out['lrP']}")
         return out
+
+    def autologistic_data(y, preds, what):
+        gr = session.graph
+        fs = [as_field(gr, f, what, (NODE,)) for f in [y] + preds]
+        nodes = [v for v in gr._nodes_list() if all(f.get(v) is not None for f in fs)]
+        if len(nodes) < len(preds) + 3:
+            raise GuessError(f"{what} needs more nodes with values than terms")
+        X = np.column_stack([np.ones(len(nodes))] + [_numeric(f, nodes) for f in fs[len(fs) - len(preds):]])
+        W = _weights(session, nodes, None, what)
+        return fs, nodes, X, np.maximum(W, W.T)
+
+    @cmd
+    def autologistic(y, predictors=None, centered=True, name="autologistic_p"):
+        """Fit an autologistic model to a 0/1 node field: a logistic
+        regression in which each node's chance of a 1 also leans towards its
+        neighbours' values, logit P(y_i = 1 | the rest) = intercept + x_i b
+        + eta sum_j (y_j - mu_j) over i's neighbours. Centred (the default,
+        Caragea and Kaiser 2009; R's ngspatial::autologistic), mu_j is node
+        j's chance with no neighbour effect, so b keeps its plain logistic
+        meaning; not centred (Besag 1975), mu_j = 0 and eta counts the
+        neighbours with a 1. Fitted by maximum pseudolikelihood; ties count
+        in both directions; nodes missing a value are left out with their
+        ties. Stores each node's fitted chance given its neighbours in a
+        node field and returns the coefficients (eta among them), the log
+        pseudolikelihood and the training error (share of nodes on the wrong
+        side of 0.5). No standard errors: pseudolikelihood ones are too
+        small; simulate from the fit with simulateAutologistic to judge.
+
+        Arguments:
+            y           the 0/1 (or true/false) node field
+            predictors  a list of numeric node fields (default: none, only
+                        an intercept)
+            centered    false fits Besag's uncentred model
+            name        the node field that gets the fitted chances
+
+        Example: autologistic(ICSC), autologistic(ICSC, [degree], centered=false)"""
+        preds = [] if predictors is None else [predictors] if isinstance(predictors, (Field, str)) else list(predictors)
+        fs, nodes, X, A = autologistic_data(y, preds, "autologistic")
+        yv = _numeric(fs[0], nodes)
+        if not set(np.unique(yv)) <= {0.0, 1.0} or len(np.unique(yv)) < 2:
+            raise GuessError(f"autologistic needs {fs[0].name} to be 0/1 with both values present")
+        b, eta, lpl, p = _autologistic_pl(yv, X, A, bool(centered))
+        fld = session.graph.addNodeField(name, "DOUBLE", None)
+        for v, x in zip(nodes, p):
+            fld.set(v, float(x))
+        names = ["intercept"] + [f.name for f in fs[1:]]
+        out = {"coefficients": {**{nm: float(x) for nm, x in zip(names, b)}, "eta": eta},
+               "logPL": float(lpl), "error": float(np.mean((p > 0.5) != (yv == 1))),
+               "nodes": len(nodes), "centered": bool(centered), "field": fs[0].name, "predictors": names[1:]}
+        if np.abs(np.append(b, eta)).max() > 15:
+            out["note"] = "very large coefficients: a predictor nearly separates the 0s from the 1s"
+        session.say_table(["term", "coef"], [[nm, round(v, 6)] for nm, v in out["coefficients"].items()],
+                          f"{'centred' if centered else 'uncentred'} autologistic model of {fs[0].name}, "
+                          f"{len(nodes)} nodes: log pseudolikelihood {lpl:.4f}, training error {out['error']:.4f}"
+                          + (f" ({out['note']})" if "note" in out else ""))
+        return out
+
+    @cmd
+    def simulateAutologistic(fit, runs=1, sweeps=None, seed=0):
+        """Draw 0/1 node values from a fitted autologistic model by Gibbs
+        sampling, in which each sweep redraws every node given its
+        neighbours. When eta >= 0 (alike neighbours) each draw is exact, by
+        coupling from the past (Propp and Wilson 1996), as R's
+        ngspatial::rautologistic draws; when eta < 0 each run starts from
+        independent draws and keeps the state after 1000 sweeps. Uses the graph's current ties and the fit's
+        predictor fields, over the nodes the fit used. Returns a list with one {node: 0 or 1} per run; put
+        one in a field with setField(draw, "sim").
+
+        Arguments:
+            fit     the result of autologistic
+            runs    how many draws
+            sweeps  Gibbs sweeps per draw instead of exact draws (the
+                    default for eta < 0 is 1000)
+            seed    random seed
+
+        Example: sims = simulateAutologistic(autologistic(ICSC), runs=100)"""
+        if not isinstance(fit, dict) or "centered" not in fit or "predictors" not in fit:
+            raise GuessError("simulateAutologistic needs the result of autologistic(...)")
+        _f, nodes, X, A = autologistic_data(fit["field"], list(fit["predictors"]), "simulateAutologistic")
+        c = fit["coefficients"]
+        b = np.array([c["intercept"]] + [c[p] for p in fit["predictors"]])
+        rng = np.random.default_rng(seed)
+        return [dict(zip(nodes, map(int, _autologistic_draw(b, c["eta"], X, A, fit["centered"], rng, sweeps))))
+                for _ in range(int(runs))]

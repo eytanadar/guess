@@ -42,6 +42,10 @@ def runner():
 def need():
     r = runner()
     if r is None:
+        try:
+            import js  # noqa: F401 - only the browser page has it
+        except ImportError:
+            raise GuessError("Graphviz layouts run in the GUESS page; this session has no Graphviz") from None
         raise GuessError("Graphviz loads in the background a few seconds after GUESS starts; "
                          "try again in a moment")
     return r

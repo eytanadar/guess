@@ -60,7 +60,7 @@ def install(session):
     # ---- spreading -------------------------------------------------------------
     @cmd
     def spread(seeds, model="SIR", beta=0.3, gamma=0.1, threshold=0.5, steps=100, seed=0, show=True,
-               immune=None, weight=None, waning=0.05, sigma=0.5, duration=None):
+               immune=None, weight=None, waning=0.05, sigma=0.5, duration=None, continuous=False):
         """Simulates something spreading from the seed nodes, one step at a
         time. Directed edges are followed in their direction. Stores
         `infected_at` (the step a node was reached; -1 = never), `state`
@@ -96,6 +96,11 @@ def install(session):
                        recovering with chance gamma; SIR is then exactly bond
                        percolation with transmissibility T = 1 - (1 - beta)**k
                        for duration k (default: recover with chance gamma)
+            continuous  true runs in continuous time (Gillespie's method, as
+                       igraph's sir): beta, gamma, sigma and waning are rates
+                       per unit of time, steps is the latest time, and
+                       infected_at and infected_steps hold times. For SI, SIR,
+                       SIS, SIRS and SEIR, without duration=
 
         Models:
           "SI"         each step, every infected node infects each susceptible
@@ -128,13 +133,21 @@ def install(session):
         rng = random.Random(seed)
         if isinstance(weight, str):
             weight = gr.edge_schema.get(weight) or session.ns.get(weight)
-        out, inc = epidemic.contacts(gr, beta, weight)
+        out, inc = epidemic.contacts(gr, beta, weight, rates=continuous)
         imm = nodes_of(immune, "immune") if immune is not None else []
-        state, when, counts = epidemic.simulate(gr._nodes_list(), out, inc, start, m, gamma, threshold,
-                                                steps, rng, imm, waning=waning, sigma=sigma, duration=duration)
-        f_at = gr.addNodeField("infected_at", INT, -1)
+        if continuous:
+            if duration is not None:
+                raise GuessError("spread: duration= is for steps (leave out continuous=true)")
+            state, when, counts = epidemic.simulate_ct(gr._nodes_list(), out, start, m, gamma, float(steps), rng,
+                                                       imm, waning=waning, sigma=sigma)
+        else:
+            state, when, counts = epidemic.simulate(gr._nodes_list(), out, inc, start, m, gamma, threshold,
+                                                    steps, rng, imm, waning=waning, sigma=sigma, duration=duration)
+        f_at = gr.addNodeField("infected_at", DOUBLE if continuous else INT, -1)
         f_st = gr.addNodeField("state", STRING, None)
-        f_steps = gr.addNodeField("infected_steps", INT, 0)
+        f_steps = gr.addNodeField("infected_steps", DOUBLE if continuous else INT, 0)
+        for f in (f_at, f_steps) if continuous else ():
+            f.type = DOUBLE                     # a field made by an earlier run in steps holds whole numbers
         f_by = gr.addNodeField("infected_by", STRING, "")
         for n in gr._nodes_list():
             f_by.set(n, counts.infected_by[n]._name if n in counts.infected_by else "")
@@ -144,7 +157,7 @@ def install(session):
         reached = sum(1 for v in when.values() if v >= 0)
         if show:
             print(f"{model}: reached {reached} of {len(state)} nodes ({reached / max(1, len(state)):.0%}) "
-                  f"in {counts[-1][0]} steps")
+                  + (f"by time {counts[-1][0]:.4g}" if continuous else f"in {counts[-1][0]} steps"))
             series = [{"name": "susceptible", "color": 0x2c7bb6, "points": [[t, s] for t, s, _i, _r in counts]},
                       {"name": "infected", "color": 0xd7191c, "points": [[t, i] for t, _s, i, _r in counts]}]
             if m == "seir":
@@ -153,7 +166,7 @@ def install(session):
             if m in ("sir", "sirs", "seir"):
                 series.append({"name": "recovered", "color": 0x1a9641, "points": [[t, r] for t, _s, _i, r in counts]})
             session.chart_out({"type": "chart", "id": "chart:line:spread", "kind": "line", "title": f"Spread ({model})",
-                          "xlabel": "step", "ylabel": "nodes", "items": [], "series": series,
+                          "xlabel": "time" if continuous else "step", "ylabel": "nodes", "items": [], "series": series,
                           "xq": "(infected_at >= 0) & (infected_at <= {x})"})
         return counts
 

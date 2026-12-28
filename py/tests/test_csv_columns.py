@@ -74,3 +74,15 @@ def test_node_table_keyed_by_row(tmp_path, monkeypatch):
     nodes = {n.name: n for n in s.graph._nodes_list()}
     assert sorted(nodes) == ["1", "2", "3", "4"]                  # row 4 has no ties: an isolate
     assert (nodes["2"].NID, nodes["2"].female) == (20, 0)
+
+
+def test_r_write_csv_edge_list_and_node_table(s, tmp_path):
+    # R: el <- as_edgelist(g); write.csv(el, "e.csv", row.names=FALSE) writes "V1","V2";
+    # write.csv(data.frame(Name=..., Age=c(64, NA, 40)), "n.csv", row.names=FALSE) writes NA unquoted
+    e, n = tmp_path / "e.csv", tmp_path / "n.csv"
+    e.write_text('"V1","V2"\n"a","b"\n"b","c"\n')
+    n.write_text('"Name","Age"\n"a",64\n"b",NA\n"c",40\n"d",31\n')
+    assert s.run(f"makeFromCSV({str(e)!r}, nodes={str(n)!r})"), s.rec.of("error")
+    g = s.graph
+    assert sorted(g._nodes) == ["a", "b", "c", "d"] and len(g._edges) == 2     # the header isn't an edge
+    assert g._nodes["a"].Age == 64 and g._nodes["b"].Age is None

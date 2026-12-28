@@ -16,6 +16,10 @@
                                         scale-free fit, topological overlap, tree cut, eigengene
                                         merging (Zhang & Horvath 2005; Langfelder & Horvath 2008)
     eigengenes(traits)                  module eigengenes and their correlation with sample traits
+    makeFromPartialCorrelations(file, method="mb" | "correlation" | "partial1", select="stars" | "ric")
+                                        more variables than rows, as huge: Meinshausen & Bühlmann
+                                        2006, StARS (Liu, Roeder & Wasserman 2010); correlation tests
+                                        with Fisher z and Benjamini-Hochberg (Kolaczyk & Csárdi ch. 7)
 
 numpy only. The graphical lasso is solved by ADMM (Boyd et al. 2011).
 """
@@ -227,20 +231,21 @@ def correlations(X, method, strict=True):
 
 # ---- Gaussian graphical models ----------------------------------------------
 
-def glasso(S, lam, start=None, rho=1.0, iters=2000, tol=1e-5):
+def glasso(S, lam, start=None, rho=1.0, iters=2000, tol=1e-5, diagonal=False):
     """Graphical lasso by ADMM: the precision matrix K minimizing
     -log det K + tr(SK) + sum lam_ij |K_ij| over i != j. lam is a number or
     a matrix (np.inf forces a zero: refitting a fixed structure). start =
     (Z, U) from a nearby fit warm-starts. Returns (K, (Z, U)).
     S may be a stack (..., p, p), with lam broadcasting against it: every
     matrix is solved at once (one eigh per step for all of them) and each
-    stops changing when it converges."""
+    stops changing when it converges. diagonal=True penalizes the diagonal
+    too (as huge does)."""
     p = S.shape[-1]
     single = S.ndim == 2
     S = S[None] if single else S
     Z, U = start if start is not None else (np.eye(p), np.zeros((p, p)))
     Z, U = np.broadcast_to(Z, S.shape).copy(), np.broadcast_to(U, S.shape).copy()
-    L = np.broadcast_to(np.where(~np.eye(p, dtype=bool), lam, 0.0) / rho, S.shape)
+    L = np.broadcast_to(np.where(diagonal | ~np.eye(p, dtype=bool), lam, 0.0) / rho, S.shape)
     on = np.arange(len(S))                       # the matrices still converging
     for _ in range(iters):
         z, u = Z[on], U[on]
@@ -433,12 +438,145 @@ def nodewise_network(X, gamma, kinds):
     return W
 
 
+# ---- high-dimensional GGMs (more variables than rows), as huge ---------------
+
+def huge_lambdas(S, nlambda=10, ratio=0.1):
+    """huge's path: nlambda log-spaced values from the largest off-diagonal
+    correlation (an empty graph) down to ratio of it."""
+    top = np.abs(S - np.diag(np.diag(S))).max()
+    return np.exp(np.linspace(math.log(top), math.log(top * ratio), nlambda))
+
+
+def mb_path(S, lams, iters=500, tol=1e-4):
+    """Meinshausen & Bühlmann's neighbourhood selection: every variable
+    lasso-regressed on the others, (1/2n)|y - Xb|^2 + lam |b|_1 on
+    standardized data, by coordinate descent on the correlation matrix S
+    with active sets (Friedman, Hastie & Tibshirani 2010), warm-started along
+    lams. S may be a stack (..., p, p): all are solved together. Yields
+    (lam, B) with B[k, j] the coefficient of k in j's regression."""
+    single = S.ndim == 2
+    S = S[None] if single else S
+    p = S.shape[-1]
+    B = np.zeros(S.shape)
+    from . import ergmkernel
+    k = ergmkernel.stats_backend()
+    if k is not None:                                   # the same loop compiled (kernel/stats_kernel.c)
+        for lam in ergmkernel.mb_lasso(k, S, B, lams, iters, tol):
+            yield lam, (B[0] if single else B).copy()
+        return
+
+    def sweep(rows, lam):
+        moved = 0.0
+        for k in rows:
+            r = S[:, k, :] - np.matmul(S[:, k, None, :], B)[:, 0] + B[:, k, :]
+            new = np.sign(r) * np.maximum(np.abs(r) - lam, 0)
+            new[:, k] = 0
+            moved = max(moved, float(np.abs(new - B[:, k, :]).max()))
+            B[:, k, :] = new
+        return moved
+    for lam in lams:
+        for _ in range(iters):
+            if sweep(range(p), lam) < tol:              # a full pass, then only the rows in use
+                break
+            active = np.nonzero(np.abs(B).max(axis=(0, 2)) > 0)[0]
+            for _ in range(iters):
+                if sweep(active, lam) < tol:
+                    break
+        yield lam, (B[0] if single else B).copy()
+
+
+def huge_path(S, method, lams):
+    """Yields (lam, weights) along lams: for "mb" the mean of the two
+    regression coefficients where either regression keeps the edge (huge's
+    sym="or"); for "glasso" partial correlations from the graphical lasso."""
+    if method == "mb":
+        for lam, B in mb_path(S, lams):
+            yield lam, np.where((B != 0) | (np.swapaxes(B, -1, -2) != 0), (B + np.swapaxes(B, -1, -2)) / 2, 0.0)
+    else:
+        start = None
+        for lam in lams:
+            K, start = glasso(S, lam, start, diagonal=True)
+            yield lam, to_pcor(K)
+
+
+def stars(X, method, lams, correlation="pearson", reps=20, beta=0.1, seed=0):
+    """Liu, Roeder & Wasserman's StARS: refit on reps subsamples (0.8 n rows,
+    or 10 sqrt(n) when n > 144) and keep the smallest lam before the edges'
+    average instability first exceeds beta. Returns the index into lams and
+    the instabilities."""
+    n, p = X.shape
+    b = int(10 * math.sqrt(n)) if n > 144 else int(0.8 * n)
+    rng = np.random.default_rng(seed)
+    S = np.array([correlations(X[rng.choice(n, b, replace=False)], correlation, False) for _ in range(reps)])
+    iu = np.triu_indices(p, 1)
+    # 4 theta (1 - theta), twice the paper's 2 theta (1 - theta): huge's scale, which beta=0.1 is tuned to
+    D = np.array([(4 * th * (1 - th)).mean() for th in
+                  ((W != 0).mean(0)[iu] for _, W in huge_path(S, method, lams))])
+    over = np.nonzero(D > beta)[0]
+    return max(int(over[0]) - 1, 0) if len(over) else len(lams) - 1, D
+
+
+def ric(X, reps=20, seed=0):
+    """A rotation information criterion (after Lysen 2009): shuffle each
+    column's rows to break every dependence, find for each variable the
+    smallest lam that keeps all the shuffled others out of its regression
+    (its largest correlation with them), and take the largest over variables
+    of the median over reps."""
+    # shortcut: approximates huge's RIC. Lysen 2009 (ch. 3-4) gives the idea: the lam where the first unrelated
+    # (permuted or rotated) variable enters. huge's rotations look like cyclic row shifts (sd with n-1: one shift
+    # reproduces its 0.4712 on the test data), but how it combines reps isn't documented. Upgrade if a description turns up.
+    n, p = X.shape
+    rng = np.random.default_rng(seed)
+    Z = (X - X.mean(0)) / X.std(0)
+    M = []
+    for _ in range(reps):
+        P = np.array([rng.permutation(Z[:, j]) for j in range(p)]).T
+        C = np.abs(Z.T @ P) / n
+        np.fill_diagonal(C, 0)
+        M.append(C.max(1))
+    return float(np.median(M, 0).max())
+
+
+def tested_network(C, n, order, fdr):
+    """Correlation (order 0) or first-order partial correlation (order 1, the
+    largest p-value over every single conditioning variable, as Kolaczyk &
+    Csárdi's chapter 7) networks: Fisher z tests, edges where the
+    Benjamini-Hochberg q < fdr. Returns (weights, p-values, q-values)."""
+    from .stattests import p_adjust
+    p = len(C)
+    if order == 0:
+        R, df = C, n - 3
+    else:
+        R, df = np.zeros((p, p)), n - 4
+        idx = np.arange(p)
+        for i in range(p):
+            with np.errstate(divide="ignore", invalid="ignore"):
+                part = (C[i][:, None] - C[i][None, :] * C) / np.sqrt((1 - C[i] ** 2)[None, :] * (1 - C ** 2))
+            part[:, i] = np.inf                        # k = i
+            part[idx, idx] = np.inf                    # k = j
+            part = np.nan_to_num(part, nan=np.inf)
+            R[i] = part[idx, np.abs(part).argmin(1)]
+        R = np.where(np.isfinite(R), R, 0.0)
+    if df < 1:
+        raise GuessError(f"{n} rows is too few for these tests")
+    iu = np.triu_indices(p, 1)
+    z = np.arctanh(np.clip(np.abs(R[iu]), 0, 1 - 1e-16)) * math.sqrt(df)
+    pv = np.array([math.erfc(v / math.sqrt(2)) for v in z])
+    q = p_adjust(pv, "BH")
+    P, PV, Q = np.zeros((p, p)), np.ones((p, p)), np.ones((p, p))
+    PV[iu], Q[iu] = pv, q
+    P[iu] = np.where(q < fdr, R[iu], 0.0)
+    return P + P.T, np.minimum(PV, PV.T), np.minimum(Q, Q.T)
+
+
 def binary(col):
     return set(np.unique(col)) <= {0.0, 1.0}
 
 
-METHODS = ("glasso", "pcor", "ggmModSelect", "ising", "mgm")
+METHODS = ("glasso", "pcor", "ggmModSelect", "ising", "mgm", "mb", "correlation", "partial1")
 GAMMA = {"glasso": 0.5, "pcor": 0.0, "ggmModSelect": 0.0, "ising": 0.25, "mgm": 0.25}
+SELECT = ("ebic", "stars", "ric")
+WIDE = ("glasso", "mb", "correlation", "partial1")      # fine with more variables than rows
 
 
 def fit_network(X, opts, strict=True):
@@ -452,6 +590,15 @@ def fit_network(X, opts, strict=True):
     if method == "mgm":
         return nodewise_network(X, gamma, ["binomial" if binary(X[:, j]) else "gaussian" for j in range(X.shape[1])])
     S = correlations(X, opts["correlation"], strict)
+    if method in ("correlation", "partial1"):
+        return tested_network(S, len(X), int(method == "partial1"), opts["fdr"])[0]
+    if method == "mb" or opts.get("select") in ("stars", "ric"):
+        lams = huge_lambdas(S)
+        if opts["select"] == "stars":
+            lam = lams[stars(X, method, lams, opts["correlation"], seed=opts["seed"])[0]]
+        else:
+            lam = ric(X, seed=opts["seed"])
+        return next(huge_path(S, method, [lam]))[1]
     if method == "glasso":
         return ebic_glasso(S, len(X), gamma, opts["threshold"], opts["refit"])[0]
     if method == "ggmModSelect":
@@ -465,7 +612,7 @@ def fit_many(X, rows, opts):
     """fit_network on X[r] for each index array in rows, without failing on a
     constant column. EBICglasso fits are solved together (much faster than
     one by one); the other methods go one at a time. Returns a stack."""
-    if opts["method"] != "glasso":
+    if opts["method"] != "glasso" or opts.get("select", "ebic") != "ebic":
         return np.array([fit_network(X[r], opts, False) for r in rows])
     S = np.array([correlations(X[r], opts["correlation"], False) for r in rows])
     return ebic_glasso(S, [len(r) for r in rows], opts["gamma"], opts["threshold"], opts["refit"])[0]
@@ -640,13 +787,16 @@ def install(session):
 
     @cmd
     def makeFromPartialCorrelations(filename, columns=None, method="glasso", gamma=None, correlation="pearson",
-                                    threshold=False, refit=False, binarize=None, id=None):  # noqa: A002
+                                    threshold=False, refit=False, binarize=None, id=None, select=None,  # noqa: A002
+                                    fdr=0.05, seed=0):
         """Builds the network psychologists draw between questionnaire items or
         symptoms: one node per numeric column, one row per person, and an edge
         where two variables are still related after every other variable is held
         fixed (a partial correlation). Text columns and rows with a blank are left
-        out. Edges get `pcor` (signed weight) and `weight` (its size); nodes get
-        `mean`, `strength` and `expected_influence` (negative edges subtract).
+        out. Edges get `pcor` (signed weight; the correlation itself for
+        "correlation") and `weight` (its size); nodes get `mean`, `strength` and
+        `expected_influence` (negative edges subtract). Genes work the same way:
+        one column per gene, one row per sample.
         networkStability() then tests how far to trust it. Methods:
           "glasso"        shrinks small partial correlations to zero with the
                           graphical lasso and picks the amount by the extended BIC,
@@ -659,6 +809,15 @@ def install(session):
                           from the rest by L1 logistic regression (IsingFit)
           "mgm"           mixes the two: logistic for 0/1 columns, linear for the
                           rest (a mixed graphical model)
+          "mb"            regresses each variable on the rest with the lasso and
+                          links it to those kept (Meinshausen and Bühlmann; huge's
+                          default); fine with more variables than rows
+          "correlation"   links pairs whose correlation is significant (Fisher z
+                          test, Benjamini-Hochberg q below fdr); edges get
+                          `pvalue` and `qvalue`
+          "partial1"      the same for first-order partial correlations: a pair is
+                          linked when no single other variable explains it away
+                          (the largest p-value over them is still significant)
 
         Arguments:
             filename     the data table (CSV), one row per person
@@ -679,21 +838,41 @@ def install(session):
                          (default: the columns are already 0/1)
             id           a column naming each row, left out of the data (default:
                          a column named id, if any)
+            select       glasso and mb: how much to shrink. "ebic" (glasso's
+                         default, as qgraph), "stars" (the amount at which edges
+                         stay stable over subsamples; Liu, Roeder and Wasserman
+                         2010) or "ric" (mb's default: the amount that keeps
+                         shuffled, unrelated data empty); "stars" and "ric" use
+                         huge's path, with more variables than rows allowed
+            fdr          correlation and partial1: the false discovery rate an
+                         edge must beat
+            seed         random seed for stars' subsamples and ric's shuffles
 
         Example: makeFromPartialCorrelations("survey.csv")"""
         if method not in METHODS:
             raise GuessError(f"method should be one of {', '.join(METHODS)}")
+        select = select or ("ric" if method == "mb" else "ebic")
+        if select not in SELECT or (method == "mb" and select == "ebic"):
+            raise GuessError('select should be "stars" or "ric" for mb, "ebic", "stars" or "ric" for glasso')
         _, rows, use = read_table(filename, id, columns)
         X = matrix(rows, use)
         X = X[~np.isnan(X).any(1)]
         if binarize is not None:
             X = (X > float(binarize)).astype(float)
-        if len(X) < len(use) + 2:
-            raise GuessError(f"{len(X)} complete rows is too few for {len(use)} variables")
+        if len(X) < (5 if method in WIDE and select != "ebic" or method in ("correlation", "partial1") else len(use) + 2):
+            raise GuessError(f"{len(X)} complete rows is too few for {len(use)} variables"
+                             + ('; try method="mb" or select="stars"' if len(X) >= 5 else ""))
         opts = {"method": method, "correlation": correlation, "threshold": bool(threshold), "refit": bool(refit),
-                "gamma": GAMMA[method] if gamma is None else float(gamma)}
+                "gamma": GAMMA.get(method, 0.0) if gamma is None else float(gamma), "select": select,
+                "fdr": float(fdr), "seed": seed}
         P = fit_network(X, opts)
         gr = new_graph()
+        tested = method in ("correlation", "partial1")
+        if tested:
+            _, PV, Q = tested_network(correlations(X, correlation), len(X), int(method == "partial1"), opts["fdr"])
+            for f in ("pvalue", "qvalue"):
+                if f not in gr.edge_schema:
+                    gr.addEdgeField(f, DOUBLE, 1.0)
         gr.addNodeField("mean", DOUBLE, 0.0)
         gr.addNodeField("expected_influence", DOUBLE, 0.0)
         names = []
@@ -706,13 +885,15 @@ def install(session):
             names.append(nd._name)
         a, b = np.nonzero(np.triu(P != 0, 1))
         for i, j in zip(a, b):
-            gr.addUndirectedEdge(names[i], names[j], weight=float(abs(P[i, j])), pcor=float(P[i, j]))
+            extra = {"pvalue": float(PV[i, j]), "qvalue": float(Q[i, j])} if tested else {}
+            gr.addUndirectedEdge(names[i], names[j], weight=float(abs(P[i, j])), pcor=float(P[i, j]), **extra)
         session.variable_data = {"X": X, "names": names, "fit": lambda D: fit_network(D, opts, False),
                                  "P": P, "opts": opts}
         session.ns["frLayout"]()
         session.scene()
-        print(f"{len(use)} variables, {len(X)} rows, {len(a)} edges ({method}"
-              f"{', gamma ' + str(opts['gamma']) if method != 'pcor' else ''}; "
+        how = (f", BH q < {fdr}" if tested else f", {select}" if method == "mb" or select != "ebic"
+               else f", gamma {opts['gamma']}" if method != "pcor" else "")
+        print(f"{len(use)} variables, {len(X)} rows, {len(a)} edges ({method}{how}; "
               f"{int((P[a, b] < 0).sum())} negative)")
 
     def variable_data():

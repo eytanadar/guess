@@ -637,7 +637,7 @@ enum { R_POIS, R_BINOM, R_GEOM, R_UNIF, R_ORDER };                     /* refere
 
 
 /* log without libm: x = m 2^e, m in [sqrt(1/2), sqrt(2)), log m = 2 atanh((m - 1) / (m + 1)) */
-static double klog(double x) {
+double klog(double x) {      /* not static: stats_kernel.c uses it */
     if (!(x > 0)) return x == 0 ? -KINF : KNAN;
     if (x > 1.7976931348623157e308) return x;
     union { double d; uint64_t u; } p = {x};

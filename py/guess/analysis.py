@@ -9,6 +9,7 @@ editing the graph):
     clustering, triangles, coreness           local structure
     strength, instrength, outstrength         weighted degree (sum of weights; in/out follow direction)
     wbetweenness, wcloseness                  betweenness, closeness with length 1/weight (strong ties short)
+    hub, authority                            HITS; sum to 1, self-loops left out (R's hub_score: max 1, loops kept)
     stress                                    shortest paths through the node (Shimbel)
     subgraph_centrality                       Estrada: closed walks through the node
     laplacian_centrality                      Laplacian centrality (Qi et al.): energy lost without it
@@ -255,6 +256,21 @@ def _wbetweenness(graph):
     return igr.nx_betweenness(_distance_graph(graph), weight="dist", normalized=True)
 
 
+def _wbetweenness_edges(graph):
+    """Edge betweenness with length 1/weight, raw counts like the edge field betweenness;
+    an undirected edge in a directed graph adds both of its arcs."""
+    G = _distance_graph(graph)
+    vals = igr.nx_betweenness(G, weight="dist", edges=True)
+    out = {}
+    for e in graph._edges_list():
+        a, b = e._n1, e._n2
+        if not G.is_directed():
+            out[e] = vals.get((a, b)) or vals.get((b, a)) or 0.0
+        else:
+            out[e] = vals.get((a, b), 0.0) + (0.0 if e._directed else vals.get((b, a), 0.0))
+    return out
+
+
 def _wcloseness(graph):
     from . import ergmkernel
     ig = igr.module()
@@ -458,6 +474,7 @@ def install(session):
     for name, fn in LAZY.items():
         g.lazy_fields[(NODE, name)] = fn
     g.lazy_fields[(EDGE, "betweenness")] = _betweenness_edges
+    g.lazy_fields[(EDGE, "wbetweenness")] = _wbetweenness_edges
 
     def cmd(fn):
         session.register_command(fn.__name__, fn)
@@ -578,10 +595,42 @@ def install(session):
         nodes, ecc, reach, total, _h = _distance_stats(g)
         return nodes, ecc, reach, total
 
+    def path_graph(directed, weight, who):
+        """(igraph Graph, edge lengths or None) for the directed= and weight= options."""
+        from .model import as_field
+        I = igr.IG(g, directed=None if directed else False)
+        if weight is None:
+            return I, None
+        wf = as_field(g, weight, f"{who}'s weight=", (EDGE,))
+        lengths = []
+        for es in I.pairs:
+            try:
+                x = min(float(wf.get(e)) for e in es)       # parallel edges: the shortest
+            except (TypeError, ValueError):
+                raise GuessError(f"{who}: {wf.name} has values that aren't numbers") from None
+            if not x >= 0:
+                raise GuessError(f"{who}: weight= lengths should be 0 or more, got {x}")
+            lengths.append(x)
+        return I, lengths
+
     @cmd
-    def diameter():
-        """The longest shortest path (in hops, ignoring direction) between any two
-        connected nodes."""
+    def diameter(directed=False, weight=None):
+        """The longest shortest path between any two connected nodes.
+        Hidden nodes and edges count too, as in every measure: after
+        showTime(...), run it inside with shownOnly(): ... to measure what is
+        shown.
+
+        Arguments:
+            directed  true follows edge direction (R's diameter() does by
+                      default); default: ignore it
+            weight    an edge field read as each edge's length (R's weights=);
+                      default: hops"""
+        if directed or weight is not None:
+            I, w = path_graph(directed, weight, "diameter")
+            if not I.G.ecount():
+                return 0
+            d = I.G.diameter(directed=bool(directed), unconn=True, weights=w)
+            return int(d) if w is None else float(d)
         _n, ecc, _r, _t = dist()
         return int(ecc.max()) if len(ecc) else 0
 
@@ -593,15 +642,147 @@ def install(session):
         return int(ecc.min()) if len(ecc) else 0
 
     @cmd
-    def averagePathLength():
-        """Mean shortest-path length (hops, ignoring direction) over all connected pairs."""
+    def averagePathLength(directed=False, weight=None):
+        """Mean shortest-path length over all connected pairs (R's
+        mean_distance). Hidden nodes and edges count too, as in every measure: after
+        showTime(...), run it inside with shownOnly(): ... to measure what is
+        shown.
+
+        Arguments:
+            directed  true follows edge direction, over ordered pairs (R's
+                      mean_distance() does by default); default: ignore it
+            weight    an edge field read as each edge's length (R's weights=);
+                      default: hops"""
+        if directed or weight is not None:
+            I, w = path_graph(directed, weight, "averagePathLength")
+            if not I.G.ecount():
+                return 0.0
+            return float(I.G.average_path_length(directed=bool(directed), unconn=True, weights=w))
         _n, _e, reach, total = dist()
         pairs = int(reach.sum())
         return float(total.sum()) / pairs if pairs else 0.0
 
     @cmd
-    def averageClustering():
-        """The mean local clustering coefficient."""
+    def distances(source=None, target=None, directed=False, weight=None, name="geodesic"):
+        """Shortest-path lengths (R's distances(g, v=, to=)): between two
+        nodes, a number (None when there is no path); from one node to every
+        node (or from every node to one), stored in a node field and returned;
+        with no nodes, every pair, as a matrix (m.at(a, b), m.row(v),
+        m.show()). Unreachable pairs have no value. For the straight-line
+        distance on screen, see distance().
+
+        Arguments:
+            source    the node to start from (default: every node)
+            target    the node to end at (default: every node)
+            directed  true follows edge direction (out from source); default:
+                      ignore it, as R's distances() does
+            weight    an edge field read as each edge's length; default: hops
+            name      the node field for one node's distances
+
+        Example: distances(v1) >> color"""
+        I, w = path_graph(directed, weight, "distances")
+        src = None if source is None else [I.vid(_node(source, "source"))]
+        dst = None if target is None else [I.vid(_node(target, "target"))]
+        D = np.array(I.G.distances(source=src, target=dst, weights=w, mode="out"), float)
+        if src is not None and dst is not None:
+            d = D[0, 0]
+            return None if not math.isfinite(d) else (int(d) if w is None else float(d))
+        if src is None and dst is None:
+            from .communication import NodeMatrix
+            return NodeMatrix(session, I.nodes, D, "shortest-path distances" if w is not None else "hop distances")
+        vec = D[0] if src is not None else D[:, 0]
+        f = g.addNodeField(str(getattr(name, "name", name)), "DOUBLE" if w is not None else INT, None)
+        for v, d in zip(I.nodes, vec.tolist()):
+            f.set(v, (d if w is not None else int(d)) if math.isfinite(d) else None)
+        return f
+
+    @cmd
+    def edgeBetweenness(directed=False, weight=None, name="edge_betweenness"):
+        """How many shortest paths run through each edge (R's
+        edge_betweenness), stored in an edge field and returned. weight= is
+        read as each edge's length, as R does; the edge field wbetweenness
+        instead reads weight as strength (length 1/weight). Repeated edges
+        between two nodes count as one, the shortest, and each gets its
+        pair's value.
+
+        Arguments:
+            directed  true follows edge direction; default: ignore it
+            weight    an edge field read as each edge's length; default: hops
+            name      the edge field to store the counts in
+
+        Example: edgeBetweenness(weight=weight) >> width"""
+        I, w = path_graph(directed, weight, "edgeBetweenness")
+        vals = I.G.edge_betweenness(directed=bool(directed), weights=w)
+        f = g.addEdgeField(str(getattr(name, "name", name)), "DOUBLE", None)
+        for es, v in zip(I.pairs, vals):
+            for e in es:
+                f.set(e, float(v))
+        return f
+
+    @cmd
+    def degreeDistribution(field="degree", cumulative=False):
+        """The share of nodes with each degree, as a list: p[k] for k = 0 up
+        to the largest degree (R's degree_distribution; plotFrequency draws
+        it). A self-loop adds 1 to GUESS's degree, 2 to R's.
+
+        Arguments:
+            field       a node field of whole numbers: degree, indegree,
+                        outdegree or your own
+            cumulative  true gives the share with at least k instead
+
+        Example: degreeDistribution()[:6]"""
+        from .model import as_field
+        f = as_field(g, field, "degreeDistribution", (NODE,))
+        ks = [f.get(n) for n in g._nodes_list()]
+        if not ks:
+            return []
+        if any(not isinstance(k, (int, float)) or isinstance(k, bool) or k < 0 or k != int(k) for k in ks):
+            raise GuessError(f"degreeDistribution: {f.name} should hold whole numbers of at least 0")
+        p = np.bincount(np.array(ks, np.int64)) / len(ks)
+        return (p[::-1].cumsum()[::-1] if cumulative else p).tolist()
+
+    @cmd
+    def neighborMean(field, name=None):
+        """Each node's mean of a node field over its neighbors (direction
+        ignored, each neighbor once, missing values skipped), stored in a
+        node field and returned; None for nodes with no neighbor values. The
+        field knn is this for degree.
+
+        Arguments:
+            field  a numeric node field, e.g. age
+            name   the node field to store it in (default: neighbor_<field>)
+
+        Example: neighborMean(age) >> color"""
+        from .model import as_field
+        f = as_field(g, field, "neighborMean", (NODE,))
+        out = g.addNodeField(str(getattr(name, "name", name)) if name is not None else f"neighbor_{f.name}",
+                             "DOUBLE", None)
+        vals = {}
+        for v in g._nodes_list():
+            xs = [f.get(u) for u in {e.opposite(v) for e in v._inc.values()} - {v}]
+            try:
+                xs = [float(x) for x in xs if x is not None]
+            except (TypeError, ValueError):
+                raise GuessError(f"neighborMean: {f.name} has values that aren't numbers") from None
+            vals[v] = sum(xs) / len(xs) if xs else None
+        for v, x in vals.items():
+            out.set(v, x)
+        return out
+
+    @cmd
+    def averageClustering(directed=False):
+        """The mean local clustering coefficient (nodes with fewer than two
+        neighbors count as 0).
+
+        Arguments:
+            directed  true: Fagiolo's (2007) directed clustering, which counts
+                      every directed triangle a node is in (the SAND book's
+                      clust_coef_dir); default: direction ignored"""
+        if directed:
+            nx = _nx()
+            G = to_networkx(g, directed=True)
+            G.remove_edges_from(list(nx.selfloop_edges(G)))
+            return nx.average_clustering(G) if G.number_of_nodes() else 0.0
         if igr.module():
             return igr.simple_undirected(g).transitivity_avglocal_undirected(mode="zero") if g._nodes else 0.0
         nx = _nx()
