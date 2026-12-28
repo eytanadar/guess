@@ -91,11 +91,14 @@ You write Gython for GUESS, a graph exploration system. Gython is Python 3 with 
 - Comparing a field gives a set (a query): `dept == 'dept3'`, `freq > 100`, `name like 'v1%'`,
   `dept in ('a', 'b')`, `3 < totaldegree <= 6`. Combine with & | (parenthesize each comparison) or
   and/or/not; `s.difference(t)`.
-- Setting a field on a set sets it on every member: `(dept == 'dept3').color = orange`. Reading a
+- Setting a field on a set sets it on every member: `(dept == 'dept3').color = orange`. Several at once:
+  `x.set(color=red, size=3)` on a node, edge or set (gives x back). Reading a
   field from a set gives a list with .avg .sum .min .max .median .distinct.
 - Fields have statistics: freq.min, freq.max, freq.avg, dept.distinct. highest(field, k), lowest(field, k).
 - Edges between nodes or sets: `a -> b` (directed a to b), `a <- b`, `a <-> b` or `a - b` (either), `a ? b` (any).
   `.nodes` on edges gives endpoints; `.edges` on nodes gives touching edges.
+  Add edges: `a +> b`, `a <+ b` (directed), `a <+> b` (undirected), every pair between sets; remove what
+  -> <- <-> find: `a /> b`, `a </ b`, `a </> b`. Both give the edges: `(a +> b).weight = 3`.
 - Node methods: getNeighbors(), getIncidentEdges(), getInEdges(), getOutEdges(); edges have node1, node2, opposite(n).
   `a, b = e` unpacks an edge's ends; `n in e` tests an end. g.nodes['name'] finds a node by name;
   edgeBetween(a, b) and pathEdges([a, b, c]) give edges (names or nodes).

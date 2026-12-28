@@ -37,6 +37,8 @@ def gop(op, a, b):
                 return GSet()
             raise GuessError(f"graph operator needs nodes on both sides, got {a!r} and {b!r}")
         return g.select_edges(op, a, b)
+    if op in _EDIT_SYM:
+        return gedit(op, a, b)
     if op == "like":
         if isinstance(a, Field):
             return a.like(b)
@@ -47,6 +49,43 @@ def gop(op, a, b):
         from .ranges import query
         return query(a, op, b)
     raise GuessError(f"unknown operator {op!r}")
+
+
+_EDIT_SYM = {"add_dir": "+>", "add_rdir": "<+", "add_bi": "<+>", "rm_dir": "/>", "rm_rdir": "</", "rm_bi": "</>"}
+
+
+def gedit(op, a, b):
+    """``a +> b``, ``a <+ b``, ``a <+> b`` add edges (directed, reversed, undirected) between
+    every node of a and every node of b; ``a /> b``, ``a </ b``, ``a </> b`` remove what
+    ``a -> b``, ``a <- b``, ``a <-> b`` find. Gives the new or removed edges (one edge for two
+    nodes); with sets, notes how many."""
+    from .model import note
+    sym = _EDIT_SYM[op]
+    left = [x for x in elements_of(a) if isinstance(x, Node)]
+    right = [x for x in elements_of(b) if isinstance(x, Node)]
+    if not left and not isinstance(a, (tuple, list)) or not right and not isinstance(b, (tuple, list)):
+        hint = " (for a comparison, put a space after <: x < +y)" if sym == "<+" else ""
+        raise GuessError(f"{sym} needs nodes or sets of nodes on both sides, got {a!r} and {b!r}{hint}")
+    g = (left + right)[0]._g if left or right else None
+    single = isinstance(a, Node) and isinstance(b, Node)
+    if op.startswith("rm_"):
+        out = g.remove(g.select_edges(op[3:], a, b)) if g else GSet()
+    else:
+        out, seen = GSet(), set()
+        for n1 in left:
+            for n2 in right:
+                pair = (n1._id, n2._id) if op != "add_bi" else frozenset((n1._id, n2._id))
+                if n1 is n2 and not single or pair in seen:     # sets: no self-loops, one edge per pair
+                    continue
+                seen.add(pair)
+                out.append(g.addEdge(n2, n1, True) if op == "add_rdir" else g.addEdge(n1, n2, op == "add_dir"))
+    if single and len(out) == 1:
+        return out[0]
+    word = "removed" if op.startswith("rm_") else "added"
+    out.annotation = word
+    if not single:
+        note(f"{word} {len(out)} edge{'s' * (len(out) != 1)}")
+    return out
 
 
 def ggetattr(o, name):

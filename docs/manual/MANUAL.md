@@ -1035,6 +1035,11 @@ a field from a set gives a list of values:
 (dept == 'dept3').totaldegree.avg    # ... with .avg, .sum, .min, .max, .median, .distinct
 ```
 
+`.set(...)` sets several fields at once on a node, an edge or a set, the same
+way, and gives back what it was called on, so it can end the line that makes
+it: `(dept == 'dept3').set(color=orange, size=20)`,
+`(v1 +> v2).set(freq=30, color=red)`.
+
 **Edges between sets.** The edge operators work between nodes and between sets
 of nodes:
 
@@ -1048,6 +1053,30 @@ of nodes:
 So `v1 ? g.nodes` is every edge touching v1, and
 `(dept == 'dept1') - (dept == 'dept3')` is every edge between the two
 departments.
+
+**Adding and removing edges with operators.** Put a `+` or a `/` in the arrow
+to add or remove edges:
+
+| expression | does |
+|---|---|
+| `a +> b`, `a <+ b` | adds a directed edge from a to b (from b to a) |
+| `a <+> b` | adds an undirected edge |
+| `a /> b`, `a </ b`, `a </> b` | removes what `a -> b`, `a <- b`, `a <-> b` find |
+
+Between sets they add an edge for every pair (no self-loops) and say how many,
+and they give the new or removed edges, so you can set a field at once or put
+removed edges back with `add(...)`:
+
+```python
+(v1 +> v2).freq = 30
+new = (dept == 'dept1') <+> (dept == 'dept3')
+gone = v1 </> v2
+add(gone)
+```
+
+Each add makes a new edge, even when one is there already (as `addEdge`
+does). A whole command is one undo step. `x <+ 1` is still a comparison
+(`x < +1`), and hovering one of these operators in the console never runs it.
 
 **From edges to nodes and back.** `.nodes` on a set of edges gives their
 endpoints. `.edges` on a set of nodes gives the edges touching them:
@@ -6263,7 +6292,7 @@ press *Save*; *Cancel* leaves everything as it was.
 | | Arguments left at their defaults (…) | a panel to change, add and remove a command's arguments (section 14) |
 | | Show hidden commands | show the cells for node moves and cluster lassos |
 | | Code font | the font for code: any installed font (*List installed fonts* in Chrome and Edge), or a Google Fonts link such as `https://fonts.googleapis.com/css2?family=Fira+Code`; empty is JetBrains Mono, built in |
-| | Code ligatures | draw `->`, `<->`, `>=`, `!=` as single symbols in fonts that have them; on by default |
+| | Code ligatures | draw `->`, `<->`, `>=`, `!=` as single symbols in fonts that have them, and the edge operators `+>` `<+` `<+>` `/>` `</` `</>` as ⥅ ⥆ ↔ with a plus, ↛ ↚ ↮ (the text stays as typed); on by default |
 | Assistant → Language model | Provider, Address, Model, Key | the model that helps write Gython (section 2.4) |
 
 What belongs to a graph, such as its background, label font, curved edges
@@ -7485,10 +7514,12 @@ Gython is Python 3 with these additions:
 | `field == value` (and `!=`, `<`, `>`, `<=`, `>=`, `like`) | a query: the set of matching nodes or edges |
 | `3 < field < 6`, `field in (a, b)` | the matching set (Python would give a bool or the wrong set) |
 | `set.field = value` | sets the field on every member |
+| `x.set(field=value, ...)` | sets several fields on a node, edge or set; gives back x |
 | `set.field.avg` (`.sum`, `.min`, `.max`, `.median`) | summaries of the members' values |
 | `a & b`, `a \| b`; `a and b`, `a or b`, `not a` | intersection, union and complement of sets (in an `if` test, `and`/`or`/`not` are plain Python) |
 | `print(f"... {node} ...")` | the nodes and edges in an f-string stay linked in the output |
 | `->`, `<-`, `<->`, `-`, `?` | edges between nodes or sets |
+| `+>`, `<+`, `<+>`; `/>`, `</`, `</>` | add edges between nodes or sets; remove what `->`, `<-`, `<->` find |
 | `Node rcontains x`, `roverlaps`, `rcontained` | range queries |
 | `field['state']` | values in a saved state |
 | `true`, `false` | the same as `True`, `False` |

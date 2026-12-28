@@ -69,6 +69,15 @@ def spots(session, code, more_args=True):
     while i < n:
         t = toks[i]
         a, b = off(t.start), off(t.end)
+        # +> <+ <+> /> </ </> change the graph: no widget on their < or > (as the compiler reads them)
+        adj = lambda k: k < n and toks[k].start == toks[k - 1].end   # noqa: E731
+        if t.string in "+/" and s(i + 1) == ">" and adj(i + 1):
+            i += 2
+            continue
+        if t.string == "<" and s(i + 1) in ("+", "/") and adj(i + 1) and \
+                (s(i + 2) == ">" and adj(i + 2) or not (i + 2 < n and toks[i + 2].type == tokenize.NUMBER)):
+            i += 3 if s(i + 2) == ">" and adj(i + 2) else 2
+            continue
         # edge operators: ->, <-, <->, ? (as the compiler reads them)
         if t.string == "<" and i + 1 < n and toks[i + 1].start == t.end and s(i + 1) in ("->", "-") \
                 and not (s(i + 1) == "-" and i + 2 < n and toks[i + 2].type == tokenize.NUMBER):

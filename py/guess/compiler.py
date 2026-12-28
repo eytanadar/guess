@@ -4,6 +4,8 @@ Stage 1 (tokens): the Gython infix operators are rewritten into a chained
 ``is`` comparison around a marker name, e.g. ``a->b`` becomes
 ``a is __gop_dir__ is b``. Python's own parser then gives them comparison
 precedence, which is where the original grammar (python.jjt) put them.
+The edge-editing operators +> <+ <+> (add) and /> </ </> (remove) are rewritten the same
+way (``__gop__('add_dir', a, b)``, ...); ``x <+ 1`` and ``x </ 2`` (a number after) are left alone.
 
 Stage 2 (AST):
   * marker comparisons      -> ``__gop__('dir', a, b)``
@@ -38,6 +40,12 @@ MARKERS = {
     "__gop_rdir__": "rdir",        # <-
     "__gop_bi__": "bi",            # <->
     "__gop_any__": "any",          # ?
+    "__gop_add_dir__": "add_dir",      # +>   (add edges)
+    "__gop_add_rdir__": "add_rdir",    # <+
+    "__gop_add_bi__": "add_bi",        # <+>
+    "__gop_rm_dir__": "rm_dir",        # />   (remove what -> finds)
+    "__gop_rm_rdir__": "rm_rdir",      # </
+    "__gop_rm_bi__": "rm_bi",          # </>
     "__gop_like__": "like",
     "__gop_roverlaps__": "roverlaps",
     "__gop_rcontains__": "rcontains",
@@ -45,6 +53,7 @@ MARKERS = {
     "__gop_rcontained__": "rcontained",
 }
 _MARKER_FOR = {v: k for k, v in MARKERS.items()}
+EDIT_OPS = {"add_dir", "add_rdir", "add_bi", "rm_dir", "rm_rdir", "rm_bi"}   # they change the graph
 WORD_OPS = {"like", "roverlaps", "rcontains", "rexact", "rcontained", "roverlap"}
 
 _OPEN = "([{"
@@ -136,12 +145,26 @@ def rewrite_tokens(source):
                 in_def = False
             elif s == "->" and not in_def:
                 edits.append((t.start, t.end, "dir"))
+            elif s in "+/" and nxt is not None and nxt.string == ">" and nxt.start == t.end:
+                edits.append((t.start, nxt.end, "add_dir" if s == "+" else "rm_dir"))
+                i += 2
+                continue
             elif s == "<" and nxt is not None and nxt.type == tokenize.OP and nxt.start == t.end:
+                after = toks[i + 2] if i + 2 < n else None
+                if nxt.string in "+/":
+                    kind = "add" if nxt.string == "+" else "rm"
+                    if after is not None and after.string == ">" and after.start == nxt.end:
+                        edits.append((t.start, after.end, kind + "_bi"))
+                        i += 3
+                        continue
+                    if not (after is not None and after.type == tokenize.NUMBER):   # x <+ 1 stays a comparison
+                        edits.append((t.start, nxt.end, kind + "_rdir"))
+                        i += 2
+                        continue
                 if nxt.string == "->":
                     edits.append((t.start, nxt.end, "bi"))
                     i += 2
                     continue
-                after = toks[i + 2] if i + 2 < n else None
                 if nxt.string == "-" and not (after is not None and after.type == tokenize.NUMBER):
                     edits.append((t.start, nxt.end, "rdir"))
                     i += 2
@@ -163,6 +186,13 @@ def rewrite_tokens(source):
         line = lines[srow - 1]
         lines[srow - 1] = line[:scol] + (" ** " if op == "inter" else f" is {_MARKER_FOR[op]} is ") + line[ecol:]
     return "".join(lines)
+
+
+def edits_graph(source):
+    """Whether source uses an operator that adds or removes edges (+> <+ <+> /> </ </>):
+    code run to show what it means (hover, peek) must not run these."""
+    out = rewrite_tokens(source)
+    return out is not source and any(_MARKER_FOR[op] in out for op in EDIT_OPS)
 
 
 # --------------------------------------------------------------------------

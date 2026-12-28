@@ -1319,6 +1319,13 @@ svg.tethers path { fill: none; stroke: var(--tether-color, #ff1f6b); stroke-opac
   font-family: var(--code-font, "JetBrains Mono"), var(--mono); font-variant-ligatures: none;
 }
 body.ligatures :is(.console-in .cm-content, .cell-code, .live-pop.live-list button, .cm-tooltip) { font-variant-ligatures: contextual; }
+/* the edge operators (+> </> ...; OP_GLYPHS in console.ts): the text stays as typed (copying,
+   offsets) but is hidden, and the arrow is drawn over it in the same width */
+body.ligatures .edge-op { position: relative; -webkit-text-fill-color: transparent; font-variant-ligatures: none; }
+body.ligatures .edge-op::after {
+  content: attr(data-g); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  line-height: 1; -webkit-text-fill-color: currentColor; pointer-events: none;
+}
 input[aria-label="Other code font"] { display: block; width: 100%; margin-top: 6px; box-sizing: border-box; }
 input[aria-label="Other code font"][hidden] { display: none; }
 .live-scent { display: flex; flex-direction: column; gap: 2px; }

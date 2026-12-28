@@ -66,6 +66,7 @@ def group_of(name, fn):
 EXAMPLES = [
     ("Basics", [
         ("Color nodes by a query", "(freq > 100).color = red", "select filter set attribute"),
+        ("Set several fields at once", "(dept == 'dept3').set(color=orange, size=20)\n(v1 +> v2).set(freq=30)", "set fields attributes many one line"),
         ("Nodes with a field value", "dept == 'dept3'", "query equals"),
         ("Pattern match names", "name like 'v1%'", "sql like wildcard"),
         ("Combine queries", "(dept == 'dept1') & (totaldegree > 3)", "and intersection"),
@@ -73,6 +74,8 @@ EXAMPLES = [
         ("Edges between two groups", "(dept == 'dept1') <-> (dept == 'dept3')", "undirected edges between"),
         ("Directed edges", "v1 -> g.nodes", "out edges arrow"),
         ("Any edges touching a node", "v1 ? g.nodes", "incident neighbors"),
+        ("Add edges with an operator", "v1 +> v2\n(dept == 'dept1') <+> (dept == 'dept3')", "add edge operator +> <+ <+> directed undirected connect"),
+        ("Remove edges with an operator", "v1 </> v2\n(dept == 'dept1') /> g.nodes", "remove delete edge operator /> </ </> disconnect"),
         ("Neighbors of a node", "v1.getNeighbors()", "adjacent"),
         ("Add nodes and edges", "addNode('zed', color=red)\naddEdge(zed, v1)", "create new"),
         ("Remove and restore", "remove(totaldegree == 0)\nadd(g.deleted)", "delete undo"),

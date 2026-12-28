@@ -14,6 +14,7 @@ Message types:
 Output segments: a str, or {"n": id, "t": text} (node), {"e": id, "t": text}
 (edge), or {"g": [segs...], "a": annotation} (a group).
 """
+import inspect
 import io
 import math
 import keyword
@@ -621,6 +622,10 @@ class Session:
         cur = self.system.get(name)
         hidden = ("the command " + name + "()" if cur is not None and cur[1] == "command"
                   else "Python's " + name + "()" if self._builtin_name(name) else None)
+        if not field.builtin and inspect.isfunction(getattr(Node if field.kind == NODE else Edge, name, None)):
+            # n.set is the method n.set(color=red): a field called set can't be read as n.set
+            self.emit({"type": "text", "text": f"note: the field {name} is hidden by the method .{name}(): "
+                                               f"read it with {ns}.{name}.get(x), or rename the column\n"})
         if hidden:
             # bare `match` / `round` means the command/builtin, so a data column of that name would be silently out of reach
             self.emit({"type": "text", "text": f"note: the field {name} is hidden by {hidden}: use {ns}.{name} "
@@ -2162,7 +2167,7 @@ class Session:
         """(True, value) for a side-effect-free expression (as peek allows),
         else (False, None). Prints nothing and records nothing."""
         import ast
-        if not expr or len(expr) > 400:
+        if not expr or len(expr) > 400 or compiler.edits_graph(expr):     # hovering a +> b adds nothing
             return False, None
         try:
             tree = ast.parse(expr, mode="eval")
@@ -2305,6 +2310,8 @@ class Session:
             value_items = [tuple(x) for x in info["items"]]
             if len(value_items) >= MAX_EXTRA:      # peek caps its items: evaluate fully
                 return self.table_query(expr, kind, full=True) if not _has_call(tree) else None
+        elif compiler.edits_graph(expr):
+            return {"error": "the filter can't add or remove edges (+> /> and the like)"}
         else:
             value_items = self._eval_isolated(expr)
             if isinstance(value_items, str):

@@ -609,6 +609,15 @@ class GSet(list):
             return NotImplemented
         return GSet(other) | self
 
+    def set(self, **fields):
+        """Sets several fields on every member at once (each as s.field = value would)
+        and gives back the set: (dept == 'dept1').set(color=red, size=3).
+
+        Example: ((dept == 'dept1') <+> (dept == 'dept3')).set(weight=2)"""
+        for name, value in fields.items():
+            setattr(self, name, value)
+        return self
+
     def difference(self, other):
         """The elements of this set that are not in other (order-preserving)."""
         seq = _as_seq(other)
@@ -1450,6 +1459,15 @@ class Node:
         return sorted(set(self._g.node_schema) | {"size"} | {
             k for k in type(self).__dict__ if not k.startswith("_")})
 
+    def set(self, **fields):
+        """Sets several fields at once and gives back the node:
+        addNode("zed").set(color=red, size=20).
+
+        Example: v1.set(color=red, size=20)"""
+        for name, value in fields.items():
+            setattr(self, name, value)
+        return self
+
     def __getitem__(self, state):
         from .states import element_in_state
         return element_in_state(self, state)
@@ -1608,6 +1626,15 @@ class Edge:
 
     def __repr__(self):
         return f"{self._n1._name}{'->' if self._directed else '-'}{self._n2._name}"
+
+    def set(self, **fields):
+        """Sets several fields at once and gives back the edge, so it can go on a line
+        that makes the edge: (a +> b).set(weight=3, cited=true).
+
+        Example: (v1 +> v2).set(weight=3)"""
+        for name, value in fields.items():
+            setattr(self, name, value)
+        return self
 
     def __getitem__(self, state):
         from .states import element_in_state

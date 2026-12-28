@@ -14585,6 +14585,13 @@ The same examples are searchable in the app's Help panel and command palette (Cm
 (freq > 100).color = red
 ```
 
+**Set several fields at once**
+
+```python
+(dept == 'dept3').set(color=orange, size=20)
+(v1 +> v2).set(freq=30)
+```
+
 **Nodes with a field value**
 
 ```python
@@ -14626,6 +14633,20 @@ v1 -> g.nodes
 
 ```python
 v1 ? g.nodes
+```
+
+**Add edges with an operator**
+
+```python
+v1 +> v2
+(dept == 'dept1') <+> (dept == 'dept3')
+```
+
+**Remove edges with an operator**
+
+```python
+v1 </> v2
+(dept == 'dept1') /> g.nodes
 ```
 
 **Neighbors of a node**

@@ -7,7 +7,7 @@ import { reflowDoc } from "./help";
 import { markdown } from "./dock";
 import { Compartment, EditorState, Prec, StateEffect, StateField, type Extension } from "@codemirror/state";
 import {
-  Decoration, type DecorationSet, EditorView, WidgetType, hoverTooltip, keymap, placeholder, drawSelection, tooltips, showTooltip, rectangularSelection,
+  Decoration, type DecorationSet, EditorView, MatchDecorator, ViewPlugin, type ViewUpdate, WidgetType, hoverTooltip, keymap, placeholder, drawSelection, tooltips, showTooltip, rectangularSelection,
   crosshairCursor, type Command, type Tooltip,
 } from "@codemirror/view";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
@@ -118,6 +118,7 @@ export class Console {
   private lastText: HTMLElement | null = null;
   docs: Record<string, string> = {};
   private vimMode = new Compartment();
+  private edgeOpMode = new Compartment();     // the edge operators drawn as arrows (with ligatures on)
   /** the code box's hint: demo() on a first visit, then commands suited to the graph, in turn */
   private hintComp = new Compartment();
   private hints: string[] = [];
@@ -330,6 +331,7 @@ export class Console {
     return [
       errorMarks,
       this.vimMode.of(vimOn ? vim() : []),
+      this.edgeOpMode.of(this.ligatures ? edgeOpGlyphs : []),
       history(),
       drawSelection(),
       EditorState.allowMultipleSelections.of(true),
@@ -1368,6 +1370,7 @@ export class Console {
 
   setLigatures(on: boolean) {
     document.body.classList.toggle("ligatures", on);
+    this.view.dispatch({ effects: this.edgeOpMode.reconfigure(on ? edgeOpGlyphs : []) });
     try {
       localStorage.setItem("guess.ligatures", on ? "1" : "0");
     } catch {
@@ -1672,7 +1675,9 @@ export class Console {
     let line = el("span", "code-line");
     let pos = 0;
     const recent: string[] = [];   // the last two tokens that aren't spaces
-    highlightCode(code, tree, classHighlighter, (text, classes) => {
+    const ops = edgeOps(code, tree);
+    let skip = 0;                    // the end of the edge operator drawn last
+    const put = (text: string, classes: string) => {
       const span = el("span", classes || "tok");
       if (classes && classes.includes("variableName") && this.termDoc(code.slice(0, pos), text)) {
         span.classList.add("fn");                 // an ERGM term inside a model call: its doc, not the field's values
@@ -1688,6 +1693,29 @@ export class Console {
       else if (col) line.append(codeSwatch(col, text));
       if (text.trim()) recent.splice(0, recent.length, ...recent.slice(-1), text.trim());
       pos += text.length;
+    };
+    // an edge operator (+> </> ...) is one span, so it can be drawn as one arrow; its text stays as typed
+    highlightCode(code, tree, classHighlighter, (text, classes) => {
+      while (text) {
+        if (pos < skip) {
+          const k = Math.min(text.length, skip - pos);
+          pos += k;
+          text = text.slice(k);
+          continue;
+        }
+        const op = ops.get(pos);
+        if (op) {
+          const span = edgeOpSpan(op);
+          span.dataset.from = String(pos);
+          line.append(span);
+          skip = pos + op.length;
+          continue;
+        }
+        let k = text.length;
+        for (const at of ops.keys()) if (at > pos && at < pos + k) k = at - pos;
+        put(text.slice(0, k), classes);
+        text = text.slice(k);
+      }
     }, () => {
       frag.append(line);
       line = el("span", "code-line");
@@ -2298,10 +2326,70 @@ function markColumns(line: HTMLElement, from: number, to: number) {
   }
 }
 
-/** An edge's connector as typeset: an en dash for "-", arrows for "->" and "<->". */
+/** Operators as typeset: edge connectors in output (an en dash for "-", arrows), and the
+ *  edge-editing operators drawn as arrows in code while ligatures are on. A new glyph is one row. */
+export const OP_GLYPHS: Record<string, string> = {
+  "-": "\u2013", "->": "\u2192", "<-": "\u2190", "<->": "\u2194",
+  "+>": "\u2945", "<+": "\u2946", "<+>": "\u2946\u2945",          // add: ⥅ ⥆ ⥆⥅
+  "/>": "\u219B", "</": "\u219A", "</>": "\u21AE",                 // remove: ↛ ↚ ↮
+};
+// the code font draws these itself (ligatures); the rest of the table is drawn by edgeOpSpan
+const FONT_DRAWN = new Set(["-", "->", "<-", "<->"]);
+// longest first; <+ and </ before a number stay a comparison (x <+ 1), as the compiler reads them
+const EDGE_OP_RE = new RegExp(Object.keys(OP_GLYPHS).filter((k) => !FONT_DRAWN.has(k))
+  .sort((a, b) => b.length - a.length)
+  .map((k) => k.replace(/[+/]/g, "\\$&") + (/[+/]$/.test(k) ? "(?!\\s*\\.?\\d)" : "")).join("|"), "g");
+
 function connector(c: string): string {
-  return ({ "-": "\u2013", "->": "\u2192", "<->": "\u2194", "<-": "\u2190" } as Record<string, string>)[c] ?? c;
+  return OP_GLYPHS[c] ?? c;
 }
+
+/** An edge operator in code: its text as typed, with the arrow drawn over it (style.css .edge-op). */
+function edgeOpSpan(op: string): HTMLElement {
+  const s = el("span", "tok-operator edge-op");
+  s.dataset.g = OP_GLYPHS[op];
+  s.textContent = op;
+  return s;
+}
+
+const outsideCode = (tree: ReturnType<typeof syntaxTree>, at: number) => !/String|Comment/.test(tree.resolveInner(at, 1).name);
+
+/** The edge operators in code (not in strings or comments): start offset -> operator. */
+function edgeOps(code: string, tree: ReturnType<typeof syntaxTree>): Map<number, string> {
+  return new Map([...code.matchAll(EDGE_OP_RE)].filter((m) => outsideCode(tree, m.index!)).map((m) => [m.index!, m[0]]));
+}
+
+class EdgeOpWidget extends WidgetType {
+  constructor(readonly op: string) {
+    super();
+  }
+  eq(o: EdgeOpWidget) {
+    return o.op === this.op;
+  }
+  toDOM() {
+    return edgeOpSpan(this.op);
+  }
+}
+const edgeOpMatcher = new MatchDecorator({
+  regexp: EDGE_OP_RE,
+  decorate: (add, from, to, m, view) => {
+    if (outsideCode(syntaxTree(view.state), from)) add(from, to, Decoration.replace({ widget: new EdgeOpWidget(m[0]) }));
+  },
+});
+/** The working cell's edge operators drawn as arrows; the text stays ASCII, and the cursor and
+ *  Backspace treat each as one character (atomic). Only while ligatures are on. */
+const edgeOpGlyphs = ViewPlugin.fromClass(class {
+  decos: DecorationSet;
+  constructor(v: EditorView) {
+    this.decos = edgeOpMatcher.createDeco(v);
+  }
+  update(u: ViewUpdate) {
+    this.decos = edgeOpMatcher.updateDeco(u, this.decos);
+  }
+}, {
+  decorations: (p) => p.decos,
+  provide: (p) => EditorView.atomicRanges.of((v) => v.plugin(p)?.decos ?? Decoration.none),
+});
 
 export function renderSeg(s: Seg): Node {
   if (typeof s === "string") return document.createTextNode(s);
