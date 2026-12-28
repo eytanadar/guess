@@ -93,7 +93,7 @@ modifiers shown):
 | `{"hoverText": ["css selector", "text", n?]}` | moves the cursor onto the last element matching selector and text (or the nth, from 0) |
 | `{"dragNode": ["v1", "v14"], "alt": true}` | drags a node onto another (`alt`: draws a new edge) |
 | `{"dragIntoGroup": "v128"}` | drags a node into the largest group of a different color (after `colorize(field)`, this changes its field) |
-| `{"zoom": 1}` / `{"zoom": -1}` | zooms in / out at the center |
+| `{"zoom": 1}` / `{"zoom": -1}` | zooms in / out at the center; `"steps": n` (default 12) sets how far, `"park": true` then moves the pointer off the graph |
 | `{"rightClickNode": "v128"}` / `{"rightClickOutput": "dept3"}` | opens the element menu on a node, or on linked output containing that text (then `click` an item: `#menu button:has-text("Show labels")`) |
 | `{"slide": ["css selector", 0.6], "ms": 1600}` | drags a range slider's thumb to that fraction of its track |
 

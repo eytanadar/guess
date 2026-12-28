@@ -1,0 +1,79 @@
+{
+  "title": "GUESS landing page clip: distance (silent: record with --dry-run)",
+  "output": "distance-clip.mp4",
+  "theme": "dark",
+  "viewport": [
+    1280,
+    720
+  ],
+  "zoomTyping": false,
+  "storage": {
+    "guess.codeSize": "22",
+    "guess.consoleWidth": "560",
+    "guess.tips": "[\"box\",\"ring\",\"scatter\"]"
+  },
+  "setup": [
+    {
+      "clearConsole": true
+    },
+    {
+      "css": ".cell-actions { display: none !important; }"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "distance",
+      "narration": "",
+      "pause": 0,
+      "actions": [
+        {
+          "wait": 500
+        },
+        {
+          "run": "makeSample(\"lesmis\")"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "run": "heatMap(Valjean);"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "run": "lombardiEdges();"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "run": "highest(betweenness, 5).labelvisible = true"
+        },
+        {
+          "wait": 1200
+        },
+        {
+          "run": "labelOutlines(true)"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "run": "bestLayout()"
+        },
+        {
+          "wait": 2500
+        },
+        {
+          "zoom": 1,
+          "steps": 4,
+          "park": true
+        },
+        {
+          "wait": 3000
+        }
+      ]
+    }
+  ]
+}

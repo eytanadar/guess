@@ -1,0 +1,67 @@
+{
+  "title": "GUESS landing page clip: brokers (silent: record with --dry-run)",
+  "output": "brokers-clip.mp4",
+  "theme": "dark",
+  "viewport": [
+    1280,
+    720
+  ],
+  "zoomTyping": false,
+  "storage": {
+    "guess.codeSize": "22",
+    "guess.consoleWidth": "560",
+    "guess.tips": "[\"box\",\"ring\",\"scatter\"]"
+  },
+  "setup": [
+    {
+      "clearConsole": true
+    },
+    {
+      "css": ".cell-actions { display: none !important; }"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "brokers",
+      "narration": "",
+      "pause": 0,
+      "actions": [
+        {
+          "wait": 500
+        },
+        {
+          "run": "makeSample(\"florentine\")"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "run": "betweenness >> size"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "run": "betweenness >> color(palette=\"viridis\")"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "run": "name >> label"
+        },
+        {
+          "wait": 1200
+        },
+        {
+          "zoom": 1,
+          "steps": 4,
+          "park": true
+        },
+        {
+          "wait": 3000
+        }
+      ]
+    }
+  ]
+}

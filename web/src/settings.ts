@@ -264,7 +264,7 @@ const tetherSection: Section = {
     const st = tetherStyle();
     const root = el("section", "settings-section");
     const [onRow, on] = check(tethersOn(), "Show hover lines",
-      "Join the names in the console output to their nodes and edges in the graph while you point at either (also View → Hover lines).");
+      "Join the names in the console output to their nodes and edges in the graph while you point at either (also View → Hover lines; or hold Shift while pointing).");
     const [bundleRow, bundle] = check(st.bundle, "Bundle lines", "Lines that share an end run together and fan out near the other ends.");
     const dash = el("select") as HTMLSelectElement;
     for (const d of Object.keys(DASHES)) dash.append(Object.assign(el("option", "", d) as HTMLOptionElement, { value: d }));

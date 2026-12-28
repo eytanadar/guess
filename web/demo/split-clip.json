@@ -1,0 +1,65 @@
+{
+  "title": "GUESS landing page clip: split (silent: record with --dry-run)",
+  "output": "split-clip.mp4",
+  "theme": "dark",
+  "viewport": [
+    1280,
+    720
+  ],
+  "zoomTyping": false,
+  "storage": {
+    "guess.codeSize": "22",
+    "guess.consoleWidth": "560",
+    "guess.tips": "[\"box\",\"ring\",\"scatter\"]"
+  },
+  "setup": [
+    {
+      "clearConsole": true
+    },
+    {
+      "css": ".cell-actions { display: none !important; }"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "split",
+      "narration": "",
+      "pause": 0,
+      "actions": [
+        {
+          "wait": 500
+        },
+        {
+          "run": "makeSample(\"karate\")"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "run": "louvainClusters();"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "run": "louvain_class >> color"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "run": "curvedEdges()"
+        },
+        {
+          "wait": 1600
+        },
+        {
+          "run": "club >> hull(\"hull\");"
+        },
+        {
+          "wait": 2500
+        }
+      ]
+    }
+  ]
+}

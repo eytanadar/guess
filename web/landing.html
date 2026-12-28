@@ -265,7 +265,8 @@ betweenness >> size
 betweenness >> color(palette=<span class="s">"viridis"</span>)
 name >> label</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'florentine': 15 nodes, 20 edges</span></div>
-          <img src="landing/img/g-florentine.webp" width="1280" height="720" loading="lazy" alt="The Florentine families network, with the Medici the largest and brightest node">
+          <video src="landing/img/brokers-clip.mp4" poster="landing/img/brokers-clip.webp" width="1280" height="720" muted loop playsinline controls preload="none"
+            aria-label="The commands are run one at a time on the Florentine families network: the nodes grow and brighten with betweenness, and their names appear. The Medici end up the largest and brightest node, and the view zooms in."></video>
           <p class="note">Size and color show betweenness: the Medici sit on more paths between the other families than anyone else.</p>
         </li>
         <li class="slide" id="ex-split" role="group" aria-roledescription="slide" aria-label="3 of 4: A club splits">
@@ -276,17 +277,21 @@ curvedEdges()
 club >> hull(<span class="s">"hull"</span>);</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'karate': 34 nodes, 78 edges</span></div>
           <div class="out"><span class="n"></span><span>modularity 0.4439: 4 communities</span></div>
-          <img src="landing/img/g-karate.webp" width="1280" height="720" loading="lazy" alt="Zachary's karate club colored by four Louvain communities, inside two outlines for the club's real factions">
+          <video src="landing/img/split-clip.mp4" poster="landing/img/split-clip.webp" width="1280" height="720" muted loop playsinline controls preload="none"
+            aria-label="The commands are run one at a time on Zachary's karate club: Louvain colors four communities, the edges curve, and two outlines appear around the factions the club really split into."></video>
           <p class="note">Color is what Louvain found. The two outlines are the factions the club really split into.</p>
         </li>
         <li class="slide" id="ex-distance" role="group" aria-roledescription="slide" aria-label="4 of 4: Distance">
           <div class="in"><span class="n">[4]</span><pre>makeSample(<span class="s">"lesmis"</span>)
-heatMap(g.nodes[<span class="s">"Valjean"</span>]);
-curvedEdges()
-highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">true</span></pre></div>
+heatMap(Valjean);
+lombardiEdges();
+highest(betweenness, <span class="m">5</span>).labelvisible = <span class="k">true</span>
+labelOutlines(<span class="k">true</span>)
+bestLayout()</pre></div>
           <div class="out"><span class="n">↳</span><span>loaded sample 'lesmis': 77 nodes, 254 edges</span></div>
-          <img src="landing/img/g-lesmis.webp" width="1280" height="720" loading="lazy" alt="The Les Misérables network colored by distance from Valjean, with five characters labeled">
-          <p class="note">Color is the number of steps from Valjean. The five characters with the highest betweenness are labeled.</p>
+          <video src="landing/img/distance-clip.mp4" poster="landing/img/distance-clip.webp" width="1280" height="720" muted loop playsinline controls preload="none"
+            aria-label="The commands are run one at a time on the Les Misérables network: nodes are colored by distance from Valjean, the edges become Lombardi arcs, the five characters with the highest betweenness are labeled with outlined text, bestLayout() tries several layouts and keeps the best, and the view zooms in."></video>
+          <p class="note">Color is the number of steps from Valjean. The five characters with the highest betweenness are labeled. bestLayout() tries a layout from each family, scores them, and keeps the best.</p>
         </li>
       </ul>
     </div>
@@ -548,16 +553,17 @@ louvain_class >> color</pre></div></div>
   }, { root: track, threshold: 0.6 });
   slides.forEach((sl) => io.observe(sl));
 
-  // the clip plays only while its slide is showing and on screen, never under reduced motion
-  const clip = track.querySelector("video");
+  // each clip plays only while its slide is showing and on screen, never under reduced motion
   const still = matchMedia("(prefers-reduced-motion: reduce)");
-  let clipVisible = false, clipOnScreen = false;
-  let userPaused = false;   // a pause while it was showing came from the controls: respect it
-  clip.addEventListener("pause", () => { if (clipVisible && clipOnScreen) userPaused = true; });
-  clip.addEventListener("play", () => (userPaused = false));
-  const sync = () => (clipVisible && clipOnScreen && !still.matches && !userPaused ? clip.play().catch(() => {}) : clip.pause());
-  new IntersectionObserver(([en]) => { clipOnScreen = en.isIntersecting; sync(); }, { threshold: 0.3 }).observe(clip);
-  new IntersectionObserver(([en]) => { clipVisible = en.isIntersecting; sync(); }, { root: track, threshold: 0.6 }).observe(clip.closest(".slide"));
+  for (const clip of track.querySelectorAll("video")) {
+    let clipVisible = false, clipOnScreen = false;
+    let userPaused = false;   // a pause while it was showing came from the controls: respect it
+    clip.addEventListener("pause", () => { if (clipVisible && clipOnScreen) userPaused = true; });
+    clip.addEventListener("play", () => (userPaused = false));
+    const sync = () => (clipVisible && clipOnScreen && !still.matches && !userPaused ? clip.play().catch(() => {}) : clip.pause());
+    new IntersectionObserver(([en]) => { clipOnScreen = en.isIntersecting; sync(); }, { threshold: 0.3 }).observe(clip);
+    new IntersectionObserver(([en]) => { clipVisible = en.isIntersecting; sync(); }, { root: track, threshold: 0.6 }).observe(clip.closest(".slide"));
+  }
 
   // details opens and closes itself; this only adds close-on-outside-click and Esc
   for (const menu of document.querySelectorAll(".menu")) {

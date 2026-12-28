@@ -47,6 +47,7 @@ const MAX = 60;   // more lines than this is a hairball, not a pointer
 
 export class Tethers {
   on = tethersOn();
+  private shift = false;   // Shift held: lines show even when they're off
   private style = tetherStyle();
   private svg = document.createElementNS(SVG, "svg");
   private last: Item[] | null = null;
@@ -65,6 +66,10 @@ export class Tethers {
       this.applyStyle();
       this.draw(this.last);
     });
+    const held = (down: boolean) => () => { if (this.shift !== down) { this.shift = down; this.draw(this.last); } };
+    window.addEventListener("keydown", (e) => e.key === "Shift" && held(true)());
+    window.addEventListener("keyup", (e) => e.key === "Shift" && held(false)());
+    window.addEventListener("blur", held(false));
   }
 
   private applyStyle() {
@@ -84,7 +89,7 @@ export class Tethers {
   draw(items: Item[] | null) {
     this.last = items;
     this.svg.replaceChildren();
-    if (!this.on || !items?.length) return;
+    if (!(this.on || this.shift) || !items?.length) return;
     const g = this.graph.getBoundingClientRect(), o = this.output.getBoundingClientRect();
     const r = this.renderer;
     const point = ([k, id]: Item): [number, number] | null => {

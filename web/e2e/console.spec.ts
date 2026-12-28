@@ -777,3 +777,15 @@ test("View → Panels → Saved states: a browser that follows saves, renames an
   await run(page, "saveState('three')");
   await expect(panel.locator(".tile figcaption b")).toHaveText(["final", "three"]);
 });
+
+test("holding Shift shows hover lines while they're off", async ({ page }) => {
+  await boot(page);
+  await run(page, "sortBy(degree)[-5:]");
+  await page.locator(".cell").last().locator(".cell-out [data-id]").first().hover();
+  const lines = page.locator("svg.tethers path");
+  await expect(lines).toHaveCount(0);
+  await page.keyboard.down("Shift");
+  await expect(lines).not.toHaveCount(0);
+  await page.keyboard.up("Shift");
+  await expect(lines).toHaveCount(0);
+});

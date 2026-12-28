@@ -388,10 +388,11 @@ async function act(a) {
   if (a.zoom) {
     const b = await page.locator("#graph canvas").boundingBox();
     await moveTo(b.x + b.width / 2, b.y + b.height / 2);
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < (a.steps ?? 12); i++) {
       await page.mouse.wheel(0, a.zoom > 0 ? -60 : 60);
       await sleep(40);
     }
+    if (a.park) await moveTo(b.x + b.width + 40, b.y + b.height - 40);   // off the graph, so no tooltip covers it
     return;
   }
   throw new Error(`unknown action ${JSON.stringify(a)}`);
