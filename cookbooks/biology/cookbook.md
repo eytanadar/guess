@@ -264,7 +264,7 @@ legendFor(module)
 betweenness >> size(6, 40)
 forceAtlas2Layout()
 interEdges(module).color = gray
-[(n, n.module, round(n.betweenness)) for n in highest(betweenness, 6)] >> table(columns=["protein", "module", "betweenness"])
+highest(betweenness, 6) >> table(module, betweenness, columns=["protein"], digits={"betweenness": 0})
 ```
 
 ![Seven yeast modules, sized by betweenness](img/bio-bottlenecks.png)

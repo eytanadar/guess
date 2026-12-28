@@ -822,7 +822,7 @@ across = interEdges(office)
 providence = [e for e in across if "Providence" in (e.node1.office, e.node2.office)]
 len(across), len(providence), len([e for e in providence if a15 in (e.node1, e.node2)])
 immediateImpact([a15], perNode=true)
-[(n, n.office, round(n.impact_betweenness)) for n in highest(impact_betweenness, 3)] >> table(columns=["attorney", "office", "impact on betweenness"])
+highest(impact_betweenness, 3) >> table(office, impact_betweenness, columns=["attorney", "office", "impact on betweenness"], digits={"impact_betweenness": 0})
 ```
 
 **How it works.** `interEdges(office)` is the set of ties between

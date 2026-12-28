@@ -11682,14 +11682,16 @@ the number of sides itself.
 
 Example: shapeBy(dept, order=['dept3', 'dept1'])
 
-### `table(seq=None, *more, sort=None, descending=None, docked=None, columns=None)`
+### `table(seq=None, *more, sort=None, descending=None, docked=None, columns=None, digits=None)`
 
 Opens the data table, or, after >>, prints a table in the console.
 table() opens the data table of all nodes; table(sel), table(freq > 10)
 or table(g.edges) shows just those. After >> it is an output format:
 x >> table prints x as a table in the console, x >> table(degree, dept,
 sort=degree) with those columns; x >> table(docked=true) opens the data
-table with x instead. Rows of tuples get headers from columns=.
+table with x instead. columns= names the columns and digits= rounds
+them: highest(degree, 5) >> table(city, degree, columns=["airport",
+"city", "routes"], digits=2).
 
 **Arguments**
 
@@ -11697,9 +11699,10 @@ table with x instead. Rows of tuples get headers from columns=.
 - `sort`: a field to order the rows by (largest first)
 - `descending`: false sorts smallest first
 - `docked`: true (after >>) opens the data table instead of printing
-- `columns`: headers for rows of tuples (with docked=true, the fields to show)
+- `columns`: the column headers: for rows of tuples, or for a table of fields (every column, or the fields after the first); with docked=true, the fields to show
+- `digits`: decimals for the numbers: one for every column, or {field: decimals}, e.g. digits={"betweenness": 0}
 
-Example: [(n, n.degree) for n in sel] >> table(columns=["node", "degree"])
+Example: highest(betweenness, 5) >> table(degree, betweenness, columns=["person", "ties", "betweenness"], digits=1)
 
 ## Pie nodes, borders and edge bundling
 

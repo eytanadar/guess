@@ -199,8 +199,8 @@ and draw individual routes straight when the route itself matters.
 
 ```python
 makeFromGDF("us-airports.gdf")
-[(n, n.city, n.degree, round(n.betweenness)) for n in highest(degree, 5)] >> table(columns=["airport", "city", "routes", "betweenness"])
-[(n, n.city, n.degree, round(n.betweenness)) for n in highest(betweenness, 5)] >> table(columns=["airport", "city", "routes", "betweenness"])
+highest(degree, 5) >> table(city, degree, betweenness, columns=["airport", "city", "routes", "betweenness"], digits={"betweenness": 0})
+highest(betweenness, 5) >> table(city, degree, betweenness, columns=["airport", "city", "routes", "betweenness"], digits={"betweenness": 0})
 ```
 
 **How it works.** The airports with the most routes (Atlanta, Chicago

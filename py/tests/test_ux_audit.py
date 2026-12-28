@@ -78,3 +78,17 @@ def test_piped_channel_string_offers_choices():
     s = _s()
     spot = [x for x in livecell.spots(s, 'dept >> hull("hull")') if x.get("kind") == "choice"]
     assert spot and '"ellipse"' in spot[0]["options"]
+
+
+def test_table_columns_and_digits():
+    s = _s()
+    out = []
+    s.emit = out.append
+    assert s.run('highest(degree, 2) >> table(degree, betweenness, columns=["who", "ties", "betweenness"], digits={"betweenness": 1})')
+    tbl = next(m for m in out if m.get("type") == "out")["segs"][0]["tbl"]
+    assert tbl["cols"] == ["who", "ties", "betweenness"]
+    r = tbl["rows"][0]
+    assert "." not in r[1] and len(r[2].split(".")[1]) == 1          # ints stay whole; one decimal
+    out.clear()
+    assert s.run('highest(degree, 2) >> table(degree, columns=["ties"])')
+    assert next(m for m in out if m.get("type") == "out")["segs"][0]["tbl"]["cols"] == ["node", "ties"]

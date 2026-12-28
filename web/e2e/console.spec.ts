@@ -789,3 +789,17 @@ test("holding Shift shows hover lines while they're off", async ({ page }) => {
   await page.keyboard.up("Shift");
   await expect(lines).toHaveCount(0);
 });
+
+test("the sidebar's tabs: a cookbook in Help hides under Style and is where it was on coming back", async ({ page }) => {
+  await boot(page, "/app/?cookbook=organizations");
+  const book = page.frameLocator("iframe.help-book");
+  await book.locator("h1").first().waitFor();
+  await book.locator("body").evaluate(() => scrollTo(0, 1200));
+  await page.click("[data-side=style]");
+  await expect(page.locator("#side-help")).toBeHidden();
+  await expect(page.locator("#side-style")).toBeVisible();
+  await page.click("[data-side=help]");
+  await expect(page.locator("iframe.help-book")).toBeVisible();
+  expect(await book.locator("body").evaluate(() => scrollY)).toBe(1200);
+  await expect(book.locator("header.top")).toBeHidden();             // the site's header: already in the app
+});

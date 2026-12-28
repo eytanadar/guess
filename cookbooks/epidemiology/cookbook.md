@@ -1045,7 +1045,7 @@ labelBy(name)
 fitNodesToLabels()
 rescaleLayout(2.0)                        # room between the labelled nodes
 cs = networkStability()
-[(n, round(n.strength, 2)) for n in sortBy(strength, descending=true)] >> table(columns=["symptom", "strength"])
+sortBy(strength, descending=true) >> table(strength, columns=["symptom"], digits=2)
 ```
 
 ![The PHQ-9 symptom network of 5,068 US adults: thicker lines are stronger partial correlations, redder nodes are more central](img/epi-symptoms.png)

@@ -346,7 +346,7 @@ mf >> color({true: orange, false: lightgray})
 (leader == true).style = "square"
 g.edges.color = "120,120,120,40"
 center(giantComponent())
-[(n, n.degree, round(n.diffusion, 1), round(n.eigenvector, 3), n.leader, n.mf) for n in highest(diffusion, 5)] >> table(columns=["household", "degree", "diffusion", "eigenvector", "leader", "joined"])
+highest(diffusion, 5) >> table(degree, diffusion, eigenvector, leader, mf, columns=["household", "degree", "diffusion", "eigenvector", "leader", "joined"], digits={"diffusion": 1, "eigenvector": 3})
 ```
 
 ![Village 19: households sized by diffusion centrality, orange if they joined, leaders as squares](img/econ-village.png)
@@ -1053,7 +1053,7 @@ Florentine families, as in the SNA book.
 ```python
 makeFromGDF("florentine.gdf")
 myersonValue();
-[(n, n.degree, round(n.myerson, 1), round(n.betweenness, 1)) for n in highest(myerson, 6)] >> table(columns=["family", "marriages", "Myerson value", "betweenness"])
+highest(myerson, 6) >> table(degree, myerson, betweenness, columns=["family", "marriages", "Myerson value", "betweenness"], digits={"myerson": 1, "betweenness": 1})
 ```
 
 **How it works.** With the default value, each connected pair of
@@ -1084,7 +1084,7 @@ at least $10 million in 2009; `alliances-2000.gdf` links allies in 2000
 
 ```python
 makeFromGDF("world-trade-2009.gdf")
-[(n, n.country, n.degree, round(n.pagerank, 3)) for n in highest(pagerank, 6)] >> table(columns=["state", "country", "partners", "pagerank"])
+highest(pagerank, 6) >> table(country, degree, pagerank, columns=["state", "country", "partners", "pagerank"], digits={"pagerank": 3})
 ```
 
 ```python
@@ -1152,7 +1152,7 @@ among 42 economics journals (source: Pieters & Baumgartner 2002, via
 
 ```python
 makeFromGDF("economics-journals.gdf")
-[(n, n.journal, round(n.pagerank, 3)) for n in highest(pagerank, 6)] >> table(columns=["journal", "", "pagerank"])
+highest(pagerank, 6) >> table(journal, pagerank, columns=["journal", "", "pagerank"], digits={"pagerank": 3})
 ```
 
 ```python
@@ -1288,13 +1288,13 @@ addNodeField("reach", DOUBLE, 0);
 for n in inds:
     n.supplies = sum(e.share for e in n.getOutEdges())
     n.reach = float(L[at[n]].sum() - 1)
-[(n, n.industry, round(n.supplies, 2), round(n.reach, 2)) for n in highest(reach, 6)] >> table(columns=["code", "industry", "direct", "with knock-on"])
+highest(reach, 6) >> table(industry, supplies, reach, columns=["code", "industry", "direct", "with knock-on"], digits={"supplies": 2, "reach": 2})
 ```
 
 ```python
 addNodeField("oil", DOUBLE, 0);
 for n in inds: n.oil = float(10 * L[at[n211], at[n]])
-[(n, n.industry, round(n.oil, 2)) for n in highest(oil, 6)] >> table(columns=["code", "industry", "price rise %"])
+highest(oil, 6) >> table(industry, oil, columns=["code", "industry", "price rise %"], digits={"oil": 2})
 ```
 
 ```python

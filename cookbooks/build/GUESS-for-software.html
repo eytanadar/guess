@@ -534,7 +534,7 @@ depend on?
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> g.nodes:</span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    ca, ce <span class="op">=</span> n.indegree, n.outdegree</span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    n.instability <span class="op">=</span> ce <span class="op">/</span> (ca <span class="op">+</span> ce) <span class="cf">if</span> ca <span class="op">+</span> ce <span class="cf">else</span> <span class="dv">0</span></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>[(n, n.indegree, n.outdegree, <span class="bu">round</span>(n.instability, <span class="dv">2</span>)) <span class="cf">for</span> n <span class="kw">in</span> highest(indegree, <span class="dv">5</span>)] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;module&quot;</span>, <span class="st">&quot;indegree&quot;</span>, <span class="st">&quot;outdegree&quot;</span>, <span class="st">&quot;instability&quot;</span>])</span></code></pre></div>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>highest(indegree, <span class="dv">5</span>) <span class="op">&gt;&gt;</span> table(indegree, outdegree, instability, columns<span class="op">=</span>[<span class="st">&quot;module&quot;</span>], digits<span class="op">=</span>{<span class="st">&quot;instability&quot;</span>: <span class="dv">2</span>})</span></code></pre></div>
 <p><strong>How it works.</strong> <code>indegree</code> counts the
 modules that import a module (its <em>afferent coupling</em>, in Robert
 Martin’s terms) and <code>outdegree</code> the modules it imports

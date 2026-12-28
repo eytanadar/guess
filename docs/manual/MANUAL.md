@@ -177,10 +177,10 @@ There are several ways in:
   it shows, in turn, short commands that work on the graph you have open,
   using its own fields and names: `club >> color` on the karate club,
   `plotHistogram(freq)` on the sample graph.
-- **Help → Help and examples** (or **F1**) opens a panel with two tabs. *Commands &
-  examples* is a searchable list of every command and a set of worked
-  examples; click an example to put it in the console. *Mouse & gestures*
-  explains, with pictures, everything the mouse does.
+- **Help → Help and examples** (or **F1**) opens a panel with four tabs. *Commands* is a searchable list of every
+  command and a set of worked examples; click an example to put it in the
+  console. *Gestures* explains, with pictures, everything the mouse does.
+  *Cookbooks* and *Manual* open those books beside the graph.
 - **Search** (or **Cmd/Ctrl+K**) is a command palette. Type a few letters to
   find commands, examples, menu actions, nodes and fields.
 

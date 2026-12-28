@@ -66,7 +66,7 @@ food-web picture.
 makeNicheModel(40, 0.12, seed=1)
 trophicLevels()
 [(grp[0].role, len(grp)) for grp in groupBy(role)] >> table(columns=["role", "species"])
-[(n, round(n.trophic, 2), n.role, n.indegree, n.outdegree, round(n.omnivory, 2)) for n in highest(trophic, 3)] >> table(columns=["species", "trophic", "role", "prey", "predators", "omnivory"])
+highest(trophic, 3) >> table(trophic, role, indegree, outdegree, omnivory, columns=["species", "trophic", "role", "prey", "predators", "omnivory"], digits={"trophic": 2, "omnivory": 2})
 ```
 
 **How it works.** `role` classifies species as *basal* (eats nothing in

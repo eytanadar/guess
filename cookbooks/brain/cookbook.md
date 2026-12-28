@@ -419,7 +419,7 @@ d = lesion([v for v in g.nodes if v.region == "Hippocampus"])
 g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in gray
 g.nodes.size = 16
 lesion_effect >> color
-[(v, round(v.lesion_effect, 2)) for v in lowest(lesion_effect, 3)] >> table(columns=["region", "lesion effect"])
+lowest(lesion_effect, 3) >> table(lesion_effect, columns=["region", "lesion effect"], digits=2)
 d = lesion([v for v in g.nodes if v.region == "Amygdala"], measure="spe")
 ```
 

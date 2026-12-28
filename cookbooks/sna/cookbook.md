@@ -149,7 +149,7 @@ disagree.
 
 ```python
 makeFromGDF("karate.gdf")
-[(n, n.degree, round(n.betweenness, 1), round(n.eigenvector, 3)) for n in highest(betweenness, 5)] >> table(columns=["member", "degree", "betweenness", "eigenvector"])
+highest(betweenness, 5) >> table(degree, betweenness, eigenvector, columns=["member"], digits={"betweenness": 1, "eigenvector": 3})
 ```
 
 **How it works.** Each measure models a different idea of importance.
@@ -300,7 +300,7 @@ index you choose.
 makeFromGDF("florentine.gdf")
 dominance()
 rankIntervals();
-[(n, n.rank_best, n.rank_worst, n.rank_expected, n.dominates, n.dominated_by) for n in lowest(rank_expected, 15)] >> table(columns=["family", "best", "worst", "expected", "dominates", "dominated by"])
+lowest(rank_expected, 15) >> table(rank_best, rank_worst, rank_expected, dominates, dominated_by, columns=["family", "best", "worst", "expected", "dominates", "dominated by"])
 dominates >> color(lightgray, red)
 ```
 
@@ -314,7 +314,7 @@ others):
 flowBetweenness();
 loadCentrality();
 gilSchmidt();
-[(n, n.rank_best, n.rank_worst, n.flowbet, round(n.load, 1), round(n.gilschmidt, 2)) for n in highest(flowbet, 6)] >> table(columns=["family", "best", "worst", "flow betweenness", "load", "Gil-Schmidt"])
+highest(flowbet, 6) >> table(rank_best, rank_worst, flowbet, load, gilschmidt, columns=["family", "best", "worst", "flow betweenness", "load", "Gil-Schmidt"], digits={"load": 1, "gilschmidt": 2})
 ```
 
 **How it works.** A family dominates another when it is also married into
@@ -374,9 +374,9 @@ local reach, local brokerage, the power of a group.
 makeFromGDF("karate.gdf")
 centralization(degree), centralization(betweenness), centralization(closeness)
 reachCentrality(2)
-[(n, round(n.reach, 2)) for n in highest(reach, 3)] >> table(columns=["member", "reach"])
+highest(reach, 3) >> table(reach, columns=["member"], digits=2)
 kBetweenness(2)
-[(n, round(n.kbetweenness), round(n.betweenness)) for n in highest(kbetweenness, 4)] >> table(columns=["member", "kbetweenness", "betweenness"])
+highest(kbetweenness, 4) >> table(kbetweenness, betweenness, columns=["member"], digits=0)
 groupCentrality([m1, m34])
 ```
 
@@ -411,9 +411,9 @@ for who in ["A", "B", "C", "D", "E"]:
 for u, v in [("A", "B"), ("B", "C"), ("C", "D"), ("D", "E")]:
     addEdge(u, v)
 powerCentrality(0.3).limit                # |beta| must stay below this, 0.58
-[(n, round(n.power, 2)) for n in g.nodes] >> table(columns=["node", "power"])
+g.nodes >> table(power, columns=["node"], digits=2)
 powerCentrality(-0.3)
-[(n, round(n.power, 2)) for n in g.nodes] >> table(columns=["node", "power"])
+g.nodes >> table(power, columns=["node"], digits=2)
 ```
 
 With β = 0.3 the middle, C, is the most central (1.26). With β = −0.3, B
@@ -1082,8 +1082,8 @@ busy hubs themselves.
 
 ```python
 makeFromGDF("karate.gdf")
-[(n, round(n.bridging, 1), n.degree) for n in highest(bridging, 3)] >> table(columns=["member", "bridging", "degree"])
-[(n, round(n.betweenness, 1), n.degree) for n in highest(betweenness, 3)] >> table(columns=["member", "betweenness", "degree"])
+highest(bridging, 3) >> table(bridging, degree, columns=["member"], digits={"bridging": 1})
+highest(betweenness, 3) >> table(betweenness, degree, columns=["member"], digits={"betweenness": 1})
 bridging >> color(lightgray, red)
 ```
 
@@ -1491,7 +1491,7 @@ gives up the plain-language labels. `roleClusters` groups people by it:
 ```python
 roleClusters(3)
 role_class >> color
-[(n, round(n.similarity, 2)) for n in similarTo(m34, method="role", count=3)] >> table(columns=["member", "similarity"])
+similarTo(m34, method="role", count=3) >> table(similarity, columns=["member"], digits=2)
 ```
 
 It agrees with RolX that most of the club is ordinary (29 members), but
@@ -1554,7 +1554,7 @@ for who in ["ceo", "ops", "sales", "ann", "bob", "cat", "dan", "eve"]:
     addNode(who)
 for boss, staff in [("ceo", "ops"), ("ceo", "sales"), ("ops", "ann"), ("ops", "bob"), ("sales", "cat"), ("sales", "dan"), ("sales", "eve")]:
     addDirectedEdge(boss, staff)
-[(n, round(n.rege, 2)) for n in rege(ann)] >> table(columns=["person", "rege"])
+[(n, round(n.rege, 2)) for n in rege(ann)] >> table(columns=["person", "rege"])   # rege is also the command's name, so a loop
 hierarchicalClusters("rege", count=3)
 ```
 
@@ -5565,7 +5565,7 @@ makeFromGDF("florentine.gdf")
 kkLayout()
 name >> label
 heatMap(Medici)
-[(n, n.degree, round(n.betweenness, 1), round(n.constraint, 2)) for n in highest(betweenness, 4)] >> table(columns=["family", "degree", "betweenness", "constraint"])
+highest(betweenness, 4) >> table(degree, betweenness, constraint, columns=["family"], digits={"betweenness": 1, "constraint": 2})
 ```
 
 The heat map colors families by marriage distance from the Medici. Eleven

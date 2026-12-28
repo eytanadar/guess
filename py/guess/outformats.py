@@ -508,7 +508,13 @@ def _records(recs, fields, sort_name, descending, rows):
     return _table(cols, rws[:rows], rest=[x for r in recs[rows:] for x in r.values() if isinstance(x, (Node, Edge))])
 
 
-def table(ctx, fields=None, sort=None, descending=None, rows=TABLE_ROWS, docked=False, columns=None, **_):
+def _digits(digits, name=None):
+    """How a number in a column prints: digits= is decimals for every column, or {field: decimals}."""
+    d = digits.get(name) if isinstance(digits, dict) else digits
+    return lambda x: _cell(f"{x:.{int(d)}f}") if d is not None and isinstance(x, float) else _cell(x)
+
+
+def table(ctx, fields=None, sort=None, descending=None, rows=TABLE_ROWS, docked=False, columns=None, digits=None, **_):
     v, kind = ctx.value, ctx.kind
     from .statrows import rows_of
     stat = rows_of(v)
@@ -576,7 +582,9 @@ def table(ctx, fields=None, sort=None, descending=None, rows=TABLE_ROWS, docked=
         # rows of equal length, e.g. [(node, node, score), ...]
         n = len(v[0])
         names = [str(c) for c in columns][:n] if columns else []
-        return _table(names + [str(i + 1) for i in range(len(names), n)], [[_cell(x) for x in r] for r in v[:rows]])
+        heads = names + [str(i + 1) for i in range(len(names), n)]
+        fmt = [_digits(digits, h) for h in heads]
+        return _table(heads, [[_digits(None)(x) if isinstance(x, (Node, Edge)) else f(x) for f, x in zip(fmt, r)] for r in v[:rows]])
     if isinstance(v, (list, tuple)) and v and kind == "other":
         return _table(["value"], [[_cell(x)] for x in v[:rows]])
     if isinstance(v, dict):                      # any dict, with or without nodes and edges: key / value
@@ -606,14 +614,19 @@ def table(ctx, fields=None, sort=None, descending=None, rows=TABLE_ROWS, docked=
             if not names:
                 names = ["degree"] if is_node else (["weight"] if "weight" in schema else [])
         first = "node" if is_node else "edge"
+        fmt = [_digits(digits, n) for n in names]
         rws, keys = [], []
         for x in items:
-            rws.append([_cell(x)] + [_cell(_read(x, n)) for n in names])
+            rws.append([_cell(x)] + [f(_read(x, n)) for f, n in zip(fmt, names)])
             keys.append(_read(x, sort_name) if sort_name else None)
         if sort_name:
             rws = _sorted_rows(rws, keys, sort_name, True if descending is None else bool(descending))
         rest = items[rows:]
-        return _table([first] + names, rws[:rows], ann=_ann(v), rest=rest)
+        heads = [first] + names
+        if columns:   # headers: for every column, or for the fields after the node column
+            c = [str(h) for h in columns]
+            heads = c[:len(heads)] + heads[len(c):] if len(c) != len(names) else [first] + c
+        return _table(heads, rws[:rows], ann=_ann(v), rest=rest)
     return None
 
 

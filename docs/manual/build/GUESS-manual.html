@@ -760,11 +760,11 @@ work on the graph you have open, using its own fields and names:
 <code>club &gt;&gt; color</code> on the karate club,
 <code>plotHistogram(freq)</code> on the sample graph.</p></li>
 <li><p><strong>Help → Help and examples</strong> (or
-<strong>F1</strong>) opens a panel with two tabs. <em>Commands &amp;
-examples</em> is a searchable list of every command and a set of worked
-examples; click an example to put it in the console. <em>Mouse &amp;
-gestures</em> explains, with pictures, everything the mouse
-does.</p></li>
+<strong>F1</strong>) opens a panel with four tabs. <em>Commands</em> is
+a searchable list of every command and a set of worked examples; click
+an example to put it in the console. <em>Gestures</em> explains, with
+pictures, everything the mouse does. <em>Cookbooks</em> and
+<em>Manual</em> open those books beside the graph.</p></li>
 <li><p><strong>Search</strong> (or <strong>Cmd/Ctrl+K</strong>) is a
 command palette. Type a few letters to find commands, examples, menu
 actions, nodes and fields.</p>
@@ -22161,14 +22161,16 @@ the most common first), “count”, “value” (dept2 before dept10), “text�
 count)</li>
 </ul>
 <p>Example: shapeBy(dept, order=[‘dept3’, ‘dept1’])</p>
-<h3 id="tableseqnone-more-sortnone-descendingnone-dockednone-columnsnone"><code>table(seq=None, *more, sort=None, descending=None, docked=None, columns=None)</code></h3>
+<h3 id="tableseqnone-more-sortnone-descendingnone-dockednone-columnsnone-digitsnone"><code>table(seq=None, *more, sort=None, descending=None, docked=None, columns=None, digits=None)</code></h3>
 <p>Opens the data table, or, after &gt;&gt;, prints a table in the
 console. table() opens the data table of all nodes; table(sel),
 table(freq &gt; 10) or table(g.edges) shows just those. After &gt;&gt;
 it is an output format: x &gt;&gt; table prints x as a table in the
 console, x &gt;&gt; table(degree, dept, sort=degree) with those columns;
-x &gt;&gt; table(docked=true) opens the data table with x instead. Rows
-of tuples get headers from columns=.</p>
+x &gt;&gt; table(docked=true) opens the data table with x instead.
+columns= names the columns and digits= rounds them: highest(degree, 5)
+&gt;&gt; table(city, degree, columns=[“airport”, “city”, “routes”],
+digits=2).</p>
 <p><strong>Arguments</strong></p>
 <ul>
 <li><code>seq</code>: the nodes or edges to show (default: all nodes);
@@ -22177,11 +22179,14 @@ after &gt;&gt;, the first column (a field)</li>
 <li><code>descending</code>: false sorts smallest first</li>
 <li><code>docked</code>: true (after &gt;&gt;) opens the data table
 instead of printing</li>
-<li><code>columns</code>: headers for rows of tuples (with docked=true,
-the fields to show)</li>
+<li><code>columns</code>: the column headers: for rows of tuples, or for
+a table of fields (every column, or the fields after the first); with
+docked=true, the fields to show</li>
+<li><code>digits</code>: decimals for the numbers: one for every column,
+or {field: decimals}, e.g. digits={“betweenness”: 0}</li>
 </ul>
-<p>Example: [(n, n.degree) for n in sel] &gt;&gt; table(columns=[“node”,
-“degree”])</p>
+<p>Example: highest(betweenness, 5) &gt;&gt; table(degree, betweenness,
+columns=[“person”, “ties”, “betweenness”], digits=1)</p>
 <h2 id="pie-nodes-borders-and-edge-bundling">Pie nodes, borders and edge
 bundling</h2>
 <h3 id="borderbyfield-width2.5"><code>borderBy(field, width=2.5)</code></h3>

@@ -366,13 +366,15 @@ def install(session):
 
     # ---- data table ---------------------------------------------------------------
     @cmd
-    def table(seq=None, *more, sort=None, descending=None, docked=None, columns=None):
+    def table(seq=None, *more, sort=None, descending=None, docked=None, columns=None, digits=None):
         """Opens the data table, or, after >>, prints a table in the console.
         table() opens the data table of all nodes; table(sel), table(freq > 10)
         or table(g.edges) shows just those. After >> it is an output format:
         x >> table prints x as a table in the console, x >> table(degree, dept,
         sort=degree) with those columns; x >> table(docked=true) opens the data
-        table with x instead. Rows of tuples get headers from columns=.
+        table with x instead. columns= names the columns and digits= rounds
+        them: highest(degree, 5) >> table(city, degree, columns=["airport",
+        "city", "routes"], digits=2).
 
         Arguments:
             seq         the nodes or edges to show (default: all nodes); after >>,
@@ -380,10 +382,13 @@ def install(session):
             sort        a field to order the rows by (largest first)
             descending  false sorts smallest first
             docked      true (after >>) opens the data table instead of printing
-            columns     headers for rows of tuples (with docked=true, the
-                        fields to show)
+            columns     the column headers: for rows of tuples, or for a table of
+                        fields (every column, or the fields after the first);
+                        with docked=true, the fields to show
+            digits      decimals for the numbers: one for every column, or
+                        {field: decimals}, e.g. digits={"betweenness": 0}
 
-        Example: [(n, n.degree) for n in sel] >> table(columns=["node", "degree"])"""
+        Example: highest(betweenness, 5) >> table(degree, betweenness, columns=["person", "ties", "betweenness"], digits=1)"""
         if seq is None or isinstance(seq, (Field, str)):
             fields = [seq, *more] if seq is not None else list(more)
             opts = {"sort": sort} if sort is not None else {}
@@ -393,6 +398,8 @@ def install(session):
                 opts["docked"] = docked
             if columns is not None:
                 opts["columns"] = columns
+            if digits is not None:
+                opts["digits"] = digits
             if seq is None and not fields and not opts:
                 session.emit({"type": "table", "kind": "n", "ids": None})
                 return

@@ -86,9 +86,10 @@ body { padding: 10px 12px !important; font-size: 15px !important; }
 .guess-run { display: flex; gap: 6px; justify-content: flex-end; align-items: center; margin: -6px 0 12px; font: 12px system-ui, sans-serif; }
 .guess-run button { font: inherit; padding: 3px 10px; border: 1px solid #b9c0c9; border-radius: 6px; background: #fff; color: #1d1f23; cursor: pointer; }
 .guess-run button.go { background: #1f4e8c; border-color: #1f4e8c; color: #fff; }
-.guess-run .ran { color: #2e7d32; }`;
+.guess-run .ran { color: #2e7d32; }
+header.top, .skip, .open-in { display: none !important; }   /* the site's header and Open in GUESS: already in the app */`;
 /** The manual's site header and table of contents: the panel's outline replaces them. */
-const MANUAL_CSS = BOOK_CSS + "\nheader.top, .skip, nav#TOC { display: none !important; }";
+const MANUAL_CSS = BOOK_CSS + "\nnav#TOC { display: none !important; }";
 
 /** Recipes matching a search, best first. */
 export function searchRecipes(q: string, recipes: Recipe[], limit = 8): Recipe[] {
@@ -344,7 +345,7 @@ export class HelpPanel {
     });
     // two kinds of help: the language (commands, examples) and the mouse (gestures)
     this.tabs.setAttribute("role", "tablist");
-    for (const [id, label] of [["commands", "Commands & examples"], ["gestures", "Mouse & gestures"], ["cookbooks", "Cookbooks"], ["manual", "Manual"]]) {
+    for (const [id, label] of [["commands", "Commands"], ["gestures", "Gestures"], ["cookbooks", "Cookbooks"], ["manual", "Manual"]]) {
       const b = el("button", "", label);
       b.dataset.tab = id;
       b.setAttribute("role", "tab");
@@ -362,9 +363,11 @@ export class HelpPanel {
   /** tabs clicked so far: one clicked while the first show() was loading wins over its default */
   private tabPicks = 0;
   async show(topic: string | null = null) {
-    const picks = this.tabPicks;
+    const shown = this.rendered, picks = this.tabPicks;
     if (!this.index) [this.index, this.recipes] = await Promise.all([this.load(), loadRecipes()]);
-    if (!topic && this.tabPicks !== picks) return this.render();
+    if (!topic && this.tabPicks !== picks) return this.render();   // a tab picked while it loaded
+    // back to Help from another tab: as it was left; a book keeps its place, the commands list refreshes
+    if (!topic && shown) return this.current === null ? this.render() : undefined;
     this.current = topic;
     if (topic) this.search.value = "";
     this.render();
@@ -376,7 +379,10 @@ export class HelpPanel {
     this.index = null;
   }
 
+  private rendered = false;
+
   private render(): void {
+    this.rendered = true;
     const gestures = !!this.current?.startsWith("gestures");
     const cookbook = !!this.current?.startsWith("cookbook");
     const manual = !!this.current?.startsWith("manual");

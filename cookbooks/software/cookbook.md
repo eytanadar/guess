@@ -203,7 +203,7 @@ addNodeField("instability", DOUBLE, 0)
 for n in g.nodes:
     ca, ce = n.indegree, n.outdegree
     n.instability = ce / (ca + ce) if ca + ce else 0
-[(n, n.indegree, n.outdegree, round(n.instability, 2)) for n in highest(indegree, 5)] >> table(columns=["module", "indegree", "outdegree", "instability"])
+highest(indegree, 5) >> table(indegree, outdegree, instability, columns=["module"], digits={"instability": 2})
 ```
 
 **How it works.** `indegree` counts the modules that import a module (its
