@@ -3529,7 +3529,7 @@ code:</p>
 <span id="cb69-2"><a href="#cb69-2" aria-hidden="true" tabindex="-1"></a>Node.shares <span class="op">=</span> <span class="st">&#39;&#39;</span>                    <span class="co"># or give each node its own list of values</span></span>
 <span id="cb69-3"><a href="#cb69-3" aria-hidden="true" tabindex="-1"></a>v1.shares <span class="op">=</span> [<span class="dv">12</span>, <span class="dv">21</span>, <span class="dv">12</span>]</span>
 <span id="cb69-4"><a href="#cb69-4" aria-hidden="true" tabindex="-1"></a>pieChart(shares, labels<span class="op">=</span>[<span class="st">&#39;A&#39;</span>, <span class="st">&#39;B&#39;</span>, <span class="st">&#39;C&#39;</span>])</span>
-<span id="cb69-5"><a href="#cb69-5" aria-hidden="true" tabindex="-1"></a>pieNeighbors(dept)                  <span class="co"># a pie of the neighbors&#39; departments (also View → Nodes as pies)</span></span>
+<span id="cb69-5"><a href="#cb69-5" aria-hidden="true" tabindex="-1"></a>pieNeighbors(dept)                  <span class="co"># a pie of the neighbors&#39; departments (also Groups → Neighbors as pies)</span></span>
 <span id="cb69-6"><a href="#cb69-6" aria-hidden="true" tabindex="-1"></a>removePies()</span>
 <span id="cb69-7"><a href="#cb69-7" aria-hidden="true" tabindex="-1"></a>dept <span class="op">&gt;&gt;</span> bundle                      <span class="co"># bundle edges that run between the same groups</span></span>
 <span id="cb69-8"><a href="#cb69-8" aria-hidden="true" tabindex="-1"></a>removeBundles()</span></code></pre></div>
@@ -7690,11 +7690,12 @@ same from code</td>
 <td>View → Hover lines</td>
 <td>while hovering, also draw lines joining the names in the console
 output, and chart marks (bars, slices, dots, ribbons), to their nodes
-and edges in the graph (off until you turn it on; remembered). Pointing
-at a bar joins it to its nodes; pointing at a node joins it to the bar
-that holds it. Lines sharing an end are bundled; Edit → Settings →
-Appearance → Hover lines sets bundling, the line (dashed, dotted, solid,
-dash-dot), its width and color</td>
+and edges in the graph (off until you turn it on; remembered; holding
+Shift shows them while it is held). Pointing at a bar joins it to its
+nodes; pointing at a node joins it to the bar that holds it. Lines
+sharing an end are bundled; Edit → Settings → Appearance → Hover lines
+sets bundling, the line (dashed, dotted, solid, dash-dot), its width and
+color</td>
 </tr>
 </tbody>
 </table>
