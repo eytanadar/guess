@@ -1554,7 +1554,7 @@ for who in ["ceo", "ops", "sales", "ann", "bob", "cat", "dan", "eve"]:
     addNode(who)
 for boss, staff in [("ceo", "ops"), ("ceo", "sales"), ("ops", "ann"), ("ops", "bob"), ("sales", "cat"), ("sales", "dan"), ("sales", "eve")]:
     addDirectedEdge(boss, staff)
-[(n, round(n.rege, 2)) for n in rege(ann)] >> table(columns=["person", "rege"])   # rege is also the command's name, so a loop
+rege(ann) >> table(rege_score, digits=2)
 hierarchicalClusters("rege", count=3)
 ```
 

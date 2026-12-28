@@ -32,6 +32,8 @@ export interface ConsoleHost {
   /** Run code; `cell` is the console cell number it belongs to. */
   run(code: string, cell: number, quiet?: boolean): Promise<boolean>;
   completions(text: string): Promise<{ prefix: string; items: string[] }>;
+  /** every node name in the graph (a node argument's search) */
+  nodeNames?(): string[];
   /** Hovering a documented name in an executed cell. */
   doc(name: string | null, ev: MouseEvent | null): void;
   interrupt(): void;
@@ -1511,6 +1513,7 @@ export class Console {
       palette: (text) => (/^['"]/.test(text) ? paletteCss(text) : null),
       setArg: (at, name, value) => void this.liveSetArg(at, name, value),
       onClose: () => this.holdScroll(null),
+      nodeNames: this.host.nodeNames,
     });
   }
 

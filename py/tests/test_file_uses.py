@@ -96,7 +96,7 @@ def test_tlp(tmp_path):
     ok(s, f"makeFromTLP({str(tmp_path / 'g.tlp')!r})")
     assert val(s, "len(g.nodes), len(g.edges)") == (3, 2)
     assert val(s, "[n.label for n in sortBy(g.nodes, Node.name)]") == ["zero", "1", 'two "quoted"']
-    assert val(s, "n1.x, n1.y, n1.score, n0.subgraph, n2.subgraph") == (100.0, -150.0, 1.5, "left", None)
+    assert val(s, "n1.x, n1.y, n1.score, n0.tlp_subgraph, n2.tlp_subgraph") == (100.0, -150.0, 1.5, "left", None)
     assert val(s, "'viewShape' in g.node_schema") is False
     (tmp_path / "cut.tlp").write_text('(tlp "2.3" (nodes 0..2)')
     assert not s.run(f"makeFromTLP({str(tmp_path / 'cut.tlp')!r})")

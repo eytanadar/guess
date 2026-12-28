@@ -85,7 +85,7 @@ def test_pdb_contact_network():
     assert len(s.graph.nodes) == 76
     assert ev(s, "len(kind == 'chain')") == 75 and ev(s, "len(kind == 'contact')") > 100
     assert ev(s, "MET1.structure") == "strand" and ev(s, "MET1.aa") == "M"
-    assert ev(s, "max(e.distance for e in (kind == 'contact'))") < 8
+    assert ev(s, "max(e.angstroms for e in (kind == 'contact'))") < 8
     assert s.run(f"makeFromPDB({str(pdb)!r}, cutoff=6)")
     fewer = ev(s, "len(kind == 'contact')")
     assert s.run(f"makeFromFile({str(pdb)!r})") and ev(s, "len(kind == 'contact')") > fewer

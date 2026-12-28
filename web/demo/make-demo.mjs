@@ -292,7 +292,7 @@ async function drag(from, to, { alt = false, ms = 1100 } = {}) {
 async function act(a) {
   if (a.focus !== undefined) return focus(a.focus, a.scale);
   // everything but waiting and typing happens zoomed out: pointing at output shows what it lights up in the graph
-  const keep = ["run", "wait", "caption", "title", "typeKeys", "key"].some((k) => a[k] !== undefined);
+  const keep = ["run", "wait", "caption", "title", "typeKeys", "key", "keyDown", "keyUp"].some((k) => a[k] !== undefined);
   if (!keep) await focus(null);
   if (a.run !== undefined) return runCode(a.run, a.visible !== false, a.quiet ?? />>\s*table/.test(a.run));
   if (a.wait !== undefined) return sleep(a.wait);
@@ -349,6 +349,8 @@ async function act(a) {
     return page.locator(a.fill[0]).first().pressSequentially(a.fill[1], { delay: 40 });
   }
   if (a.key) return page.keyboard.press(a.key);
+  if (a.keyDown) return page.keyboard.down(a.keyDown);   // held until keyUp (or the end): Shift shows hover lines
+  if (a.keyUp) return page.keyboard.up(a.keyUp);
   if (a.typeKeys) return page.keyboard.type(a.typeKeys, { delay: 70 });
   if (a.hoverNode) {
     const [x, y] = await nodeXY(a.hoverNode);

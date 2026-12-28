@@ -46,7 +46,7 @@ def test_last_cell_offers_the_alternatives():
                        ('bundleEdges(method="fdeb")', '"mingle"'), ("similarTo(v1, method='role')", "'regular'"),
                        ("spanningTree(weight='weight')", "'weight'")]:
         sp = [x for x in spots(s, code) if x["kind"] == "choice"]
-        assert sp and want in sp[0]["options"], (code, sp)
+        assert any(want in x["options"] for x in sp), (code, sp)
 
 
 def test_fields_offer_the_other_fields():

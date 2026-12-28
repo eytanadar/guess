@@ -326,6 +326,26 @@ test("the click tools are icon buttons with names for search and screen readers"
   await expect(page.locator(".palette-item").first()).toContainText("Heat");
 });
 
+test("a node argument searches all the node names", async ({ page }) => {
+  await boot(page);
+  const code = () => page.locator(".cell").last().locator(".cell-code");
+  await run(page, "heatMap(v1);");
+  // Shift while hovering a node in the code: its hover line
+  await code().getByText("v1").hover();
+  await page.keyboard.down("Shift");
+  await expect(page.locator("svg.tethers path")).toHaveCount(1);
+  await page.keyboard.up("Shift");
+  await expect(page.locator("svg.tethers path")).toHaveCount(0);
+  await code().locator(".live-val", { hasText: "v1" }).click();
+  const pop = page.locator(".live-pop");
+  await expect(pop.getByRole("option", { name: "v1", exact: true })).toBeVisible();
+  expect(await pop.getByRole("option").count()).toBe(31);            // the 30 best connected, and v1 itself
+  await page.keyboard.type("v40");
+  await expect(pop.getByRole("option")).toHaveText(["v40", "v400", "v401", "v402"]);
+  await page.keyboard.press("Enter");
+  await expect(code()).toHaveText("heatMap(v40);");
+});
+
 test("the last cell's values change through widgets, replacing the cell in place", async ({ page }) => {
   await boot(page);
   const cells = page.locator(".cell");

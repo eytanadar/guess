@@ -909,7 +909,7 @@ around 0.1 to 0.5.
 Before the ban on gatherings, each case infected 1.39 people on average:
 the outbreak was growing. After, 0.54: it was shrinking. Throughout, most
 cases infected no one and a fifth caused nine in ten infections.
-`offspring` also stores the counts in the `offspring` field and charts
+`offspring` also stores the counts in the `offspring_count` field and charts
 them.
 
 **Pitfalls.**
@@ -1231,7 +1231,7 @@ whoever infected them?
 ```python
 makeFromCSV("outbreak-transmissions-SIMULATED.csv", "outbreak-cases-SIMULATED.csv", directed=true)
 o = offspring(show=False)
-{"R": round(o.R, 2), "infector's offspring": round(g.edges.node1.offspring.avg, 1)} >> table
+{"R": round(o.R, 2), "infector's offspring": round(g.edges.node1.offspring_count.avg, 1)} >> table
 ```
 
 A typical case infected 0.88 people (R over the whole outbreak). The

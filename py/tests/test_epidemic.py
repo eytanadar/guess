@@ -65,7 +65,7 @@ def test_offspring_counts_and_dispersion():
     o = s.ns["__o"]
     assert o.R == 0.6 and o.zero == 0.8
     assert o.top20 == 1.0                      # c0 and c1 caused all six
-    assert s.graph.getNodeByName("c0").offspring == 5
+    assert s.graph.getNodeByName("c0").offspring_count == 5
     assert o.k < 1                             # very uneven
     assert s.run("__o = offspring(outdegree > 0, show=False)")
     assert s.ns["__o"].R == 3.0

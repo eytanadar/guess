@@ -88,6 +88,7 @@ modifiers shown):
 | `{"fill": ["css selector", "text"]}` | clicks a text box and types into it |
 | `{"key": "ControlOrMeta+k"}` | presses a key or shortcut (`F1`, `Escape`, `Enter`, …) |
 | `{"typeKeys": "text"}` | types into whatever has focus (e.g. the search palette) |
+| `{"keyDown": "Shift"}`, `{"keyUp": "Shift"}` | holds a key down (until keyUp or the end of the scene); Shift while hovering shows hover lines |
 | `{"hoverNode": "v128"}` | moves the cursor onto a node (shows its tooltip, highlights it) |
 | `{"hoverOutput": "v4"}` | moves the cursor onto linked console output containing that text |
 | `{"hoverText": ["css selector", "text", n?]}` | moves the cursor onto the last element matching selector and text (or the nth, from 0) |

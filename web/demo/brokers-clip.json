@@ -30,12 +30,6 @@
           "wait": 500
         },
         {
-          "run": "makeSample(\"florentine\")"
-        },
-        {
-          "wait": 1600
-        },
-        {
           "run": "betweenness >> size"
         },
         {
@@ -60,6 +54,15 @@
         },
         {
           "wait": 3000
+        }
+      ],
+      "setup": [
+        {
+          "run": "makeSample(\"florentine\")",
+          "visible": false
+        },
+        {
+          "wait": 1600
         }
       ]
     }

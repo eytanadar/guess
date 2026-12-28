@@ -92,3 +92,29 @@ def test_table_columns_and_digits():
     out.clear()
     assert s.run('highest(degree, 2) >> table(degree, columns=["ties"])')
     assert next(m for m in out if m.get("type") == "out")["segs"][0]["tbl"]["cols"] == ["node", "ties"]
+
+
+def test_no_command_stores_a_field_under_a_command_name():
+    # a field named like a command is out of reach by its bare name (rege(v) used to store `rege`)
+    import inspect
+    s = _s()
+    cmds = {n: o for n, (o, k) in s.system.items() if k == "command"}
+    bad = []
+    for n, fn in cmds.items():
+        try:
+            p = inspect.signature(fn).parameters.get("name")
+        except (TypeError, ValueError):
+            continue
+        if p is not None and isinstance(p.default, str) and p.default in cmds:
+            bad.append(f"{n}(name={p.default!r})")
+    allowed = {"brokerage(name='brokerage')", "consensus(name='consensus')", "bbnam(name='bbnam')", "mds(name='mds')"}  # prefixes / tab names, not fields
+    assert sorted(set(bad) - allowed) == []
+
+
+def test_node_argument_offers_other_nodes():
+    from guess import livecell
+    s = _s()
+    names = {n._name for n in s.graph._nodes_list()}
+    sp = [x for x in livecell.spots(s, "heatMap(v1)") if x.get("kind") == "choice"]
+    assert sp and sp[0]["text"] == "v1" and "v1" in sp[0]["options"] and set(sp[0]["options"]) <= names
+    assert not [x for x in livecell.spots(s, "v1.color = red") if x.get("text") == "v1"]

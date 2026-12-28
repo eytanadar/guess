@@ -936,7 +936,7 @@ def read_tlp(graph, text):
     label, position, color and size of the nodes (and edges) that give one;
     other properties become fields (bool, int, double/metric, string, others as
     text); a node in a subgraph (cluster) gets the innermost one's name in the
-    node field `subgraph`."""
+    node field `tlp_subgraph`."""
     top = _tlp_tree(text)
     if not top or not isinstance(top[0], list) or not top[0] or top[0][0] != "tlp":
         raise GuessError("not a Tulip TLP file: it should start with (tlp \"2.3\" ...")
@@ -975,9 +975,9 @@ def read_tlp(graph, text):
     owner = {}
     subgraphs(items, owner)
     if owner:
-        graph.addNodeField("subgraph", STRING, None)
+        graph.addNodeField("tlp_subgraph", STRING, None)
         for i, name in owner.items():
-            nodes[i].subgraph = name
+            nodes[i].tlp_subgraph = name
     for it in items:
         if it[0] != "property" or len(it) < 4:
             continue

@@ -97,12 +97,13 @@ export class Tethers {
       if (k === "n") {
         const n = r.nodes.get(id);
         if (!n || !n.v) return null;
-        ({ x, y } = n);
+        x = n.x + n.w / 2;   // n.x, n.y is the corner
+        y = n.y + n.h / 2;
       } else if (k === "e") {
         const e = r.edges.get(id), a = e && r.nodes.get(e.s), b = e && r.nodes.get(e.t);
         if (!a || !b || !e.v) return null;
-        x = (a.x + b.x) / 2;
-        y = (a.y + b.y) / 2;
+        x = (a.x + a.w / 2 + b.x + b.w / 2) / 2;
+        y = (a.y + a.h / 2 + b.y + b.h / 2) / 2;
       } else return null;
       const { sx, sy } = r.toScreen(x, y);
       const px = g.left + sx, py = g.top + sy;
@@ -121,7 +122,9 @@ export class Tethers {
       }
     };
     // the hovered text joins every element it stands for; text lit by a graph hover joins its own element
-    for (const el of this.output.querySelectorAll<HTMLElement>(".hot, .linked")) {
+    // hovered code (heatMap(Valjean)): its first span joins everything it stands for
+    const peek = this.output.querySelector<HTMLElement>(".peeking");
+    for (const el of [...this.output.querySelectorAll<HTMLElement>(".hot, .linked"), ...(peek ? [peek] : [])]) {
       const b = el.getBoundingClientRect();
       if (b.bottom < o.top || b.top > o.bottom || !b.width) continue;   // scrolled out of sight
       if (!el.classList.contains("hot") && el.parentElement?.closest(".hot")) continue;   // the hovered group draws its own

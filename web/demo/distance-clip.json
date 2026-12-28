@@ -10,7 +10,8 @@
   "storage": {
     "guess.codeSize": "22",
     "guess.consoleWidth": "560",
-    "guess.tips": "[\"box\",\"ring\",\"scatter\"]"
+    "guess.tips": "[\"box\",\"ring\",\"scatter\"]",
+    "guess.tethers.style": "{\"bundle\": true, \"dash\": \"solid\", \"width\": 3, \"color\": \"#ff1f6b\"}"
   },
   "setup": [
     {
@@ -28,12 +29,6 @@
       "actions": [
         {
           "wait": 500
-        },
-        {
-          "run": "makeSample(\"lesmis\")"
-        },
-        {
-          "wait": 1600
         },
         {
           "run": "heatMap(Valjean);"
@@ -71,7 +66,32 @@
           "park": true
         },
         {
+          "wait": 1500
+        },
+        {
+          "hoverText": [
+            ".cell-code [data-from]",
+            "Valjean",
+            0
+          ]
+        },
+        {
+          "wait": 600
+        },
+        {
+          "keyDown": "Shift"
+        },
+        {
           "wait": 3000
+        }
+      ],
+      "setup": [
+        {
+          "run": "makeSample(\"lesmis\")",
+          "visible": false
+        },
+        {
+          "wait": 1600
         }
       ]
     }

@@ -1163,6 +1163,7 @@ const term = new Console($("#console"), {
     return ok;
   },
   completions: (text) => request((id) => ({ type: "completions", id, text })),
+  nodeNames: () => [...renderer.nodes.values()].map((n) => n.name),
   liveSpots: (code, cell) => request((id) => ({ type: "liveSpots", id, cell, code })),
   setArg: (code, at, name, value) => request<string>((id) => ({ type: "setArg", id, code, at, name, value })),
   replace: async (code, cell) => {

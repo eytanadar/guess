@@ -1070,7 +1070,7 @@ class _Residues:
         for k in ("x3", "y3", "z3"):
             g.addNodeField(k, DOUBLE, 0.0)
         g.addEdgeField("kind", STRING, "")
-        g.addEdgeField("distance", DOUBLE, 0.0)
+        g.addEdgeField("angstroms", DOUBLE, 0.0)
         nodes = []
         for nm, (ch, seq, icode, rname, xyz), p in zip(names, res, pts):
             x = 20 * sum(p[k] * e1[k] for k in range(3))
@@ -1086,7 +1086,7 @@ class _Residues:
                 d2 = sum((a[4][k] - b[4][k]) ** 2 for k in range(3))
                 along = a[0] == b[0] and j == i + 1
                 if along or d2 < cut2:
-                    g.addEdge(nodes[i], nodes[j], kind="chain" if along else "contact", distance=round(math.sqrt(d2), 2))
+                    g.addEdge(nodes[i], nodes[j], kind="chain" if along else "contact", angstroms=round(math.sqrt(d2), 2))
                     ne += 1
         return n, ne
 
@@ -1286,7 +1286,7 @@ def install(session):
         `chain`, `structure` = helix, strand or coil from the file's HELIX/SHEET
         records, and its alpha-carbon's 3D position `x3`, `y3`, `z3`). Edges join
         residues next to each other along the chain (kind "chain") and residues
-        whose alpha carbons are close (kind "contact", with `distance`). Nodes
+        whose alpha carbons are close (kind "contact", with `angstroms`). Nodes
         are placed by the structure's two main directions, so the picture looks
         like the folded protein seen from its widest side.
 

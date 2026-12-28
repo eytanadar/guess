@@ -14,6 +14,7 @@ offsets into `code`. The widget's bounds come from where the value sits:
     colorize(freq)            the other fields of the same kind
 """
 import ast
+import heapq
 import inspect
 import io
 import math
@@ -598,6 +599,13 @@ def _name(session, code, toks, i, a, b):
     whole = prev in ("(", ",") or (prev == "=" and i > 1 and toks[i - 2].type == tokenize.NAME
                                    and i > 2 and toks[i - 3].string in ("(", ","))
     g = session.graph
+    if kind == "node" and said is None and whole and nxt in (")", ","):
+        # heatMap(Valjean): pick another node; the list starts with the best connected, typing searches them all
+        named = [v for v in g._nodes_list() if session.is_protected(v._name) == "node"]
+        opts = sorted(v._name for v in heapq.nlargest(30, named, key=lambda v: v.degree))
+        if name not in opts:
+            opts.insert(0, name)
+        return {**_choice(a, b, name, opts), "search": "node"} if len(opts) > 1 else None
     lazy_names = {n for (k, n) in g.lazy_fields if said is None or k == said}
     known = name in (g.edge_schema if said == EDGE else g.node_schema) if said else kind == "field"
     if (known or name in lazy_names) and whole and nxt in (")", ",") and _call_param(session, code, a):

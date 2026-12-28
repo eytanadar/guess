@@ -370,11 +370,11 @@ def install(session):
     # ---- Pathfinder --------------------------------------------------------------------
 
     @cmd
-    def pathfinder(weight="weight", r=math.inf, q=None, distances=False, name="pathfinder"):
+    def pathfinder(weight="weight", r=math.inf, q=None, distances=False, name="in_pathfinder"):
         """Finds the Pathfinder network (PFNET(r, q), Schvaneveldt 1990), the
         backbone used to map co-citation and co-word networks: an edge is kept
         only if no path of at most q edges joins its ends more closely. Each
-        edge gets a true/false field; showOnly(pathfinder) shows the backbone.
+        edge gets a true/false field; showOnly(in_pathfinder) shows the backbone.
         Returns the kept edges. The default (r = infinity, any number of steps,
         undirected) is fast on any size; other settings compare all paths and
         handle up to 1000 nodes.

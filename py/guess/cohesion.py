@@ -793,7 +793,7 @@ def install(session):
                                name, "crowd")
 
     @cmd
-    def rege(node=None, iterations=3, name="rege"):
+    def rege(node=None, iterations=3, name="rege_score"):
         """Score how regularly equivalent each pair of nodes is (REGE, White
         and Reitz 1983): two nodes are alike when they have ties of the same
         kinds (in, out, of the same value) to nodes that are themselves
@@ -807,7 +807,8 @@ def install(session):
                         like v1. Default: return the matrix of scores (0..1)
                         in the order of g.nodes
             iterations  rounds of refinement from all pairs alike (3 is usual)
-            name        the node field that gets the scores when node is given"""
+            name        the node field that gets the scores when node is given
+                        (default rege_score)"""
         gr = g()
         nodes = gr._nodes_list()
         if len(nodes) > 300:

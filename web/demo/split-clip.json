@@ -30,12 +30,6 @@
           "wait": 500
         },
         {
-          "run": "makeSample(\"karate\")"
-        },
-        {
-          "wait": 1600
-        },
-        {
           "run": "louvainClusters();"
         },
         {
@@ -64,6 +58,15 @@
         },
         {
           "wait": 3500
+        }
+      ],
+      "setup": [
+        {
+          "run": "makeSample(\"karate\")",
+          "visible": false
+        },
+        {
+          "wait": 1600
         }
       ]
     }

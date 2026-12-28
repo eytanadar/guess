@@ -606,7 +606,7 @@ def install(session):
         return best
 
     @cmd
-    def bipartivity(method="spectral", seed=0, name="bipartivity"):
+    def bipartivity(method="spectral", seed=0, name="bipartivity_beta"):
         """Measures how close the network is to two-mode (1 = it is; ignoring
         direction, weights and loops). Returns the value. Methods:
           "spectral"     Estrada and Rodriguez-Velazquez's beta (2005): the share
@@ -621,7 +621,8 @@ def install(session):
         Arguments:
             method  "spectral", "frustration" or "szeged"
             seed    random seed for "frustration"'s annealing
-            name    node field for each node's beta ("spectral" only)"""
+            name    node field for each node's beta ("spectral" only; default
+                    bipartivity_beta)"""
         nodes, _i, nb = simple()
         n = len(nodes)
         if n == 0 or not any(nb):

@@ -439,7 +439,7 @@ def install(session):
         return res
 
     @cmd
-    def offspring(cases=None, show=True, name="offspring"):
+    def offspring(cases=None, show=True, name="offspring_count"):
         """Reads a transmission tree (directed edges from infector to infected) and
         counts how many each case infected (its outdegree). Returns them with R
         (the mean), the dispersion k of a negative binomial fitted to them (small
@@ -451,7 +451,7 @@ def install(session):
             cases  only these cases, e.g. offspring(onset < 28); their infections
                    count wherever they lead (default: all nodes)
             show   true prints the numbers and charts the counts
-            name   the node field for each node's count (default offspring)"""
+            name   the node field for each node's count (default offspring_count)"""
         gr = g()
         if not any(e._directed for e in gr._edges_list()):
             raise GuessError("offspring() needs a directed transmission tree (infector -> infected)")

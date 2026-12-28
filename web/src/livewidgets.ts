@@ -29,6 +29,8 @@ export interface LiveSpot {
   string?: string;
   /** options are font names: each is shown in its own font */
   font?: boolean;
+  /** "node": a search box over all the graph's node names (options are only where the list starts) */
+  search?: "node";
   /** a number compared with a field: its sorted values and the comparison (field op value) */
   dist?: { values: number[]; op: string };
 }
@@ -44,6 +46,8 @@ export interface WidgetHelp {
   setArg?(at: number, name: string, value: string | null): void;
   /** runs when the widget closes */
   onClose?(): void;
+  /** every node name in the graph (the node search) */
+  nodeNames?(): string[];
 }
 
 let open: { root: HTMLElement; close: () => void } | null = null;
@@ -383,6 +387,7 @@ function textWidget(root: HTMLElement, spot: LiveSpot, apply: (text: string) => 
 function choiceWidget(root: HTMLElement, spot: LiveSpot, pick: (text: string) => void, help: WidgetHelp) {
   root.classList.add("live-list");
   root.setAttribute("role", "listbox");
+  if (spot.search === "node" && help.nodeNames) return nodeSearch(root, spot, pick, help.nodeNames());
   (spot.options ?? []).forEach((o, i) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -420,4 +425,37 @@ function choiceWidget(root: HTMLElement, spot: LiveSpot, pick: (text: string) =>
     };
     root.append(b);
   });
+}
+
+/** A node argument: type to search every node name, 30 shown at a time (names first that start with the text). */
+function nodeSearch(root: HTMLElement, spot: LiveSpot, pick: (text: string) => void, all: string[]) {
+  // shortcut: names that aren't identifiers can't be written bare, so they're left out rather than quoted
+  const names = all.filter((n) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n));
+  const input = document.createElement("input");
+  input.type = "search";
+  input.className = "live-search";
+  input.placeholder = `Search ${names.length} nodes`;
+  input.setAttribute("aria-label", "Search nodes");
+  const list = document.createElement("div");
+  list.className = "live-search-list";
+  const show = () => {
+    const q = input.value.trim().toLowerCase();
+    const hits = !q ? spot.options ?? [] : [
+      ...names.filter((n) => n.toLowerCase().startsWith(q)),
+      ...names.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().includes(q)),
+    ].slice(0, 30);
+    list.replaceChildren();
+    choiceWidget(list, { ...spot, search: undefined, options: hits }, pick, { colorName: () => null, colorOf: () => null, palette: () => null });
+    if (!hits.length) list.append(Object.assign(document.createElement("div"), { className: "live-desc", textContent: "no node matches" }));
+  };
+  input.oninput = show;
+  input.onkeydown = (ev) => {
+    const first = list.querySelector<HTMLElement>("button");
+    if (ev.key === "Enter" && first) { ev.preventDefault(); first.click(); }
+    else if (ev.key === "ArrowDown" && first) { ev.preventDefault(); first.focus(); }
+  };
+  root.setAttribute("role", "dialog");   // the list inside is the listbox
+  root.append(input, list);
+  show();
+  queueMicrotask(() => input.focus());
 }
