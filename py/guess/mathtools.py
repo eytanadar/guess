@@ -41,6 +41,67 @@ def smo(K, y, C, tol=1e-6):
     return np.where(a > 1e-12, a, 0.0), rho
 
 
+MATRIX_ERROR = 'matrix is "laplacian", "normalized", "adjacency", "randomwalk", "lazy" or "bethe"'
+DENSE_MAX = 500          # nodes: up to here spectrum(k=) takes every eigenvalue densely and keeps k
+
+
+def _bethe_r(k):
+    """The Bethe Hessian's r (Saade, Krzakala and Zdeborova 2014): sqrt(<d^2>/<d> - 1)."""
+    return math.sqrt(max(float((k * (k - 1)).sum() / k.sum()), 1e-12)) if k.sum() > 0 else 1.0
+
+
+def lanczos(f, n, k, seed=0, tol=1e-10):
+    """(values, vectors) of the k largest eigenpairs of a symmetric n x n operator
+    f(x) = Mx, largest first: Lanczos with full reorthogonalisation, extended until
+    the largest Ritz pair settles. Each run starts orthogonal to the pairs already
+    found, so a repeated eigenvalue (a zero of the Laplacian per component,
+    symmetric graphs) turns up once per run until a run finds nothing above the k-th."""
+    # shortcut: no restarts or shift-invert, so memory and time grow with the run (n = 20k: 1-75 s,
+    # slowest for the Laplacian of a graph with hubs); add LOBPCG or CG shift-invert if bigger graphs need it
+    rng = np.random.default_rng(seed)
+    V, vals = np.zeros((n, 0)), np.zeros(0)
+    m = 2 * k + 20
+    while V.shape[1] < n:
+        room = n - V.shape[1]
+        Q = np.zeros((n, min(m, room)))
+        a, b = [], []
+        q = rng.standard_normal(n)
+        for _ in range(2):
+            q -= V @ (V.T @ q)
+        Q[:, 0] = q / np.linalg.norm(q)
+        t, closed = 0, False
+        while True:
+            while t < Q.shape[1]:
+                w = f(Q[:, t])
+                a.append(Q[:, t] @ w)
+                for B in (V, Q[:, :t + 1], V, Q[:, :t + 1]):  # twice: classical Gram-Schmidt loses orthogonality
+                    w -= B @ (B.T @ w)
+                b.append(np.linalg.norm(w))
+                t += 1
+                if b[-1] <= 1e-12 * max(1.0, max(map(abs, a))):   # the Krylov space is closed: every Ritz pair is exact
+                    b[-1], closed = 0.0, True
+                    break
+                w /= b[-1]
+                if t < Q.shape[1]:
+                    Q[:, t] = w
+            theta, S = np.linalg.eigh(np.diag(a) + np.diag(b[:-1], 1) + np.diag(b[:-1], -1))
+            theta, S = theta[::-1], S[:, ::-1]
+            ok = np.abs(b[-1] * S[-1]) <= tol * max(1.0, np.abs(theta).max())
+            if ok[0] or closed or t >= room:
+                break
+            Q = np.hstack([Q, np.zeros((n, min(t, room - t)))])   # the largest hasn't settled: a longer run
+            Q[:, t] = w
+        m = t
+        floor = np.sort(vals)[::-1][k - 1] if len(vals) >= k else -np.inf
+        new = ok & (theta > floor + tol * max(1.0, np.abs(theta).max()))
+        if not new.any():
+            break
+        V = np.hstack([V, Q[:, :t] @ S[:, new]])
+        vals = np.r_[vals, theta[new]]
+    top = np.argsort(-vals, kind="stable")[:k]
+    return vals[top], V[:, top]
+
+
 def install(session):
     reg = session.register_command
 
@@ -247,27 +308,36 @@ def install(session):
                 e.linestyle = "dashed"
         print(f"{len(values)} layers: {', '.join(map(str, values))}")
 
-    def _matrix(matrix, weight, who):
-        """(visible nodes, the matrix) for spectrum and spectralBisection."""
-        import numpy as np
+    def _pairs(weight, who):
+        """(visible nodes, rows, cols, values): the nonzero entries of A, each pair
+        both ways round; unweighted, a linked pair is 1, weighted, parallel edges add up."""
         from .model import as_field
         wf = None if weight is None else as_field(g(), weight, f"{who}'s weight=", ("edge",))
         nodes = [n for n in g().nodes if n.visible]
         idx = {n._id: i for i, n in enumerate(nodes)}
-        A = np.zeros((len(nodes), len(nodes)))
+        ab, ws = [], []
         for e in g().edges:
             a, b = idx.get(e._n1._id), idx.get(e._n2._id)
             if a is None or b is None or a == b or not e.visible:
                 continue
-            if wf is None:
-                A[a, b] = A[b, a] = 1
-                continue
-            try:
-                w = float(wf.get(e))
-            except (TypeError, ValueError):
-                raise GuessError(f"{who}: {wf.name} has values that aren't numbers") from None
-            A[a, b] += w                                   # parallel edges add up
-            A[b, a] = A[a, b]
+            ab.append((a, b))
+            if wf is not None:
+                try:
+                    ws.append(float(wf.get(e)))
+                except (TypeError, ValueError):
+                    raise GuessError(f"{who}: {wf.name} has values that aren't numbers") from None
+        P = np.array(ab, np.int64).reshape(-1, 2)
+        if wf is None:
+            P = np.unique(np.sort(P, axis=1), axis=0)
+        w = np.ones(len(P)) if wf is None else np.array(ws)
+        return nodes, np.r_[P[:, 0], P[:, 1]], np.r_[P[:, 1], P[:, 0]], np.r_[w, w]
+
+    def _matrix(matrix, weight, who, pairs=None):
+        """(visible nodes, the matrix) for spectrum and spectralBisection."""
+        nodes, i, j, w = pairs or _pairs(weight, who)
+        A = np.zeros((len(nodes), len(nodes)))
+        np.add.at(A, (i, j), w)
+
         m = str(matrix).lower()
         k = np.abs(A).sum(axis=1)       # negative weights: the signed Laplacian (Kunegis et al. 2010)
         if m == "laplacian":
@@ -277,9 +347,52 @@ def install(session):
         if m in ("normalized", "normalised"):
             d = np.where(k > 0, 1 / np.sqrt(np.where(k > 0, k, 1)), 0)
             return nodes, np.eye(len(nodes)) - d[:, None] * A * d[None, :]
-        raise GuessError('matrix is "laplacian", "adjacency" or "normalized"')
 
-    def spectrum(matrix="laplacian", weight=None, vectors=False):
+        if m in ("randomwalk", "lazy"):
+            P = A / np.where(k > 0, k, 1)[:, None]
+            return nodes, P if m == "randomwalk" else (np.eye(len(nodes)) + P) / 2
+        if m == "bethe":
+            r = _bethe_r(k)
+            return nodes, np.diag(r * r - 1 + k) - r * A
+        raise GuessError(MATRIX_ERROR)
+
+    def _eigen(matrix, weight, k, who):
+        """(visible nodes, eigenvalues in spectrum's order, eigenvectors as columns),
+        the first k only if k is given (Lanczos past DENSE_MAX nodes)."""
+        m = str(matrix).lower()
+        if m not in ("laplacian", "normalized", "normalised", "adjacency", "randomwalk", "lazy", "bethe"):
+            raise GuessError(MATRIX_ERROR)
+        top = m in ("adjacency", "randomwalk", "lazy")             # largest first
+        walk = m in ("randomwalk", "lazy")
+        sym = "normalized" if walk else m                       # P = D^-1 A is similar to I - L_sym
+        pairs = _pairs(weight, who)
+        nodes, i, j, w = pairs
+        n = len(nodes)
+        k = n if k is None else max(0, min(int(k), n))
+        deg = np.bincount(i, np.abs(w), n)
+        if n == 0:
+            vals, vecs = np.zeros(0), np.zeros((0, 0))
+        elif k == n or n <= DENSE_MAX:
+            vals, vecs = np.linalg.eigh(_matrix(sym, weight, who, pairs)[1])
+        else:
+            def Ax(x):
+                return np.bincount(i, w * x[j], n)
+            d = np.where(deg > 0, 1 / np.sqrt(np.where(deg > 0, deg, 1)), 0)
+            r = _bethe_r(deg)
+            f = {"laplacian": lambda x: deg * x - Ax(x), "adjacency": Ax, "bethe": lambda x: (r * r - 1 + deg) * x - r * Ax(x),
+                 }.get(sym, lambda x: x - d * Ax(d * x))
+            sign = 1 if m == "adjacency" else -1                 # Lanczos finds the largest: negate for the smallest
+            vals, vecs = lanczos(lambda x: sign * f(x), n, k)
+            vals = sign * vals
+        if walk:
+            vals = np.where(np.abs(vals) < 1e-9, 0, vals)        # so the stationary value prints as 1
+            vals = 1 - vals if m == "randomwalk" else 1 - vals / 2
+            vecs = vecs / np.sqrt(np.where(deg > 0, deg, 1))[:, None]        # right eigenvectors of P
+            vecs = vecs / np.maximum(np.linalg.norm(vecs, axis=0), 1e-300)
+        order = np.argsort(-vals if top else vals, kind="stable")[:k]
+        return nodes, vals[order], vecs[:, order]
+
+    def spectrum(matrix="laplacian", weight=None, vectors=False, k=None):
         """Returns the eigenvalues of a matrix of the graph (visible nodes and
         edges). Direction is ignored (edges count once each way).
         The Laplacian has as many zero eigenvalues as the network has
@@ -287,8 +400,15 @@ def install(session):
 
         Arguments:
             matrix   "laplacian" (default; L = D - A, smallest first),
-                     "adjacency" (A, largest first) or "normalized" (the
-                     normalized Laplacian I - D^-1/2 A D^-1/2, smallest first)
+                     "adjacency" (A, largest first), "normalized" (the
+                     normalized Laplacian I - D^-1/2 A D^-1/2, smallest first),
+                     "randomwalk" (P = D^-1 A, largest first; an isolated
+                     node's row is 0), "lazy" ((I + P)/2, largest first: 1
+                     minus its second value is the spectral gap that sets how
+                     fast a walk mixes) or "bethe" (the Bethe Hessian
+                     (r^2 - 1)I - rA + D, r = sqrt(<d^2>/<d> - 1), smallest
+                     first: its negative values count the communities, Saade
+                     et al. 2014)
             weight   an edge field used as the entries of A (R's
                      laplacian_matrix of a weighted graph); default: 1 per
                      linked pair. With negative weights (a sign field) D sums
@@ -297,16 +417,17 @@ def install(session):
                      balanced
             vectors  true returns (values, vectors): vectors[i] is the
                      eigenvector of values[i] as {node: value}
+            k        only the first k values (smallest, or largest for
+                     "adjacency", "randomwalk" and "lazy"); past 500 nodes a
+                     Lanczos solver finds them without the full matrix, so
+                     large graphs take seconds instead of minutes
 
         Example: vals, vecs = spectrum(weight=weight, vectors=true)"""
-        import numpy as np
-        nodes, M = _matrix(matrix, weight, "spectrum")
-        vals, vecs = np.linalg.eigh(M) if len(nodes) else (np.array([]), np.zeros((0, 0)))
-        order = np.argsort(-vals if str(matrix).lower() == "adjacency" else vals, kind="stable")
-        out = [0.0 if abs(v) < 1e-9 else float(v) for v in vals[order]]
+        nodes, vals, vecs = _eigen(matrix, weight, k, "spectrum")
+        out = [0.0 if abs(v) < 1e-9 else float(v) for v in vals]
         if not vectors:
             return out
-        return out, [dict(zip(nodes, vecs[:, i].tolist())) for i in order]
+        return out, [dict(zip(nodes, vecs[:, i].tolist())) for i in range(len(out))]
 
     def spectralBisection(weight=None, name="fiedler"):
         """Splits the graph in two by the signs of the Fiedler vector (the
@@ -336,6 +457,196 @@ def install(session):
         neg = [n for n, x in zip(nodes, v) if x < 0]
         pos = [n for n, x in zip(nodes, v) if x >= 0]
         return GSet([GSet(neg, f"{name} < 0"), GSet(pos, f"{name} >= 0")], "spectral bisection")
+
+    def laplacianMatrix(matrix="laplacian", weight=None):
+        """Returns a matrix of the graph (visible nodes; direction ignored) as a
+        matrix object: m.values is the numpy matrix, rows in the order of
+        m.nodes; m.at(a, b), m.row(v) and m.show() as for kernelMatrix.
+
+        Arguments:
+            matrix  "laplacian" (default), "normalized", "adjacency",
+                    "randomwalk", "lazy" or "bethe", as for spectrum()
+            weight  an edge field used as the entries of A; default: 1 per
+                    linked pair
+
+        Example: L = laplacianMatrix("normalized")"""
+        from .communication import NodeMatrix
+        nodes, M = _matrix(matrix, weight, "laplacianMatrix")
+        return NodeMatrix(session, nodes, M, f"{str(matrix).lower()} matrix")
+
+    def _cluster(X, count, seed):
+        """k-means (best of 10 starts) on the rows of X, stored as a partition."""
+        from .roles import _kmeans
+        best = None
+        for s in range(10):
+            lab = _kmeans(X, count, None if seed is None else seed + s)
+            cost = sum(((X[lab == c] - X[lab == c].mean(0)) ** 2).sum() for c in set(lab.tolist()))
+            if best is None or cost < best[0] - 1e-12:
+                best = (cost, lab)
+        return best[1]
+
+    def spectralClusters(count, weight=None, seed=0, name="spectral_class"):
+        """Splits the graph into count clusters by spectral clustering (Ng,
+        Jordan and Weiss 2002): the eigenvectors of the count smallest
+        eigenvalues of the normalized Laplacian place each node, each node's
+        row is scaled to length 1, and k-means groups the rows (best of 10
+        starts). Visible nodes only; direction ignored. Returns the clusters.
+
+        Arguments:
+            count   how many clusters
+            weight  an edge field used as the weights; default: unweighted
+            seed    seed for k-means
+            name    node field for the cluster, 0 = largest
+
+        Example: spectralClusters(3)"""
+        count = int(count)
+        nodes, vals, X = _eigen("normalized", weight, count, "spectralClusters")
+        if not 1 <= count <= len(nodes):
+            raise GuessError(f"spectralClusters needs a count between 1 and the {len(nodes)} visible nodes")
+        X = X / np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-12)
+        lab = _cluster(X, count, seed)
+        out = store_partition(g(), [[nodes[i] for i in np.flatnonzero(lab == c)] for c in range(count)], name, "cluster")
+        print(f"spectral clustering ({'weight ' + str(getattr(weight, 'name', weight)) if weight is not None else 'unweighted'}): "
+              f"{len(out)} clusters ({name})")
+        return out
+
+    def betheHessianClusters(count=None, seed=0, name="bethe_class"):
+        """Finds communities with the Bethe Hessian H = (r^2 - 1)I - rA + D,
+        r = sqrt(<d^2>/<d> - 1) (Saade, Krzakala and Zdeborova 2014): like
+        nonBacktrackingClusters it works in sparse networks down to the limit
+        where communities can be found at all, and the number of its negative
+        eigenvalues says how many there are, but H is n x n and symmetric, so
+        it is quicker. k-means (best of 10 starts) groups the nodes by the
+        eigenvectors of the count smallest eigenvalues. Visible nodes;
+        direction and weights ignored. Returns the communities.
+
+        Arguments:
+            count  how many communities (default: the number of negative
+                   eigenvalues)
+            seed   seed for k-means
+            name   node field for the community, 0 = largest
+
+        Example: betheHessianClusters()"""
+        n = sum(1 for v in g().nodes if v.visible)
+        if n == 0:
+            raise GuessError("betheHessianClusters: no visible nodes")
+        if count is None:
+            k = min(n, 8)
+            while True:
+                nodes, vals, X = _eigen("bethe", None, k, "betheHessianClusters")
+                if vals[-1] >= 0 or k == n:
+                    break
+                k = min(n, 2 * k)
+            found = int((vals < 0).sum())
+            count = max(1, found)
+        else:
+            count = max(1, min(int(count), n))
+            nodes, vals, X = _eigen("bethe", None, count, "betheHessianClusters")
+            found = None
+        lab = _cluster(X[:, :count], count, seed) if count > 1 else np.zeros(n, int)
+        out = store_partition(g(), [[nodes[i] for i in np.flatnonzero(lab == c)] for c in range(count)], name, "community")
+        print((f"Bethe Hessian: {found} negative eigenvalue{'s' * (found != 1)}; " if found is not None else "Bethe Hessian: ")
+              + f"{len(out)} communities ({name})")
+        return out
+
+    def nonBacktrackingMatrix():
+        """Returns the non-backtracking (Hashimoto) matrix B and its rows'
+        directed edges: each linked pair u-v (visible, direction ignored)
+        gives two rows, (u, v) then (v, u), and B[(u, v), (v, w)] = 1 for
+        every w other than u: a walk that never steps straight back. On a
+        tree B is nilpotent; trace(B^k) counts the closed non-backtracking
+        walks of length k. Up to 2000 linked pairs (B is dense).
+
+        Example: B, pairs = nonBacktrackingMatrix()"""
+        nodes, i, j, _ = _pairs(None, "nonBacktrackingMatrix")
+        half = len(i) // 2
+        if half > 2000:
+            raise GuessError(f"nonBacktrackingMatrix works on up to 2000 linked pairs (this graph has {half})")
+        a = np.ravel(np.column_stack([i[:half], j[:half]]))        # (u, v), (v, u) per pair
+        b = np.ravel(np.column_stack([j[:half], i[:half]]))
+        B = ((b[:, None] == a[None, :]) & (a[:, None] != b[None, :])).astype(float)
+        return B, [(nodes[x], nodes[y]) for x, y in zip(a.tolist(), b.tolist())]
+
+    def conductance(nodes, weight=None):
+        """Returns the conductance of a set of nodes: the edges leaving it over
+        the smaller of the two volumes (the sum of degrees on each side), as
+        networkx's conductance. Low means a well-separated group. Visible nodes
+        and edges; direction ignored.
+
+        Arguments:
+            nodes   the set (a list, a set of nodes, or one cluster of a
+                    clustering's result)
+            weight  an edge field used as the weights; default: 1 per linked
+                    pair
+
+        Example: conductance(club == "Officer")"""
+        everyone, i, j, w = _pairs(weight, "conductance")
+        inside = np.zeros(len(everyone), bool)
+        pos = {v: x for x, v in enumerate(everyone)}
+        for v in ([nodes] if isinstance(nodes, Node) else nodes):
+            if v in pos:
+                inside[pos[v]] = True
+        deg = np.bincount(i, w, len(everyone))
+        vol = min(deg[inside].sum(), deg[~inside].sum())
+        if vol == 0:
+            raise GuessError("conductance: the set or the rest has no edges")
+        return float(w[inside[i] & ~inside[j]].sum() / vol)
+
+    def inverseParticipationRatio(values):
+        """Returns sum(v^4) / (sum(v^2))^2 of a vector: 1/n when spread evenly
+        over n nodes, 1 when all on one. A large value means an eigenvector is
+        localized on a few nodes (often a hub).
+
+        Arguments:
+            values  a node field or {node: value}, e.g. a vector from
+                    spectrum(vectors=true)
+
+        Example: vals, vecs = spectrum("adjacency", vectors=true)
+                 inverseParticipationRatio(vecs[0])"""
+        from .model import as_field
+        if isinstance(values, dict):
+            v = np.array([x for x in values.values() if x is not None], float)
+        else:
+            f = as_field(g(), values, "inverseParticipationRatio", ("node",))
+            v = np.array([x for x in (f.get(n) for n in g().nodes if n.visible) if x is not None], float)
+        s2 = (v ** 2).sum()
+        if s2 == 0:
+            raise GuessError("inverseParticipationRatio: the vector is all zeros")
+        return float((v ** 4).sum() / s2 ** 2)
+
+    def mixingCurve(start, steps=40, lazy=True, weight=None):
+        """Returns how far a random walk from start is from the stationary
+        distribution (degree / 2m) after 0, 1, ..., steps steps: the total
+        variation distance, half the summed differences, from 1 down towards 0.
+        The lazy walk stays put half the time, so it settles even on a
+        bipartite graph. Visible nodes and edges; direction ignored. On a
+        graph in pieces the walk never leaves start's piece, so the distance
+        stays above 0.
+
+        Arguments:
+            start   the node the walk starts from
+            steps   how many steps
+            lazy    false: the simple walk, which can swing back and forth
+                    forever on a bipartite graph
+            weight  an edge field: a walker takes an edge in proportion to it
+
+        Example: plotLine(mixingCurve(n0))"""
+        nodes, i, j, w = _pairs(weight, "mixingCurve")
+        if start not in nodes:
+            raise GuessError("mixingCurve: start must be a visible node")
+        n = len(nodes)
+        deg = np.bincount(i, w, n)
+        if deg[nodes.index(start)] <= 0:
+            raise GuessError("mixingCurve: start has no edges")
+        pi = deg / deg.sum()
+        p = np.zeros(n)
+        p[nodes.index(start)] = 1
+        out = [0.5 * float(np.abs(p - pi).sum())]
+        for _ in range(int(steps)):
+            q = np.bincount(j, w * (p / np.where(deg > 0, deg, 1))[i], n)
+            p = (p + q) / 2 if lazy else q
+            out.append(0.5 * float(np.abs(p - pi).sum()))
+        return out
 
     def _kernel(kernel, beta, weight, who):
         """(visible nodes, kernel matrix) from the Laplacian's eigen-decomposition."""
@@ -578,10 +889,11 @@ def install(session):
         network nearly splits in two.
 
         Arguments:
-            matrix  "laplacian" (default), "adjacency" or "normalized", as for
-                    spectrum()"""
+            matrix  "laplacian" (default), "adjacency", "normalized",
+                    "randomwalk", "lazy" or "bethe", as for spectrum()"""
         vals = spectrum(matrix)
-        name = {"laplacian": "Laplacian", "adjacency": "adjacency matrix"}.get(str(matrix).lower(), "normalized Laplacian")
+        name = {"laplacian": "Laplacian", "adjacency": "adjacency matrix", "randomwalk": "random-walk matrix",
+                "lazy": "lazy random-walk matrix", "bethe": "Bethe Hessian"}.get(str(matrix).lower(), "normalized Laplacian")
         return session.ns["plotLine"]([(i + 1, v) for i, v in enumerate(vals)], title=f"Eigenvalues of the {name}",
                                       xlabel="rank", ylabel="eigenvalue", dots=True)
 
@@ -788,7 +1100,9 @@ def install(session):
         lombardiEdges(iterations=150)                  # polish the arcs for the final positions
         return (round(before, 1), round(lombardiness(), 1))
 
-    for fn in (makeFromMap, colorGraph, edgeCrossings, expandLayers, spectrum, spectralBisection, kernelMatrix, classifyNodes, classificationScores,
+    for fn in (makeFromMap, colorGraph, edgeCrossings, expandLayers, spectrum, spectralBisection, laplacianMatrix,
+               spectralClusters, betheHessianClusters, nonBacktrackingMatrix, conductance,
+               inverseParticipationRatio, mixingCurve, kernelMatrix, classifyNodes, classificationScores,
                plotSpectrum, lombardiness,
                lombardiEdges, straightenEdges, lombardiLayout):
         reg(fn.__name__, fn)

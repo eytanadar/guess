@@ -93,6 +93,13 @@ def test_generators_and_isomorphism():
     assert ev(s, f"isIsomorphic({other!r})") is True
     assert s.run("makeLattice([5])"), s.rec.of("error")
     assert ev(s, f"isIsomorphic({other!r})") is False
+    # Moore neighbourhood: networkx grid_2d_graph(3, 4) plus the two diagonals of each square, 29 edges
+    assert s.run("makeLattice([3, 4], neighbors=8)"), s.rec.of("error")
+    assert ev(s, "len(g.edges)") == 29 and ev(s, "(nd6.grid_row, nd6.grid_col, nd6.degree)") == (1, 2, 8)
+    assert s.run("makeLattice([5, 5], circular=true, neighbors=8)") and ev(s, "set(degree)") == {8}
+    assert s.run("makeLattice([3, 3, 3], neighbors=26)") and ev(s, "len(g.edges)") == 158   # (7^3 - 27) / 2
+    assert ev(s, "(nd13.grid_dim0, nd13.grid_dim1, nd13.grid_dim2, nd13.degree)") == (1, 1, 1, 26)
+    assert not s.run("makeLattice([3, 3], neighbors=6)")
 
 
 def test_watts_strogatz_endpoints_follows_igraph():

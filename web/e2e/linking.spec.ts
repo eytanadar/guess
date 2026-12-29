@@ -750,12 +750,12 @@ test("the numbers in a mixing matrix point at the edges they count", async ({ pa
   expect(await lastError(page)).toBeNull();
   const table = page.locator("table.out-tbl").last();
   await expect(table).toBeVisible();
-  // the first row's first count: the edges inside that department
+  // the first row's first count: the edges inside that department, counted from both ends (as networkx)
   const cell = table.locator("tbody tr").first().locator("td").nth(1).locator(".grp");
   const n = Number(await cell.innerText());
   expect(n).toBeGreaterThan(0);
   await cell.hover();
-  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hl.edges.size)).toBe(n);
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.hl.edges.size)).toBe(n / 2);
   await table.screenshot({ path: "/private/tmp/claude-503/-Users-eadar-Documents-GitHub-guess/8a5cf0a4-a09f-45c1-a19f-da4afdadc839/scratchpad/mixing.png" });
 });
 

@@ -24,7 +24,7 @@ from .model import GSet, GuessError, Node, elements_of, progress_range
 
 # undirected igraph isoclass ids -> names (Graph.Isoclass(k, i))
 MOTIF_NAMES = {3: {2: "open triad (path)", 3: "triangle"},
-               4: {4: "star", 6: "path", 7: "tailed triangle", 8: "cycle (square)", 9: "diamond", 10: "clique"}}
+               4: {4: "star", 6: "path", 7: "tailed triangle (paw)", 8: "cycle (square)", 9: "diamond", 10: "clique"}}
 LINK_LIMIT = 200_000      # enumerate motif instances (to link counts to nodes) only up to this many
 CLOSENESS_MAX = 5000      # keyPlayers(goal="closeness") keeps an n x n distance matrix
 
@@ -287,7 +287,7 @@ def install(session):
         random sd. A large positive z marks a motif, a pattern far more common
         than chance (Milo et al. 2002). Counting by igraph's RAND-ESU. Motif
         ids are igraph's isomorphism classes; undirected patterns are named
-        (open triad, triangle; for 4 nodes star, path, tailed triangle, cycle,
+        (open triad, triangle; for 4 nodes star, path, tailed triangle (paw), cycle,
         diamond, clique). showMotifs() draws every pattern with its count.
         Pointing at a count shows the nodes taking part in that pattern when
         there are at most 200,000 patterns. Returns a row per pattern.

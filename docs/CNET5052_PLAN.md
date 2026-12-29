@@ -31,6 +31,13 @@ list; `makeFromFile` on a binary file (a shapefile) loaded junk and on a folder 
    triangles is the common form (Estrada, Aref and Wilson); add it to `balanceScore` beside the
    2·share-1 scale. The course's 1-2L/m frustration scale is its own: no change.
 
+## Status 2026-12-29
+Built: AB, AC (rewire null as one chain), AD (replicates keep every edge: plain draws distinct pairs,
+degree-corrected swaps within each pair of groups), AF (fields grid_row/grid_col), AG, AH; recipes in
+sna (balance vs chance, spectrum's group count), statistics (block model check), economics (games).
+Open from the recipe pass: `sbmClusters()` with no argument fits 2 groups (only `sbmClusters(None)`
+chooses), a trap; printed lines from commands still show after `;`.
+
 ## Batch AA: small fixes and awkward calls
 - `cugTest` result iterable (as a table); `giantComponent(edges=true)` or a `keepGiant()`; a hop count
   for `shortestPath` results (`len(path)-1` is twice the distance); `nodeRegression(permutations=0)`.

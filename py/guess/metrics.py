@@ -32,7 +32,7 @@ def install(session):
     def g():
         return session.graph
 
-    def katzCentrality(alpha=None, beta=1.0, name="katz"):
+    def katzCentrality(alpha=None, beta=1.0, name="katz", weight=None):
         """Give each node x = alpha A x + beta: the importance its in-neighbors
         pass on (scaled by alpha) plus a free amount beta, so even nodes no
         one points to count. Edges follow their direction (undirected ones
@@ -45,7 +45,12 @@ def install(session):
                    almost by degree, alpha near 1/kappa1 almost like
                    eigenvector centrality (default: 0.85/kappa1)
             beta   the free amount every node gets
-            name   the node field that gets the values"""
+            name   the node field that gets the values
+            weight  an edge field scaling what each edge passes on; signs
+                    (+1/-1 or "+"/"-") give signed Katz, where a negative
+                    tie passes on the opposite (default: every edge 1)
+
+        Example: katzCentrality(alpha=0.1, weight=sign)"""
         import numpy as np
         gr = g()
         nodes = gr._nodes_list()
@@ -54,12 +59,17 @@ def install(session):
         if n == 0:
             raise GuessError("the graph has no nodes")
         A = np.zeros((n, n))
+        w = None if weight is None else str(getattr(weight, "name", weight))
+        if w is not None and w not in gr.edge_schema:
+            raise GuessError(f"there's no edge field {w!r}")
         for e in gr._edges_list():
             if e._n1 is e._n2:
                 continue
-            A[idx[e._n2], idx[e._n1]] += 1.0            # A_ij = 1 for an edge from j to i
+            v = 1.0 if w is None else getattr(e, w, None)
+            v = _sign(e, w) if isinstance(v, str) else float(v or 0)
+            A[idx[e._n2], idx[e._n1]] += v              # A_ij = 1 for an edge from j to i
             if not e._directed:
-                A[idx[e._n1], idx[e._n2]] += 1.0
+                A[idx[e._n1], idx[e._n2]] += v
         kappa = float(max(abs(np.linalg.eigvals(A))))
         limit = 1.0 / kappa if kappa > 1e-12 else float("inf")
         a = 0.85 * limit if alpha is None else float(alpha)
@@ -526,11 +536,14 @@ def install(session):
         _build(n, edges, True, {"born": (INTEGER, list(range(n)))},
                {"born": (INTEGER, [s_ for s_, _t in edges])}, "makePriceModel", layout)
 
-    def makeBlockModel(sizes, p_in, p_out=None, seed=0, layout=True):
+    def makeBlockModel(sizes, p_in=None, p_out=None, seed=0, layout=True, edges=None):
         """Replace the graph with a stochastic block model: nodes in groups,
         each pair joined with a probability set by the two nodes' groups, so
         the network has community structure (Newman, Networks, section
-        12.11.6). The node field `block` gives each node's group (0, 1, ...).
+        12.11.6). With edges= instead, the microcanonical model: exactly the
+        given number of edges between each two groups, placed uniformly at
+        random on distinct pairs (a simple graph; Peixoto's fixed e_rs). The
+        node field `block` gives each node's group (0, 1, ...).
 
         Arguments:
             sizes   the number of nodes in each group, a list (a group may
@@ -541,6 +554,12 @@ def install(session):
                     p_in is a matrix)
             seed    random seed
             layout  false skips laying out the new network
+            edges   a symmetric matrix of block edge counts e_rs, as
+                    mixingMatrix gives them: the edges between groups r and
+                    s, and on the diagonal twice the edges inside a group
+                    (mixingMatrix(block, show=false) gives it back, and
+                    is taken here too, its groups in its order: sizes
+                    follow the same order)
 
         Example: makeBlockModel([30, 30, 40], 0.3, 0.02)"""
         import random as _r
@@ -548,19 +567,51 @@ def install(session):
         if not sizes or min(sizes) < 0 or sum(sizes) < 1:
             raise GuessError("makeBlockModel: sizes are group sizes, 0 or more, with at least 1 node in all")
         k = len(sizes)
+        block = [b for b, sz in enumerate(sizes) for _ in range(sz)]
+        n = len(block)
+        rnd = _r.Random(seed)
+        if edges is not None:
+            if p_in is not None or p_out is not None:
+                raise GuessError("makeBlockModel: give probabilities or edges=, not both")
+            from math import isqrt
+            if isinstance(edges, dict):          # mixingMatrix's {r: {s: count}}, groups in its order
+                keys = list(range(k)) if set(edges) <= set(range(k)) else list(edges)
+                if len(keys) != k:
+                    raise GuessError(f"makeBlockModel: edges= names {len(keys)} groups, sizes {k}")
+                edges = [[edges.get(r, {}).get(s, 0) for s in keys] for r in keys]
+            E = [[int(x) for x in row] for row in edges]
+            if len(E) != k or any(len(r) != k for r in E):
+                raise GuessError(f"makeBlockModel: edges= should be {k} x {k}")
+            first = [sum(sizes[:r]) for r in range(k)]
+            out = []
+            for r in range(k):
+                for s in range(r, k):
+                    m = E[r][s] // 2 if r == s else E[r][s]
+                    pairs = sizes[r] * (sizes[r] - 1) // 2 if r == s else sizes[r] * sizes[s]
+                    if E[r][s] != E[s][r] or E[r][s] < 0 or (r == s and E[r][r] % 2):
+                        raise GuessError("makeBlockModel: edges= is symmetric, 0 or more, with even counts on "
+                                         "the diagonal (twice the edges inside a group)")
+                    if m > pairs:
+                        raise GuessError(f"makeBlockModel: {m} edges don't fit between groups {r} and {s} "
+                                         f"({pairs} pairs)")
+                    for t in rnd.sample(range(pairs), m):
+                        if r == s:              # t-th pair (i, j), j < i, of the group, row by row
+                            i = (1 + isqrt(1 + 8 * t)) // 2
+                            out.append((first[r] + i, first[r] + t - i * (i - 1) // 2))
+                        else:
+                            out.append((first[r] + t // sizes[s], first[s] + t % sizes[s]))
+            _build(n, out, False, {"block": (INTEGER, block)}, {}, "makeBlockModel", layout)
+            return
         if isinstance(p_in, (list, tuple)):
             P = [[float(x) for x in row] for row in p_in]
             if len(P) != k or any(len(r) != k for r in P):
                 raise GuessError(f"makeBlockModel: the matrix should be {k} x {k}")
         else:
-            if p_out is None:
-                raise GuessError("makeBlockModel(sizes, p_in, p_out): give p_out, or a matrix as p_in")
+            if p_in is None or p_out is None:
+                raise GuessError("makeBlockModel(sizes, p_in, p_out): give p_out, or a matrix as p_in, or edges=")
             P = [[float(p_in) if i == j else float(p_out) for j in range(k)] for i in range(k)]
         if any(not 0 <= x <= 1 for r in P for x in r):
             raise GuessError("makeBlockModel: probabilities are between 0 and 1")
-        block = [b for b, sz in enumerate(sizes) for _ in range(sz)]
-        n = len(block)
-        rnd = _r.Random(seed)
         edges = [(i, j) for i in range(n) for j in range(i + 1, n) if rnd.random() < P[block[i]][block[j]]]
         _build(n, edges, False, {"block": (INTEGER, block)}, {}, "makeBlockModel", layout)
 
@@ -1021,6 +1072,49 @@ def install(session):
             object.__setattr__(out, "icl", round(float(icl), 4))
         return out
 
+    def sbmScore(field, degreeCorrected=True):
+        """Scores a given partition of the nodes as a stochastic block model,
+        without fitting one: compare the groups of a node field (a known
+        attribute, or a clustering) with each other or with sbmClusters' fit.
+        Returns {"groups", "dl", "loglik", "marginal"}: the number of groups;
+        Peixoto's description length in nats (graph-tool's
+        BlockState(g, b=...).entropy(); lower is better); the profile
+        log-likelihood (degree-corrected: Karrer and Newman's; plain: the
+        Bernoulli block model's, with each block density at its estimate
+        m_rs/n_rs), which always rises with more groups; and the plain
+        model's log marginal likelihood with a uniform prior on each block
+        density (the sum over group pairs of ln B(m_rs + 1, n_rs - m_rs + 1)),
+        which, like the description length, charges for extra groups. Edge
+        direction and self-loops are ignored (a pair tied both ways is one
+        tie), as in sbmClusters.
+
+        Arguments:
+            field            the node field holding each node's group
+            degreeCorrected  as in sbmClusters: the model of dl and loglik
+
+        Example: sbmScore(dept, degreeCorrected=false)"""
+        import numpy as np
+        from math import lgamma
+        from .model import as_field
+        f = as_field(g(), field, "sbmScore", ("node",))
+        nodes, nbrs = _adjacency_lists()
+        nbrs = [sorted({j for j in ns if j != i}) for i, ns in enumerate(nbrs)]
+        vals = [f.get(v) for v in nodes]
+        if not nodes or None in vals:
+            raise GuessError(f"sbmScore: every node needs a value of {f.name}")
+        ids = {}
+        grp = np.array([ids.setdefault(x, len(ids)) for x in vals])
+        B, dc = len(ids), bool(degreeCorrected)
+        deg = np.array([len(x) for x in nbrs], float)
+        M, nr, kr = _counts(grp, nbrs, deg, B)
+        pairs = np.outer(nr, nr) - np.diag(nr)               # n_rs, on the diagonal twice C(n_r, 2)
+        lbeta = lambda a, b: lgamma(a) + lgamma(b) - lgamma(a + b)   # noqa: E731
+        iu = np.triu_indices(B)
+        k = np.where(iu[0] == iu[1], 2, 1)                   # M and pairs count inside a group twice
+        marginal = sum(lbeta(m / d + 1, (p - m) / d + 1) for m, p, d in zip(M[iu], pairs[iu], k))
+        return {"groups": B, "dl": round(float(_sbm_dl(grp, nbrs, deg, dc)), 4),
+                "loglik": round(_sbm_loglik(M, nr, kr, dc), 4), "marginal": round(float(marginal), 4)}
+
     def _move(M, cnt, r, t):
         """Update the group-pair counts m (each edge counted from both ends) when a node with
         cnt[u] neighbors in each group u moves from group r to group t."""
@@ -1235,5 +1329,5 @@ def install(session):
 
     for fn in (katzCentrality, structuralBalance, kComponents, bowTie, fitPowerLaw, makeConfigurationModel,
                makeExpectedDegree, makePriceModel, makeBlockModel, makeIslands, makeGrowingNetwork, makeCopyingModel,
-               sbmClusters, makeLFR, corePeriphery, rankNodes):
+               sbmClusters, sbmScore, makeLFR, corePeriphery, rankNodes):
         reg(fn.__name__, fn)

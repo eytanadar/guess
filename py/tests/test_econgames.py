@@ -187,3 +187,52 @@ def test_one_sided_nash_check():
     r = val(_graph([(x, "a") for x in "bcde"], directed=True), "oneSidedLinks(steps=0, show=false)")
     assert r.nash and not r.strict and r.shape == "periphery-sponsored star"
     assert not val(_graph(star, directed=True), "oneSidedLinks(cost=5, steps=0, show=false)").nash
+
+
+def test_nash_equilibria_of_two_by_two_games_and_a_graphical_game():
+    # the course's class 10 cell 95: PD (D, D); stag hunt (C, C), (D, D); snowdrift (C, D), (D, C)
+    s = _graph([("a", "b")])
+    for game, want in [([[1, -1], [2, 0]], ["DD"]), ([[2, 0], [1, 1.5]], ["CC", "DD"]),
+                       ([[1, 1.5], [2, 0]], ["CD", "DC"])]:
+        eqs = s.ns["nashEquilibria"](game)
+        assert sorted(eq[s.graph._nodes["a"]] + eq[s.graph._nodes["b"]] for eq in eqs) == want
+    # a graphical game with random payoff tables (the course's cell 141) on a ring of 8: the search
+    # matches brute force over all 2^8 profiles
+    s = _graph([(f"v{i}", f"v{(i + 1) % 8}") for i in range(8)])
+    nodes = s.graph._nodes_list()
+    rng = np.random.default_rng(1)
+    table = {v: {(a, nb): rng.normal() for a in "CD" for nb in itertools.product("CD", repeat=2)} for v in nodes}
+    nbrs = {v: sorted(v.getNeighbors(), key=lambda m: m._name) for v in nodes}
+
+    def pay(v, a, around):
+        return table[v][a, tuple(around[m] for m in nbrs[v])]
+    brute = []
+    for acts in itertools.product("CD", repeat=8):
+        p = dict(zip(nodes, acts))
+        if all(pay(v, p[v], p) >= pay(v, "CD"[p[v] == "C"], p) - 1e-12 for v in nodes):
+            brute.append(p)
+    eqs = s.ns["nashEquilibria"](pay)
+    assert eqs and sorted(map(sorted_items, eqs)) == sorted(map(sorted_items, brute))
+
+
+def sorted_items(eq):
+    return tuple(sorted((v._name, a) for v, a in eq.items()))
+
+
+def test_evolve_game_schedules_and_fermi():
+    s = _graph([("a", "b")])
+    anti = [[0, 1], [1, 0]]
+    # the course's appendix A: synchronous best response oscillates, asynchronous settles
+    h = s.ns["evolveGame"](anti, "best", start=1, sync=True, steps=6, show=False)
+    assert [set(st.values()) for st in h] == [{"C"}, {"D"}] * 3 + [{"C"}] and not h.stopped
+    h = s.ns["evolveGame"](anti, "best", start=1, sync=False, steps=6, show=False)
+    assert h.stopped and sorted(h[-1].values()) == ["C", "D"]
+    assert s.graph.node_schema["strategy"].get(s.graph._nodes["a"]) in ("C", "D")
+    # Fermi imitation, weak PD b = 1.1, beta 5, 30 sweeps on a 20 x 20 Moore torus, 30 runs: a numpy
+    # reference written from the course's formulas (N random picks a sweep) gives 0.3068 cooperating
+    assert s.run("makeLattice([20, 20], circular=true, neighbors=8)"), s.rec.of("error")
+    c = [s.ns["evolveGame"]([[1, 0], [1.1, 0]], beta=5, steps=30, seed=k, show=False).counts()["C"] / 400
+         for k in range(30)]
+    assert abs(np.mean(c) - 0.3068) < 0.03                 # standard error about 0.007
+    h = s.ns["evolveGame"]([[1, 0], [1.1, 0]], "imitate", sync=True, show=False)
+    assert h.stopped and not s.run('evolveGame([[1, 0], [2, 0]], "copy")')

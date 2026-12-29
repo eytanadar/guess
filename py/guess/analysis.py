@@ -530,7 +530,7 @@ def install(session):
 
     # ---- communities ------------------------------------------------------
     @cmd
-    def louvainClusters(resolution=1.0, seed=0, name="louvain_class"):
+    def louvainClusters(resolution=1.0, seed=0, name="louvain_class", directed=False):
         """Find communities by Louvain modularity optimization (Gephi's
         Modularity statistic) using edge weights, store each node's community
         in a field (0 = largest) and return the communities.
@@ -540,15 +540,20 @@ def install(session):
             resolution  above 1 gives more, smaller communities; below 1 fewer,
                         larger ones
             seed        random seed; None varies the result between runs
-            name        the node field that gets each node's community number"""
+            name        the node field that gets each node's community number
+            directed    true optimizes directed modularity (Leicht and Newman
+                        2008, Dugue and Perez's Louvain, as networkx's
+                        louvain_communities on a directed graph): a tie
+                        from a node with many out-ties to one with many
+                        in-ties is expected, so counts less"""
         if not g._nodes:
             return GSet(annotation="no communities")
-        fast = igr.louvain_graph(g, float(resolution), seed)     # igraph straight from the graph
+        fast = None if directed else igr.louvain_graph(g, float(resolution), seed)     # igraph straight from the graph
         if fast:
             comms, modularity = fast
         else:
             nx = _nx()
-            G = to_networkx(g, directed=False)
+            G = to_networkx(g, directed=bool(directed))
             _positive_weights(G)
             comms = igr.louvain(G, weight="weight", resolution=float(resolution), seed=seed)
             modularity = lambda parts: nx.community.modularity(G, parts, weight="weight", resolution=float(resolution))
@@ -585,7 +590,7 @@ def install(session):
             return False
 
     @cmd
-    def modularity(field, resolution=1.0, twoMode=None, weight="weight"):
+    def modularity(field, resolution=1.0, twoMode=None, weight="weight", directed=False):
         """The modularity Q of the partition given by a node field, e.g.
         modularity(dept), modularity(louvain_class), or by a list of groups
         of nodes that holds every node once.
@@ -602,6 +607,11 @@ def install(session):
                         modularity
             weight      the edge field of tie strengths (default: weight, if
                         there is one); None counts every edge as 1
+            directed    true gives Leicht and Newman's directed modularity
+                        (networkx's on a directed graph): the expected ties
+                        from i to j are out-degree(i) in-degree(j) / m.
+                        Undirected edges count both ways. Default: direction
+                        ignored
 
         Example: modularity([{"a", "b"}, {"c", "d"}], weight=None)"""
         nx = _nx()
@@ -624,7 +634,7 @@ def install(session):
             R, C, M, _f, _s = two_mode(g, twoMode, None, None if weight is None or wname not in g.edge_schema else wname,
                                        "modularity")
             return barber_q(M, [field.get(n) for n in R], [field.get(n) for n in C])
-        G = to_networkx(g, directed=False)
+        G = to_networkx(g, directed=bool(directed))
         if weight is not None and wname != "weight":
             for _a, _b, d in G.edges(data=True):
                 d["weight"] = weight.get(d["edge"])
@@ -719,7 +729,7 @@ def install(session):
         return f
 
     @cmd
-    def averagePathLength(directed=False, weight=None, samples=None, seed=0):
+    def averagePathLength(directed=False, weight=None, samples=None, seed=0, approx=False):
         """Mean shortest-path length over all connected pairs (R's
         mean_distance). Hidden nodes and edges count too, as in every measure: after
         showTime(...), run it inside with shownOnly(): ... to measure what is
@@ -733,9 +743,21 @@ def install(session):
             samples   estimate it from the paths out of this many random
                       nodes (for graphs too big for every pair); default:
                       every node, exact
-            seed      the same seed picks the same nodes
+            seed      the same seed picks the same nodes (or hash, with approx)
+            approx    true estimates it from every node with HyperANF (Boldi,
+                      Rosa, Vigna 2011): ~1% error, seconds at 100,000
+                      nodes; hops only
 
         Example: averagePathLength(samples=300)"""
+        if approx:
+            if weight is not None:
+                raise GuessError("averagePathLength: approx=true counts hops; leave out weight=")
+            from .snaptime import hyperanf
+            I, _w = path_graph(directed, None, "averagePathLength")
+            a = np.asarray(I.G.get_edgelist(), np.int64).reshape(-1, 2)
+            src, dst = (a[:, 0], a[:, 1]) if I.directed else (np.r_[a[:, 0], a[:, 1]], np.r_[a[:, 1], a[:, 0]])
+            c = np.asarray(hyperanf(len(I.nodes), src, dst, seed=int(seed)))
+            return float(np.arange(1, len(c)) @ c[1:] / c[1:].sum()) if c[1:].sum() else 0.0
         if samples is not None and int(samples) < len(g._nodes):
             if int(samples) < 1:
                 raise GuessError("averagePathLength: samples should be at least 1")

@@ -87,6 +87,38 @@ def test_complement_and_graph_distances(s):
     assert "complement" in out
 
 
+def test_more_graph_distances(s):
+    # references: netrd's NetSimile, PortraitDivergence, HammingIpsenMikhailov and DeltaCon rewritten
+    # from its source with scipy (canberra, stats.skew/kurtosis, quad, fsolve) on unweighted networkx graphs
+    load(s, nx.watts_strogatz_graph(100, 4, 0.1, seed=1), "w1")
+    load(s, nx.watts_strogatz_graph(100, 4, 0.2, seed=2), "w2")
+    assert ev(s, 'graphDistance("w1", "netsimile")') == pytest.approx(11.293194222398695)
+    assert ev(s, 'graphDistance("w1", "portrait")') == pytest.approx(0.5405229766781086)
+    assert ev(s, 'graphDistance("w1", "him")') == pytest.approx(0.025184264824881557)
+    assert ev(s, 'graphDistance("w1", "deltacon")') == pytest.approx(6.454270469223986)
+    for m in ("netsimile", "portrait", "him", "deltacon"):
+        assert ev(s, f'graphDistance("w2", "{m}")') == pytest.approx(0, abs=1e-12)
+    load(s, nx.Graph(nx.karate_club_graph().edges()), "k")      # unweighted: netrd would use karate's weights
+    load(s, nx.krackhardt_kite_graph(), "kite")
+    assert ev(s, 'graphDistance("k", "netsimile")') == pytest.approx(19.68424503434725)
+    assert ev(s, 'graphDistance("k", "portrait")') == pytest.approx(0.608582031242757)
+    load(s, nx.path_graph(5), "p5")
+    load(s, nx.cycle_graph(5), "c5")
+    assert ev(s, 'graphDistance("p5", "him")') == pytest.approx(0.1148226861239641)
+    assert ev(s, 'graphDistance("p5", "deltacon")') == pytest.approx(0.7411834404511669)
+    # the half-width puts the empty and the complete graph at IM distance 1 (H is 1 too), the root
+    # of netrd's closed form
+    load(s, nx.empty_graph(6), "e6")
+    load(s, nx.complete_graph(6), "k6")
+    assert ev(s, 'graphDistance("e6", "him")') == pytest.approx(1)
+    from guess.matrices import _him_hwhm
+    g, N = _him_hwhm(100), 100
+    v = np.arctan(10 / g)
+    assert (-1 + 1 / (np.pi * g) + (np.pi / 2 + g * 10 / (g * g + N) + v) / (2 * g * (np.pi / 2 + v) ** 2)
+            - 4 * g * (np.pi - g * np.log(g * g / (g * g + N)) / 10 + v) / ((np.pi / 2 + v) * np.pi * (4 * g * g + N))
+            ) == pytest.approx(0, abs=1e-9)
+
+
 def test_euler_paths_and_eulerize(s):
     # Koenigsberg's bridges: every node odd
     G = nx.MultiGraph([("A", "B"), ("A", "B"), ("A", "C"), ("A", "C"), ("A", "D"), ("B", "D"), ("C", "D")])

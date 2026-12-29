@@ -30,7 +30,7 @@ def test_mixing_matrix_cells_point_at_their_edges():
     row = next(r for r in t["rows"] if r[0]["g"][0] == a)
     cell = row[1]                                         # edges within that department
     n = ev(s, f"len([e for e in g.edges if e.node1.dept == {a!r} and e.node2.dept == {a!r}])")
-    assert int(cell["g"][0]) == n and len(linked(cell)) == min(n, 1000)
+    assert int(cell["g"][0]) == 2 * n and len(linked(cell)) == min(n, 1000)     # undirected: counted from both ends
     assert all(k == "e" for k, _ in linked(cell))
     assert {k for k, _ in linked(row[0])} == {"n"}                   # the row label: that value's nodes
 

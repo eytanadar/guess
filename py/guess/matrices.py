@@ -1,7 +1,7 @@
 """The graph as a matrix and as a whole: the adjacency matrix and walk counts, the
 complement graph, distances between two graphs (edge Jaccard, the Jensen-Shannon
-divergence of degree distributions, and the D-measure of Schieber et al. 2017, as
-netrd computes them), and Euler paths and circuits with eulerize (networkx's).
+divergence of degree distributions, the D-measure of Schieber et al. 2017, NetSimile,
+portrait divergence, Hamming-Ipsen-Mikhailov and DeltaCon, as netrd computes them), and Euler paths and circuits with eulerize (networkx's).
 """
 import math
 
@@ -80,6 +80,129 @@ def d_measure(n1, pairs1, n2, pairs2, w=(0.45, 0.45, 0.10)):
     third = 0.5 * (math.sqrt(js_divergence(*_pad(_alpha_prob(A1), _alpha_prob(A2), True)))
                    + math.sqrt(js_divergence(*_pad(_alpha_prob(C1), _alpha_prob(C2), True))))
     return w[0] * first + w[1] * second + w[2] * third
+
+
+def _moments(X):
+    """Mean, median, std, skewness and excess kurtosis of each column (biased, as
+    scipy.stats.skew and kurtosis; nan for a constant column)."""
+    m = X.mean(0)
+    d = X - m
+    m2 = (d ** 2).mean(0)
+    flat = m2 <= (np.finfo(float).eps * m) ** 2
+    with np.errstate(all="ignore"):
+        sk = np.where(flat, np.nan, (d ** 3).mean(0) / m2 ** 1.5)
+        ku = np.where(flat, np.nan, (d ** 4).mean(0) / m2 ** 2 - 3)
+    return np.stack([m, np.median(X, 0), np.sqrt(m2), sk, ku], 1).ravel()
+
+
+def _netsimile_signature(n, pairs):
+    """netrd's NetSimile signature: 5 moments of 7 node features (degree, clustering,
+    neighbours' mean degree and clustering, edges in and out of the ego network,
+    nodes two steps away)."""
+    adj = [set() for _ in range(n)]
+    for a, b in pairs:
+        adj[a].add(b)
+        adj[b].add(a)
+    k = np.array([len(x) for x in adj], float)
+    tri = np.array([sum(len(adj[v] & adj[u]) for u in adj[v]) / 2 for v in range(n)])
+    with np.errstate(all="ignore"):
+        cl = np.nan_to_num(tri / (k * (k - 1) / 2))
+    rows = []
+    for v in range(n):
+        nb = list(adj[v])
+        ego = adj[v] | {v}
+        inside = sum(len(adj[u] & ego) for u in ego) / 2
+        two = set().union(*(adj[u] for u in nb)) - ego
+        rows.append([k[v], cl[v], k[nb].mean() if nb else 0, cl[nb].mean() if nb else 0,
+                     inside, sum(len(adj[u] - ego) for u in ego), len(two)])
+    return _moments(np.array(rows, float))
+
+
+def netsimile(n1, pairs1, n2, pairs2):
+    """netrd's NetSimile (Berlingerio et al. 2012): the Canberra distance of the two
+    signatures; terms that are 0/0 or nan are skipped, as in scipy's canberra."""
+    u, v = _netsimile_signature(n1, pairs1), _netsimile_signature(n2, pairs2)
+    with np.errstate(all="ignore"):
+        return float(np.nansum(np.abs(u - v) / (np.abs(u) + np.abs(v))))
+
+
+def portrait_divergence(n1, pairs1, n2, pairs2):
+    """netrd's PortraitDivergence (Bagrow and Bollt 2019): B[l, k] counts the nodes
+    with k nodes at distance l, with netrd's 101 percentile bin edges over the
+    distances that occur; the Jensen-Shannon divergence (bits) of P(k|l) P(l)."""
+    ig = igr.need("graphDistance")
+    Ds = [np.array(ig.Graph(n=n, edges=list(p)).distances(), float) for n, p in ((n1, pairs1), (n2, pairs2))]
+    edges = np.percentile(np.unique(np.concatenate([D[np.isfinite(D)] for D in Ds])), np.arange(101))
+    Ps = []
+    for D in Ds:
+        n = len(D)
+        B = np.zeros((100, max(n1, n2) + 1))
+        for row in D:
+            h, _ = np.histogram(row[np.isfinite(row)], edges)
+            B[np.arange(100), h] += 1
+        f = B @ np.arange(B.shape[1])
+        Ps.append((B / n * (f / f.sum())[:, None]).ravel())
+    return js_divergence(*Ps)
+
+
+def deltacon(A1, A2):
+    """netrd's DeltaCon (Koutra et al. 2013), exact: the root euclidean (Matusita)
+    distance of the affinity matrices inv(I + e^2 D - e A), e = 1 / (1 + max degree)."""
+    def affinity(A):
+        D = np.diag(A.sum(1))
+        e = 1 / (1 + D.max())
+        return np.linalg.inv(np.eye(len(A)) + e * e * D - e * A)
+    return float(np.sqrt(((np.sqrt(affinity(A1)) - np.sqrt(affinity(A2))) ** 2).sum()))
+
+
+def _half_line(p, q):
+    """The integral over w from 0 to infinity of 1 / ((w - p)(w - q)), p and q off the real line."""
+    with np.errstate(all="ignore"):
+        J = (np.log(-q) - np.log(-p)) / (p - q)
+    return np.where(np.isclose(p, q, rtol=1e-8, atol=0), -1 / p, J)
+
+
+def _lorentz_l2(c, w, g):
+    """The integral over w >= 0 of (sum c_i g / ((w - w_i)^2 + g^2))^2, in closed form
+    (netrd integrates numerically)."""
+    z = w + 1j * g
+    total = 0.0
+    for s in range(0, len(z), 512):                 # blocks keep the pair matrix small
+        p = z[s:s + 512, None]
+        total += c[s:s + 512] @ (_half_line(p, z.conj()) - _half_line(p, z)).real @ c / 2
+    return float(total)
+
+
+def _ipsen_mikhailov(A1, A2, g):
+    """netrd's Ipsen-Mikhailov distance: the L2 distance of the Lorentzian-smoothed
+    spectral densities (Laplacian frequencies, the zero mode dropped) on w >= 0."""
+    n = len(A1)
+    ws = [np.sqrt(np.abs(np.linalg.eigvalsh(np.diag(A.sum(1)) - A)[1:])) for A in (A1, A2)]
+    norms = [(n - 1) * np.pi / 2 + np.arctan(w / g).sum() for w in ws]
+    c = np.concatenate([np.full(n - 1, 1 / norms[0]), np.full(n - 1, -1 / norms[1])])
+    return math.sqrt(max(0.0, _lorentz_l2(c, np.concatenate(ws), g)))
+
+
+def _him_hwhm(n):
+    """The Lorentzian half-width that puts the empty and the complete graph on n nodes
+    at Ipsen-Mikhailov distance 1 (netrd's _get_hwhm_undirected)."""
+    def im(g):
+        c = np.array([1 / (np.pi / 2), -1 / (np.pi / 2 + math.atan(math.sqrt(n) / g))])
+        return _lorentz_l2(c, np.array([0.0, math.sqrt(n)]), g)
+    lo, hi = 1e-4, 1e4                              # im falls from far above 1 to near 0
+    for _ in range(100):
+        mid = math.sqrt(lo * hi)
+        lo, hi = (mid, hi) if im(mid) > 1 else (lo, mid)
+    return math.sqrt(lo * hi)
+
+
+def hamming_ipsen_mikhailov(A1, A2, xi=1.0):
+    """netrd's HammingIpsenMikhailov (Jurman et al. 2015), undirected:
+    sqrt(H^2 + xi IM^2) / sqrt(1 + xi)."""
+    n = len(A1)
+    H = np.abs(A1 - A2).sum() / (n * (n - 1))
+    IM = _ipsen_mikhailov(A1, A2, _him_hwhm(n))
+    return float(math.sqrt(H * H + xi * IM * IM) / math.sqrt(1 + xi))
 
 
 def install(session):
@@ -197,11 +320,25 @@ def install(session):
                                distance distributions, their dispersion and
                                alpha centralities of the graphs and their
                                complements (0..1; connected graphs)
+                    "netsimile" NetSimile (Berlingerio et al. 2012): the
+                               Canberra distance of 5 moments of 7 node
+                               features (degree, clustering, ego network)
+                    "portrait" the portrait divergence (Bagrow and Bollt
+                               2019): Jensen-Shannon (bits, 0..1) of how many
+                               nodes each node has at each distance
+                    "him"      Hamming-Ipsen-Mikhailov (Jurman et al. 2015),
+                               xi=1: edge differences and Laplacian spectra
+                               (0..1; nodes matched by name)
+                    "deltacon" DeltaCon (Koutra et al. 2013), exact, the root
+                               euclidean distance of the node affinities
+                               (nodes matched by name)
+                    The last four ignore self-loops.
 
         Example: graphDistance("rewired", "dmeasure")"""
         m = str(method).lower()
-        if m not in ("jaccard", "degree", "dmeasure"):
-            raise GuessError('graphDistance: method should be "jaccard", "degree" or "dmeasure"')
+        kinds = ("jaccard", "degree", "dmeasure", "netsimile", "portrait", "him", "deltacon")
+        if m not in kinds:
+            raise GuessError("graphDistance: method should be " + ", ".join(f'"{k}"' for k in kinds))
         gr = g()
         mine = ([v._name for v in gr._nodes_list()], [(e._n1._name, e._n2._name) for e in gr._edges_list()])
         graphs = [mine, tab(other)]
@@ -218,13 +355,26 @@ def install(session):
                     k[b] += 1                       # a self-loop adds 2, as in networkx
                 hists.append(np.bincount(list(k.values())) if k else np.zeros(1))
             return js_divergence(*_pad(*hists))
+        if m in ("him", "deltacon"):
+            order = list(dict.fromkeys(graphs[0][0] + graphs[1][0]))    # every name of either graph
+            if len(order) < 2:
+                raise GuessError(f'graphDistance: "{m}" needs at least 2 nodes')
+            ix = {nm: i for i, nm in enumerate(order)}
+            As = []
+            for pairs in sets:
+                A = np.zeros((len(order), len(order)))
+                for a, b in pairs:
+                    if a != b:
+                        A[ix[a], ix[b]] = A[ix[b], ix[a]] = 1
+                As.append(A)
+            return hamming_ipsen_mikhailov(*As) if m == "him" else deltacon(*As)
         args = []
         for (names, _es), pairs in zip(graphs, sets):
             if len(names) < 2:
-                raise GuessError("graphDistance: the D-measure needs at least 2 nodes in each graph")
+                raise GuessError(f'graphDistance: "{m}" needs at least 2 nodes in each graph')
             ix = {nm: i for i, nm in enumerate(names)}
-            args += [len(names), [(ix[a], ix[b]) for a, b in pairs]]
-        return float(d_measure(*args))
+            args += [len(names), [(ix[a], ix[b]) for a, b in pairs if a != b or m == "dmeasure"]]
+        return float({"dmeasure": d_measure, "netsimile": netsimile, "portrait": portrait_divergence}[m](*args))
 
     def multigraph(who):
         """networkx MultiGraph or MultiDiGraph of the edges, keyed by GUESS edge; isolated

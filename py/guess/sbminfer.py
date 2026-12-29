@@ -753,6 +753,72 @@ def link_scores(nbrs, seed=0, sweeps=500, every=10, burnin=100):
     return {(a, b): float(S[a, b]) for a in range(n) for b in range(a + 1, n) if b not in nbrs[a]}
 
 
+def replicate_edges(edges, lab, dc, rng):
+    """A replicate of an undirected simple graph (index pairs) from the microcanonical block model
+    of the partition lab: the same edge count e_rs between every two groups and, with dc, every
+    node's degree (Peixoto 2017's ensembles). Without dc, each pair of groups gets e_rs distinct
+    pairs drawn uniformly; with dc, the observed edges are swapped 10 times per edge, only between
+    edges joining the same two groups, so every replicate is simple and keeps the degrees exactly
+    (matching stubs at random and dropping clashes, as graph-tool's sample_graph() followed by
+    removing them, lost a third of the edges in dense groups)."""
+    import numpy as np
+    lab = np.asarray(lab)
+    E = [(min(a, b), max(a, b)) for a, b in np.asarray(edges, np.int64).reshape(-1, 2).tolist() if a != b]
+    E = sorted(set(E))
+    cls = {}
+    for k, (a, b) in enumerate(E):
+        cls.setdefault(tuple(sorted((int(lab[a]), int(lab[b])))), []).append(k)
+    if not dc:
+        out = []
+        for (r, s), ks in cls.items():
+            A, B = np.flatnonzero(lab == r), np.flatnonzero(lab == s)
+            out += _distinct_pairs(A, B, r == s, len(ks), rng)
+        return sorted(out)
+    taken = set(E)
+    for ks in cls.values():
+        m = len(ks)
+        if m < 2:
+            continue
+        for x, y, flip in zip(rng.integers(m, size=10 * m).tolist(), rng.integers(m, size=10 * m).tolist(),
+                              (rng.random(10 * m) < 0.5).tolist()):
+            (a, b), (c, d) = E[ks[x]], E[ks[y]]
+            if lab[a] != lab[c]:          # line the ends up by group: a with c, b with d
+                c, d = d, c
+            if flip and lab[a] == lab[b]:  # within one group either pairing keeps the groups
+                c, d = d, c
+            p, q = (min(a, d), max(a, d)), (min(c, b), max(c, b))
+            if a == d or c == b or p == q or p in taken or q in taken:
+                continue
+            taken -= {E[ks[x]], E[ks[y]]}
+            taken |= {p, q}
+            E[ks[x]], E[ks[y]] = p, q
+    return sorted(E)
+
+
+def _distinct_pairs(A, B, same, k, rng):
+    """k distinct pairs (no self-pairs) between node arrays A and B (within A when same), uniformly."""
+    import numpy as np
+    total = len(A) * (len(A) - 1) // 2 if same else len(A) * len(B)
+    if k > total:
+        raise GuessError(f"a block model replicate needs {k} edges where only {total} pairs exist")
+    if total <= 2_000_000:
+        idx = rng.choice(total, size=k, replace=False)
+        if same:     # the idx-th pair (i < j) in row order
+            i = (len(A) - 0.5 - np.sqrt((len(A) - 0.5) ** 2 - 2 * idx)).astype(np.int64)
+            i -= (i * (2 * len(A) - i - 1) // 2 > idx)
+            j = idx - i * (2 * len(A) - i - 1) // 2 + i + 1
+            a, b = A[i], A[j]
+        else:
+            a, b = A[idx // len(B)], B[idx % len(B)]
+        return [(min(x, y), max(x, y)) for x, y in zip(a.tolist(), b.tolist())]
+    out = set()                # shortcut: rejection sampling for huge blocks; fine while k << total
+    while len(out) < k:
+        x, y = int(A[rng.integers(len(A))]), int((A if same else B)[rng.integers(len(A) if same else len(B))])
+        if x != y:
+            out.add((min(x, y), max(x, y)))
+    return list(out)
+
+
 # ---- commands --------------------------------------------------------------------------------
 
 def _simple(gr):

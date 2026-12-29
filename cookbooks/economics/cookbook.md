@@ -551,6 +551,98 @@ random 2.5% of households, 19% end up adopting; from 5%, 83%. The jump
 between is sudden, which is what makes technology adoption (and bank
 runs) hard to predict: a small change in the start flips the outcome.
 
+## Games with the neighbours: cooperation and conventions [Intermediate]{.level}
+
+**You want** to know whether people who play a game only with their
+neighbours end up cooperating, and which conventions a network can
+hold in place. In a *prisoner's dilemma* each player does better by
+defecting whatever the other does, yet both do better if both
+cooperate. Nowak and May (1992) found that on a grid, where you play
+only with the people next to you, cooperators can survive in clumps.
+
+::: ingredients
+**Ingredients:** `makeLattice` · `evolveGame` · `florentine.gdf` · `nashEquilibria`
+:::
+
+```python
+makeLattice([30, 30], circular=true, neighbors=8)
+rows = []
+for b in [1.05, 1.1, 1.15, 1.2, 1.3]:
+    evolveGame([[1, 0], [b, 0]], beta=10, steps=300, show=false)
+    rows.append([b, round(len(strategy == "C") / 900, 2)])
+rows >> table(columns=["temptation", "share cooperating"])
+```
+
+**How it works.** `makeLattice([30, 30], circular=true, neighbors=8)`
+is a grid of 900 players whose edges wrap around (a torus, so no one
+sits on a border), each with eight neighbours: the four beside and the
+four on the diagonals. The game `[[1, 0], [b, 0]]` lists what a
+cooperator gets against a cooperator (1) and against a defector (0),
+then what a defector gets against each (b and 0). The *temptation* b is
+how much a defector gains by exploiting a cooperator; above 1 the game
+is a prisoner's dilemma (in its weak form, since mutual defection pays
+the same as being exploited). Everyone plays all eight neighbours and
+adds up the payoffs. Then, again and again, a random player looks at a
+random neighbour and copies the neighbour's strategy with probability
+1 / (1 + exp(−βΔ)), where Δ is the neighbour's payoff minus its own: the
+*Fermi rule* (Szabó and Tőke 1998). With `beta=10` a better-paid neighbour is nearly always
+copied; a small β would make the copying close to a coin toss.
+
+Half the players start as cooperators. With b = 1.05 about 57% are
+cooperating after 300 rounds (a round gives every player one chance to
+copy, on average), and with b = 1.15 about a third. At b = 1.2 the
+cooperators die out, after 128 rounds. Where they survive, they do so
+in clumps: a cooperator inside a clump earns 1 from each of its
+cooperating neighbours, while a defector on the clump's edge can
+exploit only the few cooperators it touches. Watch it happen:
+
+```python
+evolveGame([[1, 0], [1.1, 0]], beta=10, steps=300)
+strategy >> color
+```
+
+The chart shows the share of cooperators falling from half to 14% in
+the first five rounds, as isolated cooperators are exploited, and then
+climbing back, past half by round 50, as the surviving clumps grow. It
+then wanders between about 0.47 and 0.57.
+
+A *coordination game* has the opposite problem. Two conventions each
+work if your neighbours share them, and there are many equilibria. Say
+C pays 2 per neighbour who also plays C, D pays 1 per neighbour who also
+plays D, and a mismatch pays nothing. All-C is best for everyone, but is
+it the only stable outcome? `nashEquilibria` lists every assignment in
+which no one gains by switching alone (the pure Nash equilibria):
+
+```python
+makeFromGDF("florentine.gdf")
+eq = nashEquilibria([[2, 0], [0, 1]]);
+from collections import Counter
+sorted(Counter(list(e.values()).count("D") for e in eq).items()) >> table(columns=["families playing D", "equilibria"])
+[sorted(v.name for v in e if e[v] == "D") for e in eq if list(e.values()).count("D") == 4]
+```
+
+Among the 15 Florentine families with marriage ties there are 36
+equilibria. All-C and all-D are two of them; in the other 34, part of
+the network keeps the worse convention. The smallest such group is
+four families, Bischeri, Castellani, Peruzzi and Strozzi, who are
+married mostly to each other. A family switches to C only if at least
+a third of its partners play C (2 × a third = 1 × two thirds), and each
+of the four has at least two thirds of its ties inside the group. This
+is Morris's (2000) condition from the previous recipe, seen from the
+other side: a group that is cohesive enough can't be converted from
+outside.
+
+**Pitfalls.** Two of the four, Castellani and Bischeri, have exactly
+two thirds of their ties in the group and get the same payoff either
+way. `nashEquilibria` counts a tie as no reason to switch. Make C pay a
+little more (2.1) and only 4 equilibria are left: all-C, all-D, and two
+in which a pair of families (Albizzi and Ginori, or Pazzi and Salviati)
+plays C while everyone else plays D. The search tries
+every combination, choosing node by node, so it suits networks of a few
+dozen nodes. `evolveGame` takes snowdrift and stag-hunt payoffs too, and
+other rules ("imitate", "best", "logit"); the outcome of a spatial game
+depends on the rule as much as on the payoffs, so report both.
+
 ## Jobs through friends [Advanced]{.level}
 
 **You want** to see how hearing of jobs through friends shapes

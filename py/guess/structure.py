@@ -844,16 +844,24 @@ def install(session):
         return f
 
     @cmd
-    def mixingMatrix(field, show=True):
+    def mixingMatrix(field, show=True, normalized=False):
         """Counts the edges between each pair of values of a node field
         (dept1-dept1, dept1-dept2, ...), returned as {value: {value: count}}. A
         directed edge counts once, in its source's row and its target's column
-        (advice up vs. down); an undirected edge counts both ways.
+        (advice up vs. down). An undirected edge counts both ways, so one
+        inside a value counts twice on the diagonal and the counts add up to
+        twice the edges: the block edge counts e_rs of a block model, as
+        networkx's attribute_mixing_matrix and graph-tool count them.
 
         Arguments:
-            field  the node field (e.g. dept)
-            show   true prints the counts as a table (with many values, only
-                   the 20 most common)"""
+            field       the node field (e.g. dept)
+            show        true prints the counts as a table (with many values,
+                        only the 20 most common)
+            normalized  true divides by the total, giving Newman's e_rs, the
+                        share of edge ends from value r to value s: modularity
+                        is the sum over r of e_rr - (sum over s of e_rs)^2
+
+        Example: mixingMatrix(dept, normalized=true)"""
         f = _node_field(field, "mixingMatrix")
         counts = defaultdict(Counter)
         between = defaultdict(list)                   # (a, b) -> the edges counted in that cell
@@ -863,9 +871,13 @@ def install(session):
                 continue
             counts[a][b] += 1
             between[a, b].append(e)
-            if a != b and not e._directed:
+            if not e._directed:
                 counts[b][a] += 1
-                between[b, a].append(e)
+                if a != b:
+                    between[b, a].append(e)
+        if normalized:
+            total = sum(sum(row.values()) for row in counts.values())
+            counts = {a: {b: c / total for b, c in row.items()} for a, row in counts.items()}
         out = {a: dict(row) for a, row in counts.items()}
         if show and out:
             size = Counter({a: sum(row.values()) for a, row in out.items()})
@@ -874,9 +886,10 @@ def install(session):
             members = defaultdict(list)
             for n in g()._nodes_list():
                 members[f.get(n)].append(n)
+            fmt = (lambda x: f"{x:.4g}") if normalized else str
             # pointing at a value shows its nodes; at a count, the edges it counts
             session.say_table([f.name] + [str(k) for k in keys],
-                              [[(str(a), members[a])] + [(str(out.get(a, {}).get(b, 0)), between[a, b]) for b in keys]
+                              [[(str(a), members[a])] + [(fmt(out.get(a, {}).get(b, 0)), between[a, b]) for b in keys]
                                for a in keys],
                               ann=f"edges between values of {f.name}")
             if len(size) > len(keys):

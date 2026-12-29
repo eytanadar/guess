@@ -10,6 +10,9 @@
                               (Banerjee, Chandrasekhar, Duflo & Jackson 2013)
     oneSidedLinks()           Nash networks when one side pays for each link
                               (Bala & Goyal 2000)
+    evolveGame(game)          a 2 x 2 game (prisoner's dilemma, ...) played with the
+                              neighbours; strategies spread by imitation or best response
+    nashEquilibria(game)      every pure Nash equilibrium of a game on the network
 
 Direction, parallel edges and self-loops are ignored except by
 diffusionCentrality and oneSidedLinks. Pure Python and numpy: meant for up to a few hundred nodes
@@ -20,13 +23,16 @@ import random
 
 import numpy as np
 
-from .model import DOUBLE, NODE, GuessError, as_field, check_time, progress
+from .dynamics import History
+from .model import DOUBLE, NODE, STRING, GuessError, Node, as_field, check_time, progress
 
 MODELS = ("connections", "coauthor", "rnd")
 BRUTE = 6           # pairwiseStability(model="rnd") finds the efficient network by brute force up to this n
 VALUES = ("pairs", "size")
 EXACT = 16          # myersonValue enumerates every coalition up to this many nodes
 EPS = 1e-12
+GAME_RULES = ("fermi", "imitate", "best", "logit")
+ACTIONS = "CD"      # evolveGame and nashEquilibria: action 0 is C (row and column 0 of the game), 1 is D
 
 
 def simple(gr):
@@ -356,6 +362,28 @@ class OneSided:
         if self.steps:
             s += f"\n{self.steps} best-response steps, {self.changes} of them changed someone's links"
         return s
+
+
+class Equilibria(list):
+    """nashEquilibria's result: a list of {node: action}."""
+
+    def __repr__(self):
+        head = f"{len(self)} pure Nash equilibri{'um' if len(self) == 1 else 'a'}"
+        rows = [", ".join(f"{v._name} {a}" for v, a in eq.items()) for eq in self[:10]]
+        return "\n".join([head] + rows + (["..."] if len(self) > 10 else []))
+
+    def __guess_segment__(self):
+        return {"g": [repr(self)]}
+
+
+def game_matrix(game, what):
+    try:
+        M = [[float(game[a][b]) for b in (0, 1)] for a in (0, 1)]
+    except (TypeError, ValueError, IndexError, KeyError):
+        raise GuessError(f"{what}: game should be a 2 x 2 payoff table, [[R, S], [T, P]] (C first, then D)") from None
+    if len(game) != 2 or any(len(r) != 2 for r in game):
+        raise GuessError(f"{what}: game should be a 2 x 2 payoff table, [[R, S], [T, P]] (C first, then D)")
+    return M
 
 
 def install(session):
@@ -790,4 +818,198 @@ def install(session):
             print(repr(out))
         return out
 
-    return pairwiseStability, myersonValue, publicGoodsEquilibrium, diffusionCentrality, oneSidedLinks
+    @cmd
+    def evolveGame(game, rule="fermi", beta=1.0, payoff="sum", start=0.5, steps=100, sync="random", seed=0,
+                   name="strategy", show=True):
+        """Evolutionary game theory on the network: every node plays a 2 x 2
+        game (a prisoner's dilemma, snowdrift, stag hunt, ...) with each of
+        its neighbours, cooperating (C) or defecting (D), and its payoff is
+        the sum (or mean) of what it gets. Nodes then revise their strategy:
+        "fermi" copies a random neighbour with probability 1 / (1 + exp(-beta
+        (neighbour's payoff - own))); "imitate" copies the best-paid of itself
+        and its neighbours (Nowak and May's spatial games, with sync=true);
+        "best" plays the best response to what the neighbours play now (ties
+        keep the current strategy); "logit" picks D with probability 1 / (1 +
+        exp(-beta (gain from D over C))). It stops early when one strategy is
+        left ("fermi", "imitate") or no one would change ("best", "imitate").
+        Edge directions and weights are ignored. Stores the strategies in a
+        node field, charts the share of nodes playing each at each step and
+        returns the history: h[t] is {node: "C" or "D"} after t steps.
+            evolveGame([[1, -1], [2, 0]])                 # donation game, b = 2, c = 1
+            makeLattice([50, 50], neighbors=8)
+            evolveGame([[1, 0], [1.8, 0]], "imitate", sync=true)   # weak PD
+
+        Arguments:
+            game     the payoffs [[R, S], [T, P]]: what a player playing C gets
+                     against C and against D, then what D gets against C and
+                     against D
+            rule     how nodes revise: "fermi", "imitate", "best" or "logit"
+            beta     how strongly "fermi" and "logit" follow payoff
+                     differences (0: coin flips)
+            payoff   "sum" over the neighbours, or "mean" (divided by degree)
+            start    the share of nodes that start with C (placed at random),
+                     or a node field or {node: "C" or "D"}
+            steps    the most steps to run
+            sync     "random" (a step is N updates of nodes picked at
+                     random), false (every node once per step, in a random
+                     order) or true (every node at once from the last step)
+            seed     random seed
+            name     the node field for the strategies
+            show     false skips the summary line and the chart
+
+        Example: h = evolveGame([[1, -1], [2, 0]]); h.counts()"""
+        M = game_matrix(game, "evolveGame")
+        rule, payoff = str(rule).lower(), str(payoff).lower()
+        if rule not in GAME_RULES:
+            raise GuessError('evolveGame: rule should be "fermi", "imitate", "best" or "logit"')
+        if payoff not in ("sum", "mean"):
+            raise GuessError('evolveGame: payoff should be "sum" or "mean"')
+        if isinstance(sync, str) and sync != "random":
+            raise GuessError('evolveGame: sync should be true, false or "random"')
+        gr = session.graph
+        nodes, adj = simple(gr)
+        n = len(nodes)
+        if not n:
+            raise GuessError("evolveGame needs a graph with nodes")
+        adj = [sorted(a) for a in adj]
+        rng, b = random.Random(seed), float(beta)
+        if isinstance(start, (int, float)) and not isinstance(start, bool):
+            if not 0 <= start <= 1:
+                raise GuessError("evolveGame: start should be a share from 0 to 1, or a field of C and D")
+            k = round(float(start) * n)
+            s = [0] * k + [1] * (n - k)
+            rng.shuffle(s)
+        else:
+            if isinstance(start, dict):
+                given = {(v if isinstance(v, Node) else gr._nodes.get(str(v))): a for v, a in start.items()}
+            else:
+                f = as_field(gr, start, "evolveGame", (NODE,))
+                given = {v: f.get(v) for v in nodes}
+            bad = next((v for v in nodes if given.get(v) not in ("C", "D")), None)
+            if bad is not None:
+                raise GuessError(f'evolveGame: every node should start with "C" or "D" ({bad._name} has {given.get(bad)!r})')
+            s = [ACTIONS.index(given[v]) for v in nodes]
+
+        def utility(i, a):
+            u = sum(M[a][s[j]] for j in adj[i])
+            return u / len(adj[i]) if payoff == "mean" and adj[i] else u
+
+        def logistic(x):
+            return 1 / (1 + math.exp(max(-700.0, min(700.0, -x))))
+
+        def revise(i, pay):
+            """Node i's next strategy, from the strategies s and the payoffs pay(j)."""
+            if rule == "best" or rule == "logit":
+                u0, u1 = utility(i, 0), utility(i, 1)
+                if rule == "logit":
+                    return 1 if rng.random() < logistic(b * (u1 - u0)) else 0
+                return s[i] if abs(u1 - u0) <= EPS else int(u1 > u0)
+            if not adj[i]:
+                return s[i]
+            if rule == "fermi":
+                j = rng.choice(adj[i])
+                return s[j] if rng.random() < logistic(b * (pay(j) - pay(i))) else s[i]
+            mine = pay(i)                       # imitate: the best-paid neighbour, unless i does as well
+            j = max(adj[i], key=pay)
+            return s[j] if pay(j) > mine + EPS else s[i]
+
+        def own(j):
+            return utility(j, s[j])
+
+        def settled():
+            if rule in ("fermi", "imitate") and len(set(s)) == 1:
+                return True
+            return rule in ("best", "imitate") and all(revise(i, own) == s[i] for i in range(n))
+
+        hist = History({v: ACTIONS[a] for v, a in zip(nodes, s)}, "evolveGame")
+        while True:
+            if settled():
+                hist.stopped = True
+                break
+            if hist.steps >= int(steps):
+                break
+            check_time()
+            if sync is True:
+                pay = [own(j) for j in range(n)]
+                s[:] = [revise(i, pay.__getitem__) for i in range(n)]
+            else:
+                order = [rng.randrange(n) for _ in range(n)] if sync == "random" else rng.sample(range(n), n)
+                for i in order:
+                    s[i] = revise(i, own)
+            hist.append({v: ACTIONS[a] for v, a in zip(nodes, s)})
+        f = gr.addNodeField(str(getattr(name, "name", name)), STRING, None)
+        f.type = STRING                         # a field left by an earlier run may hold another type
+        for v, a in zip(nodes, s):
+            f.set(v, ACTIONS[a])
+        if show:
+            print(f"evolveGame ({rule}): {'settled' if hist.stopped else 'ran'} after {hist.steps} steps; "
+                  f"{s.count(0) / n:.1%} cooperate at the end")
+            session.ns["plotLine"]({a: [(t, sum(1 for x in st.values() if x == a) / n) for t, st in enumerate(hist)]
+                                    for a in ACTIONS}, title="evolveGame", xlabel="step",
+                                   ylabel="share of nodes", yrange=(0, 1))
+        return hist
+
+    @cmd
+    def nashEquilibria(game):
+        """Every pure Nash equilibrium of a game played on the network: each
+        node picks C or D, and no node gains by switching alone. In a 2 x 2
+        game played with each neighbour (as in evolveGame) a node's payoff
+        is the sum of what it gets from each; a graphical game gives any
+        payoff that depends on a node's action and its neighbours' (Kearns,
+        Littman and Singh 2001). Searches node by node, checking a node as
+        soon as it and its neighbours have picked, so sparse graphs of a few
+        dozen nodes are quick; the number of equilibria itself can grow
+        exponentially. Edge directions are ignored. Returns the equilibria,
+        a list of {node: "C" or "D"}.
+            nashEquilibria([[0, 1], [1, 0]])       # anti-coordination: the 2-colourings
+            def pay(n, a, around):                 # a graphical game: a is "C" or "D",
+                return table[n][a, around]         # around is {neighbour: "C" or "D"}
+
+        Arguments:
+            game  the payoffs [[R, S], [T, P]] (as in evolveGame), or a
+                  function payoff(n, a, around) of a node, its action and
+                  {neighbour: action}
+
+        Example: makeLattice(4); nashEquilibria([[2, 0], [1, 1]])"""
+        gr = session.graph
+        nodes, adj = simple(gr)
+        n = len(nodes)
+        if not n:
+            raise GuessError("nashEquilibria needs a graph with nodes")
+        if callable(game):
+            def gain(i, a, s):                  # what i gets for a, against the neighbours' current actions
+                return float(game(nodes[i], ACTIONS[a], {nodes[j]: ACTIONS[s[j]] for j in adj[i]}))
+        else:
+            M = game_matrix(game, "nashEquilibria")
+
+            def gain(i, a, s):
+                return sum(M[a][s[j]] for j in adj[i])
+        order, seen = [], set()                 # breadth first, so a node's neighbours pick soon after it
+        for r in range(n):
+            if r not in seen:
+                seen.add(r)
+                q = [r]
+                for v in q:
+                    order.append(v)
+                    q += [w for w in sorted(adj[v]) if w not in seen and not seen.add(w)]
+        pos = {v: k for k, v in enumerate(order)}
+        ready = [[] for _ in range(n)]          # ready[k]: nodes whose neighbourhood is complete at order[k]
+        for i in range(n):
+            ready[max([pos[i]] + [pos[j] for j in adj[i]])].append(i)
+        s, out = [0] * n, Equilibria()
+
+        def search(k):
+            if k == n:
+                out.append({nodes[i]: ACTIONS[s[i]] for i in range(n)})
+                return
+            check_time()
+            for a in (0, 1):
+                s[order[k]] = a
+                if all(gain(i, s[i], s) >= gain(i, 1 - s[i], s) - EPS for i in ready[k]):
+                    search(k + 1)
+        search(0)
+        print(repr(out).split("\n")[0])
+        return out
+
+    return (pairwiseStability, myersonValue, publicGoodsEquilibrium, diffusionCentrality, oneSidedLinks,
+            evolveGame, nashEquilibria)

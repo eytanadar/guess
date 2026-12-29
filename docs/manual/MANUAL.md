@@ -903,7 +903,8 @@ random node is copied, the copy keeping each link with chance p; networkx's
 `makeComplete(n)` (every pair linked, R's `make_full_graph`), `makeStar(n)`
 (node `nd0` in the middle, `make_star`) and `makeLattice(dims)`, a lattice
 of any number of dimensions (`makeLattice([5, 5, 5])` is a cube of 125
-nodes; `circular=true` joins each row's ends, R's `make_lattice`). Each one
+nodes; `circular=true` joins each row's ends, R's `make_lattice`;
+`neighbors=8` adds the diagonals of a grid). Each one
 replaces the current graph; in a loop, end the line with `;`
 (`makeSimpleRandom(100, 200);`) to skip the "generated" note each time.
 
@@ -927,6 +928,7 @@ makeComplete(6)
 makeStar(10)
 makeWattsStrogatz(100, 4, 0.05, endpoints=true)   # sample_smallworld(1, 100, 2, 0.05)
 makeLattice([4, 4, 4])                   # 64 nodes, each linked along three axes
+makeLattice([10, 10], neighbors=8)       # diagonals too; fields grid_row and grid_col
 makeFromGDF("sample.gdf")
 ```
 
@@ -1779,7 +1781,9 @@ that holds every node once (`isPartition` checks); it reads the edge field
 `weight=` names another field. `edgeBetweennessClusters()` with no count
 removes every edge once and keeps the split of highest modularity;
 `levels=true` returns every split instead, for one run of Girvan–Newman
-rather than one per count.
+rather than one per count. In a directed network `modularity(field,
+directed=true)` gives Leicht and Newman's directed modularity, and
+`louvainClusters(directed=true)` optimizes it.
 
 Every command that splits the nodes into groups works the same way: it
 stores each node's group in a field named `<method>_class` (0 is the
@@ -1823,6 +1827,8 @@ colorize(sbm_level1)
 makeSample("karate")
 r = sbmPosterior(sweeps=500)
 r.B                         # the share of sampled partitions with each number of groups
+sbmScore(club)              # a given partition's description length and likelihoods
+cugTest("transitivity", models="dcsbm", field=sbm_class, samples=50)
 makeFromGDF("sample.gdf")
 ```
 
@@ -1847,6 +1853,16 @@ chain: 60% one group). `predictLinks(method="sbm")`
 scores every unlinked pair by how little adding it would lengthen the
 degree-corrected model's description, averaged over sampled partitions;
 `evaluateLinks(method="sbm")` tests it.
+`sbmScore(field)` scores a partition you give, without fitting: its
+description length (`.dl`, graph-tool's `BlockState(g, b=...).entropy()`),
+the profile log-likelihood (which always rises with more groups) and the
+plain model's log marginal likelihood with a uniform prior on each block
+density (which, like the description length, charges for extra groups).
+For a posterior predictive check, `cugTest(measure, models="dcsbm",
+field=sbm_class)` draws replicate networks from the fitted block model,
+each pair of groups keeping its number of edges and each node its degree
+(`"sbm"` keeps only the edge counts), and says how often a replicate's
+statistic is at least the observed one.
 Not yet: overlapping, layered (multilayer) and weighted block models.
 
 `nonBacktrackingClusters()` is spectral clustering with the
@@ -2538,7 +2554,10 @@ Path lengths ignore direction and count hops unless told otherwise.
 `mean_distance`) take `directed=true` to follow edge direction, as R does by
 default, and `weight=` to read an edge field as each edge's length.
 On graphs too big for every pair, `averagePathLength(samples=300)`
-estimates it from the paths out of 300 random nodes (`seed=` picks them).
+estimates it from the paths out of 300 random nodes (`seed=` picks them);
+`approx=true` estimates it from every node with HyperANF (Boldi, Rosa and
+Vigna), a small counter per node: about 1% off, a few seconds at 100,000
+nodes. `effectiveDiameter()` and `hopPlot()` take `approx=true` too.
 `hasPath(a, b)` asks whether any path joins two nodes.
 `distances(a, b)` is the length of a shortest path between two nodes (None
 when there is none), `distances(a)` stores the lengths from `a` to everyone
@@ -2586,6 +2605,7 @@ when the club split:
 makeSample("karate")
 averagePathLength()                       # 2.41 hops
 averagePathLength(samples=10)             # an estimate from 10 nodes
+averagePathLength(approx=true)            # HyperANF: about 2.4
 hasPath(n0, n33)                          # true
 degreeHeterogeneity()                     # 1.69
 diameter(weight=weight)                   # weights read as lengths
@@ -2597,6 +2617,35 @@ degreeDistribution(bins=5)["density"]     # log-binned, as densities
 transitivity(error=true)                  # (0.2557, 0.0631): value and jackknife error
 left, right = spectralBisection(weight)   # the Fiedler vector's signs, in fiedler
 roc(fiedler, club == "Officer", k=10);    # AUC 1: the cut is the split
+makeFromGDF("sample.gdf")
+```
+
+`spectrum` knows more matrices: `"randomwalk"` (P = D⁻¹A, largest
+first), `"lazy"` ((I + P)/2: one minus its second value is the spectral
+gap, which sets how fast a random walk forgets where it started) and
+`"bethe"` (the Bethe Hessian, whose negative values count the communities
+of a sparse network). `spectrum(k=5)` returns only the first five: past
+500 nodes a Lanczos solver finds them without the whole matrix, so a
+20,000-node graph takes seconds. `laplacianMatrix(...)` returns any of
+these matrices as a matrix object (`.values`, `.nodes`), and
+`nonBacktrackingMatrix()` the non-backtracking matrix with its directed
+edges. `spectralClusters(k)` clusters by the normalized Laplacian's
+eigenvectors and k-means; `betheHessianClusters()` also counts the groups.
+`conductance(nodes)` scores a set by the edges leaving it,
+`inverseParticipationRatio(vector)` says how concentrated an eigenvector
+is, and `mixingCurve(node)` follows a lazy walk from a node towards the
+stationary distribution:
+
+```python
+makeSample("karate")
+spectrum("lazy", k=2)                     # [1, 0.933]: the gap is 0.067
+spectralClusters(2)                       # in spectral_class
+betheHessianClusters()                    # the number of negative eigenvalues sets k
+conductance(club == "Officer")            # 0.147: few edges leave the faction
+vals, vecs = spectrum("adjacency", vectors=true)
+inverseParticipationRatio(vecs[0])        # 0.073; 1/34 = 0.029 if spread evenly
+mixingCurve(n0, steps=20)[-1]             # distance from stationary after 20 steps
+B, pairs = nonBacktrackingMatrix()        # 156 x 156: two rows per edge
 makeFromGDF("sample.gdf")
 ```
 
@@ -3081,7 +3130,11 @@ network by copying links from a random existing node (a power law without
 preferential attachment). `makeBlockModel(sizes, p_in, p_out)` makes a
 network with community structure, the node field `block` holding each
 node's group (a group may be empty, as happens when the sizes are drawn at
-random). `makeIslands(islands, size, p_in, between)` is R's `sample_islands`:
+random). With `edges=` instead of probabilities it is the microcanonical
+model: exactly that many edges between each two groups, on distinct pairs.
+The matrix is the block edge counts e_rs that `mixingMatrix(block)` gives:
+the edges between two groups, and twice the edges inside a group on the
+diagonal. `makeIslands(islands, size, p_in, between)` is R's `sample_islands`:
 random groups joined by exactly `between` ties per pair of groups (node
 field `island`). `makePriceModel(n, c=m, a=1)` is directed preferential
 attachment, R's `sample_pa(n, m)`:
@@ -3094,6 +3147,7 @@ showAll()
 makeGrowingNetwork(300, m=2, gamma=1.5)   # one hub gets a large share of every edge
 makeBlockModel([30, 30, 30], 0.3, 0.02)
 makeBlockModel([30, 0, 30], 0.3, 0.02)    # the middle group is empty
+makeBlockModel([50, 50], edges=[[200, 20], [20, 200]])   # 100 + 20 + 100 edges exactly
 block >> color
 modularity(block, resolution=1.5)        # resolution as in louvainClusters
 makeIslands(4, 12, 0.8, 4)
@@ -3163,8 +3217,14 @@ list of rows or a numpy array back into a graph. `complementGraph()` opens
 the complement in a new tab. `graphDistance(other, method)` compares this
 graph with another tab, as netrd does: `"jaccard"` (1 − shared edges over
 edges in either, nodes matched by name), `"degree"` (the Jensen-Shannon
-divergence of the degree distributions) or `"dmeasure"` (Schieber et al.'s
-D-measure, for connected graphs). `eulerPath()` walks every edge once
+divergence of the degree distributions), `"dmeasure"` (Schieber et al.'s
+D-measure, for connected graphs), `"netsimile"` (Berlingerio et al.: the
+Canberra distance of moments of seven node features), `"portrait"`
+(Bagrow and Bollt's portrait divergence, with netrd's percentile bins),
+`"him"` (Hamming-Ipsen-Mikhailov with xi=1, Jurman et al.) or `"deltacon"`
+(Koutra et al.'s exact DeltaCon, root euclidean distance). `"him"` and
+`"deltacon"` match nodes by name; these four ignore self-loops and edge
+weights. `eulerPath()` walks every edge once
 (`circuit=true` returns to the start), or says why it can't;
 `eulerize()` first adds copies of edges, along as few edges as possible,
 until every degree is even (the Chinese postman; copies keep the fields of
@@ -3176,6 +3236,7 @@ adjacencyMatrix(power=3).values.trace() / 6   # 45 triangles
 here = graphNames()[0]
 complementGraph("no ties")
 graphDistance(here, "jaccard")            # 1: no edge in common
+graphDistance(here, "portrait")           # 0.89
 use(here)
 eulerPath()                               # None: 12 nodes have an odd degree
 eulerize();
@@ -3893,6 +3954,44 @@ h = simulateStates(start, rule, steps=50)
 h[10]
 ```
 
+**Games on networks.** `evolveGame(game)` is evolutionary game theory: every
+node cooperates (C) or defects (D) and plays a 2 x 2 game with each
+neighbor. `game` is the payoff table `[[R, S], [T, P]]`: what C gets against
+C and against D, then what D gets against C and against D, so
+`[[b - c, -c], [b, 0]]` is the donation game (a prisoner's dilemma) and
+`[[1, 0], [b, 0]]` Nowak and May's weak one. A node's payoff is the sum of
+what it gets from each neighbor (`payoff="mean"` divides by its degree).
+Then nodes revise their strategy by `rule`: `"fermi"` (the default) copies
+a random neighbor with probability 1 / (1 + exp(-beta (theirs - mine))),
+`"imitate"` copies the best-paid of itself and its neighbors, `"best"`
+plays the best response to its neighbors' current strategies and
+`"logit"` is a noisy best response. `start=` is the share starting with C
+(or a field of C and D), and `sync=` is as for `ising`: `"random"` by
+default, `true` for Nowak and May's all-at-once updates. The strategies go
+in `strategy`, a chart shows the share of each per step, and the result is
+the history, as for `voter`; it stops early once one strategy is left or no
+one would change.
+
+`nashEquilibria(game)` lists every pure Nash equilibrium: each node picks C
+or D and no node gains by switching alone. `game` is a 2 x 2 table as for
+`evolveGame`, or a function `payoff(n, a, around)` of a node, its action and
+`{neighbor: action}` (a graphical game). The search is exhaustive, so keep to
+a few dozen nodes. `makeLattice([50, 50], neighbors=8)` gives a grid with
+diagonal neighbors (the Moore neighborhood) for spatial games; every
+lattice node keeps its place in the fields `grid_row` and `grid_col`.
+
+```python
+newGraph("games")
+makeLattice([20, 20], circular=true, neighbors=8)
+h = evolveGame([[1, 0], [1.1, 0]], beta=5, steps=30)
+h.counts()
+evolveGame([[1, 0], [1.6, 0]], "imitate", sync=true)
+makeLattice(2)
+nashEquilibria([[0, 1], [1, 0]])          # anti-coordination: (C, D) and (D, C)
+evolveGame([[0, 1], [1, 0]], "best", start=1, sync=true, steps=6)   # flips back and forth
+use("main")
+```
+
 **Attacks and dismantling.** How many nodes must an attacker remove to
 break a network into small pieces? `dismantle(method, target=0.1)` removes
 nodes until no connected piece holds more than `target` of them, and says
@@ -4066,6 +4165,36 @@ balanceScore("walk")
 signedDegree(write=true)
 pnIndex() >> size
 signedBlockmodel([[1, -1, -1], [-1, 1, -1], [-1, -1, 1]])
+```
+
+`balanceScore()` prints the triangle count and keeps 2s - 1 (tr(A³) /
+tr(|A|³), from -1 to 1) as `.index`. With `trials=`, any of the three scores
+is compared with random copies: `null="shuffle"` shuffles the signs over the
+same ties, `"rewire"` rewires the positive and negative ties separately,
+keeping each node's positive and negative degree; mean, sd, z and p are
+printed and kept as `.null`, `.z` and `.p`. `signedClustering()` is each
+node's signed clustering coefficient: over pairs of its neighbors, +1 for a
+balanced triangle, -1 for an unbalanced one, 0 for an open pair.
+`katzCentrality(weight=sign)` is signed Katz: a negative tie passes on the
+opposite. For directed networks `statusConsistency()` reverses each
+negative tie (A -> B negative: B is below A), ranks the nodes by in-degree
+minus out-degree (or `method="pagerank"`) and returns the share of ties
+that point up the ranking. `predictSigns()` fits a logistic regression of
+each tie's sign on the ties around it (Leskovec, Huttenlocher and Kleinberg:
+the kinds of signed triangle it closes, and the two ends' signed degrees),
+prints the cross-validated accuracy and AUC, and puts each tie's chance of
+being positive in the edge field `sign_prob`; ties with no sign (0) are
+predicted. `correlationClusters()` finds groups with the fewest
+disagreements without being told how many (pivot starts, then node moves);
+`spongeClusters(count)` is the SPONGE spectral method (Cucuringu et al.).
+
+```python
+b = balanceScore(sign=sign, trials=50, null="rewire")
+b.z
+signedClustering(sign) >> color
+correlationClusters(sign)
+spongeClusters(2, sign)
+predictSigns(sign)
 ```
 
 **Entropy analysis.** With several categorical variables, on the nodes or
@@ -4254,7 +4383,9 @@ cugTest("triangle", models=["gnp", "density"], samples=100, chart=true)
   an ergm term (`"mutual"`, `"nodematch(dept)"`) or a triad type
   (`"030T"`). `models=` also takes `"gnp"` (each pair tied with the
   network's density as its chance, so the edge count varies) and, in a
-  directed network, `"man"` (U|MAN: the same dyad census). `chart=true`
+  directed network, `"man"` (U|MAN: the same dyad census); `"sbm"` and
+  `"dcsbm"` with `field=` holding groups draw from a block model of them
+  (see section 7.1). `chart=true`
   draws each model's random values with the observed one marked; the
   table's `.draws` holds them.
 - *Node-level tests.* `nodeTTest(y, group)` compares two groups' means,
@@ -4282,8 +4413,9 @@ cugTest("triangle", models=["gnp", "density"], samples=100, chart=true)
   rest.
 - *Network autocorrelation.* `autocorrelation(field)` gives Moran's I (above
   −1/(n−1) when tied nodes are alike) and Geary's C (below 1 when they are
-  alike). `joinCounts(field)` is `mixingMatrix(field)` with the counts expected
-  by chance, their ratio and a p-value for each pair of values.
+  alike). `joinCounts(field)` counts the ties between each pair of values,
+  as `mixingMatrix(field)` does but with a tie inside a value counted once,
+  next to the counts expected by chance, their ratio and a p-value.
   `networkRegression(y, [x1, ...])` goes further: it regresses a node field
   on others plus the average of each node's neighbours' values (a network
   autocorrelation model, fitted by maximum likelihood). rho says how
@@ -4728,7 +4860,8 @@ Leskovec et al.; BSD license), ported to Python:
   any command or function (`transitivity`, `lambda: triadCensus(show=false)`),
   run on what each state shows, and model formulas (`"edges + mutual"`)
   counted per saved state (tsna's tSnaStats and tErgmStats). `hopPlot()` and
-  `effectiveDiameter()` measure how quickly the network is reached in hops.
+  `effectiveDiameter()` measure how quickly the network is reached in hops
+  (`approx=true` estimates them with HyperANF, for millions of nodes).
 - `temporalMotifs(time, delta)`: the 36 patterns of three time-stamped events
   among two or three nodes within `delta` (Paranjape et al.): ping-pongs,
   cycles, stars. `trackCommunities(field)` follows a clustering across saved

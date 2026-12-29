@@ -192,3 +192,20 @@ def test_stats_over_time_density_is_density():
     rows = ev(s, "statsOverTime(states=true, measures=['density'], show=false)")
     assert s.run("showTime(10, minute, window=10)\nwith shownOnly():\n    d10 = density()"), s.rec.of("error")
     assert rows[0]["state"] == 10 and rows[0]["density"] == round(ev(s, "d10"), 6) == 0.223684
+
+
+def test_hyperanf_matches_exact():
+    """approx=true (HyperANF) within a few percent of the exact numbers; seeded, so repeatable."""
+    import numpy as np
+    from guess.snaptime import hyperanf
+    assert np.allclose(hyperanf(3, [0, 1], [1, 2]), [3, 2, 1], rtol=0.05)   # a -> b -> c: pairs at 0, 1, 2 hops
+    s = _t("makeSimpleRandom(400, 1200)")
+    for c in ("averagePathLength()", "effectiveDiameter()"):
+        e, a = ev(s, c), ev(s, c[:-1] + "approx=true)")
+        assert abs(a / e - 1) < 0.05, (c, e, a)
+    assert ev(s, "averagePathLength(approx=true, seed=1)") != ev(s, "averagePathLength(approx=true)")
+    pts = ev(s, "hopPlot(approx=true, show=false)")
+    assert abs(pts[-1][1] - ev(s, "hopPlot(show=false)")[-1][1]) < 0.05
+    assert not s.run("averagePathLength(approx=true, weight=weight)")
+    s = _t("newGraph('p')\nfor i in range(3): addNode('n%d' % i)\naddDirectedEdge(n0, n1); addDirectedEdge(n1, n2)")
+    assert abs(ev(s, "averagePathLength(directed=true, approx=true)") - 4 / 3) < 0.05

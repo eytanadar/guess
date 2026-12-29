@@ -615,8 +615,15 @@ def install(session):
                      count varies), "degrees" (every node keeps its degree,
                      edges rewired by swaps) and, directed, "man" (the same
                      dyad census, U|MAN: as many mutual, one-way and empty
-                     pairs, placed at random)
-            field    the node field for "eiIndex" and "assortativity"
+                     pairs, placed at random); and "sbm" and "dcsbm", a posterior predictive check of
+                     a block model fitted to the partition in field= (e.g.
+                     sbmClusters' sbm_class): every pair of groups keeps its
+                     number of edges and, with "dcsbm", every node its degree
+                     ("sbm" draws that many distinct pairs; "dcsbm" swaps the
+                     observed edges' ends between edges joining the same two
+                     groups, so every replicate is simple)
+            field    the node field for "eiIndex" and "assortativity", and
+                     the groups for "sbm" and "dcsbm"
             samples  random networks drawn per model
             seed     random seed, for repeatable results
             chart    true draws a histogram per model with the observed
@@ -643,8 +650,12 @@ def install(session):
         if isinstance(models, str):
             models = (models,)
         for model in models:
-            if model not in ("density", "degrees", "gnp", "man"):
-                raise GuessError('models are "density", "gnp", "degrees" and "man"')
+            if model not in ("density", "degrees", "gnp", "man", "sbm", "dcsbm"):
+                raise GuessError('models are "density", "gnp", "degrees", "man", "sbm" and "dcsbm"')
+            if model in ("sbm", "dcsbm") and (dirn or val is None or None in val.values()):
+                # shortcut: undirected only; a directed version would match out- with in-stubs
+                raise GuessError(f'the "{model}" model is for undirected networks and needs field= with '
+                                 "every node's group, e.g. field=sbm_class")
             if model == "man" and not dirn:
                 raise GuessError('the "man" model (U|MAN) is for directed networks; use "density" here')
         rng = np.random.default_rng(int(seed))
@@ -653,6 +664,12 @@ def install(session):
         p = m / (n * (n - 1) / (1 if dirn else 2)) if n > 1 else 0.0
         mut = sum(1 for a, b in G.edges() if G.has_edge(b, a)) // 2 if dirn else 0
         census = (mut, m - 2 * mut, n * (n - 1) // 2 - m + mut)
+        if any(x in ("sbm", "dcsbm") for x in models):
+            from .sbminfer import replicate_edges
+            groups = {v: i for i, v in enumerate(dict.fromkeys(val[v] for v in nodes))}
+            blk = [groups[val[v]] for v in nodes]
+            at = {v: i for i, v in enumerate(nodes)}
+            ends = [(at[a], at[b]) for a, b in G.edges()]
         ig = igr.module() if not callable(measure) else None
         if term is not None:
             stat = ((lambda H: term(np.array(H.get_adjacency().data, float))) if ig is not None
@@ -676,6 +693,12 @@ def install(session):
                     E = uman_edges(n, *census, True, np.random.default_rng(s))
                     R = ig.Graph(n=n, edges=E, directed=True) if ig is not None else \
                         nx.relabel_nodes(nx.DiGraph(E), dict(enumerate(nodes)))
+                    if ig is None:
+                        R.add_nodes_from(nodes)
+                elif model in ("sbm", "dcsbm"):
+                    E = replicate_edges(ends, blk, model == "dcsbm", np.random.default_rng(s))
+                    R = ig.Graph(n=n, edges=E) if ig is not None else \
+                        nx.relabel_nodes(nx.Graph(E), dict(enumerate(nodes)))
                     if ig is None:
                         R.add_nodes_from(nodes)
                 elif ig is not None and model in ("density", "gnp"):
@@ -1216,8 +1239,9 @@ def install(session):
         counts, Cliff and Ord 1981) next to the count expected if the values
         were spread at random over the nodes, their ratio (above 1: more ties
         than chance) and a p-value from shuffling the values among the nodes.
-        It is mixingMatrix(field) with expected counts. Direction counts when
-        the ties are directed. Returns the table.
+        It is mixingMatrix(field) with expected counts, except that a tie
+        inside a value counts once. Direction counts when the ties are
+        directed. Returns the table.
 
         Arguments:
             field         the categorical node field

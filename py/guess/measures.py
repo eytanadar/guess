@@ -19,6 +19,7 @@ Commands: weightedBridging, cliques, mds, geoVectors, kBrace, castField,
 readNames, copyColors, makeWattsStrogatz, makeBarabasiAlbertAging,
 makeGeometricRandom, makePowerlawCluster, makeDuplicationDivergence, evaluateLinks.
 """
+import itertools
 import math
 import random
 import re
@@ -1004,16 +1005,22 @@ def install(session):
         make_from(G, "makeStar", pos)
 
     @cmd
-    def makeLattice(dims, circular=False):
+    def makeLattice(dims, circular=False, neighbors=None):
         """Replaces the graph with a lattice of any number of dimensions (R's
         make_lattice): makeLattice([5, 5, 5]) is a 5 x 5 x 5 cube of 125
         nodes, each linked to its neighbors along each axis. One or two
-        dimensions are drawn as a line or grid; more are laid out.
+        dimensions are drawn as a line or grid; more are laid out. Each node
+        keeps its place in the fields grid_row and grid_col (grid_col alone
+        for a line) or grid_dim0, grid_dim1, ... (three or more dimensions).
 
         Arguments:
-            dims      the size along each dimension, a list (or one number
-                      for a path)
-            circular  true joins each row's ends (a ring, torus, ...)
+            dims       the size along each dimension, a list (or one number
+                       for a path)
+            circular   true joins each row's ends (a ring, torus, ...)
+            neighbors  how many neighbors a node inside the lattice has:
+                       2 x dimensions (along the axes, the default) or
+                       3^dimensions - 1 (diagonals too: 8 on a grid, the
+                       Moore neighborhood, king's moves)
 
         Example: makeLattice([5, 5, 5])"""
         nx = _nx()
@@ -1022,12 +1029,32 @@ def install(session):
             raise GuessError("makeLattice: dims should be sizes of at least 1, e.g. [5, 5]")
         G = nx.convert_node_labels_to_integers(nx.grid_graph(dim=dims[::-1], periodic=bool(circular)),
                                                ordering="sorted", label_attribute="at")
+        k = len(dims)
+        if neighbors is not None and int(neighbors) not in (2 * k, 3 ** k - 1):
+            raise GuessError(f"makeLattice: neighbors should be {2 * k} (along the axes) or {3 ** k - 1} "
+                             f"(diagonals too) for {k} dimension{'s' if k > 1 else ''}")
+        at = {v: G.nodes[v]["at"] if k > 1 else (G.nodes[v]["at"],) for v in G}
+        if neighbors is not None and int(neighbors) == 3 ** k - 1 and k > 1:
+            where = {c: v for v, c in at.items()}
+            for v, c in at.items():
+                for step in itertools.product((-1, 0, 1), repeat=k):
+                    d = [x + s for x, s in zip(c, step)]
+                    if circular:
+                        d = [x % n for x, n in zip(d, dims)]
+                    w = where.get(tuple(d))
+                    if w is not None and w != v:
+                        G.add_edge(v, w)
         pos = None
         if len(dims) <= 2:
-            span = [max(d - 1, 1) for d in dims] + [1]
-            at = {v: G.nodes[v]["at"] if len(dims) == 2 else (G.nodes[v]["at"],) for v in G}     # 1-D: plain numbers
-            pos = {v: (at[v][-1] / span[0], at[v][-2] / span[1] if len(dims) == 2 else 0.5) for v in G}
+            span = [max(d - 1, 1) for d in dims]
+            pos = {v: (at[v][-1] / span[-1], at[v][0] / span[0] if k == 2 else 0.5) for v in G}
         make_from(G, "makeLattice", pos)
+        names = ["grid_row", "grid_col"][-k:] if k <= 2 else [f"grid_dim{i}" for i in range(k)]
+        fields = [gr().addNodeField(f, INT, 0) for f in names]
+        for i, v in enumerate(G.nodes):            # make_from names node i nd{i}
+            n = gr()._nodes[f"nd{i}"]
+            for f, x in zip(fields, at[v]):
+                f.set(n, int(x))
 
     @cmd
     def makeBarabasiAlbertAging(n, m, aging=1.0, seed=0):

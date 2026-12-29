@@ -36,6 +36,7 @@ folder (sources in `data/README.md`):
 | `yeast-go-slim.csv` | the biological processes each yeast gene takes part in (Saccharomyces Genome Database GO slim). |
 | `yeast-cell-cycle-expression.csv` | expression of 600 yeast genes at 18 times through the cell cycle (Spellman et al. 1998). |
 | `polblogs-sample.gdf` | 600 US political blogs and the links between them (Adamic and Glance 2005). |
+| `highschool-SIMULATED.gdf` | **Simulated**: 200 students in a made-up school, with `grade` (7–12), `sex` and `race`, from a model with homophily and friends of friends (`make_school.py`). For learning, not for findings. |
 | `vis-institutions.gdf` | the institutions of visualization researchers, where they are, how many papers each has, and how often each pair has written together (OpenAlex). |
 | `mcfarland-classroom.gdf` | 691 remarks made in one high school class, each with the minute it was made (Bender-deMoll and McFarland 2006). |
 
@@ -373,8 +374,9 @@ when they never cross it. Office matters more than practice (0.51 against
 0.24). Without a field, `assortativity()` is the correlation between the
 degrees at either end of a tie (R's `assortativity_degree`); at −0.17,
 busy partners tend to work with less busy ones. The `mixingMatrix` shows
-where the ties go: 85 of the 115 stay within an office, and Providence's
-partners work only with the other two offices.
+where the ties go: 85 of the 115 stay within an office (the diagonal counts
+each of them from both ends, 170 in all, as networkx does), and
+Providence's partners work only with the other two offices.
 
 # Random graph models
 
@@ -782,6 +784,89 @@ sizes and probabilities, to compare with the real one: 1,312 edges against
 **Pitfalls.** `degreeCorrected=true` (the default) lets nodes in a group
 differ in degree, which usually fits real networks better; use the plain
 model when you want R's numbers or the ICL.
+
+## Does the block model reproduce the network? [Intermediate]{.level}
+
+**You have** a network and a few ways of dividing its nodes: known
+attributes, or groups found by a block model. **You want** to know which
+division the network supports best, and whether a block model built on
+it produces networks like the real one.
+
+::: ingredients
+**Ingredients:** `highschool-SIMULATED.gdf` · `sbmScore` · `sbmClusters` · `compareClusters` · `cugTest`
+:::
+
+```python
+makeFromGDF("highschool-SIMULATED.gdf")
+rows = [[f, sbmScore(f)["groups"], round(sbmScore(f)["dl"])] for f in [grade, race, sex]]
+b = sbmClusters(None)
+rows.append(["sbm_class", sbmScore(sbm_class)["groups"], round(sbmScore(sbm_class)["dl"])])
+rows >> table(columns=["partition", "groups", "description length"])
+```
+
+**How it works.** `sbmScore(field)` scores a division of the nodes as a
+degree-corrected block model without fitting anything: the groups are
+the ones you give it. The score is Peixoto's *description length*, the
+number of nats needed to write down the model and then the network
+given the model (graph-tool's `BlockState(g, b=...).entropy()`). Lower
+is better, and since every extra group has to be written down too, a
+division into many groups wins only if it explains enough ties to pay
+for itself. Grade (1,703 nats) beats sex (1,755) and race (1,896), as it
+should: the network was simulated with a strong preference for friends
+in one's own grade. `sbmClusters(None)` searches for the division with
+the shortest description itself, and finds four groups with 1,572 nats,
+shorter than grade's. Besides `"dl"`, `sbmScore` returns `"loglik"`,
+which always rises with more groups, and `"marginal"`, the plain model's
+marginal likelihood, which, like the description length, charges for
+them.
+
+Four groups, though the school has six grades. Which students are in
+them?
+
+```python
+[[k] + [len([v for v in (sbm_class == k) if v.grade == y]) for y in range(7, 13)] for k in range(4)] >> table(columns=["group", "7", "8", "9", "10", "11", "12"])
+round(compareClusters(sbm_class, grade, method="ari"), 2)
+```
+
+Three of the groups are pieces of single grades: 41 of the 46
+seventh-graders, 15 of the 26 eleventh-graders and 14 of the 40
+eighth-graders. The fourth holds the other 117 students of every grade.
+The adjusted Rand index between the four groups and grade is only 0.23.
+With 316 ties among 200 students, 3.2 each, the network is too sparse
+to pay for a separate group for every grade, and the shortest
+description keeps only the grades whose members stick together most.
+
+A block model can also be checked the way any model can: simulate
+networks from it and see whether they look like the real one. `cugTest`
+with `models=["dcsbm"]` draws networks with the same number of ties
+between every two groups and the same degree for every node (Peixoto's
+microcanonical model), a *posterior predictive check* of the fitted
+groups:
+
+```python
+cugTest("transitivity", models=["degrees", "dcsbm"], field=sbm_class) >> table
+```
+
+The real network's transitivity is 0.23. Random networks with the same
+degrees give 0.03, and the block model's networks 0.12 (95% of them
+between 0.09 and 0.14). The groups explain some of the triangles,
+because friends of friends are often in the same group, but about half
+of them are left over. That is no surprise here: the network was made
+from a model with a term for closing triangles (`gwesp`), which a block
+model doesn't have. An ERGM with that term
+([An exponential random graph model](#an-exponential-random-graph-model-advanced))
+is the next thing to try.
+
+**Pitfalls.** The usual way to draw these networks, matching the ends of
+ties at random within each pair of groups and dropping the self-loops
+and repeated pairs that result, loses ties: a third of them in the dense
+yeast modules above, and the copies' transitivity falls with them.
+GUESS instead swaps the ends of the real ties, only between ties that
+join the same two groups, so every copy keeps all 316 ties. In very dense
+groups few swaps are possible and the copies stay close to the real
+network, which makes the check weak there.
+The description lengths of different networks can't be compared, only
+those of different divisions of the same network.
 
 ## Latent factors and cross-validation [Advanced]{.level}
 

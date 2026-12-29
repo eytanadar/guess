@@ -4645,6 +4645,112 @@ direction.
 
 **See also.** [Friends and enemies](#friends-and-enemies-intermediate) and [Test a model of positions (generalized blockmodeling)](#test-a-model-of-positions-generalized-blockmodeling-advanced).
 
+## Is the balance more than chance? [Intermediate]{.level}
+
+**You have** a signed network with a balance score. **You want** to know
+whether the network is more balanced than its signs would be by
+accident, and whether the ties around a pair say what sign its own tie
+has.
+
+::: ingredients
+**Ingredients:** `makeSignedIslands` · `karate.gdf` · `balanceScore` · `predictSigns` · `correlationClusters` · `spongeClusters`
+:::
+
+Build two hostile camps of twelve, then flip the signs of eight ties
+chosen at random, so that the balance is real but imperfect:
+
+```python
+makeSignedIslands(2, 12, 0.5, 30, seed=2)
+import random
+random.seed(1)
+for e in random.sample(list(g.edges), 8):
+    e.sign = -e.sign
+(sign < 0).linestyle = "dashed"
+[[m, r.z, r.p] for m in ["shuffle", "rewire"] for r in [balanceScore(trials=500, null=m)]] >> table(columns=["null", "z", "p"])
+```
+
+**How it works.** Of the 95 ties, 36 are now negative, and 54 of the 71
+triangles are balanced (0.76). Is that a lot? A network whose ties are
+mostly negative has many −−− triangles and a network of mostly positive
+ties many +++ ones, so the score depends on the share of each sign as
+well as on how the signs are arranged. `trials=500` makes 500 random
+copies and scores each. `null="shuffle"` keeps the ties and deals out the
+same signs at random: the copies average 0.50, and the real network sits
+4.5 standard deviations above them. `null="rewire"` keeps each person's
+number of friends and of enemies and swaps the ties around (within each
+sign): average 0.51, z = 4.4. In both, no copy is as balanced as the
+real network, so p is 1/501 = 0.002, the smallest 500 copies can give.
+The result is kept as `.null` (every copy's score), `.z` and `.p`.
+
+Balance also makes a prediction: if two people share a friend they are
+probably friends, and if one's friend is the other's enemy, probably
+not. `predictSigns` (Leskovec, Huttenlocher and Kleinberg 2010) turns
+this into a logistic regression on the kinds of common neighbor a pair
+has (++, +− and −−) and on the two ends' positive and negative degrees.
+Hide 20 signs and ask for them back:
+
+```python
+hidden = random.sample(list(g.edges), 20)
+truth = [e.sign for e in hidden]
+for e in hidden:
+    e.sign = 0
+predictSigns()
+len([e for e, t in zip(hidden, truth) if (e.sign_prob > 0.5) == (t > 0)])
+```
+
+A tie whose sign is 0 counts as unknown. The model is fitted to the 75
+known ties and scored on them by tenfold cross-validation: it gets 72% of
+them right (AUC 0.79), against 61% for always guessing "positive". It
+then gives each hidden tie a chance of being positive, in `sign_prob`,
+and gets 15 of the 20 right; guessing "positive" every time gets 13. The
+coefficients show where the skill comes from: a shared friend pushes
+the odds up (+1.30) and a friend of one who is the enemy of the other
+pushes them down (−0.84). The −− count, which balance says should mean
+"friends", pulls the wrong way (−0.42), but with 75 ties it is too noisy
+to read.
+
+**Variations.** `signedClusters(count)` needs to be told how many camps
+to look for. `correlationClusters()` chooses the number itself, as the
+grouping with the fewest disagreements (negative ties inside groups plus
+positive ties between them; Bansal, Blum and Chawla 2004), and
+`spongeClusters(count)` (Cucuringu et al. 2019) is a fast spectral
+method:
+
+```python
+for e, t in zip(hidden, truth):
+    e.sign = t
+correlationClusters();
+spongeClusters(2);
+[[c, round(compareClusters(island, c), 2)] for c in [cc_class, sponge_class]] >> table(columns=["method", "match with islands"])
+```
+
+Both recover the two islands exactly. `correlationClusters` settles on
+two groups with 8 disagreements, which are the 8 flipped ties.
+
+**Pitfalls.** The two random copies answer different questions, and the
+difference matters when the negative ties gather on a few people.
+Suppose the karate club's instructor quarrels with all 16 of his
+contacts, and everyone else gets along:
+
+```python
+makeFromGDF("karate.gdf")
+Edge.sign = 1
+for e in m1.edges:
+    e.sign = -1
+[[m, r.z, r.p] for m in ["shuffle", "rewire"] for r in [balanceScore(trials=500, null=m)]] >> table(columns=["null", "z", "p"])
+```
+
+All 45 triangles are balanced, since each triangle through `m1` has two
+negative ties and the rest have none. Against shuffled signs this looks
+very unlikely (z = 5.0, p = 0.002). But rewiring keeps `m1`'s 16 enemies,
+and every rewired copy is perfectly balanced too, so p is 1 (z is blank:
+the copies don't vary). The network is balanced only because one person
+dislikes everybody, which says little about camps. Report the rewired
+test when some people have many more enemies than others. Both tests
+also ignore direction.
+
+**See also.** [Friends and enemies](#friends-and-enemies-intermediate) for `signedTriads`, which tests each kind of triangle separately.
+
 # Two-mode networks
 
 ## People and the events they attend [Intermediate]{.level}
@@ -5729,6 +5835,90 @@ degree; groups of equal degree but different partners need a block
 model. And graphon models make dense networks, where degree grows with
 size. Crane's book is a long argument that most real networks are
 sparse, so fit them to dense data, or use them to teach.
+
+## How many groups does the spectrum see? [Advanced]{.level}
+
+**You have** a large, sparse network that may fall into groups. **You
+want** the number of groups and the groups themselves, from the
+eigenvalues of a matrix rather than a search.
+
+::: ingredients
+**Ingredients:** `makeBlockModel` · `spectrum` · `betheHessianClusters` · `spectralClusters` · `compareClusters`
+:::
+
+Plant four groups of 250 people, each with about four ties inside the
+group and one and a half to the other three groups together:
+
+```python
+makeBlockModel([250] * 4, 4 / 250, 0.5 / 250, seed=1)
+[round(x, 2) for x in spectrum("bethe", k=6)]
+betheHessianClusters();
+spectralClusters(4);
+[[c, round(compareClusters(block, c), 2)] for c in [bethe_class, spectral_class]] >> table(columns=["method", "match with planted groups"])
+```
+
+**How it works.** Spectral methods place each node by a few eigenvectors
+of a matrix built from the network and then group the nodes that land
+close together. Which matrix matters. `spectralClusters(k)` uses the
+normalized Laplacian (Ng, Jordan and Weiss 2002), and has to be told k.
+The *Bethe Hessian* H = (r² − 1)I − rA + D, with r a number set by the
+degrees, is built so that each group the network can reveal gives it one
+negative eigenvalue (Saade, Krzakala and Zdeborová 2014). Here the six
+smallest are −3.68, −0.92, −0.67, −0.53, 0.23 and 0.26: four below zero,
+so four groups, and `betheHessianClusters()` counts them itself. Its
+groups match the planted ones at 0.52 (normalized mutual information,
+1 = the same) and the Laplacian's at 0.49. Neither can do much better:
+with 5.3 ties each, of which 1.5 leave the group, many people have too
+few ties to give their group away.
+
+The difference shows as the network thins out. Keep the ties between
+groups and reduce those inside:
+
+```python
+rows = []
+for inside in [5, 4, 3, 2.5, 2]:
+    makeBlockModel([250] * 4, inside / 250, 0.5 / 250, seed=1, layout=false)
+    found = len([x for x in spectrum("bethe", k=8) if x < 0])
+    betheHessianClusters(4);
+    spectralClusters(4);
+    rows.append([inside, round(2 * len(g.edges) / 1000, 1), found, round(compareClusters(block, bethe_class), 2), round(compareClusters(block, spectral_class), 2)])
+rows >> table(columns=["ties inside", "mean degree", "negative eigenvalues", "Bethe Hessian", "spectral"])
+```
+
+With five ties inside, the two methods agree (0.73 and 0.76). At three,
+the Bethe Hessian finds twice as much of the structure (0.26 against
+0.12), and it still counts four groups. At 2.5 ties inside,
+the planted groups are at the *detectability limit* (Decelle et al.
+2011): with four groups, the difference between the chances of a tie
+inside and between groups, times n, must exceed four times the square
+root of the mean degree (10 − 2 = 8 against 4 × √4 = 8). Below it no
+method can find the groups, and the count of negative eigenvalues drops
+to 2.
+
+**Variations.** On a small real network the count is often believable.
+The karate club gives two negative eigenvalues, and the two groups match
+the club's split at 0.84:
+
+```python
+makeFromGDF("karate.gdf")
+betheHessianClusters();
+round(compareClusters(club, bethe_class), 2)
+```
+
+`spectrum(matrix, k=)` takes the other matrices too ("adjacency",
+"normalized", "randomwalk"); past 500 nodes it finds the first k values
+without building the full matrix. `nonBacktrackingClusters()` is the
+Bethe Hessian's slower cousin and gives much the same answer (0.24 at
+three ties inside, against 0.26).
+
+**Pitfalls.** The count of negative eigenvalues is an estimate, and near
+the limit it falls short, as the table shows. Each table row is one
+network: with four ties inside, other seeds give 0.57 to 0.61 for the
+Bethe Hessian and 0.46 to 0.59 for the Laplacian, so small differences
+between the two mean nothing. Hubs and a
+wide spread of degrees blur the count, and a block model fitted by
+description length (`sbmClusters(None)`) is the safer way to choose the
+number of groups in a network with hubs.
 
 ## Where does each person sit in social space? [Advanced]{.level}
 

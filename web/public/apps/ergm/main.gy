@@ -119,7 +119,7 @@ def mixing():
     m = mixingMatrix(mix_attr.value, show=false)
     keys = sorted(m, key=lambda v: (isinstance(v, str), v))
     rows = [dict([(mix_attr.value, a)] + [(str(b), m[a].get(b, 0)) for b in keys]) for a in keys]
-    desc_out.text = ran(f"mixingMatrix({mix_attr.value})", "Edges between each pair of values:\n\n" + md_table(rows))
+    desc_out.text = ran(f"mixingMatrix({mix_attr.value})", "Edges between each pair of values (an undirected edge inside a value counts twice):\n\n" + md_table(rows))
 
 centrality = Dropdown(["degree", "betweenness", "closeness", "eigenvector", "pagerank"], label="centrality")
 
