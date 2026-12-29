@@ -16,7 +16,7 @@ test("the ERGM Workbench loads, describes, fits, checks and simulates a network"
   const pick = (label: string, value: string) => left.locator(".w-tab:visible .w-select")
     .filter({ has: page.locator("span", { hasText: new RegExp(`^${label}$`) }) }).locator("select").selectOption(value);
   await expect(left.locator(".w-tabbar button")).toHaveText(
-    ["Data", "Descriptives", "Fit model", "Goodness of fit", "Simulate", "SAOM", "Help"]);
+    ["Data", "Descriptives", "Fit model", "Goodness of fit", "Simulate", "TERGM", "SAOM", "Help"]);
 
   // Data: florentine (no Pucci: 15 families, 20 marriages) is loaded at start; load it again from the picker
   await pick("sample network", "florentine");
@@ -43,7 +43,7 @@ test("the ERGM Workbench loads, describes, fits, checks and simulates a network"
   await expect(coef).toContainText("nodecov.wealth");
   await expect(coef.locator("tr", { hasText: "edges" }).first()).toContainText("-2.296");      // R, with Pucci: -2.59
   await expect(coef.locator("tr", { hasText: "nodecov.wealth" })).toContainText("0.0088");
-  await expect(fitTab).toContainText('ergm("edges + nodecov(wealth)")');
+  await expect(fitTab).toContainText("ergm(edges + nodecov(wealth))");
   await button("MCMC diagnostics");
   await expect(fitTab).toContainText("No MCMC diagnostics");     // dyad-independent: fitted by MPLE
 
@@ -95,7 +95,7 @@ test("the ERGM Workbench's SAOM tab fits Sampson's waves and steps through a sim
   await tab.locator("button", { hasText: /^Fit SAOM$/ }).click();
   await expect(tab.locator(".md-table")).toContainText("transTrip", { timeout: 120000 });
   await expect(tab).toContainText("Overall maximum convergence ratio");
-  await expect(tab).toContainText('saom("outdegree + recip + transTrip", waves=[\'w1\', \'w2\', \'w3\'], seed=1)');
+  await expect(tab).toContainText("saom(outdegree + recip + transTrip, waves=['w1', 'w2', 'w3'], seed=1)");
 
   await tab.locator("button", { hasText: "Simulate a path" }).click();
   await expect(tab).toContainText(/\d+ changes\. Move the slider/);
@@ -109,4 +109,25 @@ test("the ERGM Workbench's SAOM tab fits Sampson's waves and steps through a sim
   await tab.locator("button", { hasText: "Run SAOM goodness of fit" }).click();
   await expect(tab).toContainText("indegree: joint p");
   await expect(tab.locator(".md-table").last()).toContainText("indegree <=0");
+});
+
+test("the ERGM Workbench loads a panel as waves, fits a TERGM and compares the fits", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto("/app/?app=apps/ergm/manifest.json");
+  await page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90000 });
+  const left = page.locator("#dock-left");
+  const tab = left.locator(".w-tab:visible");
+  await tab.getByLabel("panel").selectOption("Sampson's monks, sample file (like1-3)");
+  await tab.locator("button", { hasText: "Load waves" }).click();
+  await expect(tab).toContainText("Saved 3 waves as states w1 to w3");
+  await left.locator(".w-tabbar button", { hasText: "TERGM" }).click();
+  await expect(tab).toContainText("Waves: w1, w2, w3");
+  await tab.locator("button", { hasText: "Fit tergm" }).click();
+  await expect(tab.locator(".md-table")).toContainText("Persist~edges", { timeout: 120000 });
+  await tab.locator("button", { hasText: "Fit btergm" }).click();
+  await expect(tab.locator(".md-table").first()).toContainText("memory.stability", { timeout: 120000 });
+  await left.locator(".w-tabbar button", { hasText: "Fit model" }).click();
+  await tab.locator("button", { hasText: "Compare kept fits" }).click();
+  await expect(tab).toContainText("m2 estimate");
+  await expect(tab).toContainText("btergm(edges + mutual");
 });

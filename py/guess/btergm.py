@@ -184,9 +184,12 @@ def install(session):
         directed = any(e._directed for sn in snaps for e in sn.shown_edges())
         probs, designs, terms0 = [], [], None
         for k in range(lag, len(snaps)):
-            keep = set.intersection(*(set(sn.shown_nodes()) for sn in snaps[k - lag:k + 1]))
-            nodes = sorted(keep, key=lambda n: n._id)
-            ys = {j: _adjacency(nodes, [(e._n1, e._n2, e._directed) for e in snaps[j].shown_edges()], directed)
+            # nodes matched by name: states saved from graphs loaded one by one hold different node objects
+            keep = set.intersection(*({n._name for n in sn.shown_nodes()} for sn in snaps[k - lag:k + 1]))
+            nodes = sorted((n for n in snaps[k].shown_nodes() if n._name in keep), key=lambda n: n._id)
+            by = {n._name: n for n in nodes}
+            ys = {j: _adjacency(nodes, [(by.get(e._n1._name), by.get(e._n2._name), e._directed)
+                                        for e in snaps[j].shown_edges()], directed)
                   for j in range(k - lag, k + 1)}
             rel, values = h["relation"](nodes), h["state_values"](g, snaps[k], nodes)
             terms = []

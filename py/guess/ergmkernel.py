@@ -256,6 +256,9 @@ def _add(t, n, directed, out):
     from . import ergm as E
     entries = out[0]
     ty = type(t)
+    if ty is E.Op and t.y0 is None:               # separable tergm fits: the operator counts its term as it is
+        k = len(t.names)                          # (Diss: minus it)
+        return _add(t.base if t.kind != "Diss" else E.Summed(t.names, [t.base], -np.eye(k)), n, directed, out)
 
     def put(*a, **kw):
         _put(out, *a, **kw)

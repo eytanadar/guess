@@ -19,7 +19,7 @@ def numeric_edge_fields():
                   if f.name == "weight" or not f.builtin and f.type in ("INTEGER", "INT", "DOUBLE", "FLOAT"))
 
 def number(v):
-    return f"{v:.4g}" if isinstance(v, float) else str(v)
+    return "" if v is None else f"{v:.4g}" if isinstance(v, float) else str(v)
 
 def md_table(rows, cols=None, limit=30):
     if not rows:
@@ -44,11 +44,79 @@ sample = Dropdown(SAMPLES, label="sample network")
 
 statnet = Dropdown(statnet_names(), value="flomarriage", label="statnet dataset")
 data_note = Markdown("")
+# datasets that are tables of node values, not networks
+TABLES = {"s50a": "the 50 girls' alcohol use at each wave: load the 50 girls panel below, which adds it",
+          "s50s": "the 50 girls' smoking at each wave: load the 50 girls panel below, which adds it",
+          "cohab_PopWts": "population weights for statnet's cohab example (no network)"}
+
+# panels: the same people at several times, saved as states w1, w2, ... for the TERGM and SAOM tabs
+PANELS = {"Sampson's monks, liking (samplk1-3)": ["samplk1", "samplk2", "samplk3"],
+          "Sampson's monks, disliking (sampdlk1-3)": ["sampdlk1", "sampdlk2", "sampdlk3"],
+          "50 girls, with alcohol and smoking (s501-s503)": ["s501", "s502", "s503"],
+          "Newcomb's fraternity, 14 weeks (newcomb)": ["newcomb"],
+          "Sampson's monks, sample file (like1-3)": []}
+BEHAVIOUR = {"s501": [("alcohol", "s50a"), ("smoking", "s50s")]}    # RSiena's tables: a row per girl, a column per wave
+panel = Dropdown(list(PANELS), label="panel")
+waves = TextField(placeholder="saved states in time order, e.g. w1, w2, w3")
+kept = []      # (formula, fit) of every fit since the network was loaded, for Compare
 
 def loaded():
     fit[0] = None
     saom_fit[0] = None
+    tfit[0] = None
     simulated[0] = False
+    kept.clear()
+
+def quietly(fn, *a, **kw):
+    with redirect_stdout(StringIO()):
+        return fn(*a, **kw)
+
+def statnet_waves(names):
+    ws = []
+    for k, nm in enumerate(names):
+        quietly(loadStatnetData, nm)
+        for field, table in BEHAVIOUR.get(names[0], []):
+            rows = quietly(loadStatnetData, table)       # a table: the graph stays
+            g.addNodeField(field, "INTEGER", 0)
+            by = {n.name: n for n in g.nodes}
+            for i, r in enumerate(rows):
+                setattr(by[str(i + 1)], field, r["V%d" % (k + 1)])
+        saveState("w%d" % (k + 1))
+        ws.append("w%d" % (k + 1))
+    return ws
+
+def newcomb_waves():
+    # statnet keeps the weeks side by side ("week:member"); each week becomes its own network
+    quietly(loadStatnetData, "newcomb")
+    members, ties = {}, {}
+    for n in g.nodes:
+        members.setdefault(n.network, set()).add(n.name.split(":", 1)[1])
+    for e in g.edges:
+        ties.setdefault(e.node1.network, []).append((e.node1.name.split(":", 1)[1], e.node2.name.split(":", 1)[1]))
+    ws = []
+    for k in sorted(members, key=int):
+        quietly(makeFromEdgeList, ties.get(k, []), directed=true)
+        for nm in sorted(members[k] - {n.name for n in g.nodes}):
+            addNode(nm)
+        saveState("w" + k)
+        ws.append("w" + k)
+    return ws
+
+def load_panel():
+    names = PANELS[panel.value]
+    try:
+        ws = sampson_file_waves() if not names else newcomb_waves() if names == ["newcomb"] else statnet_waves(names)
+    except Exception as e:
+        data_note.text = f"*Not loaded: {e}*"
+        return
+    loaded()
+    waves.value = ", ".join(ws)
+    loadState(ws[0])
+    fields = [f for f, _ in BEHAVIOUR.get(names[0] if names else "", [])]
+    data_note.text = (f"Saved **{len(ws)} waves** as states {ws[0]} to {ws[-1]}; the graph shows {ws[0]}. "
+                      "Fit them on the TERGM and SAOM tabs." +
+                      (f" Node fields {' and '.join(f'`{f}`' for f in fields)} hold each wave's values "
+                       f"(e.g. `Behaviour({fields[0]}, linear + quad + avSim)` on the SAOM tab)." if fields else ""))
 
 def load_sample():
     makeFromFile(sample.value + ".gdf")
@@ -59,9 +127,13 @@ def load_statnet():
     said = StringIO()
     try:
         with redirect_stdout(said):     # its source and citation lines, for the panel
-            loadStatnetData(statnet.value)
+            table = loadStatnetData(statnet.value)
     except Exception as e:
         data_note.text = f"*Not loaded: {e}*"
+        return
+    if table is not None:
+        data_note.text = (f"*`{statnet.value}` is a table, not a network: "
+                          f"{TABLES.get(statnet.value, 'node values with no ties')}. The graph is unchanged.*")
         return
     data_note.text = "\n\n".join(line for line in said.getvalue().splitlines() if line.strip())
     loaded()
@@ -145,6 +217,16 @@ args = TextField(placeholder="other arguments, e.g. 2 or decay=0.5")
 formula = TextField("edges", placeholder="edges + nodecov(wealth)")
 response = Dropdown([NONE], label="edge values (valued ERGM)")
 bayes = Checkbox("Bayesian (bergm)")
+estimate = Dropdown(["automatic", "MPLE", "MLE"], label="estimate")
+samples = Slider(100, 5000, 500, 100, label="MCMC samples")
+seed = Slider(0, 99, 0, 1, label="seed")
+
+def size_note():
+    n = len(g.nodes)
+    if n <= 300:
+        return ""
+    return (f"*{n} nodes: a fit by MCMC (terms such as `mutual` or `gwesp` make one) can take minutes. "
+            "MPLE is quick, but its standard errors are too small.*")
 fit_out = Markdown("*Build a formula, then fit it.*")
 
 def add_term():
@@ -153,7 +235,20 @@ def add_term():
     formula.value = f"{formula.value.strip()} + {t}" if formula.value.strip() else t
 
 def call(name, extra=""):
-    return f'{name}("{formula.value.strip()}"{extra})'
+    return f"{name}({formula.value.strip()}{extra})"
+
+def options():
+    kw = {}
+    if estimate.value != "automatic":
+        kw["estimate"] = estimate.value
+    if int(samples.value) != 500:
+        kw["samples"] = int(samples.value)
+    if int(seed.value):
+        kw["seed"] = int(seed.value)
+    return kw
+
+def shown(kw):
+    return "".join(f", {k}={v!r}" for k, v in kw.items())
 
 def fit_model():
     f = formula.value.strip()
@@ -168,15 +263,20 @@ def fit_model():
 
 def fit_with(f):
     if bayes.checked:
-        fit[0] = bergm(f)
-        fit_out.text = ran(call("bergm"), "Posterior of each coefficient:\n\n" +
+        kw = {"seed": int(seed.value)} if int(seed.value) else {}
+        fit[0] = bergm(f, **kw)
+        kept.append((f"bergm({f})", fit[0]))
+        fit_out.text = ran(call("bergm", shown(kw)), "Posterior of each coefficient:\n\n" +
                            md_table(fit[0].table, ["term", "mean", "sd", "2.5%", "97.5%"]))
         return
-    valued = response.value != NONE
-    fit[0] = ergm(f, response=response.value) if valued else ergm(f)
+    kw = options()
+    if response.value != NONE:
+        kw = dict(response=response.value, **kw)
+    fit[0] = ergm(f, **kw)
     r = fit[0]
+    kept.append((f, r))
     notes = "".join(f"\n\n*{n}*" for n in r.notes)
-    fit_out.text = ran(call("ergm", f", response={response.value!r}" if valued else ""),
+    fit_out.text = ran(call("ergm", shown(kw)),
                        md_table(r.table) + (f"\n\nAIC {r.aic:.2f} · BIC {r.bic:.2f}" if r.aic is not None else "") +
                        f"\n\nFitted by {r.method}." + notes)
 
@@ -192,6 +292,20 @@ def diagnostics():
             fit_out.text += "\n\nRan `ergmDiagnostics(fit)`: trace and density charts are on the right."
         except Exception as e:
             fit_out.text += f"\n\n*No MCMC diagnostics: {e}*"
+
+compare_out = Markdown("*Every fit is kept until a new network is loaded.*")
+
+def compare():
+    if len(kept) < 2:
+        compare_out.text = "*Fit at least two models to compare them (ERGM, TERGM and SAOM fits are all kept).*"
+        return
+    rows = list(compareModels([f for _, f in kept]))
+    compare_out.text = ran("compareModels([m1, m2, ...])", md_table(rows, limit=80) + "\n\n" +
+                           "\n".join(f"- **m{i + 1}**: `{lab}`" for i, (lab, _) in enumerate(kept)))
+
+def forget():
+    kept.clear()
+    compare_out.text = "*Forgot the kept fits.*"
 
 # ---- Goodness of fit and simulation ------------------------------------------
 
@@ -239,7 +353,6 @@ def back():
 
 saom_fit = [None]
 path = [[]]
-waves = TextField(placeholder="saved states in time order, e.g. w1, w2, w3")
 NET_EFFECTS = ["recip", "transTrip", "transTies", "cycle3", "inPop", "outPop", "outAct"]
 net_boxes = [Checkbox(e, checked=e in ("recip", "transTrip")) for e in NET_EFFECTS]
 other = TextField(placeholder="more effects, e.g. simX(alcohol) + egoX(alcohol)")
@@ -247,16 +360,23 @@ beh = Dropdown([NONE], label="behaviour (an integer field)")
 beh_effects = TextField("linear + quad + avSim", placeholder="linear + quad + avSim")
 saom_out = Markdown("*Pick waves and effects, then fit. outdegree is always in the model.*")
 
-def sampson_waves():
+def sampson_file_waves():
     makeFromFile("sampson.gdf")
-    loaded()
     saveState("all")
     for k in [1, 2, 3]:
         loadState("all")
         remove(g.edge_schema["like%d" % k] == false)
         saveState("w%d" % k)
+    return ["w1", "w2", "w3"]
+
+def sampson_waves():
+    sampson_file_waves()
+    loaded()
     waves.value = "w1, w2, w3"
     saom_out.text = "Saved Sampson's three times as states w1, w2, w3 (ties named at each time)."
+
+def waves_note():
+    return f"Waves: **{waves.value}**" if waves.value.strip() else "*No waves yet: load a panel on the Data tab.*"
 
 def saom_formula():
     terms = ["outdegree"] + [e for e, b in zip(NET_EFFECTS, net_boxes) if b.checked]
@@ -274,6 +394,7 @@ def fit_saom(again=False):
     start = saom_fit[0] if again else None
     try:
         saom_fit[0] = saom(f, waves=ws, seed=1, start=start)
+        kept.append((f"saom({f})", saom_fit[0]))
     except Exception as e:
         saom_fit[0] = None
         saom_out.text = f"*The fit failed: {e}*"
@@ -283,7 +404,7 @@ def fit_saom(again=False):
     path_period.value = 1
     warn = ("\n\n**Not converged** (above 0.25): fit again from these estimates." if not r.converged else
             "\n\nConverged (0.25 or less).")
-    saom_out.text = ran(f'saom("{f}", waves={ws!r}, seed=1' + (", start=fit)" if again else ")"),
+    saom_out.text = ran(f"saom({f}, waves={ws!r}, seed=1" + (", start=fit)" if again else ")"),
                         md_table(r.table) + f"\n\nOverall maximum convergence ratio: **{r.maxratio:.3f}**" + warn +
                         "".join(f"\n\n*{n}*" for n in r.notes))
 
@@ -334,6 +455,66 @@ def saom_gof():
     saom_gof_out.text = ran("saomGOF(fit, chart=true)", "Small p marks where the model misses. " + head + "\n\n" +
                             md_table(rows, ["statistic", "observed", "simulated", "low", "high", "p"], limit=60))
 
+# ---- TERGM: panel data -------------------------------------------------------------
+
+tfit = [None]
+form_f = TextField("edges + mutual", placeholder="how ties form, e.g. edges + mutual")
+pers_f = TextField("edges", placeholder="how ties last, e.g. edges")
+t_estimate = Dropdown(["MLE", "MPLE"], label="estimate")
+bt_f = TextField('edges + mutual + memory(type="stability")', placeholder='edges + mutual + memory(type="stability") + delrecip')
+tergm_out = Markdown("*Fits the waves (Data tab → Panels) one transition at a time.*")
+tgof_out = Markdown("")
+
+def need_waves(out):
+    ws = wave_list()
+    if len(ws) < 2:
+        out.text = "*Load a panel on the Data tab first (at least two waves).*"
+    return ws if len(ws) >= 2 else None
+
+def show_tfit(code):
+    r = tfit[0]
+    tergm_out.text = ran(code, md_table(r.table) + (f"\n\nAIC {r.aic:.2f} · BIC {r.bic:.2f}" if getattr(r, "aic", None) is not None else "")
+                         + (f"\n\nFitted by {r.method}." if getattr(r, "method", None) else "")
+                         + "".join(f"\n\n*{n}*" for n in r.notes))
+
+def fit_tergm():
+    ws = need_waves(tergm_out)
+    if not ws:
+        return
+    f = f"Form({form_f.value.strip() or 'edges'}) + Persist({pers_f.value.strip() or 'edges'})"
+    kw = {"estimate": "MPLE"} if t_estimate.value == "MPLE" else {}
+    try:
+        tfit[0] = tergm(f, states=ws, **kw)
+    except Exception as e:
+        tfit[0] = None
+        tergm_out.text = f"*The fit failed: {e}*"
+        return
+    kept.append((f"tergm({f})", tfit[0]))
+    show_tfit(f"tergm({f}, states={ws!r}{shown(kw)})")
+
+def fit_btergm():
+    ws = need_waves(tergm_out)
+    if not ws:
+        return
+    f = bt_f.value.strip()
+    try:
+        tfit[0] = quietly(btergm, f, states=ws)
+    except Exception as e:
+        tfit[0] = None
+        tergm_out.text = f"*The fit failed: {e}*"
+        return
+    kept.append((f"btergm({f})", tfit[0]))
+    show_tfit(f"btergm({f}, states={ws!r})")
+
+def tergm_gof():
+    if tfit[0] is None:
+        tgof_out.text = "*Fit a TERGM first.*"
+        return
+    rows = ergmGOF(tfit[0], chart=true).value
+    missed = [r for r in rows if r.get("p") is not None and r["p"] < 0.05]
+    tgof_out.text = ran("ergmGOF(fit, chart=true)", f"**{len(missed)}** of {len(rows)} statistics fall outside what the "
+                        "model simulates (p < 0.05).\n\n" + md_table(rows, limit=60))
+
 # ---- Layout -----------------------------------------------------------------
 
 ui.title("ERGM Workbench", "after statnetWeb")
@@ -344,6 +525,9 @@ ui.layout(
                      "from *File → Open*. Edit attributes in the table below."),
             Row(sample, Button("Load", onClick=load_sample)),
             Row(statnet, Button("Download", onClick=load_statnet)),
+            Group("Panels: the same people at several times",
+                  Markdown("Loads each wave and saves it as a state (w1, w2, ...) for the TERGM and SAOM tabs."),
+                  Row(panel, Button("Load waves", onClick=load_panel)), waves),
             data_note,
             Markdown(network_summary)),
         Tab("Descriptives",
@@ -355,11 +539,24 @@ ui.layout(
             Group("Add a term", term, term_help, attr, args, Button("Add to formula", onClick=add_term)),
             Group("Formula", formula, response, bayes,
                   Row(Button("Fit", onClick=fit_model), Button("MCMC diagnostics", onClick=diagnostics))),
-            fit_out),
+            Group("Options", estimate, samples, seed, Markdown(size_note)),
+            fit_out,
+            Group("Compare fits", Row(Button("Compare kept fits", onClick=compare), Button("Forget them", onClick=forget)),
+                  compare_out)),
         Tab("Goodness of fit", Button("Run goodness of fit", onClick=gof), gof_out),
         Tab("Simulate", draws, Row(Button("Simulate", onClick=simulate), Button("Show observed", onClick=back)), sim_out),
+        Tab("TERGM",
+            Markdown(waves_note),
+            Group("tergm: how ties form and how they last",
+                  Markdown("Formation terms count on the dyads that weren't tied, persistence terms on those that were (Krivitsky & Handcock 2014)."),
+                  form_f, pers_f, t_estimate, Button("Fit tergm", onClick=fit_tergm)),
+            Group("btergm: one model over all waves, bootstrapped",
+                  Markdown("ergm terms plus `memory(type=...)`, `delrecip` and `timecov`; intervals from resampling the waves (Leifeld, Cranmer & Desmarais 2018)."),
+                  bt_f, Button("Fit btergm", onClick=fit_btergm)),
+            tergm_out,
+            Group("Goodness of fit", Button("Run TERGM goodness of fit", onClick=tergm_gof), tgof_out)),
         Tab("SAOM",
-            Group("Waves", Row(waves, Button("Sampson's waves", onClick=sampson_waves))),
+            Group("Waves", Markdown(waves_note), Button("Sampson's waves", onClick=sampson_waves)),
             Group("Effects", *net_boxes, other, beh, beh_effects,
                   Row(Button("Fit SAOM", onClick=fit_saom), Button("Fit again from these estimates",
                                                                     onClick=lambda: fit_saom(True)))),
@@ -374,11 +571,19 @@ statnetWeb does, with GUESS's own commands:
 - **Data**: load a network; its node attributes feed the pickers.
 - **Descriptives**: degree and geodesic distributions, a mixing
   matrix of an attribute, and the most central nodes.
+- **Data → Panels**: load the same people at several times (Sampson's
+  monks, the 50 girls with their alcohol use and smoking, Newcomb's
+  fraternity); each wave is saved as a state for the TERGM and SAOM tabs.
 - **Fit model**: pick terms (an attribute fills a term's first argument),
   or type the formula, then fit it with `ergm`, or `bergm` for a Bayesian
   fit. With edge values picked, the model is a valued ERGM (`response=`).
-  Fits by MCMC have diagnostics: the sampled statistics should centre on
-  the observed ones.
+  *Options* choose MPLE or MCMC maximum likelihood, the MCMC sample size
+  and the seed. Fits by MCMC have diagnostics: the sampled statistics
+  should centre on the observed ones. *Compare kept fits* lines up every
+  fit since the network was loaded (`compareModels`).
+- **TERGM**: `tergm` fits how ties form and how they last from one wave
+  to the next; `btergm` fits one model over all the waves with
+  bootstrapped intervals, with temporal terms such as `memory`.
 - **Goodness of fit**: `ergmGOF` compares the observed degrees, shared
   partners and distances with networks simulated from the fit.
 - **Simulate**: `simulateERGM` draws one network onto the graph, or

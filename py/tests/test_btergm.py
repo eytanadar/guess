@@ -66,3 +66,15 @@ def test_gof_per_wave(s):
 def test_errors(s, code, says):
     assert not s.run(code)
     assert says in s.rec.of("error")[-1]["text"]
+
+
+def test_waves_loaded_one_by_one():
+    """Waves loaded as separate graphs (statnet's samplk1-3) hold different node objects: matched by name,
+    the lagged terms give the same fit as waves saved from one graph."""
+    s = _s()
+    assert s.run(f"makeFromGDF({str(SAMPSON)!r})\nsaveState('all')\npairs = {{}}\n"
+                 "for k in [1, 2, 3]:\n    loadState('all')\n"
+                 "    pairs[k] = [(e.node1.name, e.node2.name) for e in g.edges if getattr(e, 'like%d' % k)]\n"
+                 "for k in [1, 2, 3]:\n    makeFromEdgeList(pairs[k], directed=true)\n    saveState('v%d' % k)"), s.rec.of("error")
+    fit = ev(s, "btergm(edges + mutual + memory(type='stability') + delrecip, states=['v1', 'v2', 'v3'], R=50)")
+    assert np.allclose(list(fit.coef.values()), [-1.51810, 1.12708, 1.33967, 0.80420], atol=1e-4)
