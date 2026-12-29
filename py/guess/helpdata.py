@@ -14,6 +14,7 @@ GROUPS = [
     ("cohesion", "Cohesive subgroups, Krackhardt hierarchy, CONCOR/REGE positions, line graphs, sliding windows"),
     ("egostats", "Centralization, reach, power and group centrality; ego-network composition (UCINET)"),
     ("signednet", "Signed networks: balance scores, signed degree and centralities, signed blockmodels (signnet)"),
+    ("sbminfer", "Bayesian block models: nested SBM, posterior sampling of partitions (Peixoto)"),
     ("entropyvars", "Entropy analysis of multivariate network data: dyad and triad variables, divergence tests (netropy)"),
     ("matrices", "Adjacency matrix and walk counts, complement graph, distances between graphs, Euler paths"),
     ("snaextra", "sna: Gil-Schmidt, prestige, flow and load betweenness, structure statistics, informant consensus, bbnam"),

@@ -764,8 +764,8 @@ Laskey and Leinhardt 1983). `sbmClusters(k, degreeCorrected=false)` fits
 the plain Bernoulli model by variational EM (Daudin, Picard and Robin
 2008), as R's blockmodels package does. `.loglik` grows with every group
 added, so it can't choose k; the integrated classification likelihood
-(ICL), which charges for each parameter, can. Here it is highest at 8,
-narrowly ahead of 7. The column on the right compares each partition with
+(ICL), which charges for each parameter, can. Here it is highest at 7,
+narrowly ahead of 8. The column on the right compares each partition with
 the seven modules the genes were chosen from (adjusted Rand index, 1 = the
 same): with seven groups the model recovers them exactly, and the eighth
 group splits one module in two.

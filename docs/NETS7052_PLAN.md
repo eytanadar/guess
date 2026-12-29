@@ -77,6 +77,19 @@ checked: graph-tool data not shipped, live scraping, GIS steps, the GCN (no GNN,
   a fixed penalty, voter-model likelihood. netrd's other methods (MLE, free energy, TAP, mean field,
   CCM, OU, Marchenko-Pastur): pick a few.
 
+## Batch Z: Neo4j (from "Graph Data Science with Neo4j", Packt, MIT; added 2026-12-28)
+- `writeToNeo4j(fields, ...)`: write node fields back as properties (GDS's write mode), matching nodes
+  by the Neo4j id kept at load (or a key property); batched; nothing else in the database changes.
+- `makeFromCypher`: table results (`RETURN n.name AS name, n.score AS score`) add fields to the current
+  graph by a key; `merge=true` adds to the loaded graph instead of replacing it; every label kept (not
+  just the first); Neo4j 5's Query API (`/db/<db>/query/v2`, Aura) as well as the old `tx/commit`.
+- The password never stays in history, autosave or saved sessions (as setApiKey), and a
+  `neo4jLogin(url, user)` that asks once per session, so scripts don't carry it.
+- Link prediction from embeddings: node vectors (`embed`) to pair features (Hadamard, cosine, L2) and a
+  logistic regression, with a proper train/test edge split (`evaluateLinks(method="embedding")` /
+  `predictLinks(method="embedding")`).
+- Tests: a fake HTTP server in the tests (no Neo4j needed); a manual check against Neo4j 5 in Docker.
+
 ## Batch Y: cookbook recipes
 - Recipes for what the course does that the cookbooks lack, chosen after S-X.
 

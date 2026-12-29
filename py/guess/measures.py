@@ -281,8 +281,11 @@ def link_scores(nbrs, method, groups=(), linked=False):
     "pa" (preferential attachment) scores every pair: degree times degree.
     linked=true scores linked pairs too."""
     m = str(method).lower()
+    if m == "sbm" and not groups:
+        from .sbminfer import link_scores as sbm_scores
+        return sbm_scores(nbrs)
     if m not in METHODS + ("pa",):
-        raise GuessError('method should be "adamic_adar", "jaccard", "common", "resource" or "pa"')
+        raise GuessError('method should be "adamic_adar", "jaccard", "common", "resource", "pa" or "sbm" (pa and sbm take no fields)')
     if m == "pa":
         if groups:
             raise GuessError('fields= doesn\'t apply to method="pa"')
@@ -1142,7 +1145,7 @@ def install(session):
 
         Arguments:
             method  as in predictLinks: "adamic_adar", "jaccard", "common",
-                    "resource" or "pa"; "all" compares the first four
+                    "resource", "pa" or "sbm"; "all" compares the first four
             hide    share of the edges to hide, 0 to 1
             seed    random seed for choosing the hidden edges
             show    true prints the results

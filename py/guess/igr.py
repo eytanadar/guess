@@ -1142,9 +1142,14 @@ def install(session):
             count      how many pairs to return (None: all that pass threshold)
             method     "adamic_adar" (shared neighbors, rare ones counting more),
                        "jaccard", "common" (count of shared neighbors),
-                       "resource" (resource allocation) or "pa" (preferential
+                       "resource" (resource allocation), "pa" (preferential
                        attachment: degree times degree, for every pair; up to
-                       3000 nodes); with twoMode, "l3" (paths
+                       3000 nodes) or "sbm": every unlinked pair, scored by how
+                       little adding the edge would lengthen a degree-corrected
+                       stochastic block model's description, averaged over
+                       partitions sampled from its posterior (Peixoto's link
+                       prediction; scores are log probability ratios);
+                       with twoMode, "l3" (paths
                        of length 3, each counted 1/sqrt(degrees of its middle
                        nodes); Kovacs et al. 2019; used when method is left at its
                        default) or "sinh" (the odd part of the exponential of the

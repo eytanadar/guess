@@ -20,6 +20,7 @@ Commands can be called without parentheses when they take no arguments
 - [Cohesive subgroups, Krackhardt hierarchy, CONCOR/REGE positions, line graphs, sliding windows](#cohesive-subgroups-krackhardt-hierarchy-concor/rege-positions-line-graphs-sliding-windows) (17)
 - [Centralization, reach, power and group centrality; ego-network composition (UCINET)](#centralization-reach-power-and-group-centrality;-ego-network-composition-ucinet) (7)
 - [Signed networks: balance scores, signed degree and centralities, signed blockmodels (signnet)](#signed-networks-balance-scores-signed-degree-and-centralities-signed-blockmodels-signnet) (6)
+- [Bayesian block models: nested SBM, posterior sampling of partitions (Peixoto)](#bayesian-block-models-nested-sbm-posterior-sampling-of-partitions-peixoto) (2)
 - [Entropy analysis of multivariate network data: dyad and triad variables, divergence tests (netropy)](#entropy-analysis-of-multivariate-network-data-dyad-and-triad-variables-divergence-tests-netropy) (6)
 - [Adjacency matrix and walk counts, complement graph, distances between graphs, Euler paths](#adjacency-matrix-and-walk-counts-complement-graph-distances-between-graphs-euler-paths) (5)
 - [sna: Gil-Schmidt, prestige, flow and load betweenness, structure statistics, informant consensus, bbnam](#sna-gil-schmidt-prestige-flow-and-load-betweenness-structure-statistics-informant-consensus-bbnam) (7)
@@ -7472,9 +7473,9 @@ nodes.
 
 **Arguments**
 
-- `count`: how many groups. None chooses the number too, by minimum description length (Peixoto 2017, the microcanonical model, in nats as graph-tool's state.entropy()): the fit plus the cost of describing the model, so more groups must earn their place; it tries 1 to sqrt(n) (at most 12), printing each one's description length (lower is better; plain and degree-corrected compare, and the result's .dl holds it)
+- `count`: how many groups. None chooses the number too, by minimum description length (Peixoto 2017, the microcanonical model, in nats as graph-tool's state.entropy()): the fit plus the cost of describing the model, so more groups must earn their place. Peixoto's merge search (2014): from every node alone, merge groups and move nodes, halving the count while that helps, then home in; it prints the description length of each count tried (lower is better; plain and degree-corrected compare, and the result's .dl holds it)
 - `degreeCorrected`: true allows hubs and small nodes in the same group; the plain model (false) tends to put hubs in one group and everyone else in another, as on the karate club
-- `restarts`: how many random starts
+- `restarts`: how many random starts (with count=None, how many merge searches)
 - `seed`: random seed
 - `name`: the node field that gets each node's group (0 = largest)
 
@@ -9584,7 +9585,7 @@ then predictLinks(pairs=...)).
 
 **Arguments**
 
-- `method`: as in predictLinks: "adamic_adar", "jaccard", "common", "resource" or "pa"; "all" compares the first four
+- `method`: as in predictLinks: "adamic_adar", "jaccard", "common", "resource", "pa" or "sbm"; "all" compares the first four
 - `hide`: share of the edges to hide, 0 to 1
 - `seed`: random seed for choosing the hidden edges
 - `show`: true prints the results
@@ -10843,6 +10844,61 @@ Direction is ignored. Returns the field.
 
 Example: signedEigenvector() >> color
 
+## Bayesian block models: nested SBM, posterior sampling of partitions (Peixoto)
+
+### `sbmHierarchy(degreeCorrected=True, restarts=1, seed=0, name='sbm_level')`
+
+Fits Peixoto's nested stochastic block model (2014): groups of
+nodes, groups of those groups, and so on up to a single group, each
+level a block model of the one below. Its description length (in
+nats, as graph-tool's NestedBlockState.entropy()) is lower than a
+flat fit's when the network has structure at several scales, and the
+hierarchy lets it find more, smaller groups at the bottom than a flat
+fit can afford. Level 0 is chosen by the whole hierarchy's
+description length; each level above is fitted on the one below.
+Each node's group at level l goes in the node field <name><l>
+(sbm_level0 is the finest; 0 = largest group). Returns the level-0
+groups, with the number of groups per level in .levels, each level's
+share of the description length in .dls and the total in .dl. Edge
+direction and self-loops are ignored.
+
+**Arguments**
+
+- `degreeCorrected`: as in sbmClusters: true lets hubs and small nodes share a group
+- `restarts`: how many fits to try, keeping the shortest
+- `seed`: random seed
+- `name`: the start of the node fields' names
+
+Example: sbmHierarchy()  then  colorize(sbm_level1)
+
+### `sbmPosterior(sweeps=1000, every=10, burnin=500, degreeCorrected=True, seed=0, name='sbm_class')`
+
+Samples partitions from a stochastic block model's posterior,
+P(b | network) proportional to exp(-description length), instead of
+keeping only the best one: how sure the model is of each node's
+group, and how many groups the network supports. Starts from
+sbmClusters(count=None)'s fit and runs Metropolis-Hastings moves of
+one node at a time (Peixoto 2014), which may open or close groups.
+Each sample's labels are matched to the samples before it, so node
+marginals mean something. Stores the consensus partition (each
+node's most frequent group) in the node field <name> and that
+group's share of the samples in <name>_p. Returns the consensus
+groups, with each node's marginals in .marginals ({node: [p0, p1,
+...]}), the share of samples with each number of groups in .B, the
+sampled description lengths in .dls and the mean-field entropy of the
+marginals (sum over nodes of -sum p ln p, in nats) in .entropy.
+
+**Arguments**
+
+- `sweeps`: how many sweeps (one proposed move per node) to record over
+- `every`: keep one sample every this many sweeps
+- `burnin`: sweeps run first and not recorded
+- `degreeCorrected`: as in sbmClusters
+- `seed`: random seed
+- `name`: the node field for the consensus groups
+
+Example: r = sbmPosterior()  then  r.B
+
 ## Entropy analysis of multivariate network data: dyad and triad variables, divergence tests (netropy)
 
 ### `associationGraph(fields=None, data=None, cutoff=0)`
@@ -11529,7 +11585,7 @@ well a method would have predicted.
 **Arguments**
 
 - `count`: how many pairs to return (None: all that pass threshold)
-- `method`: "adamic_adar" (shared neighbors, rare ones counting more), "jaccard", "common" (count of shared neighbors), "resource" (resource allocation) or "pa" (preferential attachment: degree times degree, for every pair; up to 3000 nodes); with twoMode, "l3" (paths of length 3, each counted 1/sqrt(degrees of its middle nodes); Kovacs et al. 2019; used when method is left at its default) or "sinh" (the odd part of the exponential of the normalized network, Kunegis et al. 2010)
+- `method`: "adamic_adar" (shared neighbors, rare ones counting more), "jaccard", "common" (count of shared neighbors), "resource" (resource allocation), "pa" (preferential attachment: degree times degree, for every pair; up to 3000 nodes) or "sbm": every unlinked pair, scored by how little adding the edge would lengthen a degree-corrected stochastic block model's description, averaged over partitions sampled from its posterior (Peixoto's link prediction; scores are log probability ratios); with twoMode, "l3" (paths of length 3, each counted 1/sqrt(degrees of its middle nodes); Kovacs et al. 2019; used when method is left at its default) or "sinh" (the odd part of the exponential of the normalized network, Kunegis et al. 2010)
 - `show`: true prints the pairs
 - `add`: true also adds them as edges with their score in an edge field, so remove(predicted < 0.5) drops weak ones, showOnly(predicted != None) shows them all, colorize(predicted) draws their strength, and undo() takes them away
 - `name`: edge field the scores of added edges go in

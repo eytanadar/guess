@@ -1777,9 +1777,14 @@ model, which tends to put the hubs in a group of their own.
 `sbmClusters(count=None)` chooses the number of groups as well, by minimum
 description length (Peixoto's microcanonical model, 2017): the fit plus the
 cost of describing the model, so each extra group must pay for itself. It
-tries 1 to √n groups (at most 12) and prints each one's description length
-in nats, the number graph-tool's `state.entropy()` gives for the same
-partition, so plain and degree-corrected fits compare (lower is better). Expect few groups in
+searches as graph-tool's `minimize_blockmodel_dl` does (Peixoto 2014): from
+every node alone it merges groups and moves nodes, halving the number of
+groups while that shortens the description, then homes in on the best
+number. It prints the description length of each number it tried, in nats,
+the number graph-tool's `state.entropy()` gives for the same partition, so
+plain and degree-corrected fits compare (lower is better); `restarts=`
+says how many searches to run (5; about 7 seconds each on the 1,222 political
+blogs). Expect few groups in
 small networks: on the karate club the degree-corrected model finds no
 evidence for more than one (222.89, as graph-tool).
 The result carries the fitted model: `.dl` (its description length), `.loglik`, `.sizes` (each group's share
@@ -1791,6 +1796,43 @@ gives each node's chance of belonging to each group in `.memberships`, the
 largest of them in the node field `sbm_class_p`, and the integrated
 classification likelihood in `.icl`, computed as blockmodels does (higher
 is better when comparing numbers of groups).
+
+Two more steps of Peixoto's Bayesian approach:
+
+```python
+makeSample("lesmis")
+r = sbmHierarchy()          # groups, groups of groups, ... up to one group
+r.levels                    # the number of groups at each level, finest first
+colorize(sbm_level1)
+makeSample("karate")
+r = sbmPosterior(sweeps=500)
+r.B                         # the share of sampled partitions with each number of groups
+makeFromGDF("sample.gdf")
+```
+
+`sbmHierarchy()` fits the nested block model (Peixoto 2014): each level is
+a block model of the groups below it, so describing many small groups costs
+less than in a flat fit, and it finds structure at several scales. Each
+node's group at level l goes in `sbm_level<l>`; `.dl` is the whole
+hierarchy's description length (graph-tool's `NestedBlockState.entropy()`)
+and `.dls` each level's share. On the 1,222 political blogs graph-tool
+finds [25, 4, 1] groups and 51,095 nats; GUESS finds 25 to 35 groups at the
+bottom and 51,105 to 51,135 nats, in about 25 seconds (`restarts=` tries
+more fits and keeps the shortest).
+`sbmPosterior()` samples partitions in proportion to exp(-description
+length) instead of keeping the best one, by moving one node at a time and
+merging and splitting whole groups. It stores each node's most frequent
+group in `sbm_class` and that group's share of the samples in
+`sbm_class_p`, and returns each node's group probabilities in `.marginals`,
+the share of samples with each number of groups in `.B`, and the mean-field
+entropy of the marginals in `.entropy`. On the karate club half to two
+thirds of the samples have one group and most of the rest two (graph-tool's
+chain: 60% one group). `predictLinks(method="sbm")`
+scores every unlinked pair by how little adding it would lengthen the
+degree-corrected model's description, averaged over sampled partitions;
+`evaluateLinks(method="sbm")` tests it.
+Not yet: overlapping, layered (multilayer) and weighted block models.
+
 `nonBacktrackingClusters()` is spectral clustering with the
 non-backtracking matrix (Krzakala et al. 2013). Unlike the adjacency or
 Laplacian spectra it keeps working in sparse networks, and the number of its
@@ -5108,7 +5150,8 @@ score in the edge field `predicted` (`name=` another), so
 shows their strength, and real edges, which have no `predicted` value, are
 left alone. Scores are on each method's own scale (Jaccard runs from 0 to 1;
 the others grow with the number of shared neighbors), so a threshold fits
-one method. Edges added earlier count as real ties in a new prediction, and
+one method; `method="sbm"` scores are log probability ratios from a block
+model (section 7.1, `sbmPosterior`). Edges added earlier count as real ties in a new prediction, and
 `predictLinks` warns when there are some: `remove(predicted != None)`
 first for a fresh start.
 

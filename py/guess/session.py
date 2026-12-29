@@ -286,6 +286,8 @@ class Session:
         entropyvars.install(self)
         from . import matrices                       # adjacency matrix, complement, graph distances, Euler paths
         matrices.install(self)
+        from . import sbminfer                       # nested SBM, posterior sampling (Peixoto)
+        sbminfer.install(self)
         snapmotif.install(self)
         from . import motifcounts
         motifcounts.install(self)

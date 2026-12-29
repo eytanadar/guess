@@ -863,15 +863,18 @@ def install(session):
                              microcanonical model, in nats as graph-tool's
                              state.entropy()): the fit plus the cost of
                              describing the model, so more groups must earn
-                             their place; it tries 1 to sqrt(n) (at most 12),
-                             printing each one's description length (lower is
-                             better; plain and degree-corrected compare, and
-                             the result's .dl holds it)
+                             their place. Peixoto's merge search (2014): from
+                             every node alone, merge groups and move nodes,
+                             halving the count while that helps, then home in;
+                             it prints the description length of each count
+                             tried (lower is better; plain and degree-corrected
+                             compare, and the result's .dl holds it)
             degreeCorrected  true allows hubs and small nodes in the same
                              group; the plain model (false) tends to put hubs
                              in one group and everyone else in another, as on
                              the karate club
-            restarts         how many random starts
+            restarts         how many random starts (with count=None, how many
+                             merge searches)
             seed             random seed
             name             the node field that gets each node's group (0 =
                              largest)"""
@@ -981,15 +984,17 @@ def install(session):
             return (L2, lab, tau, icl) if L2 > L + 1e-9 else (L, grp, tau, icl)
 
         if count is None:
-            # shortcut: tries every k up to sqrt(n) (12 at most), the scale the SBM can resolve
-            tries = []
-            for k in range(1, min(12, max(2, int(np.sqrt(n)))) + 1):
-                L, grp, tau, icl = polish(k, *fit(k, [spectral(k)] if k > 1 else ()))
-                tries.append((_sbm_dl(grp, nbrs, deg, dc), k, L, grp, tau, icl))
-            dl, k, L, grp, tau, icl = min(tries, key=lambda t: t[0])
+            import random as _random
+            from .sbminfer import minimize
+            adj = [dict.fromkeys(ns, 1) for ns in nbrs]
+            runs = [minimize(adj, "dc" if dc else "ndc", _random.Random(int(seed) + j))
+                    for j in range(max(1, int(restarts)))]
+            best, tried = min(runs, key=lambda run: run[1][run[0].B][0])
+            k, grp = best.B, np.array(best.compact())
+            L = _sbm_loglik(*_counts(grp, nbrs, deg, k), dc)
+            _L, _g, tau, icl = polish(k, L, grp)          # memberships and ICL only: the groups are the DL's
             print(f"sbmClusters: {k} group{'s' * (k != 1)} by minimum description length (" +
-                  ", ".join(f"{t[1]}: {t[0]:.1f}" for t in tries) + ")" +
-                  ("" if dc else "; ICL (higher is better): " + ", ".join(f"{t[1]}: {t[5]:.1f}" for t in tries)))
+                  ", ".join(f"{B}: {v[0]:.1f}" for B, v in sorted(tried.items())) + ")")
         else:
             k = int(count)
             L, grp, tau, icl = polish(k, *fit(k, [spectral(k)] if k > 1 else ()))
