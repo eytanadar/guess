@@ -352,7 +352,7 @@ class Session:
             Example: saveHistory("work.py")"""
             import os
             text = "# GUESS history: each '# %%' line starts a cell\n" + "".join(
-                f"\n# %%\n{compiler.as_script(src).rstrip()}\n" for src in self.executed)
+                f"\n# %%\n{compiler.as_script(ai_redact(src)).rstrip()}\n" for src in self.executed)
             from .webexport import _offer_text      # a name ending in .zip gets a zip
             _offer_text(self, filename, text, ".py")
 
@@ -1139,7 +1139,7 @@ class Session:
     def history(self):
         """Every command run in this session, in order (including Run again)."""
         for i, src in enumerate(self.executed, 1):
-            lines = src.splitlines() or [""]
+            lines = ai_redact(src).splitlines() or [""]
             print(f"[{i}] {lines[0]}")
             for line in lines[1:]:
                 print(" " * (len(str(i)) + 3) + line)

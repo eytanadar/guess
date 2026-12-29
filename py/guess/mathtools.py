@@ -269,7 +269,7 @@ def install(session):
             A[a, b] += w                                   # parallel edges add up
             A[b, a] = A[a, b]
         m = str(matrix).lower()
-        k = A.sum(axis=1)
+        k = np.abs(A).sum(axis=1)       # negative weights: the signed Laplacian (Kunegis et al. 2010)
         if m == "laplacian":
             return nodes, np.diag(k) - A
         if m == "adjacency":
@@ -291,7 +291,10 @@ def install(session):
                      normalized Laplacian I - D^-1/2 A D^-1/2, smallest first)
             weight   an edge field used as the entries of A (R's
                      laplacian_matrix of a weighted graph); default: 1 per
-                     linked pair
+                     linked pair. With negative weights (a sign field) D sums
+                     their absolute values: the signed Laplacian, whose
+                     smallest eigenvalue is 0 exactly when the network is
+                     balanced
             vectors  true returns (values, vectors): vectors[i] is the
                      eigenvector of values[i] as {node: value}
 

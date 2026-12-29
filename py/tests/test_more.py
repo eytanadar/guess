@@ -148,12 +148,15 @@ def test_connectors_with_fake_network(s, monkeypatch, tmp_path):
             return json.dumps(sparql_json)
         if "ndexbio" in url:
             return json.dumps(cx2)
+        if "query/v2" in url:       # a Neo4j 4 server has no Query API: makeFromCypher falls back to tx/commit
+            raise connectors.GuessError(f"{url}: HTTP 404 Not Found")
         if "tx/commit" in url:
             assert method == "POST" and headers["Authorization"].startswith("Basic ")
             return json.dumps(neo)
         raise AssertionError(url)
 
     monkeypatch.setattr(connectors, "http", fake)
+    monkeypatch.setattr(connectors, "_QUERY_API", {})
     monkeypatch.chdir(tmp_path)
     assert s.run("makeFromURL('https://x.org/g.gexf')") and counts(s) == (2, 1)
     assert s.run("makeFromSPARQL('SELECT ...')"), s.rec.of("error")
@@ -161,9 +164,72 @@ def test_connectors_with_fake_network(s, monkeypatch, tmp_path):
     assert s.run("makeFromNDEx('abc')")
     assert ev(s, "n1.label") == "TP53" and ev(s, "n1.type") == "gene" and ev(s, "(n1.x, n1.y)") == (10, 20)
     assert s.run("makeFromCypher('MATCH p=()-->() RETURN p', 'http://h:7474', 'neo4j', 'pw')")
-    assert ev(s, "(n1.label, n1.kind, n1.age)") == ("Ann", "Person", 30) and ev(s, "g.edges[0].type") == "KNOWS"
+    assert ev(s, "(n1.label, n1.kind, n1.age, n1.name_, n1.neo4j_id)") == ("Ann", "Person", 30, "Ann", "1")
+    assert ev(s, "g.edges[0].type") == "KNOWS"
     s.rec.clear()
     assert s.run("installPackage('tqdm')") and s.rec.of("install")[-1]["name"] == "tqdm"
+
+
+def test_neo4j_query_api_table_merge_write_and_login(s, monkeypatch):
+    """Neo4j 5's Query API (202, {"data": {"fields", "values"}}; a path is a list of
+    nodes and relationships), table results by key, merge=, writeToNeo4j, and a
+    password from neo4jLogin that never reaches the code or the history."""
+    E = "4:5b7f:"
+    ann = {"elementId": E + "0", "labels": ["Person", "Actor"], "properties": {"name": "Ann", "x": 1}}
+    bo = {"elementId": E + "1", "labels": ["Person"], "properties": {"name": "Bo"}}
+    cy = {"elementId": E + "2", "labels": ["City"], "properties": {"title": "Oslo"}}
+    knows = {"elementId": "5:5b7f:7", "startNodeElementId": E + "0", "endNodeElementId": E + "1",
+             "type": "KNOWS", "properties": {"since": 2001}}
+    lives = {"elementId": "5:5b7f:8", "startNodeElementId": E + "1", "endNodeElementId": E + "2",
+             "type": "LIVES_IN", "properties": {}}
+    answers = {"MATCH p": {"fields": ["p"], "values": [[[ann, knows, bo]]]},
+               "MATCH (b)": {"fields": ["b", "r", "c"], "values": [[bo, lives, cy]]},
+               "RETURN n.name": {"fields": ["name", "score"], "values": [["Ann", 0.5], ["Bo", 0.25], ["Zed", 1.0]]},
+               "UNWIND": {"fields": ["written"], "values": [[3]]},
+               "bad": None}
+    sent = []
+
+    def fake(url, method="GET", body=None, headers=None):
+        assert url.startswith("http://h:7474/db/neo4j/query/v2") and method == "POST"
+        req = json.loads(body)
+        sent.append((req, headers))
+        for k, data in answers.items():
+            if k in req["statement"]:
+                if data is None:
+                    raise connectors.GuessError(f"{url}: HTTP 400 Bad Request " + json.dumps(
+                        {"errors": [{"code": "Neo.ClientError.Statement.SyntaxError", "message": "Invalid input 'bad'"}]}))
+                return json.dumps({"data": data, "bookmarks": ["FB:kcwQ"]})
+        raise AssertionError(req)
+    monkeypatch.setattr(connectors, "http", fake)
+    monkeypatch.setattr(connectors, "_QUERY_API", {})
+    monkeypatch.setattr(connectors, "_LOGINS", {})
+    s.rec.clear()
+    assert s.run("neo4jLogin('http://h:7474/', 'neo4j')")
+    assert s.rec.of("neo4jLogin")[-1] == {"type": "neo4jLogin", "url": "http://h:7474", "user": "neo4j"}
+    connectors.remember_login("http://h:7474", "neo4j", "s3cret")     # what the page's dialog sends
+    assert s.run("makeFromCypher('MATCH p=()-->() RETURN p', 'http://h:7474')"), s.rec.of("error")
+    assert sent[-1][1]["Authorization"] == "Basic bmVvNGo6czNjcmV0"      # neo4j:s3cret
+    assert counts(s) == (2, 1)
+    assert ev(s, "(n0.label, n0.kind, n0.name_, n0.x_, n0.neo4j_id)") == ("Ann", "Person:Actor", "Ann", 1, E + "0")
+    assert ev(s, "(g.edges[0].type, g.edges[0].since, g.edges[0].neo4j_id)") == ("KNOWS", 2001, "5:5b7f:7")
+    assert s.run("makeFromCypher('MATCH (b)-[r]->(c) RETURN b, r, c', 'http://h:7474', merge=true)")
+    assert counts(s) == (3, 2) and ev(s, "n2.label") == "Oslo"
+    assert s.run("makeFromCypher('MATCH (n) RETURN n.name AS name, n.score AS score', 'http://h:7474')")
+    assert counts(s) == (3, 2) and ev(s, "(n0.score, n1.score, n2.score)") == (0.5, 0.25, None)
+    assert s.run("w = writeToNeo4j([score], 'http://h:7474')") and ev(s, "w") == 3
+    req = sent[-1][0]
+    assert "elementId(n) = r.k" in req["statement"] and "SET n += r.p" in req["statement"]
+    assert req["parameters"]["rows"] == [{"k": E + "0", "p": {"score": 0.5}}, {"k": E + "1", "p": {"score": 0.25}}]
+    assert s.run("writeToNeo4j(score, 'http://h:7474', key=name_, user='neo4j', password='other')")
+    assert "n[$prop] = r.k" in sent[-1][0]["statement"] and sent[-1][0]["parameters"]["prop"] == "name"
+    assert sent[-1][0]["parameters"]["rows"][0] == {"k": "Ann", "p": {"score": 0.5}}
+    assert sent[-1][1]["Authorization"] == "Basic bmVvNGo6b3RoZXI="       # neo4j:other
+    s.rec.clear()
+    assert not s.run("makeFromCypher('bad', 'http://h:7474')") and "Invalid input" in str(s.rec.of("error"))
+    s.rec.clear()
+    assert s.run("history()")
+    shown = str(s.rec.msgs)
+    assert "password='…'" in shown and "other" not in shown and "s3cret" not in shown
 
 
 def test_graphql_connectors(s, monkeypatch):

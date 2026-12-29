@@ -41,7 +41,7 @@ Commands can be called without parentheses when they take no arguments
 - [Several graphs: subgraphs and tabs](#several-graphs-subgraphs-and-tabs) (9)
 - [Time: ranges, years and the timeline](#time-ranges-years-and-the-timeline) (1)
 - [Presentations (slides)](#presentations-slides) (6)
-- [Data from the web: URLs, SPARQL, NDEx, Neo4j, packages](#data-from-the-web-urls-sparql-ndex-neo4j-packages) (15)
+- [Data from the web: URLs, SPARQL, NDEx, Neo4j, packages](#data-from-the-web-urls-sparql-ndex-neo4j-packages) (17)
 - [Standalone web pages (exportHTML)](#standalone-web-pages-exporthtml) (2)
 - [Live graph streams (Gephi streaming protocol)](#live-graph-streams-gephi-streaming-protocol) (2)
 - [AI assistants (MCP bridge)](#ai-assistants-mcp-bridge) (2)
@@ -8163,7 +8163,7 @@ components; the second smallest is the algebraic connectivity.
 **Arguments**
 
 - `matrix`: "laplacian" (default; L = D - A, smallest first), "adjacency" (A, largest first) or "normalized" (the normalized Laplacian I - D^-1/2 A D^-1/2, smallest first)
-- `weight`: an edge field used as the entries of A (R's laplacian_matrix of a weighted graph); default: 1 per linked pair
+- `weight`: an edge field used as the entries of A (R's laplacian_matrix of a weighted graph); default: 1 per linked pair. With negative weights (a sign field) D sums their absolute values: the signed Laplacian, whose smallest eigenvalue is 0 exactly when the network is balanced
 - `vectors`: true returns (values, vectors): vectors[i] is the eigenvector of values[i] as {node: value}
 
 Example: vals, vecs = spectrum(weight=weight, vectors=true)
@@ -9585,7 +9585,7 @@ then predictLinks(pairs=...)).
 
 **Arguments**
 
-- `method`: as in predictLinks: "adamic_adar", "jaccard", "common", "resource", "pa" or "sbm"; "all" compares the first four
+- `method`: as in predictLinks: "adamic_adar", "jaccard", "common", "resource", "pa", "sbm" or "embedding" (its vectors come from the edges left after hiding, so the hidden ones never leak in); "all" compares the first four
 - `hide`: share of the edges to hide, 0 to 1
 - `seed`: random seed for choosing the hidden edges
 - `show`: true prints the results
@@ -11585,7 +11585,7 @@ well a method would have predicted.
 **Arguments**
 
 - `count`: how many pairs to return (None: all that pass threshold)
-- `method`: "adamic_adar" (shared neighbors, rare ones counting more), "jaccard", "common" (count of shared neighbors), "resource" (resource allocation), "pa" (preferential attachment: degree times degree, for every pair; up to 3000 nodes) or "sbm": every unlinked pair, scored by how little adding the edge would lengthen a degree-corrected stochastic block model's description, averaged over partitions sampled from its posterior (Peixoto's link prediction; scores are log probability ratios); with twoMode, "l3" (paths of length 3, each counted 1/sqrt(degrees of its middle nodes); Kovacs et al. 2019; used when method is left at its default) or "sinh" (the odd part of the exponential of the normalized network, Kunegis et al. 2010)
+- `method`: "adamic_adar" (shared neighbors, rare ones counting more), "jaccard", "common" (count of shared neighbors), "resource" (resource allocation), "pa" (preferential attachment: degree times degree, for every pair; up to 3000 nodes), "sbm" (every unlinked pair, scored by how little adding the edge would lengthen a degree-corrected stochastic block model's description, averaged over partitions sampled from its posterior: Peixoto's link prediction; scores are log probability ratios) or "embedding" (node2vec vectors, pair features Hadamard, cosine and L2 distance, and a logistic regression trained on the edges against as many random non-edges, as Neo4j's link prediction pipeline; scores are probabilities 0-1); with twoMode, "l3" (paths of length 3, each counted 1/sqrt(degrees of its middle nodes); Kovacs et al. 2019; used when method is left at its default) or "sinh" (the odd part of the exponential of the normalized network, Kunegis et al. 2010)
 - `show`: true prints the pairs
 - `add`: true also adds them as edges with their score in an edge field, so remove(predicted < 0.5) drops weak ones, showOnly(predicted != None) shows them all, colorize(predicted) draws their strength, and undo() takes them away
 - `name`: edge field the scores of added edges go in
@@ -13836,18 +13836,27 @@ The data belong to their packages (GPL) and original studies: cite them.
 
 Example: loadStatnetData("faux.mesa.high")
 
-### `makeFromCypher(query, url='http://localhost:7474', user=None, password=None, database='neo4j')`
+### `makeFromCypher(query, url='http://localhost:7474', user=None, password=None, database='neo4j', key=None, merge=False)`
 
-Runs a Cypher query on a Neo4j server's HTTP API and builds the graph from
-the nodes and relationships it returns (properties become fields).
+Runs a Cypher query on a Neo4j server and builds the graph from the
+nodes, relationships and paths it returns (properties become fields;
+kind holds the labels, neo4j_id the id writeToNeo4j matches by). A query
+that returns only values, such as RETURN n.name AS name, n.score AS
+score, adds them as fields to the nodes of the current graph instead,
+matched by key. Uses Neo4j 5's Query API (/db/<db>/query/v2, as on Aura)
+and falls back to the older transactional API (tx/commit).
 
 **Arguments**
 
 - `query`: the Cypher query text
 - `url`: address of the Neo4j server
-- `user`: user name (default: none, no login)
-- `password`: password for user
+- `user`: user name (default: the one neo4jLogin gave, else no login)
+- `password`: password for user (default: neo4jLogin's; it is blanked out wherever the code is shown or kept)
 - `database`: name of the database to query
+- `key`: for a query returning values: the column that names the node, matched to the node field of that name (default: the first column)
+- `merge`: true adds the nodes and relationships to the current graph instead of replacing it
+
+Example: makeFromCypher("MATCH p=()-->() RETURN p LIMIT 200")
 
 ### `makeFromFile(filename, member=None, directed=None)`
 
@@ -13987,6 +13996,21 @@ Wikipedia text is CC BY-SA; the link structure is what's loaded here.
 
 Example: makeFromWikipedia("Graph drawing")
 
+### `neo4jLogin(url='http://localhost:7474', user='neo4j')`
+
+Asks for the password of a Neo4j server once, so makeFromCypher and
+writeToNeo4j there need no user or password in the script. The password
+stays in this window's memory: it is never shown, kept in history,
+autosaved or saved with the session. Run it in a cell of its own, before
+the commands that use it.
+
+**Arguments**
+
+- `url`: address of the Neo4j server
+- `user`: user name
+
+Example: neo4jLogin("http://localhost:7474", "neo4j")
+
 ### `sparql(query, endpoint='https://query.wikidata.org/sparql')`
 
 Runs a SPARQL query and returns the rows as a list of {variable: value}
@@ -13996,6 +14020,25 @@ dicts.
 
 - `query`: the SPARQL query text
 - `endpoint`: URL of the SPARQL service (default: Wikidata's)
+
+### `writeToNeo4j(fields, url='http://localhost:7474', database='neo4j', key='neo4j_id', user=None, password=None)`
+
+Writes node fields back to Neo4j as properties of the same nodes (as
+GDS's write mode does). Nodes are matched by the Neo4j id makeFromCypher
+kept, or by a property; only those properties of those nodes change.
+Nodes without a match, and empty values, are skipped. Returns how many
+Neo4j nodes were written.
+
+**Arguments**
+
+- `fields`: a node field or a list of them, e.g. [pagerank, louvain]
+- `url`: address of the Neo4j server
+- `database`: name of the database
+- `key`: neo4j_id (the default) matches the nodes makeFromCypher loaded; another node field matches the Neo4j property of the same name (name_ matches name)
+- `user`: user name (default: neo4jLogin's)
+- `password`: password for user (default: neo4jLogin's; blanked out wherever the code is shown or kept)
+
+Example: writeToNeo4j([pagerank, louvain])
 
 ## Standalone web pages (exportHTML)
 

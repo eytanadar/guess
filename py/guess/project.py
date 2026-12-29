@@ -15,6 +15,7 @@ import posixpath
 import sys
 import zipfile
 
+from .ai import redact
 from .compiler import as_script
 from .model import GuessError, note
 
@@ -130,7 +131,7 @@ def install(session):
         if script is None:
             saves = ("exportProject(", "saveHistory(", "saveSession(", "exportApp(")   # not again on every open
             script = "# GUESS project: each '# %%' line starts a cell\n" + "".join(
-                f"\n# %%\n{as_script(src).rstrip()}\n" for src in session.executed if not src.lstrip().startswith(saves))
+                f"\n# %%\n{as_script(redact(src)).rstrip()}\n" for src in session.executed if not src.lstrip().startswith(saves))
         elif os.path.isfile(str(script)):
             with open(str(script), encoding="utf-8") as fh:
                 script = fh.read()

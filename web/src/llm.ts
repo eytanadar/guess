@@ -216,7 +216,10 @@ export async function listModels(s = current): Promise<string[]> {
   }
 }
 
-/** Blank out the key in setApiKey("…") calls, wherever code is shown or kept. */
+/** Blank out the key in setApiKey("…") calls and passwords (password="…", makeFromCypher's
+ * fourth argument), wherever code is shown or kept; as py/guess/ai.py's redact. */
 export function redactKeys(code: string): string {
-  return code.replace(/(setApiKey\(\s*(?:key\s*=\s*)?)(["'])[^"'\n]*\2/g, "$1$2…$2");
+  return code.replace(/(setApiKey\(\s*(?:key\s*=\s*)?)(["'])[^"'\n]*\2/g, "$1$2…$2")
+    .replace(/(\bpassword\s*=\s*)(["'])[^"'\n]*\2/g, "$1$2…$2")
+    .replace(/(makeFromCypher\(\s*(?:(["'])(?:(?!\2)[^\n])*\2\s*,\s*){3})(["'])[^"'\n]*\3/g, "$1$3…$3");
 }

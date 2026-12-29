@@ -320,6 +320,58 @@ def test_predict_links_pa_and_given_pairs(s):
     assert "doesn't apply" in fails(s, "predictLinks(method='pa', fields=[club])")
 
 
+def test_embedding_link_prediction_matches_reference_without_leaks(s, monkeypatch):
+    """evaluateLinks(method="embedding") on Les Miserables against a reference
+    written here: the same hidden edges from networkx's graph, node2vec on what's
+    left, features pair by pair (Hadamard, cosine, squared L2), a Newton logistic
+    fit, and AUC by comparing every hidden edge with every never-linked pair."""
+    import random
+
+    import numpy as np
+
+    from guess import extras
+    run(s, "makeSample('lesmis')")
+    G = nx.les_miserables_graph()
+    nodes = list(G)
+    assert nodes == [n._name for n in s.graph._nodes_list()]
+    idx = {v: i for i, v in enumerate(nodes)}
+    pairs = sorted({tuple(sorted((idx[a], idx[b]))) for a, b in G.edges() if a != b})
+    hidden = set(random.Random(1).sample(pairs, round(0.2 * len(pairs))))
+    train = [p for p in pairs if p not in hidden]
+    walked = []
+    real = extras._node2vec
+    monkeypatch.setattr(extras, "_node2vec", lambda nb, *a: walked.append(nb) or real(nb, *a))
+    r = ev(s, "evaluateLinks('embedding', hide=0.2, seed=1, show=false)")
+    assert walked and not any(b in walked[0][a] for a, b in hidden)       # hidden edges never reach the walks
+    nb = [[] for _ in nodes]
+    for a, b in train:
+        nb[a].append(b)
+        nb[b].append(a)
+    X = real([sorted(x) for x in nb], 8, 10, 40, 5, 1.0, 1.0, 1)
+    rng, linked, neg = random.Random(1), set(train), set()
+    while len(neg) < len(train):
+        a, b = sorted(rng.sample(range(len(nodes)), 2))
+        if (a, b) not in linked:
+            neg.add((a, b))
+
+    def feats(a, b):
+        cos = X[a] @ X[b] / (np.linalg.norm(X[a]) * np.linalg.norm(X[b]) or 1.0)
+        return np.r_[1.0, X[a] * X[b], cos, ((X[a] - X[b]) ** 2).sum()]
+    F = np.array([feats(a, b) for a, b in train + sorted(neg)])
+    y = np.r_[np.ones(len(train)), np.zeros(len(neg))]
+    w = np.zeros(F.shape[1])
+    for _ in range(50):
+        p = 1 / (1 + np.exp(-F @ w))
+        w += np.linalg.solve((F * (p * (1 - p))[:, None]).T @ F + 1e-9 * np.eye(len(w)), F.T @ (y - p))
+    hs = np.array([feats(a, b) @ w for a, b in hidden])
+    ns = np.array([feats(a, b) @ w for a in range(len(nodes)) for b in range(a + 1, len(nodes)) if (a, b) not in set(pairs)])
+    auc = ((hs[:, None] > ns[None, :]) + 0.5 * (hs[:, None] == ns[None, :])).mean()
+    assert r["auc"] == pytest.approx(auc, abs=1e-6) and auc > 0.8               # 0.862; adamic_adar 0.878
+    top = ev(s, "predictLinks(3, 'embedding', show=false)")
+    assert len(top) == 3 and all(0 <= t[2] <= 1 for t in top) and len(s.graph._edges) == 254
+    assert "doesn't go with" in fails(s, "evaluateLinks('embedding', fields=['label'])")
+
+
 def test_predict_links_counts_shared_field_values_as_items(s):
     """Friends and Neighbors (Adamic & Adar 2003): a shared value is an item like a
     shared neighbor, each adding 1/log(how many share it)."""

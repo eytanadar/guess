@@ -1595,6 +1595,14 @@ function handle(m: FromWorker) {
     case "install":
       send({ type: "install", name: m.name });
       break;
+    case "neo4jLogin":    // the password goes to the worker's memory, never into the console, history or autosave
+      void ask({ title: "Neo4j password", note: `For ${m.user} at ${m.url}. GUESS keeps it until this window closes.`,
+                 label: "Password", type: "password", ok: "Log in" }).then((pw) => {
+        if (pw === null) return;
+        send({ type: "neo4jAuth", url: m.url, user: m.user, password: pw });
+        term.note(`Logged in to Neo4j at ${m.url} as ${m.user}.`);
+      });
+      break;
     case "table":
       void openTable(m.kind, m.ids, m.fields);
       break;

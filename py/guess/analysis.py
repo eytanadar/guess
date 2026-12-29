@@ -1168,12 +1168,14 @@ def install(session):
             if wf is None or wf.kind != EDGE:
                 raise GuessError(f"weight= should be an edge field, got {weight!r}")
 
-        def length(u, v, d):
+        def one(e):
             try:
-                x = abs(float(wf.get(d["edge"])))
+                return abs(float(wf.get(e))) or 1e-9
             except (TypeError, ValueError):
-                x = 1.0
-            return x or 1e-9
+                return 1.0
+
+        def length(u, v, d):      # parallel edges: the shortest, as distances() does
+            return one(_best_edge(u, v, G.is_directed(), one))
         try:
             path = nx.shortest_path(G, a, b, weight=length if wf is not None else None)
         except nx.NetworkXNoPath:
@@ -1183,7 +1185,7 @@ def install(session):
         for i, v in enumerate(path):
             out.append(v)
             if i + 1 < len(path):
-                out.append(_best_edge(v, path[i + 1], G.is_directed()))
+                out.append(_best_edge(v, path[i + 1], G.is_directed(), one if wf is not None else _weight))
         return out
 
     @cmd
@@ -1318,13 +1320,14 @@ def _positive_weights(G):
         d["weight"] = w if isinstance(w, (int, float)) and w > 0 else 1e-9
 
 
-def _best_edge(u, v, directed):
+def _best_edge(u, v, directed, key=None):
+    key = key or _weight
     best = None
     for e in u._inc.values():
         if e.opposite(u) is not v:
             continue
         if directed and e._directed and e._n1 is not u:
             continue
-        if best is None or _weight(e) < _weight(best):
+        if best is None or key(e) < key(best):
             best = e
     return best

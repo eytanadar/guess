@@ -7,7 +7,7 @@ from guess.livecell import spots
 from tests.test_small_batch import _s
 
 # a parameter names something new, a place, or text: no list to offer
-FREE = {"name", "filename", "title", "xlabel", "ylabel", "note", "url", "server", "endpoint", "database",
+FREE = {"name", "filename", "title", "xlabel", "ylabel", "note", "url", "server", "endpoint", "database", "user",
         "separator", "lang", "sep", "end", "unassigned", "start", "middle", "unreachable", "count",
         "source", "target", "interaction", "chain", "features", "values", "table_name", "path", "network"}
 # parameters that take a field object or a list (offered as fields when written unquoted) or depend on another argument

@@ -9,11 +9,16 @@ from .model import GuessError
 
 PROVIDERS = ("anthropic", "openai", "ollama", "lmstudio", "custom")
 _KEY_CALL = re.compile(r"""(setApiKey\(\s*(?:key\s*=\s*)?)(["'])[^"'\n]*\2""")
+_PASSWORD = re.compile(r"""(\bpassword\s*=\s*)(["'])[^"'\n]*\2""")
+# shortcut: a triple-quoted or escaped-quote query hides the fourth argument from this; password= always works
+_CYPHER_PW = re.compile(r"""(makeFromCypher\(\s*(?:(["'])(?:(?!\2)[^\n])*\2\s*,\s*){3})(["'])[^"'\n]*\3""")
 
 
 def redact(code):
-    """Code with the key in any setApiKey("...") call blanked out."""
-    return _KEY_CALL.sub(r"\1\2…\2", code)
+    """Code with the key in any setApiKey("...") call and any password
+    (password="...", makeFromCypher's fourth argument) blanked out."""
+    code = _PASSWORD.sub(r"\1\2…\2", _KEY_CALL.sub(r"\1\2…\2", code))
+    return _CYPHER_PW.sub(r"\1\3…\3", code)
 
 
 def _provider(name):

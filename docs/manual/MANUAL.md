@@ -770,8 +770,8 @@ makeFromSPARQL("""
     SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
   } LIMIT 300""")
 makeFromNDEx("<network uuid>")                          # a network from ndexbio.org
-makeFromCypher("MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 500",
-               url="http://localhost:7474", user="neo4j", password="...")
+neo4jLogin("http://localhost:7474", "neo4j")            # asks for the password once
+makeFromCypher("MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 500")
 makeFromGraphQL("{ ... }", "https://graphql.anilist.co")    # any GraphQL service
 makeFromGraphQLSchema("https://graphql.anilist.co")         # what that service offers
 ```
@@ -780,6 +780,22 @@ Most of these are also on *File → Open from the web*: *Open a URL…* and
 *Bluesky ego network…* ask for the address or handle, and the others (Wikipedia,
 OpenAlex, STRING, PDB, GloBI, Neo4j, GraphQL, a live stream) put the command in the
 code cell for you to edit and run.
+
+`neo4jLogin(url, user)` asks for the password in a dialog, so scripts carry
+none; run it in a cell of its own first. The password stays in the window's
+memory until it closes, and a password written in code (`password="…"`, or
+`makeFromCypher`'s fourth argument) is blanked out in the console, history,
+logs, autosave and saved sessions. `makeFromCypher` uses Neo4j 5's Query
+API (Aura has only that) and falls back to the older `tx/commit` API.
+Nodes keep all their labels in `kind` (`Person:Actor`), their Neo4j id in
+`neo4j_id`, and properties that clash with GUESS's own fields get a `_`
+(`name_`). `merge=true` adds to the current graph instead of replacing it. A
+query returning only values, such as `RETURN n.name AS name, n.score AS
+score`, adds fields to the current nodes, matching the first column (or
+`key=`) against the node field of that name (`name` matches `name_`).
+`writeToNeo4j([pagerank, louvain])` writes node fields back as properties of
+the nodes they came from (by `neo4j_id`, or `key=` a property), in batches of
+1,000; nothing else in the database changes.
 
 `makeFromSPARQL` turns each result row into an edge from the first column to
 the second (Wikidata is the default endpoint). Columns ending in `Label` name
@@ -5165,6 +5181,15 @@ degree) scores every pair, so it is limited to 3000 nodes and isn't part of
 `"all"`. The result's `hidden` holds the hidden edges, for running a split
 yourself: `predictLinks(pairs=...)` scores the pairs you give, linked or
 not, in your order, ready for `roc(scores, labels, k=20)`.
+
+`method="embedding"` (in both) learns instead of counting: node2vec vectors
+(`embed`), a pair's features from them (their product coordinate by
+coordinate, cosine similarity, squared distance), and a logistic regression
+trained on the edges against as many random unlinked pairs, as Neo4j's link
+prediction pipeline does. Its scores are probabilities. In `evaluateLinks`
+the vectors come from the graph with the test edges already hidden, so they
+can't leak in. On small, clustered graphs the neighbor counts often do as
+well or better (Les Misérables: AUC 0.86 against Adamic-Adar's 0.88).
 
 \newpage
 

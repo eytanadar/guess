@@ -5,7 +5,9 @@ installing extra Python packages.
     rows = sparql("SELECT ?item WHERE { ... } LIMIT 10")
     makeFromSPARQL(query)              ?source ?target [?sourceLabel ?targetLabel ...]
     makeFromNDEx("<network uuid>")     a public network from ndexbio.org
-    makeFromCypher("MATCH p=()-->() RETURN p LIMIT 200", "http://localhost:7474", "neo4j", "pw")
+    neo4jLogin("http://localhost:7474", "neo4j")   asks for the password once (memory only)
+    makeFromCypher("MATCH p=()-->() RETURN p LIMIT 200")
+    writeToNeo4j([pagerank])           node fields back as properties of the same Neo4j nodes
     makeFromGraphQL("{ ... }", endpoint)  objects with an id are nodes, nested ones edges
     makeFromGraphQLSchema(endpoint)    the service's types and how they connect
     installPackage("python-louvain")   pip-install a pure-Python package (micropip)
@@ -54,9 +56,13 @@ def http(url, method="GET", body=None, headers=None, binary=False):
     # outside the browser: some services (Wikidata) refuse urllib's default agent
     headers.setdefault("User-Agent", "GUESS-graph-exploration-system/1.0 (+https://github.com/eytanadar/guess)")
     r = urllib.request.Request(url, data=data, method=method, headers=headers)
-    with urllib.request.urlopen(r, timeout=60) as resp:  # noqa: S310 - user-supplied URL by design
-        data = resp.read()
-        return data if binary else data.decode("utf-8", errors="replace")
+    import urllib.error
+    try:
+        with urllib.request.urlopen(r, timeout=60) as resp:  # noqa: S310 - user-supplied URL by design
+            data = resp.read()
+            return data if binary else data.decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as e:     # as in the browser: the status and the start of what the server said
+        raise GuessError(f"{url}: HTTP {e.code} {e.reason} {e.read()[:300].decode('utf-8', 'replace')}".rstrip()) from None
 
 
 _LOADERS = [(".gdf", "makeFromGDF"), (".gexf", "makeFromGEXF"), (".graphml", "makeFromGraphML"),
@@ -321,8 +327,14 @@ def install(session):
             return loader(_ADDS[ext])(name)
         if not os.path.exists(name):
             raise GuessError(f"no file named {name!r}")
-        with open(name, encoding="utf-8", errors="replace") as fh:
-            text = fh.read(262144)
+        if os.path.isdir(name):
+            raise GuessError(f"{name} is a folder; give one of the files in it")
+        with open(name, "rb") as fh:
+            raw = fh.read(262144)
+        if b"\0" in raw[:8192]:                       # not text (a shapefile, an image, ...)
+            raise GuessError(f"GUESS can't read {os.path.basename(name)}: it isn't a text file or a graph format GUESS knows"
+                             + (" (a shapefile: save its attribute table as CSV)" if ext in (".shp", ".shx", ".dbf") else ""))
+        text = raw.decode("utf-8", errors="replace")
         found = detect_format(text, ext)
         if found not in dict(_LOADERS):
             raise GuessError(f"GUESS can't tell what kind of file {name} is")
@@ -608,52 +620,150 @@ def install(session):
 
     # ---- Neo4j ------------------------------------------------------------------
     @cmd
-    def makeFromCypher(query, url="http://localhost:7474", user=None, password=None, database="neo4j"):
-        """Runs a Cypher query on a Neo4j server's HTTP API and builds the graph from
-        the nodes and relationships it returns (properties become fields).
+    def neo4jLogin(url="http://localhost:7474", user="neo4j"):
+        """Asks for the password of a Neo4j server once, so makeFromCypher and
+        writeToNeo4j there need no user or password in the script. The password
+        stays in this window's memory: it is never shown, kept in history,
+        autosaved or saved with the session. Run it in a cell of its own, before
+        the commands that use it.
+
+        Arguments:
+            url   address of the Neo4j server
+            user  user name
+
+        Example: neo4jLogin("http://localhost:7474", "neo4j")"""
+        if _LOGINS.get(url.rstrip("/"), (None,))[0] == user:
+            note(f"already logged in to {url} as {user}")
+            return
+        session.emit({"type": "neo4jLogin", "url": url.rstrip("/"), "user": str(user)})
+
+    @cmd
+    def makeFromCypher(query, url="http://localhost:7474", user=None, password=None, database="neo4j",
+                       key=None, merge=False):
+        """Runs a Cypher query on a Neo4j server and builds the graph from the
+        nodes, relationships and paths it returns (properties become fields;
+        kind holds the labels, neo4j_id the id writeToNeo4j matches by). A query
+        that returns only values, such as RETURN n.name AS name, n.score AS
+        score, adds them as fields to the nodes of the current graph instead,
+        matched by key. Uses Neo4j 5's Query API (/db/<db>/query/v2, as on Aura)
+        and falls back to the older transactional API (tx/commit).
 
         Arguments:
             query     the Cypher query text
             url       address of the Neo4j server
-            user      user name (default: none, no login)
-            password  password for user
-            database  name of the database to query"""
-        headers = {"Content-Type": "application/json", "Accept": "application/json"}
-        if user is not None:
-            headers["Authorization"] = "Basic " + base64.b64encode(f"{user}:{password or ''}".encode()).decode()
-        body = json.dumps({"statements": [{"statement": query, "resultDataContents": ["graph"]}]})
-        res = json.loads(http(f"{url.rstrip('/')}/db/{database}/tx/commit", "POST", body, headers))
-        if res.get("errors"):
-            raise GuessError(res["errors"][0].get("message", "Cypher error"))
-        g.clear()
-        index, seen = {}, set()
-        for result in res.get("results", []):
-            for row in result.get("data", []):
-                graph = row.get("graph", {})
-                for nrec in graph.get("nodes", []):
-                    if nrec["id"] in index:
-                        continue
-                    props = nrec.get("properties", {})
-                    n = g.addNode(f"n{nrec['id']}")
-                    n.label = str(props.get("name") or props.get("title") or (nrec.get("labels") or ["node"])[0])
-                    if nrec.get("labels"):
-                        g.addNodeField("kind", STRING, None)
-                        n.kind = nrec["labels"][0]
-                    for k, val in props.items():
-                        _set(n, _ident(k), val, create=g.addNodeField)
-                    index[nrec["id"]] = n
-                for r in graph.get("relationships", []):
-                    if r["id"] in seen:
-                        continue
-                    seen.add(r["id"])
-                    e = g.addEdge(index[r["startNode"]], index[r["endNode"]], True)
-                    g.addEdgeField("type", STRING, None)
-                    e.type = r.get("type")
-                    for k, val in r.get("properties", {}).items():
-                        _set(e, _ident(k), val, create=g.addEdgeField)
-        _scatter(g)
+            user      user name (default: the one neo4jLogin gave, else no login)
+            password  password for user (default: neo4jLogin's; it is blanked
+                      out wherever the code is shown or kept)
+            database  name of the database to query
+            key       for a query returning values: the column that names the
+                      node, matched to the node field of that name (default:
+                      the first column)
+            merge     true adds the nodes and relationships to the current
+                      graph instead of replacing it
+
+        Example: makeFromCypher("MATCH p=()-->() RETURN p LIMIT 200")"""
+        fields, rows, nodes, rels = _cypher(url, query, user, password, database)
+        if rows and not nodes and not rels:
+            return _cypher_table(fields, rows, key)
+        if not merge:
+            g.clear()
+        index = {}
+        for nid, nrec in nodes.items():
+            n = g._nodes.get(_neo4j_name(nid)) or g.addNode(_neo4j_name(nid))
+            props = nrec.get("properties") or {}
+            n.label = str(props.get("name") or props.get("title") or (nrec.get("labels") or ["node"])[0])
+            g.addNodeField("neo4j_id", STRING, None)
+            n.neo4j_id = nid
+            if nrec.get("labels"):
+                g.addNodeField("kind", STRING, None)
+                n.kind = ":".join(nrec["labels"])
+            for k, val in props.items():
+                _set(n, _own(g.node_schema, k), val, create=g.addNodeField)
+            index[nid] = n
+        f = g.edge_schema.get("neo4j_id")
+        seen = {f.get(e) for e in g._edges_list()} if f is not None else set()
+        for rid, r in rels.items():
+            if rid in seen or r["start"] not in index or r["end"] not in index:
+                continue
+            e = g.addEdge(index[r["start"]], index[r["end"]], True)
+            g.addEdgeField("type", STRING, None)
+            g.addEdgeField("neo4j_id", STRING, None)
+            e.type, e.neo4j_id = r.get("type"), rid
+            for k, val in (r.get("properties") or {}).items():
+                _set(e, _own(g.edge_schema, k), val, create=g.addEdgeField)
+        if not merge:
+            _scatter(g)
+        else:
+            for n in index.values():
+                if n.x == 0 and n.y == 0:
+                    n.x, n.y = scatter_position(n._name)
         session.scene()
-        note(f"loaded {len(g._nodes)} nodes, {len(g._edges)} relationships from Neo4j")
+        note(f"{'added' if merge else 'loaded'} {len(nodes)} nodes, {len(rels)} relationships from Neo4j")
+
+    def _cypher_table(fields, rows, key):
+        key = fields[0] if key is None else str(getattr(key, "name", key))
+        if key not in fields:
+            raise GuessError(f"makeFromCypher: the query returns no column {key!r} (it returns {', '.join(fields)})")
+        f = g.node_schema.get(_own(g.node_schema, key))
+        if f is None:
+            raise GuessError(f"makeFromCypher: no node field {_own(g.node_schema, key)!r} to match the {key!r} column against")
+        by = {}
+        for n in g._nodes_list():
+            by.setdefault(str(f.get(n)), n)
+        hit = 0
+        for row in rows:
+            n = by.get(str(row[fields.index(key)]))
+            if n is None:
+                continue
+            hit += 1
+            for col, val in zip(fields, row):
+                if col != key:
+                    _set(n, _own(g.node_schema, col), val, create=g.addNodeField)
+        note(f"{hit} of {len(rows)} rows matched a node by {key}; fields {', '.join(c for c in fields if c != key)}")
+
+    @cmd
+    def writeToNeo4j(fields, url="http://localhost:7474", database="neo4j", key="neo4j_id", user=None, password=None):
+        """Writes node fields back to Neo4j as properties of the same nodes (as
+        GDS's write mode does). Nodes are matched by the Neo4j id makeFromCypher
+        kept, or by a property; only those properties of those nodes change.
+        Nodes without a match, and empty values, are skipped. Returns how many
+        Neo4j nodes were written.
+
+        Arguments:
+            fields    a node field or a list of them, e.g. [pagerank, louvain]
+            url       address of the Neo4j server
+            database  name of the database
+            key       neo4j_id (the default) matches the nodes makeFromCypher
+                      loaded; another node field matches the Neo4j property of
+                      the same name (name_ matches name)
+            user      user name (default: neo4jLogin's)
+            password  password for user (default: neo4jLogin's; blanked out
+                      wherever the code is shown or kept)
+
+        Example: writeToNeo4j([pagerank, louvain])"""
+        names = [str(getattr(x, "name", x)) for x in (fields if isinstance(fields, (list, tuple)) else [fields])]
+        if not names or any(x not in g.node_schema for x in names):
+            raise GuessError("writeToNeo4j: fields should be node fields, e.g. [pagerank]")
+        fs = [g.node_schema[x] for x in names]
+        kf = g.node_schema.get(str(getattr(key, "name", key)))
+        if kf is None:
+            raise GuessError(f"writeToNeo4j: no node field {key!r} (makeFromCypher keeps neo4j_id)")
+        prop = kf.name[:-1] if kf.name.endswith("_") and _own(g.node_schema, kf.name[:-1]) == kf.name else kf.name
+        rows = []
+        for n in g._nodes_list():
+            k = kf.get(n)
+            props = {f.name: _plain(f.get(n)) for f in fs if f.get(n) is not None}
+            if k is not None and props:
+                rows.append({"k": _plain(k), "p": props})
+        # shortcut: elementId() is Neo4j 5's; Neo4j 4 would need id(n) and integer ids
+        match = "elementId(n) = r.k" if kf.name == "neo4j_id" else "n[$prop] = r.k"
+        q = f"UNWIND $rows AS r MATCH (n) WHERE {match} SET n += r.p RETURN count(n) AS written"
+        written = 0
+        for i in range(0, len(rows), 1000):
+            _f, out, _n, _r = _cypher(url, q, user, password, database, {"rows": rows[i:i + 1000], "prop": prop})
+            written += int(out[0][0]) if out else 0
+        note(f"wrote {', '.join(names)} to {written} Neo4j nodes ({len(rows)} sent)")
+        return written
 
     @cmd
     def graphql(query, endpoint, token=None, headers=None, variables=None):
@@ -836,6 +946,93 @@ def _term(v):
         except ValueError:
             return val
     return val
+
+
+_LOGINS = {}       # Neo4j url -> (user, password) from neo4jLogin: this window's memory only
+_QUERY_API = {}    # Neo4j url -> False once its Query API answered 404 (older servers): tx/commit then
+
+
+def remember_login(url, user, password):
+    """neo4jLogin's answer, from the page."""
+    _LOGINS[str(url).rstrip("/")] = (str(user), str(password))
+
+
+def _plain(v):
+    return v if v is None or isinstance(v, (bool, int, float, str)) else str(v)
+
+
+def _own(schema, k):
+    """The field a Neo4j property goes in: name_ for name, as GUESS's own fields keep theirs."""
+    f = _ident(k)
+    return f + "_" if f in schema and schema[f].builtin else f
+
+
+def _neo4j_name(nid):
+    """n12 for a node whose id is 12 or whose elementId ends in :12."""
+    return "n" + str(nid).rsplit(":", 1)[-1]
+
+
+def _cypher(url, query, user, password, database, params=None):
+    """Run one Cypher statement: (columns, rows, {node id: node}, {rel id: rel}).
+    Nodes are {labels, properties}; relationships {type, start, end, properties};
+    ids are elementIds where the server gives them (Neo4j 5)."""
+    base = str(url).rstrip("/")
+    if password is None and base in _LOGINS and user in (None, _LOGINS[base][0]):
+        user, password = _LOGINS[base]
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if user is not None:
+        headers["Authorization"] = "Basic " + base64.b64encode(f"{user}:{password or ''}".encode()).decode()
+    nodes, rels = {}, {}
+    if _QUERY_API.get(base, True):
+        try:
+            res = json.loads(http(f"{base}/db/{database}/query/v2", "POST",
+                                  json.dumps({"statement": query, "parameters": params or {}}), headers))
+        except GuessError as e:
+            if "HTTP 401" in str(e):
+                raise GuessError(f"Neo4j at {base} wants a login: neo4jLogin({base!r}, \"neo4j\") asks for the password") from None
+            if "HTTP 404" not in str(e):
+                raise
+            _QUERY_API[base] = False
+        else:
+            if res.get("errors"):
+                raise GuessError(res["errors"][0].get("message", "Cypher error"))
+            data = res.get("data") or {}
+
+            def walk(v):           # nodes and relationships anywhere in a value (paths are lists of them)
+                if isinstance(v, list):
+                    for x in v:
+                        walk(x)
+                elif isinstance(v, dict) and "elementId" in v:
+                    if "startNodeElementId" in v:
+                        rels[v["elementId"]] = {"type": v.get("type"), "start": v["startNodeElementId"],
+                                                "end": v["endNodeElementId"], "properties": v.get("properties")}
+                    else:
+                        nodes[v["elementId"]] = {"labels": v.get("labels"), "properties": v.get("properties")}
+                elif isinstance(v, dict):    # a map, or a path given as {nodes, relationships}
+                    for x in v.values():
+                        walk(x)
+            rows = data.get("values") or []
+            walk(rows)
+            return data.get("fields") or [], rows, nodes, rels
+    body = json.dumps({"statements": [{"statement": query, "parameters": params or {},
+                                       "resultDataContents": ["row", "graph"]}]})
+    res = json.loads(http(f"{base}/db/{database}/tx/commit", "POST", body, headers))
+    if res.get("errors"):
+        raise GuessError(res["errors"][0].get("message", "Cypher error"))
+    fields, rows = [], []
+    for result in res.get("results", []):
+        fields = result.get("columns") or fields
+        for row in result.get("data", []):
+            rows.append(row.get("row") or [])
+            graph = row.get("graph") or {}
+            for n in graph.get("nodes", []):
+                nodes[n.get("elementId") or str(n["id"])] = n
+            for r in graph.get("relationships", []):
+                rels[r.get("elementId") or str(r["id"])] = {
+                    "type": r.get("type"), "properties": r.get("properties"),
+                    "start": r.get("startNodeElementId") or str(r["startNode"]),
+                    "end": r.get("endNodeElementId") or str(r["endNode"])}
+    return fields, rows, nodes, rels
 
 
 def _tsv(text):

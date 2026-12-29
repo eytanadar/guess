@@ -120,8 +120,8 @@ FIXED = {
     "simulateEGP.process": ["LERGM", "CRSAOM", "CI", "DS", "CTERGM"],
     "egpHazard.process": ["LERGM", "CRSAOM", "CI", "DS", "CTERGM"],
     "egpHazard.toggles": ["all", "edges", "nulls"],
-    "evaluateLinks.method": LINK_METHODS + ["pa", "sbm", "all"],
-    "predictLinks.method": LINK_METHODS + ["pa", "sbm", "l3", "sinh"],
+    "evaluateLinks.method": LINK_METHODS + ["pa", "sbm", "embedding", "all"],
+    "predictLinks.method": LINK_METHODS + ["pa", "sbm", "embedding", "l3", "sinh"],
     "edgeBoostClusters.method": ["louvain", "leiden", "infomap", "walktrap", "labelpropagation"],
     "edgeBoostClusters.link": ["common", "jaccard", "adamic_adar", "local_path"],
     "relationalEvents.method": ["ml", "bpm"],
@@ -277,7 +277,7 @@ NODE_FIELD = ["centralityLayout.field", "classifyNodes.field", "classifyNodes.fi
               "nodeRegression.y", "autocorrelation.field", "joinCounts.field", "blockDensity.field",
               "metaNetwork.field", "bestClusters.truth",
               "embed.twoMode", "diffuseValues.field",
-              "dyadCensus.by", "triadCensus.by"]
+              "dyadCensus.by", "triadCensus.by", "writeToNeo4j.key"]
 EDGE_FIELD = ["chineseWhispersClusters.weight", "layoutStates.weight", "ergm.missing", "ergm.response", "ergmm.response", "simulateERGM.response", "ergm.layers", "ergmStats.layers", "effectiveDistance.weight", "minCostFlow.capacity",
               "minCostFlow.cost", "spanningTree.weight", "structuralBalance.sign", "travelingSalesman.weight",
               "weightedBridging.weight", "modularity.weight", "shortestPath.weight", "generalizedCore.weight", "keepStrongest.weight",

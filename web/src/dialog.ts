@@ -20,7 +20,7 @@ export interface AskOptions {
   note?: string;
   placeholder?: string;
   ok?: string;
-  type?: "text" | "number" | "url";
+  type?: "text" | "number" | "url" | "password";
   /** OK with nothing typed gives "" (otherwise OK needs a value) */
   allowEmpty?: boolean;
 }
@@ -65,7 +65,8 @@ export function ask(opts: AskOptions): Promise<string | null> {
     document.body.append(dlg);
     let result: string | null = null;
     form.addEventListener("submit", () => {
-      result = opts.allowEmpty ? input.value.trim() : input.value.trim() || null;
+      const v = opts.type === "password" ? input.value : input.value.trim();   // a password keeps its spaces
+      result = opts.allowEmpty ? v : v || null;
     });
     cancel.addEventListener("click", () => dlg.close());
     onClose(dlg, () => resolve(result));

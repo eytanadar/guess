@@ -97,7 +97,8 @@ def cell_text(v):
 
 
 _PAIRS = [("n1", "n2"), ("from", "to"), ("ego", "alter"), ("source", "target"),
-          ("sender", "receiver"), ("node1", "node2"), ("i", "j"), ("v1", "v2")]     # V1/V2: R's write.csv of a matrix
+          ("sender", "receiver"), ("node1", "node2"), ("i", "j"), ("v1", "v2"),     # V1/V2: R's write.csv of a matrix
+          ("src", "dst"), ("u", "v"), ("origin", "destination")]
 
 
 def edge_pair(columns):

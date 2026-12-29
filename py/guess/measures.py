@@ -325,6 +325,7 @@ def holdout(g, methods, hide, seed, fields=None):
     method: ({method: {"precision", "auc", "time"}}, edges hidden, edges, the
     hidden edges as a set)."""
     import time
+    from .extras import link_embedding_scores
     nodes = g._nodes_list()
     idx = {v: i for i, v in enumerate(nodes)}
     edge_of = {}
@@ -347,11 +348,13 @@ def holdout(g, methods, hide, seed, fields=None):
             nbrs[b].add(a)
     everything = set(pairs)
     groups = attribute_groups(g, fields, nodes, "evaluateLinks") if fields is not None else ()
+    if groups and "embedding" in methods:
+        raise GuessError('fields= doesn\'t go with method="embedding"')
     results = {}
     n = len(nodes)
     for m in methods:
         t0 = time.perf_counter()
-        scores = link_scores(nbrs, m, groups)
+        scores = link_embedding_scores(nbrs, seed) if m == "embedding" else link_scores(nbrs, m, groups)
         ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:k]
         precision = sum(1 for p, _s in ranked if p in hidden) / k
         # exact AUC: each hidden edge against every pair that was never linked (most score 0), ties half
@@ -1145,7 +1148,9 @@ def install(session):
 
         Arguments:
             method  as in predictLinks: "adamic_adar", "jaccard", "common",
-                    "resource", "pa" or "sbm"; "all" compares the first four
+                    "resource", "pa", "sbm" or "embedding" (its vectors come
+                    from the edges left after hiding, so the hidden ones never
+                    leak in); "all" compares the first four
             hide    share of the edges to hide, 0 to 1
             seed    random seed for choosing the hidden edges
             show    true prints the results

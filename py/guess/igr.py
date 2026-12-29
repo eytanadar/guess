@@ -1144,11 +1144,15 @@ def install(session):
                        "jaccard", "common" (count of shared neighbors),
                        "resource" (resource allocation), "pa" (preferential
                        attachment: degree times degree, for every pair; up to
-                       3000 nodes) or "sbm": every unlinked pair, scored by how
+                       3000 nodes), "sbm" (every unlinked pair, scored by how
                        little adding the edge would lengthen a degree-corrected
                        stochastic block model's description, averaged over
-                       partitions sampled from its posterior (Peixoto's link
-                       prediction; scores are log probability ratios);
+                       partitions sampled from its posterior: Peixoto's link
+                       prediction; scores are log probability ratios) or
+                       "embedding" (node2vec vectors, pair features Hadamard,
+                       cosine and L2 distance, and a logistic regression trained
+                       on the edges against as many random non-edges, as Neo4j's
+                       link prediction pipeline; scores are probabilities 0-1);
                        with twoMode, "l3" (paths
                        of length 3, each counted 1/sqrt(degrees of its middle
                        nodes); Kovacs et al. 2019; used when method is left at its
@@ -1188,21 +1192,24 @@ def install(session):
             out = two_mode_scores(twoMode, m, None if count is None and threshold is not None else int(count or 0))
             return predicted_tail(keep(out, count, threshold), m, show, add, name)
         from .measures import attribute_groups, link_scores
+        from .extras import link_embedding_scores
         need("predictLinks")
         I = undirected()
         G = I.G
         nbrs = [set(G.neighbors(v)) for v in range(len(I.nodes))]
         m = str(method).lower()
         groups = attribute_groups(g(), fields, I.nodes, "predictLinks") if fields is not None else ()
+        if m == "embedding" and fields is not None:
+            raise GuessError('predictLinks: fields= doesn\'t go with method="embedding"')
         if pairs is not None:
-            scores = link_scores(nbrs, m, groups, linked=True)
+            scores = link_embedding_scores(nbrs) if m == "embedding" else link_scores(nbrs, m, groups, linked=True)
             out = []
             for p in pairs:
                 a, b = (p._n1, p._n2) if hasattr(p, "_n1") else map(node, p)
                 i, j = sorted((I.index[a._id], I.index[b._id]))
                 out.append((a, b, round(scores.get((i, j), 0.0), 4)))
             return predicted_tail(out, m, show, False, name)
-        scores = link_scores(nbrs, m, groups)
+        scores = link_embedding_scores(nbrs) if m == "embedding" else link_scores(nbrs, m, groups)
         best = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
         out = [(I.nodes[a], I.nodes[b], round(s, 4)) for (a, b), s in best]
         return predicted_tail(keep(out, count, threshold), m, show, add, name)

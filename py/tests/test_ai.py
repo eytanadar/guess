@@ -31,6 +31,11 @@ def test_redact_handles_quotes_and_keyword_form():
     assert redact("setApiKey('abc')") == "setApiKey('…')"
     assert redact('setApiKey(key="abc", provider="openai")') == 'setApiKey(key="…", provider="openai")'
     assert redact("x = 1") == "x = 1"
+    # Neo4j passwords: password= anywhere, and makeFromCypher's fourth argument
+    assert redact("writeToNeo4j([pr], password = 'pw')") == "writeToNeo4j([pr], password = '…')"
+    assert redact("""makeFromCypher("MATCH (n {a: 'x, y'}) RETURN n", 'http://h', "neo4j", 'pw', database="d")""") == \
+        """makeFromCypher("MATCH (n {a: 'x, y'}) RETURN n", 'http://h', "neo4j", '…', database="d")"""
+    assert redact("makeFromCypher('q', 'http://h')") == "makeFromCypher('q', 'http://h')"
 
 
 def test_prompt_has_fixed_rules_live_context_and_relevant_help():

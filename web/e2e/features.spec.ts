@@ -3151,3 +3151,23 @@ test("an uploaded file is found by its name alone too, and listed once", async (
   await run(page, 'import os\nprint("gone", os.path.exists("pair.net"), os.path.exists("upload/pair.net"))');
   await expect(page.locator(".cell").last()).toContainText("gone False False");
 });
+
+test("neo4jLogin asks for the password once and keeps it only in memory", async ({ page }) => {
+  await boot(page);
+  await run(page, 'neo4jLogin("http://localhost:7474", "neo4j")');
+  const dlg = page.locator("dialog.ask-dialog[open]");
+  await expect(dlg).toContainText("Neo4j password");
+  await expect(dlg.locator("input")).toHaveAttribute("type", "password");
+  await dlg.locator("input").fill(" pw-secret ");                       // spaces kept
+  await dlg.getByRole("button", { name: "Log in" }).click();
+  await expect(page.locator(".console-out")).toContainText("Logged in to Neo4j at http://localhost:7474 as neo4j");
+  await run(page, 'from guess import connectors as __c\nu, p = __c._LOGINS["http://localhost:7474"]\nprint("login", u, len(p), p[::-1] == " terces-wp ")');   // reversed, so the password isn't in the shown code
+  await expect(page.locator(".cell").last()).toContainText("login neo4j 11 True");
+  await run(page, 'neo4jLogin("http://localhost:7474", "neo4j")');      // once per session
+  await expect(page.locator(".cell").last()).toContainText("already logged in");
+  await expect(dlg).toHaveCount(0);
+  // a password written in code is blanked out where it's shown and kept
+  await run(page, 'opts = dict(password="topsecret")');
+  expect(await page.locator(".console-out").innerText()).not.toMatch(/topsecret|pw-secret/);
+  expect(await page.evaluate(() => localStorage.getItem("guess.history") ?? "")).not.toMatch(/topsecret|pw-secret/);
+});

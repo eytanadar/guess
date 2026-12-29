@@ -47,6 +47,74 @@ def _store_embedding(gr, nodes, X, name, others=()):
     return fields
 
 
+def _node2vec(nb, dims, walks, length, window, p, q, seed):
+    """embed's node2vec on neighbour lists nb (index -> [indices]): an n x dims array."""
+    n = len(nb)
+    nbset = [set(x) for x in nb]
+    rng = random.Random(seed)
+    C = np.zeros((n, n))
+    for _ in range(int(walks)):
+        for s in range(n):
+            walk = [s]
+            while len(walk) < int(length) and nb[walk[-1]]:
+                cur = walk[-1]
+                if len(walk) == 1 or (p == 1 and q == 1):
+                    walk.append(rng.choice(nb[cur]))
+                    continue
+                prev = walk[-2]
+                ws = [(1 / p) if x == prev else (1.0 if x in nbset[prev] else 1 / q) for x in nb[cur]]
+                walk.append(rng.choices(nb[cur], weights=ws)[0])
+            for i, u in enumerate(walk):
+                for v in walk[i + 1:i + 1 + int(window)]:
+                    C[u, v] += 1
+                    C[v, u] += 1
+    total = C.sum()
+    if total == 0:
+        raise GuessError("the graph has no edges to walk along")
+    row = C.sum(axis=1, keepdims=True)
+    col = C.sum(axis=0, keepdims=True)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        pmi = np.log(C * total / (row @ col))
+    P = np.where(np.isfinite(pmi) & (pmi > 0), pmi, 0.0)      # positive PMI
+    U, S, _vt = np.linalg.svd(P, hermitian=True)
+    k = min(int(dims), n)
+    X = U[:, :k] * np.sqrt(S[:k])
+    return X
+
+
+def link_embedding_scores(nbrs, seed=0, dims=8):
+    """{(a, b): probability} for every unlinked pair a < b: node2vec vectors of the
+    graph nbrs describes (neighbour sets, so hidden edges never reach the walks),
+    pair features Hadamard, cosine and squared L2 distance, and a logistic
+    regression of its edges against as many random unlinked pairs."""
+    from .inference import _logit_fit
+    n = len(nbrs)
+    X = _node2vec([sorted(s) for s in nbrs], dims, 10, 40, 5, 1.0, 1.0, seed)
+    pos = [(a, b) for a in range(n) for b in nbrs[a] if a < b]
+    if len(pos) < 2 or len(pos) >= n * (n - 1) // 2:
+        raise GuessError('method="embedding" needs some edges and some unlinked pairs')
+    rng = random.Random(seed)
+    neg = set()
+    while len(neg) < len(pos):
+        a, b = sorted(rng.sample(range(n), 2))
+        if b not in nbrs[a]:
+            neg.add((a, b))
+    norm = np.linalg.norm(X, axis=1)
+    U = X / np.where(norm > 0, norm, 1.0)[:, None]
+    sq = norm ** 2
+
+    def feats(A, B):
+        return np.column_stack([np.ones(len(A)), X[A] * X[B], (U[A] * U[B]).sum(1), sq[A] + sq[B] - 2 * (X[A] * X[B]).sum(1)])
+    P = np.array(pos + sorted(neg))
+    b = _logit_fit(feats(P[:, 0], P[:, 1]), np.r_[np.ones(len(pos)), np.zeros(len(neg))])["b"]
+    # every pair at once: the features are bilinear, so the logit is one n x n matrix
+    k = X.shape[1]
+    G = X @ X.T
+    S = b[0] + (X * b[1:k + 1]) @ X.T + b[k + 1] * (U @ U.T) + b[k + 2] * (sq[:, None] + sq[None, :] - 2 * G)
+    S = 1 / (1 + np.exp(-np.clip(S, -30, 30)))
+    return {(a, c): float(S[a, c]) for a in range(n) for c in range(a + 1, n) if c not in nbrs[a]}
+
+
 def _unit_rows(X):
     norm = np.linalg.norm(X, axis=1, keepdims=True)
     return X / np.where(norm > 0, norm, 1.0)
@@ -701,34 +769,5 @@ def install(session):
                 a, b = idx[e._n1], idx[e._n2]
                 nb[a].append(b)
                 nb[b].append(a)
-        nbset = [set(x) for x in nb]
-        rng = random.Random(seed)
-        C = np.zeros((n, n))
-        for _ in range(int(walks)):
-            for s in range(n):
-                walk = [s]
-                while len(walk) < int(length) and nb[walk[-1]]:
-                    cur = walk[-1]
-                    if len(walk) == 1 or (p == 1 and q == 1):
-                        walk.append(rng.choice(nb[cur]))
-                        continue
-                    prev = walk[-2]
-                    ws = [(1 / p) if x == prev else (1.0 if x in nbset[prev] else 1 / q) for x in nb[cur]]
-                    walk.append(rng.choices(nb[cur], weights=ws)[0])
-                for i, u in enumerate(walk):
-                    for v in walk[i + 1:i + 1 + int(window)]:
-                        C[u, v] += 1
-                        C[v, u] += 1
-        total = C.sum()
-        if total == 0:
-            raise GuessError("the graph has no edges to walk along")
-        row = C.sum(axis=1, keepdims=True)
-        col = C.sum(axis=0, keepdims=True)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            pmi = np.log(C * total / (row @ col))
-        P = np.where(np.isfinite(pmi) & (pmi > 0), pmi, 0.0)      # positive PMI
-        U, S, _vt = np.linalg.svd(P, hermitian=True)
-        k = min(int(dims), n)
-        X = U[:, :k] * np.sqrt(S[:k])
-        return _store_embedding(gr, nodes, X, name)
+        return _store_embedding(gr, nodes, _node2vec(nb, dims, walks, length, window, p, q, seed), name)
 

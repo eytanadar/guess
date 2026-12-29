@@ -28,7 +28,7 @@ PROP_RANGES = {"size": (1, 50), "width": (0.5, 20), "height": (1, 100), "labelsi
                "strokewidth": (0, 10), "arc": (-1, 1), "x": (-1000, 1000), "y": (-1000, 1000)}
 # words that end live editing: re-running them repeats something undo can't take back
 _ONCE = {"setApiKey", "every", "everyPaced", "after", "streamFrom", "undo", "redo", "download", "sql",
-         "playMessages", "demo", "newGraph", "switchGraph", "log", "stopLog", "ask"}
+         "playMessages", "demo", "newGraph", "switchGraph", "log", "stopLog", "ask", "writeToNeo4j", "neo4jLogin"}
 _ONCE_PREFIX = ("save", "export", "makeFrom", "load", "import", "startMovie", "stopMovie")
 _SKIP_FIELDS = {"name", "image", "node1", "node2"}
 

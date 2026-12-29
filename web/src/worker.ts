@@ -425,6 +425,10 @@ function handle(msg: ToWorker) {
     case "install":
       void installPackage(msg.name);
       break;
+    case "neo4jAuth":
+      py!.globals.set("__auth", JSON.stringify([msg.url, msg.user, msg.password]));
+      py!.runPython("from guess import connectors as __c\n__c.remember_login(*json.loads(__auth))\ndel __auth");
+      break;
     case "click":
       py!.runPython(`session.last_click = (${Number(msg.x)}, ${Number(msg.y)})`);
       break;

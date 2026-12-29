@@ -284,8 +284,11 @@ def _rows(text):
         # an edge or adjacency list split by spaces ("1 2", "alice bob 3", networkx's .adjlist
         # with single-name lines; SNAP, Pajek-style): the first column shares nodes with the
         # others (a list of names with spaces in them doesn't); # and % lines are comments
-        lines = [ln.split() for ln in lines if ln.strip() and not ln.lstrip().startswith(("#", "%"))]
-        if any(len(r) >= 2 for r in lines) and {r[0] for r in lines} & {c for r in lines for c in r[1:]}:
+        # "Mount Hagen" in double quotes is one cell (R's write.table, OpenFlights)
+        quoted = '"' in sample
+        split = (lambda ln: next(csv.reader([ln.strip()], delimiter=" ", skipinitialspace=True))) if quoted else str.split
+        lines = [split(ln) for ln in lines if ln.strip() and not ln.lstrip().startswith(("#", "%"))]
+        if quoted or any(len(r) >= 2 for r in lines) and {r[0] for r in lines} & {c for r in lines for c in r[1:]}:
             return lines
     rows = [[c.strip() for c in r] for r in csv.reader(io.StringIO(text), delimiter=delim)]
     return [r for r in rows if any(c for c in r)]

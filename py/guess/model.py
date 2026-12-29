@@ -709,6 +709,40 @@ class GSet(list):
         return GSet(out, "edges")
 
 
+class _LiveSet(GSet):
+    """g.nodes / g.edges, shared between calls until the graph changes. Changing
+    the set itself (append, sort, a label...) first detaches it from the cache."""
+
+    def _detach(self):
+        c, label, _d = self.__dict__.pop("_cache", (None, None, None))
+        if c is not None and c.get(label, (0, None))[1] is self:
+            del c[label]
+
+    def __getitem__(self, key):
+        c, label, d = self.__dict__.get("_cache", (None, None, None))
+        if isinstance(key, str) and label == "g.nodes" and key in d:
+            return d[key]
+        return super().__getitem__(key)
+
+    def __setattr__(self, name, value):
+        if name in ("annotation", "grouplabel"):
+            self._detach()
+        super().__setattr__(name, value)
+
+
+def _detaching(name):
+    def f(self, *a, **k):
+        self._detach()
+        return getattr(GSet, name)(self, *a, **k)
+    f.__name__ = name
+    return f
+
+
+for _m in ("append", "extend", "insert", "remove", "pop", "clear", "sort", "reverse",
+           "__setitem__", "__delitem__", "__iadd__", "__imul__"):
+    setattr(_LiveSet, _m, _detaching(_m))
+
+
 def neighbors_of(start, hops=1, via=None, direction="both", keep=False):
     """The nodes within `hops` steps of start's nodes (see GSet.neighbors)."""
     if direction not in ("both", "out", "in"):
@@ -1908,11 +1942,20 @@ class Graph:
     # collections -----------------------------------------------------------
     @property
     def nodes(self):
-        return GSet(self._nodes.values(), "g.nodes")
+        return self._live("g.nodes", self._nodes)
 
     @property
     def edges(self):
-        return GSet(self._edges.values(), "g.edges")
+        return self._live("g.edges", self._edges)
+
+    def _live(self, label, d):
+        # built once per structural change: g.nodes["x"] in a loop was a copy of every node per call
+        c = self.__dict__.setdefault("_live_sets", {})
+        hit = c.get(label)
+        if hit is None or hit[0] != self._version or len(hit[1]) != len(d):
+            hit = c[label] = (self._version, _LiveSet(d.values(), label))
+            object.__setattr__(hit[1], "_cache", (c, label, d))
+        return hit[1]
 
     def _nodes_list(self):
         return list(self._nodes.values())

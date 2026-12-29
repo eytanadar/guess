@@ -770,8 +770,8 @@ makeFromSPARQL("""
     SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
   } LIMIT 300""")
 makeFromNDEx("<network uuid>")                          # a network from ndexbio.org
-makeFromCypher("MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 500",
-               url="http://localhost:7474", user="neo4j", password="...")
+neo4jLogin("http://localhost:7474", "neo4j")            # asks for the password once
+makeFromCypher("MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 500")
 makeFromGraphQL("{ ... }", "https://graphql.anilist.co")    # any GraphQL service
 makeFromGraphQLSchema("https://graphql.anilist.co")         # what that service offers
 ```
@@ -780,6 +780,22 @@ Most of these are also on *File → Open from the web*: *Open a URL…* and
 *Bluesky ego network…* ask for the address or handle, and the others (Wikipedia,
 OpenAlex, STRING, PDB, GloBI, Neo4j, GraphQL, a live stream) put the command in the
 code cell for you to edit and run.
+
+`neo4jLogin(url, user)` asks for the password in a dialog, so scripts carry
+none; run it in a cell of its own first. The password stays in the window's
+memory until it closes, and a password written in code (`password="…"`, or
+`makeFromCypher`'s fourth argument) is blanked out in the console, history,
+logs, autosave and saved sessions. `makeFromCypher` uses Neo4j 5's Query
+API (Aura has only that) and falls back to the older `tx/commit` API.
+Nodes keep all their labels in `kind` (`Person:Actor`), their Neo4j id in
+`neo4j_id`, and properties that clash with GUESS's own fields get a `_`
+(`name_`). `merge=true` adds to the current graph instead of replacing it. A
+query returning only values, such as `RETURN n.name AS name, n.score AS
+score`, adds fields to the current nodes, matching the first column (or
+`key=`) against the node field of that name (`name` matches `name_`).
+`writeToNeo4j([pagerank, louvain])` writes node fields back as properties of
+the nodes they came from (by `neo4j_id`, or `key=` a property), in batches of
+1,000; nothing else in the database changes.
 
 `makeFromSPARQL` turns each result row into an edge from the first column to
 the second (Wikidata is the default endpoint). Columns ending in `Label` name
@@ -1777,9 +1793,14 @@ model, which tends to put the hubs in a group of their own.
 `sbmClusters(count=None)` chooses the number of groups as well, by minimum
 description length (Peixoto's microcanonical model, 2017): the fit plus the
 cost of describing the model, so each extra group must pay for itself. It
-tries 1 to √n groups (at most 12) and prints each one's description length
-in nats, the number graph-tool's `state.entropy()` gives for the same
-partition, so plain and degree-corrected fits compare (lower is better). Expect few groups in
+searches as graph-tool's `minimize_blockmodel_dl` does (Peixoto 2014): from
+every node alone it merges groups and moves nodes, halving the number of
+groups while that shortens the description, then homes in on the best
+number. It prints the description length of each number it tried, in nats,
+the number graph-tool's `state.entropy()` gives for the same partition, so
+plain and degree-corrected fits compare (lower is better); `restarts=`
+says how many searches to run (5; about 7 seconds each on the 1,222 political
+blogs). Expect few groups in
 small networks: on the karate club the degree-corrected model finds no
 evidence for more than one (222.89, as graph-tool).
 The result carries the fitted model: `.dl` (its description length), `.loglik`, `.sizes` (each group's share
@@ -1791,6 +1812,43 @@ gives each node's chance of belonging to each group in `.memberships`, the
 largest of them in the node field `sbm_class_p`, and the integrated
 classification likelihood in `.icl`, computed as blockmodels does (higher
 is better when comparing numbers of groups).
+
+Two more steps of Peixoto's Bayesian approach:
+
+```python
+makeSample("lesmis")
+r = sbmHierarchy()          # groups, groups of groups, ... up to one group
+r.levels                    # the number of groups at each level, finest first
+colorize(sbm_level1)
+makeSample("karate")
+r = sbmPosterior(sweeps=500)
+r.B                         # the share of sampled partitions with each number of groups
+makeFromGDF("sample.gdf")
+```
+
+`sbmHierarchy()` fits the nested block model (Peixoto 2014): each level is
+a block model of the groups below it, so describing many small groups costs
+less than in a flat fit, and it finds structure at several scales. Each
+node's group at level l goes in `sbm_level<l>`; `.dl` is the whole
+hierarchy's description length (graph-tool's `NestedBlockState.entropy()`)
+and `.dls` each level's share. On the 1,222 political blogs graph-tool
+finds [25, 4, 1] groups and 51,095 nats; GUESS finds 25 to 35 groups at the
+bottom and 51,105 to 51,135 nats, in about 25 seconds (`restarts=` tries
+more fits and keeps the shortest).
+`sbmPosterior()` samples partitions in proportion to exp(-description
+length) instead of keeping the best one, by moving one node at a time and
+merging and splitting whole groups. It stores each node's most frequent
+group in `sbm_class` and that group's share of the samples in
+`sbm_class_p`, and returns each node's group probabilities in `.marginals`,
+the share of samples with each number of groups in `.B`, and the mean-field
+entropy of the marginals in `.entropy`. On the karate club half to two
+thirds of the samples have one group and most of the rest two (graph-tool's
+chain: 60% one group). `predictLinks(method="sbm")`
+scores every unlinked pair by how little adding it would lengthen the
+degree-corrected model's description, averaged over sampled partitions;
+`evaluateLinks(method="sbm")` tests it.
+Not yet: overlapping, layered (multilayer) and weighted block models.
+
 `nonBacktrackingClusters()` is spectral clustering with the
 non-backtracking matrix (Krzakala et al. 2013). Unlike the adjacency or
 Laplacian spectra it keeps working in sparse networks, and the number of its
@@ -5108,7 +5166,8 @@ score in the edge field `predicted` (`name=` another), so
 shows their strength, and real edges, which have no `predicted` value, are
 left alone. Scores are on each method's own scale (Jaccard runs from 0 to 1;
 the others grow with the number of shared neighbors), so a threshold fits
-one method. Edges added earlier count as real ties in a new prediction, and
+one method; `method="sbm"` scores are log probability ratios from a block
+model (section 7.1, `sbmPosterior`). Edges added earlier count as real ties in a new prediction, and
 `predictLinks` warns when there are some: `remove(predicted != None)`
 first for a fresh start.
 
@@ -5122,6 +5181,15 @@ degree) scores every pair, so it is limited to 3000 nodes and isn't part of
 `"all"`. The result's `hidden` holds the hidden edges, for running a split
 yourself: `predictLinks(pairs=...)` scores the pairs you give, linked or
 not, in your order, ready for `roc(scores, labels, k=20)`.
+
+`method="embedding"` (in both) learns instead of counting: node2vec vectors
+(`embed`), a pair's features from them (their product coordinate by
+coordinate, cosine similarity, squared distance), and a logistic regression
+trained on the edges against as many random unlinked pairs, as Neo4j's link
+prediction pipeline does. Its scores are probabilities. In `evaluateLinks`
+the vectors come from the graph with the test edges already hidden, so they
+can't leak in. On small, clustered graphs the neighbor counts often do as
+well or better (Les Misérables: AUC 0.86 against Adamic-Adar's 0.88).
 
 \newpage
 
@@ -15520,9 +15588,9 @@ nodes.
 
 **Arguments**
 
-- `count`: how many groups. None chooses the number too, by minimum description length (Peixoto 2017, the microcanonical model, in nats as graph-tool's state.entropy()): the fit plus the cost of describing the model, so more groups must earn their place; it tries 1 to sqrt(n) (at most 12), printing each one's description length (lower is better; plain and degree-corrected compare, and the result's .dl holds it)
+- `count`: how many groups. None chooses the number too, by minimum description length (Peixoto 2017, the microcanonical model, in nats as graph-tool's state.entropy()): the fit plus the cost of describing the model, so more groups must earn their place. Peixoto's merge search (2014): from every node alone, merge groups and move nodes, halving the count while that helps, then home in; it prints the description length of each count tried (lower is better; plain and degree-corrected compare, and the result's .dl holds it)
 - `degreeCorrected`: true allows hubs and small nodes in the same group; the plain model (false) tends to put hubs in one group and everyone else in another, as on the karate club
-- `restarts`: how many random starts
+- `restarts`: how many random starts (with count=None, how many merge searches)
 - `seed`: random seed
 - `name`: the node field that gets each node's group (0 = largest)
 
@@ -16210,7 +16278,7 @@ components; the second smallest is the algebraic connectivity.
 **Arguments**
 
 - `matrix`: "laplacian" (default; L = D - A, smallest first), "adjacency" (A, largest first) or "normalized" (the normalized Laplacian I - D^-1/2 A D^-1/2, smallest first)
-- `weight`: an edge field used as the entries of A (R's laplacian_matrix of a weighted graph); default: 1 per linked pair
+- `weight`: an edge field used as the entries of A (R's laplacian_matrix of a weighted graph); default: 1 per linked pair. With negative weights (a sign field) D sums their absolute values: the signed Laplacian, whose smallest eigenvalue is 0 exactly when the network is balanced
 - `vectors`: true returns (values, vectors): vectors[i] is the eigenvector of values[i] as {node: value}
 
 Example: vals, vecs = spectrum(weight=weight, vectors=true)
@@ -17632,7 +17700,7 @@ then predictLinks(pairs=...)).
 
 **Arguments**
 
-- `method`: as in predictLinks: "adamic_adar", "jaccard", "common", "resource" or "pa"; "all" compares the first four
+- `method`: as in predictLinks: "adamic_adar", "jaccard", "common", "resource", "pa", "sbm" or "embedding" (its vectors come from the edges left after hiding, so the hidden ones never leak in); "all" compares the first four
 - `hide`: share of the edges to hide, 0 to 1
 - `seed`: random seed for choosing the hidden edges
 - `show`: true prints the results
@@ -18891,6 +18959,61 @@ Direction is ignored. Returns the field.
 
 Example: signedEigenvector() >> color
 
+## Bayesian block models: nested SBM, posterior sampling of partitions (Peixoto)
+
+### `sbmHierarchy(degreeCorrected=True, restarts=1, seed=0, name='sbm_level')`
+
+Fits Peixoto's nested stochastic block model (2014): groups of
+nodes, groups of those groups, and so on up to a single group, each
+level a block model of the one below. Its description length (in
+nats, as graph-tool's NestedBlockState.entropy()) is lower than a
+flat fit's when the network has structure at several scales, and the
+hierarchy lets it find more, smaller groups at the bottom than a flat
+fit can afford. Level 0 is chosen by the whole hierarchy's
+description length; each level above is fitted on the one below.
+Each node's group at level l goes in the node field <name><l>
+(sbm_level0 is the finest; 0 = largest group). Returns the level-0
+groups, with the number of groups per level in .levels, each level's
+share of the description length in .dls and the total in .dl. Edge
+direction and self-loops are ignored.
+
+**Arguments**
+
+- `degreeCorrected`: as in sbmClusters: true lets hubs and small nodes share a group
+- `restarts`: how many fits to try, keeping the shortest
+- `seed`: random seed
+- `name`: the start of the node fields' names
+
+Example: sbmHierarchy()  then  colorize(sbm_level1)
+
+### `sbmPosterior(sweeps=1000, every=10, burnin=500, degreeCorrected=True, seed=0, name='sbm_class')`
+
+Samples partitions from a stochastic block model's posterior,
+P(b | network) proportional to exp(-description length), instead of
+keeping only the best one: how sure the model is of each node's
+group, and how many groups the network supports. Starts from
+sbmClusters(count=None)'s fit and runs Metropolis-Hastings moves of
+one node at a time (Peixoto 2014), which may open or close groups.
+Each sample's labels are matched to the samples before it, so node
+marginals mean something. Stores the consensus partition (each
+node's most frequent group) in the node field <name> and that
+group's share of the samples in <name>_p. Returns the consensus
+groups, with each node's marginals in .marginals ({node: [p0, p1,
+...]}), the share of samples with each number of groups in .B, the
+sampled description lengths in .dls and the mean-field entropy of the
+marginals (sum over nodes of -sum p ln p, in nats) in .entropy.
+
+**Arguments**
+
+- `sweeps`: how many sweeps (one proposed move per node) to record over
+- `every`: keep one sample every this many sweeps
+- `burnin`: sweeps run first and not recorded
+- `degreeCorrected`: as in sbmClusters
+- `seed`: random seed
+- `name`: the node field for the consensus groups
+
+Example: r = sbmPosterior()  then  r.B
+
 ## Entropy analysis of multivariate network data: dyad and triad variables, divergence tests (netropy)
 
 ### `associationGraph(fields=None, data=None, cutoff=0)`
@@ -19577,7 +19700,7 @@ well a method would have predicted.
 **Arguments**
 
 - `count`: how many pairs to return (None: all that pass threshold)
-- `method`: "adamic_adar" (shared neighbors, rare ones counting more), "jaccard", "common" (count of shared neighbors), "resource" (resource allocation) or "pa" (preferential attachment: degree times degree, for every pair; up to 3000 nodes); with twoMode, "l3" (paths of length 3, each counted 1/sqrt(degrees of its middle nodes); Kovacs et al. 2019; used when method is left at its default) or "sinh" (the odd part of the exponential of the normalized network, Kunegis et al. 2010)
+- `method`: "adamic_adar" (shared neighbors, rare ones counting more), "jaccard", "common" (count of shared neighbors), "resource" (resource allocation), "pa" (preferential attachment: degree times degree, for every pair; up to 3000 nodes), "sbm" (every unlinked pair, scored by how little adding the edge would lengthen a degree-corrected stochastic block model's description, averaged over partitions sampled from its posterior: Peixoto's link prediction; scores are log probability ratios) or "embedding" (node2vec vectors, pair features Hadamard, cosine and L2 distance, and a logistic regression trained on the edges against as many random non-edges, as Neo4j's link prediction pipeline; scores are probabilities 0-1); with twoMode, "l3" (paths of length 3, each counted 1/sqrt(degrees of its middle nodes); Kovacs et al. 2019; used when method is left at its default) or "sinh" (the odd part of the exponential of the normalized network, Kunegis et al. 2010)
 - `show`: true prints the pairs
 - `add`: true also adds them as edges with their score in an edge field, so remove(predicted < 0.5) drops weak ones, showOnly(predicted != None) shows them all, colorize(predicted) draws their strength, and undo() takes them away
 - `name`: edge field the scores of added edges go in
@@ -21828,18 +21951,27 @@ The data belong to their packages (GPL) and original studies: cite them.
 
 Example: loadStatnetData("faux.mesa.high")
 
-### `makeFromCypher(query, url='http://localhost:7474', user=None, password=None, database='neo4j')`
+### `makeFromCypher(query, url='http://localhost:7474', user=None, password=None, database='neo4j', key=None, merge=False)`
 
-Runs a Cypher query on a Neo4j server's HTTP API and builds the graph from
-the nodes and relationships it returns (properties become fields).
+Runs a Cypher query on a Neo4j server and builds the graph from the
+nodes, relationships and paths it returns (properties become fields;
+kind holds the labels, neo4j_id the id writeToNeo4j matches by). A query
+that returns only values, such as RETURN n.name AS name, n.score AS
+score, adds them as fields to the nodes of the current graph instead,
+matched by key. Uses Neo4j 5's Query API (/db/<db>/query/v2, as on Aura)
+and falls back to the older transactional API (tx/commit).
 
 **Arguments**
 
 - `query`: the Cypher query text
 - `url`: address of the Neo4j server
-- `user`: user name (default: none, no login)
-- `password`: password for user
+- `user`: user name (default: the one neo4jLogin gave, else no login)
+- `password`: password for user (default: neo4jLogin's; it is blanked out wherever the code is shown or kept)
 - `database`: name of the database to query
+- `key`: for a query returning values: the column that names the node, matched to the node field of that name (default: the first column)
+- `merge`: true adds the nodes and relationships to the current graph instead of replacing it
+
+Example: makeFromCypher("MATCH p=()-->() RETURN p LIMIT 200")
 
 ### `makeFromFile(filename, member=None, directed=None)`
 
@@ -21979,6 +22111,21 @@ Wikipedia text is CC BY-SA; the link structure is what's loaded here.
 
 Example: makeFromWikipedia("Graph drawing")
 
+### `neo4jLogin(url='http://localhost:7474', user='neo4j')`
+
+Asks for the password of a Neo4j server once, so makeFromCypher and
+writeToNeo4j there need no user or password in the script. The password
+stays in this window's memory: it is never shown, kept in history,
+autosaved or saved with the session. Run it in a cell of its own, before
+the commands that use it.
+
+**Arguments**
+
+- `url`: address of the Neo4j server
+- `user`: user name
+
+Example: neo4jLogin("http://localhost:7474", "neo4j")
+
 ### `sparql(query, endpoint='https://query.wikidata.org/sparql')`
 
 Runs a SPARQL query and returns the rows as a list of {variable: value}
@@ -21988,6 +22135,25 @@ dicts.
 
 - `query`: the SPARQL query text
 - `endpoint`: URL of the SPARQL service (default: Wikidata's)
+
+### `writeToNeo4j(fields, url='http://localhost:7474', database='neo4j', key='neo4j_id', user=None, password=None)`
+
+Writes node fields back to Neo4j as properties of the same nodes (as
+GDS's write mode does). Nodes are matched by the Neo4j id makeFromCypher
+kept, or by a property; only those properties of those nodes change.
+Nodes without a match, and empty values, are skipped. Returns how many
+Neo4j nodes were written.
+
+**Arguments**
+
+- `fields`: a node field or a list of them, e.g. [pagerank, louvain]
+- `url`: address of the Neo4j server
+- `database`: name of the database
+- `key`: neo4j_id (the default) matches the nodes makeFromCypher loaded; another node field matches the Neo4j property of the same name (name_ matches name)
+- `user`: user name (default: neo4jLogin's)
+- `password`: password for user (default: neo4jLogin's; blanked out wherever the code is shown or kept)
+
+Example: writeToNeo4j([pagerank, louvain])
 
 ## Standalone web pages (exportHTML)
 
