@@ -173,6 +173,9 @@ def install(session):
             nn, ne, notes = rdata.build_network(g, None, rdata.network_list(obj))
         else:
             (nn, ne), notes = rdata.build_matrix(g, obj, directed), []
+        from .model import scatter_position
+        for n in g._nodes_list():       # R objects carry no coordinates: start unplaced, so loading lays them out
+            n.x, n.y = scatter_position(n._name)
         session.scene()
         label = f"{name} in {base}" if name else base
         print(f"loaded {nn} nodes, {ne} edges from {label} (R)" + "".join(f"; {x}" for x in notes))

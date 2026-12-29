@@ -155,3 +155,13 @@ def test_a_widget_that_loads_a_graph_lays_it_out():
     assert s.dispatch(wid, "click")
     pos = {(round(n.x, 6), round(n.y, 6)) for n in s.graph.nodes}
     assert len(s.graph.nodes) == 4 and len(pos) == 4
+
+
+def test_r_data_loads_unplaced():
+    """makeFromRData put every node at (500, 500), so the automatic layout never ran (statnet data in the ERGM workbench)."""
+    from guess.model import unplaced
+    from guess.session import Session
+    from test_rdata import RDA
+    s = Session(lambda m: None)
+    assert s.run(f"makeFromRData({str(RDA)!r})")
+    assert unplaced(s.graph)
