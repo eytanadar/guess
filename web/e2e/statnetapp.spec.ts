@@ -19,10 +19,12 @@ test("the ERGM Workbench loads, describes, fits, checks and simulates a network"
     ["Data", "Descriptives", "Fit model", "Goodness of fit", "Simulate", "TERGM", "SAOM", "Help"]);
 
   // Data: florentine (no Pucci: 15 families, 20 marriages) is loaded at start; load it again from the picker
-  await pick("sample network", "florentine");
+  await pick("dataset", "Florentine families: marriages");
+  await expect(left.locator(".w-tab:visible")).toContainText("ships with GUESS");
   await button("Load");
-  await expect(left.locator(".w-tab:visible .w-markdown").last()).toContainText("15 nodes · 20 edges · undirected");
-  await expect(left.locator(".w-tab:visible .w-markdown").last()).toContainText("wealth");
+  const summary = left.locator(".w-tab:visible .w-markdown", { hasText: "nodes ·" });
+  await expect(summary).toContainText("15 nodes · 20 edges · undirected");
+  await expect(summary).toContainText("wealth");
 
   // Descriptives: the degree distribution opens in the chart dock
   await tab("Descriptives");
@@ -74,9 +76,9 @@ test("the ERGM Workbench downloads a statnet dataset and shows where it came fro
   await page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90000 });
   await page.keyboard.press("Control+`");
   await run(page, `from guess import statnetdata\nstatnetdata.PACKAGES = {"ergm": ("${"f".repeat(40)}", {"test.rda": ("${sha}", ["flo"])})}\n` +
-    `statnet.options = ["flo"]\nstatnet.value = "flo"`);
+    `dataset.options = ["flo"]\ndataset.value = "flo"`);
   const data = page.locator("#dock-left .w-tab:visible");
-  await data.locator("button", { hasText: "Download" }).click();
+  await data.locator("button", { hasText: /^Load$/ }).click();
   await expect(data).toContainText("raw.githubusercontent.com/statnet/ergm/");
   await expect(data).toContainText("from the R package ergm");
   await expect(data).toContainText("15 nodes · 20 edges");
@@ -117,8 +119,9 @@ test("the ERGM Workbench loads a panel as waves, fits a TERGM and compares the f
   await page.waitForFunction(() => (window as any).__guess?.renderer?.nodes?.size > 0, null, { timeout: 90000 });
   const left = page.locator("#dock-left");
   const tab = left.locator(".w-tab:visible");
-  await tab.getByLabel("panel").selectOption("Sampson's monks, sample file (like1-3)");
-  await tab.locator("button", { hasText: "Load waves" }).click();
+  await tab.getByLabel("to fit").selectOption("TERGM or SAOM: one group over time");
+  await tab.getByLabel("dataset").selectOption("Sampson's monks over three times (sample file)");
+  await tab.locator("button", { hasText: /^Load$/ }).click();
   await expect(tab).toContainText("Saved 3 waves as states w1 to w3");
   await left.locator(".w-tabbar button", { hasText: "TERGM" }).click();
   await expect(tab).toContainText("Waves: w1, w2, w3");

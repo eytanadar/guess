@@ -5,8 +5,6 @@ from io import StringIO
 from guess.ergm import TERM_DOCS, VTERM_NAMES
 from guess.statnetdata import names as statnet_names
 
-SAMPLES = ["florentine", "florentine-business", "sampson", "karate", "highschool-SIMULATED", "emon",
-           "org-hightech", "org-lawfirm", "org-company-SIMULATED"]
 NONE = "(none)"
 fit = [None]
 simulated = [False]   # the graph shows a simulated network; the observed one is saved as state "observed"
@@ -40,23 +38,81 @@ def set_choices(dd, options):
 
 # ---- Data ---------------------------------------------------------------
 
-sample = Dropdown(SAMPLES, label="sample network")
-
-statnet = Dropdown(statnet_names(), value="flomarriage", label="statnet dataset")
-data_note = Markdown("")
-# datasets that are tables of node values, not networks
-TABLES = {"s50a": "the 50 girls' alcohol use at each wave: load the 50 girls panel below, which adds it",
-          "s50s": "the 50 girls' smoking at each wave: load the 50 girls panel below, which adds it",
-          "cohab_PopWts": "population weights for statnet's cohab example (no network)"}
-
-# panels: the same people at several times, saved as states w1, w2, ... for the TERGM and SAOM tabs
-PANELS = {"Sampson's monks, liking (samplk1-3)": ["samplk1", "samplk2", "samplk3"],
-          "Sampson's monks, disliking (sampdlk1-3)": ["sampdlk1", "sampdlk2", "sampdlk3"],
-          "50 girls, with alcohol and smoking (s501-s503)": ["s501", "s502", "s503"],
-          "Newcomb's fraternity, 14 weeks (newcomb)": ["newcomb"],
-          "Sampson's monks, sample file (like1-3)": []}
+# One catalogue: (name shown, where it comes from, what it suits, what it is). Where: "file.gdf" (a sample
+# that ships with GUESS), a statnet dataset's name, or a panel: a list of statnet datasets, one per wave
+# (one name: waves inside one dataset; [] Sampson's sample file).
+GOALS = {"ERGM: one network": "ergm", "TERGM or SAOM: one group over time": "waves",
+         "Valued ERGM: ties with values": "valued", "Two-mode ERGM: people and events": "two",
+         "Several networks or relations in one file": "multi", "Everything": ""}
+MARKS = {"ergm": "🔵 ERGM", "waves": "🟢 TERGM · SAOM", "tergm": "🟢 TERGM", "valued": "🟠 valued",
+         "two": "🟣 two-mode", "multi": "🟡 several networks or relations", "big": "⚫ large: fit by MPLE"}
+CATALOG = [
+    ("Florentine families: marriages", "florentine.gdf", "ergm", "15 families and the marriages between them (Padgett); `wealth`."),
+    ("Florentine families: business ties", "florentine-business.gdf", "ergm", "16 families' business ties; `wealth`."),
+    ("Zachary's karate club", "karate.gdf", "ergm", "34 members of a club that later split in two; `club`, `factionid`, `role`."),
+    ("A high school's friendships (simulated)", "highschool-SIMULATED.gdf", "ergm", "200 students; `grade`, `sex`, `race`."),
+    ("Mesa High (simulated)", "faux.mesa.high", "ergm", "205 students' friendships; `Grade`, `Race`, `Sex`. statnet's tutorial network."),
+    ("Desert High (simulated, directed)", "faux.desert.high", "ergm", "107 students' friendship nominations; `grade`, `race`, `sex`."),
+    ("Dixon High (simulated, directed)", "faux.dixon.high", "ergm", "248 students' friendship nominations; `grade`, `race`, `sex`."),
+    ("Magnolia High (simulated)", "faux.magnolia.high", "ergm big", "1,461 students' friendships; `Grade`, `Race`, `Sex`."),
+    ("Florentine marriages (statnet's)", "flomarriage", "ergm", "16 families' marriages; `wealth`, `priorates`."),
+    ("Sampson's monks: liking at time 3", "samplk3", "ergm", "18 monks' liking nominations (each names three); `group`."),
+    ("Kapferer's tailor shop", "kapferer", "ergm", "39 workers' interactions in a Zambian tailor shop."),
+    ("A molecule", "molecule", "ergm", "20 atoms and their bonds: a small graph for trying terms."),
+    ("Gene regulation in E. coli", "ecoli1", "ergm big", "423 genes, directed regulation; `self` marks self-regulating genes."),
+    ("Sampson's monks over three times", "samplk1 samplk2 samplk3", "waves", "18 monks' liking nominations at three times; `group`."),
+    ("Sampson's monks: disliking over three times", "sampdlk1 sampdlk2 sampdlk3", "waves", "18 monks' disliking nominations at three times."),
+    ("Sampson's monks over three times (sample file)", "", "waves", "The same three times from GUESS's own sampson.gdf; no download."),
+    ("50 girls in a Scottish school, with alcohol and smoking", "s501 s502 s503", "waves",
+     "50 girls' friendships at three times (RSiena), with each girl's `alcohol` and `smoking` at each time: a behaviour for the SAOM tab."),
+    ("van de Bunt's freshmen", "tmp3 tmp4", "waves", "32 university freshmen's friendships at two times (RSiena)."),
+    ("Newcomb's fraternity, 14 weeks", "newcomb", "waves", "17 men's friendship nominations each week (14 weeks)."),
+    ("Windsurfers on a beach, 31 days", "windsurfers", "tergm", "95 windsurfers' daily interactions; people come and go. TERGM only."),
+    ("Windsurfers: 30 daily panels", "beach", "tergm big", "The windsurfers as 30 daily networks; `regular`, `group1`, `group2`. TERGM only."),
+    ("A classroom's interactions in 10 slices", "cls33_10_16_96", "tergm", "20 people's interactions in a class (McFarland), in slices of 5 time units. TERGM only."),
+    ("Zachary's karate club, with tie contexts", "zach", "ergm valued", "34 members; `contexts`: in how many settings each pair met."),
+    ("Sampson's monks, liking summed over three times", "samplike", "ergm valued", "18 monks; `nominations`: how many times each named the other."),
+    ("Sampson's monks, all three times (sample file)", "sampson.gdf", "ergm valued", "18 monks; `nominations`, and `like1` to `like3` for each time; `group`."),
+    ("Newcomb's fraternity, ranks", "newcomb.rank", "multi valued", "Each man's ranking of the others, week by week (`rank`), 14 weeks side by side."),
+    ("Southern women and the events they attended", "davis", "two", "18 women, 14 social events (Davis); `kind` marks which is which."),
+    ("Emergency organisations (EMON)", "emon.gdf", "multi valued", "7 search-and-rescue networks (`network`) with tie `frequency`."),
+    ("Households' contacts", "Goeyvaerts", "multi valued big", "Contacts within households (Goeyvaerts), one network each (`network`); `duration`, `frequency`, `touch`."),
+    ("A law firm's partners (Lazega)", "org-lawfirm.gdf", "multi", "71 lawyers; co-work, advice and friendship in `relation`."),
+    ("A high-tech firm's managers (Krackhardt)", "org-hightech.gdf", "multi", "21 managers; several relations in `relation`."),
+    ("A company (simulated)", "org-company-SIMULATED.gdf", "multi", "85 employees; several relations in `relation`."),
+    ("Gahuku-Gama tribes", "tribes", "multi", "16 tribes' alliances and enmities: a signed network (`pos`, `neg`, `sign`)."),
+]
 BEHAVIOUR = {"s501": [("alcohol", "s50a"), ("smoking", "s50s")]}    # RSiena's tables: a row per girl, a column per wave
-panel = Dropdown(list(PANELS), label="panel")
+TABLES = ("s50a", "s50s", "cohab_PopWts", "cohab_MixMat")   # node values, not networks (s50a and s50s come with the 50 girls)
+LISTED = {n for _, where, _, _ in CATALOG for n in where.split()}
+# Everything: the catalogue, then statnet's other datasets under their own names
+EXTRA = [(n, n, "", "One of statnet's example datasets.") for n in statnet_names() if n not in LISTED and n not in TABLES]
+
+def entries():
+    want = GOALS[goal.value]
+    return [e for e in CATALOG + (EXTRA if not want else []) if not want or want in e[2].split()
+            or (want == "waves" and "tergm" in e[2].split())]
+
+def entry():
+    return next((e for e in CATALOG + EXTRA if e[0] == dataset.value), (dataset.value, dataset.value, "", ""))
+
+def describe(*_):
+    name, where, suits, about = entry()
+    marks = " ".join(MARKS[k] for k in suits.split())
+    source = ("ships with GUESS" if where.endswith(".gdf") or not where else
+              f"statnet's `{where}`, downloaded the first time" if " " not in where else
+              "statnet's " + ", ".join(f"`{w}`" for w in where.split()) + ", downloaded the first time")
+    about_md.text = f"{about}\n\n{marks}" + (" · " if marks else "") + source
+
+def show_goal(*_):
+    dataset.options = [e[0] for e in entries()]
+    dataset.value = dataset.options[0]
+    describe()
+
+goal = Dropdown(list(GOALS), label="to fit", onChange=show_goal)
+dataset = Dropdown([e[0] for e in CATALOG if "ergm" in e[2].split()], label="dataset", onChange=describe)
+about_md = Markdown("")
+data_note = Markdown("")
 waves = TextField(placeholder="saved states in time order, e.g. w1, w2, w3")
 kept = []      # (formula, fit) of every fit since the network was loaded, for Compare
 
@@ -85,9 +141,18 @@ def statnet_waves(names):
         ws.append("w%d" % (k + 1))
     return ws
 
-def newcomb_waves():
-    # statnet keeps the weeks side by side ("week:member"); each week becomes its own network
-    quietly(loadStatnetData, "newcomb")
+SIDE_BY_SIDE = ("newcomb", "beach")                  # several networks in one file, "wave:member"
+SPELLS = {"windsurfers": (1, 1), "cls33_10_16_96": (5, 5)}   # ties with times: (step, window) of the slices
+
+def spell_waves(name):
+    quietly(loadStatnetData, name)
+    step, window = SPELLS[name]
+    return [str(w) for w in quietly(makeSnapshots, step=step, window=window)]
+
+def side_by_side_waves(name):
+    # statnet keeps the waves side by side ("wave:member"); each wave becomes its own network
+    quietly(loadStatnetData, name)
+    directed = any(e.directed for e in g.edges)
     members, ties = {}, {}
     for n in g.nodes:
         members.setdefault(n.network, set()).add(n.name.split(":", 1)[1])
@@ -95,48 +160,55 @@ def newcomb_waves():
         ties.setdefault(e.node1.network, []).append((e.node1.name.split(":", 1)[1], e.node2.name.split(":", 1)[1]))
     ws = []
     for k in sorted(members, key=int):
-        quietly(makeFromEdgeList, ties.get(k, []), directed=true)
+        quietly(makeFromEdgeList, ties.get(k, []), directed=directed)
         for nm in sorted(members[k] - {n.name for n in g.nodes}):
             addNode(nm)
         saveState("w" + k)
         ws.append("w" + k)
     return ws
 
-def load_panel():
-    names = PANELS[panel.value]
+def load_waves(names, tabs="the TERGM and SAOM tabs"):
     try:
-        ws = sampson_file_waves() if not names else newcomb_waves() if names == ["newcomb"] else statnet_waves(names)
+        ws = (sampson_file_waves() if not names else side_by_side_waves(names[0]) if names[0] in SIDE_BY_SIDE
+              else spell_waves(names[0]) if names[0] in SPELLS else statnet_waves(names))
     except Exception as e:
         data_note.text = f"*Not loaded: {e}*"
         return
     loaded()
     waves.value = ", ".join(ws)
     loadState(ws[0])
+    directed = any(e.directed for e in g.edges)
+    # mutual counts nothing in an undirected network (and gwesp formation is degenerate on the windsurfers)
+    form_f.value = "edges + mutual" if directed else "edges"
+    bt_f.value = ('edges + mutual + memory(type="stability")' if directed
+                  else 'edges + gwesp(0.5) + memory(type="stability")')
     fields = [f for f, _ in BEHAVIOUR.get(names[0] if names else "", [])]
     data_note.text = (f"Saved **{len(ws)} waves** as states {ws[0]} to {ws[-1]}; the graph shows {ws[0]}. "
-                      "Fit them on the TERGM and SAOM tabs." +
+                      f"Fit them on {tabs}." +
                       (f" Node fields {' and '.join(f'`{f}`' for f in fields)} hold each wave's values "
                        f"(e.g. `Behaviour({fields[0]}, linear + quad + avSim)` on the SAOM tab)." if fields else ""))
 
-def load_sample():
-    makeFromFile(sample.value + ".gdf")
+def load_dataset():
+    name, where, suits, about = entry()
     data_note.text = ""
-    loaded()
-
-def load_statnet():
-    said = StringIO()
-    try:
-        with redirect_stdout(said):     # its source and citation lines, for the panel
-            table = loadStatnetData(statnet.value)
-    except Exception as e:
-        data_note.text = f"*Not loaded: {e}*"
-        return
-    if table is not None:
-        data_note.text = (f"*`{statnet.value}` is a table, not a network: "
-                          f"{TABLES.get(statnet.value, 'node values with no ties')}. The graph is unchanged.*")
-        return
-    data_note.text = "\n\n".join(line for line in said.getvalue().splitlines() if line.strip())
-    loaded()
+    if "waves" in suits.split() or "tergm" in suits.split():
+        load_waves(where.split(), "the TERGM tab" if "tergm" in suits.split() else "the TERGM and SAOM tabs")
+    elif where.endswith(".gdf"):
+        makeFromFile(where)
+        loaded()
+    else:
+        said = StringIO()
+        try:
+            with redirect_stdout(said):     # its source and citation lines, for the panel
+                loadStatnetData(where.split()[0])
+        except Exception as e:
+            data_note.text = f"*Not loaded: {e}*"
+            return
+        data_note.text = "\n\n".join(line for line in said.getvalue().splitlines() if line.strip())
+        loaded()
+    if "big" in suits.split():
+        estimate.value = "MPLE"
+        data_note.text += "\n\n*Large: the Fit model tab is set to MPLE.*"
 
 def network_summary():
     # runs after every command, so the pickers follow a network opened from the menu too
@@ -521,15 +593,12 @@ ui.title("ERGM Workbench", "after statnetWeb")
 ui.layout(
     left=Tabs(
         Tab("Data",
-            Markdown("### Network\nLoad a sample network, download one of statnet's example datasets (the first time; it is kept after that), or open your own file (GDF, CSV, Excel, Pajek, R `.rda`) "
-                     "from *File → Open*. Edit attributes in the table below."),
-            Row(sample, Button("Load", onClick=load_sample)),
-            Row(statnet, Button("Download", onClick=load_statnet)),
-            Group("Panels: the same people at several times",
-                  Markdown("Loads each wave and saves it as a state (w1, w2, ...) for the TERGM and SAOM tabs."),
-                  Row(panel, Button("Load waves", onClick=load_panel)), waves),
+            Markdown("### Network\nPick what you want to fit, then a dataset, and load it. Your own files (GDF, CSV, Excel, "
+                     "Pajek, R `.rda`) open from *File → Open*."),
+            goal, dataset, about_md, Button("Load", onClick=load_dataset),
             data_note,
-            Markdown(network_summary)),
+            Markdown(network_summary),
+            Group("Waves for the TERGM and SAOM tabs", Markdown("Filled in when you load data over time; or list your own saved states."), waves)),
         Tab("Descriptives",
             Row(Button("Degree distribution", onClick=degree_chart), Button("Geodesic distances", onClick=geodesics)),
             Group("Mixing matrix", Row(mix_attr, Button("Count", onClick=mixing))),
@@ -608,5 +677,5 @@ ui.menubar(Menu("File", Action("open"), Action("save"), "-", Action("png"), Acti
 ui.toolbar(Action("tools"), "|", Action("fit"))
 ui.statusbar(Label(lambda: f"{len(g.nodes)} nodes · {len(g.edges)} edges"))
 
-sample.value = "florentine"
-load_sample()
+describe()
+load_dataset()
