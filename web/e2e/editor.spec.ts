@@ -582,7 +582,7 @@ test("edits on a long selection say sel; short ones spell the items; a big selec
   await clickNode(page, "v1");
   await page.keyboard.up("Shift");
   await expect(page.locator("#status")).toHaveText(/^2 selected/);
-  await expect(panel.locator("h3").filter({ hasText: "Properties" })).toContainText("2 nodes");
+  await expect(panel.locator("h3").filter({ hasText: "Properties" })).toHaveText("Properties · 2 nodes");
   await panel.locator("#pp-color").fill("red");
   await panel.locator("#pp-color").press("Enter");
   await expect(hidden).toHaveCount(++edits);
@@ -625,7 +625,7 @@ test("clusters in the editor: Ctrl/Cmd+G makes one with a live shape; its field 
   await expect.poll(shapes).toEqual([3]);
   // k3's cluster set to 1 in Properties: the shape takes it in
   await clickNode(page, "k3");
-  await expect(panel.locator("h3").filter({ hasText: "Properties" })).toContainText("1 node");
+  await expect(panel.locator("h3").filter({ hasText: "Properties" })).toHaveText("Properties · 1 node");
   await panel.locator("#pp-cluster").fill("1");
   await panel.locator("#pp-cluster").press("Enter");
   await expect.poll(shapes).toEqual([4]);

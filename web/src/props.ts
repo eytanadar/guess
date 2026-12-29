@@ -144,9 +144,16 @@ export class PropsPanel {
     return JSON.stringify(this.host.selection());
   }
   private previewing = false;
+  /** a refresh that arrived while a picker previewed on the same selection: run once the picker settles */
+  private stale = false;
+  private previewFor = "";
   private endPreview() {
     if (this.previewing) this.host.preview(null, [], []);
     this.previewing = false;
+    if (this.stale) {
+      this.stale = false;
+      void this.show();
+    }
   }
   /** nodes: width and height set together (on to start with) */
   private locked = true;
@@ -160,6 +167,12 @@ export class PropsPanel {
       return;
     }
     this.skipFor = null;
+    // redrawing would end the preview and close the open picker
+    if (this.previewing && this.previewFor === this.selKey()) {
+      this.stale = true;
+      return;
+    }
+    this.stale = false;
     const seq = ++this.seq;
     const { nodes, edges, hulls } = this.host.selection();
     this.endPreview();
@@ -357,6 +370,7 @@ export class PropsPanel {
         // the fill or label color shows on the display as the picker moves; the command runs when it settles
         if (f.name === "color" || f.name === "labelcolor") pick.oninput = () => {
           this.previewing = true;
+          this.previewFor = this.selKey();
           this.host.preview(pick.value, nodes, edges, f.name);
         };
         pick.onchange = () => set(this.host.lit(f.name, pick.value, f.type), () => this.endPreview());
