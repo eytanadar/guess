@@ -10,6 +10,9 @@ src/constrained_stress.cpp, src/reweight.cpp):
   groups in hairballs (Nocaj, Ortmann & Brandes 2015)
 - ricciLayout(): stress on the edge lengths Ricci flow gives (Ni et al. 2019;
   the flow is in netstats), which pulls communities apart
+- multilevelLayout(field): one stress-laid plane per level, stacked by
+  isometricLayout (graphlayouts' layout_as_multilevel, its separate, fix1 and
+  fix2 modes; "all" is a joint 2D stress layout, not its 3D constrained one)
 
 Also the shared stress solver (stress_major), all-pairs hop distances and
 classical MDS, used by netHOPs too.
@@ -320,7 +323,7 @@ def install(session):
     def groups_of(s, group):
         return None if group is None else node_values(s, group, "group=")[1]
 
-    def focusLayout(node, group=None, shrink=10, length=50):
+    def focusLayout(node, group=None, shrink=10, length=50, rings=False):
         """Puts a node in the center and every other node on a ring at its distance
         (in hops) from it, arranging each ring by stress so the whole graph stays
         readable, not just a spanning tree (Brandes & Pich 2011, graphlayouts'
@@ -334,8 +337,10 @@ def install(session):
                     (default: no sectors)
             shrink  degrees of gap between sectors (default 10)
             length  the least pixels per hop (default 50)
+            rings   true draws a circle at each distance (the next layout
+                    clears them)
 
-        Example: focusLayout(v1)"""
+        Example: focusLayout(v1, rings=true)"""
         s = lay.snap()
         v = s.index[_node_arg(g(), node)._id]
         D = distances(s)
@@ -369,6 +374,13 @@ def install(session):
         P = s.pos.copy()
         P[comp] = X * unit + s.pos[v]
         place(s, P)
+        if rings:
+            from .morelayouts import _circle_guides
+            cx, cy = s.pos[v] + s.size[v] / 2
+            view = session.view
+            view.guides = [x for h in range(1, int(hops.max()) + 1) for x in _circle_guides(cx, cy, h * unit, 72)]
+            view.guides_note = f"hops from {s.nodes[v]._name}"
+            view.changed()
 
     def centralityLayout(field="degree", group=None, shrink=10, length=50):
         """Puts the node with the highest value of a numeric field in the center
@@ -505,5 +517,89 @@ def install(session):
         session.say(f"ricciLayout: {int(iterations)} rounds of Ricci flow; "
                     f"edge lengths {w.min():.2f} to {w.max():.2f} (edge field ricciflow)")
 
-    for f in (focusLayout, centralityLayout, constrainedStressLayout, backboneLayout, ricciLayout):
+    def multilevelLayout(field, mode="separate", length=50, angle=30):
+        """Lays out a multilevel network (people and organisations, say) as
+        planes one above the other, one per value of a node field, with the
+        ties between levels running between the planes (graphlayouts'
+        layout_as_multilevel, then isometricLayout). Each plane is laid out
+        by stress.
+
+        Arguments:
+            field   the node field giving each node's level
+            mode    how the planes are laid out:
+                      "separate"  each level by its own ties, each plane then
+                                  turned so ties between levels are short
+                      "all"       the whole graph at once, so every plane
+                                  keeps its place in the joint layout
+                      "fix1"      the first level by its own ties, every
+                                  other node at the middle of its neighbours
+                                  on that level
+                      "fix2"      the same with the second level
+            length  pixels per hop (default 50)
+            angle   the planes' tilt in degrees (see isometricLayout)
+
+        Example: multilevelLayout(lvl, "fix1")"""
+        from .morelayouts import _sort_key
+        mode = str(mode).lower()
+        if mode not in ("separate", "all", "fix1", "fix2"):
+            raise GuessError('mode should be "separate", "all", "fix1" or "fix2"')
+        s = lay.snap()
+        if s.n < 2:
+            return
+        f, vals = node_values(s, field, "multilevelLayout")
+        levels = sorted({_sort_key(v) for v in vals})
+        lv = np.array([levels.index(_sort_key(v)) for v in vals])
+        if mode == "fix2" and len(levels) < 2:
+            raise GuessError(f"multilevelLayout: {f.name} has one level, so there's no second to fix")
+        keep = s.src != s.dst
+        src, dst = s.src[keep], s.dst[keep]
+        P = np.zeros((s.n, 2))
+        if mode == "all":
+            D = fill_unreachable(distances(s))
+            P = stress_major(start(D), inverse_square(D), D)
+        own = {"separate": range(len(levels)), "all": [], "fix1": [0], "fix2": [1]}[mode]
+        placed = np.zeros(s.n, bool) if mode != "all" else np.ones(s.n, bool)
+        for k in own:
+            idx = np.flatnonzero(lv == k)
+            inside = (lv[src] == k) & (lv[dst] == k)
+            local = np.full(s.n, -1)
+            local[idx] = np.arange(len(idx))
+            D = fill_unreachable(apsp(len(idx), local[src[inside]], local[dst[inside]]))
+            X = stress_major(start(D), inverse_square(D), D)
+            P[idx] = X - X.mean(0)
+            # graphlayouts leaves a level's isolates out, then puts them by their ties to other levels
+            tied = np.zeros(s.n, bool)
+            tied[src[inside]] = tied[dst[inside]] = True
+            placed[idx[tied[idx]]] = True
+            if mode == "separate" and k > 0 and inside.any():
+                # turn the plane so ties to the levels below are shortest
+                cross = (lv[src] < k) & (lv[dst] == k) | (lv[dst] < k) & (lv[src] == k)
+                a = np.where(lv[src[cross]] == k, src[cross], dst[cross])
+                b = np.where(lv[src[cross]] == k, dst[cross], src[cross])
+                if len(a):
+                    def spread(t):
+                        c, sn = math.cos(t), math.sin(t)
+                        Q = P[a] @ np.array([[c, sn], [-sn, c]])
+                        return float(((Q - P[b]) ** 2).sum())
+                    t = min(np.radians(np.arange(0, 360, 5)), key=spread)
+                    c, sn = math.cos(t), math.sin(t)
+                    P[idx] = P[idx] @ np.array([[c, sn], [-sn, c]])
+        if not placed.all():
+            # the rest: the middle of their placed neighbours, else a random spot on the layout's rim
+            nb = [[] for _ in range(s.n)]
+            for a, b in zip(src.tolist(), dst.tolist()):
+                nb[a].append(b)
+                nb[b].append(a)
+            done = P[placed]
+            mid = done.mean(0) if len(done) else np.zeros(2)
+            r = float(np.hypot(*(done - mid).T).max()) if len(done) else 1.0
+            rng = np.random.default_rng(42)
+            for i in np.flatnonzero(~placed):
+                near = [j for j in nb[i] if placed[j]]
+                t = rng.uniform(0, 2 * math.pi)
+                P[i] = P[near].mean(0) if near else mid + max(r, 1.0) * np.array([math.cos(t), math.sin(t)])
+        place(s, P * float(length))
+        session.ns["isometricLayout"](f, layers=len(levels), angle=angle)
+
+    for f in (focusLayout, centralityLayout, constrainedStressLayout, backboneLayout, ricciLayout, multilevelLayout):
         session.register_command(f.__name__, f)

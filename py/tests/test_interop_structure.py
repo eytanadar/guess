@@ -102,6 +102,7 @@ def test_mixing_and_summaries(s):
     assert ev(s, "assortativity(club)") > 0.5          # the two factions mostly link inside
     m = ev(s, "mixingMatrix(club, False)")
     assert m["Mr. Hi"]["Officer"] == m["Officer"]["Mr. Hi"] and sum(m["Mr. Hi"].values()) > 0
+    assert not s.run("mixingMatrix(weight)") and "mixingMatrix needs a node field" in s.rec.of("error")[-1]["text"]
     assert ev(s, "transitivity()") == pytest.approx(nx.transitivity(nx.karate_club_graph()))
     census = ev(s, "triadCensus(False)")
     assert sum(census.values()) == math.comb(34, 3) and census["300"] == 45      # 45 triangles

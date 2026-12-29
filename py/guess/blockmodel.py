@@ -155,8 +155,9 @@ def _better(x, y):
     return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1] * (1 - 1e-9))
 
 
-def _descend(s, rng):
-    """Relocate until PATIENCE sweeps bring no improvement; returns (error, guide)."""
+def _descend(s, rng, lo=1, hi=None):
+    """Relocate until PATIENCE sweeps bring no improvement; returns (error, guide).
+    Moves keep every cluster between lo and hi nodes."""
     n, k = len(s.labels), s.k
     cur = s.score()
     stale = sweeps = 0
@@ -165,10 +166,10 @@ def _descend(s, rng):
         before = cur
         for v in rng.permutation(n):                  # moves; equal ones too, to cross plateaus
             a = s.labels[v]
-            if s.sizes[a] == 1:
+            if s.sizes[a] <= lo:
                 continue
             for b in rng.permutation(k):
-                if b == a:
+                if b == a or (hi is not None and s.sizes[b] >= hi):
                     continue
                 s.move(v, b)
                 e = s.score()
@@ -201,26 +202,35 @@ def _descend(s, rng):
     return cur
 
 
-def fit(A, k, allowed, restarts=10, seed=0, density=0.5):
+def fit(A, k, allowed, restarts=10, seed=0, density=0.5, lo=1, hi=None):
     """Best (error, labels, image) over restarts; A is a 0/1 matrix without self-ties.
     Each restart descends from a random partition, then KICKS times moves a few
-    random nodes and descends again, keeping the result if it is no worse."""
+    random nodes and descends again, keeping the result if it is no worse. Every
+    cluster keeps between lo and hi (default n) nodes."""
     n = len(A)
+    hi_ = n if hi is None else hi
     rng = np.random.default_rng(seed)
     best = None
     for _ in range(max(1, int(restarts))):
-        labels = rng.integers(k, size=n)
-        labels[rng.permutation(n)[:k]] = np.arange(k)     # every cluster non-empty
+        if lo == 1 and hi is None:
+            labels = rng.integers(k, size=n)
+            labels[rng.permutation(n)[:k]] = np.arange(k)     # every cluster non-empty
+        else:                                             # lo each, the rest at random where there's room
+            sizes = np.full(k, lo)
+            for _x in range(n - k * lo):
+                sizes[rng.choice(np.flatnonzero(sizes < hi_))] += 1
+            labels = np.repeat(np.arange(k), sizes)[rng.permutation(n)]
         s = _State(A, labels, k, allowed, density)
-        err = _descend(s, rng)
+        err = _descend(s, rng, lo, hi)
         for _ in range(KICKS if k > 1 else 0):
             if err[0] == 0:
                 break
             keep = s.labels.copy()
             for v in rng.choice(n, max(2, n // 20), replace=False):
-                if s.sizes[s.labels[v]] > 1:
-                    s.move(v, rng.integers(k))
-            e = _descend(s, rng)
+                b = rng.integers(k)
+                if s.sizes[s.labels[v]] > lo and s.sizes[b] < hi_:
+                    s.move(v, b)
+            e = _descend(s, rng, lo, hi)
             if not _better(err, e):
                 err = e
             else:
@@ -269,7 +279,8 @@ class Blockmodel:
 
 
 def install(session):
-    def blockmodel(count=None, model="structural", restarts=10, seed=0, name="block", density=0.5):
+    def blockmodel(count=None, model="structural", restarts=10, seed=0, name="block", density=0.5,
+                   minSize=1, maxSize=None):
         """Find a generalized blockmodel (Doreian, Batagelj & Ferligoj,
         Generalized Blockmodeling, 2005; Pajek's Operations > Blockmodeling):
         split the nodes into clusters so that the ties between every pair of
@@ -297,6 +308,11 @@ def install(session):
                       "structural"/"regular" 0 is the largest cluster; with
                       your own model, cluster i is row i of it
             density   the least density a "den" block needs (0 to 1)
+            minSize   the fewest nodes a cluster may have (blockmodeling's
+                      mingr)
+            maxSize   the most nodes a cluster may have (maxgr; default: no
+                      limit). minSize = maxSize fixes the sizes: then only
+                      swaps change the partition
 
         Block types: "nul" null, "com" complete, "reg" regular, "rre"
         row-regular (every row has a tie), "cre" column-regular, "rdo"
@@ -325,6 +341,10 @@ def install(session):
             raise GuessError(f"blockmodel needs 1 <= count <= the number of nodes ({n})")
         if not 0 <= float(density) <= 1:
             raise GuessError("blockmodel density= should be between 0 and 1")
+        lo, hi = int(minSize), None if maxSize is None else int(maxSize)
+        if lo < 1 or k * lo > n or (hi is not None and (hi < lo or k * hi < n)):
+            raise GuessError(f"blockmodel can't split {n} nodes into {k} clusters of "
+                             f"{lo} to {hi if hi is not None else n} nodes")
         idx = {x._id: i for i, x in enumerate(nodes)}
         A = np.zeros((n, n))
         edges = g._edges_list()
@@ -335,7 +355,7 @@ def install(session):
                 A[a, b] = 1
                 if not (directed and e._directed):
                     A[b, a] = 1
-        err, labels, image = fit(A, k, allowed, restarts, seed, float(density))
+        err, labels, image = fit(A, k, allowed, restarts, seed, float(density), lo, hi)
         if not directed:
             err /= 2
         order = list(range(k))

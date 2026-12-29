@@ -378,11 +378,21 @@ def test_growth_generators_record_arrival_and_block_model():
     assert 2.0 < alpha < 2.8                                         # theory: 2 + a/c = 2.33
     assert s.run("revealUpTo(10)") and ev(s, "len([v for v in g.nodes if v.visible])") == 11
     assert s.run("makeBarabasiAlbertRandom(3, 2, 30)") and ev(s, "max(n.born for n in g.nodes)") == 30
+    assert not s.run("makeBarabasiAlbertRandom(10, 2)")
+    assert "usage: makeBarabasiAlbertRandom(vert, edges, evolve)" in str(s.rec.of("error")[-1])
     assert s.run("makeBlockModel([20, 20], 0.5, 0.01, seed=1, layout=false)"), s.rec.of("error")
     inside = ev(s, "len([e for e in g.edges if e.node1.block == e.node2.block])")
     assert inside > 5 * ev(s, "len([e for e in g.edges if e.node1.block != e.node2.block])")
     assert s.run("makeBlockModel([5, 5], [[1, 0], [0, 1]])") and ev(s, "len(g.edges)") == 20
     assert not s.run("makeBlockModel([5, 5], 0.5)")
+    # R: mean ecount(sample_islands(4, 12, .8, 4)) over 500 draws 235.07, always 24 ties between islands
+    sizes = []
+    for seed in range(20):
+        assert s.run(f"makeIslands(4, 12, 0.8, 4, seed={seed}, layout=false)"), s.rec.of("error")
+        assert ev(s, "len([e for e in g.edges if e.node1.island != e.node2.island])") == 24
+        sizes.append(ev(s, "len(g.edges)"))
+    assert abs(np.mean(sizes) - 235) < 5 and ev(s, "len(g.nodes)") == 48
+    assert not s.run("makeIslands(2, 3, 0.5, 10)")                   # more ties than pairs
 
 
 def test_fit_power_law_shift():

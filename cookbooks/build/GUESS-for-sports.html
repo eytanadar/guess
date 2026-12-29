@@ -754,7 +754,7 @@ whom, so that beating a strong team counts for more.</p>
 <span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
 <span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>        winner, loser <span class="op">=</span> (home, away) <span class="cf">if</span> hg <span class="op">&gt;</span> ag <span class="cf">else</span> (away, home)</span>
 <span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>        winner.points <span class="op">+=</span> <span class="dv">3</span></span>
-<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>        addDirectedEdge(loser, winner, weight<span class="op">=</span><span class="bu">abs</span>(hg <span class="op">-</span> ag))</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>        (loser <span class="op">+&gt;</span> winner).<span class="bu">set</span>(weight<span class="op">=</span><span class="bu">abs</span>(hg <span class="op">-</span> ag))</span>
 <span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>simplify()</span>
 <span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>rankNodes(endorsements<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>highest(points, <span class="dv">20</span>) <span class="op">&gt;&gt;</span> table(points, pagerank, rank)</span></code></pre></div>

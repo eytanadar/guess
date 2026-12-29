@@ -89,7 +89,7 @@ def page_data(session, visible_only=True, fields=True, states=None, sliders=None
         if visible_only and not r["v"]:
             continue
         keep.add(n._id)
-        r["f"] = {k: _jsonable(g.node_schema[k].get(n)) for k in nf}
+        r["f"] = {k: _jsonable(g.node_schema[k].out(n)) for k in nf}
         nodes.append(r)
         nobj.append(n)
     for e in g._edges_list():
@@ -97,7 +97,7 @@ def page_data(session, visible_only=True, fields=True, states=None, sliders=None
         if r["s"] not in keep or r["t"] not in keep or (visible_only and not r["v"]):
             continue
         r["n"] = repr(e)
-        r["f"] = {k: _jsonable(g.edge_schema[k].get(e)) for k in ef}
+        r["f"] = {k: _jsonable(g.edge_schema[k].out(e)) for k in ef}
         edges.append(r)
         eobj.append(e)
     images = {}

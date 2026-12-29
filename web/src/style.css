@@ -1325,6 +1325,8 @@ body.ligatures .edge-op { position: relative; -webkit-text-fill-color: transpare
 body.ligatures .edge-op::after {
   content: attr(data-g); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   line-height: 1; -webkit-text-fill-color: currentColor; pointer-events: none;
+  /* the code font has no ⥅ ↛ ...: a math font's arrows, scaled, match its own -> ligature */
+  font-family: "STIX Two Math", "Cambria Math", "Apple Symbols", var(--mono); font-size: 1.25em;
 }
 input[aria-label="Other code font"] { display: block; width: 100%; margin-top: 6px; box-sizing: border-box; }
 input[aria-label="Other code font"][hidden] { display: none; }

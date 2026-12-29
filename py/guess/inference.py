@@ -64,6 +64,42 @@ CUG_MEASURES = ("transitivity", "clustering", "reciprocity", "degreeAssortativit
                 "diameter", "components", "centralization", "eiIndex", "assortativity")
 
 
+def _degree_centralization(degrees, directed):
+    """Freeman's degree centralization as centralization(degree) gives it by default: in + out
+    degree against a directed star's 2(n-1)(n-2), (n-1)(n-2) undirected."""
+    # shortcut: centralization(normalize=) has the other conventions; cugTest uses the default only
+    d = np.asarray(degrees, float)
+    n = len(d)
+    return float((d.max() - d).sum() / ((2 if directed else 1) * (n - 1) * (n - 2))) if n > 2 else None
+
+
+def _cug_term(measure, graph, directed):
+    """A function of an adjacency matrix (rows and columns in graph's node order) giving the
+    statistic of an ergm term string ("mutual", "nodematch(dept)") or a triad type ("030T"),
+    or None when measure is neither."""
+    from .ergm import TRIAD_TYPES, Problem, parse
+    m = str(measure)
+    triad = m in TRIAD_TYPES and directed
+    if m in TRIAD_TYPES and not directed:
+        raise GuessError(f"triad types such as {m} need a directed network")
+    nodes = graph._nodes_list()
+    try:
+        terms = parse("triadcensus" if triad else m, graph, nodes, directed)
+    except GuessError as e:
+        raise GuessError(f"measure should be a function, one of {', '.join(CUG_MEASURES)}, a triad type such as "
+                         f'"030T", or an ergm term such as "mutual" or "nodematch(dept)" ({e})') from None
+    names = [nm for t in terms for nm in t.names]
+    col = names.index(f"triadcensus.{m}") if triad else 0
+    if len(names) != 1 and not triad:
+        raise GuessError(f"cugTest compares one statistic; {m} gives {len(names)}: {', '.join(names)}")
+    empty = np.concatenate([t.empty(len(nodes)) for t in terms])
+
+    def stat(A):
+        A = np.asarray(A, float)
+        return float((Problem(A, np.ones_like(A, bool), terms, directed).stats() + empty)[col])
+    return stat
+
+
 def _directed_triangles(G, kind):
     """Directed "transitivity" (the share of two-step paths i -> j -> k, i != k, closed by i -> k, as
     transitivity(directed=true)) or "clustering" (Fagiolo's mean, as averageClustering(directed=true))
@@ -90,8 +126,6 @@ def _cug_measure(nx, measure, val, directed):
         raise GuessError(f"measure should be a function or one of {', '.join(CUG_MEASURES)}")
     if m in ("eiIndex", "assortativity") and val is None:
         raise GuessError(f'cugTest("{m}") needs field=, e.g. cugTest("{m}", field=dept)')
-    und = (lambda G: G.to_undirected(as_view=True)) if directed else (lambda G: G)
-
     def paths(G):
         d = [x for _, row in nx.all_pairs_shortest_path_length(G) for t, x in row.items() if x > 0]
         return d
@@ -108,9 +142,7 @@ def _cug_measure(nx, measure, val, directed):
         return (nx.numeric_assortativity_coefficient if numeric else nx.attribute_assortativity_coefficient)(H, "_v")
 
     def centralization(G):
-        d = np.array([x for _, x in und(G).degree()], float)
-        n = len(d)
-        return float((d.max() - d).sum() / ((n - 1) * (n - 2))) if n > 2 else None
+        return _degree_centralization([x for _, x in G.degree()], directed)
 
     def components(G):
         return (nx.number_weakly_connected_components if directed else nx.number_connected_components)(G)
@@ -140,7 +172,6 @@ def _cug_measure(nx, measure, val, directed):
 def _cug_igraph(m, vals, directed):
     """_cug_measure's built-in statistic m as a function of a simple igraph graph;
     vals: the field's value per vertex, or None."""
-    und = (lambda H: H.as_undirected()) if directed else (lambda H: H)
     code = {}
     c = np.array([code.setdefault(v, len(code)) for v in vals]) if vals is not None else None
     finite = lambda x: None if x is None or math.isnan(x) else float(x)  # noqa: E731
@@ -155,9 +186,7 @@ def _cug_igraph(m, vals, directed):
         return H.assortativity_nominal(types=c.tolist(), directed=directed)
 
     def centralization(H):
-        d = np.array(und(H).degree(), float)
-        n = len(d)
-        return float((d.max() - d).sum() / ((n - 1) * (n - 2))) if n > 2 else None
+        return _degree_centralization(H.degree(), directed)
 
     def digraph(H):
         G = __import__("networkx").DiGraph()
@@ -223,6 +252,78 @@ def _logit_fit(X, y):
     ll = float((y * np.log(p) + (1 - y) * np.log(1 - p)).sum())
     return {"b": b, "se": se, "z": z, "ll": ll, "ll0": ll0, "r2": (1 - ll / ll0 if ll0 < 0 else 0.0),
             "separated": not converged or np.abs(eta).max() > 25}
+
+
+def _poisson_fit(X, y):
+    """Poisson regression (log link) by iteratively reweighted least squares, as R's
+    glm(family=poisson): dict of b, se, z, ll, deviance, null_deviance."""
+    b = np.zeros(X.shape[1])
+    b[0] = math.log(max(y.mean(), 1e-10))
+    for _ in range(100):
+        mu = np.exp(np.clip(X @ b, -700, 700))
+        H = (X * mu[:, None]).T @ X + 1e-12 * np.eye(X.shape[1])
+        step = np.linalg.solve(H, X.T @ (y - mu))
+        b += step
+        if np.abs(step).max() < 1e-10:
+            break
+    mu = np.exp(np.clip(X @ b, -700, 700))
+    H = (X * mu[:, None]).T @ X
+    se = np.sqrt(np.maximum(np.diag(np.linalg.inv(H)), 0))
+    lg = np.array([math.lgamma(v + 1) for v in y])
+    dev = lambda m: float(2 * (np.where(y > 0, y * np.log(np.where(y > 0, y, 1) / m), 0) - (y - m)).sum())  # noqa: E731
+    return {"b": b, "se": se, "z": np.divide(b, se, out=np.zeros_like(b), where=se > 0),
+            "ll": float((y * np.log(mu) - mu - lg).sum()), "deviance": dev(mu), "null_deviance": dev(y.mean())}
+
+
+def _polr_fit(X, y, K):
+    """Proportional-odds (cumulative logit) regression, as R's MASS::polr: P(y <= j) =
+    logistic(zeta_j - X b), y coded 0..K-1, X without an intercept. Newton's method on the
+    log-likelihood, its Hessian by differencing the exact gradient. dict of b, zeta, cov, ll."""
+    n, k = X.shape
+    F = lambda t: 1 / (1 + np.exp(-np.clip(t, -35, 35)))  # noqa: E731
+    big = 1e6                           # stands for +-infinity at the ends
+
+    def parts(th):
+        zeta = np.concatenate([[-big], th[k:], [big]])
+        eta = X @ th[:k]
+        hi, lo = zeta[y + 1] - eta, zeta[y] - eta
+        return hi, lo, np.maximum(F(hi) - F(lo), 1e-300)
+
+    def ll(th):
+        return float(np.log(parts(th)[2]).sum()) if np.all(np.diff(th[k:]) > 0) else -np.inf
+
+    def grad(th):
+        hi, lo, P = parts(th)
+        fh, fl = F(hi) * (1 - F(hi)), F(lo) * (1 - F(lo))
+        g = np.zeros(len(th))
+        g[:k] = -X.T @ ((fh - fl) / P)
+        np.add.at(g, k + y[y < K - 1], (fh / P)[y < K - 1])
+        np.add.at(g, k + y[y > 0] - 1, -(fl / P)[y > 0])
+        return g
+
+    def hess(th, h=1e-5):
+        H = np.array([(grad(th + h * e) - grad(th - h * e)) / (2 * h) for e in np.eye(len(th))])
+        return (H + H.T) / 2
+    cum = np.cumsum(np.bincount(y, minlength=K))[:-1] / n
+    th = np.concatenate([np.zeros(k), np.log(cum / (1 - cum))])
+    cur = ll(th)
+    for _ in range(100):
+        step = np.linalg.solve(hess(th) - 1e-9 * np.eye(len(th)), -grad(th))
+        t = 1.0
+        while t > 1e-8 and ll(th + t * step) < cur - 1e-12:
+            t /= 2
+        th, prev, cur = th + t * step, cur, ll(th + t * step)
+        if abs(cur - prev) < 1e-12 and np.abs(t * step).max() < 1e-8:
+            break
+    cov = np.linalg.inv(-hess(th))
+    return {"b": th[:k], "zeta": th[k:], "cov": cov, "ll": cur}
+
+
+def _polr_probs(X, b, zeta):
+    """Each row's probability of each level under a proportional-odds fit."""
+    C = 1 / (1 + np.exp(-(zeta[None, :] - (X @ b)[:, None])))
+    C = np.hstack([np.zeros((len(X), 1)), C, np.ones((len(X), 1))])
+    return np.diff(C, axis=1)
 
 
 def _logit(X, y):
@@ -457,36 +558,47 @@ def install(session):
 
     # ---- permutation tests of existing measures -------------------------------------
     @cmd
-    def cugTest(measure, models=("density", "degrees"), field=None, samples=200, seed=0):
+    def cugTest(measure, models=("density", "degrees"), field=None, samples=200, seed=0, chart=False):
         """A conditional uniform graph (CUG) test: is a statistic of this
         network unusual for random networks that share some of its features?
         Returns a table, a row per model: observed, nullMean, range95 (middle
         95% of the random networks), pGreater and pLess (shares at least / at
         most as extreme, counting the observed network). Direction is kept;
-        parallel edges count once.
+        parallel edges count once. The table's .draws holds each model's
+        random networks' values ({model: [...]}) for a chart of your own.
 
         Arguments:
             measure  "transitivity", "clustering" (average local; both
                      follow direction in a directed network, as
                      transitivity(directed=true) and averageClustering(
-                     directed=true)), "centralization" (Freeman's, of
-                     degree, direction ignored),
+                     directed=true)), "centralization" (of degree, as
+                     centralization(degree)),
                      "reciprocity", "degreeAssortativity", "averagePathLength"
                      and "diameter" (over pairs that can reach each other),
                      "components", or
                      with field: "eiIndex" and "assortativity" (the nodes keep
-                     their values, the edges move). A function works too: it
-                     gets a networkx graph and returns a number
+                     their values, the edges move). A count works too: an
+                     ergm term ("mutual", "triangle", "nodematch(gender)",
+                     "kstar(2)") or, directed, a triad type ("030T", "300").
+                     Or a function: it gets a networkx graph and returns a
+                     number
             models   which random networks to compare with, each on the same
                      nodes: "density" (the same number of edges, placed at
-                     random, G(n, m)) and/or "degrees" (every node keeps its
-                     degree, edges rewired by swaps)
+                     random, G(n, m)), "gnp" (each pair tied with the
+                     network's density as its chance, G(n, p): the edge
+                     count varies), "degrees" (every node keeps its degree,
+                     edges rewired by swaps) and, directed, "man" (the same
+                     dyad census, U|MAN: as many mutual, one-way and empty
+                     pairs, placed at random)
             field    the node field for "eiIndex" and "assortativity"
             samples  random networks drawn per model
             seed     random seed, for repeatable results
+            chart    true draws a histogram per model with the observed
+                     value marked
 
-        Example: cugTest("transitivity")"""
+        Example: cugTest("mutual", models=["gnp", "density"], chart=true)"""
         nx = __import__("networkx")
+        from .snaextra import uman_edges
         k = count(samples)
         gr = g()
         dirn = directed()
@@ -501,36 +613,55 @@ def install(session):
         if field is not None:
             f = node_field(field, "cugTest")
             val = {n._name: f.get(n) for n in gr._nodes_list()}
-        stat = _cug_measure(nx, measure, val, dirn)
+        term = None if callable(measure) or str(measure) in CUG_MEASURES else _cug_term(measure, gr, dirn)
         if isinstance(models, str):
             models = (models,)
+        for model in models:
+            if model not in ("density", "degrees", "gnp", "man"):
+                raise GuessError('models are "density", "gnp", "degrees" and "man"')
+            if model == "man" and not dirn:
+                raise GuessError('the "man" model (U|MAN) is for directed networks; use "density" here')
         rng = np.random.default_rng(int(seed))
         m, nodes = G.number_of_edges(), list(G)
+        n = len(nodes)
+        p = m / (n * (n - 1) / (1 if dirn else 2)) if n > 1 else 0.0
+        mut = sum(1 for a, b in G.edges() if G.has_edge(b, a)) // 2 if dirn else 0
+        census = (mut, m - 2 * mut, n * (n - 1) // 2 - m + mut)
         ig = igr.module() if not callable(measure) else None
+        if term is not None:
+            stat = ((lambda H: term(np.array(H.get_adjacency().data, float))) if ig is not None
+                    else (lambda R: term(nx.to_numpy_array(R, nodelist=nodes))))
+        else:
+            stat = _cug_measure(nx, measure, val, dirn)
         if ig is not None:      # numpy null graphs straight into igraph's statistics
-            stat = _cug_igraph(str(measure), None if val is None else [val[v] for v in nodes], dirn)
+            if term is None:
+                stat = _cug_igraph(str(measure), None if val is None else [val[v] for v in nodes], dirn)
             idx = {v: i for i, v in enumerate(nodes)}
             A = np.array([(idx[a], idx[b]) for a, b in G.edges()], np.int64).reshape(-1, 2)
-            G = ig.Graph(n=len(nodes), edges=A.tolist(), directed=dirn)
+            G = ig.Graph(n=n, edges=A.tolist(), directed=dirn)
         obs = stat(G)
-        rows = []
+        rows, draws = [], {}
         for mi, model in enumerate(models):
-            if model not in ("density", "degrees"):
-                raise GuessError('models are "density" and "degrees"')
             null = []
             for i in range(k):
                 progress(mi * k + i, len(models) * k, "random networks")
                 s = int(rng.integers(2 ** 31))
-                if ig is not None and model == "density":
+                if model == "man":
+                    E = uman_edges(n, *census, True, np.random.default_rng(s))
+                    R = ig.Graph(n=n, edges=E, directed=True) if ig is not None else \
+                        nx.relabel_nodes(nx.DiGraph(E), dict(enumerate(nodes)))
+                    if ig is None:
+                        R.add_nodes_from(nodes)
+                elif ig is not None and model in ("density", "gnp"):
                     with igr._Seeded(s):
-                        R = ig.Graph.Erdos_Renyi(len(nodes), m=m, directed=dirn)
+                        R = ig.Graph.Erdos_Renyi(n, **({"m": m} if model == "density" else {"p": p}), directed=dirn)
                 elif ig is not None:
                     R = G.copy()
                     with igr._Seeded(s):
                         R.rewire(n=4 * m)      # trials, rejected ones included; networkx made 2m swaps
-                elif model == "density":
-                    R = nx.relabel_nodes(nx.gnm_random_graph(len(nodes), m, seed=s, directed=dirn),
-                                         dict(enumerate(nodes)))
+                elif model in ("density", "gnp"):
+                    R = nx.relabel_nodes(nx.gnm_random_graph(n, m, seed=s, directed=dirn) if model == "density"
+                                         else nx.gnp_random_graph(n, p, seed=s, directed=dirn), dict(enumerate(nodes)))
                 else:
                     R = G.copy()
                     swap = nx.directed_edge_swap if dirn else nx.double_edge_swap
@@ -542,6 +673,7 @@ def install(session):
             null = np.array([x for x in null if x is not None and np.isfinite(x)], float)
             if not len(null):
                 raise GuessError(f"{measure} isn't defined on the {model} model's random networks")
+            draws[model] = null.tolist()
             r = lambda v: round(float(v), 4)  # noqa: E731
             lo, hi = np.percentile(null, [2.5, 97.5])
             rows.append({"model": model, "observed": r(obs), "nullMean": r(null.mean()), "range95": [r(lo), r(hi)],
@@ -551,7 +683,12 @@ def install(session):
         print(f"CUG test of {name}: observed {rows[0]['observed']}; "
               + "; ".join(f"{x['model']} model mean {x['nullMean']} (p greater {x['pGreater']}, less {x['pLess']})"
                           for x in rows))
-        return table(rows)
+        if chart:
+            for model, xs in draws.items():
+                session.ns["plotHistogram"](xs, 20, title=f"CUG test of {name}: {model} model", mark=obs)
+        out = table(rows)
+        out.draws = draws
+        return out
 
     @cmd
     def permutationTest(measure, field, permutations=1000, seed=0):
@@ -719,13 +856,49 @@ def install(session):
         print(f"{fs[0].name} by {fs[1].name}: F = {out['F']}, r2 = {out['r2']}, p = {out['p']} ({k} permutations)")
         return out
 
+    def design(fs, nodes):
+        """(rows(nodes) -> X with an intercept column, column names): numeric fields as they are, a
+        field of text (or marked categorical) as 0/1 dummies, one per value but the first (R's
+        factors: the first value, in sorted order, is the baseline). A value the fit never saw
+        gives a row of NaN."""
+        specs, names = [], []
+        for f in fs:
+            try:
+                if getattr(f, "categorical", False):
+                    raise GuessError("categorical")
+                _numeric(f, nodes)
+                specs.append((f, None))
+                names.append(f.name)
+            except GuessError:
+                lv = sorted({f.get(n) for n in nodes}, key=lambda v: (str(type(v)), v))
+                specs.append((f, lv))
+                names += [f"{f.name}{v}" for v in lv[1:]]
+
+        def rows(ns):
+            X = [np.ones(len(ns))]
+            for f, lv in specs:
+                if lv is None:
+                    X.append(np.array([float(f.get(n)) for n in ns]))
+                    continue
+                v = [f.get(n) for n in ns]
+                X += [np.array([float(x == lev) if x in lv else np.nan for x in v]) for lev in lv[1:]]
+            return np.column_stack(X)
+        return rows, ["intercept"] + names
+
+    def store_predictions(name, nodes, values, text=False):
+        f = g().addNodeField(str(name), "VARCHAR" if text else "DOUBLE", None)
+        for n, v in zip(nodes, values):
+            f.set(n, v)
+
     @cmd
-    def nodeRegression(y, predictors, permutations=1000, seed=0, logistic=False):
+    def nodeRegression(y, predictors, permutations=1000, seed=0, logistic=False, family="gaussian", predict=None):
         """Regress a numeric node field on others (ordinary least squares).
         p-values come from shuffling y among the nodes, as UCINET's
         node-level regression does. Nodes missing a value are left out.
         Prints and returns the coefficients, standardized coefficients,
-        p-values and R².
+        p-values and R². A predictor holding text (or a field marked
+        categorical) enters as 0/1 dummies, one per value but the first in
+        sorted order (the baseline), named field + value, as R's factors.
 
         With logistic=true, y is a 0/1 outcome and the model is a logistic
         regression fitted by maximum likelihood, reported as SAS PROC
@@ -735,27 +908,102 @@ def install(session):
         permutations and seed are not used. When a predictor separates the
         0s from the 1s perfectly the estimates have no finite value; the
         result then carries a "note" and no standard errors or p-values.
+        family="poisson" (y a count) and family="ordinal" (y ordered
+        levels) are fitted by maximum likelihood in the same way.
 
         Arguments:
             y             the numeric node field to explain (0/1 or
                           true/false when logistic)
-            predictors    a list of numeric node fields
+            predictors    a list of node fields
             permutations  how many shuffles for the p-values
             seed          random seed, for repeatable results
-            logistic      true fits a logistic regression for a 0/1 y
+            logistic      true fits a logistic regression for a 0/1 y (the
+                          same as family="binomial")
+            family        the model:
+                            "gaussian"  least squares (the default)
+                            "binomial"  logistic regression
+                            "poisson"   counts, log link, as R's
+                                        glm(family=poisson): rate ratios,
+                                        deviance and null deviance, AIC
+                            "ordinal"   proportional odds, as R's
+                                        MASS::polr: y's values in sorted
+                                        order are the levels; a coefficient
+                                        per predictor (positive: higher
+                                        levels likelier) and a threshold
+                                        between each two levels ("1|2")
+            predict       a node field to store each node's prediction in:
+                          the fitted value (a probability for "binomial", the
+                          expected count for "poisson", the likeliest level
+                          for "ordinal"), for every node with the
+                          predictors' values, y missing or not
 
         Example: nodeRegression(betweenness, [degree, age]),
-        nodeRegression(fights, [female, grade], logistic=true)"""
-        k = None if logistic else count(permutations)
+        nodeRegression(fights, [female, grade], logistic=true),
+        nodeRegression(friends, [age, gender], family="poisson", predict="expected")"""
+        family = "binomial" if logistic else str(family).lower()
+        if family not in ("gaussian", "binomial", "poisson", "ordinal"):
+            raise GuessError('family should be "gaussian", "binomial", "poisson" or "ordinal"')
+        logistic = family == "binomial"
+        k = count(permutations) if family == "gaussian" else None
         preds = [predictors] if isinstance(predictors, (Field, str)) else list(predictors)
         fs, nodes = node_data([y] + preds, "nodeRegression")
-        yv = _numeric(fs[0], nodes)
-        X = np.column_stack([np.ones(len(nodes))] + [_numeric(f, nodes) for f in fs[1:]])
+        rows_of, names = design(fs[1:], nodes)
+        X = rows_of(nodes)
         if np.linalg.matrix_rank(X) < X.shape[1]:
             raise GuessError("nodeRegression: a predictor is constant or a combination of the others")
         r = float                         # full precision in the result; the printed table rounds
         d = lambda v: "" if v is None else round(v, 4)  # noqa: E731
-        names = ["intercept"] + [f.name for f in fs[1:]]
+        dp = lambda v: "<0.0001" if v is not None and v < 1e-4 else d(v)  # noqa: E731  as fit >> table shows p
+        everyone = [n for n in g()._nodes_list() if all(f.get(n) is not None for f in fs[1:])]
+        Xp = rows_of(everyone) if predict is not None else None
+        ok = None if Xp is None else ~np.isnan(Xp).any(1)
+        if family == "ordinal":
+            raw = [fs[0].get(n) for n in nodes]
+            levels = sorted(set(raw), key=lambda v: (str(type(v)), v))
+            if len(levels) < 3:
+                raise GuessError(f"nodeRegression(family=\"ordinal\") needs {fs[0].name} to have 3 or more levels "
+                                 "(2: use logistic=true)")
+            code = np.array([levels.index(v) for v in raw])
+            f = _polr_fit(X[:, 1:], code, len(levels))
+            se = np.sqrt(np.maximum(np.diag(f["cov"]), 0))
+            est = np.concatenate([f["b"], f["zeta"]])
+            labels = names[1:] + [f"{levels[j]}|{levels[j + 1]}" for j in range(len(levels) - 1)]
+            coefs = {nm: {"coef": r(est[c]), "se": r(se[c]), "z": r(est[c] / se[c]) if se[c] > 0 else None,
+                          "p": r(math.erfc(abs(est[c] / se[c]) / math.sqrt(2))) if se[c] > 0 else None,
+                          "oddsRatio": r(math.exp(est[c])) if c < len(f["b"]) else None}
+                     for c, nm in enumerate(labels)}
+            out = {"coefficients": coefs, "levels": levels, "logLik": r(f["ll"]), "deviance": r(-2 * f["ll"]),
+                   "aic": r(-2 * f["ll"] + 2 * len(est)), "nodes": len(nodes), "family": "ordinal"}
+            if predict is not None:
+                P = _polr_probs(Xp[ok][:, 1:], f["b"], f["zeta"])
+                store_predictions(predict, [n for n, o in zip(everyone, ok) if o], [levels[i] for i in P.argmax(1)],
+                                  not all(isinstance(v, (int, float)) for v in levels))
+            session.say_table(["term", "coef", "se", "z", "p", "odds ratio"],
+                              [[nm, d(v["coef"])] + [(dp if c == "p" else d)(v[c]) for c in ("se", "z", "p", "oddsRatio")]
+                               for nm, v in coefs.items()],
+                              f"ordinal (proportional odds) regression of {fs[0].name}: residual deviance "
+                              f"{d(out['deviance'])}, AIC {d(out['aic'])}, {len(nodes)} nodes")
+            return out
+        yv = _numeric(fs[0], nodes)
+        if family == "poisson":
+            if (yv < 0).any():
+                raise GuessError(f"nodeRegression(family=\"poisson\") needs {fs[0].name} to be a count (0 or more)")
+            f = _poisson_fit(X, yv)
+            p = [math.erfc(abs(z) / math.sqrt(2)) for z in f["z"]]
+            coefs = {name: {"coef": r(f["b"][c]), "se": r(f["se"][c]), "z": r(f["z"][c]), "p": r(p[c]),
+                            "rateRatio": None if c == 0 else r(math.exp(f["b"][c]))}
+                     for c, name in enumerate(names)}
+            out = {"coefficients": coefs, "logLik": r(f["ll"]), "deviance": r(f["deviance"]),
+                   "nullDeviance": r(f["null_deviance"]), "aic": r(-2 * f["ll"] + 2 * X.shape[1]),
+                   "nodes": len(nodes), "family": "poisson"}
+            if predict is not None:
+                store_predictions(predict, [n for n, o in zip(everyone, ok) if o], np.exp(Xp[ok] @ f["b"]).tolist())
+            session.say_table(["term", "coef", "se", "z", "p", "rate ratio"],
+                              [[n, d(v["coef"])] + [(dp if c == "p" else d)(v[c]) for c in ("se", "z", "p", "rateRatio")]
+                               for n, v in coefs.items()],
+                              f"Poisson regression of {fs[0].name}: deviance {d(out['deviance'])} (null "
+                              f"{d(out['nullDeviance'])}), AIC {d(out['aic'])}, {len(nodes)} nodes")
+            return out
         if logistic:
             if not set(np.unique(yv)) <= {0.0, 1.0}:
                 raise GuessError(f"nodeRegression with logistic=true needs {fs[0].name} to be 0/1 or true/false")
@@ -776,21 +1024,26 @@ def install(session):
                 out["note"] = ("perfect separation: some predictors split the 0s from the 1s exactly, so the "
                                "maximum-likelihood estimates are infinite; drop or merge those predictors")
                 title += f" ({out['note']})"
+            if predict is not None:
+                store_predictions(predict, [n for n, o in zip(everyone, ok) if o],
+                                  (1 / (1 + np.exp(-(Xp[ok] @ f["b"])))).tolist())
             session.say_table(["term", "coef", "se", "z", "p", "odds ratio"],
-                              [[n, d(v["coef"])] + [d(v[c]) for c in ("se", "z", "p", "oddsRatio")]
+                              [[n, d(v["coef"])] + [(dp if c == "p" else d)(v[c]) for c in ("se", "z", "p", "oddsRatio")]
                                for n, v in coefs.items()], title)
             return out
         b, t, r2 = _ols(X, yv)
         hits = np.zeros(len(b))
         for p in perms(len(yv), k, seed):
             hits += np.abs(_ols(X, yv[p])[1]) >= np.abs(t) - 1e-9
+        if predict is not None:
+            store_predictions(predict, [n for n, o in zip(everyone, ok) if o], (Xp[ok] @ b).tolist())
         std = b * X.std(0) / (yv.std() or 1)
         coefs = {name: {"coef": r(b[c]), "std": None if c == 0 else r(std[c]),
                         "p": None if c == 0 else r((1 + hits[c]) / (k + 1))}
                  for c, name in enumerate(names)}
         out = {"coefficients": coefs, "r2": r(r2), "nodes": len(nodes), "permutations": k}
         session.say_table(["term", "coef", "std coef", "p"],
-                          [[n, d(v["coef"]), d(v["std"]), d(v["p"])]
+                          [[n, d(v["coef"]), d(v["std"]), dp(v["p"])]
                            for n, v in coefs.items()],
                           f"regression of {fs[0].name} ({k} permutations): R² {d(out['r2'])}, {len(nodes)} nodes")
         return out

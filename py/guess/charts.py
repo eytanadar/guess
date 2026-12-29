@@ -75,14 +75,14 @@ def install(session):
             raise GuessError(f"field '{f.name}' has no numeric values")
         return elems
 
-    def _list_histogram(values, bins, log, title, horizontal=False):
+    def _list_histogram(values, bins, log, title, horizontal=False, mark=None):
         import math
         vals = [float(v) for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
         if log:
             vals = [v for v in vals if v > 0]
         if not vals:
             raise GuessError("plotHistogram: no numbers to count")
-        lo, hi = min(vals), max(vals)
+        lo, hi = _span(vals, mark, log)
         bins = max(1, int(bins))
         if log:
             llo, lhi = math.log10(lo), math.log10(hi)
@@ -99,7 +99,27 @@ def install(session):
         items = [{"label": f"{_label(edges[i])}–{_label(edges[i + 1])}", "value": c, "color": 0x4E79A7, "ids": []}
                  for i, c in enumerate(counts)]
         return _counted(emit("bar", str(title or "Histogram"), "value", "count", items, logY=bool(log),
-                             horizontal=bool(horizontal)), counts, edges)
+                             horizontal=bool(horizontal), mark=_mark(edges, mark, log)), counts, edges)
+
+    def _span(vals, mark, log):
+        """The values' range, widened to take in the marked value."""
+        lo, hi = min(vals), max(vals)
+        if mark is None:
+            return lo, hi
+        if not isinstance(mark, (int, float)) or isinstance(mark, bool) or (log and mark <= 0):
+            raise GuessError(f"plotHistogram: mark should be a number{' above 0 on a log scale' if log else ''}")
+        return min(lo, float(mark)), max(hi, float(mark))
+
+    def _mark(edges, v, log):
+        """Where value v falls along the bins (bin i's start is i, its end i + 1), for the chart's line."""
+        import bisect
+        import math
+        if v is None:
+            return None
+        i = min(max(bisect.bisect_right(edges, v) - 1, 0), len(edges) - 2)
+        a, b = edges[i], edges[i + 1]
+        t = (math.log(v / a) / math.log(b / a) if log else (v - a) / (b - a)) if b > a else 0.5
+        return {"at": i + min(max(t, 0.0), 1.0), "label": _label(float(v))}
 
     def _counted(chart, counts, edges):
         chart.counts, chart.bins = list(counts), list(edges)     # numpy.histogram's two arrays
@@ -107,7 +127,7 @@ def install(session):
 
     session.chart_histogram = _list_histogram     # for x >> histogram
 
-    def plotHistogram(field, bins=10, log=False, title=None, horizontal=False):
+    def plotHistogram(field, bins=10, log=False, title=None, horizontal=False, mark=None):
         """Histogram of a numeric field's values in equal-width bins.
 
         Arguments:
@@ -119,6 +139,9 @@ def install(session):
                         left out) and a log count axis
             title       the chart's title (default: from the field)
             horizontal  true draws the bars across, one row per bin
+            mark        a value to draw a dashed line at (an observed
+                        statistic against simulated ones); the bins
+                        stretch to take it in
 
         The chart it returns holds the numbers too: .counts (how many in
         each bin) and .bins (the bins' edges, one more than the counts), as
@@ -126,7 +149,8 @@ def install(session):
 
         Example: plotHistogram([...], 20, title="Eigenvalues")"""
         if isinstance(field, (list, tuple)) or (hasattr(field, "tolist") and not isinstance(field, Field)):
-            return _list_histogram(list(field.tolist() if hasattr(field, "tolist") else field), bins, log, title, horizontal)
+            return _list_histogram(list(field.tolist() if hasattr(field, "tolist") else field), bins, log, title, horizontal,
+                                   mark)
         f = need_field(field)
         elems = _numeric(f)
         if log:
@@ -134,7 +158,7 @@ def install(session):
             if not elems:
                 raise GuessError(f"field '{f.name}' has no values above 0 for a log histogram")
         vals = [float(f.get(e)) for e in elems]
-        lo, hi = min(vals), max(vals)
+        lo, hi = _span(vals, mark, log)
         bins = max(1, int(bins))
         if log:
             import math
@@ -156,7 +180,8 @@ def install(session):
         items = [{"label": f"{_label(edges[i])}–{_label(edges[i + 1])}",
                   "value": len(b), "color": _color(b), "ids": _ids(b), "q": q(i)} for i, b in enumerate(buckets)]
         return _counted(emit("bar", str(title or f"Histogram of {f.name}"), f.name, f"number of {what(f)}", items,
-                             logY=bool(log), horizontal=bool(horizontal)), [len(b) for b in buckets], edges)
+                             logY=bool(log), horizontal=bool(horizontal), mark=_mark(edges, mark, log)),
+                        [len(b) for b in buckets], edges)
 
     def _ranges(xrange, yrange):
         out = {}

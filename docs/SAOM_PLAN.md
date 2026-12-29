@@ -445,8 +445,22 @@ estimates (5 seeds each unless said) as follows.
   - creation/maintenance(simX(z)) (and sameX) of a Behaviour with missing values count only pairs
     observed at the period's start: targets equal RSiena's (creation 4.277, 3.289; endowment -1.618,
     -3.063; were 4.875, 3.386 and -1.417, -3.660).
+- **Changing covariates** (RSiena's varCovar; built 2026-12-28 for the R4SNA check, docs/R4SNA_PLAN.md
+  batch N): `saom(..., changing=["smoke"])` reads each period's values from the wave it starts at
+  (the last wave's never), centered over those waves, with simX's mean similarity over the periods'
+  pairs (RSiena's `mean` and `simMean` attributes: Glasgow's tobacco 1.3101 and 0.7415). Network
+  effects (egoX, altX, simX, sameX, egoXaltX, interactions) and a behaviour's effFrom / avXAlt /
+  totXAlt of it follow the period (`Data.m`, set by the simulation and the targets); the compiled
+  sampler gets a table per period (`_saom_spec(data, effs, m)`; the C code is unchanged), and its
+  rows equal Python's in every period (test_changing_covariate). Glasgow 129 Model 2 (sex coCovar,
+  smoking varCovar), 3 seeds (1108, 1, 2): smoking ego 0.071, 0.073, 0.073, alter 0.106, 0.109,
+  0.106, similarity 0.373, 0.375, 0.377 (s.e. 0.06, 0.06, 0.12) against RSiena's 0.073, 0.112,
+  0.381 (seed 1108); kernel and Python simulations at fixed parameters agree within 2.2 Monte Carlo
+  s.e. on all 22 per-period statistics. The fit's notes list the means it centers on (`fit.means`).
 - Not yet: sameX and dyadic covariates with missing values, and behaviour effects of a covariate
-  (effFrom) with missing values. (Several behaviours: step 2.)
+  (effFrom) with missing values. (Several behaviours: step 2.) Changing covariates in rate effects
+  (`rate(egoX(v))`) or with method="ml"/"bayes" (refused), and changing dyadic covariates
+  (varDyadCovar).
 
 ### 5. Beyond one network
 - Several groups estimated together (sienaGroup-style; e.g. many
@@ -759,7 +773,7 @@ Status: built 2026-12-27 (`py/guess/saomml.py`, `saom.py`, `ergm_kernel.c`; `tes
     About 200 s per fit.
   - Priors: `prior=` a number (s.d. of every effect's normal prior, mean 0) or a dict {effect: s.d. or
     [mean, s.d.]} (others 10); a random effect's [mean, s.d.] gives mu's prior mean.
-  - Not yet: two networks, two-mode networks, a continuous behaviour, test() / score tests and
+  - Not yet: two networks, two-mode networks, a continuous behaviour, changing covariates, test() / score tests and
     `saomTest(time=true)` for ML fits (the time test needs phase 3's per-period scores, which ML's
     chains have, but RSiena's derivation is for the method of moments; not done).
 

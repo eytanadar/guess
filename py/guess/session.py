@@ -280,6 +280,10 @@ class Session:
         snapmodels.install(self)
         snapgenerators.install(self)
         snapmisc.install(self)
+        from . import signednet                      # signnet: balance scores, signed centralities, blockmodels
+        signednet.install(self)
+        from . import entropyvars                    # netropy: dyad/triad variables, entropies, divergence tests
+        entropyvars.install(self)
         snapmotif.install(self)
         from . import motifcounts
         motifcounts.install(self)
@@ -377,8 +381,13 @@ class Session:
         self.register_command("stopLog", stopLog)
         self._images = {}         # image source -> key already sent to the front end
         for name in colors.COLORS:
-            if name.isidentifier() and not keyword.iskeyword(name):
+            if name.isidentifier() and not keyword.iskeyword(name) and name not in colors.ADDED:
                 self._bind(name, colors.Color(name), kind="color")
+        self.color_mode, self._added_colors = "default", {}
+
+        colors.install(self)
+        if colors.ADDED:                      # another session in this process loaded them
+            self.set_color_names("r")
         self._bind("g", self.graph, kind="graph")
         self._bind("Node", FieldNamespace(self.graph, NODE), kind="graph")
         self._bind("Edge", FieldNamespace(self.graph, EDGE), kind="graph")
@@ -386,6 +395,23 @@ class Session:
             self.on_field_added(f)
         for f in self.graph.edge_schema.values():
             self.on_field_added(f)
+
+    def set_color_names(self, mode):
+        mode = mode.lower() if isinstance(mode, str) else mode
+        if mode not in ("default", "r"):
+            raise GuessError(f'colorNames takes "r" or "default", not {mode!r}')
+        for name, obj in self._added_colors.items():
+            self._unbind(name, obj)
+        self._added_colors = {}
+        for name in colors.set_names(mode):
+            obj = colors.Color(name)
+            if name not in self.ns and self._bind(name, obj, kind="color"):
+                self._added_colors[name] = obj
+        changed, self.color_mode = mode != self.color_mode, mode
+        _COLOR_NAMES.clear()
+        self.emit({"type": "colorNames", "colors": self.color_table()})
+        if changed and self.graph._nodes:
+            self.scene()                  # values such as "gray" now mean another color
 
     # ---- namespace ------------------------------------------------------
     _PRIORITY = {"command": 4, "graph": 4, "field": 3, "node": 2, "color": 1}
@@ -2518,8 +2544,8 @@ def _color_name(rgba):
     if not _COLOR_NAMES:
         from .colors import COLORS
         from ._colortable import NAMED
-        for name, rgb in NAMED.items():
-            _COLOR_NAMES.setdefault(tuple(rgb) + (255,), name.lower())
+        for name in NAMED:              # the 2006 names first, in the current mode's colors
+            _COLOR_NAMES.setdefault(COLORS[name.lower()], name.lower())
         for name, c in COLORS.items():
             _COLOR_NAMES.setdefault(tuple(c), name)
     return _COLOR_NAMES.get(tuple(rgba))

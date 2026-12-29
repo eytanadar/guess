@@ -167,6 +167,65 @@ straight away.
 **Variations.** `makeFromCSV("edges.csv", "nodes.csv")` reads both tables at
 once.
 
+## Join two networks of the same people [Intermediate]{.level}
+
+**You have** two networks over the same nodes, from two files: who
+married whom and who did business with whom, say. **You want** them in
+one graph, to compare the two kinds of tie or to count both.
+
+::: ingredients
+**Ingredients:** `florentine.gdf` · `florentine-business.gdf` · `newGraph` · `joinGraphs` · `multiEdges`
+:::
+
+```python
+newGraph("marriage")
+makeFromGDF("florentine.gdf")
+newGraph("business")
+makeFromGDF("florentine-business.gdf")
+use("marriage")
+joinGraphs("business", tag="relation")
+multiEdges("lanes")
+relation >> color
+```
+
+**How it works.** Each `newGraph` opens a graph of its own, so the two
+files load side by side (`graphNames()` lists them).
+`joinGraphs("business", tag="relation")` (tidygraph's `graph_join`)
+builds a third graph from the current one and the one named: nodes with
+the same name become one node, every edge of both is kept, and the text
+field `relation` says which graph each edge came from. Padgett's
+Florentine families give 16 nodes (the Pucci, in no marriage, come in
+from the business file) and 35 edges, 20 marriages and 15 business
+partnerships. A pair tied both ways now has two parallel edges, which
+`multiEdges("lanes")` draws side by side. Both graphs' fields come
+along, and the originals stay as they were.
+
+Joined this way, the network is ready for the tools that compare kinds
+of tie, such as `layerStats(relation)` ([*SNA: Advice, work and friendship*](GUESS-for-sna.html#advice-work-and-friendship-kinds-of-tie-compared-intermediate)).
+To count instead, join with `how="sum"`:
+
+```python
+use("marriage")
+joinGraphs("business", how="sum", name="both")
+[(e.node1.name, e.node2.name) for e in (weight == 2)] >> table(columns=["family", "partner"])
+```
+
+Now each pair has one edge, its `weight` the sum over the two graphs,
+so 8 of the 27 tied pairs have weight 2: tied by marriage and by
+business. Three of the eight involve the Medici.
+
+**Variations.** `how="disjoint"` keeps the graphs apart, side by side in
+one graph (31 nodes here; a name already taken gets " (business)"
+added), with `tag=` naming each node's graph: useful for drawing two
+networks with one style. A list joins several graphs at once:
+`joinGraphs(["business", "loans"], how="sum")`. `combineGraphs` does
+set arithmetic on two graphs' edges instead: the ties in both, in
+either, or in one and not the other.
+
+**Pitfalls.** Nodes are matched by name, exactly: "Medici" and "medici"
+are two families. A `weight` field already in either graph is what
+`how="sum"` adds, so check both graphs' weights before summing.
+
 ## Bring in a networkx or igraph graph [Intermediate]{.level}
 
 **You have** a graph built in Python, or want an algorithm GUESS doesn't
@@ -1723,6 +1782,30 @@ applyStyle("school")
 
 A style is a list of console lines. It is saved with the session, and the
 style panel builds one for you from the current look.
+
+If you come from R, you may know colors by R's names: `firebrick3`,
+`grey80`, `steelblue4`. `colorNames("r")` loads all 657 of R's
+`colors()`:
+
+```python
+makeFromGDF("florentine.gdf")
+colorNames("r")
+g.nodes.color = "grey80"
+Medici.color = firebrick3
+```
+
+```python
+colorNames("default")
+```
+
+A new name works bare (`firebrick3`) unless a field, command or variable
+already has it, and always in quotes. A few names are in both sets and
+mean different colors: R's `gray` is the X11 gray, a light 190 out of
+255, where GUESS's is the middle gray, 128, and R's `orange` is redder.
+In R mode those names take R's colors, and after `colorNames("default")`
+GUESS's again. Colors set by R's own names are stored as numbers, so an
+exported file shows the same color anywhere. Settings → Console → R
+color names turns the mode on at every start.
 
 ## Labels that don't collide [Basic]{.level}
 

@@ -67,6 +67,28 @@ test("work is autosaved and restored on reload", async ({ page }) => {
   await expect(page.locator(".cell").last().locator(".result").last()).toHaveText(/red\s*\['x'\] False/);
 });
 
+test("the shared-autosave warning sits below a restored console, not above it", async ({ page, context }) => {
+  await boot(page);
+  await run(page, "v1.color = red");
+  await page.waitForTimeout(3000);                 // the autosave runs 2 s after a change
+  const other = await context.newPage();
+  await boot(other);                               // restores page's autosave, and hears page
+  await expect(other.locator(".console-out")).toContainText("Restored your previous session", { timeout: 90_000 });
+  const warn = other.locator(".console-out .note", { hasText: "only the last one to save is kept" });
+  await expect(warn).toBeVisible();
+  const below = await other.locator(".console-out").evaluate((out) => {
+    const els = [...out.querySelectorAll("*")];
+    const w = els.findIndex((e) => e.classList.contains("note") && e.textContent!.includes("only the last one to save"));
+    const r = els.findIndex((e) => e.textContent!.startsWith("The console from your last visit"));
+    return r >= 0 && w > r;
+  });
+  expect(below).toBe(true);
+  const pageWarn = page.locator(".console-out .note", { hasText: "only the last one to save is kept" });
+  await expect(pageWarn).toBeVisible();
+  await other.close({ runBeforeUnload: true });    // the closing window says goodbye; the warning goes
+  await expect(pageWarn).toHaveCount(0);
+});
+
 test("two windows warn that they share the autosave; one can stop autosaving", async ({ page, context }) => {
   await boot(page);
   const other = await context.newPage();
@@ -2789,6 +2811,26 @@ test("code font and ligatures: JetBrains Mono by default, any font or a Google F
   await page.locator("#open-settings").evaluate((b: HTMLElement) => b.click());
   await expect(page.locator('.settings-dialog input[aria-label="Other code font"]')).toHaveValue("Iosevka");
   await expect(page.locator("link#guess-code-font")).toHaveCount(0);
+});
+
+test("R color names: a Settings toggle loads R's colors() names now and at every start", async ({ page }) => {
+  await boot(page);
+  await run(page, 'v1.color = "grey66"');
+  expect(await lastError(page)).toContain("invalid color");
+  await setting(page, "R color names", true);
+  await expect(page.locator(".cell").last()).toContainText('colorNames("r")');      // the toggle runs the command
+  await run(page, "v1.color = grey66\nprint(v1.color)");
+  await expect(page.locator(".cell").last()).toContainText("168,168,168");           // R: col2rgb("grey66")
+  await boot(page, "/app/?new");                                                     // a new start: loaded again
+  await run(page, 'v2.color = firebrick3\nprint(v2.color)');
+  await expect(page.locator(".cell").last()).toContainText("205,38,38");
+  expect(await page.locator(".cell").filter({ hasText: 'colorNames("r")' }).count()).toBe(0);   // quietly
+  await setting(page, "R color names", false);
+  await run(page, 'v3.color = "grey66"');
+  expect(await lastError(page)).toContain("invalid color");
+  await boot(page, "/app/?new");                                                     // and stays off
+  await run(page, 'v4.color = "firebrick3"');
+  expect(await lastError(page)).toContain("invalid color");
 });
 
 test("dragging a value's slider keeps the console still while the result changes", async ({ page }) => {

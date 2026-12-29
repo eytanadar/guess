@@ -1237,7 +1237,7 @@ the status bar;</li>
 <span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>    _ <span class="op">=</span> remove(g.edges)</span>
 <span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> a, b, w <span class="kw">in</span> pairs:</span>
 <span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> w <span class="op">&gt;=</span> threshold.value:</span>
-<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>            addEdge(a, b, weight<span class="op">=</span>w, color<span class="op">=</span><span class="st">&quot;80,80,80,60&quot;</span>)</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>            (a <span class="op">&lt;+&gt;</span> b).<span class="bu">set</span>(weight<span class="op">=</span>w, color<span class="op">=</span><span class="st">&quot;80,80,80,60&quot;</span>)</span>
 <span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>    louvainClusters()</span>
 <span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>    recolor()</span>
 <span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>    summary.text <span class="op">=</span> (<span class="ss">f&quot;</span><span class="sc">{</span><span class="bu">len</span>(g.edges)<span class="sc">}</span><span class="ss"> links at BR &gt;= </span><span class="sc">{</span>threshold<span class="sc">.</span>value<span class="sc">:.2f}</span><span class="ss">, density </span><span class="sc">{</span>density()<span class="sc">:.2f}</span><span class="ss">, &quot;</span></span>

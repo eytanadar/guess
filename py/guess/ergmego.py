@@ -440,6 +440,50 @@ def install(session):
         return read_ego(egos, alters, aaties, egoID, alterID, source, target)
 
     @cmd
+    def makeFromEgoData(data):
+        """Replace the graph with ego data's ego networks, side by side (egor's
+        as_igraph): each ego, its alters (a node each, even when two egos
+        name the same person) and the ties among them. Nodes keep the egos'
+        and alters' fields, plus role ("ego" or "alter") and ego (the ego's
+        id), so egoStats(family, nodes=(role == "ego")) describes the egos'
+        networks: size, density, the alters' make-up and diversity.
+
+        Arguments:
+            data  ego data (egoData or egoSample)
+
+        Example: makeFromEgoData(e)"""
+        import re
+        from .interop import _infer_type
+        from .model import STRING, scatter_position, note
+        ego = check(data)
+        gr = session.graph
+        gr.clear()
+        recs = []                                   # (name, fields, ego id, role)
+        edges = []
+        for k, eid in enumerate(ego.ids):
+            name = "ego_" + re.sub(r"\W", "_", str(eid))
+            recs.append((name, ego.egos[k], eid, "ego"))
+            for a, d in enumerate(ego.alters[k]):
+                recs.append((f"{name}_{a + 1}", d, eid, "alter"))
+                edges.append((name, f"{name}_{a + 1}"))
+            edges += [(f"{name}_{a + 1}", f"{name}_{b + 1}") for a, b in (ego.ties[k] if ego.ties else [])]
+        for f in ego.fields:
+            typ = _infer_type(r[1].get(f) for r in recs) or STRING
+            gr.addNodeField(f, typ, None)
+        gr.addNodeField("ego", STRING, "")
+        gr.addNodeField("role", STRING, "")
+        for name, d, eid, role in recs:
+            v = gr.addNode(name)
+            v.x, v.y = scatter_position(name)
+            for f, x in d.items():
+                setattr(v, f, str(x) if x is not None and gr.node_schema[f].type == STRING else x)
+            v.ego, v.role = str(eid), role
+        for a, b in edges:
+            gr.addEdge(a, b, False)
+        session.scene()
+        note(f"{len(ego)} ego networks: {len(gr._nodes)} nodes, {len(gr._edges)} edges")
+
+    @cmd
     def egoDegrees(data, by=None, scaleto=None, prob=False):
         """The egos' degree distribution (the number of alters each named),
         as egor's degreedist. Returns a table: a row per degree.

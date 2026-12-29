@@ -408,8 +408,22 @@ def read_graphml(graph, text):
     for el in gel:
         if _local(el.tag) == "node":
             ids[el.get("id")] = next((d.text for d in el if _local(d.tag) == "data" and d.get("key") in name_keys), None)
-    if not name_keys or None in ids.values() or len(set(ids.values())) < len(ids):
+    if not name_keys or None in ids.values():
         ids, name_keys = {i: i for i in ids}, set()
+    labels = dict(ids)
+    if len(set(ids.values())) < len(ids):          # repeated names (miserables' two "Woman"): Woman, Woman_2
+        taken, seen, repeats = set(ids.values()), {}, []
+        for i, nm in ids.items():
+            seen[nm] = seen.get(nm, 0) + 1
+            if seen[nm] > 1:
+                k = seen[nm]
+                while f"{nm}_{k}" in taken:
+                    k += 1
+                ids[i] = f"{nm}_{k}"
+                taken.add(ids[i])
+                repeats.append(ids[i])
+        print(f"note: {len(repeats)} repeated node name{'s' * (len(repeats) != 1)} made unique: "
+              + ", ".join(repeats[:5]) + (" ..." if len(repeats) > 5 else "") + " (labels keep the names)")
     # the GraphML id (openflights' IATA code IND) stays as a field (one named id would hide Python's id())
     keep_id = any(i != v for i, v in ids.items())
     if keep_id:
@@ -441,7 +455,7 @@ def read_graphml(graph, text):
         tag = _local(el.tag)
         if tag == "node":
             n = graph.addNode(ids[el.get("id")])
-            n.label = n._name
+            n.label = labels[el.get("id")]
             if keep_id:
                 n.graphml_id = el.get("id")
             for d in el:
@@ -493,7 +507,7 @@ def write_graphml(graph):
     for n in graph._nodes_list():
         out.append(f"    <node id={quoteattr(n._name)}>")
         for f in nf:
-            v = f.get(n)
+            v = f.out(n)
             if v is not None:
                 out.append(f'      <data key="n_{f.name}">{escape(_xml_val(v))}</data>')
         out.append("    </node>")
@@ -501,7 +515,7 @@ def write_graphml(graph):
         d = ' directed="true"' if e._directed else ""
         out.append(f"    <edge source={quoteattr(e._n1._name)} target={quoteattr(e._n2._name)}{d}>")
         for f in ef:
-            v = f.get(e)
+            v = f.out(e)
             if v is not None:
                 out.append(f'      <data key="e_{f.name}">{escape(_xml_val(v))}</data>')
         out.append("    </edge>")
@@ -692,7 +706,7 @@ def write_gml(graph):
         ids[n] = i
         out += ["  node [", f"    id {i}", f"    label {val(n.label or n._name)}"]
         for f in nf:
-            v = f.get(n)
+            v = f.out(n)
             if v is not None and not (isinstance(v, float) and v != v):
                 out.append(f"    {_gml_field_name(f.name)} {val(v)}")
         rgb, _a = colors.to_rgba_int(n.color)
@@ -701,7 +715,7 @@ def write_gml(graph):
     for e in graph._edges_list():
         out += ["  edge [", f"    source {ids[e._n1]}", f"    target {ids[e._n2]}"]
         for f in ef:
-            v = f.get(e)
+            v = f.out(e)
             if v is not None and not (isinstance(v, float) and v != v):
                 out.append(f"    {_gml_field_name(f.name)} {val(v)}")
         rgb, _a = colors.to_rgba_int(e.color)

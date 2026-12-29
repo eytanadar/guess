@@ -37,8 +37,8 @@ def test_methods_cut_where_they_should():
     heavy = [1] * 80 + [10] * 15 + [100] * 4 + [1000]
     assert binning.breaks(heavy, 5, "headtail") == [16.3, 280.0]                       # mean 16.3, then the head's mean 280
     assert binning.breaks([5, 5, 5], 4) == []
-    assert binning.labels([3, 10], 0, 57, True) == ["0–2", "3–9", "10–57"]
-    assert binning.labels([0.5], 0.0, 2.25, False) == ["0–0.5", "0.5–2.25"]
+    assert binning.range_labels([3, 10], 0, 57, True) == ["0–2", "3–9", "10–57"]
+    assert binning.range_labels([0.5], 0.0, 2.25, False) == ["0–0.5", "0.5–2.25"]
 
 
 def test_bins_are_ordered_classes_everywhere():
@@ -65,3 +65,17 @@ def test_bins_are_ordered_classes_everywhere():
     fails(s, "degree.bin(3, 'odd')", "method=")
     fails(s, "degree.bin(3, 'log')", "above 0")
     fails(s, "degree >> color(binning='jenks')", "goes with bins=")
+
+
+def test_right_closed_bins_with_labels():
+    from tests.test_small_batch import _s, ev
+    s = _s()
+    vals = [1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 9, 9]
+    assert s.run("g.clear()\naddNodeField('v', DOUBLE, 0)\n" +
+                 "\n".join(f"addNode('n{i}').v = {v}" for i, v in enumerate(vals))), s.rec.of("error")
+    # R: table(cut(x, quantile(x, 0:3/3), include.lowest=TRUE, labels=c("low","mid","high"))) -> 4 5 3
+    assert s.run('v.bin(3, right=true, labels=["low", "mid", "high"])'), s.rec.of("error")
+    assert ev(s, "[len(v_bin == b) for b in ('low', 'mid', 'high')]") == [4, 5, 3]
+    assert s.run('v.bin(3, name="left")')                          # the default: a 6 on the cut goes up
+    assert ev(s, "sorted(set(n.left for n in g.nodes if n.v == 6))") == ["6–9"]
+    assert not s.run('v.bin(3, labels=["a", "b"])')

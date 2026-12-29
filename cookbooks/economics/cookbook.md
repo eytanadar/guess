@@ -712,7 +712,7 @@ for side in "ab":
         for j in range(i + 1, 5):
             addEdge("%s%d" % (side, i), "%s%d" % (side, j))
 for m in [a0, a1, b0, b1]:
-    addEdge(bridge, m)
+    bridge <+> m
 kkLayout()
 g.nodes.size = 16
 g.nodes.labelvisible = true

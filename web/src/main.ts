@@ -843,10 +843,11 @@ const savedByAtStart = store.get<string>("autosaveBy");   // who wrote the autos
 let savedBy: string | undefined | null = null;              // null: not read yet
 let autosaveOff = sessionStorage.getItem("guess.autosaveOff") === "1";   // this tab only, kept across reloads
 let sharedWarned = false;
+let sharedNote: HTMLElement | null = null;   // moved below the restored console once the autosave loads
 function warnShared(why: string) {
   if (sharedWarned || autosaveOff || appMode) return;
   sharedWarned = true;
-  const d = term.note(`${why} Every GUESS window in this browser autosaves to the same place, so only the last one to save is kept. ` +
+  const d = sharedNote = term.note(`${why} Every GUESS window in this browser autosaves to the same place, so only the last one to save is kept. ` +
                       "Save session (File menu) keeps this window's work in a file. ");
   const b = d.appendChild(document.createElement("button"));
   b.type = "button";
@@ -861,12 +862,26 @@ function warnShared(why: string) {
   };
 }
 const peers = typeof BroadcastChannel === "function" ? new BroadcastChannel("guess-windows") : null;
+const others = new Set<string>();   // the other windows open now, by id
 if (peers && !appMode) {
   peers.onmessage = (ev) => {
-    if (ev.data === "hello") peers.postMessage("here");
+    const { t, id } = ev.data as { t: string; id: string };
+    if (t === "bye") {
+      others.delete(id);
+      // the last other window closed: this window's autosave is the only one again
+      if (!others.size && sharedNote && !autosaveOff) {
+        sharedNote.remove();
+        sharedNote = null;
+        sharedWarned = false;
+      }
+      return;
+    }
+    others.add(id);
+    if (t === "hello") peers.postMessage({ t: "here", id: windowId });
     warnShared("GUESS is open in another window or tab.");
   };
-  peers.postMessage("hello");
+  peers.postMessage({ t: "hello", id: windowId });
+  addEventListener("pagehide", () => peers.postMessage({ t: "bye", id: windowId }));
 }
 /** The console's log, kept beside the autosaved graph (after each run, a moment later). */
 function scheduleLogSave() {
@@ -1565,6 +1580,9 @@ function handle(m: FromWorker) {
       break;
     case "graphs":
       renderGraphTabs(m.names, m.current);
+      break;
+    case "colorNames":
+      term.colors = m.colors;
       break;
     case "slides":
       slideList = m.slides;
@@ -2586,7 +2604,7 @@ const LOADERS: [RegExp, string][] = [
   [/\.guess$/i, "makeFromSession"],
   // every graph format: makeFromFile picks the reader by extension, or by
   // content when the extension doesn't say (.xml, .txt, .json)
-  [/\.(gz|bz2|xz|zip|gdf|gephi|bib|tgf|vna|tlp|mat|dat|pdb|cif|net|paj|graphml|xml|gml|dot|gv|mmd|mermaid|dl|gexf|csv|tsv|txt|tab|json|xlsx|xlsm|xpt|rda|rdata|rds|ttl|nt|n3|rdf|owl|sif|nnf|cyjs|cx|cx2|xgmml|cys|mitab|psimitab|mif|psi|sbml|kgml|gpml|biopax)$/i, "makeFromFile"],
+  [/\.(gz|bz2|xz|zip|gdf|gephi|bib|tgf|lgl|dimacs|vna|tlp|mat|dat|pdb|cif|net|paj|graphml|xml|gml|dot|gv|mmd|mermaid|dl|gexf|csv|tsv|txt|tab|json|xlsx|xlsm|xpt|rda|rdata|rds|ttl|nt|n3|rdf|owl|sif|nnf|cyjs|cx|cx2|xgmml|cys|mitab|psimitab|mif|psi|sbml|kgml|gpml|biopax)$/i, "makeFromFile"],
 ];
 
 /** Put a file the user gave into the session. On the web it goes in upload/ and is kept
@@ -2918,6 +2936,13 @@ $("#center").addEventListener("click", () => term.submit("center()", QUIET));
     labelFont: () => renderer.labelFont,
     setLabelFont: (f, w) => void term.submit(f ? `labelFont(${JSON.stringify(f)}${w !== "normal" ? `, weight=${/^\d+$/.test(w) ? w : JSON.stringify(w)}` : ""})` : "labelFont()", QUIET),
     console: term,
+    rColorNames,
+    setRColorNames: (on) => {
+      try {
+        localStorage.setItem("guess.colorNames", on ? "r" : "default");
+      } catch { /* storage unavailable: this visit only */ }
+      void term.submit(`colorNames("${on ? "r" : "default"}")`, QUIET);
+    },
   });
   themeReady = apply;
   themeChoice = (t) => {
@@ -4789,8 +4814,17 @@ document.addEventListener("keydown", (ev) => {
 }, true);
 
 // ---- start --------------------------------------------------------------------------
+/** Settings → Console → R color names: colorNames("r") at start-up */
+function rColorNames(): boolean {
+  try {
+    return localStorage.getItem("guess.colorNames") === "r";
+  } catch {
+    return false;
+  }
+}
 async function onReady() {
   term.docs = await request<Record<string, string>>((id) => ({ type: "docs", id }));
+  if (rColorNames()) await request<boolean>((id) => ({ type: "run", id, code: 'colorNames("r")', quiet: true }));
   term.colors = await request<Record<string, string>>((id) => ({ type: "colors", id }));
   term.scales = await request<Record<string, [string, string[]]>>((id) => ({ type: "scales", id }));
   try {
@@ -5008,7 +5042,9 @@ async function restoreAutosave(): Promise<boolean> {
   await request((id) => ({ type: "writeFile", id, name: "autosave.guess", data: new TextEncoder().encode(saved) }));
   const log = await store.get<LogCell[]>("autosaveLog");
   if (log) term.restoreLog(log, "The console from your last visit (not run again; the graph, fields and states are restored)");
-  return term.submit(`makeFromSession("autosave.guess")`, { boot: true });
+  const ok = await term.submit(`makeFromSession("autosave.guess")`, { boot: true });
+  if (sharedNote) term.moveToEnd(sharedNote);
+  return ok;
 }
 
 async function openUrl(url: string) {

@@ -72,7 +72,7 @@ _XG_TYPE = {INT: "integer", DOUBLE: "real", BOOL: "boolean"}
 
 
 def _att(f, x):
-    v = f.get(x)
+    v = f.out(x)
     if v is None:
         return ""
     t = _XG_TYPE.get(f.type, "string")
@@ -118,7 +118,7 @@ def write_vna(graph):
     nf = [f for f in _fields(graph.node_schema)]
     ef = [f for f in _fields(graph.edge_schema) if f.type not in (INT, DOUBLE)]   # one number per tie: its weight
     out = ["*Node data", " ".join(["ID"] + [_vq(f.name) for f in nf])]
-    out += [" ".join([_vq(n._name)] + [_vq(f.get(n)) for f in nf]) for n in graph._nodes_list()]
+    out += [" ".join([_vq(n._name)] + [_vq(f.out(n)) for f in nf]) for n in graph._nodes_list()]
     out += ["*Node properties", "ID x y color size shortlabel active"]
     for n in graph._nodes_list():
         r, g, b, _a = colors.parse(n.color, (100, 149, 237, 255))
@@ -127,7 +127,7 @@ def write_vna(graph):
                              "TRUE" if n.visible is not False else "FALSE"]))
     out += ["*Tie data", " ".join(["from", "to", "weight"] + [_vq(f.name) for f in ef])]
     out += [" ".join([_vq(a._name), _vq(b._name), f"{e.weight if e.weight is not None else 1:g}"]
-                     + [_vq(f.get(e)) for f in ef]) for a, b, e in _both_ways(graph)]
+                     + [_vq(f.out(e)) for f in ef]) for a, b, e in _both_ways(graph)]
     return "\n".join(out) + "\n"
 
 
@@ -166,11 +166,11 @@ def write_tlp(graph):
         return ("true" if v else "false") if f.type == BOOL else v
 
     for f in _fields(graph.node_schema):
-        prop(_TLP_TYPE.get(f.type, "string"), f.name, "", [(num[n], tv(f, f.get(n))) for n in nodes if f.get(n) is not None])
+        prop(_TLP_TYPE.get(f.type, "string"), f.name, "", [(num[n], tv(f, f.out(n))) for n in nodes if f.get(n) is not None])
     for f in _fields(graph.edge_schema):
         if f.name not in graph.node_schema:      # one property per name in Tulip
             prop(_TLP_TYPE.get(f.type, "string"), f.name, "", (),
-                 [(k, tv(f, f.get(e))) for k, (_a, _b, e) in enumerate(edges) if f.get(e) is not None])
+                 [(k, tv(f, f.out(e))) for k, (_a, _b, e) in enumerate(edges) if f.get(e) is not None])
     return "\n".join(out + [")"]) + "\n"
 
 
@@ -249,9 +249,9 @@ def excel_sheets(graph):
     ef = [f for f in graph.edge_schema.values() if f.name not in ("node1", "node2", "directed", "weight", "label")]
     edges = [["Source", "Target", "Type", "Weight", "Label"] + [f.name for f in ef]]
     edges += [[e._n1._name, e._n2._name, "Directed" if e._directed else "Undirected", e.weight, e.label or ""]
-              + [f.get(e) for f in ef] for e in graph._edges_list()]
+              + [f.out(e) for f in ef] for e in graph._edges_list()]
     nodes = [["Id", "Label"] + [f.name for f in nf]]
-    nodes += [[n._name, n.label if n.label is not None else ""] + [f.get(n) for f in nf] for n in graph._nodes_list()]
+    nodes += [[n._name, n.label if n.label is not None else ""] + [f.out(n) for f in nf] for n in graph._nodes_list()]
     return {"Edges": edges, "Nodes": nodes}
 
 
@@ -282,7 +282,7 @@ def write_rdf(graph):
     out = []
     for n in graph._nodes_list():
         out.append(f'{iri[n]} <http://www.w3.org/2000/01/rdf-schema#label> {_lit(_label(n))} .')
-        out += [f"{iri[n]} {_iri(_BASE + 'field:' + f.name)} {_lit(f.get(n))} ." for f in nf if f.get(n) is not None]
+        out += [f"{iri[n]} {_iri(_BASE + 'field:' + f.name)} {_lit(f.out(n))} ." for f in nf if f.get(n) is not None]
     has_pred = "predicate" in graph.edge_schema
     for e in graph._edges_list():
         p = e.predicate if has_pred and e.predicate else None

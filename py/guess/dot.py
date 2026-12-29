@@ -466,7 +466,7 @@ def write_dot(graph, clusters="cluster", layout=True):
         for f in user_n:
             if f is cf:
                 continue
-            v = f.get(n)
+            v = f.out(n)
             if v is not None and not (isinstance(v, float) and v != v):
                 pairs.append((fname(f), v))
         return f"{_q(n._name)}{_attrs(pairs)};"
@@ -510,7 +510,7 @@ def write_dot(graph, clusters="cluster", layout=True):
             if w != round(w) or w < 0:
                 pairs.append(("guess_weight", _num(w)))
         for f in user_e:
-            v = f.get(e)
+            v = f.out(e)
             if v is not None and not (isinstance(v, float) and v != v):
                 pairs.append((fname(f), v))
         out.append(f"  {_q(e._n1._name)} {arrow} {_q(e._n2._name)}{_attrs(pairs)};")

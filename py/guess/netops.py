@@ -606,7 +606,12 @@ def install(session):
                                      papers x papers gives authors x papers
                                      cited; undirected inputs give undirected
                                      edges when the product is symmetric
-            name   the new graph's name (default: "<this> <how> <other>")"""
+            name   the new graph's name (default: "<this> <how> <other>")
+
+        Edges keep the fields of the graph they come from (this graph's
+        when both have the edge); the other graph's edge fields are added.
+
+        Example:  combineGraphs("business", "union")"""
         ws = getattr(session, "workspaces", None)
         how = str(how).lower()
         if how not in ("union", "intersection", "difference", "multiply"):
@@ -633,6 +638,11 @@ def install(session):
                 t[k] = t.get(k, 0.0) + w
             return t
         A, B = table_of(mine), table_of(oedges)
+        # an edge keeps the fields of the graph it came from (this graph's when both have it)
+        fields_of = {key(e._n1._name, e._n2._name, e._directed): e._vals for e in reversed(gr._edges_list())}
+        odefaults = {spec["name"]: spec["default"] for spec in data.get("edgeFields", [])}
+        ofields_of = {key(onames[x["s"]], onames[x["t"]], x["d"]): {**odefaults, **x["vals"]}
+                      for x in reversed(data["edges"]) if x.get("alive", True)}
         if how == "union":
             out = dict(A)
             for k, w in B.items():
@@ -677,10 +687,139 @@ def install(session):
             g2.addNode(nm)
         if "weight" not in g2.edge_schema:
             g2.addEdgeField("weight", DOUBLE, 1.0)
-        for (a, b, d), w in out.items():
-            g2.addEdge(g2._nodes[a], g2._nodes[b], d, weight=w)
+        lacking = []
+        if how != "multiply":
+            for spec in data.get("edgeFields", []):
+                g2.addEdgeField(spec["name"], spec["type"], spec["default"])
+            lacking = [f for f in g2.edge_schema.values()
+                       if not f.builtin and f.compute is None and f.name not in odefaults and f.name != "weight"]
+        only_other = 0
+        for k, w in out.items():
+            a, b, d = k
+            e = g2.addEdge(g2._nodes[a], g2._nodes[b], d)
+            if how != "multiply":
+                mine_vals = fields_of.get(k)
+                only_other += mine_vals is None
+                e._vals.update({f: v for f, v in (mine_vals if mine_vals is not None else ofields_of[k]).items()
+                                if f not in ("node1", "node2", "directed")})
+            e.weight = w
+        if only_other and lacking:
+            print(f"note: {only_other} edge{'s' * (only_other != 1)} only in {other!r} take the default of "
+                  f"fields {other!r} lacks: " + ", ".join(f.name for f in lacking))
         session.scene()
         session._go_back(f"now in graph '{title}': {len(g2._nodes_list())} nodes, {len(out)} edges ({how}); ", came_from)
+
+    @cmd
+    def joinGraphs(others, how="parallel", tag="graph", name=None):
+        """Joins this graph with one or more other graphs of the session into a
+        new one, keeping every graph's node and edge fields (tidygraph's
+        graph_join and bind_graphs). The result opens in a new tab; use(name)
+        goes back. combineGraphs does set arithmetic on edges instead.
+
+        Arguments:
+            others  the name of another graph, or a list of names (see
+                    graphNames())
+            how     how to join them:
+                      "parallel"  nodes matched by name; every edge kept, so
+                                  a tie in two graphs becomes two parallel
+                                  edges (multiEdges("lanes") draws them)
+                      "disjoint"  nodes kept apart, the graphs side by side;
+                                  a name already taken gets " (graph)" added
+                      "sum"       nodes matched by name; one edge per pair,
+                                  its weight the sum over the graphs
+            tag     a text field naming the graph each edge ("parallel") or
+                    node ("disjoint") came from; None for none
+            name    the new graph's name (default: "<this> + <others>")
+
+        Example:  joinGraphs("business", tag="relation")"""
+        ws = getattr(session, "workspaces", None)
+        how = str(how).lower()
+        if how not in ("parallel", "disjoint", "sum"):
+            raise GuessError('how should be "parallel", "disjoint" or "sum"')
+        others = [str(o) for o in ([others] if isinstance(others, str) else others)]
+        for o in others:
+            if ws is None or o not in ws["stored"]:
+                names = list(ws["stored"]) if ws else []
+                raise GuessError(f"no other graph {o!r} (graphs: {', '.join(map(repr, names)) or 'only this one'})")
+        from . import persist
+        gr = g()
+        came_from = ws["current"]
+        out = persist.serialize(session, subset={x._id for x in gr._nodes_list()})
+        # this graph's nodes and edges keep their places, so its bends and drawings stay valid
+        parts = [(came_from, out["nodes"], out["edges"])]
+        out["nodes"], out["edges"] = [], []
+        for o in others:
+            data = ws["stored"][o]
+            for key in ("nodeFields", "edgeFields"):
+                have = {f["name"] for f in out[key]}
+                out[key] += [f for f in data.get(key, []) if f["name"] not in have]
+            # a value a graph left at its field default is written out, as other graphs' defaults may differ
+            ndef = {f["name"]: f["default"] for f in data.get("nodeFields", [])}
+            edef = {f["name"]: f["default"] for f in data.get("edgeFields", [])}
+            alive = [i for i, x in enumerate(data["nodes"]) if x.get("alive", True)]
+            ix = {i: k for k, i in enumerate(alive)}
+            parts.append((o, [{**x, "vals": {**ndef, **x["vals"]}} for x in (data["nodes"][i] for i in alive)],
+                          [{**e, "s": ix[e["s"]], "t": ix[e["t"]], "vals": {**edef, **e["vals"]}}
+                           for e in data["edges"] if e.get("alive", True) and e["s"] in ix and e["t"] in ix]))
+        tag = None if tag is None or how == "sum" else str(getattr(tag, "name", tag))
+        if tag:
+            key = "edgeFields" if how == "parallel" else "nodeFields"
+            out[key] = [f for f in out[key] if f["name"] != tag] + [{"name": tag, "type": "VARCHAR", "default": ""}]
+        if how == "sum":
+            out["bends"] = []                   # merged edges move, so bend indices would point elsewhere
+            if not any(f["name"] == "weight" for f in out["edgeFields"]):
+                out["edgeFields"].append({"name": "weight", "type": "DOUBLE", "default": 1.0})
+        where, pairs, right = {}, {}, None       # node name -> index; edge key -> index; rightmost x so far
+        for gname, nodes, edges in parts:
+            xs = [x["vals"]["x"] for x in nodes if isinstance(x["vals"].get("x"), (int, float))]
+            shift = 0.0
+            if how == "disjoint" and xs and right is not None:
+                shift = right + max(50.0, 0.1 * (max(xs) - min(xs))) - min(xs)
+            local = []
+            for x in nodes:
+                nm = x["name"]
+                if how == "disjoint" and nm in where:
+                    nm = f"{nm} ({gname})"
+                    while nm in where:
+                        nm += "'"
+                if nm in where:
+                    k = where[nm]
+                    for f, v in x["vals"].items():
+                        out["nodes"][k]["vals"].setdefault(f, v)
+                else:
+                    vals = {f: v for f, v in x["vals"].items() if f != "name"}
+                    if shift and "x" in vals:
+                        vals["x"] += shift
+                    if tag and how == "disjoint":
+                        vals[tag] = gname
+                    k = where[nm] = len(out["nodes"])
+                    out["nodes"].append({"name": nm, "alive": True, "vals": vals})
+                local.append(k)
+            if xs:
+                right = max(xs) + shift if right is None else max(right, max(xs) + shift)
+            for e in edges:
+                s, t = local[e["s"]], local[e["t"]]
+                vals = {f: v for f, v in e["vals"].items() if f not in ("node1", "node2", "directed")}
+                if how == "sum":
+                    k = (s, t, True) if e["d"] else (min(s, t), max(s, t), False)
+                    if k in pairs:
+                        rec = out["edges"][pairs[k]]["vals"]
+                        rec["weight"] = _num(rec.get("weight", 1.0)) + _num(vals.get("weight", 1.0))
+                        continue
+                    pairs[k] = len(out["edges"])
+                    vals["weight"] = _num(vals.get("weight", 1.0))
+                elif tag:
+                    vals[tag] = gname
+                out["edges"].append({"s": s, "t": t, "d": e["d"], "alive": True, "vals": vals})
+        taken = set(ws["stored"]) | {came_from}
+        base = str(name) if name else " + ".join([came_from] + others)
+        title, k = base, 2
+        while title in taken:
+            title, k = f"{base} {k}", k + 1
+        session._switch_graph(title, out)
+        session.scene()
+        session._go_back(f"now in graph '{title}': {len(out['nodes'])} nodes, {len(out['edges'])} edges ({how}); ",
+                         came_from)
 
     # ---- edge directions ---------------------------------------------------------------
 
@@ -858,12 +997,14 @@ def install(session):
     # ---- signed partitioning -----------------------------------------------------------
 
     @cmd
-    def signedClusters(count=2, sign="sign", alpha=0.5, restarts=20, seed=0, name="signed_class"):
+    def signedClusters(count=2, sign="sign", alpha=0.5, restarts=50, seed=0, name="signed_class"):
         """Divides a signed network into groups as balanced as possible (Doreian
         and Mrvar 1996): it minimizes alpha x (negative ties inside groups) +
         (1 - alpha) x (positive ties between groups), weighted by |sign|, by
-        moving nodes between groups from several random starts. 0 error: a
-        perfectly balanced (count-clusterable) network. structuralBalance() is
+        moving nodes between groups from several random starts (single moves,
+        then Kernighan-Lin passes). 0 error: a perfectly balanced
+        (count-clusterable) network; each tie counts once (R's blockmodeling and
+        signnet report twice the error). structuralBalance() is
         the two-camp test. Stores each node's group and returns the groups; the
         error is printed and kept as .error.
 
@@ -873,7 +1014,7 @@ def install(session):
                       friendly ties, negative for hostile ones
             alpha     0..1: the weight of negative ties inside groups against
                       positive ties between them
-            restarts  how many random starts to try
+            restarts  how many random starts to try (default 50)
             seed      random seed, for repeatable results
             name      the node field for each node's group"""
         k = int(count)
@@ -902,10 +1043,19 @@ def install(session):
             same = lab[:, None] == lab[None, :]
             return (a * Nm[same].sum() + (1 - a) * Pm[~same].sum()) / 2
         best, best_err = None, math.inf
+        rows = np.arange(n)
         for _ in range(max(1, int(restarts))):
             lab = rng.integers(k, size=n)
             H = np.eye(k)[lab]
             SP, SN = Pm @ H, Nm @ H                   # ties of each node into each group
+
+            def move(v, t):
+                c = lab[v]
+                SP[:, c] -= Pm[:, v]
+                SN[:, c] -= Nm[:, v]
+                SP[:, t] += Pm[:, v]
+                SN[:, t] += Nm[:, v]
+                lab[v] = t
             improved = True
             while improved:
                 improved = False
@@ -914,19 +1064,39 @@ def install(session):
                     gain = a * (SN[v] - SN[v, c]) + (1 - a) * (SP[v, c] - SP[v])
                     t = int(np.argmin(gain))
                     if gain[t] < -1e-12:
-                        SP[:, c] -= Pm[:, v]
-                        SN[:, c] -= Nm[:, v]
-                        SP[:, t] += Pm[:, v]
-                        SN[:, t] += Nm[:, v]
-                        lab[v] = t
+                        move(v, t)
                         improved = True
+                if improved or k < 2:
+                    continue
+                # a Kernighan-Lin pass: make the best move of each still-unmoved node in turn, even
+                # uphill, then keep the best prefix; it climbs out of the optima single moves stop at
+                locked, done, total, best_total, keep = np.zeros(n, bool), [], 0.0, -1e-12, 0
+                for _step in range(n):
+                    here = (rows, lab)
+                    G = a * (SN - SN[here][:, None]) + (1 - a) * (SP[here][:, None] - SP)
+                    G[here] = np.inf
+                    G[locked] = np.inf
+                    v, t = divmod(int(np.argmin(G)), k)
+                    if not np.isfinite(G[v, t]):
+                        break
+                    total += G[v, t]
+                    done.append((v, lab[v]))
+                    move(v, t)
+                    locked[v] = True
+                    if total < best_total:
+                        best_total, keep = total, len(done)
+                for v, c in reversed(done[keep:]):
+                    move(v, c)
+                improved = keep > 0
             err = error(lab)
             if err < best_err - 1e-12:
-                best, best_err = lab.copy(), err
+                best, best_err = lab.copy(), float(err)
         groups = [[nodes[i] for i in np.flatnonzero(best == c)] for c in range(k)]
         ranked, result = ranked_field(name, [grp for grp in groups if grp])
         out = result(ranked, "group")
         object.__setattr__(out, "error", best_err)      # an attribute of the result, not a node field
+        empty = k - len(ranked)
         print(f"{len(ranked)} groups ({name}); error {best_err:g} "
-              f"(alpha {a:g}: negative ties inside + positive ties between)")
+              f"(alpha {a:g}: negative ties inside + positive ties between)"
+              + (f"; {empty} of the {k} groups came out empty: the best split needs fewer" if empty else ""))
         return out

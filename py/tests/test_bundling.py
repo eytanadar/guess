@@ -98,3 +98,18 @@ def test_moved_nodes_carry_their_bends_and_bundles_follow_a_drag():
     after = {x: list(p) for x, p in g.bends.items()}
     assert s.run("bundleEdges()")
     assert {x: list(p) for x, p in g.bends.items()} == after
+
+
+def test_edge_path_bundling_matches_ggraph():
+    xy = [(0, 0), (1, 0.2), (2, 0.1), (3, 0), (1.5, 1)]
+    pairs = [(0, 1), (1, 2), (2, 3), (0, 3), (0, 2), (1, 4), (3, 4), (0, 4)]
+    # R: ggraph:::path_bundle(g, data.frame(x, y), from, to, directed=NULL) on the same graph
+    # (make_graph(c(1,2, 2,3, 3,4, 1,4, 1,3, 2,5, 5,4, 1,5), directed=FALSE)), node numbers less 1
+    want = [None, None, None, [0, 1, 2, 3], [0, 1, 2], None, [3, 2, 1, 4], [0, 1, 4]]
+    assert bundling.edge_paths(xy, pairs) == want
+    rec = Recorder()
+    s = Session(rec)
+    code = ["newGraph('p')"] + [f"addNode('v{i}', x={x * 100}, y={y * 100})" for i, (x, y) in enumerate(xy)]
+    code += [f"addEdge(v{a}, v{b})" for a, b in pairs]
+    assert s.run("\n".join(code) + "\nbundleEdges(method='path')"), rec.of("error")
+    assert len(s.graph.bends) == 4

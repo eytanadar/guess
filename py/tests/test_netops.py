@@ -102,6 +102,41 @@ def test_combine_graphs():
     assert not s.run("combineGraphs('nowhere')")
 
 
+def test_combine_graphs_keeps_edge_fields():
+    s = _s()
+    graph(s, [("a", "b"), ("b", "c")])
+    assert s.run("renameGraph('one')\naddEdgeField('relation', VARCHAR, 'marriage')\nnewGraph('two')\n"
+                 "addEdgeField('relation', VARCHAR, 'business')\naddEdge(addNode('b'), addNode('c'))\n"
+                 "addEdge(g.nodes[0], addNode('d'))"), s.rec.of("error")
+    assert s.run("use('one')\ncombineGraphs('two', 'union', name='u')"), s.rec.of("error")
+    assert ev(s, "sorted((e.node1.name + e.node2.name, e.relation) for e in g.edges)") == \
+        [("ab", "marriage"), ("bc", "marriage"), ("bd", "business")]
+
+def test_join_graphs():
+    s = _s()
+    graph(s, [("a", "b"), ("b", "c")], weights=[1, 2])
+    assert s.run("renameGraph('one')\naddEdgeField('rel', VARCHAR, 'm')\nnewGraph('two')\n"
+                 "addEdgeField('weight', DOUBLE, 1.0)\naddEdgeField('rel', VARCHAR, 'b')\naddNodeField('w', INT, 7)\n"
+                 "addEdge(addNode('b'), addNode('c'), weight=5)\naddEdge(g.nodes[0], addNode('d'), weight=1)\n"
+                 "newGraph('three')\naddEdgeField('weight', DOUBLE, 1.0)\naddEdge(addNode('a'), addNode('b'), weight=4)"), \
+        s.rec.of("error")
+    edges = "sorted((e.node1.name, e.node2.name, e.weight, e.rel) for e in g.edges)"
+    # tidygraph's graph_join keeps both graphs' ties: b-c twice, each with its own fields and a tag
+    assert s.run("use('one')\njoinGraphs('two', tag='layer')"), s.rec.of("error")
+    assert ev(s, "sorted((e.node1.name, e.node2.name, e.weight, e.rel, e.layer) for e in g.edges)") == \
+        [("a", "b", 1.0, "m", "one"), ("b", "c", 2.0, "m", "one"), ("b", "c", 5.0, "b", "two"), ("b", "d", 1.0, "b", "two")]
+    assert ev(s, "sorted((n.name, n.w) for n in g.nodes)") == [("a", 7), ("b", 7), ("c", 7), ("d", 7)]
+    # bind_graphs: side by side, names that clash get the graph's name
+    assert s.run("use('one')\njoinGraphs('two', 'disjoint')"), s.rec.of("error")
+    assert ev(s, "sorted((n.name, n.graph) for n in g.nodes)") == \
+        [("a", "one"), ("b", "one"), ("b (two)", "two"), ("c", "one"), ("c (two)", "two"), ("d", "two")]
+    assert ev(s, "len(g.edges)") == 4
+    # many at once, weights added
+    assert s.run("use('one')\njoinGraphs(['two', 'three'], 'sum')"), s.rec.of("error")
+    assert ev(s, edges) == [("a", "b", 5.0, "m"), ("b", "c", 7.0, "m"), ("b", "d", 1.0, "b")]
+    assert not s.run("joinGraphs('nowhere')") and not s.run("use('one')\njoinGraphs('two', 'nope')")
+
+
 def test_edge_direction_transforms():
     s = _s()
     graph(s, [("a", "b"), ("b", "a"), ("b", "c")], directed=True, weights=[1, 3, 2])
@@ -152,6 +187,22 @@ def test_signed_clusters_find_a_planted_split():
     assert ev(s, "cl.error") == 0
     found = {nm: node(s, nm, "signed_class") for nm in groups}
     assert len({(groups[nm], found[nm]) for nm in groups}) == 3       # the same split, relabeled
+
+
+def test_signed_clusters_default_search_finds_the_optimum():
+    # two camps of 50 with a third of the ties' signs flipped: single moves alone stop at
+    # different local optima from seed to seed; the default search should not
+    s = _s()
+    rng = np.random.default_rng(3)
+    code = ["g.clear()", "addEdgeField('sign', INTEGER, 1)"] + [f"addNode('n{i}')" for i in range(100)]
+    for a in range(100):
+        for b in range(a + 1, 100):
+            if rng.random() < 0.08:
+                v = (1 if (a < 50) == (b < 50) else -1) * (-1 if rng.random() < 0.33 else 1)
+                code.append(f"addUndirectedEdge('n{a}', 'n{b}', sign={v})")
+    assert s.run("\n".join(code)), s.rec.of("error")
+    best = ev(s, "signedClusters(2, restarts=500).error")
+    assert [ev(s, f"signedClusters(2, seed={sd}).error") for sd in range(5)] == [best] * 5
 
 
 def test_main_path_variants():

@@ -470,6 +470,80 @@ def install(session):
         print(f"{fields}: {share:.0f}% of the distances' variance")
         return out
 
+    @cmd
+    def pca(data, dims=2, center=True, scale=False, name="pc"):
+        """Principal components (a singular value decomposition) of a numeric
+        table. With node fields as the columns, stores each node's scores in
+        fields pc1, pc2, ...; with your own rows (a list of lists or dicts, or
+        a dict of them by row name, such as a triadCensus of many networks)
+        returns the scores. Prints the share of variance (with
+        center=false, of the sum of squares) each component holds. Returns a
+        dict: d (singular values), explained (shares), loadings ({column:
+        [weights per component]}) and scores (per row; by row name when data
+        is a dict). Signs are set so each component's largest loading is
+        positive.
+
+        Arguments:
+            data    a list of node fields (e.g. [degree, betweenness]), or rows
+                    of numbers
+            dims    how many components to keep
+            center  true subtracts each column's mean first (PCA); false
+                    decomposes the table as it is (R's svd())
+            scale   true divides each column by its standard deviation too
+                    (a PCA of correlations)
+            name    prefix of the node fields: name1, name2, ...
+
+        Example: pca([degree, betweenness, closeness])"""
+        g = gr()
+        if isinstance(data, (str, Field)):
+            data = [data]
+        keys = list(data) if isinstance(data, dict) else None
+        rows = [data[k] for k in keys] if keys is not None else list(data)
+        if not rows:
+            raise GuessError("pca needs a table with rows")
+        nodes = None
+        if all(isinstance(x, (str, Field)) for x in rows):        # node fields as columns
+            fs = [field_of(x, (NODE,), "pca") for x in rows]
+            nodes = [v for v in g._nodes_list() if all(isinstance(f.get(v), (int, float)) for f in fs)]
+            cols = [f.name for f in fs]
+            X = np.array([[float(f.get(v)) for f in fs] for v in nodes])
+        elif all(isinstance(r, dict) for r in rows):
+            cols = list(dict.fromkeys(c for r in rows for c in r))
+            X = np.array([[float(r.get(c, 0)) for c in cols] for r in rows])
+        else:
+            X = np.array([[float(x) for x in r] for r in rows])
+            cols = [str(j + 1) for j in range(X.shape[1])]
+        if X.ndim != 2 or len(X) < 2 or not np.isfinite(X).all():
+            raise GuessError("pca needs at least two rows of finite numbers, all the same length"
+                             + (" (nodes without a number in every field are left out)" if nodes is not None else ""))
+        if center:
+            X = X - X.mean(0)
+        if scale:
+            sd = X.std(0, ddof=1)
+            if (sd == 0).any():
+                raise GuessError("pca(scale=true): a column doesn't vary: " + ", ".join(np.array(cols)[sd == 0]))
+            X = X / sd
+        U, d, Vt = np.linalg.svd(X, full_matrices=False)
+        dims = max(1, min(int(dims), len(d)))
+        flip = np.sign(Vt[np.arange(len(d)), np.abs(Vt).argmax(1)])
+        U, Vt = U * flip, Vt * flip[:, None]
+        scores = U[:, :dims] * d[:dims]
+        share = d ** 2 / (d ** 2).sum() if d.any() else d
+        print(", ".join(f"{name}{k + 1} {100 * share[k]:.1f}%" for k in range(dims))
+              + (" of the variance" if center else " of the sum of squares"))
+        out = {"d": [round(float(x), 6) for x in d], "explained": [round(float(x), 6) for x in share],
+               "loadings": {c: [round(float(Vt[k, j]), 6) for k in range(dims)] for j, c in enumerate(cols)}}
+        sc = [[float(x) for x in r] for r in scores]
+        if nodes is not None:
+            for k in range(dims):
+                f = g.addNodeField(f"{name}{k + 1}", DOUBLE, None)
+                for v, r in zip(nodes, sc):
+                    f.set(v, r[k])
+            out["scores"] = dict(zip(nodes, sc))
+        else:
+            out["scores"] = dict(zip(keys, sc)) if keys is not None else sc
+        return out
+
     # ---- geography -----------------------------------------------------------------
     @cmd
     def geoVectors(edges=None, lat=None, lon=None):

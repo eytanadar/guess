@@ -137,6 +137,31 @@ def test_ordinal_model_and_diagnostics_match_r():
     assert abs(out["cov"]["PSAB-BA"]["PSAB-BA"] - 0.265882 ** 2) < 1e-4
 
 
+def test_matched_flags_match_r():
+    # R: rem.dyad(el, 8, effects=c("CovInt", "PSAB-BA", "PSAB-BY", "PSAB-AY", "RRecSnd", "RSndSnd", "NTDegRec"),
+    # covar=list(CovInt=x), fit.method="MLE")$predicted.match, each event's row as 2 sender + receiver
+    want = ("10200000200003000300003300000020300031000000330032100230020210300010001303000101002032130221"
+            "0020323000000003100103030003010001020000300300000000003012")
+    s = _session()
+    out = val(s, 'relationalEvents(ev, stats=["CovInt(x)", "PSAB-BA", "PSAB-BY", "PSAB-AY", "RRecSnd", '
+                 '"RSndSnd", "NTDegRec"])')
+    assert "".join(str(2 * a + b) for a, b in out["matched"]) == want
+
+
+def test_posterior_mode_matches_r(monkeypatch):
+    # R: rem.dyad(el, 8, effects=c("CovSnd", "RRecSnd", "PSAB-BA"), covar=list(CovSnd=x), prior.scale=1)$coef
+    # (RRecSnd, CovSnd, PSAB-BA; fit.method="BPM"); with the default scale 100 the mode is the MLE to R's optimizer's tolerance
+    s = _session()
+    q = 'relationalEvents(ev, stats=["CovSnd(x)", "RRecSnd", "PSAB-BA"], method="bpm")'
+    mle = val(s, q.replace(', method="bpm"', ""))["coefficients"]
+    assert all(abs(c["coef"] - mle[t]["coef"]) < 1e-3 for t, c in val(s, q)["coefficients"].items())
+    prior = relevents._prior
+    monkeypatch.setattr(relevents, "_prior", lambda f: prior(f, scale=1.0))
+    got = val(s, q)["coefficients"]
+    assert [got[t]["coef"] for t in ("RRecSnd", "CovSnd(x)", "PSAB-BA")] == pytest.approx(
+        [1.7252739, 1.5660270, 1.0040812], abs=1e-3)
+
+
 def test_temporal_model_matches_r():
     # the Class workshop's shape: an intercept, a sender covariate, recency, AB-BA
     s = _session()

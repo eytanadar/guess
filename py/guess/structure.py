@@ -773,7 +773,7 @@ def install(session):
             if G.number_of_edges() == 0:
                 raise GuessError("no edges")
             return float(nx.degree_assortativity_coefficient(G))
-        f = _node_field(field)
+        f = _node_field(field, "assortativity")
         vals = {n: f.get(n) for n in G}
         G.remove_nodes_from([n for n, v in vals.items() if v is None])
         if G.number_of_edges() == 0:
@@ -788,10 +788,10 @@ def install(session):
             return float(nx.numeric_assortativity_coefficient(G, "v"))
         return float(nx.attribute_assortativity_coefficient(G, "v"))
 
-    def _node_field(f):
-        f = field(f, "assortativity")
+    def _node_field(f, cmd_name):
+        f = field(f, cmd_name)
         if f.kind != NODE:
-            raise GuessError("needs a node field")
+            raise GuessError(f"{cmd_name} needs a node field")
         return f
 
     @cmd
@@ -805,7 +805,7 @@ def install(session):
             field  the node field (e.g. dept)
             show   true prints the counts as a table (with many values, only
                    the 20 most common)"""
-        f = _node_field(field)
+        f = _node_field(field, "mixingMatrix")
         counts = defaultdict(Counter)
         between = defaultdict(list)                   # (a, b) -> the edges counted in that cell
         for e in g()._edges_list():
@@ -843,7 +843,7 @@ def install(session):
     }
 
     @cmd
-    def triadCensus(show=True, method="batagelj", panel=False, side="right", trials=0, null="degree", seed=0):
+    def triadCensus(show=True, method="batagelj", panel=False, side="right", trials=0, null="degree", seed=0, by=None):
         """Counts the 16 kinds of directed triads (Holland and Leinhardt): how
         often three nodes form a cycle, a transitive triple, a star and so on.
         Undirected edges count as mutual. Returns {type: count}, or with trials
@@ -874,7 +874,24 @@ def install(session):
                     pairs, so in a graph with many of them every type with one
                     looks common; "man" keeps the numbers of mutual, one-way
                     and empty pairs instead (U|MAN), but not degrees
-            seed    random seed for the random graphs"""
+            seed    random seed for the random graphs
+            by      a node field (e.g. dept): splits each type by the values
+                    of its three nodes, as netUtils' triad_census_attr:
+                    returns {"T021D-112": count, ...} with every possible
+                    class, the values listed by the nodes' places in the
+                    triad (for 021D the sender, then the two receivers);
+                    show prints the classes that occur. Not with panel or
+                    trials. Time grows with the sum of squared degrees"""
+        if by is not None:
+            if panel or trials:
+                raise GuessError("triadCensus(by=...) doesn't take panel or trials")
+            from .cohesion import triad_census_by
+            by = _node_field(by, "triadCensus")
+            out = triad_census_by(g(), by)
+            if show:
+                session.say_table(["class", "count"], [[k, v] for k, v in out.items() if v],
+                                  ann=f"triad census by {by.name}")
+            return out
         method, null = str(method).lower(), str(null).lower()
         if method not in ("batagelj", "networkx"):
             raise GuessError('triadCensus: method should be "batagelj" or "networkx"')
@@ -1138,12 +1155,24 @@ def install(session):
         return float(nx.reciprocity(G))
 
     @cmd
-    def dyadCensus():
+    def dyadCensus(by=None):
         """Counts the pairs of nodes tied both ways (mutual), one way
         (asymmetric) and not at all (null), as sna's dyad.census; an
         undirected edge counts as a mutual pair. Returns {"mutual",
-        "asymmetric", "null"}."""
-        from .cohesion import dyad_census
+        "asymmetric", "null"}.
+
+        Arguments:
+            by  a node field (e.g. dept): counts per pair of its values
+                instead, as netUtils' dyad_census_attr: a table with a row
+                per pair from <= to, holding asym_ab (one-way ties from ->
+                to), asym_ba (to -> from; empty within a group), sym
+                (mutual pairs) and null
+
+        Example: dyadCensus(by=dept)"""
+        from .cohesion import dyad_census, dyad_census_by
+        if by is not None:
+            from .outformats import Formatted, to_format
+            return Formatted(dyad_census_by(g(), _node_field(by, "dyadCensus")), to_format(session, "table"))
         m, a, n = dyad_census(g())
         return {"mutual": m, "asymmetric": a, "null": n}
 

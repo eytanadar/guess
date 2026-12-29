@@ -65,7 +65,7 @@ _LOADERS = [(".gdf", "makeFromGDF"), (".gexf", "makeFromGEXF"), (".graphml", "ma
             (".ttl", "makeFromRDF"), (".nt", "makeFromRDF"), (".n3", "makeFromRDF"), (".rdf", "makeFromRDF"),
             (".owl", "makeFromRDF"),
             (".sif", "makeFromSIF"), (".nnf", "makeFromNNF"), (".cyjs", "makeFromCYJS"), (".json", "makeFromJSON"),
-            (".bib", "makeFromBibTeX"), (".tgf", "makeFromTGF"), (".vna", "makeFromVNA"), (".gephi", "makeFromGephi"), (".tlp", "makeFromTLP"),
+            (".bib", "makeFromBibTeX"), (".tgf", "makeFromTGF"), (".lgl", "makeFromLGL"), (".dimacs", "makeFromDIMACS"), (".vna", "makeFromVNA"), (".gephi", "makeFromGephi"), (".tlp", "makeFromTLP"),
             (".cx", "makeFromCX"), (".cx2", "makeFromCX"), (".xgmml", "makeFromXGMML"),
             (".guess", "makeFromSession"), (".py", "execfile"),
             (".mitab", "makeFromMITAB"), (".psimitab", "makeFromMITAB"), (".mif", "makeFromPSIMI"),

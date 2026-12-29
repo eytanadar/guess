@@ -166,14 +166,18 @@ def install(session):
 
     @cmd
     def bundleEdges(field=None, strength=0.85, method=None, neighbors=10, angleStrength=1.2,
-                    stiffness=0.1, compatibility=0.6, cycles=6):
+                    stiffness=0.1, compatibility=0.6, cycles=6, distortion=2.0):
         """Bundle edges that run alike, so the main flows stand out of a
-        hairball. Layouts and removeBundles() straighten them again. Three
+        hairball. Layouts and removeBundles() straighten them again. Four
         methods:
           bundleEdges()                 MINGLE (multilevel, saves "ink"): fast,
                                         tree-like bundles; good for large graphs
           bundleEdges(method="fdeb")    force-directed edge bundling: smooth,
                                         organic curves; up to a few thousand edges
+          bundleEdges(method="path")    edge-path bundling (Wallinger et al.
+                                        2022): an edge follows a path of other
+                                        edges between its ends, so a bundle
+                                        never suggests a tie that isn't there
           bundleEdges(louvain_class)    through the centers of the groups of a
                                         node field
 
@@ -182,20 +186,22 @@ def install(session):
                            its groups (default: a geometric method)
             strength       0 to 1: how far to pull toward the bundles (0 =
                            straight lines)
-            method         "mingle" or "fdeb" (default: "mingle" when no field
-                           is given)
+            method         "mingle", "fdeb" or "path" (default: "mingle" when
+                           no field is given)
             neighbors      MINGLE: how many edges each is compared with
             angleStrength  MINGLE: higher allows sharper turns
             stiffness      FDEB: the stiffness of each edge
             compatibility  FDEB: 0 to 1, how alike edges must be to attract
-            cycles         FDEB: how many rounds of refinement"""
+            cycles         FDEB: how many rounds of refinement
+            distortion     path: how much longer than the edge its path may
+                           be (2: twice as long)"""
         session.view.routing = None           # bundles replace routeEdges' routes
-        _bundle_now(field, strength, method, neighbors, angleStrength, stiffness, compatibility, cycles)
+        _bundle_now(field, strength, method, neighbors, angleStrength, stiffness, compatibility, cycles, distortion)
         # dragging a node bundles again when that's quick (MINGLE: about 0.5 s for 1,500 edges; FDEB is slower)
         quick = field is not None and method is None or len(g._edges_list()) <= (500 if method == "fdeb" else 2000)
         session.view.routing = {"method": "bundle", "live": quick,
                                 "args": [getattr(field, "name", field), strength, method, neighbors,
-                                         angleStrength, stiffness, compatibility, cycles]}
+                                         angleStrength, stiffness, compatibility, cycles, distortion]}
 
     def live_rebundle():
         """After nodes move (a drag ends): bundle again as bundleEdges() was called."""
@@ -206,12 +212,15 @@ def install(session):
         session.view.routing = routing
     session._live_rebundle = live_rebundle
 
-    def _bundle_now(field, strength, method, neighbors, angleStrength, stiffness, compatibility, cycles):
+    def _bundle_now(field, strength, method, neighbors, angleStrength, stiffness, compatibility, cycles, distortion=2.0):
         beta = min(max(float(strength), 0.0), 1.0)
         if field is None or method is not None:
             m = str(method or "mingle").lower()
-            if m not in ("mingle", "fdeb"):
-                raise GuessError('method should be "mingle" or "fdeb" (or give a field to bundle by groups)')
+            if m not in ("mingle", "fdeb", "path"):
+                raise GuessError('method should be "mingle", "fdeb" or "path" (or give a field to bundle by groups)')
+            if m == "path":
+                _bundle_paths(beta, float(distortion))
+                return
             _bundle_geometric(m, beta, neighbors=int(neighbors), angle_strength=float(angleStrength),
                               stiffness=float(stiffness), threshold=float(compatibility), cycles=int(cycles))
             return
@@ -239,6 +248,18 @@ def install(session):
             g.set_bends(e, _bspline(ctrl, 14)[1:-1])
             n_bundled += 1
         note(f"bundled {n_bundled} edges between {len(cent)} groups")
+
+    def _bundle_paths(beta, distortion):
+        from . import bundling
+        nodes, es = g._nodes_list(), g._edges_list()
+        ix = {n._id: k for k, n in enumerate(nodes)}
+        xy = [(_c(n, "x"), _c(n, "y")) for n in nodes]
+        paths = bundling.edge_paths(xy, [(ix[e._n1._id], ix[e._n2._id]) for e in es],
+                                    directed=any(e._directed for e in es), distortion=distortion)
+        for e, path in zip(es, paths):
+            pts = None if path is None else _toward_chord(_bspline([xy[k] for k in path], 8 * len(path)), beta)[1:-1]
+            g.set_bends(e, pts or None)
+        note(f"bundled {sum(p is not None for p in paths)} of {len(es)} edges along paths (edge-path bundling)")
 
     def _bundle_geometric(method, beta, **opts):
         from . import bundling

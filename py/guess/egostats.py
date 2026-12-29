@@ -166,7 +166,7 @@ def install(session):
         return list(dict.fromkeys(out))
 
     @cmd
-    def centralization(field="degree"):
+    def centralization(field="degree", normalize="freeman"):
         """Freeman's (1979) centralization of the whole graph: how far the most
         central node stands above all the others, sum(max - value) over the nodes,
         divided by the largest that sum can be on any graph of this size (reached
@@ -176,7 +176,8 @@ def install(session):
             centralization(betweenness)
             centralization(closeness)
             centralization(eigenvector)
-        indegree and outdegree use the directed maximum (n-1)^2. Weighted degree is
+        indegree and outdegree use the directed maximum (n-1)^2, degree on a
+        directed graph (in + out) 2(n-1)(n-2). Weighted degree is
         measured against the same total weight T on a star: instrength and
         outstrength against (n-1) x T (one node receives, or sends, everything;
         (n-2) x T as for strength when no edge is directed), strength against
@@ -185,10 +186,28 @@ def install(session):
         does).
 
         Arguments:
-            field  the numeric node field to measure, e.g. degree, betweenness,
-                   closeness, eigenvector, indegree, strength"""
+            field      the numeric node field to measure, e.g. degree,
+                       betweenness, closeness, eigenvector, indegree, strength
+            normalize  which maximum degree and eigenvector are divided by
+                       (betweenness and closeness are the same in all three):
+                         "freeman"  the default: the largest value a graph of
+                                    this size can reach (degree as sna and
+                                    igraph's centr_degree(loops=FALSE);
+                                    eigenvector of unit length against a star)
+                         "igraph"   igraph's defaults: degree counts a self
+                                    loop on every node (centr_degree, n(n-1));
+                                    eigenvector scaled to max 1, against n-2
+                                    (n-1 directed) (centr_eigen)
+                         "sna"      sna's centralization(): degree as
+                                    "freeman"; eigenvector of unit length
+                                    against (n-2)/sqrt(2) (n-1 directed)
+
+        Example:  centralization(eigenvector, normalize="igraph")"""
         gr = g()
         f = as_field(gr, field, "centralization", (NODE,))
+        normalize = str(normalize).lower()
+        if normalize not in ("freeman", "igraph", "sna"):
+            raise GuessError('normalize should be "freeman", "igraph" or "sna"')
         nodes = gr._nodes_list()
         n = len(nodes)
         if n < 3:
@@ -196,14 +215,19 @@ def install(session):
         x = np.array([float(f.get(v) or 0.0) for v in nodes])
         directed = any(e._directed for e in gr._edges_list())
         if f.name == "eigenvector":
-            x = x / (np.linalg.norm(x) or 1.0)
-        star = {"degree": (n - 1) * (n - 2), "totaldegree": (n - 1) * (n - 2),
-                "indegree": (n - 1) ** 2 if directed else (n - 1) * (n - 2),
-                "outdegree": (n - 1) ** 2 if directed else (n - 1) * (n - 2),
+            x = x / ((x.max() if normalize == "igraph" else np.linalg.norm(x)) or 1.0)
+        loops = normalize == "igraph"
+        one_way = n * (n - 1) if loops else (n - 1) ** 2 if directed else (n - 1) * (n - 2)
+        both = (2 * (n - 1) ** 2 if loops else 2 * (n - 1) * (n - 2)) if directed else \
+            n * (n - 1) if loops else (n - 1) * (n - 2)
+        eigen = {"freeman": (n - 1 - math.sqrt(n - 1)) / math.sqrt(2),
+                 "igraph": n - 1 if directed else n - 2,
+                 "sna": n - 1 if directed else (n - 2) / math.sqrt(2)}[normalize]
+        star = {"degree": both, "totaldegree": both, "indegree": one_way, "outdegree": one_way,
                 # raw betweenness: the star center lies on all (n-1)(n-2)/2 pairs (twice that directed)
                 "betweenness": (n - 1) ** 2 * (n - 2) / (1 if directed else 2),
                 "closeness": (n - 1) * (n - 2) / (2 * n - 3),
-                "eigenvector": (n - 1 - math.sqrt(n - 1)) / math.sqrt(2),
+                "eigenvector": eigen,
                 # T = total edge weight: sum(x) for in/out strength, sum(x)/2 for strength (each edge counts twice)
                 "instrength": (n - 1 if directed else (n - 2) / 2) * x.sum(),
                 "outstrength": (n - 1 if directed else (n - 2) / 2) * x.sum(),
@@ -426,7 +450,8 @@ def install(session):
           reach_eff   nodes within two steps / size (new contacts per direct one)
         With a field, the alters' composition: a count per value (n:value) and
         share (p:value), heterogeneity (Blau 1 - sum p^2), iqv (Blau scaled to
-        0..1 by the field's number of values), same (share of alters with ego's
+        0..1 by the field's number of values), diversity (Shannon's -sum p ln p,
+        as egor's alts_diversity_entropy), same (share of alters with ego's
         value) and ei (E-I for ego: (different - same) / size). For a numeric
         field instead: alter_mean and absdiff (mean |ego - alter|). Returns the
         table.
@@ -476,6 +501,7 @@ def install(session):
                 blau = 1 - sum((c / known) ** 2 for c in cnt.values()) if known else None
                 row["heterogeneity"] = blau
                 row["iqv"] = blau / (1 - 1 / len(values)) if blau is not None and len(values) > 1 else None
+                row["diversity"] = abs(sum(c / known * math.log(c / known) for c in cnt.values())) if known else None   # abs: no -0.0
                 same = cnt.get(f.get(ego), 0)
                 row["same"] = same / known if known else None
                 row["ei"] = (known - 2 * same) / known if known else None

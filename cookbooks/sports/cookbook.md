@@ -461,7 +461,7 @@ for r in csv.DictReader(open("premier-league-2017-18.csv")):
     else:
         winner, loser = (home, away) if hg > ag else (away, home)
         winner.points += 3
-        addDirectedEdge(loser, winner, weight=abs(hg - ag))
+        (loser +> winner).set(weight=abs(hg - ag))
 simplify()
 rankNodes(endorsements=True)
 highest(points, 20) >> table(points, pagerank, rank)

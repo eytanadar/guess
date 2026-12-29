@@ -2,6 +2,7 @@
 
     dominance()        which nodes dominate which; fields dominates, dominated_by
     rankIntervals()    the best, worst and expected rank each node can have
+    rankProbabilities() the chance of each rank
 
 u is dominated by v when every neighbour of u (other than v) is also a
 neighbour of v: N(u) is a subset of N[v], v's neighbourhood including v.
@@ -46,11 +47,12 @@ def inclusion(gr):
     return nodes, D
 
 
-def exact_ranks(S, size=None):
+def exact_ranks(S, size=None, dist=False):
     """Mean position (1 = top) of each node over all linear extensions of the strict
     order S, counted over the sets of nodes that can fill the top places: 2^n states.
     With size, node v stands for a block of size[v] tied nodes and the result is
-    the mean position of its block's first place."""
+    the mean position of its block's first place. dist=True also returns P[v, k], the
+    share of extensions where v's block starts at place k + 1."""
     n = len(S)
     size = [1] * n if size is None else [int(x) for x in size]
     above = [sum(1 << w for w in np.nonzero(S[v])[0].tolist()) for v in range(n)]
@@ -67,28 +69,30 @@ def exact_ranks(S, size=None):
                     top[m | 1 << v] += top[m]
     rest = [0] * (full + 1)                          # ways to rank everything outside S below it
     rest[full] = 1
-    mean = [0] * n
+    start = [[0] * wt[full] for _ in range(n)]       # extensions with v's block at place k + 1
     for m in range(full - 1, -1, -1):
         if top[m]:
-            k = wt[m] + 1
             for v in range(n):
                 if not m >> v & 1 and above[v] & m == above[v]:
                     rest[m] += rest[m | 1 << v]
-                    mean[v] += top[m] * rest[m | 1 << v] * k
-    return np.array([x / rest[0] for x in mean])
+                    start[v][wt[m]] += top[m] * rest[m | 1 << v]
+    P = np.array([[x / rest[0] for x in row] for row in start])
+    mean = P @ np.arange(1, wt[full] + 1)
+    return (mean, P) if dist else mean
 
 
-def sample_ranks(S, samples, seed, thin=10, size=None):
+def sample_ranks(S, samples, seed, thin=10, size=None, dist=False):
     """Mean position (1 = top) of each node over linear extensions of the strict
     order S (S[u, v]: u below v), from a lazy adjacent-swap chain: one sample every
     `thin` sweeps of n proposed swaps, after `samples` // 10 such rounds of burn-in.
-    size as in exact_ranks."""
+    size and dist as in exact_ranks."""
     n = len(S)
     size = np.ones(n) if size is None else np.asarray(size, float)
     rng = np.random.default_rng(seed)
     above = S.sum(1)
     order = list(np.lexsort((rng.random(n), above)))  # fewer nodes above first: a valid ranking
     total = np.zeros(n)
+    hist = np.zeros((n, int(size.sum())))
     burn = max(1, samples // 10)
     for sweep in range(burn + samples):
         for i, flip in zip(rng.integers(0, n - 1, n * thin).tolist(), (rng.random(n * thin) < 0.5).tolist()):
@@ -98,7 +102,28 @@ def sample_ranks(S, samples, seed, thin=10, size=None):
         if sweep >= burn:
             ahead = np.cumsum(size[order]) - size[order]     # places taken by the blocks above
             total[order] += ahead
-    return total / samples + 1
+            hist[order, ahead.astype(int)] += 1
+    return (total / samples + 1, hist / samples) if dist else total / samples + 1
+
+
+def class_ranks(D, S, samples, seed):
+    """(mean rank, P[v, r] = chance of rank r + 1) per node. Tied nodes score alike under
+    every such index: rank their classes, each a block of places, with a member equally
+    likely at any place of its block (so it gets the block's middle on average)."""
+    eq = D & D.T
+    np.fill_diagonal(eq, True)
+    cls = np.argmax(eq, 1)                                   # first node of each class
+    reps, of, size = np.unique(cls, return_inverse=True, return_counts=True)
+    Sq = S[np.ix_(reps, reps)]
+    mq, Pq = (exact_ranks(Sq, size, dist=True) if len(reps) <= EXACT
+              else sample_ranks(Sq, int(samples), seed, size=size, dist=True))
+    n = len(D)
+    P = np.zeros((n, n))
+    for v in range(n):
+        s = size[of[v]]
+        for k in np.nonzero(Pq[of[v]])[0]:
+            P[v, k:k + s] += Pq[of[v], k] / s
+    return mq[of] + (size[of] - 1) / 2, P
 
 
 def install(session):
@@ -186,16 +211,7 @@ def install(session):
         if expected:
             if int(samples) < 1:
                 raise GuessError("samples should be at least 1")
-            # tied nodes score alike under every such index: rank their classes, each a
-            # block of places, then give a member the middle of its block
-            eq = D & D.T
-            np.fill_diagonal(eq, True)
-            cls = np.argmax(eq, 1)                                   # first node of each class
-            reps, of, size = np.unique(cls, return_inverse=True, return_counts=True)
-            Sq = S[np.ix_(reps, reps)]
-            mq = (exact_ranks(Sq, size) if len(reps) <= EXACT
-                  else sample_ranks(Sq, int(samples), seed, size=size))
-            mean = mq[of] + (size[of] - 1) / 2
+            mean = class_ranks(D, S, samples, seed)[0]
             fe = gr.addNodeField("rank_expected", DOUBLE, None)
             for k, x in enumerate(nodes):
                 fe.set(x, round(float(mean[k]), 2))
@@ -206,3 +222,33 @@ def install(session):
         order = sorted(range(n), key=lambda k: (mean[k] if mean is not None else 0, best[k], worst[k]))[:max(1, int(count))]
         return table([{"node": nodes[k], "best": int(best[k]), "worst": int(worst[k]),
                        **({"expected": round(float(mean[k]), 2)} if mean is not None else {})} for k in order])
+
+    @cmd
+    def rankProbabilities(count=10):
+        """The chance of each rank (1 = most central) for every node, over all
+        rankings consistent with neighbourhood inclusion (see dominance(),
+        rankIntervals()), each equally likely: netrankr's exact_rank_prob
+        (Schoch and Brandes 2016; De Loof, De Meyer and De Baets 2006).
+        Stores `rank_top`, the chance of being ranked first, and
+        `rank_expected`, and returns a table of the nodes by expected rank
+        with a column per rank. Counted exactly up to 16 distinct positions;
+        above that estimated from rankIntervals' Markov chain (1000 draws,
+        seed 0).
+
+        Arguments:
+            count  how many nodes the returned table shows (default 10)
+
+        Example: rankProbabilities(), then colorize(rank_top)"""
+        gr, nodes, D, S = relation()
+        n = len(nodes)
+        if n > 200:
+            raise GuessError(f"rankProbabilities gives a row of {n} chances per node; it takes up to 200 nodes")
+        mean, P = class_ranks(D, S, 1000, 0)
+        ft = gr.addNodeField("rank_top", DOUBLE, None)
+        fe = gr.addNodeField("rank_expected", DOUBLE, None)
+        for k, x in enumerate(nodes):
+            ft.set(x, round(float(P[k, 0]), 4))
+            fe.set(x, round(float(mean[k]), 2))
+        order = sorted(range(n), key=lambda k: (mean[k], nodes[k]._name))[:max(1, int(count))]
+        return table([{"node": nodes[k], "expected": round(float(mean[k]), 2),
+                       **{str(r + 1): round(float(P[k, r]), 3) for r in range(n)}} for k in order])

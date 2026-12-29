@@ -1,4 +1,5 @@
 """Graph algorithms backed by networkx (available in Pyodide via loadPackage)."""
+import inspect
 import random
 
 from .model import scatter_position, INT, GSet, GuessError, note
@@ -223,15 +224,19 @@ def install(session):
             g.addNodeField("gy", INT, 0)
 
     def gen(name, doc, build):
-        def fn(*args, seed=0):
+        def fn(*args, seed=0, **kw):
             # seeded by default (seed=None for a different graph each time): networkx's generators draw
             # from Python's random module, so the same arguments give the same graph everywhere
             nx = _nx()
+            try:
+                inspect.signature(build).bind(nx, *args, **kw)
+            except TypeError:
+                raise GuessError("usage: " + doc.split(":")[0]) from None
             state = random.getstate()
             if seed is not None:
                 random.seed(seed)
             try:
-                G = build(nx, *args)
+                G = build(nx, *args, **kw)
             finally:
                 if seed is not None:
                     random.setstate(state)
@@ -247,9 +252,12 @@ def install(session):
     gen("makeSimpleDirectedRandom", "makeSimpleDirectedRandom(nodes, edges): uniform random directed graph.",
         lambda nx, n, m: _igraph_or(lambda ig: ig.Graph.Erdos_Renyi(int(n), m=int(m), directed=True),
                                     lambda: nx.gnm_random_graph(int(n), int(m), directed=True)))
-    gen("makeErdosRenyiRandom", "makeErdosRenyiRandom(nodes, p): each edge present with probability p.",
-        lambda nx, n, p: _igraph_or(lambda ig: ig.Graph.Erdos_Renyi(int(n), float(p)),
-                                    lambda: nx.gnp_random_graph(int(n), float(p))))
+    gen("makeErdosRenyiRandom", "makeErdosRenyiRandom(nodes, p, directed=false): each edge present with "
+        "probability p, G(n, p); directed=true draws each ordered pair (a -> b) on its own, as R's "
+        "sample_gnp(directed=TRUE).",
+        lambda nx, n, p, directed=False: _igraph_or(
+            lambda ig: ig.Graph.Erdos_Renyi(int(n), float(p), directed=bool(directed)),
+            lambda: nx.gnp_random_graph(int(n), float(p), directed=bool(directed))))
     gen("makeBarabasiAlbertRandom",
         "makeBarabasiAlbertRandom(vert, edges, evolve): preferential attachment; starts from "
         "`vert` nodes and adds `evolve` nodes with `edges` edges each. The field `born` records the "
@@ -262,7 +270,8 @@ def install(session):
         "connected (networkx's barabasi_albert_graph starts from a star instead: `edges` * (edges - 1) / 2 "
         "fewer edges). The field `born` records the step each node and edge arrived (0 for the clique). "
         "makeBarabasiAlbertRandom is the original GUESS generator (degree + 1, from isolated seeds, as "
-        "R's sample_pa).",
+        "R's sample_pa with directed=FALSE). For directed preferential attachment (sample_pa's default) "
+        "use makePriceModel(n, c=edges, a=1).",
         lambda nx, n, m: _born(nx.barabasi_albert_graph(int(n), int(m), initial_graph=nx.complete_graph(int(m) + 1)),
                                int(m)))
     gen("makeKleinbergRandom",

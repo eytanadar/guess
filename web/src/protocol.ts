@@ -306,6 +306,9 @@ export interface ChartMsg {
   scatter?: boolean;
   /** log axes (line charts: either; bar and distrib charts: logY) */
   logX?: boolean; logY?: boolean; horizontal?: boolean;
+  /** bar charts (plotHistogram(mark=)): a dashed line at a value, at = its place in bins
+   *  (bin i spans i..i+1), with its label */
+  mark?: { at: number; label: string };
   /** line charts: a dot at each point */
   dots?: boolean;
   /** line charts: no series key (plotSpells: a series per spell, named by its element) */
@@ -401,6 +404,8 @@ export type FromWorker =
   | { type: "install"; name: string }
   /** the session's graphs (tabs above the graph when there are several) */
   | { type: "graphs"; names: string[]; current: string }
+  /** colorNames(): the names the console shows swatches for changed */
+  | { type: "colorNames"; colors: Record<string, string> }
   /** fields: show only these columns (freq >> table(docked=true)) */
   | { type: "table"; kind: "n" | "e"; ids: number[] | null; fields?: string[] }
   | { type: "center"; nodes: number[]; edges: number[] }

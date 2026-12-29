@@ -494,7 +494,8 @@ def install(session):
         citation made by a random earlier paper, otherwise pick a paper
         uniformly. Edges point from citing to cited. The field `born` gives
         each node's and edge's arrival step (paper k arrives at step k), so
-        revealUpTo(step) replays the growth.
+        revealUpTo(step) replays the growth. This is directed preferential
+        attachment: R's sample_pa(n, m) is makePriceModel(n, c=m, a=1).
 
         Arguments:
             n       how many papers (nodes)
@@ -563,6 +564,42 @@ def install(session):
         rnd = _r.Random(seed)
         edges = [(i, j) for i in range(n) for j in range(i + 1, n) if rnd.random() < P[block[i]][block[j]]]
         _build(n, edges, False, {"block": (INTEGER, block)}, {}, "makeBlockModel", layout)
+
+    def makeIslands(islands, size, p_in, between, seed=0, layout=True):
+        """Replace the graph with islands: equal groups, each a random graph
+        with tie probability p_in, and between every two islands exactly
+        `between` ties joining random members (R's sample_islands). The node
+        field `island` gives each node's island (0, 1, ...). makeBlockModel
+        is the version with a tie probability between groups instead.
+
+        Arguments:
+            islands  how many islands
+            size     nodes per island
+            p_in     the probability of a tie inside an island
+            between  ties between each pair of islands
+            seed     random seed
+            layout   false skips laying out the new network
+
+        Example: makeIslands(4, 12, 0.8, 4)"""
+        import numpy as np
+        k, sz, between = int(islands), int(size), int(between)
+        if k < 1 or sz < 1:
+            raise GuessError("makeIslands: need at least 1 island of at least 1 node")
+        if not 0 <= float(p_in) <= 1:
+            raise GuessError("makeIslands: p_in is a probability, between 0 and 1")
+        if not 0 <= between <= sz * sz:
+            raise GuessError(f"makeIslands: between should be 0 to {sz * sz} (size x size)")
+        rng = np.random.default_rng(seed)
+        iu, ju = np.triu_indices(sz, 1)
+        edges = []
+        for a in range(k):
+            keep = rng.random(len(iu)) < float(p_in)
+            edges += [(a * sz + i, a * sz + j) for i, j in zip(iu[keep].tolist(), ju[keep].tolist())]
+            for b in range(a + 1, k):
+                for c in rng.choice(sz * sz, between, replace=False).tolist():
+                    edges.append((a * sz + c // sz, b * sz + c % sz))
+        _build(k * sz, edges, False, {"island": (INTEGER, [i // sz for i in range(k * sz)])}, {},
+               "makeIslands", layout)
 
     def makeGrowingNetwork(n, m=2, gamma=1.0, a=1.0, extra=0.0, remove=0.0, seed=0, layout=True):
         """Replace the graph with an undirected network grown one node at a
@@ -1019,7 +1056,7 @@ def install(session):
                {"community": (INTEGER, [cid[v] for v in order])}, {}, "makeLFR", layout)
         print(f"  {len(comms)} planted communities (field community), mixing mu = {float(mu):g}")
 
-    def corePeriphery(name="core"):
+    def corePeriphery(name="core", method="flip"):
         """corePeriphery() splits the nodes into a densely connected core and a
         periphery that links to the core but hardly to itself (Newman, Networks,
         section 14.7.3; Borgatti and Everett's discrete model): the split that
@@ -1029,7 +1066,19 @@ def install(session):
         pattern). Direction is ignored.
 
         Arguments:
-            name  the node field set to 1 in the core, 0 outside"""
+            name    the node field set to 1 in the core, 0 outside
+            method  "flip" (the pattern above: start from the top nodes by
+                    degree, then flip single nodes while the fit improves).
+                    The others use netUtils' pattern, where core-periphery
+                    pairs don't count either way, only that the core is
+                    complete and the periphery empty: "degree" (rk1_dc) and
+                    "eigenvector" (rk1_ec) try every cut of the nodes by
+                    degree or eigenvector centrality and keep the best;
+                    "search" starts from the better of those two and flips
+                    single nodes while the fit improves (in place of
+                    netUtils' genetic algorithm, GA)
+
+        Example: corePeriphery(method="search").fit"""
         import numpy as np
         nodes, nbrs = _adjacency_lists()
         n = len(nodes)
@@ -1042,22 +1091,49 @@ def install(session):
                     A[i, j] = A[j, i] = 1.0
         iu = np.triu_indices(n, 1)
         a = A[iu]
+        method = str(method).lower()
+        if method not in ("flip", "degree", "eigenvector", "search"):
+            raise GuessError('corePeriphery method should be "flip", "degree", "eigenvector" or "search"')
 
         def fit(core):
-            ideal = (core[:, None] | core[None, :]).astype(float)[iu]
-            if ideal.std() == 0 or a.std() == 0:
+            if method == "flip":
+                ideal = (core[:, None] | core[None, :]).astype(float)[iu]
+                x = a
+            else:                                      # netUtils: core-periphery pairs left out
+                c = core[iu[0]]
+                keep = c == core[iu[1]]
+                ideal, x = c[keep].astype(float), a[keep]
+            if ideal.std() == 0 or x.std() == 0:
                 return -1.0
-            return float(np.corrcoef(a, ideal)[0, 1])
+            return float(np.corrcoef(x, ideal)[0, 1])
+
+        def cuts(score):                               # every threshold, first-seen order, as netUtils
+            best_core, best = None, -2.0
+            for t in dict.fromkeys(score.tolist()):
+                core = score >= t
+                f = fit(core) if core.sum() > 1 else -2.0
+                if f > best:
+                    best, best_core = f, core
+            return best_core, best
         deg = A.sum(1)
-        best_core, best = None, -2.0
-        for size in range(1, n):                       # start from the top nodes by degree, then refine
-            core = np.zeros(n, bool)
-            core[np.argsort(-deg)[:size]] = True
-            f = fit(core)
-            if f > best:
-                best, best_core = f, core
+        if method == "flip":
+            best_core, best = None, -2.0
+            for size in range(1, n):                   # start from the top nodes by degree, then refine
+                core = np.zeros(n, bool)
+                core[np.argsort(-deg)[:size]] = True
+                f = fit(core)
+                if f > best:
+                    best, best_core = f, core
+        else:
+            vals, vecs = np.linalg.eigh(A)
+            ev = np.abs(vecs[:, -1])
+            ev = np.round(ev / ev.max(), 8) if ev.max() > 0 else ev
+            best_core, best = max([cuts(deg)] * (method != "eigenvector") + [cuts(ev)] * (method != "degree"),
+                                  key=lambda r: r[1])
+            if best_core is None:
+                raise GuessError("corePeriphery found no split with a core of two or more nodes")
         core = best_core.copy()
-        improved = True
+        improved = method in ("flip", "search")
         while improved:                                # single-node flips while they help
             improved = False
             for i in np.argsort(-deg):
@@ -1112,6 +1188,6 @@ def install(session):
         return f
 
     for fn in (katzCentrality, structuralBalance, kComponents, bowTie, fitPowerLaw, makeConfigurationModel,
-               makeExpectedDegree, makePriceModel, makeBlockModel, makeGrowingNetwork, makeCopyingModel,
+               makeExpectedDegree, makePriceModel, makeBlockModel, makeIslands, makeGrowingNetwork, makeCopyingModel,
                sbmClusters, makeLFR, corePeriphery, rankNodes):
         reg(fn.__name__, fn)

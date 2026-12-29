@@ -4469,6 +4469,94 @@ def _autocorr(x):
     return (rho[0] if rho else 0.0), n / (1 + 2 * s) if s > 0 else float(n)
 
 
+def _acf(x, lag):
+    """The autocorrelation of a chain at lag (as R's acf: mean removed, divided by n)."""
+    x = x - x.mean()
+    v = float(x @ x)
+    return float(x[:-lag] @ x[lag:]) / v if v and 0 < lag < len(x) else None
+
+
+def _spectrum0(x):
+    """A chain's spectral density at frequency 0, the variance its mean has times n: an
+    autoregressive model by Yule-Walker (Levinson-Durbin), order by AIC up to 10 log10(n), as
+    coda's spectrum0.ar."""
+    x = np.asarray(x, float)
+    n = len(x)
+    x = x - x.mean()
+    pmax = min(n - 1, int(10 * math.log10(max(n, 1))))
+    r = np.array([x[:n - k] @ x[k:] / n for k in range(pmax + 1)])
+    if n < 3 or r[0] <= 0:
+        return 0.0
+    phi, v = np.zeros(0), r[0]
+    best = (n * math.log(v), 0, phi, v)
+    for k in range(1, pmax + 1):
+        a = (r[k] - phi @ r[k - 1:0:-1]) / v
+        phi = np.append(phi - a * phi[::-1], a)
+        v *= 1 - a * a
+        if v <= 0:
+            break
+        if n * math.log(v) + 2 * k < best[0]:
+            best = (n * math.log(v) + 2 * k, k, phi, v)
+    _, p, phi, v = best
+    return v * n / (n - p - 1) / (1 - phi.sum()) ** 2
+
+
+def _spectrum0_mv(X):
+    """The multivariate spectral density at 0 of a chain (rows: draws) from a vector
+    autoregression fitted by Yule-Walker (as R's ar), its innovation variance scaled by
+    n / (n - (p+1)k); at a given order this equals statnet's spectrum0.mvar."""
+    # shortcut: order by AIC with at most one parameter per ten draws; R's own AIC isn't documented,
+    # this reproduces its choices on Geweke windows. A least-squares fit with AIC's own order
+    # overfitted the 10% window of correlated statistics and made the joint Geweke test reject.
+    X = np.asarray(X, float)
+    X = X - X.mean(0)
+    n, k = X.shape
+    pmax = max(0, min(int(10 * math.log10(max(n, 1))), n // (10 * k) - 1))
+    G = [X[:n - h].T @ X[h:] / n for h in range(pmax + 1)]      # G[h] = Cov(x_t, x_{t+h})
+
+    def fit(p):
+        if p == 0:
+            return np.zeros((k, k)), G[0]
+        R = np.block([[G[j - i] if j >= i else G[i - j].T for j in range(p)] for i in range(p)])
+        rhs = np.hstack([G[h].T for h in range(1, p + 1)])
+        A = np.linalg.solve(R.T, rhs.T).T
+        return sum(A[:, j * k:(j + 1) * k] for j in range(p)), G[0] - A @ rhs.T
+    best = None
+    for p in range(pmax + 1):
+        try:
+            A, S = fit(p)
+        except np.linalg.LinAlgError:
+            break
+        sign, logdet = np.linalg.slogdet(S)
+        if sign <= 0:
+            break
+        if best is None or n * logdet + 2 * p * k * k < best[0]:
+            best = (n * logdet + 2 * p * k * k, p, A, S)
+    if best is None:
+        return G[0]
+    _, p, A, S = best
+    M = np.linalg.inv(np.eye(k) - A)
+    return M @ (S * n / max(n - (p + 1) * k, 1)) @ M.T
+
+
+def _geweke(X, frac1=0.1, frac2=0.5):
+    """Geweke's (1992) test that a chain's start and end have the same mean, as coda's
+    geweke.diag: (z per column, joint chi-squared, df, joint p); windows of the first 10% and
+    the last 50%, each mean's variance from its spectral density at 0."""
+    from .saom import chi2_p
+    n = len(X)
+    A, B = X[:math.ceil(1 + frac1 * (n - 1))], X[math.floor(n - frac2 * (n - 1)) - 1:]
+    d = A.mean(0) - B.mean(0)
+    v = np.array([_spectrum0(A[:, c]) / len(A) + _spectrum0(B[:, c]) / len(B) for c in range(X.shape[1])])
+    z = [float(d[c] / math.sqrt(v[c])) if v[c] > 0 else None for c in range(len(d))]
+    live = np.flatnonzero(v > 0)
+    if not len(live):
+        return z, None, 0, None
+    V = _spectrum0_mv(A[:, live]) / len(A) + _spectrum0_mv(B[:, live]) / len(B)
+    chi = float(d[live] @ np.linalg.pinv(V) @ d[live])
+    return z, chi, len(live), chi2_p(chi, len(live))
+
+
 def _density(x, points=60):
     """A Gaussian kernel density (Silverman's bandwidth) as (x, density) points."""
     x = np.asarray(x, float)
@@ -5677,12 +5765,20 @@ def install(session):
     def ergmDiagnostics(fit, chart=True, top=8):
         """Checks the MCMC behind an ERGM fit, as statnet's mcmc.diagnostics:
         for each statistic of the last iteration's sample of networks, its
-        observed value, the sample mean and spread, the lag-1
-        autocorrelation and the effective sample size (how many independent
-        networks the correlated sample is worth). A good fit's sample
-        centres on the observed values; a trace that drifts or a small
-        effective size asks for more interval= or burnin=. Draws a trace
-        and a density chart per statistic. Returns the table.
+        observed value, the sample mean and spread, the autocorrelation at
+        lag 1 (and lag5, lag10, lag50), the effective sample size (how many
+        independent networks the correlated sample is worth), Geweke's test
+        that the sample's start (first 10%) and end (last 50%) have the same
+        mean (gewekeZ, gewekeP; as coda's geweke.diag), and a test that the
+        sample mean equals the observed value (diffZ, diffP), each mean's
+        variance from the chain's spectral density at 0. A good fit's sample
+        centres on the observed values; a trace that drifts, a small Geweke
+        p or a small effective size asks for more interval= or burnin=.
+        Prints the joint Geweke and mean tests (chi-squared over all the
+        statistics) and the statistics' cross-correlations; the table
+        carries them as .geweke, .meanTest ({"chi2", "df", "p"}) and
+        .crosscorr ({statistic: {statistic: r}}). Draws a trace and a
+        density chart per statistic. Returns the table.
 
         Arguments:
             fit    the result of ergm(...) or tergm(...) fitted by MCMC, or
@@ -5699,13 +5795,22 @@ def install(session):
             raise GuessError("this fit has no MCMC sample: it was fitted by MPLE (dyad-independent terms or "
                              'estimate="MPLE")')
         rows, drawn = [], 0
+        S = np.asarray(S, float)
+        gz, gchi, gdf, gp = _geweke(S)
+        r = lambda v, d=3: None if v is None else round(v, d)  # noqa: E731
+        diff = S.mean(0) - np.asarray(fit.observed, float)
+        var = np.array([_spectrum0(S[:, c]) / len(S) for c in range(S.shape[1])])
         for c, nm in enumerate(fit.statnames):
             x, o = S[:, c], float(fit.observed[c])
             sd = float(x.std())
             ac1, ess = _autocorr(x)
+            dz = float(diff[c] / math.sqrt(var[c])) if var[c] > 0 else None
             rows.append({"statistic": nm, "observed": round(o, 4), "mean": round(float(x.mean()), 4),
                          "sd": round(sd, 4), "autocorrelation": None if sd == 0 else round(ac1, 3),
-                         "ess": None if sd == 0 else round(ess, 1)})
+                         **{f"lag{k}": r(_acf(x, k)) for k in (5, 10, 50)},
+                         "ess": None if sd == 0 else round(ess, 1),
+                         "gewekeZ": r(gz[c]), "gewekeP": r(None if gz[c] is None else _p(gz[c])),
+                         "diffZ": r(dz), "diffP": r(None if dz is None else _p(dz))})
             if chart and sd > 0 and drawn < top:
                 drawn += 1
                 plot = session.ns["plotLine"]
@@ -5713,12 +5818,30 @@ def install(session):
                      title=f"MCMC trace: {nm}", xlabel="sampled network", ylabel=nm, dashed=["observed"])
                 plot({"density": _density(x), "observed": [(o, 0), (o, float(max(v for _, v in _density(x))))]},
                      title=f"MCMC density: {nm}", xlabel=nm, ylabel="density", dashed=["observed"])
-        live = [r for r in rows if r["ess"] is not None]
+        live = [x for x in rows if x["ess"] is not None]
         print(f"{len(S)} networks sampled at the final estimates"
-              + (f"; effective sample sizes {min(r['ess'] for r in live):.0f} to {max(r['ess'] for r in live):.0f}"
+              + (f"; effective sample sizes {min(x['ess'] for x in live):.0f} to {max(x['ess'] for x in live):.0f}"
                  if live else "") + (f"; charts for the first {drawn} statistics" if chart and drawn < len(live) else ""))
+        keep = np.flatnonzero(var > 0)
+        mchi = None
+        if len(keep):
+            from .saom import chi2_p
+            mchi = float(diff[keep] @ np.linalg.pinv(_spectrum0_mv(S[:, keep]) / len(S)) @ diff[keep])
+        joint = lambda chi, df: {"chi2": r(chi), "df": df, "p": r(None if chi is None else chi2_p(chi, df), 4)}  # noqa: E731
+        geweke, mean_test = joint(gchi, gdf), joint(mchi, len(keep))
+        if gchi is not None:
+            print(f"joint Geweke test (start vs end of the sample): chi-squared {geweke['chi2']} on {gdf} df, "
+                  f"p {geweke['p']}; sample mean vs observed: chi-squared {mean_test['chi2']}, p {mean_test['p']}")
+        C = np.corrcoef(S[:, keep].T).reshape(len(keep), len(keep)) if len(keep) else np.zeros((0, 0))
+        names = [fit.statnames[c] for c in keep]
+        crosscorr = {a: {b: round(float(C[i, j]), 3) for j, b in enumerate(names)} for i, a in enumerate(names)}
+        if len(names) > 1:
+            session.say_table(["statistic"] + names, [[a] + list(v.values()) for a, v in crosscorr.items()],
+                              "cross-correlations of the sampled statistics")
         from .outformats import Rows, to_format
-        return Rows(rows, to_format(session, "table"))
+        out = Rows(rows, to_format(session, "table"))
+        out.geweke, out.meanTest, out.crosscorr = geweke, mean_test, crosscorr
+        return out
 
     def transition(bases, e_, y0, directed, steps, rng):
         """y1 drawn from a tergm given y0: bases [(operator, term)], e_ their statistics'

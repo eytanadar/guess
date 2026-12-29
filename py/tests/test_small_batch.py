@@ -125,6 +125,21 @@ def test_louvain_field_and_plurals():
     assert s.ns["__c"].annotation.endswith("communities")
 
 
+def test_export_svg_without_the_app_writes_a_file(tmp_path):
+    import xml.dom.minidom
+    s = _s()
+    p = tmp_path / "fig.svg"
+    assert s.run(f"v1.labelvisible = true\nv1.style = 1\nexportSVG({str(p)!r})"), s.rec.of("error")
+    assert any(m["type"] == "export" for m in s.rec.msgs)          # the app still draws its own
+    doc = xml.dom.minidom.parse(str(p))
+    n = len(s.graph._nodes_list())
+    shapes = doc.getElementsByTagName("ellipse") + doc.getElementsByTagName("rect")
+    loops = doc.getElementsByTagName("circle")                      # self-loops
+    assert len(shapes) == n
+    assert len(doc.getElementsByTagName("path")) + len(loops) == sum(e.visible for e in s.graph._edges_list())
+    assert "v1" in [t.firstChild.data for t in doc.getElementsByTagName("text")]
+
+
 def test_exports_in_a_loop_show_each_step_and_collect_into_a_zip():
     s = _s()
     s.rec.clear()

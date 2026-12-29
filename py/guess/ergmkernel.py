@@ -687,7 +687,7 @@ class _SaomSpec:
             if name in ("effFrom", "avXAlt", "totXAlt"):
                 src = S._bk(data, args[0])
                 if src is None:
-                    src, d = -1, data.centered(args[0], alt=name != "effFrom" and S._tm(data))[0]
+                    src, d = -1, data.centered(args[0], alt=name != "effFrom" and S._tm(data), m=data.m)[0]
             r = [SAOM_BEH.index(name), at[0] if len(d) else 0, b, src, kind[e.kind], 0, 0]
             tables.append(np.asarray(d, float))
             at[0] += len(d)
@@ -717,11 +717,17 @@ class _SaomSpec:
             self.why = str(ex)
 
 
-def _saom_spec(data, effs):
+def _saom_spec(data, effs, m=0):
+    """The spec of period m: changing covariates (saom(changing=)) give each period its own tables
+    (the same layout; only the data differ), the kernel's per-period covariate values."""
     k = getattr(data, "_kernel", None)
     if k is None or k[0] is not effs:
-        k = data._kernel = (effs, _SaomSpec(data, effs))
-    return k[1]
+        k = data._kernel = (effs, {})
+    m = m if data.changing else 0
+    if m not in k[1]:
+        data.m = m
+        k[1][m] = _SaomSpec(data, effs)
+    return k[1][m]
 
 
 def saom_unsupported(data, effs):
@@ -740,7 +746,7 @@ def saom_period(data, effs, theta, P, m, B, score, rng, tau=0.0):
     b = backend()
     if b is None:
         return None
-    sp = _saom_spec(data, effs)
+    sp = _saom_spec(data, effs, m)
     nd, bhs, (netP, behP) = [data] + data.nets, data.behs, P
     n, p, K, nb = data.n, len(theta), len(nd), len(data.behs)
     lam = np.concatenate([lm for lm, _d in netP])
@@ -826,13 +832,13 @@ def saom_ml(data, effs, beta, lam, x0, I, J, steps, rng, lmax, z0=None, lz=None,
             float(out[-1]))
 
 
-def saom_change(data, effs, x, z, i, w=None):
+def saom_change(data, effs, x, z, i, w=None, m=0):
     """For tests: the kernel's rows (slots x n) of actor i at network x, the other networks w (an
     n x n matrix for a second one, or a list; their slots deciding on them), behaviours z (raw;
-    a list with several), and the behaviour statistics (effects x 3: one down, now, one up), or
-    None without a kernel."""
+    a list with several), and the behaviour statistics (effects x 3: one down, now, one up), in
+    period m, or None without a kernel."""
     b = backend()
-    sp = _saom_spec(data, effs)
+    sp = _saom_spec(data, effs, m)
     if b is None or sp.why:
         return None
     n = data.n

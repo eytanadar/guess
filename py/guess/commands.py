@@ -613,6 +613,101 @@ def install(session):
         session.scene()
         note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(str(filename))} (adjacency list)")
 
+    def _load_edges(filename, kind, head, rows, directed, names):
+        """Replace the graph with edge rows under head, plus the nodes in names (isolates too)."""
+        g.clear()
+        _k, _nn, ne = gexf.read_csv(g, None, bool(directed), rows=[head] + rows, kind="edges")
+        for nm in names:
+            if nm not in g._nodes:
+                g.addNode(nm).label = nm
+        session.scene()
+        note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(str(filename))} ({kind})")
+
+    @cmd
+    def makeFromLGL(filename):
+        """Replace the graph with a Large Graph Layout (.lgl) file: a line
+        "# name" starts a node, and each line under it names a neighbour,
+        optionally with a weight. Edges are undirected.
+
+        Arguments:
+            filename  path of the .lgl file
+
+        Example: makeFromLGL("graph.lgl")"""
+        rows, names, at, weighted = [], [], None, False
+        for ln in _read_text(filename).splitlines():
+            r = ln.split()
+            if r[:1] == ["#"] and len(r) > 1:
+                at = r[1]
+                names.append(at)
+            elif r and at is not None:
+                rows.append([at, r[0], r[1] if len(r) > 1 else "1"])
+                names.append(r[0])
+                weighted = weighted or len(r) > 1
+        _load_edges(filename, "LGL", ["Source", "Target", "Weight"] if weighted else ["Source", "Target"],
+                    rows if weighted else [r[:2] for r in rows], False, names)
+
+    @cmd
+    def makeFromDIMACS(filename, directed=True):
+        """Replace the graph with a DIMACS file: "p max n m" (or "p edge",
+        "p sp") gives n nodes named 1 to n, "a u v capacity" and "e u v" lines
+        are edges (capacity becomes an edge field), "n id s" and "n id t" mark
+        a flow problem's source and target in the node field `terminal`;
+        "c" lines are comments.
+
+        Arguments:
+            filename  path of the DIMACS file (.dimacs, .max, .col, ...)
+            directed  false makes the edges undirected (R's read_graph also
+                      reads them directed)
+
+        Example: makeFromDIMACS("flow.dimacs")"""
+        rows, names, ends, cap = [], [], {}, False
+        for ln in _read_text(filename).splitlines():
+            r = ln.split()
+            if not r or r[0] == "c":
+                continue
+            if r[0] == "p" and len(r) >= 3:
+                names = [str(i) for i in range(1, int(r[2]) + 1)]
+            elif r[0] in ("a", "e") and len(r) >= 3:
+                rows.append(r[1:4] if r[0] == "a" else r[1:3])
+                cap = cap or (r[0] == "a" and len(r) > 3)
+            elif r[0] == "n" and len(r) >= 3:
+                ends[r[1]] = r[2]
+        _load_edges(filename, "DIMACS", ["Source", "Target", "capacity"] if cap else ["Source", "Target"],
+                    [(x + ["1"])[:3] if cap else x[:2] for x in rows], directed, names)
+        if ends:
+            f = g.addNodeField("terminal", "VARCHAR", "")
+            for nm, v in ends.items():
+                if nm in g._nodes:
+                    f.set(g._nodes[nm], v)
+
+    @cmd
+    def makeFromGraphDB(filename, directed=True):
+        """Replace the graph with a binary GraphDB file (the graph-matching
+        benchmark database's format): 16-bit little-endian words, the node
+        count, then for each node its number of out-edges and their targets.
+        Nodes are named 0 to n - 1.
+
+        Arguments:
+            filename  path of the file
+            directed  false makes the edges undirected
+
+        Example: makeFromGraphDB("si2_b03_m200.A00")"""
+        import struct
+        if not os.path.isfile(str(filename)):
+            raise GuessError(f"no file named {filename!r}")
+        with open(_unpacked(filename), "rb") as fh:
+            raw = fh.read()
+        words = struct.unpack(f"<{len(raw) // 2}H", raw[:len(raw) // 2 * 2])
+        if not words:
+            raise GuessError(f"{os.path.basename(str(filename))} is empty")
+        n, at, rows = words[0], 1, []
+        for i in range(n):
+            if at >= len(words) or at + 1 + words[at] > len(words) or any(t >= n for t in words[at + 1:at + 1 + words[at]]):
+                raise GuessError(f"{os.path.basename(str(filename))} isn't a GraphDB file (it ends early or names a node past {n - 1})")
+            rows += [[str(i), str(t)] for t in words[at + 1:at + 1 + words[at]]]
+            at += 1 + words[at]
+        _load_edges(filename, "GraphDB", ["Source", "Target"], rows, directed, [str(i) for i in range(n)])
+
     def _offer(filename, text, ext=""):
         from .webexport import _offer_text      # a name ending in .zip gets a zip
         _offer_text(session, filename, text, ext)

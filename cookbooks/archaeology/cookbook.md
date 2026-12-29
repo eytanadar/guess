@@ -884,7 +884,7 @@ def rebuild(*_):
     _ = remove(g.edges)
     for a, b, w in pairs:
         if w >= threshold.value:
-            addEdge(a, b, weight=w, color="80,80,80,60")
+            (a <+> b).set(weight=w, color="80,80,80,60")
     louvainClusters()
     recolor()
     summary.text = (f"{len(g.edges)} links at BR >= {threshold.value:.2f}, density {density():.2f}, "

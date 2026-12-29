@@ -204,7 +204,7 @@ def write_gexf(graph):
             out.append("    </attributes>")
 
     def attvalues(elem, fields):
-        vals = [(k, f.get(elem)) for k, f in enumerate(fields)]
+        vals = [(k, f.out(elem)) for k, f in enumerate(fields)]
         vals = [(k, v) for k, v in vals if v is not None]
         if not vals:
             return []
@@ -553,14 +553,14 @@ def write_csv(graph, which="edges"):
         fields = [f for f in graph.node_schema.values() if f.name not in ("name", "label")]
         w.writerow(["Id", "Label"] + [f.name for f in fields])
         for n in graph._nodes_list():
-            w.writerow([n._name, n.label if n.label is not None else ""] + [_csvv(f.get(n)) for f in fields])
+            w.writerow([n._name, n.label if n.label is not None else ""] + [_csvv(f.out(n)) for f in fields])
     else:
         fields = [f for f in graph.edge_schema.values()
                   if f.name not in ("node1", "node2", "directed", "weight", "label")]
         w.writerow(["Source", "Target", "Type", "Weight", "Label"] + [f.name for f in fields])
         for e in graph._edges_list():
             w.writerow([e._n1._name, e._n2._name, "Directed" if e._directed else "Undirected",
-                        _csvv(e.weight), e.label or ""] + [_csvv(f.get(e)) for f in fields])
+                        _csvv(e.weight), e.label or ""] + [_csvv(f.out(e)) for f in fields])
     return buf.getvalue()
 
 

@@ -140,6 +140,69 @@ or `"in"` describes whom an ego names or who names them in directed data.
 `information` is Stephenson and Zelen's information centrality, which
 counts every path, not just the shortest.
 
+## Ego networks from a survey [Intermediate]{.level}
+
+**You have** a survey, not a whole network: each respondent named their
+contacts and described them. **You want** each respondent's ego network
+drawn, and the same numbers as above for each: its size, its density,
+and how mixed the contacts are.
+
+::: ingredients
+**Ingredients:** `highschool-SIMULATED.gdf` · `egoSample` · `makeFromEgoData` · `egoStats` (`diversity`)
+:::
+
+A survey of this kind is what the General Social Survey's "with whom
+did you discuss important matters?" collects. To have one at hand, draw
+30 students from the simulated school, as a survey of them would see it:
+each one's own fields, their friends' fields and which of the friends
+are friends with each other.
+
+```python
+makeFromGDF("highschool-SIMULATED.gdf")
+e = egoSample(30, seed=1)
+makeFromEgoData(e)
+frLayout()
+role >> color
+egoStats(race, nodes=(role == "ego"), write=true);
+highest(ego_diversity, 5) >> table(race, ego_size, ego_diversity, ego_same)
+```
+
+**How it works.** `makeFromEgoData` (egor's `as_igraph`) replaces the
+graph with the 30 ego networks side by side: each ego, a node for each
+friend they named (94 in all, three each on average), and the ties among
+the friends. A friend named by two egos appears twice, once in each
+network, because a survey can't tell that they are the same person.
+Every node gets `role` (`"ego"` or `"alter"`) and `ego`, the respondent
+it belongs to, so `egoStats(..., nodes=(role == "ego"))` describes the
+respondents' networks and nothing else.
+
+Given a field, `egoStats` describes the alters' make-up as well, and
+`write=true` keeps each column as a node field with an `ego_` prefix.
+`ego_diversity` is Shannon's entropy of the alters' races, −Σ p ln p
+over the shares p of each race (egor's `alts_diversity_entropy`): 0
+when every friend is of one race, ln 5 ≈ 1.61 at most with five. The
+most varied network belongs to `s025`, whose nine friends give 1.06.
+Thirteen of the 29 students who named anyone have a diversity of 0.
+Diversity measures the mix, not likeness to the ego: `s017`, Hispanic,
+named five friends who are all White, and scores 0, the same as a White
+student with five White friends. `ego_same`, the share of friends of
+the ego's own race, tells those two apart (0 and 1).
+
+**Variations.** For a real survey, `egoData(egos, alters, aaties)` reads
+the three tables respondents' answers usually come in: one row per ego,
+one per alter with their ego's id, and the ties among alters
+([A network model from a survey of individuals (egocentric ERGM)](#a-network-model-from-a-survey-of-individuals-egocentric-ergm-advanced)).
+`egoStats(grade, ...)` with a number gives the alters' mean and their
+mean distance from the ego instead.
+
+**Pitfalls.** `reach2` and `reach_eff` mean nothing here: each ego
+network is its own component, so nobody can reach beyond it. An ego
+with no alters gets no diversity at all, not 0. Ego networks describe
+what respondents said; the whole school isn't in them, and two egos'
+friends can't be linked.
+
+**See also.** [What do each person's contacts look like?](#what-do-each-persons-contacts-look-like-intermediate), which explains the other columns.
+
 # Centrality and power
 
 ## Which kind of central? [Basic]{.level}
@@ -935,6 +998,30 @@ same split here, because it groups nodes by how many ties they have:
 sbmClusters(2, degreeCorrected=false)
 compareClusters(core, sbm_class)          # 1.0: the same five members
 ```
+
+The ideal pattern above asks for ties between every core member and
+every peripheral one. A looser pattern asks only that the core be
+complete and the periphery empty, and doesn't care about the pairs
+between them. That is the model in R's netUtils, and `method=` picks
+it:
+
+```python
+rows = []
+for m in ["flip", "degree", "eigenvector", "search"]:
+    cp = corePeriphery(name="core_" + m, method=m)
+    rows.append([m, cp.size, round(cp.fit, 2), " ".join(sorted((n.name for n in (cp == 1)), key=lambda s: int(s[1:])))])
+rows >> table(columns=["method", "size", "fit", "core"])
+```
+
+`"degree"` and `"eigenvector"` sort the members by that centrality and
+try every cut of the list, keeping the best (netUtils' `rk1_dc` and
+`rk1_ec`); `"search"` starts from the better of the two and moves single
+members while the fit improves. Since the looser pattern doesn't
+penalize a core member for lacking ties into the periphery, its core is
+larger: nine or ten members, the original five plus `m4`, `m9`, `m14`
+and `m32` (and `m24` by degree). Their fits, 0.54, can't be set against
+the first model's 0.43, because each measures closeness to a different
+ideal. The two cores agree on who is surely in.
 
 **Pitfalls.** Every network has a best core, so look at the fit and the
 matrix before calling it core–periphery. A network with two communities can
@@ -2761,6 +2848,26 @@ behaviour only rose (or only fell), the model lets it move only that
 way in that period, as RSiena does; if it only ever rises, `linear`
 can't be estimated, and `saom` stops and says so.
 
+Smoking need not be something the model explains. If the question is
+only whether girls pick friends who smoke as they do, smoking can be a
+*changing covariate* (RSiena's `varCovar`): its values come from the
+data, and each year's choices read the smoking of the year they start
+from. `changing=` names such fields:
+
+```python
+v = saom(outdegree + recip + transTrip + egoX(smoke) + altX(smoke) + simX(smoke) + Behaviour(alcohol, linear + quad + avSim + effFrom(smoke)), waves=["w1", "w2", "w3"], changing=["smoke"], seed=1)
+v
+```
+
+It takes about 5 seconds (overall ratio 0.10). The fit says what it
+centred on: smoking's mean over the first two years, 1.45, marked
+"(changing)". `simX(smoke)` is 0.48 (s.e. 0.22), 2.2 standard errors:
+girls choose friends who smoke as they do. Leave out `changing=` and
+every year reads the first year's smoking, as for a fixed covariate
+(RSiena's `coCovar`); `simX(smoke)` is then 0.43 (s.e. 0.23), a little
+weaker, as it should be when the second year's friendships are matched
+against smoking a year out of date.
+
 **Pitfalls.** Two behaviours double the parameters to estimate from the
 same fifty girls; here several effects have standard errors as large
 as the estimates, so don't read much into their signs. A continuous behaviour can't yet be
@@ -3996,7 +4103,11 @@ monks' two-step paths (A names B, B names C), 35% close (A names C).
 The random networks with the same census close 18% on average, about
 the density (56 of 306 possible ties), and none of the 200 reach 35%
 (p < 0.005). Reciprocity doesn't explain the closure. The loop leaves
-the last random network on screen; load the data again to go on.
+the last random network on screen; load the data again to go on. The
+loop shows what happens inside; `cugTest("transitivity", models=["man"])`
+runs the same test in one line (random mean 0.17, p = 0.005), and the
+statistics book's [*Is that a lot, when ties have a direction?*](GUESS-for-statistics.html#is-that-a-lot-when-ties-have-a-direction-intermediate)
+shows how the answer can turn round once the census is held fixed.
 
 **Pitfalls.** A model can't test what it holds fixed.
 `cugTest("centralization")` gives p = 1 under the `degrees` model,
@@ -4116,6 +4227,100 @@ what chance would give for those two layers, as above, not with the
 overlap of a different pair.
 
 **See also.** [Does one relation predict another? (QAP)](#does-one-relation-predict-another-qap-advanced), for p-values on how strongly one relation goes with another.
+
+## Which attributes and ties go together? (entropy analysis) [Advanced]{.level}
+
+**You have** several kinds of tie and several attributes for the same
+people. **You want** to see at a glance which of them depend on which,
+and to test whether a dependence survives once a third variable is
+taken into account.
+
+::: ingredients
+**Ingredients:** `org-lawfirm.gdf` · `dyadVariables` · `entropies` · `associationGraph` · `divergenceTest`
+:::
+
+Frank and Shafie (2016) proposed treating everything as categorical
+variables on the *pairs* of people and measuring their dependence by
+entropy, as R's netropy package does. Each pair of lawyers gets the
+pair of their statuses ("partner,associate"), genders, offices and
+practices, and, for each relation, a code for the tie between them:
+none, one way, the other way, or both.
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+d = dyadVariables([status, gender, office, practice], ties=relation)
+entropies(data=d, measure="joint")
+```
+
+**How it works.** The 71 lawyers make 2,485 pairs, so `d` is a table of
+2,485 rows and seven variables. A variable's *entropy* H, in bits, is
+how uncertain its value is: friendship, absent from most pairs, has
+0.88 bits; the pair of offices, spread over nine combinations, 2.24.
+The *joint entropy* of two variables, J(X, Y) = H(X) + H(Y) − H(X, Y),
+is the information they share (what statisticians call mutual
+information): 0 for independent variables, and the more one tells about
+the other, the larger. `measure="joint"` puts each variable's own
+entropy on the diagonal and J off it. The largest is advice with
+cowork, 0.28 bits, then friendship with advice, 0.18, and status with
+gender, 0.17 (most partners are men, so a pair's statuses say something
+about its genders). The office pair shares about 0.08 to 0.10 with each
+kind of tie; gender shares almost nothing with any (0.01 to 0.016).
+
+To see the whole pattern at once, draw the variables as a graph with an
+edge wherever J is above a cutoff:
+
+```python
+associationGraph(data=d, cutoff=0.05)
+entropy >> size(20, 50)
+name >> label
+```
+
+It opens in a new tab: 11 of the 21 pairs pass. The three relations
+form a triangle; office and practice tie into it; status ties to
+office and to advice; and gender hangs off status alone. Each node's
+size is its entropy, each edge's width its J. A path through a
+variable suggests that the ends depend on each other through it. Test
+that directly with a *divergence test*: friendship and practice are
+dependent on their own, but are they once office is known?
+
+```python
+divergenceTest("friends", "practice", data=d)
+divergenceTest("friends", "practice", given="office", data=d)
+```
+
+On their own they are (chi-squared 43.8 on 9 degrees of freedom, far
+above the critical 17.5). Given the pair's offices they are not: 85.2
+on 81, below the critical 106.5, p = 0.35. Lawyers of the same practice
+are friends more often mostly because practices cluster by office. The
+statistic is 2nD ln 2, where n is the number of pairs and D the
+divergence from independence in bits; netropy rejects when it exceeds
+df + √(8 df), roughly the 95th percentile of a chi-squared, and GUESS
+gives the exact chi-squared p-value beside it. (When the two disagree,
+as they can near the edge, prefer the p-value.)
+
+The same test on advice and gender shows the limit of a cutoff:
+`divergenceTest("advice", "gender", given="status", data=d)` rejects
+independence (p = 0.011), though gender and advice shared too little to
+be joined in the graph. With 2,485 pairs, a test finds dependences far
+smaller than any cutoff worth drawing.
+
+**Variations.** `predictionPower("friends", data=d)` gives, for each
+pair of the other variables, how uncertain friendship remains once both
+are known: advice with office leaves the least (0.66 bits, from 0.88).
+`entropies(data=d)` lists H(X, Y) and names any *redundant* variable,
+one that is a function of another and can be dropped.
+`triadVariables` does the same for every three lawyers, for patterns
+such as transitivity, but its table grows as n³/6 (57,155 rows here).
+
+**Pitfalls.** The tests treat the 2,485 pairs as independent
+observations, which they aren't: every pair involving one sociable
+lawyer shares that lawyer. Read the p-values as rough. Conditioning on
+a variable with many values multiplies the degrees of freedom (81
+above), and with sparse cells the chi-squared approximation suffers;
+condition on one or two variables at a time. Numeric attributes such as
+seniority must be cut into a few classes first.
+
+**See also.** [Advice, work and friendship: kinds of tie compared](#advice-work-and-friendship-kinds-of-tie-compared-intermediate) and [Does one relation predict another? (QAP)](#does-one-relation-predict-another-qap-advanced).
 
 
 ## Reciprocity, triads and status [Intermediate]{.level}
@@ -4343,6 +4548,103 @@ trials=1000)` shuffles them).
 
 **See also.** [Reciprocity, triads and status](#reciprocity-triads-and-status-intermediate).
 
+## How balanced is it, and who stands between the camps? [Intermediate]{.level}
+
+**You have** a signed network that is not simply two hostile camps.
+**You want** a number for how far it is from balance, groups that
+allow for people on good terms with both sides, and a score for each
+person's standing.
+
+::: ingredients
+**Ingredients:** `makeSignedIslands` · `balanceScore` · `signedClusters` · `signedBlockmodel` · `signedDegree` · `pnIndex`
+:::
+
+Build a network with a known answer: three groups of eight, friendly
+inside (each pair tied with chance 0.7), with 16 hostile ties between
+each two groups. Then make the third group mediators, by turning every
+tie it has with the other two positive:
+
+```python
+makeSignedIslands(3, 8, 0.7, 16, seed=1)
+for e in g.edges:
+    if e.node1.island == 2 or e.node2.island == 2:
+        e.sign = 1
+(sign < 0).linestyle = "dashed"
+[(m, round(balanceScore(m), 2)) for m in ["triangles", "walk", "frustration"]] >> table(columns=["method", "score"])
+```
+
+**How it works.** `makeSignedIslands` (signnet's
+`sample_islands_signed`) stores the signs in the edge field `sign` and
+each node's group in `island`. Of the 102 ties, 16 remain negative,
+all between groups 0 and 1. `balanceScore` puts a number from 0 to 1 on
+how balanced the network is, in three ways (Aref and Wilson 2018
+compare them). `"triangles"` is the share of triangles with an even
+number of negative ties: 0.94, since the mediators' triangles are
+mostly all-positive. `"walk"` counts closed walks of every length,
+balanced ones +1 and unbalanced ones −1, shorter walks weighing more
+(Estrada and Benzi 2014): 0.33, much lower, because a mediator sits on
+a great many long unbalanced cycles (friend of A, friend of B, and A and
+B enemies). `"frustration"` is 1 − 2L/m, where L is the fewest ties
+whose removal leaves two camps with friendship inside and enmity
+between: here 16, so 0.69. The three disagree because they weigh
+different things; quote the one that matches your question, and name
+it.
+
+Groups that are all hostile to each other can't hold this network.
+`signedClusters(3)` (Doreian and Mrvar's partitioning) looks for such
+groups, and the best split it finds uses only two of the three: it puts
+the mediators in with one side, leaving their 16 friendly ties with the
+other as errors (error 8, each counting 0.5 at the default weight).
+The *generalized* blockmodel (Doreian and Mrvar 2009) lets you say
+which pairs of groups should be positive and which negative.
+Groups 0 and 1 are hostile; group 2 is friendly with everyone:
+
+```python
+signedClusters(3).error
+signedBlockmodel([[1, -1, 1], [-1, 1, 1], [1, 1, 1]]);
+signed_block >> color
+[[i] + [len([n for n in (island == i) if n.signed_block == k]) for k in range(3)] for i in range(3)] >> table(columns=["island", "block 0", "block 1", "block 2"])
+```
+
+It fits with no errors at all, and recovers 21 of the 24 people's
+groups. The three it moves are instructive. `nd4` and `nd15` have no
+enemies, so they fit the mediators' block as well as their own;
+`nd17`, a mediator, happens to have friends only in group 0, so it
+fits there. With an error of 0, the blockmodel has no reason to prefer
+the true groups.
+
+Last, each person's standing:
+
+```python
+signedDegree(write=true);
+pnIndex();
+[[i, sum(n.signed_neg for n in (island == i)), round(sum(n.pn for n in (island == i)) / 8, 2)] for i in range(3)] >> table(columns=["island", "negative ties", "mean PN"])
+```
+
+`signedDegree` (signnet's `degree_signed`) counts each person's
+positive and negative ties, with their ratio and difference;
+`write=true` keeps them as `signed_pos`, `signed_neg`, `signed_ratio`
+and `signed_net`. The *PN index* (Everett and Borgatti 2014) is a
+centrality for signed ties: positive ties add, negative ones subtract
+twice as much, over walks of every length, and a score above 1 is net
+positive. The mediators average 1.20 against 1.07 and 1.08 for the
+camps; the three highest scores (1.22 to 1.27) are mediators, and the
+lowest, 0.91, is `nd5` of group 0, with 6 friends and 5 enemies.
+
+**Variations.** `signedEigenvector()` is Bonacich and Lloyd's
+eigenvector centrality for signed ties, whose sign says which side of
+the main division a person is on. `balanceScore("frustration",
+rounds=5000)` searches harder for the frustration index; the search
+gives an upper bound, not a proof, and says so.
+
+**Pitfalls.** The block pattern is yours to choose, and many patterns
+fit some network: try the plausible ones and compare errors, but don't
+read meaning into a pattern only because it fits. People with no
+negative ties fit any positive block. All of these commands ignore
+direction.
+
+**See also.** [Friends and enemies](#friends-and-enemies-intermediate) and [Test a model of positions (generalized blockmodeling)](#test-a-model-of-positions-generalized-blockmodeling-advanced).
+
 # Two-mode networks
 
 ## People and the events they attend [Intermediate]{.level}
@@ -4529,8 +4831,37 @@ Two other null models take the size of each event into account:
   (`samples=` of them).
 - `backbone="sdsm"` keeps those numbers only on average, and is quicker.
 
-Both are stricter: with only 18 women, SDSM keeps 2 ties at
-`alpha=0.1`.
+Both are stricter. With only 18 women, SDSM (the stochastic degree
+sequence model of Neal 2014, R's `backbone::sdsm`) keeps 2 ties even at
+`alpha=0.1`:
+
+```python
+use("main")
+project(kind, "woman", backbone="sdsm", alpha=0.1, name="sdsm")
+[(e.node1.name, e.node2.name, e.shared, round(e.p, 3)) for e in g.edges] >> table(columns=["first", "second", "events shared", "p"])
+```
+
+Katherina and Sylvia (6 events in common, p = 0.094) and Olivia and
+Flora (2, p = 0.088), the two strongest pairs of the hypergeometric
+backbone. SDSM computes each pair's chance of sharing an event from
+both women's and the event's numbers of ties, and adds the chances up
+exactly, so it needs no random networks and stays quick on large data.
+On the visualization literature's 1,034 papers and 2,886 authors it
+takes about half a second:
+
+```python
+makeFromTwoMode("vis-paper-authors.csv", "paper", "author")
+for paper in [n for n in g.nodes if n.kind == "paper" and n.degree >= 20]: remove(paper)
+removeDisconnected();
+project(kind, "author", backbone="sdsm", name="coauthors")
+```
+
+It keeps 7,663 of the 7,726 co-author ties. That isn't a failure: an
+author here wrote a paper or two among more than a thousand, so any
+paper shared is already far beyond chance. A backbone thins a
+projection only where events are large and people attend many of them,
+as the women did. (Removing the four papers with 20 or more authors
+first is explained in [*Text: Who writes with whom?*](GUESS-for-text.html#who-writes-with-whom-intermediate).)
 
 `internalLinks(kind, "woman")` shows how much of the two-mode network the
 projection loses. It marks the attendances whose removal wouldn't change
@@ -4668,7 +4999,7 @@ for t in mentees: t.role = "mentee"
 for m in mentors:
     for t in mentees:
         if rng.random() < 0.6:                       # only pairs that could work are linked
-            e = addEdge(m, t)
+            e = m <+> t
             e.mentorScore = rng.randint(1, 10)
             e.menteeScore = rng.randint(1, 10)
 pairs = stableMatching(role, "menteeScore", "mentorScore", proposers="mentee")

@@ -30,6 +30,7 @@ folder (sources in `data/README.md`):
 |---|---|
 | `karate.gdf` | Zachary's karate club (1977): 34 members (`m1` is the instructor, Mr Hi; `m34` the club's president), 78 friendships weighted by the number of settings in which the pair met, and the side each member took when the club split (`club`). |
 | `org-lawfirm.gdf` | Lazega's law firm (2001): 71 attorneys, with directed `advice`, `friends` and `cowork` relations; node fields `status` (partner or associate), `gender`, `office`, `seniority` (years with the firm), `practice` (litigation or corporate). |
+| `org-hightech.gdf` | Krackhardt's high-tech managers (1987): 21 managers of a small firm, with directed `advice`, `friends` and `reports` relations; node fields `level` (1 manager, 2 vice president, 3 president), `tenure`, `age`, `dept`. |
 | `us-airports.gdf` | US airports and the routes between them (OpenFlights, 2014). |
 | `yeast-modules.gdf` | 134 yeast genes from seven well-known complexes and pathways (`module`) and their high-confidence interactions (STRING). |
 | `yeast-go-slim.csv` | the biological processes each yeast gene takes part in (Saccharomyces Genome Database GO slim). |
@@ -416,6 +417,74 @@ larger than chance would give, which is what real structure looks like.
 **Pitfalls.** A function gets an unweighted networkx graph, so this
 community count ignores the weights (it is still 3).
 
+## Is that a lot, when ties have a direction? [Intermediate]{.level}
+
+**You have** a directed network, where a tie from A to B may or may not
+be returned. **You want** to test a count of patterns in it against
+random networks that are fair to that.
+
+::: ingredients
+**Ingredients:** `org-lawfirm.gdf` · `cugTest` (`models=["gnp", "density", "man"]`, `chart=true`) · `plotHistogram(mark=)`
+:::
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+remove(relation != "friends");
+r = cugTest("mutual", models=["gnp", "density", "man"])
+r >> table
+```
+
+```python
+t = cugTest("030T", models=["density", "man"], chart=true)
+t >> table
+```
+
+**How it works.** The 71 lawyers named 575 friends among themselves,
+and 176 of the pairs named each other. Is that a lot? Three null models
+answer in turn. `"gnp"` ties each ordered pair with the network's
+density (0.116) as its chance, so the number of ties varies from draw
+to draw (R's `sample_gnp`, or sna's `rgraph`); `"density"` keeps exactly
+575 ties and scatters them (`sample_gnm`). Both give about 33 mutual
+pairs, and none of the 200 draws comes near 176: friendship in the firm
+is returned far more often than chance would return it. The third model,
+`"man"` (sna's `rguman`, the U|MAN distribution of Holland and
+Leinhardt), keeps the *dyad census*: exactly 176 mutual pairs, 223
+one-way pairs and 2,086 empty ones, placed at random. It can't test the
+mutual count, which it holds fixed (every draw has 176 and both
+p-values are 1), but it is the right baseline for anything built on
+top of reciprocity.
+
+The second test shows why. A transitive triad, `030T` in the triad
+census, is three people with three one-way ties, A → B, B → C and
+A → C. The firm has 109. Under the density model that is far *too
+few*: 575 one-way ties scattered at random make about 368. Under U|MAN
+it is far too many: with most friendship returned, only 223 one-way ties
+are left to make such triads, and at random they make about 31 (95% of
+draws between 20 and 44). The first model reads the firm's reciprocity
+as a shortage of hierarchy; the second, which allows for it, finds more
+ordered triads than chance, the reverse conclusion. `chart=true` draws
+each model's 200 values as a histogram with the observed count marked.
+
+Any statistic is a count of some pattern, so a count can be named as an
+ERGM term (`"mutual"`, `"triangle"`, `"nodematch(office)"`,
+`"kstar(2)"`) or, in a directed network, as a triad type. The table's
+`.draws` keeps each model's simulated values, for a chart of your own:
+
+```python
+plotHistogram(t.draws["man"], 30, title="030T triads at the firm's dyad census", mark=109);
+```
+
+`mark=` draws a dashed line at a value and stretches the bins to take
+it in, so the observed count shows even when it lies far outside the
+simulated ones, as it does here.
+
+**Pitfalls.** With 200 draws the smallest p-value possible is 1/201 ≈
+0.005, which is what both models report; raise `samples=` for a finer
+one. A model can't test what it holds fixed: compare the mutual count
+under `"man"`, or degree centralization under `"degrees"`.
+
+**See also.** [*SNA: Is the network itself unusual? (CUG tests)*](GUESS-for-sna.html#is-the-network-itself-unusual-cug-tests-intermediate) and [*SNA: Reciprocity, triads and status*](GUESS-for-sna.html#reciprocity-triads-and-status-intermediate).
+
 ## Classic random graph models [Basic]{.level}
 
 **You want** to generate the standard random graphs and see how they
@@ -580,6 +649,81 @@ against 21 in the average simulated network. The model is short of such
 ties, though not significantly so.
 
 **More models.** The SNA book has the variants: [*SNA: Which ERGM fits better, and can I trust it?*](GUESS-for-sna.html#which-ergm-fits-better-and-can-i-trust-it-advanced), ties that are counts ([*SNA: valued ERGM*](GUESS-for-sna.html#when-ties-are-counts-valued-ergm-advanced)), a survey of individuals ([*SNA: egocentric ERGM*](GUESS-for-sna.html#a-network-model-from-a-survey-of-individuals-egocentric-ergm-advanced)), rankings ([*SNA: rank ERGM*](GUESS-for-sna.html#when-people-rank-each-other-rank-ergm-advanced)), uncertainty ([*SNA: Bayesian ERGM*](GUESS-for-sna.html#how-sure-are-we-about-an-ergm-bayesian-ergm-advanced)), terms that count only part of the network ([*SNA: ERGM operators*](GUESS-for-sna.html#count-a-pattern-only-where-it-matters-ergm-operators-advanced)), ties that form and dissolve ([*SNA: TERGM*](GUESS-for-sna.html#how-do-ties-form-and-how-long-do-they-last-tergm-advanced)), and actors who change their ties over time ([*SNA: Is reciprocity or transitivity driving change?*](GUESS-for-sna.html#is-reciprocity-or-transitivity-driving-change-advanced), [*SNA: SAOM by maximum likelihood and Bayes*](GUESS-for-sna.html#does-the-estimate-depend-on-the-method-saom-by-maximum-likelihood-and-bayes-advanced), [*SNA: Let a network change in continuous time*](GUESS-for-sna.html#let-a-network-change-in-continuous-time-advanced)).
+
+## Can I trust the simulations behind the fit? (MCMC diagnostics) [Advanced]{.level}
+
+**You have** an ERGM fitted by Markov chain Monte Carlo. **You want** to
+know whether the simulated networks it rests on are a fair sample, before
+believing its standard errors or its goodness of fit.
+
+::: ingredients
+**Ingredients:** `org-lawfirm.gdf` · `ergm` (`interval=`) · `ergmDiagnostics`
+:::
+
+```python
+import math
+makeFromGDF("org-lawfirm.gdf")
+remove(relation != "cowork");
+remove(status != "partner");
+toUndirected();
+remove(weight < 2);
+Node.corporate = 0
+(practice == "corporate").corporate = 1
+fit = ergm(edges + gwesp(math.log(3)) + nodecov(seniority) + nodecov(corporate) + nodematch(practice) + nodematch(gender) + nodematch(office), seed=1)
+d = ergmDiagnostics(fit)
+d >> table
+```
+
+**How it works.** An MCMC fit doesn't draw independent networks. It
+starts from one and toggles ties a few at a time, so each network in its
+sample is a small edit of the one before. `ergmDiagnostics` (statnet's
+`mcmc.diagnostics`) asks of the 2,000 networks sampled at the final
+estimates whether they behave as a sample should. Each statistic gets a
+row. `autocorrelation` is the correlation between one network's value
+and the next's: about 0.6 here, falling to about 0.13 five networks
+apart and to nothing by fifty. `ess`, the effective sample size, turns
+that into a count: the 2,000 correlated networks are worth about 400
+independent ones. `gewekeZ` compares the mean of the first tenth of the
+chain with that of the last half (Geweke 1992); a chain that was still
+drifting away from where it started would give a large z. `diffZ` asks
+whether the sample's mean matches the observed network's value, as it
+should at the maximum likelihood estimate. Every row passes: no single
+Geweke or mean test has p below 0.08.
+
+The joint tests, printed above the table, take all seven statistics
+together. The joint Geweke test agrees with the rows (chi-squared 7.7 on
+7 degrees of freedom, p = 0.36): the start and the end of the chain look
+alike. The joint mean test does not: the sample means and the observed
+values differ (chi-squared 22.6, p = 0.002), although no single row does.
+The reason is in the cross-correlations, also printed: every statistic
+moves with every other (correlations from 0.76 to 0.98), because a network
+with a few more ties has more of everything. Seven small differences that
+all point the same way add up to a large one. statnet sees the same on
+this model (its omnibus test gives p = 0.02). The remedy is more toggles
+between sampled networks. statnet's default, which GUESS follows, is
+1,024; try five times that:
+
+```python
+fit2 = ergm(edges + gwesp(math.log(3)) + nodecov(seniority) + nodecov(corporate) + nodematch(practice) + nodematch(gender) + nodematch(office), seed=1, interval=5000)
+ergmDiagnostics(fit2, chart=false) >> table
+```
+
+The lag-1 autocorrelations drop to about 0.15, the effective sample size
+rises to about 1,400 for the same 2,000 networks, and the joint tests
+are both content (Geweke p = 0.88, mean test p = 0.12). The coefficients
+barely move (`nodematch.gender`, the largest change, goes from 0.58 to
+0.60, a tenth of its standard error); what has improved is the evidence
+that they are the right ones.
+
+**Pitfalls.** Diagnostics can show that a chain is bad, never that it
+is good: a chain stuck in one corner of the space of networks can look
+perfectly stationary. A larger `samples=` makes the mean test stricter,
+since with 8,000 networks it notices differences too small to matter; read
+`diffZ` beside the size of the difference (`mean` against `observed`).
+The charts (one trace and one density per statistic) are the quickest
+check: a trace should look like noise around a level line.
+
+**See also.** [*SNA: Which ERGM fits better, and can I trust it?*](GUESS-for-sna.html#which-ergm-fits-better-and-can-i-trust-it-advanced) and, for Bayesian fits, whose posterior traces the same command checks, [*SNA: How sure are we about an ERGM? (Bayesian ERGM)*](GUESS-for-sna.html#how-sure-are-we-about-an-ergm-bayesian-ergm-advanced).
 
 ## Stochastic block models [Intermediate]{.level}
 
@@ -964,6 +1108,82 @@ right" is less impressive than it sounds. The AUC printed by `roc`
 (0.999) is no fairer: it covers the 114 genes the machine was trained
 on. Repeat with other hidden sets (other seeds) before trusting a
 number.
+
+## Counts and ranks as outcomes (Poisson and ordinal regression) [Intermediate]{.level}
+
+**You have** a node-level outcome that is not a measurement on a
+continuous scale: how many colleagues ask someone for advice (a count),
+or someone's rank in an organization (ordered categories). **You want**
+to regress it on the nodes' attributes with a model that respects what
+kind of number it is.
+
+::: ingredients
+**Ingredients:** `org-lawfirm.gdf` · `org-hightech.gdf` · `nodeRegression` (`family="poisson"`, `family="ordinal"`, `predict=`)
+:::
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+remove(relation != "advice");
+nodeRegression(indegree, [status, seniority, gender, practice, office], family="poisson", predict="expected");
+highest(indegree, 5) >> table(indegree, expected, status, office)
+```
+
+**How it works.** An attorney's in-degree in the advice network is the
+number of colleagues who go to them for advice: a count, never
+negative, and more spread out the larger it is. Poisson regression
+(R's `glm(family=poisson)`) models its logarithm as a linear function of
+the predictors, so each coefficient becomes a *rate ratio* when
+exponentiated. Text fields enter as 0/1 dummies against the first value
+in sorted order, as R's factors do: `statuspartner` compares partners
+with associates, `officeHartford` Hartford with Boston.
+
+Partners are asked about 2.3 times as often as associates with the same
+seniority, gender, practice and office (rate ratio 2.29, z = 7.6).
+Litigators are asked 17% more than corporate lawyers (p = 0.025), and
+the two smaller offices less than Boston: Hartford 0.69 times as often,
+Providence 0.59. Once status is known, years with the firm add nothing
+(p = 0.43), and nor does gender (p = 0.13). `predict="expected"` stores
+each attorney's fitted count, so the table sets the five most sought
+after against what the model expects of someone like them: `a26`, asked
+by 37 colleagues, would be expected to get about 22.
+
+An ordered outcome needs a different model. Krackhardt's 21 managers
+hold one of three ranks: 16 managers (`level` 1), four vice presidents
+(2) and the president (3). Does being sought for advice go with rank?
+
+```python
+makeFromGDF("org-hightech.gdf")
+remove(relation != "advice");
+nodeRegression(level, [indegree, tenure], family="ordinal", predict="likeliest");
+```
+
+The proportional-odds model (R's `MASS::polr`; McCullagh 1980)
+imagines a hidden scale cut into the observed levels at two
+*thresholds*, `1|2` and `2|3`, and moves everyone along it by the
+predictors. A positive coefficient makes the higher levels likelier.
+Each colleague who asks a manager for advice multiplies the odds of
+being at a higher level by 1.72 (p = 0.022); years with the firm add
+nothing once that is known (odds ratio 1.07, p = 0.42).
+`predict="likeliest"` stores each manager's most probable level. The
+model places 18 of the 21 correctly: all 16 managers and two of the four
+vice presidents. The three it misses are the interesting ones: the president, asked by 13, comes out a vice
+president; vice president `m2`, asked by 18 (more than anyone), comes
+out the president; and vice president `m14`, asked by 10, comes out a
+manager.
+
+**Pitfalls.** A Poisson model assumes the variance equals the mean.
+Compare the residual deviance with its degrees of freedom: here 218 on
+64 (71 attorneys less 7 coefficients), more than three times as large,
+so the counts are *overdispersed* and the standard errors above are too
+small. The partners' and offices' effects are large enough to survive
+that; litigation's p = 0.025 may not. And the in-degrees aren't
+independent observations: one generous asker raises several of them at
+once. The ordinal fit rests on 21 managers and five people above the
+first level, so its p-values are rough guides at best. For either
+model, the QAP and network-autocorrelation recipes in the SNA book allow
+for the ties.
+
+**See also.** [*SNA: Do people resemble their contacts beyond their attributes?*](GUESS-for-sna.html#do-people-resemble-their-contacts-beyond-their-attributes-advanced), which fits `nodeRegression` with a logistic model, and [*SNA: Does one relation predict another? (QAP)*](GUESS-for-sna.html#does-one-relation-predict-another-qap-advanced).
 
 ## Epidemics in continuous time [Intermediate]{.level}
 

@@ -172,10 +172,11 @@ def endogenous(ev, idx, stats):
     yield len(ev), now()
 
 
-def conditional_logit(X, most=50, offset=None):
+def conditional_logit(X, most=50, offset=None, prior=False):
     """Maximum likelihood for X (events, candidates, terms), observed candidate 0:
     (b, covariance, log-likelihood at b, at b = 0). `offset` (events,
-    candidates) is the fixed terms' part of each candidate's score."""
+    candidates) is the fixed terms' part of each candidate's score; prior:
+    the posterior mode instead (_prior)."""
     off = 0 if offset is None else offset
 
     def ll_grad_hess(b):
@@ -190,10 +191,10 @@ def conditional_logit(X, most=50, offset=None):
         H = -(np.einsum("em,emp,emq->pq", P, X, X) - mean.T @ mean)
         return ll, g, H
 
-    return _newton(ll_grad_hess, np.zeros(X.shape[2]), most)
+    return _newton(ll_grad_hess, np.zeros(X.shape[2]), most, prior)
 
 
-def timed_logit(X, dt, Xend, dtend, most=50, offset=None, offend=None):
+def timed_logit(X, dt, Xend, dtend, most=50, offset=None, offend=None, prior=False):
     """Maximum likelihood with exact times: pair (i, j) happens at rate
     exp(b . x); event e came dt[e] after the one before, and nothing happened
     for dtend after the last (statistics Xend). Returns as conditional_logit."""
@@ -208,10 +209,25 @@ def timed_logit(X, dt, Xend, dtend, most=50, offset=None, offend=None):
         H = -(np.einsum("em,emp,emq->pq", w, X, X) + np.einsum("m,mp,mq->pq", we, Xend, Xend))
         return ll, g, H
 
-    return _newton(ll_grad_hess, np.zeros(X.shape[2]), most)
+    return _newton(ll_grad_hess, np.zeros(X.shape[2]), most, prior)
 
 
-def _newton(f, b, most):
+def _prior(f, scale=100.0, nu=4.0):
+    """f's log-likelihood, gradient and Hessian plus relevent's default prior's (fit.method="BPM"):
+    a t with location 0, scale 100 and 4 degrees of freedom on each coefficient (relevent's
+    estimates under other scales match independent t's, not one multivariate t)."""
+    def post(b):
+        ll, g, H = f(b)
+        q = b * b / scale ** 2
+        c = (nu + 1) / (scale ** 2 * (nu + q))
+        return ll - (nu + 1) / 2 * np.log1p(q / nu).sum(), g - c * b, H + np.diag(c * (2 * q / (nu + q) - 1))
+    return post
+
+
+def _newton(f0, b, most, prior=False):
+    """Newton's method from b: (b, covariance, log-likelihood at b, at the start); prior: the
+    posterior's mode and covariance (_prior), the log-likelihood still f0's."""
+    f = _prior(f0) if prior else f0
     ll, g, H = f(b)
     ll0 = ll
     for _ in range(most):
@@ -228,7 +244,7 @@ def _newton(f, b, most):
         b, ll, g, H = b + s * step, nll, ng, nH
         if done:
             break
-    return b, np.linalg.pinv(-H), ll, ll0
+    return b, np.linalg.pinv(-H), f0(b)[0] if prior else ll, ll0
 
 
 def parse_terms(gr, stats, covariates, names, who="relationalEvents"):
@@ -330,7 +346,7 @@ def install(session):
 
     @cmd
     def relationalEvents(events, stats=None, covariates=None, controls=None, seed=0, ordinal=True,
-                         fixed=None, start=None, end=None, nodes=None):
+                         fixed=None, start=None, end=None, nodes=None, method="ml"):
         """Fits a relational event model (Butts 2008): why the next event (an
         email, call or message) went from this sender to this receiver rather
         than any other pair. Every ordered pair of nodes that takes part in
@@ -340,7 +356,9 @@ def install(session):
         by which one unit of the term multiplies a pair's rate; AIC, AICc and
         BIC; and, using all pairs, each event's deviance residual and rank
         (1: the model's likeliest pair) and how often the likeliest pair had
-        the right sender and receiver.
+        the right sender and receiver ("matched": per event, as relevent's
+        predicted.match; among pairs tied as likeliest, the first in the
+        graph's node order, sender then receiver, counts, as relevent).
 
         Arguments:
             events      an edge field of times (numbers or dates): the edges
@@ -370,6 +388,11 @@ def install(session):
             nodes       who could send or receive: "all" for every node of
                         the graph, as R's rem.dyad(n=), or a list of nodes;
                         default: those in some event
+            method      "ml" (default) maximum likelihood; "bpm" the
+                        posterior mode under relevent's default prior (its
+                        fit.method="BPM": a t with location 0, scale 100
+                        and 4 degrees of freedom on each coefficient), which keeps estimates
+                        finite when a term separates the events perfectly
 
         Terms (i sends to j; counts are of the events before):
           inertia       i has sent to j, log(1 + count)
@@ -397,6 +420,8 @@ def install(session):
 
         Example: relationalEvents(time, stats=["CovInt(icr)", "PSAB-BA", "RRecSnd"])"""
         gr = session.graph
+        if method not in ("ml", "bpm"):
+            raise GuessError('relationalEvents: method= is "ml" (maximum likelihood) or "bpm" (posterior mode)')
         stats = list(STATS) if stats is None else [stats] if isinstance(stats, str) else list(stats)
         ev = read_events(gr, events)
         names = sorted({a for a, _, _ in ev} | {b for _, b, _ in ev})
@@ -464,7 +489,7 @@ def install(session):
             raise GuessError(f"relationalEvents: {', '.join(const)} never changes, so it can't be fitted")
         offset = X[:, :, fk] @ fv if fk else None
         if ordinal:
-            bf, covf, ll, ll0 = conditional_logit(X[:, :, free], offset=offset)
+            bf, covf, ll, ll0 = conditional_logit(X[:, :, free], offset=offset, prior=method == "bpm")
         else:
             times = np.array([t for _, _, t in ev])
             t0 = (times[0] if ev.dates else 0.0) if start is None else _when(start)
@@ -473,7 +498,7 @@ def install(session):
                 raise GuessError("relationalEvents: start and end should be times before and after the events")
             dt = np.diff(np.concatenate([[t0], times]))
             bf, covf, ll, _ = timed_logit(X[:, :, free], dt, Xend[:, free], t1 - times[-1], offset=offset,
-                                          offend=Xend[:, fk] @ fv if fk else None)
+                                          offend=Xend[:, fk] @ fv if fk else None, prior=method == "bpm")
             ll0 = E * math.log(E / (m_full * (t1 - t0))) - E if t1 > t0 else float("nan")   # one constant rate
         b = np.zeros(len(terms))
         b[free], b[fk] = bf, fv
@@ -506,14 +531,23 @@ def install(session):
             else:                         # this event's rate, less the total rate over the wait for it
                 lp = u[:, 0] - dt * np.exp(np.minimum(u, 700)).sum(1)
             rank = 1 + (u[:, 1:] > u[:, :1]).sum(1)
-            best = np.array([np.insert(u[e, 1:], pos[e], u[e, 0]).argmax() for e in range(E)])
-            si, rj = best // (n - 1), best % (n - 1)
+            order = {v._name: k for k, v in enumerate(gr._nodes_list())}
+            rk = np.array([order.get(x, len(order) + k) for k, x in enumerate(names)])
+            si, rj = np.divmod(np.arange(m_full), n - 1)
             rj = rj + (rj >= si)
+            key = rk[si] * (rk.max() + 1) + rk[rj]           # tied likeliest pairs: the first in node order
+            best = []
+            for e in range(E):
+                f = np.insert(u[e, 1:], pos[e], u[e, 0])
+                top = np.flatnonzero(f == f.max())
+                best.append(top[key[top].argmin()])
+            si, rj = si[best], rj[best]
             snd = si == np.array([idx[a] for a, _, _ in ev])
             rec = rj == np.array([idx[c] for _, c, _ in ev])
             both = snd & rec
             out.update({"residuals": [r(-2 * v) for v in lp], "ranks": rank.tolist(),
                         "predicted": [(names[i], names[j]) for i, j in zip(si, rj)],
+                        "matched": [(bool(a), bool(c)) for a, c in zip(snd, rec)],
                         "match": {"sender": r(snd.mean()), "receiver": r(rec.mean()), "both": r(both.mean())}})
             diag = (f"; the likeliest pair was right for {r(100 * both.mean())}% of events (sender "
                     f"{r(100 * snd.mean())}%, receiver {r(100 * rec.mean())}%), median rank {float(np.median(rank)):g}")
@@ -521,7 +555,8 @@ def install(session):
         session.say_table(["term", "coef", "se", "z", "p", "exp(coef)"],
                           [[t, v["coef"], "fixed" if v.get("fixed") else v["se"], v["z"], v["p"], v["exp"]]
                            for t, v in coefs.items()],
-                          f"relational event model ({'ordinal' if ordinal else 'with times'}): {E} events among "
+                          f"relational event model ({'ordinal' if ordinal else 'with times'}"
+                          f"{', posterior mode' if method == 'bpm' else ''}): {E} events among "
                           f"{n} nodes, {risk} of {m_full} pairs per event; log-likelihood {r(ll)} "
                           f"({'no effects' if ordinal else 'one rate'}: "
                           f"{r(ll0)}), AIC {r(aic)}, AICc {r(aicc)}, BIC {r(bic)}{diag}")

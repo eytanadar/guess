@@ -872,6 +872,12 @@ class Field:
             self.graph._refresh_lazy(self)
         return elem._vals.get(self.name, self.default)
 
+    def out(self, elem):
+        """get(), for writing to a file: a color name whose color depends on
+        colorNames() (gray, orange ...) comes out as r,g,b."""
+        v = self.get(elem)
+        return colors.file_value(v) if is_color_field(self.name) else v
+
     def set(self, elem, value):
         self._store(elem, self._check(value))
 
@@ -1102,7 +1108,7 @@ class Field:
         as ``dept == 'eng'``)."""
         return self._query("==", value)
 
-    def bin(self, bins=5, method="quantile", name=None):
+    def bin(self, bins=5, method="quantile", name=None, right=False, labels=None):
         """``degree.bin(5) >> color``: a new field (degree_bin) holding each
         element's bin, labelled by its range ("3–9") and sorted low to high, so
         palettes, sizes and legends follow the bins. bins is a count or a list
@@ -1111,9 +1117,12 @@ class Field:
         width), "log" (exponential intervals), "jenks" (natural breaks),
         "stddev" (one standard deviation wide, around the mean), "headtail"
         (head/tail breaks, for heavy tails) or "pretty" (round numbers).
-        name= names the new field."""
+        name= names the new field. A value on a cut point goes in the upper
+        bin; right=true puts it in the lower one, as R's cut does. labels= a
+        list naming the bins, low to high (wealth.bin(3, labels=["low", "mid",
+        "high"])), instead of their ranges."""
         from .binning import bin_field
-        return bin_field(self, bins, method, name)
+        return bin_field(self, bins, method, name, right, labels)
 
     def map(self, mapping, default=None):
         """``g.nodes.color = tier.map({"gold": orange, "silver": gray}, default=white)``:

@@ -54,6 +54,9 @@ export interface SettingsHost {
              lineTimes: boolean; setLineTimes(on: boolean): void;
              codeFont: string; setCodeFont(font: string): void;
              codeSize: number; setCodeSize(px: number): void };
+  /** R's colors() names loaded at start-up (colorNames("r")) */
+  rColorNames(): boolean;
+  setRColorNames(on: boolean): void;
   /** the Path and Heat tools' color (#rrggbb) */
   pathColor(): string;
   setPathColor(c: string): void;
@@ -302,6 +305,8 @@ const consoleSection: Section = {
       "In a cell of several lines, each line's run time appears beside it as the cell runs, so a slow cell shows where its time went.");
     const [ligRow, lig] = check(!!c?.ligatures, "Code ligatures",
       "Draw -> <- <-> >= <= != == as single symbols, in fonts that have them (JetBrains Mono, Fira Code, Cascadia Code). You still type the plain characters.");
+    const [rRow, rNames] = check(!!host?.rColorNames(), "R color names",
+      "Load R's 657 colors() names (grey66, firebrick3, steelblue4 …) now and each time GUESS starts, as colorNames(\"r\") does. Names in both (gray, orange, purple …) take R's colors.");
     // a dropdown of fonts (the installed ones added on request), and Other… for any name or a Google Fonts link
     const cur = c?.codeFont ?? "";
     const pick = el("select") as HTMLSelectElement;
@@ -361,7 +366,7 @@ const consoleSection: Section = {
     size.addEventListener("change", showSize);
     showSize();
     const sizeRow = row("Text size", size, "The size of code and output in the console. Larger is easier to read when presenting or recording.");
-    root.append(vimRow, liveRow, argsRow, movesRow, helpRow, timesRow, fontRow, sizeRow, ligRow, preview);
+    root.append(vimRow, liveRow, argsRow, movesRow, helpRow, timesRow, fontRow, sizeRow, ligRow, preview, rRow);
     return {
       root,
       save: () => {
@@ -375,6 +380,7 @@ const consoleSection: Section = {
         if (times.checked !== c.lineTimes) c.setLineTimes(times.checked);
         if (chosen() !== c.codeFont) c.setCodeFont(chosen());
         if (Number(size.value) !== c.codeSize) c.setCodeSize(Number(size.value));
+        if (rNames.checked !== !!host?.rColorNames()) host?.setRColorNames(rNames.checked);
       },
     };
   },

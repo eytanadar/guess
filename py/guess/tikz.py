@@ -1,8 +1,12 @@
 """The graph as a TikZ picture for LaTeX, drawn from the node and edge fields
 (position, size, shape, colors, labels, line style, arrows, arcs), with pies,
-collapsed groups' representations and NodeTrix matrices. Screen-only effects (bundled edges, hulls, label nudging) are not included."""
+collapsed groups' representations and NodeTrix matrices. Screen-only effects (bundled edges, hulls, label nudging) are not included.
+
+Also write_svg: a plain SVG from the same fields (plus bends and layout
+guides), for exportSVG in a script run without the app."""
 
 import math
+from xml.sax.saxutils import escape
 
 from . import colors
 
@@ -242,3 +246,95 @@ def write_tikz(graph, width=8.0, session=None):
     if edges:
         body = body[:len(nodes)] + ["  \\begin{scope}[on background layer]"] + edges + ["  \\end{scope}"]
     return "\n".join(head + defs + under + body + extra + ["\\end{tikzpicture}"]) + "\n"
+
+
+def write_svg(graph, view=None):
+    """An SVG of the visible graph in graph units: edges (bends, arcs, arrows,
+    line styles), node shapes, colors and outlines, visible labels, and the
+    layout's guides. Leaves out what only the app draws: hulls, legends,
+    drawings, pies, glyphs, edge marks and labels, label outlines."""
+    nodes = [n for n in graph._nodes_list() if n.visible]
+    box = {n._id: (n.x + float(n.width) / 2, n.y + float(n.height) / 2, float(n.width), float(n.height)) for n in nodes}
+    guides = view.guides if view is not None else []
+    xs = [v for x, y, w, h in box.values() for v in (x - w / 2, x + w / 2)] + [gd[k] for gd in guides for k in ("x1", "x2")]
+    ys = [v for x, y, w, h in box.values() for v in (y - h / 2, y + h / 2)] + [gd[k] for gd in guides for k in ("y1", "y2")]
+    xs, ys = xs or [0.0, 1.0], ys or [0.0, 1.0]
+    pad = 0.05 * max(max(xs) - min(xs), max(ys) - min(ys), 10)
+    x0, y0 = min(xs) - pad, min(ys) - pad
+    W, H = max(xs) - x0 + pad, max(ys) - y0 + pad
+
+    def paint(attr, value, default):
+        r, g, b, a = colors.parse(value, default)
+        return f'{attr}="#{r:02x}{g:02x}{b:02x}"' + (f' {attr}-opacity="{_f(a / 255)}"' if a < 255 else "")
+
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{_f(x0)} {_f(y0)} {_f(W)} {_f(H)}" '
+           f'width="{_f(W)}" height="{_f(H)}" font-family="Helvetica, Arial, sans-serif">']
+    if view is not None and view.background is not None:
+        out.append(f'<rect x="{_f(x0)}" y="{_f(y0)}" width="{_f(W)}" height="{_f(H)}" {paint("fill", view.background, (255, 255, 255, 255))}/>')
+    for gd in guides:
+        if (gd["x1"], gd["y1"]) != (gd["x2"], gd["y2"]):
+            out.append(f'<line x1="{_f(gd["x1"])}" y1="{_f(gd["y1"])}" x2="{_f(gd["x2"])}" y2="{_f(gd["y2"])}" '
+                       'stroke="#b4b4b4" stroke-width="1"/>')
+        if gd.get("label"):
+            out.append(f'<text x="{_f(gd["x2"])}" y="{_f(gd["y2"])}" font-size="11" fill="#888">{escape(str(gd["label"]))}</text>')
+    dash = {"dashed": ' stroke-dasharray="6 4"', "dotted": ' stroke-dasharray="1.5 3" stroke-linecap="round"'}
+    for e in graph._edges_list():
+        a, b = box.get(e._n1._id), box.get(e._n2._id)
+        if not e.visible or a is None or b is None:
+            continue
+        w = float(e.width)
+        stroke = paint("stroke", e.color, (255, 210, 0, 255))
+        if e._n1 is e._n2:
+            r = max(a[2], a[3]) / 2
+            out.append(f'<circle cx="{_f(a[0])}" cy="{_f(a[1] - r)}" r="{_f(r)}" fill="none" {stroke} stroke-width="{_f(w)}"/>')
+            continue
+        pts = [a[:2], *[tuple(p) for p in graph.bends.get(e, [])], b[:2]]
+        arc = float(e.arc or 0)
+        if len(pts) == 2 and arc:
+            # a circular-looking arc: the control point off the middle, bending left by arc degrees
+            mx, my, dx, dy = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, b[0] - a[0], b[1] - a[1]
+            t = math.tan(math.radians(arc) / 2)
+            pts = [a[:2], (mx + dy * t, my - dx * t), b[:2]]
+            d = f"M{_f(a[0])},{_f(a[1])} Q{_f(pts[1][0])},{_f(pts[1][1])} {_f(b[0])},{_f(b[1])}"
+        else:
+            d = "M" + " L".join(f"{_f(x)},{_f(y)}" for x, y in pts)
+        out.append(f'<path d="{d}" fill="none" {stroke} stroke-width="{_f(w)}"{dash.get(e.linestyle, "")}/>')
+        if e._directed and e.arrowhead != "none":
+            (px, py), (qx, qy) = pts[-2], pts[-1]
+            ln = math.hypot(qx - px, qy - py) or 1
+            ux, uy = (qx - px) / ln, (qy - py) / ln
+            tip = (qx - ux * min(b[2], b[3]) / 2, qy - uy * min(b[2], b[3]) / 2)     # at the node's rim (a circle)
+            size = 4 + 2 * w
+            base = (tip[0] - ux * size * 1.6, tip[1] - uy * size * 1.6)
+            tri = [tip, (base[0] - uy * size, base[1] + ux * size), (base[0] + uy * size, base[1] - ux * size)]
+            out.append(f'<polygon points="{" ".join(f"{_f(x)},{_f(y)}" for x, y in tri)}" '
+                       + paint("fill", e.color, (255, 210, 0, 255)) + "/>")
+    for n in nodes:
+        cx, cy, w, h = box[n._id]
+        style = int(n.style or 2)
+        base = style - 3 if 4 <= style <= 6 else style
+        fill = colors.parse(n.color, (100, 149, 237, 255))
+        look = (paint("fill", n.color, (100, 149, 237, 255)) + " "
+                + paint("stroke", n.strokecolor or tuple(int(c * 0.7) for c in fill[:3]), (0, 0, 0, 255))
+                + f' stroke-width="{_f(float(n.strokewidth) or 0.75)}"')
+        if base in (1, 3):
+            rx = f' rx="{_f(min(w, h) / 5)}"' if base == 3 else ""
+            out.append(f'<rect x="{_f(cx - w / 2)}" y="{_f(cy - h / 2)}" width="{_f(w)}" height="{_f(h)}"{rx} {look}/>')
+        elif base in (11, 12, 13, 14) or 103 <= base <= 164:
+            k = {11: 3, 12: 4, 13: 6, 14: 8}.get(base, base - 100)
+            r = min(w, h) / 2
+            pts = [(cx + r * math.sin(2 * math.pi * i / k), cy - r * math.cos(2 * math.pi * i / k)) for i in range(k)]
+            out.append(f'<polygon points="{" ".join(f"{_f(x)},{_f(y)}" for x, y in pts)}" {look}/>')
+        else:
+            out.append(f'<ellipse cx="{_f(cx)}" cy="{_f(cy)}" rx="{_f(w / 2)}" ry="{_f(h / 2)}" {look}/>')
+        if n.labelvisible:
+            label = escape(str(n.label if n.label is not None else n._name))
+            size = 11 * float(n.labelsize or 1)
+            ink = paint("fill", n.labelcolor, (0, 0, 0, 255)) if n.labelcolor else 'fill="#000"'
+            pos = "inside" if 4 <= style <= 6 else n.labelpos
+            x, y, anchor = {"inside": (cx, cy, "middle"), "left": (cx - w / 2 - 3, cy, "end"),
+                            "above": (cx, cy - h / 2 - 3 - size / 3, "middle"),
+                            "below": (cx, cy + h / 2 + 3 + size / 3, "middle")}.get(pos, (cx + w / 2 + 3, cy, "start"))
+            out.append(f'<text x="{_f(x)}" y="{_f(y)}" font-size="{_f(size)}" text-anchor="{anchor}" '
+                       f'dominant-baseline="central" {ink}>{label}</text>')
+    return "\n".join(out + ["</svg>"]) + "\n"

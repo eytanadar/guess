@@ -698,6 +698,69 @@ def test_missing_covariate_values():
         assert S.statistics(effs, x[None], e0[None])[0, 1] == pytest.approx(-(x * (c * ok)[None, :]).sum())
 
 
+def test_changing_covariate():
+    """saom(changing=): period m reads wave m's values, centered over the periods' waves (not the
+    last), as RSiena's varCovar (its mean and simMean attributes); the kernel's per-period tables
+    equal Python's rows, and a behaviour's effFrom follows the period too."""
+    x, zw, _v, _d = behaviour_toy(seed=5)
+    n, rng = len(x), np.random.default_rng(5)
+    vw = [rng.integers(1, 5, n).astype(float), rng.integers(1, 5, n).astype(float), np.full(n, 9.0)]
+    data = S.Data([str(k) for k in range(n)], [x, x, x], lambda nm: list(vw[0]), None, ["a", "b", "c"],
+                  waves=lambda nm: [list(a) for a in vw] if nm == "v" else zw + [zw[1]])
+    data.changing = {"v"}
+    _r, effs = S.effects("egoX(v) + altX(v) + simX(v) + sameX(v) + recip:egoX(v) + Behaviour(z, linear + effFrom(v))", data)
+    both, off = np.concatenate(vw[:2]), ~np.eye(n, dtype=bool)
+    sims = [1 - np.abs(a[:, None] - a[None, :]) / np.ptp(both) for a in vw[:2]]
+    sbar = np.concatenate([sm[off] for sm in sims]).mean()
+    assert data.means == pytest.approx({"v": both.mean(), "v similarity": sbar})
+    net = effs[:5]
+    K = None
+    try:
+        K = kernel()
+    except pytest.skip.Exception:
+        pass
+    for m in range(2):
+        data.m = m
+        c = vw[m] - both.mean()
+        got = S.statistics(net, x[None], x[None])[0]
+        assert got == pytest.approx([(x.sum(1) * c).sum(), (x * c[None, :]).sum(), (x * (sims[m] - sbar)).sum(),
+                                     (x * (vw[m][:, None] == vw[m][None, :])).sum(), (x * x.T * c[:, None]).sum()])
+        z = zw[0]
+        zc = z - data.beh.mean
+        ef = effs[-1].beh(x[2][None], x[:, 2][None], zc[None], np.array([zc[2]]), np.array([2]))[0]
+        assert ef == pytest.approx(zc[2] * c[2])
+        if K is None:
+            continue
+        sp = K._saom_spec(data, effs, m)
+        ns, kn = int(sp.spec[1]), int(sp.spec[2])
+        slot_of = sp.spec[4 + 4 * ns:4 + 4 * ns + 2 * kn:2]
+        for i in range(n):
+            rows, bst = K.saom_change(data, effs, x, z, i, m=m)
+            R = S._Row(x[None], np.array([i]), x.sum(0)[None], x.sum(1)[None], zc[None])
+            for e, sl in zip(net, slot_of):
+                assert np.allclose(rows[sl][np.arange(n) != i], e.row(R)[0][np.arange(n) != i]), (e.key, m, i)
+            want = [effs[-1].beh(x[i][None], x[:, i][None], zc[None], np.array([zc[i] + d]), np.array([i]))[0]
+                    for d in (-1, 0, 1)]
+            assert np.allclose(bst[-1], want), (m, i)
+
+
+def test_changing_covariate_fit():
+    """saom(changing=) in a session: the fit notes the means it centers on and prints a one-line
+    summary when assigned; changing= refuses behaviours and rate effects."""
+    s = sampson()
+    assert s.run("for k in [1, 2, 3]:\n    loadState('w%d' % k)\n    addNodeField('v', DOUBLE, 0)\n"
+                 "    for nd in g.nodes: nd.v = (len(nd.name) + k) % 3\n    saveState('w%d' % k)"), s.rec.of("error")
+    s.rec.clear()
+    assert s.run(f"f = saom(outdegree + recip + egoX(v) + altX(v), {W}, seed=1, phase3=50, changing=['v'])"), s.rec.of("error")
+    said = "".join(m.get("text", "") for m in s.rec.of("text"))
+    assert "saom: 6 parameters, overall maximum convergence ratio" in said
+    f = s.ns["f"]
+    assert set(f.means) == {"v"} and "Covariates centered on their means: v " in repr(f) and "(changing)" in repr(f)
+    for bad, msg in [("saom(outdegree + rate(egoX(v)), %s, changing=['v'])", "doesn't change"),
+                     ("saom(outdegree + Behaviour(v, linear), %s, changing=['v'])", "is a Behaviour")]:
+        assert not s.run(bad % W) and msg in str(s.rec.of("error")[-1])
+
+
 def test_behaviour_similarity_weights_with_missing_values():
     """creation/maintenance(simX(z)) of a behaviour with missing values count only pairs observed
     at the period's start, as RSiena's targets (checked on s50 with missing alcohol)."""

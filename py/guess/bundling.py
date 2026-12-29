@@ -21,7 +21,13 @@ https://github.com/philogb/mingle (MIT license):
 
 FDEB (Holten, van Wijk: Force-Directed Edge Bundling for Graph
 Visualization, EuroVis 2009), written from the paper.
+
+Edge-path bundling (Wallinger, Archambault, Auber, Nöllenburg, Peltonen:
+Edge-Path Bundling, IEEE TVCG 2022), written from the paper: edges follow
+other edges' paths through the graph, so bundles never imply ties that
+aren't there. Takes node positions and (a, b) node pairs instead.
 """
+import heapq
 import math
 
 import numpy as np
@@ -344,3 +350,59 @@ def fdeb(edges, stiffness=0.1, threshold=0.6, cycles=6, iterations=50, step=0.04
         its *= 2 / 3
     full = np.concatenate([P0[:, None, :], pts, P1[:, None, :]], axis=1) * scale + lo
     return [[tuple(p) for p in full[e]] for e in range(m)]
+
+
+def edge_paths(xy, pairs, directed=False, distortion=2.0, power=2.0):
+    """Edge-path bundling: for each edge (a, b), the node indices of the path
+    it is drawn along, or None to draw it straight. Longest edges first, each
+    looks for the shortest path (edge weights length^power) between its ends
+    without itself; it takes the path if that is under distortion x its own
+    length, and the path's ties are then locked (never bundled themselves)."""
+    m = len(pairs)
+    length = [math.dist(xy[a], xy[b]) for a, b in pairs]
+    weight = [L ** power for L in length]
+    adj = [{} for _ in xy]                         # node -> {edge index: other end}
+    for i, (a, b) in enumerate(pairs):
+        if a != b:
+            adj[a][i] = b
+            if not directed:
+                adj[b][i] = a
+
+    def key(a, b):
+        return (a, b) if directed else (min(a, b), max(a, b))
+    locked, out = set(), [None] * m
+    for i in sorted(range(m), key=lambda i: -weight[i]):       # stable: ties keep edge order
+        a, b = pairs[i]
+        if a == b or key(a, b) in locked:
+            continue
+        adj[a].pop(i, None)
+        adj[b].pop(i, None)
+        dist, prev, heap = {a: 0.0}, {}, [(0.0, a)]
+        while heap:
+            d, u = heapq.heappop(heap)
+            if u == b:
+                break
+            if d > dist[u]:
+                continue
+            for j, v in adj[u].items():
+                nd = d + weight[j]
+                if nd < dist.get(v, math.inf):
+                    dist[v], prev[v] = nd, u
+                    heapq.heappush(heap, (nd, v))
+        if b not in prev:
+            adj[a][i] = b
+            if not directed:
+                adj[b][i] = a
+            continue
+        path = [b]
+        while path[-1] != a:
+            path.append(prev[path[-1]])
+        path.reverse()
+        if sum(math.dist(xy[p], xy[q]) for p, q in zip(path, path[1:])) >= distortion * length[i]:
+            adj[a][i] = b
+            if not directed:
+                adj[b][i] = a
+            continue
+        locked.update(key(p, q) for p, q in zip(path, path[1:]))
+        out[i] = path
+    return out

@@ -144,14 +144,15 @@ def _fmt(v, digits):
     return out.rstrip("0").rstrip(".") if decimals else out
 
 
-def labels(cuts, lo, hi, integer):
-    """One label per bin ("3–9", "10–57"; 0.25–1.5 for decimals), in order."""
+def range_labels(cuts, lo, hi, integer, right=False):
+    """One label per bin ("3–9", "10–57"; 0.25–1.5 for decimals), in order;
+    right: bins hold their upper cut, not their lower."""
     edges = [lo] + list(cuts) + [hi]
     if integer:
         out = []
         for i in range(len(edges) - 1):
-            a = lo if i == 0 else math.ceil(edges[i])
-            b = hi if i == len(edges) - 2 else math.ceil(edges[i + 1]) - 1
+            a = lo if i == 0 else math.floor(edges[i]) + 1 if right else math.ceil(edges[i])
+            b = hi if i == len(edges) - 2 else math.floor(edges[i + 1]) if right else math.ceil(edges[i + 1]) - 1
             out.append(f"{a}" if a == b else f"{a}–{b}")
         return out
     for digits in range(3, 12):
@@ -162,7 +163,7 @@ def labels(cuts, lo, hi, integer):
     return out
 
 
-def bin_field(field, bins=5, method="quantile", name=None):
+def bin_field(field, bins=5, method="quantile", name=None, right=False, labels=None):
     """Store the bin of each element's value in a new text field (name: field_bin)
     whose values sort in bin order; returns that field."""
     from .model import DOUBLE, INT
@@ -178,7 +179,11 @@ def bin_field(field, bins=5, method="quantile", name=None):
     lo, hi = min(vals), max(vals)
     integer = all(float(v).is_integer() for v in vals) and all(float(c).is_integer() for c in cuts if c is not None) \
         or field.type == INT
-    names = labels(cuts, int(lo) if integer else lo, int(hi) if integer else hi, integer)
+    names = range_labels(cuts, int(lo) if integer else lo, int(hi) if integer else hi, integer, right)
+    if labels is not None:
+        if isinstance(labels, str) or len(labels) != len(names):
+            raise GuessError(f"{field.name}.bin(): labels= needs a list of {len(names)} names, one per bin")
+        names = [str(x) for x in labels]
     out = str(name or f"{field.name}_bin")
     add = g.addNodeField if field.kind == NODE else g.addEdgeField
     schema = g.node_schema if field.kind == NODE else g.edge_schema
@@ -190,7 +195,7 @@ def bin_field(field, bins=5, method="quantile", name=None):
     counts = [0] * len(names)
     for e, v in pairs:
         if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
-            i = bisect.bisect_right(cuts, v)
+            i = (bisect.bisect_left if right else bisect.bisect_right)(cuts, v)
             if i == len(names):          # the maximum sits on the last cut (log/pretty): it belongs to the last bin
                 i -= 1
             counts[i] += 1

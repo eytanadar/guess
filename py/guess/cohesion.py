@@ -181,18 +181,144 @@ def two_paths(gr):
 GRECIP = ("dyadic", "dyadic.nonnull", "edgewise", "edgewise.lrr", "correlation")
 
 
-def dyad_census(gr):
-    """(mutual, asymmetric, null) pairs of distinct nodes; an undirected edge is mutual."""
+def _arc_set(gr):
     arcs = set()
     for e in gr._edges_list():
         if e._n1 is not e._n2:
             arcs.add((e._n1, e._n2))
             if not e._directed:
                 arcs.add((e._n2, e._n1))
+    return arcs
+
+
+def dyad_census(gr):
+    """(mutual, asymmetric, null) pairs of distinct nodes; an undirected edge is mutual."""
+    arcs = _arc_set(gr)
     mutual = sum((b, a) in arcs for a, b in arcs) // 2
     asym = len(arcs) - 2 * mutual
     n = len(gr._nodes)
     return mutual, asym, n * (n - 1) // 2 - mutual - asym
+
+
+def _value_groups(gr, f):
+    """(values in order, node -> group index, group sizes); nodes without a value are an error."""
+    nodes = gr._nodes_list()
+    if any(f.get(v) is None for v in nodes):
+        raise GuessError(f"every node needs a value of {f.name} for a census by it")
+    vals = sorted({f.get(v) for v in nodes}, key=lambda x: (str(type(x)), x))
+    pos = {x: i for i, x in enumerate(vals)}
+    grp = {v: pos[f.get(v)] for v in nodes}
+    return vals, grp, [sum(1 for v in nodes if grp[v] == i) for i in range(len(vals))]
+
+
+def dyad_census_by(gr, f):
+    """netUtils' dyad_census_attr: per pair of groups a <= b, the a -> b and b -> a one-way
+    pairs, mutual pairs and empty pairs (rows of dicts; asym_ba is None within a group)."""
+    vals, grp, ns = _value_groups(gr, f)
+    arcs = _arc_set(gr)
+    k = len(vals)
+    asym, mut = np.zeros((k, k), int), np.zeros((k, k), int)
+    for a, b in arcs:
+        if (b, a) in arcs:
+            if a._id < b._id:
+                x, y = sorted((grp[a], grp[b]))
+                mut[x, y] += 1
+        else:
+            asym[grp[a], grp[b]] += 1
+    rows = []
+    for x in range(k):
+        for y in range(x, k):
+            total = ns[x] * (ns[x] - 1) // 2 if x == y else ns[x] * ns[y]
+            ba = None if x == y else int(asym[y, x])
+            rows.append({"from": vals[x], "to": vals[y], "asym_ab": int(asym[x, y]), "asym_ba": ba,
+                         "sym": int(mut[x, y]), "null": int(total - asym[x, y] - (ba or 0) - mut[x, y])})
+    return rows
+
+
+# where each node of a triad type stands, in netUtils' label order: (mutual, out-only, in-only) ties
+_ROLE_ORDER = {
+    "003": ["000"], "012": ["000", "010", "001"], "102": ["000", "100"], "021D": ["020", "001"],
+    "021U": ["002", "010"], "021C": ["011", "010", "001"], "111D": ["010", "101", "100"],
+    "111U": ["001", "110", "100"], "030T": ["002", "020", "011"], "030C": ["011"],
+    "201": ["100", "200"], "120D": ["020", "101"], "120U": ["002", "110"],
+    "120C": ["011", "110", "101"], "210": ["110", "200", "101"], "300": ["200"]}
+_PAIRS = [(0, 1), (1, 0), (0, 2), (2, 0), (1, 2), (2, 1)]      # Tricode's bit order
+
+
+def _triad_class(A, cols):
+    """(type, colour label) of the triad with arc set A over positions 0..2 coloured cols (ints)."""
+    from .structure import TRIAD_TYPES, _TRICODE_TYPE
+    t = TRIAD_TYPES[_TRICODE_TYPE[sum(1 << k for k, p in enumerate(_PAIRS) if p in A)]]
+    role = []
+    for v in range(3):
+        o = [u for u in range(3) if u != v]
+        role.append(f"{sum((v, u) in A and (u, v) in A for u in o)}{sum((v, u) in A and (u, v) not in A for u in o)}"
+                    f"{sum((u, v) in A and (v, u) not in A for u in o)}")
+    order = sorted(range(3), key=lambda v: (_ROLE_ORDER[t].index(role[v]), cols[v]))
+    lab = [cols[v] for v in order]
+    if t == "030C" and len(set(cols)) == 3:      # a cycle of three colours: read it the way it turns
+        lo = min(range(3), key=lambda v: cols[v])
+        nxt = next(u for u in range(3) if (lo, u) in A)
+        if cols[nxt] != sorted(cols)[1]:
+            lab.reverse()
+    return t, tuple(lab)
+
+
+def triad_census_by(gr, f):
+    """netUtils' triad_census_attr: the 16 triad types split by the groups of their three
+    nodes, {"T<type>-<groups>": count} with every possible class (zeros too). Connected
+    triads are found from tied pairs (each from its first tied pair); one tie plus a third
+    node is counted per tied pair; empty triads are what is left per colour multiset."""
+    from math import comb
+    from itertools import product
+    from collections import Counter
+    from .structure import TRIAD_TYPES
+    vals, grp, ns = _value_groups(gr, f)
+    k = len(vals)
+    arcs = _arc_set(gr)
+    nb = {v: set() for v in gr._nodes_list()}
+    for a, b in arcs:
+        nb[a].add(b)
+        nb[b].add(a)
+    rank = {v: i for i, v in enumerate(gr._nodes_list())}
+    count = Counter()
+    sub = lambda X, ps: {(ps.index(a), ps.index(b)) for a, b in X}      # noqa: E731
+    for u in nb:
+        for v in nb[u]:
+            if rank[u] > rank[v]:
+                continue
+            pair = {(a, b) for a, b in ((u, v), (v, u)) if (a, b) in arcs}
+            seen = Counter()
+            for w in (nb[u] | nb[v]) - {u, v}:
+                seen[grp[w]] += 1
+                tied = sorted(tuple(sorted((rank[x], rank[y]))) for x, y in ((u, v), (u, w), (v, w))
+                              if y in nb[x])
+                if tied[0] != (rank[u], rank[v]):
+                    continue                              # counted from its first tied pair
+                ps = [u, v, w]
+                A = sub({(a, b) for a in ps for b in ps if (a, b) in arcs}, ps)
+                count[_triad_class(A, [grp[x] for x in ps])] += 1
+            A = sub(pair, [u, v, None])
+            for c in range(k):                           # u, v and a node tied to neither
+                rest = ns[c] - seen[c] - (grp[u] == c) - (grp[v] == c)
+                if rest:
+                    count[_triad_class(A, [grp[u], grp[v], c])] += rest
+    rep = {}                                            # one arc set per type, to list every class
+    for code in range(64):
+        A = {p for kk, p in enumerate(_PAIRS) if code >> kk & 1}
+        rep.setdefault(_triad_class(A, [0, 0, 0])[0], A)
+    names = [str(int(x)) if isinstance(x, float) and x.is_integer() else str(x) for x in vals]
+    sep = "" if all(len(x) == 1 for x in names) else "."
+    out = {}
+    for t in TRIAD_TYPES:
+        for lab in sorted({_triad_class(rep[t], list(cs))[1] for cs in product(range(k), repeat=3)}):
+            n_ = count[t, lab]
+            if t == "003":                               # what is left of this colour mix
+                m = Counter(lab)
+                n_ = math.prod(comb(ns[c], x) for c, x in m.items()) - sum(
+                    c_ for (t2, l2), c_ in count.items() if sorted(l2) == sorted(lab))
+            out[f"T{t}-" + sep.join(names[c] for c in lab)] = int(n_)
+    return out
 
 
 def grecip(gr, method):

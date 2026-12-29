@@ -1914,6 +1914,11 @@ export class Console {
     return d;
   }
 
+  /** Moves an earlier note to the end of the output (one written before the autosaved console was restored). */
+  moveToEnd(node: HTMLElement) {
+    this.append(node);
+  }
+
   note(t: string): HTMLElement {
     const d = el("div", "note");
     d.textContent = t;

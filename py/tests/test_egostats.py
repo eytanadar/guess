@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from tests.test_twomode import _edges, _s, val
@@ -21,6 +23,21 @@ def test_centralization_star_and_cycle():
     s = _graph(CYCLE)
     for f in ("degree", "betweenness", "closeness", "eigenvector"):
         assert val(s, f"centralization({f})") == pytest.approx(0.0, abs=1e-6), f
+
+
+def test_centralization_conventions_of_igraph_and_sna():
+    from pathlib import Path
+    s = _s()
+    assert s.run(f"makeFromGraphML({str(Path(__file__).parent / 'data' / 'igraph-zachary.graphml')!r})\ng.edges.weight = 1")
+    # R on make_graph("Zachary"): centr_degree()$centralization 0.3761141, centr_eigen() 0.6458497;
+    # sna::centralization(adj, degree, mode="graph") 0.3996212, (adj, evcent, mode="graph") 0.3410188
+    expect = {("degree", "igraph"): 0.3761141, ("eigenvector", "igraph"): 0.6458497,
+              ("degree", "sna"): 0.3996212, ("eigenvector", "sna"): 0.3410188, ("degree", "freeman"): 0.3996212}
+    for (f, how), v in expect.items():
+        assert val(s, f"centralization({f}, normalize={how!r})") == pytest.approx(v, abs=1e-4), (f, how)
+    # a mutual directed star: in + out degree 2(n-1) at the centre, still 1 (it was 2)
+    s = _graph(STAR + [(b, a) for a, b in STAR], directed=True)
+    assert val(s, "centralization(degree)") == pytest.approx(1.0)
 
 
 def test_power_beta_zero_is_scaled_degree_and_limit():
@@ -157,3 +174,19 @@ def test_exact_betweenness_hints_on_big_graphs(monkeypatch, capsys):
     monkeypatch.setattr(algorithms, "BETWEENNESS_HINT", 100)
     s.graph._nodes_list()[0].betweenness
     assert "approxBetweenness(500)" in capsys.readouterr().out
+
+
+def test_ego_networks_from_survey_data():
+    # egor: ego_density, comp_ply and alts_diversity_entropy (base e) on the same three egos
+    s = _graph([("a", "b")])
+    egos = [{"egoID": 1, "sex": "f"}, {"egoID": 2, "sex": "m"}, {"egoID": 3, "sex": "m"}]
+    alters = [{"egoID": 1, "alterID": k, "sex": x} for k, x in ((1, "f"), (2, "m"), (3, "m"))] + \
+             [{"egoID": 2, "alterID": 1, "sex": "f"}]
+    s.run(f"e = egoData({egos}, {alters}, [{{'egoID': 1, 'Source': 1, 'Target': 2}}])\nmakeFromEgoData(e)")
+    g = s.graph
+    assert len(g._nodes) == 7 and len(g._edges) == 5                   # 4 ego-alter ties + 1 alter-alter tie
+    rows = {r["node"]._name: r for r in val(s, 'egoStats(sex, nodes=(role == "ego"))').value}
+    assert rows["ego_1"]["density"] == pytest.approx(1 / 3) and rows["ego_3"]["size"] == 0
+    assert rows["ego_1"]["diversity"] == pytest.approx(-(1 / 3 * math.log(1 / 3) + 2 / 3 * math.log(2 / 3)))
+    assert rows["ego_2"]["diversity"] == 0 and rows["ego_3"]["diversity"] is None
+    assert val(s, "ego_1_2.ego") == "1" and val(s, "ego_1_2.role") == "alter"

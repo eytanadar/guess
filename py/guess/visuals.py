@@ -8,9 +8,10 @@ layouts and dragging automatically.
 import base64
 import mimetypes
 import os
+import sys
 
 from . import colors, densitymap, multiedges, zoomgroups
-from .model import NODE, Edge, GSet, GuessError, Node, elements_of
+from .model import NODE, Edge, GSet, GuessError, Node, elements_of, note
 
 DEFAULT_CURVATURE = 1.2    # Gephi's default arc curviness (radius = length / curvature)
 
@@ -1443,13 +1444,17 @@ def install(session):
             if legends:
                 msg["legends"] = legends
             session.emit(msg)
+            if fmt == "svg":
+                _svg_without_app(filename)
         fn.__name__ = f"export{fmt.upper()}"
         if fmt in ("gif", "ps", "eps"):
             intro = ("(downloaded by the browser): an image of the current view inside the file. "
                      "For vector output use exportSVG or exportPDF.")
         else:
             intro = ("(downloaded by the browser, or added to the zip after startImages())."
-                     + (" Vector: the whole graph, not just the visible area." if fmt in ("svg", "pdf") else ""))
+                     + (" Vector: the whole graph, not just the visible area." if fmt in ("svg", "pdf") else "")
+                     + (" A script run outside the app (python, Jupyter) writes a plain SVG itself, without"
+                        " legends, hulls or drawings." if fmt == "svg" else ""))
         fn.__doc__ = (f"Saves the display as {fmt.upper()} {intro}\n\n"
                       "Arguments:\n"
                       f"    filename  the file to save (default guess.{fmt})\n"
@@ -1458,6 +1463,15 @@ def install(session):
                       "              its top-right corner, as on screen (default: left out)\n\n"
                       f'Example: export{fmt.upper()}("fig.{fmt}", legends="right")')
         return fn
+
+    def _svg_without_app(filename):
+        """A script run outside the app (python, Jupyter) has no browser to draw
+        the picture: write a plain SVG from the fields instead."""
+        if sys.platform != "emscripten" and not str(filename).lower().endswith(".zip"):
+            from .tikz import write_svg
+            with open(filename, "w", encoding="utf-8") as fh:
+                fh.write(write_svg(session.graph, view))
+            note(f"wrote {filename} (drawn without the app: no legends, hulls or drawings)")
 
     FIGURE_FORMATS = {"pdf": "pdf", "svg": "svg", "png": "png", "jpg": "jpg", "jpeg": "jpg"}
     POINTS_PER = {"in": 72, "cm": 72 / 2.54, "mm": 72 / 25.4, "pt": 1, "px": 0.75}
@@ -1526,6 +1540,8 @@ def install(session):
         opts = _figure("figure", width, height, units, legends, fontsize, background)
         session.flush()
         session.emit({"type": "export", "format": fmt, "name": name, "figure": {**opts, "dpi": dpi}})
+        if fmt == "svg":
+            _svg_without_app(filename)
 
     def printFigure(legends="inside", background=None):
         """Prints the whole graph (File → Print…, ⌘P); the system's print

@@ -462,7 +462,7 @@ and Unix `.Z` files aren't read: unpack those first.
 | `.gdf` | GUESS data file (section 4.2) | `makeFromGDF("f.gdf")` |
 | `.gexf` | Gephi | `makeFromGEXF("f.gexf")` |
 | `.gephi` | Gephi project (the graph, its columns, colors, sizes, positions and time intervals; not the appearance or layout settings) | `makeFromGephi("f.gephi")` |
-| `.graphml`, `.xml` | GraphML (a node attribute `name` names the nodes when every node has a different one; the GraphML id is kept in `graphml_id`) | `makeFromGraphML("f.graphml")` |
+| `.graphml`, `.xml` | GraphML (a node attribute `name` names the nodes, repeats made unique as `Woman_2`; the GraphML id is kept in `graphml_id`) | `makeFromGraphML("f.graphml")` |
 | `.gml` | GML (networkx, igraph, yEd, Cytoscape) | `makeFromGML("f.gml")` |
 | `.dot`, `.gv` | Graphviz DOT | `makeFromDOT("f.dot")` |
 | `.json` | graphology / sigma.js JSON (sigma.js 2+, and the older sigma JSON that Gephi exports), or Cytoscape.js JSON: GUESS tells them apart | `makeFromJSON("f.json")` |
@@ -472,6 +472,9 @@ and Unix `.Z` files aren't read: unpack those first.
 | `.vna` | NetDraw (UCINET) | `makeFromVNA("f.vna")` |
 | `.tlp` | Tulip | `makeFromTLP("f.tlp")` |
 | `.dl` | UCINET DL | `makeFromDL("f.dl")` |
+| `.lgl` | Large Graph Layout: `# node`, then its neighbours (and weights) | `makeFromLGL("f.lgl")` |
+| `.dimacs` | DIMACS flow or edge problems (`p`, `a`/`e`, `n` lines; capacities and the source and target become fields) | `makeFromDIMACS("f.dimacs")` |
+| (any) | GraphDB, the binary graph-matching benchmark format | `makeFromGraphDB("f.A00")` |
 | `.csv`, `.tsv` | edge table, node table, adjacency matrix or list (as Gephi reads them) | `makeFromCSV("edges.csv", "nodes.csv")` |
 | `.txt`, `.edges`, `.adjlist` | an edge list split by spaces or tabs (`a b`, `a b weight` or networkx's `a b {}` per line, `#` comments, a `#Source Target Weight` header; SNAP, networkx) or an adjacency list (networkx's `.adjlist`), or any of the above | `makeFromFile("edges.txt")`, `makeFromEdgeList`, `makeFromAdjList` |
 | `.xpt` | SAS transport file (version 5): read as a table, edges or node fields | `makeFromCSV("nodes.xpt", id="row")` |
@@ -607,9 +610,10 @@ A note after loading lists what was renamed, hidden or will be recomputed.
 - **GEXF** (Gephi's format) keeps node attributes, edge attributes, colors,
   sizes and positions. `exportGEXF("g.gexf")` writes it back for Gephi.
 - **GraphML** keeps typed attributes (`<key>`) with their defaults. A node
-  attribute `name` (igraph's vertex names) names the nodes, as long as every
-  node has a different one; otherwise the nodes keep the file's ids and
-  `name` becomes the field `name_`. In a file igraph wrote, `NA` is a
+  attribute `name` (igraph's vertex names) names the nodes when every node
+  has one (otherwise the nodes keep the file's ids and `name` becomes the
+  field `name_`); a repeated name gets a suffix (`Woman`, `Woman_2`, with a
+  note) and the label keeps the plain name. In a file igraph wrote, `NA` is a
   missing value rather than a category of its own, and text keeps its
   leading spaces.
 - **Pajek** `.net` reads vertices (with their coordinates, shapes and colors),
@@ -861,7 +865,8 @@ Misérables co-appearances), `florentine`, `davis` (Southern Women, two-mode),
 lists them.
 
 There are also random graph generators: `makeSimpleRandom(nodes, edges)`,
-`makeErdosRenyiRandom(n, p)`, `makeBarabasiAlbert(n, m)`,
+`makeErdosRenyiRandom(n, p)` (`directed=true` draws each ordered pair on
+its own), `makeBarabasiAlbert(n, m)`,
 `makeBarabasiAlbertRandom(start, add, steps)`,
 `makeKleinbergRandom(side, exponent)`, `makeLattice1DRandom(n, toroidal)`,
 `makeLattice2DRandom(side, toroidal)`, `makeEppsteinRandom(n, e, r)`,
@@ -1347,7 +1352,7 @@ stopLayout()
 | `sugiyamaLayout()`, `dagLayout()` | layered drawing for hierarchies |
 | `treeLayout(root)` | a tree (`horizontal=true` for left to right) |
 | `radialLayout(v1)` | rings around a node by distance |
-| `focusLayout(v1)` | rings around a node by distance, arranged by stress so every edge reads, not just a tree; `group=` keeps each group in its own sector (graphlayouts) |
+| `focusLayout(v1)` | rings around a node by distance, arranged by stress so every edge reads, not just a tree; `group=` keeps each group in its own sector; `rings=true` draws the rings (graphlayouts) |
 | `centralityLayout(field)` | the higher a node's value (degree, pagerank, …), the nearer the center, angles arranged by stress; `group=` as above (graphlayouts) |
 | `constrainedStressLayout(x=field)` | one axis fixed by a field, stress on the other (`y=` for upwards) (graphlayouts) |
 | `backboneLayout(keep=0.2)` | lays out only the most embedded edges, so hidden groups in a hairball come apart; marks them in the edge field `backbone` (graphlayouts) |
@@ -1369,6 +1374,7 @@ stopLayout()
 | `orderedLayout(field)` | one axis fixed by a field (a year, a step), ForceAtlas2 on the other |
 | `circlePackLayout(field, …)` | nodes packed into nested, labeled circles by one or more fields |
 | `isometricLayout(field)` | the current layout stacked into tilted layers by a field (the layer is stored in `zlayer`) |
+| `multilevelLayout(field, mode)` | a multilevel network as stacked planes, each laid out by stress: `"separate"` (each level by its own ties), `"all"` (one joint layout), `"fix1"`/`"fix2"` (one level by its ties, the others over their neighbours) (graphlayouts) |
 | `hairballLayout()` | the Hairball Buster plot: nodes by degree rank, with a tick under each neighbor |
 | `motifLayout()` | structure-aware: rings for cycles, stars for hubs with leaves, grids for nodes with the same neighbors (below) |
 | `binPackLayout()` | packs the connected components side by side |
@@ -1659,6 +1665,7 @@ concentricLayout(degree)               # the best connected in the middle
 circlePackLayout(dept)                 # departments as packed circles
 gemLayout()
 isometricLayout(dept)                  # the layout as stacked, tilted planes
+multilevelLayout(dept, "fix1")         # the first department laid out, the rest over it
 orderedLayout(degree)                  # x from degree, y untangled by forces
 forceAtlas2Layout(gravitySources=[v1, v73])   # two centers of gravity
 ```
@@ -1689,6 +1696,7 @@ so linked nodes stay near each other while one thing is held fixed:
 ```python
 focusLayout(v1)                        # rings by distance from v1
 focusLayout(v1, group=dept)            # ... each department in its own sector
+focusLayout(v1, rings=true)            # ... with a circle at each distance
 centralityLayout(pagerank)             # nearer the center, the higher the pagerank
 constrainedStressLayout(x=degree)      # x from degree, y by stress
 backboneLayout()                       # the groups hidden in a hairball
@@ -1777,7 +1785,12 @@ Laplacian spectra it keeps working in sparse networks, and the number of its
 eigenvalues outside the bulk says how many groups there are (`nb_class`).
 `blockModelClusters(count)` groups structurally equivalent nodes (the same
 ties) into positions, in `blockmodel_class`. `corePeriphery()` splits a
-network into a dense core and a periphery (field `core`), and `rankNodes()`
+network into a dense core and a periphery (field `core`); `method=` picks
+netUtils' versions, which ignore core-periphery pairs and score only a
+complete core against an empty periphery: `"degree"` and `"eigenvector"`
+(R's rk1_dc, rk1_ec: the best cut of the nodes by that centrality) and
+`"search"` (the better of those, then single-node flips; in place of the
+genetic algorithm). `rankNodes()`
 puts the nodes of a directed network on a ladder so that edges mostly point
 down (SpringRank; field `rank`). Both return their field, with the extra
 results as attributes (`.fit`, `.agreement`).
@@ -1792,6 +1805,7 @@ b = sbmClusters(3, degreeCorrected=false)
 b.pi                                      # tie densities within and between the groups
 b.icl                                     # compare with sbmClusters(2, degreeCorrected=false).icl
 corePeriphery().fit
+corePeriphery(method="search").size       # netUtils' pattern: core complete, periphery empty
 showDendrogram([(0, 1), (2, 3), (4, 5)], nodes=list(g.nodes)[:4] + [v1, v2], cut=2)
 makeLFR(250, mu=0.2)
 louvainClusters()
@@ -2019,12 +2033,15 @@ range, `palette=` and `transform=` don't apply when you give the settings.
 To show numbers in a few classes rather than a smooth range, bin them first.
 `degree.bin(5)` stores each node's bin in a new field, `degree_bin`, labelled
 by its range ("3–5"), and the bins keep their order: colors run along them,
-sizes grow with them, and legends list them low to high.
+sizes grow with them, and legends list them low to high. A value on a cut
+point goes in the bin above it; `right=true` puts it in the bin below, as
+R's `cut` does, and `labels=` names the bins.
 
 ```python
 degree.bin(5) >> color(legend=true)               # 5 bins with about as many nodes each
 degree.bin(5, "jenks") >> color(palette="Blues")  # natural breaks
 degree.bin([3, 10]) >> size(5, 25)                # your own cut points: 0–2, 3–9, 10 and up
+degree.bin([3, 10], right=true, labels=["few", "some", "many"])   # 0–3, 4–10, 11 and up, named
 (degree_bin == "3–9").labelvisible = true         # the bin field works like any other
 degree >> color(bins=4, binning="equal")          # binning as a channel option (re-bins degree_bin)
 ```
@@ -2319,10 +2336,16 @@ Wijk 2009): edges attract compatible edges like elastic strands, giving
 smooth, organic curves; it suits up to a few thousand edges. Both work best
 when many long edges run between the same regions, and `strength=` (0 to 1)
 relaxes the bundles toward straight lines. The View menu has both.
+`bundleEdges(method="path")` is edge-path bundling (Wallinger et al. 2022):
+from the longest edge down, each edge is drawn along the shortest path
+between its ends through other edges, if that path is less than
+`distortion=` (2) times as long, so a bundle never suggests a tie that
+isn't there.
 
 ```python
 bundleEdges()                       # MINGLE
 bundleEdges(method="fdeb", strength=0.7)
+bundleEdges(method="path")          # along paths of other edges
 removeBundles()
 ```
 
@@ -2421,7 +2444,8 @@ n(n−1) when edges are directed), `diameter()`,
 `averagePathLength()`, `averageClustering()`, `transitivity()`,
 `assortativity()` (do hubs link to hubs?), `reciprocity()` (directed edges;
 also sna's measures, `reciprocity("dyadic")` and others), `dyadCensus()`
-(mutual, asymmetric and null pairs),
+(mutual, asymmetric and null pairs; `dyadCensus(by=dept)` per pair of
+departments, as netUtils' dyad_census_attr),
 `triadCensus()` (the 16 directed triad types, counted with Batagelj and
 Mrvar's 2001 algorithm: about a second for 100,000 nodes;
 `triadCensus(method="networkx")` counts with networkx instead, as a check;
@@ -2429,7 +2453,10 @@ Mrvar's 2001 algorithm: about a second for 100,000 nodes;
 selects its nodes; `trials=20` adds each type's z-score against random graphs
 that keep every node's degrees, or with `null="man"` the numbers of mutual and
 one-way pairs; in a graph with no directed edges it counts just the four
-undirected types: empty, one edge, open triad and triangle),
+undirected types: empty, one edge, open triad and triangle;
+`triadCensus(by=dept)` splits each type by its nodes' departments, as
+netUtils' triad_census_attr: `T021D-211` is an out-star from a node of the
+second value to two of the first),
 and `graphStats()` for a summary. `distance(v1, v2)` is the distance between two nodes on the screen.
 
 Path lengths ignore direction and count hops unless told otherwise.
@@ -2500,9 +2527,15 @@ A few more commands measure and store:
 weightedBridging()                 # wbridging: bridging with heavy edges as short ones
 cliques(4)                         # every maximal clique of 4 or more
 mds(3)                             # mds1, mds2, mds3: coordinates from graph distances
+pca([degree, betweenness, closeness], scale=true)   # pc1, pc2: principal components
 showOnly(kBrace(2))                # edges whose ends share 2+ neighbors, after pruning
 showAll()
 ```
+
+`pca()` also takes a table of your own: rows of numbers, or a dict of rows
+by name (say a `triadCensus(show=false)` per network, each divided by its
+total), and returns the singular values (`d`), shares, loadings and scores;
+`center=false` decomposes the table as it is, as R's `svd()`.
 
 `geoVectors()` (for nodes with latitude and longitude) stores each edge's
 `bearing` and length in `km` and summarizes the edges' mean length and their
@@ -2528,7 +2561,11 @@ via `length=`, such as `km` from `geoVectors()`.
 is Freeman's whole-graph centralization: 1 for a star, 0 when every node is
 equally central (degree, betweenness, closeness and eigenvector use their
 theoretical maximum, `strength`, `instrength` and `outstrength` the star with
-the same total weight; other fields the observed range). `reachCentrality(k)`
+the same total weight; other fields the observed range). `normalize="igraph"`
+or `"sna"` gives those packages' numbers where they differ: igraph's
+`centr_degree` counts a self loop per node and `centr_eigen` scales the
+vector to max 1; sna's eigenvector centralization divides by (n-2)/sqrt(2).
+`reachCentrality(k)`
 stores `reach`, the share of nodes within k steps, and `dwreach`, the mean of
 1/distance (Borgatti 2006); `kBetweenness(k)` counts only paths of at most k
 steps. `powerCentrality(beta)` is Bonacich's power: beta > 0 rewards ties to
@@ -2541,6 +2578,7 @@ set (Everett & Borgatti 1999). Three more computed fields: `information`
 ```python
 centralization(degree)                  # 1 = a star, 0 = everyone equal
 centralization(betweenness)
+centralization(eigenvector, normalize="igraph")   # R's centr_eigen()
 reachCentrality(2)                      # reach and dwreach
 kBetweenness(2)
 f = powerCentrality(-0.1)               # |beta| < f.limit = 1/lambda
@@ -2564,8 +2602,8 @@ passMotifs(possession, seq)             # {"ABAB": ..., "ABAC": ..., ...}
 `egoStats(field)` describes each node's ego network, one row per ego: size,
 ties among the alters, density, broker (pairs of alters not tied),
 two-step reach and reach efficiency, and for the field the alters' make-up
-(counts and shares per value, Blau heterogeneity, IQV, the share like ego and
-ego's E-I index), or for a numeric field the alters' mean and the mean
+(counts and shares per value, Blau heterogeneity, IQV, Shannon diversity
+-sum p ln p, the share like ego and ego's E-I index), or for a numeric field the alters' mean and the mean
 difference from ego. `nodes=` picks egos, `mode=` "out" or "in" for directed
 graphs, and `write=true` also stores the numbers as `ego_size`,
 `ego_density`, ...
@@ -2727,13 +2765,16 @@ in each bin) and `h.bins` (the edges of the bins, one more), as
 
 **Numbers that aren't a field.** `plotHistogram([...], bins, title=)`
 counts a plain list (eigenvalues, delivery times, simulation results) the
-same way it counts a field. For a cyclic value such as an oscillator's
+same way it counts a field. `mark=` draws a dashed line at a value, such
+as an observed statistic among simulated ones; the bins stretch to take it
+in. For a cyclic value such as an oscillator's
 phase, `colorByPhase(phase)` colors nodes around a color wheel (period
 2π by default, `period=360` for degrees), so values a whole cycle apart look
 the same:
 
 ```python
 plotHistogram([n.degree / 2 for n in g.nodes], 8, title="Half degrees")
+plotHistogram([n.degree for n in g.nodes], 8, mark=10)
 Node.phase = 0.0
 for i, n in enumerate(g.nodes):
     n.phase = i * 0.3
@@ -2951,7 +2992,10 @@ network by copying links from a random existing node (a power law without
 preferential attachment). `makeBlockModel(sizes, p_in, p_out)` makes a
 network with community structure, the node field `block` holding each
 node's group (a group may be empty, as happens when the sizes are drawn at
-random):
+random). `makeIslands(islands, size, p_in, between)` is R's `sample_islands`:
+random groups joined by exactly `between` ties per pair of groups (node
+field `island`). `makePriceModel(n, c=m, a=1)` is directed preferential
+attachment, R's `sample_pa(n, m)`:
 
 ```python
 makePriceModel(500, c=3, a=1)
@@ -2963,6 +3007,8 @@ makeBlockModel([30, 30, 30], 0.3, 0.02)
 makeBlockModel([30, 0, 30], 0.3, 0.02)    # the middle group is empty
 block >> color
 modularity(block, resolution=1.5)        # resolution as in louvainClusters
+makeIslands(4, 12, 0.8, 4)
+island >> color
 makeFromGDF("sample.gdf")
 ```
 
@@ -3145,8 +3191,13 @@ A term's field may be an expression of fields, worked out node by node:
 
 `ergmDiagnostics(fit)` checks the MCMC as statnet's `mcmc.diagnostics`: for
 each statistic of the last sample, the observed value, the sample's mean,
-spread, autocorrelation and effective size, with a trace and a density
-chart (the sample itself is `fit.samples`, columns `fit.statnames`).
+spread, autocorrelation (lag 1, and `lag5`, `lag10`, `lag50`) and effective
+size, Geweke's test that the sample's start and end agree (`gewekeZ`,
+`gewekeP`, as coda's `geweke.diag`) and a test that the sample mean equals
+the observed value (`diffZ`, `diffP`), with a trace and a density chart (the
+sample itself is `fit.samples`, columns `fit.statnames`). It prints the
+joint tests over all the statistics and their cross-correlations; the table
+keeps them as `.geweke`, `.meanTest` and `.crosscorr`.
 `ergmGOF(fit)` compares networks simulated from the model with the real one
 on the model's own statistics, then on degrees, shared partners and
 distances (each undirected pair counted once, as in statnet; `chart=true` draws statnet's GOF plot: boxes of the simulated
@@ -3329,6 +3380,12 @@ survey as egor does: a row per ego, a row per alter named (with its ego's
 the same data from the graph (every node when no number is given), and
 `egoSample(50, replace=true, data=e)` resamples egos. `egoDegrees(e,
 by="sex")` and `egoMixing(e, "race", rowprob=true)` are the descriptives.
+`makeFromEgoData(e)` replaces the graph with the ego networks side by side
+(each ego, its alters and their ties; node fields `role` and `ego`), so
+`egoStats(sex, nodes=(role == "ego"))` gives each ego's network size,
+density and the alters' make-up, as egor's ego_density, comp_ply and
+alts_diversity_entropy do (a 0/1 field counts as numbers: set
+`sex.categorical = true` for the make-up).
 `ergmEgo(e, formula, popsize=N)` averages each ego's share of the model's
 statistics, scales the averages to a pseudo-population of the egos and
 fits the ERGM that matches them, with an offset of -log N' on the ties
@@ -3792,7 +3849,9 @@ of them only in threshold graphs) and returns the nodes nobody dominates.
 `rankIntervals()` stores `rank_best`, `rank_worst` and `rank_expected`:
 the range of ranks a node can take under any such index, and its average
 rank over all rankings that respect the order (exact up to 16 nodes,
-sampled above). Undirected networks only.
+sampled above). `rankProbabilities()` (netrankr's exact_rank_prob) gives
+the chance of every rank for every node as a table and stores `rank_top`,
+the chance of coming first. Undirected networks only.
 
 For a multiplex network (one set of nodes, several kinds of edge told apart
 by an edge field), `layerStats(kind)` compares the layers. It prints each
@@ -3827,6 +3886,54 @@ for e in g.edges:
 r = structuralBalance(sign)
 camp >> color
 r["frustrated"].color = red               # edges that disagree with the camps
+```
+
+Most real networks are not quite balanced, so R's signnet asks how close
+they come. `balanceScore()` is the share of balanced triangles;
+`balanceScore("walk")` weighs closed walks of every length, shorter ones
+more (Estrada and Benzi); `balanceScore("frustration")` is 1 - 2L/m, where
+the frustration index L is the fewest ties whose removal leaves two
+perfect camps (found by search, so an upper bound, as signnet's). Each is 1
+for a balanced network. `signedDegree()` counts each node's positive and
+negative ties (pos, neg, their ratio and net; `write=true` stores them),
+`signedEigenvector()` is eigenvector centrality with negative ties
+(Bonacich and Lloyd) and `pnIndex()` Everett and Borgatti's PN index, where
+a negative tie costs twice what a positive one gives. `signedBlockmodel(blocks)`
+fits your own pattern of positive and negative blocks (Doreian and Mrvar's
+generalized model): `[[1, -1], [-1, 1]]` is two hostile camps,
+`signedClusters(count)` its many-group form. `makeSignedIslands(islands,
+size, p, between)` makes a test network: dense positive islands joined by a
+few negative ties.
+
+```python
+balanceScore("walk")
+signedDegree(write=true)
+pnIndex() >> size
+signedBlockmodel([[1, -1, -1], [-1, 1, -1], [-1, -1, 1]])
+```
+
+**Entropy analysis.** With several categorical variables, on the nodes or
+on pairs of nodes, entropies show which go together (Frank and Shafie 2016;
+R's netropy). `entropies([dept, jobfun])` gives each variable's entropy H(X)
+(in bits) and each pair's H(X, Y), and prints redundant pairs (one a
+function of the other); `measure="joint"` gives the joint entropy J(X, Y) =
+H(X) + H(Y) - H(X, Y), 0 for independent variables, and `"trivariate"` each
+three. `dyadVariables(fields, ties=kind)` turns node fields and relations
+into variables of each pair of nodes: the two values of a field, and for
+each value of the edge field `kind` whether the pair is tied (directed: 0
+none, 1 back, 2 forward, 3 both); `triadVariables` does the same for every
+three nodes. Give the table to the same commands with `data=`.
+`predictionPower(target, fields)` says how well each pair of variables
+predicts a third (lower: better), `divergenceTest(x, y, given=z)` tests
+independence (or, with x alone, uniformity) and `associationGraph(fields,
+cutoff=0.1)` draws the variables in a new tab, joined where J is above the
+cutoff:
+
+```python
+entropies([dept, jobfun], measure="joint")
+d = dyadVariables([dept, jobfun], ties=true)
+divergenceTest("tie", "dept", data=d)
+divergenceTest("tie", "dept", given="jobfun", data=d)
 ```
 
 For a directed network, `bowTie()` sorts the nodes the way the Web was
@@ -3891,6 +3998,10 @@ use(home)
   NODF and spectral radius. With `weight=` it adds interaction diversity,
   evenness and H2'. `twoModeCentrality(kind, measure)` stores degree,
   closeness, betweenness or clustering, normalized for each side.
+  Opsahl's two-mode clustering (2013, tnet's clustering_tm) is in
+  `twoModeStats` as `clusteringOpsahlU` and `clusteringOpsahlV`, and per node
+  with `twoModeCentrality(kind, "opsahl")`: the share of 4-paths through
+  two different partners that close into a 6-cycle.
   `biRank(kind)` ranks both sides together (He et al. 2017): a node ranks
   high when its partners do, with each tie divided by the square root of
   both ends' degrees so busy nodes don't win on activity alone;
@@ -3961,9 +4072,11 @@ addNodeField("site", VARCHAR, "north")
 nodeTTest(betweenness, site, permutations=200)
 nodeAnova(degree, dept, permutations=200)
 nodeRegression(betweenness, [degree], permutations=200)
+nodeRegression(degree, [betweenness, site], family="poisson", predict="expected")
 autocorrelation(degree, permutations=200)                  # Moran's I and Geary's C
 joinCounts(dept, permutations=100)                         # observed vs expected ties per pair of values
 blockDensity(dept, permutations=200)
+cugTest("triangle", models=["gnp", "density"], samples=100, chart=true)
 ```
 
 - *QAP.* `qapCorrelation(x, y)` correlates two relations and relabels the
@@ -3980,14 +4093,26 @@ blockDensity(dept, permutations=200)
   statistic (transitivity, clustering, reciprocity, centralization, path
   length, E-I index with `field=`, or a function of a networkx graph) with
   random networks of the same density and of the same degrees. In a directed
-  network transitivity and clustering follow direction.
+  network transitivity and clustering follow direction. A count works too:
+  an ergm term (`"mutual"`, `"nodematch(dept)"`) or a triad type
+  (`"030T"`). `models=` also takes `"gnp"` (each pair tied with the
+  network's density as its chance, so the edge count varies) and, in a
+  directed network, `"man"` (U|MAN: the same dyad census). `chart=true`
+  draws each model's random values with the observed one marked; the
+  table's `.draws` holds them.
 - *Node-level tests.* `nodeTTest(y, group)` compares two groups' means,
   `nodeAnova(y, group)` several groups (F and r²), and
   `nodeRegression(y, [x1, ...])` regresses a node field on others. The
   p-values come from shuffling y among the nodes. With `logistic=true` a
   yes/no field (0/1 or true/false) is the outcome of a logistic regression,
   as SAS's PROC LOGISTIC or R's `glm` fit it: coefficients, standard errors,
-  Wald p-values, odds ratios, AIC and McFadden's r².
+  Wald p-values, odds ratios, AIC and McFadden's r². `family="poisson"` fits
+  a count (R's `glm(family=poisson)`: rate ratios, deviance, AIC) and
+  `family="ordinal"` ordered levels by proportional odds (R's `MASS::polr`:
+  a coefficient per predictor and a threshold between each two levels). A
+  predictor holding text enters as 0/1 dummies, the first value in sorted
+  order the baseline, as R's factors. `predict="name"` stores each node's
+  fitted value (the likeliest level for ordinal), nodes missing y included.
 - *Network autocorrelation.* `autocorrelation(field)` gives Moran's I (above
   −1/(n−1) when tied nodes are alike) and Geary's C (below 1 when they are
   alike). `joinCounts(field)` is `mixingMatrix(field)` with the counts expected
@@ -4348,10 +4473,13 @@ use(home)
   `nul`, `com`, `reg`, `rre`, `cre`, `rdo`, `cdo`, `den`, `dnc` (don't care).
   Unlike `blockModelClusters`, which groups similar profiles, it fits the
   model you give and says how well. Regular models have many local optima:
-  use more `restarts=`.
+  use more `restarts=`. `minSize=` and `maxSize=` bound the clusters' sizes
+  (blockmodeling's mingr and maxgr); equal, they fix them.
 - `signedClusters(count)`: divides a signed network (an edge field `sign`)
   into groups with as few negative ties inside and positive ties between as
   possible (Doreian and Mrvar); `structuralBalance()` is the two-camp case.
+  Its error counts each tie once: R's blockmodeling and signnet report
+  twice as much.
 
 ```python
 brokerage(dept)                           # who brokers between departments, and how
@@ -4500,7 +4628,11 @@ Leskovec et al.; BSD license), ported to Python:
   `end=` closes the observation), `fixed={term: value}` holds a
   coefficient, and the result carries AIC, AICc, BIC, the covariance
   matrix, each event's deviance residual and rank, and how often the
-  likeliest pair was right (`fit["match"]`). `simulateEvents(fit)` draws a
+  likeliest pair was right (`fit["match"]`; per event, sender and receiver
+  right, in `fit["matched"]`; among pairs tied as likeliest, the first in
+  the graph's node order counts, as in relevent). `method="bpm"` gives the
+  posterior mode under relevent's default prior (its `fit.method="BPM"`), which
+  stays finite when a term separates the events. `simulateEvents(fit)` draws a
   new sequence, with `coef={"PSAB-BA": 0}` to knock a term out, node
   fields changed first for an intervention, or `prefix=` to continue
   observed events; given a list of terms and `coef=` it needs no data.
@@ -4845,7 +4977,13 @@ each node's k strongest edges (a backbone for dense similarity networks).
 `combineGraphs(other, how)` combines this graph with another tab by node
 name: `"union"`, `"intersection"`, `"difference"` or `"multiply"` (the
 matrix product, e.g. authors × papers times papers × papers); the result
-opens in a new tab.
+opens in a new tab. Edges keep the fields of the graph they come from (with
+a note when the other graph lacks some of this graph's edge fields). `joinGraphs(others, how)` joins one or more tabs and
+keeps every graph's fields: `"parallel"` (the default) keeps each graph's
+edges, so a tie in two graphs becomes two edges, tagged with their graph's
+name in the field `graph` (`tag=` names it); `"disjoint"` puts the graphs
+side by side with separate nodes (a clashing name gets " (graph)" added);
+`"sum"` merges ties and adds up their weights, over any number of graphs.
 As in the 2006 version, a removed node keeps its name, so this works:
 
 ```python
@@ -5107,7 +5245,7 @@ are saved with the session.
 | `exportPNG("g.png")`, `exportJPG(...)`, `exportGIF(...)` | an image of the view |
 | `exportPDF("g.pdf")` | the whole graph as a vector PDF (like `exportSVG`): sharp at any size, labels as text; `legends="right"` adds the legends (below) |
 | `exportPS(...)`, `exportEPS(...)` | an image of the view in a PostScript page |
-| `exportSVG("g.svg")` | the whole graph as vector graphics |
+| `exportSVG("g.svg")` | the whole graph as vector graphics. A script run outside the app (python, Jupyter) has no browser to draw it, so GUESS writes a plain SVG itself from the fields (shapes, colors, labels, arrows, bends, layout guides; no legends, hulls or drawings); PNG and PDF need the app |
 | `figure("fig.pdf", width=3.5, legends="right")` | the whole graph at a printed size for a paper (PDF, SVG, PNG or JPEG, by the ending), legends beside it (below) |
 | `printFigure()` | prints the graph and its legends (*File → Print…*, Cmd+P) |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
@@ -7502,6 +7640,18 @@ The named colors are below (case doesn't matter): the ones from 2006 and
 the standard web (CSS) color names. Where a name is in both, such as `green`
 or `orange`, the 2006 color is used, so old sessions look the same; use
 `"r,g,b"` for the web version.
+
+Code from R often uses R's color names (`"grey66"`, `"firebrick3"`).
+`colorNames("r")` loads R's 657 `colors()` names and `colorNames("default")`
+drops them again; *Settings → Console → R color names* loads them every
+time GUESS starts. The 38 names in both with different colors (`gray`,
+`orange`, `purple`, `goldenrod` ...) take R's colors in R mode and GUESS's
+again after `colorNames("default")`; nodes and edges colored by such a name
+change with them, and exported files write them as `"r,g,b"` in the current
+mode. A new name is usable without quotes unless a field, command or
+variable of yours has that name, and a color set by one is stored as
+`"r,g,b"`, so exported files read anywhere; a saved session keeps the names
+and remembers the mode.
 
 <!-- COLOR-TABLE -->
 

@@ -194,12 +194,12 @@ def write(graph):
     out = ["nodedef> " + ",".join(
         f.name if f.name == "name" else f"{f.name} {_SQL[f.type]}" for f in nfields)]
     for n in graph._nodes_list():
-        out.append(",".join(_fmt(f.get(n)) for f in nfields))
+        out.append(",".join(_fmt(f.out(n)) for f in nfields))
     out.append("edgedef> node1,node2,directed BOOLEAN," + ",".join(
         f"{f.name} {_SQL[f.type]}" for f in efields))
     for e in graph._edges_list():
         out.append(",".join([_fmt(e._n1._name), _fmt(e._n2._name), _fmt(e._directed)] +
-                            [_fmt(f.get(e)) for f in efields]))
+                            [_fmt(f.out(e)) for f in efields]))
     return "\n".join(out) + "\n"
 
 

@@ -61,6 +61,8 @@ def test_every_extension_opens(s, tmp_path):
     files[".nt"] = b"<http://x/a> <http://x/knows> <http://x/b> .\n<http://x/b> <http://x/knows> <http://x/c> .\n"
     files[".bib"] = b"@article{k, author = {Ada Lovelace and Charles Babbage}, title = {Notes}, year = 1843}\n"
     files[".tgf"] = b"1 a\n2 b\n#\n1 2\n"
+    files[".lgl"] = b"# a\nb 2.5\n"
+    files[".dimacs"] = b"p max 2 1\na 1 2 5\n"
     files[".vna"] = b"*Tie data\nfrom to friend\na b 1\n"
     files[".tlp"] = b'(tlp "2.3"\n(nodes 0..1)\n(edge 0 0 1)\n)\n'
     from tests.test_file_uses import _gephi

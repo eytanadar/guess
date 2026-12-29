@@ -207,8 +207,10 @@ def install(session):
                 pvalue = {k: (1 + h) / (1 + int(samples)) for k, h in hits.items()}
             else:
                 P = twomode.bicm(A.sum(1), A.sum(0))
-                for (a, b), (count, _w) in pairs.items():
-                    pvalue[(a, b)] = twomode.poibin_sf(P[ri[a]] * P[ri[b]], count)
+                keys = list(pairs)
+                pv = twomode.poibin_sf(P, [ri[a] for a, _b in keys], [ri[b] for _a, b in keys],
+                                       [pairs[x][0] for x in keys])
+                pvalue = dict(zip(keys, pv.tolist()))
             total = len(pairs)
             pairs = {k: v for k, v in pairs.items() if pvalue[k] < float(alpha)}
             print(f"backbone ({backbone}): {len(pairs)} of {total} links have p < {alpha}")

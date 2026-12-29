@@ -168,6 +168,8 @@ def _data(session, g, nodes, edges, nidx, eidx, subset=False):
                  "hoverFields": view.hover_fields, "multi": view.multi, "zoomGroups": view.zoom_groups, "selStyle": view.sel_style, "hoverStyle": view.hover_style,
                  "meta": view.meta},
     }
+    if getattr(session, "color_mode", "default") != "default":
+        data["colorNames"] = session.color_mode       # a reader-stored "grey66" still parses on reopening
     if subset:
         data["ranges"] = []
         data["timed"] = []
@@ -181,6 +183,8 @@ def load(session, data):
         raise GuessError("not a GUESS session file")
     if data.get("version", 0) > VERSION:
         raise GuessError("session file is from a newer version of GUESS")
+    if data.get("colorNames") == "r" and getattr(session, "color_mode", "default") != "r":
+        session.set_color_names("r")
     g = session.graph
     g.clear()
     g._dropped_lazy.clear()   # a saved graph brings its own fields

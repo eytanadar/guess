@@ -92,7 +92,7 @@ def _hex(c):
 
 def _get(f, e):
     try:
-        return f.get(e)
+        return f.out(e)
     except Exception:  # noqa: BLE001 - a computed field that can't be computed here
         return None
 

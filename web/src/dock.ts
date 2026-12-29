@@ -1046,6 +1046,22 @@ export class Dock {
     svg.setAttribute("class", "chart");
     const marks: { el: SVGElement; keys: Set<string> }[] = [];
     const items = c.items;
+    // plotHistogram(mark=): a dashed line at a value (in bins: bin i spans i..i+1) with its label
+    const markLine = (x1: number, y1: number, x2: number, y2: number) => {
+      if (!c.mark) return;
+      const ln = document.createElementNS(SVG, "line");
+      Object.entries({ x1, y1, x2, y2, stroke: "#E15759", "stroke-width": 1.5, "stroke-dasharray": "4 3" })
+        .forEach(([k, v]) => ln.setAttribute(k, String(v)));
+      const t = document.createElementNS(SVG, "text");
+      const right = x1 === x2 && x1 < W * 0.7;           // a vertical line's label goes right of it if there's room
+      t.setAttribute("x", String(x1 === x2 ? x1 + (right ? 3 : -3) : x2 - 2));
+      t.setAttribute("y", String(x1 === x2 ? y1 + 9 : y1 - 3));
+      t.setAttribute("class", "tick");
+      t.setAttribute("fill", "#E15759");
+      t.style.textAnchor = right ? "start" : "end";
+      t.textContent = c.mark.label;
+      svg.append(ln, t);
+    };
     const add = (el: SVGElement, i: number) => {
       const it = items[i];
       el.setAttribute("fill", hex(it.color));
@@ -1505,6 +1521,7 @@ export class Dock {
           svg.append(t);
         }
       });
+      if (c.mark) markLine(left, top + c.mark.at * rowH, W - right, top + c.mark.at * rowH);
       const xl = document.createElementNS(SVG, "text");
       xl.setAttribute("x", String(left + pw / 2));
       xl.setAttribute("y", String(H - 3));
@@ -1559,6 +1576,7 @@ export class Dock {
           svg.append(t);
         }
       });
+      if (c.mark) markLine(left + c.mark.at * bw, top, left + c.mark.at * bw, top + ph);
       const xl = document.createElementNS(SVG, "text");
       xl.setAttribute("x", String(left + pw / 2));
       xl.setAttribute("y", String(H - 2));

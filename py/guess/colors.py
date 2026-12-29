@@ -16,6 +16,46 @@ for _name, _rgb in NAMED.items():
 for _name, _hex in WEB.items():
     COLORS.setdefault(_name, ((_hex >> 16) & 255, (_hex >> 8) & 255, _hex & 255, 255))
 
+# names colorNames() added to COLORS (name -> rgba), and GUESS's own colors for the
+# names it gave another color (gray, orange ...), put back by colorNames("default").
+# shortcut: one set per process, not per session; fine for the one-session browser, per-session if needed
+ADDED = {}
+_GUESS = {}
+
+
+def _shared():
+    from ._rcolors import R
+    return {k for k, h in R.items() if k in COLORS and COLORS[k][:3] != ((h >> 16) & 255, (h >> 8) & 255, h & 255)}
+
+
+SHARED = _shared()       # names R gives another color: what they mean depends on the mode
+
+
+def file_value(v):
+    """A color for an exported file: a name in SHARED as r,g,b in the current mode."""
+    if isinstance(v, str) and v.strip().lower() in SHARED:
+        return "%d,%d,%d" % COLORS[v.strip().lower()][:3]
+    return v
+
+
+def set_names(mode):
+    """Load ("r": R's colors() names, R's color where a name is in both) or drop
+    ("default") them, restoring GUESS's colors. Returns the names added."""
+    for name in ADDED:
+        COLORS.pop(name, None)
+    ADDED.clear()
+    COLORS.update(_GUESS)
+    _GUESS.clear()
+    if mode == "r":
+        from ._rcolors import R
+        for name, h in R.items():
+            c = ((h >> 16) & 255, (h >> 8) & 255, h & 255, 255)
+            if name not in COLORS:
+                ADDED[name] = COLORS[name] = c
+            elif COLORS[name] != c:
+                _GUESS[name], COLORS[name] = COLORS[name], c
+    return list(ADDED)
+
 
 class Color(str):
     """A color (``red``, or a value read from n.color). Behaves as a string;
@@ -110,6 +150,9 @@ def normalize(value):
     """Validate a color for storage; returns the stored string form."""
     if isinstance(value, (tuple, list)):
         return ",".join(str(v) for v in parse(value))
+    c = ADDED.get(str(value).strip().lower())
+    if c is not None:            # stored as r,g,b, so files and sessions read anywhere
+        return "%d,%d,%d" % c[:3]
     if parse(value) is None:
         raise ValueError(f"invalid color: {value!r}")
     return str(value)
@@ -325,3 +368,24 @@ def mix_stops(stops, t):
     k = seg - i
     a, b = stops[i], stops[i + 1]
     return ",".join(str(int(round(x + (y - x) * k))) for x, y in zip(a, b))
+
+
+def install(session):
+    def colorNames(mode="default"):
+        """Which color names GUESS knows besides its own: "r" loads R's 657
+        colors() names (grey66, firebrick3, steelblue4 ...), "default" drops
+        them. A name in both (gray, orange, purple ...) has R's color in R mode
+        and GUESS's again after "default"; nodes colored by it follow, and
+        exported files write it as r,g,b in the current mode. A
+        new name is usable bare (grey66) unless a field, command or variable has
+        it, and always quoted ("grey66"); colors set by the new names are stored
+        as r,g,b, so exported files read anywhere. Settings → Console → R color
+        names runs colorNames("r") at start-up.
+
+        Arguments:
+            mode  "r" (R's colors()) or "default" (GUESS's names only)
+
+        Example: colorNames("r")"""
+        session.set_color_names(mode)
+
+    session.register_command("colorNames", colorNames)

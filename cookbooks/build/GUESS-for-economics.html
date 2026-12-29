@@ -1028,7 +1028,7 @@ members of each:</p>
 <span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(i <span class="op">+</span> <span class="dv">1</span>, <span class="dv">5</span>):</span>
 <span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>            addEdge(<span class="st">&quot;</span><span class="sc">%s%d</span><span class="st">&quot;</span> <span class="op">%</span> (side, i), <span class="st">&quot;</span><span class="sc">%s%d</span><span class="st">&quot;</span> <span class="op">%</span> (side, j))</span>
 <span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> m <span class="kw">in</span> [a0, a1, b0, b1]:</span>
-<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>    addEdge(bridge, m)</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>    bridge <span class="op">&lt;+&gt;</span> m</span>
 <span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>kkLayout()</span>
 <span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>g.nodes.size <span class="op">=</span> <span class="dv">16</span></span>
 <span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>g.nodes.labelvisible <span class="op">=</span> true</span>

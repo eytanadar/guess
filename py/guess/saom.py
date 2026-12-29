@@ -20,7 +20,7 @@ import numpy as np
 
 from .formula import Formula, Ref, Term, as_formula, takes_formula, unknown
 from . import saomml
-from .model import GuessError, progress, progress_span
+from .model import GuessError, note, progress, progress_span
 from .statrows import HINT, Row
 
 EFFECT_DOCS = {line.split(":")[0].split("(")[0]: line for line in """\
@@ -246,27 +246,35 @@ def _basic(name, args, data, on2=False):
                               True, False),
                     "egoXaltX": (f"{label} ego x {label} alter", lambda R: R.own(R.Z[bk]) * R.Z[bk],
                                  lambda S: S.Z[bk] * S.to(S.Z[bk]), True, False)}[name]
+        ms = data.periods(args[0])       # a changing covariate: per period, picked by _at
+        at = lambda vals: _at(data, vals)    # noqa: E731
         if name == "sameX":
-            v, label = data.covariate(args[0], numeric=False)
-            same = (np.array(v, object)[:, None] == np.array(v, object)[None, :]).astype(float)
-            return f"same {label}", lambda R: same[R.i], lambda S: (S.X * same).sum(2), True, False
-        v, label, rng = data.centered(args[0], alt=name == "altX" and _tm(data, on2))
-        ok = data.observed(args[0])      # missing values: imputed in the dynamics, left out of the statistics
-        vo = v if ok is None else v * ok
+            label = str(args[0])
+            same = [(np.array(v, object)[:, None] == np.array(v, object)[None, :]).astype(float)
+                    for v in (data.covariate(args[0], numeric=False, m=m)[0] for m in ms)]
+            return f"same {label}", lambda R: at(same)[R.i], lambda S: (S.X * at(same)).sum(2), True, False
+        cs = [data.centered(args[0], alt=name == "altX" and _tm(data, on2), m=m) for m in ms]
+        vs, label, rng = [c[0] for c in cs], cs[0][1], cs[0][2]
+        oks = [data.observed(args[0], m) for m in ms]    # missing: imputed in the dynamics, out of the statistics
+        vos = [v if ok is None else v * ok for v, ok in zip(vs, oks)]
         if name == "simX":
             if rng == 0:
                 raise GuessError(f"simX({label}): every actor has the same {label}")
-            sim = 1 - np.abs(v[:, None] - v[None, :]) / rng
-            pairs = ~np.eye(n, dtype=bool) if ok is None else ok[:, None] & ok[None, :] & ~np.eye(n, dtype=bool)
+            sims = [1 - np.abs(v[:, None] - v[None, :]) / rng for v in vs]
+            pairs = [~np.eye(n, dtype=bool) if ok is None else ok[:, None] & ok[None, :] & ~np.eye(n, dtype=bool)
+                     for ok in oks]
             if data.mode1 is not None:               # a one-mode network beside a two-mode one: the actors' pairs
-                pairs = pairs & data.mode1[:, None] & data.mode1[None, :]
-            sim = sim - sim[pairs].mean()            # centered over the observed pairs (RSiena's targets)
-            simo = sim if ok is None else sim * pairs
-            return f"{label} similarity", lambda R: sim[R.i], lambda S: (S.X * simo).sum(2), True, False
-        return {"egoX": (f"{label} ego", lambda R: R.own(v), lambda S: S.outd * vo, True, True),
-                "altX": (f"{label} alter", lambda R: np.broadcast_to(v, R.xi.shape), lambda S: S.to(vo), True, False),
-                "egoXaltX": (f"{label} ego x {label} alter", lambda R: R.own(v) * v, lambda S: vo * S.to(vo), True,
-                             False),
+                pairs = [p & data.mode1[:, None] & data.mode1[None, :] for p in pairs]
+            sbar = np.concatenate([sm[p] for sm, p in zip(sims, pairs)]).mean()
+            data.means[f"{label} similarity"] = sbar
+            sims = [sm - sbar for sm in sims]        # centered over the observed pairs (RSiena's targets)
+            simo = [sm if ok is None else sm * p for sm, ok, p in zip(sims, oks, pairs)]
+            return f"{label} similarity", lambda R: at(sims)[R.i], lambda S: (S.X * at(simo)).sum(2), True, False
+        return {"egoX": (f"{label} ego", lambda R: R.own(at(vs)), lambda S: S.outd * at(vos), True, True),
+                "altX": (f"{label} alter", lambda R: np.broadcast_to(at(vs), R.xi.shape), lambda S: S.to(at(vos)), True,
+                         False),
+                "egoXaltX": (f"{label} ego x {label} alter", lambda R: R.own(at(vs)) * at(vs),
+                             lambda S: at(vos) * S.to(at(vos)), True, False),
                 }[name]
     if name == "gwespFF":
         if len(args) > 1:
@@ -330,6 +338,12 @@ def _wk(data, args, nk):
     return names.index(str(args[0])) if args else [k for k in range(len(names)) if k != nk][0]
 
 
+def _at(data, vals):
+    """A covariate's entry for the period being simulated (data.m): vals has one per period if
+    it's changing, else one for all."""
+    return vals[data.m] if len(vals) > 1 else vals[0]
+
+
 def _ego(Zk, i):
     """The deciding actors' values of a behaviour Zk: (B, n) with i (B,) in a ministep, (B, 1, n) with i = all."""
     return Zk[:, 0, i] if Zk.ndim == 3 else Zk[np.arange(len(Zk)), i]
@@ -353,8 +367,9 @@ def _behaviour(name, args, data, bk=0):
             label = data.behs[ok].name
             ego, alt = (lambda Z, i: _ego(Z[ok], i)), (lambda Z: Z[ok])
         else:       # (with a two-mode network, avXAlt and totXAlt read the second mode's values)
-            v, label, _r = data.centered(args[0], alt=name != "effFrom" and _tm(data))
-            ego, alt = (lambda Z, i: v[i]), (lambda Z: v)
+            vs = [data.centered(args[0], alt=name != "effFrom" and _tm(data), m=m)[0] for m in data.periods(args[0])]
+            label = str(args[0])
+            ego, alt = (lambda Z, i: _at(data, vs)[i]), (lambda Z: _at(data, vs))
         if name == "effFrom":
             return f"effect from {label}", lambda xr, xc, z, zi, i, Z=None: zi * ego(Z, i)
         if name == "totXAlt":
@@ -444,12 +459,15 @@ def effects(formula, data):
             e.tie, e.egow = (tie or [None])[0], ego or t.name in ("outAct", "outActSqrt")
             if t.name in COVARIATE and t.name != "X":    # creation/maintenance weights: observed values only
                 bx = _bk(data, t.args[0])
-                ok = None if bx is not None else data.observed(t.args[0]) if t.name != "sameX" else None
+                oks = [None] if bx is not None or t.name == "sameX" else [data.observed(t.args[0], m)
+                                                                          for m in data.periods(t.args[0])]
                 if bx is not None and t.name in ("simX", "sameX"):
                     e.wmask = lambda S, bx=bx: S.pairs[bx]       # pairs observed at the start, as RSiena's targets
-                elif ok is not None:
-                    m = {"egoX": ok[:, None], "altX": ok[None, :]}.get(t.name, ok[:, None] & ok[None, :])
-                    e.wmask = lambda S, m=m: m
+                elif any(ok is not None for ok in oks):
+                    oks = [np.ones(data.n, bool) if ok is None else ok for ok in oks]
+                    ms = [{"egoX": ok[:, None], "altX": ok[None, :]}.get(t.name, ok[:, None] & ok[None, :])
+                          for ok in oks]
+                    e.wmask = lambda S, ms=ms: _at(data, ms)
             if t.name in CROSS:
                 e.wk = _wk(data, t.args, nk)
         e.term, e.bk, e.net = t, bk, nk      # the compiled sampler maps it by name (ergmkernel._SaomSpec)
@@ -497,6 +515,10 @@ def effects(formula, data):
                     if it.name != "egoX" or len(it.args) != 1 or _bk(data, it.args[0]) is not None:
                         raise GuessError(f"rate({it!r}): rate effects are rate(egoX(field)) of a covariate, "
                                          "rate(outRate) and rate(inRate)")
+                    if str(it.args[0]) in data.changing:
+                        # shortcut: rate effects read one value per actor; per period when someone needs it
+                        raise GuessError(f"rate({it!r}): a rate effect takes a covariate that doesn't change "
+                                         "(leave it out of changing=)")
                     v, label, _r = data.centered(it.args[0])
                     rates.append((f"{at}rate({it!r})", f"{at}effect {label} on rate", v, tgt))
             return
@@ -744,6 +766,7 @@ def _period(data, effs, theta, P, m, B, rng, J=None, rec=None, tau=0.0, Jt=None)
     behaviour (the only one) moves by its SDE over each span between events (_sde), on the
     time scale tau; Jt (B,), the view of tau's score."""
     n, bhs = data.n, data.behs
+    data.m = m
     nd = [data] + data.nets
     K, nb = len(nd), len(bhs)
     netP, behP = P
@@ -968,6 +991,7 @@ def _stats(data, rates, effs, m, X, zr, X2=None):
     alike); cross-network effects take the other network at the period's start (imputed).
     Several behaviours: zr a list; effects of another behaviour take it at the start."""
     M, R, bhs, nets = len(data.Y) - 1, _nrates(data), data.behs, [data] + data.nets
+    data.m = m
     Xs = list(X) if isinstance(X, (list, tuple)) else [X] + ([] if X2 is None else [X2])
     zrs = list(zr) if isinstance(zr, (list, tuple)) else [] if zr is None else [zr]
     k0 = R + len(rates)
@@ -1224,10 +1248,13 @@ def estimate(data, rates, effs, theta, free, rng, D=None, n3=1000, phase3=None):
 def chi2_p(x, df):
     """P(chi-squared with df (a positive integer) degrees of freedom > x), in closed form."""
     h = max(float(x), 0.0) / 2
+    if h == 0:
+        return 1.0
+    lh = math.log(h)                                   # terms in logs: no overflow for large df or x
     if df % 2 == 0:
-        return math.exp(-h) * sum(h ** i / math.factorial(i) for i in range(df // 2))
-    return math.erfc(math.sqrt(h)) + math.exp(-h) * sum(h ** (i - 0.5) / math.gamma(i + 0.5)
-                                                         for i in range(1, (df + 1) // 2))
+        return min(1.0, sum(math.exp(i * lh - h - math.lgamma(i + 1)) for i in range(df // 2)))
+    return min(1.0, math.erfc(math.sqrt(h)) + sum(math.exp((i - 0.5) * lh - h - math.lgamma(i + 0.5))
+                                                  for i in range(1, (df + 1) // 2)))
 
 
 def wald(theta, cov, idx):
@@ -1463,6 +1490,8 @@ class Data:
     beh = obs = fixed = post = act0 = events = pool = net2 = netname = mode1 = member = _nets = pres = twomode = None
     undirected = False       # a two-mode network read from undirected edges
     behs = ()                # every behaviour (effects() sets them; beh is the first)
+    changing = ()            # saom(changing=): covariates read from each period's first wave (RSiena's varCovar)
+    m = 0                    # the period being simulated: a changing covariate's effects read its values
 
     @property
     def nets(self):
@@ -1472,6 +1501,7 @@ class Data:
     def __init__(self, names, Y, values, edges, labels, waves=None):
         self.names, self.Y, self.n = names, Y, len(names)
         self._values, self._edges, self.labels, self._waves = values, edges, labels, waves
+        self.means = {}          # the covariates' means their effects are centered on (the fit prints them)
 
     def constrain(self, Y, spells=None, codes=None, option=1):
         """Sets the waves from Y (n x n each; NaN: missing) and the per-period constraints, from
@@ -1543,9 +1573,17 @@ class Data:
             out.append(w)
         return Behaviour(name, out, continuous)
 
-    def covariate(self, x, numeric=True):
+    def periods(self, x):
+        """The periods whose values of covariate x differ: each one if it's changing, else one."""
+        return range(len(self.Y) - 1) if str(x) in self.changing else range(1)
+
+    def _vals(self, name, m):
+        return self._waves(name)[m] if name in self.changing else self._values(name)
+
+    def covariate(self, x, numeric=True, m=0):
+        """Covariate x's values (period m's if it's changing; a missing one imputed) and its label."""
         name = str(x)
-        vals = self._values(name)
+        vals = self._vals(name, m)
         if not numeric:
             return vals, name
         try:
@@ -1566,21 +1604,26 @@ class Data:
 
     impute = {}
 
-    def observed(self, x):
-        """Where the numeric covariate x isn't missing (bool per actor), or None if it never is:
-        imputed values drive the simulations but stay out of the moment equations (RSiena)."""
-        ok = np.array([a is not None for a in self._values(str(x))])
+    def observed(self, x, m=0):
+        """Where the numeric covariate x isn't missing (bool per actor; in period m if it's
+        changing), or None if it never is: imputed values drive the simulations but stay out of
+        the moment equations (RSiena)."""
+        ok = np.array([a is not None for a in self._vals(str(x), m)])
         return None if ok.all() else ok
 
-    def centered(self, x, alt=False):
+    def centered(self, x, alt=False, m=0):
         """A numeric covariate centered by its mean, its label and range; in a multi-group model
         (pool: every group's Data) the mean and range of all groups' actors, as sienaGroupCreate;
         in a two-mode network over the actors (mode1), or the second mode's nodes for alt. Means
-        and ranges are of the observed values."""
-        v, label = self.covariate(x)
-        side = lambda d, u: u if d.mode1 is None else u[~d.mode1 if alt else d.mode1]     # noqa: E731
-        obs = lambda d: d.covariate(x)[0] if d.observed(x) is None else d.covariate(x)[0][d.observed(x)]  # noqa: E731
-        a = np.concatenate([side(d, d.covariate(x)[0]) if d.observed(x) is None else obs(d) for d in self.pool or [self]])
+        and ranges are of the observed values; a changing covariate's (period m's values) over
+        all its periods, as RSiena's varCovar. Records the mean in means."""
+        v, label = self.covariate(x, m=m)
+
+        def seen(d, k):
+            u, ok = d.covariate(x, m=k)[0], d.observed(x, k)
+            return (u if d.mode1 is None else u[~d.mode1 if alt else d.mode1]) if ok is None else u[ok]
+        a = np.concatenate([seen(d, k) for d in self.pool or [self] for k in d.periods(x)])
+        self.means[f"{label} (second mode)" if alt and self.mode1 is not None else label] = a.mean()
         return v - a.mean(), label, a.max() - a.min()
 
     def dyadic(self, x):
@@ -1907,7 +1950,7 @@ def install(session):
     @takes_formula(formula="saom")
     def saom(formula, waves=None, seed=0, start=None, phase3=1000, engine="auto", missing=None, structural=None,
              group=None, net=None, bipartite=None, method="mom", mult=5, prior=10, random=None, composition=1,
-             impute=None):
+             impute=None, changing=None):
         """Fits a stochastic actor-oriented model to panel network data, as
         RSiena's siena07: between waves, actors get chances to change one
         tie at a time and pick the change (or none) that raises their
@@ -1931,8 +1974,10 @@ def install(session):
         co-evolve, each reading the others through effFrom, avXAlt and
         totXAlt of their names. Prints the rate per
         period, each effect's estimate, standard error and convergence
-        t-ratio, and the overall maximum convergence ratio (above 0.25: not
-        converged; run again with start=). The rate is a parameter
+        t-ratio, the overall maximum convergence ratio (above 0.25: not
+        converged; run again with start=) and the covariate means the effects
+        are centered on (fit.means). A one-line summary prints too, all that
+        shows when the fit is assigned (s = saom(...)). The rate is a parameter
         (unconditional estimation, RSiena's cond=FALSE). rate(outRate) and
         rate(inRate) let actors' rates follow their degrees. Real panels:
         an actor missing from some waves (saved states without it, or
@@ -2048,6 +2093,10 @@ def install(session):
                      are simulated with the other field's values instead of
                      the mean (RSiena's imputationValues); either way they
                      stay out of the moment equations
+            changing  node fields whose values change: each period reads
+                     the values of the wave it starts from (RSiena's
+                     varCovar; centered over those waves); others take each
+                     actor's first wave (coCovar)
 
         Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])
                  saom(outdegree + recip + simX(drink) + Behaviour(drink, linear + quad + avSim), waves=["w1", "w2", "w3"])
@@ -2058,7 +2107,8 @@ def install(session):
                  saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], method="ml")
                  saom(outdegree + recip + transTrip, waves=["w1", "w2", "w3"], method="bayes", phase3=2000)
                  saom(outdegree + recip, waves=[["a1", "a2"], ["b1", "b2"], ["c1", "c2"]], method="bayes", random=["recip"])
-                 saom(outdegree + recip + egoX(mood) + Behaviour(mood, avAlt, continuous=true), waves=["w1", "w2", "w3"])"""
+                 saom(outdegree + recip + egoX(mood) + Behaviour(mood, avAlt, continuous=true), waves=["w1", "w2", "w3"])
+                 saom(outdegree + recip + egoX(smoke) + altX(smoke) + simX(smoke), waves=["w1", "w2", "w3"], changing=["smoke"])"""
         t_start = time.time()
         if method not in ("mom", "ml", "bayes"):
             raise GuessError('saom: method= is "mom" (the method of moments), "ml" (maximum likelihood) or "bayes"')
@@ -2077,10 +2127,14 @@ def install(session):
         if impute is not None and not (isinstance(impute, dict) and all(isinstance(v, (str, Ref)) for v in impute.values())):
             raise GuessError('saom: impute= takes {field: another node field with the values to impute}, e.g. '
                              'impute={"smoke": "smokeGuess"}')
+        changing = [changing] if isinstance(changing, (str, Ref)) else list(changing or [])
+        if changing and waves is None:
+            raise GuessError("saom: changing= reads each wave's values: give waves=[...] as saved states")
 
         def rd(w, **kw):
             d = read_waves(w, nets=nets, bipartite=bipartite, composition=composition, **kw)
             d.impute = {str(k): str(v) for k, v in (impute or {}).items()}
+            d.changing = {str(x) for x in changing}
             return d
         missing, structural = (session.ns.get(str(x), x) if isinstance(x, (str, Ref)) else x for x in (missing, structural))
 
@@ -2106,6 +2160,8 @@ def install(session):
             for d in datas:
                 d.pool = datas
         parts = [(d, *effects(model, d)) for d in datas]
+        if both := sorted(datas[0].changing & {b.name for b in datas[0].behs}):
+            raise GuessError(f"saom: {both[0]} is a Behaviour, which changes already: leave it out of changing=")
         if len(parts) > 1 and datas[0].beh is not None and datas[0].beh.cont:
             # a continuous behaviour is centered by the mean over all groups (RSiena takes its raw values, as one scale)
             mean = float(np.mean(np.concatenate([w for d in datas for w in d.beh.waves])))
@@ -2233,6 +2289,9 @@ def install(session):
         if method == "mom" and len(ph3["Zp"]) > int(phase3):
             notes.append(f"Phase 3 ran {len(ph3['Zp'])} simulations, not {int(phase3)}: the standard errors were noisy "
                          "(nearly collinear effects, such as an effect and its maintenance)")
+        if datas[0].means:
+            notes.append("Covariates centered on their means: " + ", ".join(
+                f"{k} {v:.4f}{' (changing)' if k in datas[0].changing else ''}" for k, v in datas[0].means.items()))
         notes.append(f"{sims} simulations in {time.time() - t_start:.1f} s")
         kinds = [""] * R + ["rate"] * len(rates) + [{"maintenance": "maint", "creation": "creat"}.get(e.kind, e.kind)
                                                      for e in effs]
@@ -2255,6 +2314,10 @@ def install(session):
             fit.draws, fit.D = draws, None
             fit.random = rnd and {k: rnd[1][:, :, a] for a, k in enumerate(random)}
             fit.randomSD = rnd and {k: rnd[0][:, a] for a, k in enumerate(random)}
+        fit.means = dict(datas[0].means)
+        note(f"saom: {int((~fixed).sum())} parameters, " + (f"{sims} posterior draws" if method == "bayes" else
+             f"overall maximum convergence ratio {overall:.2f} ({'converged' if fit.converged else 'not converged'})")
+             + f", {time.time() - t_start:.0f} s; print the fit for its table")
         return fit
 
     def simulateSAOM(fit, seed=0, save=None, engine="auto"):

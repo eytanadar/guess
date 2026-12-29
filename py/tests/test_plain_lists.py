@@ -89,3 +89,17 @@ def test_gzipped_files_open_with_their_own_reader(s, tmp_path):
     edges.write_bytes(gzip.compress(b"IND ORD {}\nORD ATL {}\n"))
     for cmd in ("makeFromCSV", "makeFromEdgeList", "makeFromFile"):
         assert _load(s, f"{cmd}({str(edges)!r})") == (3, 2), cmd
+
+
+def test_graphml_repeated_names_stay_names(s, tmp_path):
+    f = tmp_path / "w.graphml"
+    f.write_text('<?xml version="1.0"?><graphml xmlns="http://graphml.graphdrawing.org/xmlns">'
+                 '<key attr.name="name" attr.type="string" for="node" id="d0"/><graph edgedefault="undirected">'
+                 '<node id="n1"><data key="d0">Woman</data></node><node id="n2"><data key="d0">Woman</data></node>'
+                 '<node id="n3"><data key="d0">Valjean</data></node>'
+                 '<edge source="n1" target="n3"/><edge source="n2" target="n3"/></graph></graphml>')
+    # nx.read_graphml: 3 nodes, 2 edges
+    assert _load(s, f"makeFromGraphML({str(f)!r})") == (3, 2)
+    assert sorted((n._name, n.label) for n in s.graph._nodes_list()) == \
+        [("Valjean", "Valjean"), ("Woman", "Woman"), ("Woman_2", "Woman")]
+    assert any("Woman_2" in str(m) for m in s.rec.msgs)

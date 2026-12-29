@@ -82,3 +82,12 @@ A field named `type` must be `Node.type`; node names become globals and overwrit
 "D"); `distances(node)` prints the field name, not the distances; `colorize` on a 0/1 field gives a
 gradient; GraphML `sex.F` arrives as `sex_F`; no `stressLayout` alias for `sgdLayout`; `resize` picks a
 log/sqrt scale on its own; edge filters on endpoint fields need a loop; no explicit edge z-order.
+
+## Batch R: cookbook recipes (approved 2026-12-28)
+
+After L-Q merge, before the full check: recipes in existing books, repo data only, our own words
+(styleguides/style-guide-newman.md + critique.md). SNA: signed networks (balance, signed blockmodel),
+ego-network surveys (makeFromEgoData, diversity), entropy analysis (netropy) on the law-firm data, a
+changing covariate in the SAOM recipes, netUtils core-periphery models, SDSM in the two-mode recipes.
+Statistics: CUG tests with the new null models and marked histograms, MCMC diagnostics, Poisson and
+ordinal regression. Core: joining graphs; R colour names for R users.

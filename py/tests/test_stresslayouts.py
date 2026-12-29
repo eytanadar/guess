@@ -42,6 +42,12 @@ def test_focus_puts_every_node_on_the_ring_of_its_distance():
             by.setdefault(n.club, []).append(math.degrees(math.atan2(n.y - c[1], n.x - c[0])) % 360)
     spans = sorted((min(a), max(a)) for a in by.values())
     assert spans[0][1] < spans[1][0]                                     # the sectors don't overlap
+    assert not s.view.guides
+    assert s.run("focusLayout(m1, rings=true)")                          # a circle through each ring
+    m1 = s.ns["m1"]
+    cx, cy = m1.x + m1.width / 2, m1.y + m1.height / 2
+    radii = sorted({round(math.hypot(q["x1"] - cx, q["y1"] - cy), 3) for q in s.view.guides})
+    assert len(radii) == max(d.values()) and abs(radii[0] - unit) < 0.05 * unit
 
 
 def test_centrality_radius_follows_the_value_and_constrained_axis_follows_the_field():
@@ -94,3 +100,20 @@ def test_backbone_building_blocks():
     # two dense groups joined by one edge: both groups' edges are backbone
     two = [(a, b) for grp in (range(5), range(5, 10)) for a, b in itertools.combinations(grp, 2)] + [(0, 5)]
     assert backbone(10, np.array(two), keep=0.2).sum() >= 9
+
+
+def test_multilevel_layout_stacks_levels():
+    s = _s()
+    assert s.run(KARATE)
+    assert s.run("addNodeField('lvl', INT, 1)\nfor n in g.nodes: n.lvl = 1 if n.degree > 3 else 2"), s.rec.of("error")
+    for mode in ("separate", "all", "fix2"):
+        assert s.run(f"multilevelLayout(lvl, {mode!r})"), s.rec.of("error")
+        assert {n.zlayer for n in s.graph.nodes} == {0, 1} and s.view.guides
+    assert s.run("multilevelLayout(lvl, 'fix1')"), s.rec.of("error")
+    cx = {n.name: n.x + n.width / 2 for n in s.graph.nodes}
+    # the planes are a linear map, so a level-2 node sits over the middle of its level-1 neighbours
+    for n in s.graph.nodes:
+        up = [m.name for e in n.edges for m in (e.node1, e.node2) if m is not n and m.lvl == 1]
+        if n.lvl == 2 and up:
+            assert abs(cx[n.name] - sum(cx[m] for m in up) / len(up)) < 1e-6
+    assert not s.run("multilevelLayout(lvl, 'nope')")

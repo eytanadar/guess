@@ -408,7 +408,7 @@ def write_cyjs(graph, title="GUESS"):
         if shape and shape != "ellipse":
             d["shape"] = shape
         for f in nf:
-            v = f.get(n)
+            v = f.out(n)
             if v is not None:
                 d[f.name] = v
         nodes.append({"data": d, "position": {"x": float(n.x), "y": float(n.y)}})
@@ -420,7 +420,7 @@ def write_cyjs(graph, title="GUESS"):
         if e.label not in (None, ""):
             d["label"] = e.label
         for f in ef:
-            v = f.get(e)
+            v = f.out(e)
             if v is not None:
                 d[f.name] = v
         edges.append({"data": d})

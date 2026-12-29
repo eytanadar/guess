@@ -228,21 +228,33 @@ def bicm(r, c, iters=2000):
     return xy / (1 + xy)
 
 
-def poibin_sf(probs, k):
-    """P(X >= k) for X a sum of independent Bernoulli(probs)."""
-    k = int(k)
-    if k <= 0:
-        return 1.0
-    dp = np.zeros(k + 1)
-    dp[0] = 1.0
-    for p in probs:
-        if p <= 0:
-            continue
-        top = dp[k] + dp[k - 1] * p          # k or more stays k or more
-        dp[1:k] = dp[1:k] * (1 - p) + dp[0:k - 1] * p
-        dp[0] *= 1 - p
-        dp[k] = top
-    return float(dp[k])
+def poibin_sf(P, ia, ib, k):
+    """P(X >= k[i]) for X the number of columns two rows ia[i], ib[i] of P both hit, a sum of
+    independent Bernoulli(P[ia[i]] * P[ib[i]]). The exact Poisson-binomial tail, by dynamic
+    programming over the columns for all pairs at once: pairs go in batches of similar k, and
+    each batch's top state collects every count >= its largest k."""
+    P = np.asarray(P, float)
+    ia, ib, k = np.asarray(ia, int), np.asarray(ib, int), np.asarray(k, int)
+    out = np.ones(len(k))
+    order = np.argsort(k, kind="stable")
+    start = np.searchsorted(k[order], 1)            # k <= 0: P(X >= k) = 1
+    while start < len(order):
+        top = max(int(k[order[start]] * 1.25), int(k[order[start]]) + 4)
+        stop = np.searchsorted(k[order], top, side="right")
+        stop = min(stop, start + max(1, (1 << 22) // (top + 1)))      # keep a batch to ~32 MB
+        idx = order[start:stop]
+        a, b, kk = ia[idx], ib[idx], k[idx]
+        dp = np.zeros((len(idx), top + 1))
+        dp[:, 0] = 1.0
+        for j in range(P.shape[1]):
+            p = (P[a, j] * P[b, j])[:, None]
+            dp[:, top] += dp[:, top - 1] * p[:, 0]          # top + 1 or more stays at top
+            dp[:, 1:top] = dp[:, 1:top] * (1 - p) + dp[:, :top - 1] * p
+            dp[:, 0] *= 1 - p[:, 0]
+        cs = np.cumsum(dp[:, ::-1], axis=1)[:, ::-1]        # cs[:, c] = P(X >= c)
+        out[idx] = cs[np.arange(len(idx)), kk]
+        start = stop
+    return out
 
 
 def barber_q(M, gr_, gc_):
@@ -423,6 +435,34 @@ def wnodf(W):
     tr, pr = paired(W)
     tc, pc = paired(W.T)
     return 100 * (tr + tc) / (pr + pc) if pr + pc else 0.0
+
+
+def opsahl_clustering(M):
+    """Opsahl's two-mode clustering (Social Networks 35, 2013) of the row nodes of the 0/1
+    matrix M: (global, 0 without 4-paths; local per row, nan for a row centring none). A 4-path
+    i-a-j-b-k joins three rows through two different columns; it is closed when i
+    and k also share a third column c (a 6-cycle). For a centre j and ends i, k with
+    s shared columns between i and k and t columns shared by all three, a path with
+    p of its two columns among those t is closed when s > p."""
+    # shortcut: rows x rows per centre (time rows^3 x columns); fine for a few hundred rows
+    B = (np.asarray(M) > 0).astype(float)
+    S = B @ B.T
+    closed, paths = np.zeros(len(B)), np.zeros(len(B))
+    for j in range(len(B)):
+        a = S[j]
+        T = (B * B[j]) @ B.T                      # columns shared by i, j and k
+        A_, C_ = a[:, None], a[None, :]
+        n11, n1 = T * (T - 1), T * (A_ - T) + (C_ - T) * T
+        n00 = (A_ - T) * (C_ - T)
+        tot = n00 + n1 + n11
+        cl = n00 * (S > 0) + n1 * (S > 1) + n11 * (S > 2)
+        for X in (tot, cl):                       # i, j and k all different
+            np.fill_diagonal(X, 0)
+            X[j], X[:, j] = 0, 0
+        paths[j], closed[j] = tot.sum(), cl.sum()
+    with np.errstate(invalid="ignore", divide="ignore"):
+        local = closed / paths
+    return (float(closed.sum() / paths.sum()) if paths.sum() else 0.0), local
 
 
 def install(session):
@@ -727,6 +767,8 @@ def install(session):
           webAsymmetry         (|V| - |U|) / (|U| + |V|)
           clusteringLatapy     mean Latapy et al. clustering (shared partners)
           clusteringRA         Robins-Alexander: 4 x 4-cycles / 3-paths
+          clusteringOpsahlU/V  Opsahl (2013): the share of 4-paths through
+                               three U (V) nodes that close into 6-cycles
           nodf                 nestedness (see nestedness())
           spectralRadius       largest eigenvalue, also a nestedness measure
           nicheOverlapU/V      mean Horn overlap of partners within a side
@@ -753,6 +795,7 @@ def install(session):
                "webAsymmetry": (v - u) / (u + v),
                "clusteringLatapy": nx.bipartite.average_clustering(G) if L else 0.0,
                "clusteringRA": nx.bipartite.robins_alexander_clustering(G) if L else 0.0,
+               "clusteringOpsahlU": opsahl_clustering(M)[0], "clusteringOpsahlV": opsahl_clustering(M.T)[0],
                "nodf": session.ns["nestedness"](f, rows=side, show=False)[0],
                "spectralRadius": float(np.linalg.svd(M.astype(float), compute_uv=False)[0]) if L else 0.0,
                "nicheOverlapU": _horn_mean(W), "nicheOverlapV": _horn_mean(W.T)}
@@ -777,8 +820,12 @@ def install(session):
             field    node field with two values saying which side each node is on,
                      e.g. kind
             measure  "degree" (partners / size of the other side), "closeness",
-                     "betweenness", or "clustering" (Latapy et al. 2008: how much
-                     a node's partners are shared with nodes like it)
+                     "betweenness", "clustering" (Latapy et al. 2008: how much
+                     a node's partners are shared with nodes like it), or
+                     "opsahl" (Opsahl 2013, tnet's clustering_local_tm: the
+                     share of the node's 4-paths, through two different
+                     partners to two nodes like it, whose ends share a third
+                     partner; empty when there are none)
             mode     for "clustering", how two nodes' overlap is measured: "dot",
                      "min" or "max"
             name     node field to store it in (default: bi_<measure>)
@@ -799,8 +846,12 @@ def install(session):
             if mode not in ("dot", "min", "max"):
                 raise GuessError('mode should be "dot", "min" or "max"')
             vals = nx.bipartite.clustering(G, mode=mode)
+        elif ms == "opsahl":
+            vals = {}
+            for side, X in ((R, M), (C, M.T)):
+                vals.update((n, x) for n, x in zip(side, opsahl_clustering(X)[1]) if np.isfinite(x))
         else:
-            raise GuessError('measure should be "degree", "closeness", "betweenness" or "clustering"')
+            raise GuessError('measure should be "degree", "closeness", "betweenness", "clustering" or "opsahl"')
         fo = node_field(name or f"bi_{ms}", DOUBLE, None)
         for n, x in vals.items():
             fo.set(n, round(float(x), 6))
