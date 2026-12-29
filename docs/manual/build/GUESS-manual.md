@@ -1126,6 +1126,20 @@ So `v1 ? g.nodes` is every edge touching v1, and
 `(dept == 'dept1') - (dept == 'dept3')` is every edge between the two
 departments.
 
+Put a set of edges in the middle of the operator to keep only the edges
+between a and b that are also in that set:
+
+```python
+(dept == 'dept1') -(freq > 100)- (dept == 'dept6')     # same as ((dept == 'dept1') - (dept == 'dept6')) & (freq > 100)
+(dept == 'dept1') -(freq > 100)-> (dept == 'dept6')    # directed from dept1 to dept6
+(dept == 'dept1') <-(freq > 100)- (dept == 'dept6')    # directed from dept6 to dept1
+(dept == 'dept1') -(freq > 100)? (dept == 'dept6')     # any direction
+```
+
+Between two nodes joined by one such edge it gives that edge. The middle can
+be any set of edges. An edge set on its own next to an edge operator, as in
+`v22 - (freq > 100)`, is an error.
+
 **Adding and removing edges with operators.** Put a `+` or a `/` in the arrow
 to add or remove edges:
 
@@ -1831,7 +1845,11 @@ partition. `edgeBetweennessClusters()` with no count
 removes every edge once and keeps the split of highest modularity;
 `levels=true` returns every split instead, for one run of Girvan–Newman
 rather than one per count; with `weight=` its betweenness takes 1/weight
-as each edge's length, so strong ties are cut last. In a directed network `modularity(field,
+as each edge's length, so strong ties are cut last. It runs on igraph
+when igraph is loaded (a 600-node graph in seconds; networkx, used
+otherwise, takes minutes); with `weight=` the two can cut different edges
+where path lengths tie only up to rounding (0.1 + 0.2 against 0.3):
+igraph counts those paths as equally short, networkx doesn't. In a directed network `modularity(field,
 directed=true)` gives Leicht and Newman's directed modularity, and
 `louvainClusters(directed=true)` optimizes it.
 
@@ -6955,6 +6973,12 @@ slide along their edge), are placed to avoid other labels, nodes and edges:
   preferred); labels you put `left`, `above` and so on stay. The status bar
   reports how much it improved; *View → Labels and tooltips → Place labels to
   avoid overlaps* runs it. Use it before exporting a figure.
+- When labels are shown on a graph with up to 300 of them, GUESS places them
+  for you: a short `optimizeLabels` search when they appear, and again when
+  a layout or a node drag stops. It moves labels at the default `right`
+  without changing `labelpos`, so saved sessions keep what you set, and
+  exports draw the placed labels. `autoPlaceLabels(false)` turns it off;
+  while `hideOverlappingLabels()` is on, that decides alone.
 - `constantLabelSize()` keeps labels the same size on screen as you zoom.
   Each label appears once there is room for it and stays as you zoom further
   in, so zooming in reveals more labels. `constantLabelSize(size=14)` sets
@@ -21697,6 +21721,18 @@ EventGraphLayout). Nodes without a value go in the middle.
 Example: orderedLayout(year)
 
 ## Display: hulls, legends, background, edges, labels, selection, export
+
+### `autoPlaceLabels(on=True)`
+
+When labels are shown on a graph with up to 300 of them, places them to
+avoid overlaps automatically: a short optimizeLabels() search when they
+appear, after a layout and after a node drag. Labels at the default
+labelpos "right" may move; the field is not changed. Off while
+hideOverlappingLabels() is on. On by default.
+
+**Arguments**
+
+- `on`: true places them automatically, false leaves them where labelpos says
 
 ### `clearDrawings()`
 

@@ -143,3 +143,15 @@ def test_morph_and_loadState_take_a_layout_command():
     assert s.run("morph(kkLayout)") and s.run("loadState(kkLayout)")
     assert not s.run("morph(forceAtlas2Layout)")        # saved twice: the name is needed
     assert not s.run("morph(circleLayout)")             # never tried
+
+
+def test_a_widget_that_loads_a_graph_lays_it_out():
+    """An app's button that loads a graph without positions (statnet data in the ERGM workbench) gets the
+    console's automatic layout, not every node at the origin."""
+    from guess.session import Session
+    s = Session(lambda m: None)
+    assert s.run("b = Button('Load', onClick=lambda: makeFromEdgeList([(0, 1), (1, 2), (2, 3), (3, 0), (0, 2)]))")
+    wid = next(k for k, w in s.gui.widgets.items() if getattr(w, "text", None) == "Load")
+    assert s.dispatch(wid, "click")
+    pos = {(round(n.x, 6), round(n.y, 6)) for n in s.graph.nodes}
+    assert len(s.graph.nodes) == 4 and len(pos) == 4

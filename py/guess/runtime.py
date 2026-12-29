@@ -2,7 +2,7 @@
 import operator
 
 from . import formula
-from .model import Edge, Field, GSet, GuessError, Node, ValueList, _like_regex, elements_of
+from .model import _OPSYM, Edge, Field, GSet, GuessError, Node, ValueList, _like_regex, _side, elements_of
 
 _AUG = {
     "Add": operator.add, "Sub": operator.sub, "Mult": operator.mul, "Div": operator.truediv,
@@ -31,6 +31,9 @@ def _graph_of(*objs):
 
 def gop(op, a, b):
     if op in ("dir", "rdir", "bi", "any"):
+        r = _edge_step(_OPSYM[op], a, b)
+        if r is not None:
+            return r
         g = _graph_of(a, b)
         if g is None:
             if not list(elements_of(a)) or not list(elements_of(b)):
@@ -38,6 +41,9 @@ def gop(op, a, b):
             raise GuessError(f"graph operator needs nodes on both sides, got {a!r} and {b!r}")
         return g.select_edges(op, a, b)
     if op in _EDIT_SYM:
+        if any(isinstance(x, EdgeFilter) or _edges_only(x) for x in (a, b)):
+            raise GuessError(f"{_EDIT_SYM[op]} joins nodes, not edges: select the nodes first, "
+                             f"or filter with a -(freq > 100)- b")
         return gedit(op, a, b)
     if op == "like":
         if isinstance(a, Field):
@@ -49,6 +55,66 @@ def gop(op, a, b):
         from .ranges import query
         return query(a, op, b)
     raise GuessError(f"unknown operator {op!r}")
+
+
+class EdgeFilter:
+    """Half of ``a -(freq > 100)- b``: a node side and an edge set, waiting for the operator
+    that names the other side."""
+
+    def __init__(self, nodes, edges, sym, left):
+        self.nodes, self.edges, self.sym, self.left = nodes, edges, sym, left
+
+    def _dangling(self, *_):
+        raise GuessError("an edge set between edge operators keeps the edges between two node sides that are "
+                         "in it, as in a -(freq > 100)- b, a -(freq > 100)-> b or a <-(freq > 100)- b; "
+                         "this one is missing a side (for edges and nodes together, use & or |)")
+
+    __repr__ = __iter__ = __len__ = __bool__ = __and__ = __rand__ = __or__ = __ror__ = _dangling
+
+
+# what a SYM (edges) SYM b means, as the pattern "<left sym>X<right sym>"
+_FILTER_OPS = {"-X-": "bi", "-X->": "dir", "<-X-": "rdir", "<-X->": "bi", "-X?": "any"}
+
+
+def _edges_only(x):
+    if not _graphish(x):
+        return False
+    els = list(elements_of(x))
+    return bool(els) and all(isinstance(e, Edge) for e in els)
+
+
+def _edge_step(sym, a, b):
+    """``a SYM b`` when a side is an edge set or a half-made filter: the filter, its result,
+    or None when neither side is edges."""
+    if isinstance(a, EdgeFilter) and a.left and not isinstance(b, EdgeFilter):
+        return _finish(a.sym + "X" + sym, a.nodes, b, a.edges)
+    if isinstance(b, EdgeFilter) and not b.left and not isinstance(a, EdgeFilter):
+        return _finish(sym + "X" + b.sym, a, b.nodes, b.edges)
+    for x in (a, b):
+        if isinstance(x, EdgeFilter):
+            x._dangling()
+    ea, eb = _edges_only(a), _edges_only(b)
+    if eb and not ea and _graphish(a) and sym in ("-", "<-"):
+        return EdgeFilter(a, b, sym, True)
+    if ea and not eb and _graphish(b) and sym == "-":
+        return EdgeFilter(b, a, sym, False)
+    if ea or eb:
+        EdgeFilter(a, b, sym, True)._dangling()
+    return None
+
+
+def _finish(pattern, a, b, edges):
+    op = _FILTER_OPS.get(pattern)
+    if op is None or _edges_only(a) or _edges_only(b):
+        raise GuessError(f"a {pattern.replace('X', '(edges)')} b is not an edge filter; use a -(edges)- b, "
+                         f"a -(edges)-> b, a <-(edges)- b or a -(edges)? b, with nodes for a and b")
+    out = gop(op, a, b)
+    keep = {id(e) for e in elements_of(edges)}
+    if isinstance(out, Edge):
+        return out if id(out) in keep else GSet()
+    res = GSet((e for e in out if id(e) in keep),
+               annotation=f"{_side(a)} {pattern.replace('X', _side(edges))} {_side(b)}")
+    return res[0] if isinstance(a, Node) and isinstance(b, Node) and len(res) == 1 else res
 
 
 _EDIT_SYM = {"add_dir": "+>", "add_rdir": "<+", "add_bi": "<+>", "rm_dir": "/>", "rm_rdir": "</", "rm_bi": "</>"}
@@ -251,6 +317,9 @@ def gsub(a, b):
     """``a - b`` on nodes is the original GUESS edge operator: the undirected
     edges between a and b (same as ``a <-> b``). Use ``.difference()`` or
     ``not`` for sets."""
+    r = _edge_step("-", a, b)
+    if r is not None:
+        return r
     if _graphish(a) and _graphish(b):
         out = gop("bi", a, b)
         if isinstance(out, GSet) and not isinstance(a, (Node, Edge)):     # a single edge stays itself

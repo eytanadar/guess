@@ -67,6 +67,35 @@ encircle fix and the translator all rest on.
   `countPattern("(a)-(b)-(c)")`, and `match(...)` likewise; the string forms stay as aliases.
 - `encircle(Node(dept='dept3'))` is live without the string `encircle("dept == 'dept3'")`.
 
+## Lessons from GQL (decided 2026-12-29)
+GQL (ISO/IEC 39075, 2024) is the standard graph query language that grew out of Cypher; Neo4j 5's
+Cypher has adopted much of it (quantified paths, label expressions, inline WHERE, shortest-path
+selectors). Written from memory of the standard: check details when building. Decisions:
+
+1. **GQL's meaning is the model; Cypher is one output.** GUESS graphs mix directed and undirected
+   edges, as GQL's do (`->`, `<-`, `~` undirected, and any direction) and Neo4j's don't (relationships
+   are directed; `-[]-` matches either way). The translator follows GQL and writes Cypher as a dialect,
+   saying what Cypher can't express (an undirected edge becomes "either direction"). Possibly also a
+   `gql(expr)` output.
+2. **Conditions inside pattern elements.** GQL's `(n:Person WHERE n.born > 1970)` is
+   `Node(born > 1970, kind="Person")`: step 0's design matches the standard.
+3. **Repetition on an edge or a group.** GQL's `-[:KNOWS]->{1,3}` and `((a)-[:KNOWS]->(b)){1,3}`:
+   `Edge(type="KNOWS", hops=(1, 3))` for a repeated step (`hops=2` for exactly two), and
+   `(Node() -Edge(type="KNOWS")-> Node()).repeat(1, 3)` for a repeated sub-pattern. Translates to
+   Cypher's quantified paths or `*1..3`.
+4. **Say which paths count.** `match`/`countPattern` today treat different names as different nodes
+   (about GQL's ACYCLIC/SIMPLE); Cypher forbids only a repeated relationship (TRAIL). Add
+   `mode="simple"` (the default, as now), `"trail"`, `"walk"`, document it, and translate it (Cypher
+   gets TRAIL by default, so "simple" needs extra conditions). Shortest-path selectors (`ANY SHORTEST`,
+   `ALL SHORTEST`, `SHORTEST k`) map onto `shortestPath(a, b, k=..., all=...)`.
+5. **Labels as a set.** `makeFromCypher` stores labels as one string ("Person:Actor"). Store them as a
+   set (or match on membership) so `Node(kind="Person")` matches a node that is also an Actor; label
+   expressions (`:Person|Actor`, `:Person&Actor`, `:!Person`) are then `kind=["Person", "Actor"]` and
+   `&`, `|`, `~` on prototypes. Check how a set-valued field shows in tables, colours and exports.
+
+Not needed in GUESS: `NEXT`, `LET`, `FILTER`, `FOR` (Python does this), `USE` (tabs: `use("name")`),
+graph types (fields are typed already).
+
 ## Steps when picked up (after step 0)
 1. Check the compiler tree exposes field comparisons, set operators, edge operators and `.set()`.
 2. `cypher(expr)` for the direct table; refuse anything else with a clear message.
@@ -74,3 +103,79 @@ encircle fix and the translator all rest on.
 4. Edit history to a Cypher script.
 5. Tests: translations checked as text, and run against Neo4j 5 in Docker (the batch Z smoke setup),
    comparing results with GUESS's own on the same graph.
+
+## Examples: Cypher and GUESS side by side (once the plan is built)
+
+A Neo4j graph loaded with `makeFromCypher` keeps each node's labels in `kind` and each relationship's
+type in `type` (batch Z), so `:Person` becomes `kind="Person"` and `[:ACTED_IN]` becomes
+`type="ACTED_IN"`. The examples use a movie graph (people who act in and direct movies). **Today** marks
+GUESS that works now; the rest needs step 0 (prototypes). `cypher(expr)` would print the left column
+from the right.
+
+One design point the examples settle: patterns need names, as Cypher's `(p)` does. A prototype takes
+an optional name first, `Node("p", kind="Person")`; the same name twice is the same node (as in
+`match("(a)-(b)-(c)-(a)")` today), and the results carry the names (`m.p`).
+
+**Finding nodes and edges**
+
+| Cypher | GUESS |
+|---|---|
+| `MATCH (p:Person {name: "Tom Hanks"}) RETURN p` | `Node(kind="Person", name="Tom Hanks")` |
+| `MATCH (p:Person) WHERE p.born > 1970 RETURN p.name, p.born` | `Node(born > 1970, kind="Person") >> table[name, born]` |
+| `MATCH (m:Movie) WHERE m.genre IN ["Drama", "War"] RETURN m` | `Node(kind="Movie", genre=["Drama", "War"])` |
+| `MATCH (p:Person) WHERE p.name STARTS WITH "Tom" RETURN p` | `Node(kind="Person", name=lambda s: s.startswith("Tom"))` |
+| `MATCH (p) WHERE p.born IS NULL RETURN p` | `Node(born=None)` (today: `born == None`) |
+| `MATCH ()-[r:ACTED_IN]->() WHERE r.year > 2000 RETURN r` | `Edge(year > 2000, type="ACTED_IN")` |
+
+**Relationships between them**
+
+| Cypher | GUESS |
+|---|---|
+| `MATCH (a {name: "Tom Hanks"})-[r]-(b {name: "Meg Ryan"}) RETURN r` | today: `tom - meg` (with `tom`, `meg` the nodes) |
+| `MATCH (a)-[r:ACTED_IN]->(m) WHERE a.name = "Tom Hanks" RETURN m` | today: `tom -(type == "ACTED_IN")-> g.nodes`; then `Node(name="Tom Hanks") -Edge(type="ACTED_IN")-> Node(kind="Movie")` |
+| `MATCH (p:Person)-[:DIRECTED]->(m:Movie)<-[:ACTED_IN]-(p) RETURN p, m` (directed and acted) | `match(Node("p", kind="Person") -Edge(type="DIRECTED")-> Node("m", kind="Movie") <-Edge(type="ACTED_IN")- Node("p"))` |
+| `MATCH (a:Person)-[:ACTED_IN]->(m)<-[:ACTED_IN]-(b:Person) RETURN a, b` (co-stars) | `match(Node("a", kind="Person") -Edge(type="ACTED_IN")-> Node("m") <-Edge(type="ACTED_IN")- Node("b", kind="Person"))`, or the co-star network: `project(kind, "Person")` |
+| `MATCH (p:Person) WHERE NOT (p)-[:ACTED_IN]->() RETURN p` | `match(Node("p", kind="Person"), without=Node("p") -Edge(type="ACTED_IN")-> Node())` |
+| `MATCH (a)--(b)--(c)--(a) RETURN count(*)` (triangles) | `countPattern(Node("a") - Node("b") - Node("c") - Node("a"))` (today: `countPattern("(a)-(b)-(c)-(a)")`) |
+
+**Neighbourhoods and paths**
+
+| Cypher | GUESS |
+|---|---|
+| `MATCH (p {name: "Tom Hanks"})-[*1..2]-(x) RETURN DISTINCT x` | today: `tom.neighbors(hops=2)` |
+| `MATCH (p {name: "Tom Hanks"})-[:ACTED_IN*1..4]-(x) RETURN DISTINCT x` | today: `tom.neighbors(hops=4, via=type == "ACTED_IN")` |
+| `MATCH p = shortestPath((a {name: "Tom Hanks"})-[*]-(b {name: "Kevin Bacon"})) RETURN length(p)` | today: `shortestPath(tom, kevin).hops` |
+| `MATCH p = (a)-[:KNOWS*2]->(c) WHERE a.name = "Ann" RETURN c` (friends of friends) | `Node(name="Ann") -Edge(type="KNOWS")-> Node() -Edge(type="KNOWS")-> Node("c")`; later a repeat form such as `-Edge(type="KNOWS", hops=2)->` |
+
+**Counting and grouping**
+
+| Cypher | GUESS |
+|---|---|
+| `MATCH (m:Movie)<-[:ACTED_IN]-(p) RETURN m.title, count(p) AS cast ORDER BY cast DESC LIMIT 5` | `countPattern(Node("m", kind="Movie") <-Edge(type="ACTED_IN")- Node(), at="m", name="cast")`, then `highest(cast, 5) >> table[title, cast]` |
+| `MATCH (p:Person) RETURN p.born / 10 * 10 AS decade, count(*)` | today: make a `decade` field, then `groupBy(people, decade)`; with prototypes `groupBy(Node(kind="Person"), decade)` (`groupBy` takes a field, not a function) |
+| `MATCH (a)--(b) RETURN a.dept, b.dept, count(*)` | today: `mixingMatrix(dept)` |
+| `MATCH (n) RETURN n.name, COUNT { (n)--() } AS degree ORDER BY degree DESC LIMIT 10` | today: `highest(degree, 10) >> table[name, degree]` (a self-loop counts 2 in GUESS) |
+
+**Changing the graph**
+
+| Cypher | GUESS |
+|---|---|
+| `CREATE (p:Person {name: "Ann", born: 1990})` | today: `addNode("Ann").set(kind="Person", born=1990)` |
+| `MATCH (a {name: "Ann"}), (b {name: "Bob"}) MERGE (a)-[:KNOWS {since: 2020}]->(b)` | today: `(ann +> bob).set(type="KNOWS", since=2020)` (MERGE also checks it isn't there: `ann -(type == "KNOWS")-> bob` first) |
+| `MATCH (p:Person) WHERE p.born < 1950 SET p.senior = true` | `Node(born < 1950, kind="Person").set(senior=true)` |
+| `MATCH ()-[r:ACTED_IN]->() WHERE r.year < 1980 DELETE r` | `remove(Edge(year < 1980, type="ACTED_IN"))` |
+| `MATCH (p:Temp) DETACH DELETE p` | `remove(Node(kind="Temp"))` |
+
+**Procedures (Neo4j's Graph Data Science plugin) and GUESS commands**
+
+| Cypher | GUESS |
+|---|---|
+| `CALL gds.pageRank.stream("g") YIELD nodeId, score` | today: `pagerank` (or `wpagerank` with weights); defaults differ |
+| `CALL gds.louvain.stream("g")` | today: `louvainClusters()` (unweighted unless `weight=`) |
+| `CALL gds.wcc.stream("g")` | today: `weakComponentClusters()` |
+| `CALL gds.nodeSimilarity.stream("g")` | today: `similarTo(...)`, `predictLinks(method="jaccard")` |
+
+**GUESS only (no Cypher)**: layouts, colours and sizes (`Node(kind="Movie") >> color`), charts, undo,
+statistical models (`ergm`, `saom`, `sbmClusters`), simulations. These run on whatever a prototype
+selects, so a query written once serves both: `cypher(Node(born > 1970, kind="Person"))` shows the
+Cypher, and the same prototype colours the nodes on screen.

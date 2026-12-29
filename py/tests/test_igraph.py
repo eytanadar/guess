@@ -62,6 +62,24 @@ def test_igraph_engine_matches_networkx_numpy(s, graph):
     igr.ENABLED[0] = True
 
 
+@pytest.mark.parametrize("graph", [
+    "makeSample('karate')",
+    # a self-loop, a parallel edge (the last one's weight counts), a directed edge, two more components
+    "makeSample('karate')\naddEdge('n0', 'n0')\naddEdge('n1', 'n0').weight = 7\naddDirectedEdge('n5', 'n33')\n"
+    "addNode('lone')\naddEdge('x', 'y')",
+])
+@pytest.mark.parametrize("weight", ["", "weight=weight"])
+def test_girvan_newman_igraph_matches_networkx(s, graph, weight):
+    run(s, graph)
+    out = []
+    for on in (True, False):
+        igr.ENABLED[0] = on
+        run(s, f"_a = edgeBetweennessClusters({weight})")
+        levels = ev(s, f"edgeBetweennessClusters(levels=true{', ' + weight if weight else ''})")
+        out.append((text(s), sorted(sorted(sorted(n.name for n in c) for c in lv) for lv in levels)))
+    assert out[0] == out[1]
+
+
 def test_parallel_edges_share_edge_betweenness(s):
     # the networkx version gave the value to only one of two parallel edges
     run(s, "makeSample('karate')\ne2 = addEdge(n0, n1)")

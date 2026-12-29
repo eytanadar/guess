@@ -34,7 +34,7 @@ Commands can be called without parentheses when they take no arguments
 - [Spatial networks: proximity graphs (Gabriel, Delaunay, nearest neighbors) and interaction models (gravity, Rihll-Wilson, radiation)](#spatial-networks-proximity-graphs-gabriel-delaunay-nearest-neighbors-and-interaction-models-gravity-rihll-wilson-radiation) (3)
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
 - [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
-- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (54)
+- [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (55)
 - [Styles and visual mappings](#styles-and-visual-mappings) (15)
 - [Pie nodes, borders and edge bundling](#pie-nodes-borders-and-edge-bundling) (6)
 - [Grouping: collapse and expand](#grouping-collapse-and-expand) (10)
@@ -13262,6 +13262,18 @@ EventGraphLayout). Nodes without a value go in the middle.
 Example: orderedLayout(year)
 
 ## Display: hulls, legends, background, edges, labels, selection, export
+
+### `autoPlaceLabels(on=True)`
+
+When labels are shown on a graph with up to 300 of them, places them to
+avoid overlaps automatically: a short optimizeLabels() search when they
+appear, after a layout and after a node drag. Labels at the default
+labelpos "right" may move; the field is not changed. Off while
+hideOverlappingLabels() is on. On by default.
+
+**Arguments**
+
+- `on`: true places them automatically, false leaves them where labelpos says
 
 ### `clearDrawings()`
 

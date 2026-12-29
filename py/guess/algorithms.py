@@ -120,6 +120,85 @@ def _betweenness_sampled(graph, samples=None, seed=0, cutoff=None, edges=False):
     return nx.betweenness_centrality(G, k=kk, seed=seed, normalized=False)
 
 
+def _girvan_newman_nx(graph, wname):
+    """edgeBetweennessClusters' splits by networkx (when igraph isn't loaded):
+    (a function yielding each split, the set of all nodes, None: GUESS's
+    modularity scores the splits)."""
+    from .analysis import _weighted_nx
+    nx = _nx()
+    G = _weighted_nx(graph, False, wname)
+    cut = None
+    if wname:
+        def cut(H):          # networkx's default, with strengths as lengths 1/w
+            b = nx.edge_betweenness_centrality(H, weight=lambda _u, _v, d: 1.0 / d["weight"])
+            return max(b, key=b.get)
+    def levels_of():         # the split into components first, as igraph lists it
+        comps = list(nx.connected_components(G))
+        if len(comps) > 1:
+            yield tuple(comps)
+        if G.number_of_edges():
+            yield from nx.community.girvan_newman(G, cut)
+    return levels_of, set(G.nodes), None
+
+
+def _girvan_newman_igraph(graph, wname):
+    """_girvan_newman_nx's splits by igraph, on the same graph and edge order
+    (so ties mostly break alike), and a function giving a split's modularity."""
+    from . import igr
+    _ig, H, nodes, _e, w = igr.from_graph(
+        graph, weight=wname and (lambda e: igr._louvain_weight(e, wname)), directed=False)
+    at = {n: i for i, n in enumerate(nodes)}
+
+    def modularity(split):
+        member = [0] * len(nodes)
+        for k, c in enumerate(split):
+            for n in c:
+                member[at[n]] = k
+        return H.modularity(member, weights=w) if H.ecount() else 0.0
+
+    def sets(membership):
+        groups = {}
+        for v, c in enumerate(membership):
+            groups.setdefault(c, set()).add(nodes[v])
+        return tuple(groups.values())
+
+    def levels_of():
+        loops = {k for k, (a, b) in enumerate(H.get_edgelist()) if a == b}    # girvan_newman drops them too
+        K = H.copy()
+        K.delete_edges(sorted(loops))
+        n, c = K.vcount(), len(K.connected_components())
+        if c > 1:
+            yield sets(K.connected_components().membership)
+        if not K.ecount():
+            return
+        if not w:
+            D = K.community_edge_betweenness(directed=False)
+            for k in range(c + 1, n + 1):
+                yield sets(D.as_clustering(k).membership)
+            return
+        # igraph's weights= ranks edges by betweenness / weight (Newman 2004),
+        # not betweenness with lengths 1/weight, so remove edges one by one here
+        lengths = [1.0 / x for k, x in enumerate(w) if k not in loops]
+        b = K.edge_betweenness(directed=False, weights=lengths)
+        while K.ecount():
+            top = max(range(len(b)), key=b.__getitem__)
+            u, v = K.es[top].tuple
+            K.delete_edges(top)
+            del lengths[top], b[top]
+            part = set(K.subcomponent(u))
+            split = v not in part
+            if split:
+                part |= set(K.subcomponent(v))
+            # only betweenness inside the piece that lost the edge changes
+            fresh = K.edge_betweenness(directed=False, weights=lengths, sources=sorted(part))
+            for k, (x, _y) in enumerate(K.get_edgelist()):
+                if x in part:
+                    b[k] = fresh[k]
+            if split:
+                yield sets(K.connected_components().membership)
+    return levels_of, set(nodes), modularity
+
+
 def install(session):
     g = session.graph   # computed fields (betweenness, pagerank, ...) live in analysis.py
 
@@ -143,29 +222,19 @@ def install(session):
 
         Example: edgeBetweennessClusters()"""
         from . import igr
-        from .analysis import _weighted_nx
-        nx = _nx()
         wname = igr.weight_name(g, weight, "edgeBetweennessClusters")
-        G = _weighted_nx(g, False, wname)
-        cut = None
-        if wname:
-            def cut(H):          # networkx's default, with strengths as lengths 1/w
-                b = nx.edge_betweenness_centrality(H, weight=lambda _u, _v, d: 1.0 / d["weight"])
-                return max(b, key=b.get)
-        def levels_of():         # the split into components first, as igraph lists it
-            comps = list(nx.connected_components(G))
-            if len(comps) > 1:
-                yield tuple(comps)
-            if G.number_of_edges():
-                yield from nx.community.girvan_newman(G, cut)
+        if igr.module():
+            levels_of, everyone, q = _girvan_newman_igraph(g, wname)
+        else:
+            levels_of, everyone, q = _girvan_newman_nx(g, wname)
         if count is None or levels:
             splits = list(levels_of())
             if levels:
                 return [store_partition_sets(s) for s in splits]
             if not splits:
-                return store_partition(g, [set(G.nodes)], name, "community")
-            q = session.ns["modularity"]
-            scores = [q(list(s), weight=wname) for s in splits]
+                return store_partition(g, [everyone], name, "community")
+            q = q or (lambda s: session.ns["modularity"](list(s), weight=wname))
+            scores = [q(s) for s in splits]
             best = max(range(len(splits)), key=scores.__getitem__)
             note(f"modularity {scores[best]:.4f} ({igr.weight_note(wname)}): {len(splits[best])} communities")
             return store_partition(g, splits[best], name, "community")
@@ -174,7 +243,7 @@ def install(session):
             comps = level
             if len(level) >= count:
                 break
-        comps = comps or [set(G.nodes)]
+        comps = comps or [everyone]
         return store_partition(g, comps, name, "community")
 
     def store_partition_sets(groups):

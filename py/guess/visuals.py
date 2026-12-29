@@ -456,7 +456,8 @@ class View:
         self.lombardi = False       # lombardiEdges(live=true): dragging a node refits its edges' arcs
         self.edge_color = "original"  # or source / target / mixed (node colors)
         self.directed = "taper"     # how directed edges show direction: taper / fade / arrow (directedEdges)
-        self.labels = {"outline": False, "cull": False, "along": False, "placement": "candidates", "screen": False, "by": None, "padding": 0.0}
+        self.labels = {"outline": False, "cull": False, "along": False, "placement": "candidates", "screen": False, "by": None, "padding": 0.0,
+                       "auto": True}
         self.styles = {}            # name -> [Gython lines] (defineStyle / applyStyle)
         self.pie = None             # pie-chart nodes (glyphs.py)
         self.drag = {}              # declarative dragging context: ring, axes
@@ -1263,6 +1264,18 @@ def install(session):
                     n.labelpos = "outside"
         session.emit({"type": "labels", "op": "optimize", "ms": int(float(seconds) * 1000)})
 
+    def autoPlaceLabels(on=True):
+        """When labels are shown on a graph with up to 300 of them, places them to
+        avoid overlaps automatically: a short optimizeLabels() search when they
+        appear, after a layout and after a node drag. Labels at the default
+        labelpos "right" may move; the field is not changed. Off while
+        hideOverlappingLabels() is on. On by default.
+
+        Arguments:
+            on  true places them automatically, false leaves them where labelpos says"""
+        view.labels["auto"] = bool(on)
+        view.changed()
+
     def hideOverlappingLabels(on=True, by=None, padding=0):
         """Hides labels that would overlap another label, rechecked as you zoom.
 
@@ -1785,7 +1798,7 @@ def install(session):
                setDisplayBackground, getDisplayBackground, setBackgroundImage,
                removeBackgroundImage, overrideArrowLength, overrideArrowWidth, curvedEdges,
                setEdgeColorMode, directedEdges, labelOutlines, labelFont, listFonts, hideOverlappingLabels, edgeLabelsAlong, raiseChanged, hoverFields,
-               labelPlacement, constantLabelSize, optimizeLabels, selectionStyle, hoverStyle, onSelect, excentricLens, fisheyeLens, select):
+               labelPlacement, constantLabelSize, optimizeLabels, autoPlaceLabels, selectionStyle, hoverStyle, onSelect, excentricLens, fisheyeLens, select):
         reg(fn.__name__, fn)
     # Legend()/GradientLegend() are constructors: don't auto-call on a bare name
     session._bind("Legend", make_legend, kind="command")

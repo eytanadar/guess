@@ -114,6 +114,8 @@ const DEFAULT_FONT = "Helvetica, Arial, sans-serif";
 // mutable: labelFont() changes the family and weight (see setLabelFont)
 const LABEL_STYLE = { fontFamily: DEFAULT_FONT, fontSize: 40, fill: 0xffffff, fontWeight: "normal" as TextStyleFontWeight };
 const LABEL_SCALE = 0.25;
+/** autoPlaceLabels(): at most this many movable labels, searched this many ms */
+const AUTO_LABELS = 300, AUTO_MS = 300;
 const THEME_BG = { light: 0xffffff, dark: 0x18181a };
 // Node and edge labels draw with fonts installed by name from LABEL_STYLE. The halo is the
 // same glyphs with a thick stroke, drawn underneath in the background color (installed by
@@ -384,6 +386,12 @@ export class Renderer {
   private labelMethod: "candidates" | "particles" = "candidates";
   /** candidate index per label key, from optimizeLabels() */
   private optimized = new Map<string, number>();
+  /** autoPlaceLabels(): "right" labels move too, placed by a short optimizeLabels() once things settle */
+  private labelAuto = true;
+  private autoTimer = 0;
+  /** the movable labels' keys, node boxes and sizes: last laid out, and when last optimized */
+  private labelSig = "";
+  private autoSig = "";
   private movable = new Set<string>();
   private movableItems: Item[] = [];
   private leaderG = new Graphics();
@@ -964,6 +972,11 @@ export class Renderer {
       this.updateHlKeep();
     }
     const outline = !!ov.labels?.outline, cull = !!ov.labels?.cull, along = !!ov.labels?.along;
+    const auto = ov.labels?.auto ?? true;
+    if (auto !== this.labelAuto) {
+      this.labelAuto = auto;
+      this.labelsDirty = true;
+    }
     const by = ov.labels?.by ?? null, pad = ov.labels?.padding ?? 0;
     const ck = `${pad}:${by ? by.join(",") : ""}`;
     if (ck !== this.cullKey) {
@@ -3134,7 +3147,9 @@ export class Renderer {
   private layoutLabels(): LabelPlacement[] {
     const out: LabelPlacement[] = [];
     const focus = this.focus;
-    const outside: { n: NodeRec; text: string; color: number; scale: number; priority: number }[] = [];
+    let outside: { n: NodeRec; text: string; color: number; scale: number; priority: number; auto: boolean }[] = [];
+    // the automatic pass would fight hideOverlappingLabels(), which then decides alone
+    const auto = this.labelAuto && !this.labelCull;
     const side = (n: NodeRec, pos: string): [number, number, number, number] => {
       const cx = n.x + n.w / 2, cy = n.y + n.h / 2, gap = 2;
       switch (pos) {
@@ -3181,8 +3196,8 @@ export class Renderer {
       }
       const lc = this.pv("n", id, "labelcolor") ?? n.lc;
       const color = lc >= 0 ? lc : this.labelColor;
-      if (pos === "outside" && !n.lr) {      // a rotated label keeps its side: the free-side search is for level labels
-        outside.push({ n, text, color, scale, priority });
+      if ((pos === "outside" || (auto && pos === "right")) && !n.lr) {      // a rotated label keeps its side: the free-side search is for level labels
+        outside.push({ n, text, color, scale, priority, auto: pos === "right" });
         continue;
       }
       const [w, h] = this.measure(text);
@@ -3195,6 +3210,17 @@ export class Renderer {
       }
       const [x, y, ax, ay] = side(n, pos);
       out.push({ key: `n${id}`, text, x, y, ax, ay, scale, color, rot: n.lr ?? 0, pill: false, halo: true, priority, w: w * scale, h: h * scale });
+    }
+    if (auto && outside.length > AUTO_LABELS) {
+      // too many for a short search: "right" labels stay right
+      for (const o of outside) {
+        if (!o.auto) continue;
+        const [w, h] = this.measure(o.text);
+        const [x, y, ax, ay] = side(o.n, "right");
+        out.push({ key: `n${o.n.i}`, text: o.text, x, y, ax, ay, scale: o.scale, color: o.color, rot: 0, pill: false, halo: true,
+                   priority: o.priority, w: w * o.scale, h: h * o.scale });
+      }
+      outside = outside.filter((o) => !o.auto);
     }
     out.push(...this.hullLabelPlacements());
     // movable labels: outside node labels (candidates around the node) and
@@ -3222,6 +3248,12 @@ export class Renderer {
     }
     this.movable = new Set(items.map((it) => it.key));
     this.movableItems = items;
+    this.labelSig = items.map((it) => `${it.key}:${it.node?.map(Math.round)}:${Math.round(it.w)}`).join(";");
+    if (auto && outside.some((o) => o.auto) && this.labelSig !== this.autoSig) {
+      // debounced: a layout or drag lays labels out every frame; search once it stops
+      clearTimeout(this.autoTimer);
+      this.autoTimer = window.setTimeout(() => this.optimizeLabels(AUTO_MS), 400);
+    }
     if (items.length) {
       const chosen = this.placeItems(items, out);
       for (const it of items) {
@@ -3288,6 +3320,9 @@ export class Renderer {
     this.labelMethod = "candidates";
     const all = this.layoutLabels();
     this.labelMethod = saved;
+    clearTimeout(this.autoTimer);
+    this.autoTimer = 0;
+    this.autoSig = this.labelSig;
     const fixed = all.filter((p) => !this.movable.has(p.key));
     const items = this.movableItems;
     const occ = this.obstacles(fixed);
@@ -4408,6 +4443,7 @@ export class Renderer {
     const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
     await nextFrame();
     while (performance.now() - t0 < maxMs && (this.tween || this.anim || this.held.length || this.dirty)) await nextFrame();
+    if (this.autoTimer) this.optimizeLabels(AUTO_MS);     // an export shouldn't miss the pending automatic placement
     await nextFrame();
   }
 

@@ -193,10 +193,10 @@ def test_size_and_colour_by_value(s):
 
 
 def test_label_settings_roundtrip(s):
-    s.run("labelOutlines(); hideOverlappingLabels()")
+    s.run("labelOutlines(); hideOverlappingLabels(); autoPlaceLabels(false)")
     s.flush()
     want = {"outline": True, "cull": True, "along": False, "placement": "candidates", "screen": False,
-            "by": None, "padding": 0.0}
+            "by": None, "padding": 0.0, "auto": False}
     assert s.rec.of("overlay")[-1]["labels"] == want
     assert roundtrip(s).view.labels == want
     s.run("hideOverlappingLabels(by=degree, padding=3)")

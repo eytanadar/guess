@@ -1734,8 +1734,11 @@ class Session:
             return False
         old_out, old_err = sys.stdout, sys.stderr
         sys.stdout = sys.stderr = _Writer(self)
+        gen = self.graph_gen
         try:
             call_flexibly(fn, args)
+            if self.graph_gen != gen:
+                self._lay_out_new_graph()      # an app's button loaded a graph: lay it out as a cell would
         except BaseException as e:  # noqa: BLE001
             self.emit({"type": "error", "text": _format_exception(e)})
             # a timer whose handler fails is stopped, so errors don't repeat forever
@@ -1829,6 +1832,8 @@ class Session:
             value, fmt = value.value, value.fmt
         if value is None:
             return
+        if isinstance(value, runtime.EdgeFilter):
+            value._dangling()              # v22 - (freq > 100): half an edge filter
         self.ns["_"] = value
         from .vlcharts import is_altair
         if is_altair(value):

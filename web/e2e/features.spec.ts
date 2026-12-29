@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { boot, clickNode, input, lastError, menu, nodePoint, run, type, setting, ctxItem } from "./helpers";
 
 test("layouts run without errors", async ({ page }) => {
@@ -1926,6 +1926,7 @@ test("Layout → Pull in small components is a checkmark that turns pullComponen
 test("optimizeLabels moves a default label off its own edge when there is room", async ({ page }) => {
   await boot(page);
   await run(page, [
+    "autoPlaceLabels(false)",
     "remove(list(g.nodes))",
     "a = addNode('a', x=0, y=0)",
     "b = addNode('b', x=300, y=0)",
@@ -1942,6 +1943,40 @@ test("optimizeLabels moves a default label off its own edge when there is room",
   await run(page, "optimizeLabels(0.2)");
   await expect(page.locator("#status")).toContainText(/optimizeLabels: 2 labels/, { timeout: 10000 });
   await expect.poll(side).not.toEqual([0, 0.5]);
+  expect(await lastError(page)).toBeNull();
+});
+
+const autoPlaced = (page: Page) => page.evaluate(() => (window as any).__guess.renderer.optimized.size);
+const labelsMoved = (page: Page) => page.evaluate(() => (window as any).__guess.renderer.placements
+  .filter((p: any) => p.key[0] === "n" && !(p.ax === 0 && p.ay === 0.5)).length);
+
+test("autoPlaceLabels leaves more than 300 labels where labelpos says", async ({ page }) => {
+  await boot(page);
+  await run(page, "g.nodes.labelvisible = true");                 // the 402-node sample
+  await page.waitForTimeout(1500);
+  expect(await autoPlaced(page)).toBe(0);
+  expect(await labelsMoved(page)).toBe(0);
+});
+
+test("autoPlaceLabels: small graphs' labels are placed when shown, labelpos untouched; off by command or the cull", async ({ page }) => {
+  await boot(page);
+  const placed = () => autoPlaced(page), moved = () => labelsMoved(page);
+  await run(page, "makeSample('karate')\ng.nodes.label = 'Karate club member'\ng.nodes.labelvisible = true\ncenter()");
+  await expect.poll(placed).toBe(34);
+  expect(await moved()).toBeGreaterThan(0);
+  await run(page, "print(set(g.nodes.labelpos))");
+  await expect(page.locator(".cell").last()).toContainText("{'right'}");
+  // a layout moves the nodes: once it stops, the labels are placed again
+  const sig = () => page.evaluate(() => { const r = (window as any).__guess.renderer; return r.autoSig === r.labelSig ? r.autoSig : ""; });
+  const before = await sig();
+  expect(before).not.toBe("");
+  await run(page, "circleLayout()");
+  await expect.poll(async () => { const s = await sig(); return s !== "" && s !== before; }).toBe(true);
+  await run(page, "autoPlaceLabels(false)");
+  await expect.poll(moved).toBe(0);
+  await run(page, "autoPlaceLabels(true)\nhideOverlappingLabels()");   // the cull decides alone
+  await page.waitForTimeout(800);
+  expect(await moved()).toBe(0);
   expect(await lastError(page)).toBeNull();
 });
 

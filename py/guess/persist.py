@@ -283,7 +283,7 @@ def load(session, data):
     view.edge_color = v.get("edgeColor", "original")
     view.directed = v.get("directedStyle", "taper")
     view.labels = {"outline": False, "cull": False, "along": False, "placement": "candidates", "screen": False, "by": None, "padding": 0.0,
-                   **v.get("labels", {})}
+                   "auto": True, **v.get("labels", {})}
     view.styles = {str(k): list(map(str, c)) for k, c in v.get("styles", {}).items()}
     view.pie = v.get("pie")
     view.border_width = float(v.get("borderWidth", 0.75))

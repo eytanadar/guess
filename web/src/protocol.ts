@@ -170,6 +170,8 @@ export interface Overlay {
   labels?: { outline: boolean; cull: boolean; along?: boolean;
     /** hideOverlappingLabels(by=, padding=): [node id, priority, ...] and pixels kept free */
     by?: number[] | null; padding?: number; placement?: string; screen?: boolean; screenSize?: number;
+    /** autoPlaceLabels(): place small graphs' labels automatically (default true) */
+    auto?: boolean;
     /** labelFont(): CSS font family (null: Helvetica) and weight */
     font?: string | null; weight?: string | null };
   /** densityMap(): w = weight by node id (null: 1 each); r = spread in graph units (null: from the
