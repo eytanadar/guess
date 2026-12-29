@@ -38,7 +38,7 @@ import sampleGdf from "../../gdfs/sample.gdf?raw";
 // the cookbooks' datasets (and the other example graphs), deployed beside the app
 // and fetched only when a recipe opens one: makeFromGDF("karate.gdf") just works
 const datasetUrls = import.meta.glob(
-  ["../../cookbooks/data/*.{gdf,csv,txt,md,mitab,gpml,pdb,svg,bib}", "../../gdfs/*.gdf", "!../../gdfs/sample.gdf"],
+  ["../../cookbooks/data/*.{gdf,csv,txt,md,mitab,gpml,pdb,svg,bib,json}", "../../gdfs/*.gdf", "!../../gdfs/sample.gdf"],
   { query: "?url", import: "default", eager: true },
 ) as Record<string, string>;
 
@@ -269,6 +269,37 @@ const renderer = new Renderer($("#graph"), {
 
 /** graphevents: run the Python handler for this click, if one is set (ctrl falls back to
  *  shiftClick, which Ctrl/Cmd-clicks ran before ctrlClick existed). */
+/** makeFromMathGenealogy(): ask Geneagrapher's backend over a websocket (progress in the status
+ *  line) and hand its graph reply to Python (py/guess/connectors.py genealogy_loaded). A page can't
+ *  set a WebSocket's User-Agent: the browser's own goes, with this page's Origin. */
+function genealogy(url: string, request: unknown) {
+  const ws = new WebSocket(url);
+  let finished = false;
+  const finish = (text: string | null, error?: string) => {
+    if (finished) return;
+    finished = true;
+    ws.close();
+    status.textContent = "";
+    if (text !== null) send({ type: "genealogy", text });
+    else term.error(`makeFromMathGenealogy: ${error}`);
+  };
+  ws.onopen = () => ws.send(JSON.stringify(request));
+  ws.onmessage = (ev) => {
+    const text = String(ev.data);
+    let m: { kind?: string; payload?: { queued?: number; fetching?: number; done?: number } };
+    try {
+      m = JSON.parse(text);
+    } catch {
+      return finish(null, "the Geneagrapher server sent something that isn't JSON");
+    }
+    if (m.kind !== "progress") return finish(text);     // the graph, or an error Python reports
+    const p = m.payload ?? {};
+    status.textContent = `Mathematics Genealogy Project: ${p.done ?? 0} people fetched, ${(p.queued ?? 0) + (p.fetching ?? 0)} to go`;
+  };
+  ws.onerror = () => finish(null, "the Geneagrapher server is unavailable (try again later, or load a file saved by geneagrapher -f json)");
+  ws.onclose = () => finish(null, "the Geneagrapher server closed the connection before sending the graph");
+}
+
 function userClick(hit: NonNullable<Hit>, mod: string): boolean {
   const what = hit.kind === "n" ? "Node" : "Edge";
   const names = mod === "double" ? [`doubleClick${what}`] : mod ? [`${mod}Click${what}`, ...(mod === "ctrl" ? [`shiftClick${what}`] : [])] : [`click${what}`];
@@ -1594,6 +1625,9 @@ function handle(m: FromWorker) {
       break;
     case "install":
       send({ type: "install", name: m.name });
+      break;
+    case "genealogy":
+      genealogy(m.url, m.request);
       break;
     case "neo4jLogin":    // the password goes to the worker's memory, never into the console, history or autosave
       void ask({ title: "Neo4j password", note: `For ${m.user} at ${m.url}. GUESS keeps it until this window closes.`,

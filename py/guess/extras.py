@@ -207,7 +207,10 @@ def install(session):
         infected, e.g. for SIS prevalence by degree) and `infected_by` (the
         name of the node that first passed it on; "" for seeds and the
         threshold model), plots how many are in each state at each step, and
-        returns those counts. outbreaks() repeats it many times.
+        returns those counts; in steps (not continuous=true) their .infected
+        lists the set of infected (active) nodes at each step, which
+        saveRuns writes as a time-series table. outbreaks() repeats it
+        many times.
 
         Arguments:
             seeds      the node or nodes it starts from
@@ -218,7 +221,8 @@ def install(session):
             gamma      the chance per step that an infected node recovers
                        (SIR, SIS, SIRS, SEIR)
             threshold  for "threshold": the fraction of a node's neighbors that
-                       must be active before it becomes active
+                       must be active before it becomes active, or a node
+                       field holding each node's own fraction
             steps      the most steps to run (it stops early once nothing more
                        can change)
             seed       random seed: the same seed gives the same outbreak; use
@@ -281,8 +285,11 @@ def install(session):
             state, when, counts = epidemic.simulate_ct(gr._nodes_list(), out, start, m, gamma, float(steps), rng,
                                                        imm, waning=waning, sigma=sigma)
         else:
-            state, when, counts = epidemic.simulate(gr._nodes_list(), out, inc, start, m, gamma, threshold,
-                                                    steps, rng, imm, waning=waning, sigma=sigma, duration=duration)
+            record = []
+            state, when, counts = epidemic.simulate(gr._nodes_list(), out, inc, start, m, gamma,
+                                                    epidemic.node_thresholds(gr, threshold), steps, rng, imm,
+                                                    waning=waning, sigma=sigma, duration=duration, record=record)
+            counts.infected = record
         f_at = gr.addNodeField("infected_at", DOUBLE if continuous else INT, -1)
         f_st = gr.addNodeField("state", STRING, None)
         f_steps = gr.addNodeField("infected_steps", DOUBLE if continuous else INT, 0)

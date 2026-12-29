@@ -117,6 +117,7 @@ None of these files states a license; they are widely redistributed for research
 | file | source | notes |
 |---|---|---|
 | `1ubq.pdb` | RCSB Protein Data Bank entry 1UBQ: S. Vijay-Kumar, C. E. Bugg and W. J. Cook, "Structure of ubiquitin refined at 1.8 Å resolution", *J. Mol. Biol.* 194, 531–544 (1987). PDB data are CC0 | human ubiquitin, 76 residues; open with `makeFromPDB("1ubq.pdb")` |
+| `gauss-genealogy.json` | Mathematics Genealogy Project (mathgenealogy.org), via Geneagrapher's server (D. Alber, github.com/davidalber/geneagrapher), December 2026 | four records in Geneagrapher's JSON format: C. F. Gauss (18231), his advisor J. F. Pfaff and Pfaff's advisors A. G. Kästner and J. E. Bode; open with `makeFromMathGenealogy("gauss-genealogy.json")` |
 
 ## Sports
 

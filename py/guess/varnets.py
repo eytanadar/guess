@@ -598,10 +598,18 @@ def entropy(*codes):
     return float(-(p * np.log(p)).sum())
 
 
-def mi_matrix(X, bins=10):
+def quantile_binned(x, bins):
+    """Bin numbers by the column's quantiles (about the same count in each;
+    tied cut points merge), as the CNET 5052 notebook's binning."""
+    cuts = np.unique(np.quantile(x, np.linspace(0, 1, bins + 1)))
+    return np.zeros(len(x), int) if len(cuts) <= 2 else np.digitize(x, cuts[1:-1])
+
+
+def mi_matrix(X, bins=10, binning="equal"):
     """Mutual information (nats) between columns, each cut into `bins`
-    equal-width bins (two-state data keeps its two states)."""
-    C = [binned(X[:, j], bins) for j in range(X.shape[1])]
+    equal-width or quantile bins (two-state data keeps its two states)."""
+    cut = quantile_binned if binning == "quantile" else binned
+    C = [binned(X[:, j], 2) if len(np.unique(X[:, j])) <= 2 else cut(X[:, j], bins) for j in range(X.shape[1])]
     H = [entropy(c) for c in C]
     M = np.zeros((len(C), len(C)))
     for i in range(len(C)):
@@ -621,7 +629,7 @@ def fit_network(X, opts, strict=True):
     if method == "mgm":
         return nodewise_network(X, gamma, ["binomial" if binary(X[:, j]) else "gaussian" for j in range(X.shape[1])])
     if method == "mi":
-        return mi_matrix(X)
+        return mi_matrix(X, opts["bins"], opts["binning"])
     S = correlations(X, opts["correlation"], strict)
     if method in ("correlation", "partial1"):
         return tested_network(S, len(X), int(method == "partial1"), opts["fdr"])[0]
@@ -826,7 +834,7 @@ def install(session):
     @cmd
     def makeFromPartialCorrelations(filename, columns=None, method="glasso", gamma=None, correlation="pearson",
                                     threshold=False, refit=False, binarize=None, id=None, select=None,  # noqa: A002
-                                    fdr=0.05, seed=0, penalty=None):
+                                    fdr=0.05, seed=0, penalty=None, bins=10, binning="equal"):
         """Builds the network psychologists draw between questionnaire items or
         symptoms: one node per numeric column, one row per person, and an edge
         where two variables are still related after every other variable is held
@@ -857,9 +865,9 @@ def install(session):
                           linked when no single other variable explains it away
                           (the largest p-value over them is still significant)
           "mi"            keeps every pair, weighted by its mutual information
-                          (nats; each column cut into 10 equal-width bins, so
-                          two-state data keeps its states): sees relations that
-                          are not straight lines
+                          (nats; each column cut into bins, two-state data
+                          keeping its states): sees relations that are not
+                          straight lines
 
         Arguments:
             filename     the data table (CSV), one row per person
@@ -894,6 +902,9 @@ def install(session):
             penalty      glasso: a fixed lasso penalty on the correlation matrix
                          instead of choosing one (scikit-learn's GraphicalLasso
                          alpha on standardized data)
+            bins         mi: how many bins to cut each column into
+            binning      mi: "equal" (equal-width bins) or "quantile" (about
+                         as many rows in each)
 
         Example: makeFromPartialCorrelations("survey.csv")"""
         if method not in METHODS:
@@ -911,7 +922,10 @@ def install(session):
                              + ('; try method="mb" or select="stars"' if len(X) >= 5 else ""))
         opts = {"method": method, "correlation": correlation, "threshold": bool(threshold), "refit": bool(refit),
                 "gamma": GAMMA.get(method, 0.0) if gamma is None else float(gamma), "select": select,
-                "fdr": float(fdr), "seed": seed, "penalty": None if penalty is None else float(penalty)}
+                "fdr": float(fdr), "seed": seed, "penalty": None if penalty is None else float(penalty),
+                "bins": int(bins), "binning": binning}
+        if binning not in ("equal", "quantile"):
+            raise GuessError('binning should be "equal" or "quantile"')
         P = fit_network(X, opts)
         gr = new_graph()
         tested = method in ("correlation", "partial1")

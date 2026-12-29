@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (505)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (508)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (31)
 - [Clustering and generators](#clustering-and-generators) (12)
@@ -41,7 +41,7 @@ Commands can be called without parentheses when they take no arguments
 - [Several graphs: subgraphs and tabs](#several-graphs-subgraphs-and-tabs) (9)
 - [Time: ranges, years and the timeline](#time-ranges-years-and-the-timeline) (1)
 - [Presentations (slides)](#presentations-slides) (6)
-- [Data from the web: URLs, SPARQL, NDEx, Neo4j, packages](#data-from-the-web-urls-sparql-ndex-neo4j-packages) (17)
+- [Data from the web: URLs, SPARQL, NDEx, Neo4j, packages](#data-from-the-web-urls-sparql-ndex-neo4j-packages) (18)
 - [Standalone web pages (exportHTML)](#standalone-web-pages-exporthtml) (2)
 - [Live graph streams (Gephi streaming protocol)](#live-graph-streams-gephi-streaming-protocol) (2)
 - [AI assistants (MCP bridge)](#ai-assistants-mcp-bridge) (2)
@@ -1664,6 +1664,31 @@ the field.
 **Arguments**
 
 - `name`: name of the node field to write
+
+### `degroot(alpha=0.35, noise=0.15, steps=200, start=None, seed=0, name='value', show=True)`
+
+Noisy linear diffusion (DeGroot averaging): every node holds a
+number, and at each step all at once move alpha of the way to their
+neighbors' average and get a normal shock of sd noise,
+x(t+1) = (1 - alpha) x(t) + alpha W x(t) + noise e, W the
+adjacency divided by degree (a node without neighbors only decays).
+Without noise the numbers settle on a consensus; with it they keep
+moving together along the edges, which makeFromTimeSeries can read
+back. Edge directions and weights are ignored. Stores the last
+values in a node field, charts their mean and sd per step and
+returns the history (h[t] is {node: value} after t steps).
+
+**Arguments**
+
+- `alpha`: the share of the way to the neighbors' average per step
+- `noise`: the sd of each node's shock per step
+- `steps`: how many steps to run
+- `start`: the starting values: a node field or {node: value} (default: random normal, sd 1)
+- `seed`: random seed
+- `name`: the node field for the values
+- `show`: false skips the summary line and the chart
+
+Example: runs = [degroot(seed=s, show=false) for s in range(5)]; saveRuns(runs, "runs.csv")
 
 ### `demo(step=None)`
 
@@ -4710,7 +4735,7 @@ field), vector (DOUBLE field), permutation (INTEGER field) and cluster
 
 Example: makeFromPajek("file.net")
 
-### `makeFromPartialCorrelations(filename, columns=None, method='glasso', gamma=None, correlation='pearson', threshold=False, refit=False, binarize=None, id=None, select=None, fdr=0.05, seed=0, penalty=None)`
+### `makeFromPartialCorrelations(filename, columns=None, method='glasso', gamma=None, correlation='pearson', threshold=False, refit=False, binarize=None, id=None, select=None, fdr=0.05, seed=0, penalty=None, bins=10, binning='equal')`
 
 Builds the network psychologists draw between questionnaire items or
 symptoms: one node per numeric column, one row per person, and an edge
@@ -4744,9 +4769,9 @@ networkStability() then tests how far to trust it. Methods:
                 linked when no single other variable explains it away
                 (the largest p-value over them is still significant)
 "mi"            keeps every pair, weighted by its mutual information
-                (nats; each column cut into 10 equal-width bins, so
-                two-state data keeps its states): sees relations that
-                are not straight lines
+                (nats; each column cut into bins, two-state data
+                keeping its states): sees relations that are not
+                straight lines
 ```
 
 **Arguments**
@@ -4764,6 +4789,8 @@ networkStability() then tests how far to trust it. Methods:
 - `fdr`: correlation and partial1: the false discovery rate an edge must beat
 - `seed`: random seed for stars' subsamples and ric's shuffles
 - `penalty`: glasso: a fixed lasso penalty on the correlation matrix instead of choosing one (scikit-learn's GraphicalLasso alpha on standardized data)
+- `bins`: mi: how many bins to cut each column into
+- `binning`: mi: "equal" (equal-width bins) or "quantile" (about as many rows in each)
 
 Example: makeFromPartialCorrelations("survey.csv")
 
@@ -4913,14 +4940,15 @@ the same places in each):
 - `id`: the column naming each person (required for "mlVAR")
 - `day`: the column of days
 - `beep`: the column numbering the beeps within a day
-- `method`: "granger", "te", "mle" and "tap" score every ordered pair a -> b, opening one directed graph named after the method whose edges get score (how much a's last value helps predict b's next) and weight (its size); rank them rather than read them as tests. "granger": log of how much a's past shrinks the residual sd of b given b's own past (lag-1 regressions). "te": transfer entropy in nats, the same question in information terms, each item cut into two equal-width bins. "mle" and "tap" are for +1/-1 states (spins, votes): the couplings of a kinetic Ising model, by maximum likelihood (gradient ascent) or by the Thouless-Anderson-Palmer mean-field formula (fast). "graphicalVAR" is for one person: a lag-1 vector autoregression on standardized items, with lasso penalties on the temporal coefficients and on the contemporaneous partial correlations, both chosen by the extended BIC; temporal edges also get pdc, the partial directed correlation. "mlVAR" is for many people: each person's items are centered on their own means, each item at a beep is regressed on all items at the previous beep, pooled over people, and a temporal edge is kept when its p value (standard errors clustered by person) is below alpha; edges get p. The contemporaneous network is the EBIC graphical lasso of the residuals and the between network that of the person means. This estimates the average (fixed) effects only: how much the effects vary from person to person (random effects) is not estimated, and so neither are personal networks
+- `method`: "granger", "cgranger", "lagged", "lasso", "te", "mle" and "tap" score every ordered pair a -> b, opening one directed graph named after the method whose edges get score (how much a's last value helps predict b's next) and weight (its size); rank them rather than read them as tests. "granger": log of how much a's past shrinks the residual sd of b given b's own past (lag-1 regressions). "cgranger" (conditional Granger): the same, given every item's past, so a common driver doesn't link the items it drives. "lagged": the correlation of a with b's next value. "lasso" (L1 neighbourhood selection): each item's next value regressed on every item's value by the lasso, the penalty chosen by the error on the last 30% of each run (each day), then refitted on all of it; score is the coefficient on standardized values and only nonzero ones become edges. "te": transfer entropy in nats, the same question in information terms, each item cut into two equal-width bins. "mle" and "tap" are for +1/-1 states (spins, votes): the couplings of a kinetic Ising model, by maximum likelihood (gradient ascent) or by the Thouless-Anderson-Palmer mean-field formula (fast). "graphicalVAR" is for one person: a lag-1 vector autoregression on standardized items, with lasso penalties on the temporal coefficients and on the contemporaneous partial correlations, both chosen by the extended BIC; temporal edges also get pdc, the partial directed correlation. "mlVAR" is for many people: each person's items are centered on their own means, each item at a beep is regressed on all items at the previous beep, pooled over people, and a temporal edge is kept when its p value (standard errors clustered by person) is below alpha; edges get p. The contemporaneous network is the EBIC graphical lasso of the residuals and the between network that of the person means. This estimates the average (fixed) effects only: how much the effects vary from person to person (random effects) is not estimated, and so neither are personal networks
 - `gamma`: the extended BIC's extra penalty, for the lasso choices of both methods; higher keeps fewer edges (default 0.5)
 - `person`: for "graphicalVAR" with an id column: which person's rows to use
 - `alpha`: for "mlVAR": the p value below which a temporal edge is kept (default 0.05)
 
 Example: makeFromTimeSeries("diary.csv", day="day", beep="beep") or
 makeFromTimeSeries("esm.csv", id="id", day="day", beep="beep",
-method="mlVAR") or makeFromTimeSeries("spins.csv", method="granger")
+method="mlVAR") or makeFromTimeSeries("spins.csv", method="granger") or
+makeFromTimeSeries("runs.csv", day="run", beep="step", method="lasso")
 
 ### `makeFromTLP(filename)`
 
@@ -5336,6 +5364,27 @@ what is on at t, or with window= what is on in [t, t + window).
 - `prefix`: put before each state's name (prefix="w5_" saves w5_0, w5_1, ...), so the states of several calls can be kept
 
 Example: makeSnapshots(year); makeSnapshots(step=1, window=3, rule="all")
+
+### `makeThredgeCorr(n, covariance=0.0, degree=8, seed=0, layout=True)`
+
+Makes a thresholded edge-correlation network, ThredgeCorr
+(Cantwell, St-Onge and Young 2020): every pair of nodes gets a
+standard normal weight a y + b (z_i + z_j), y fresh for the pair and
+z one per node, a = sqrt(1 - 2c), b = sqrt(c), so two pairs sharing
+a node have weights correlated by c; pairs above the cut giving
+mean degree `degree` become edges. c = 0 is an Erdos-Renyi graph;
+larger c gives more triangles and more varied degrees (and, near
+1/2, a dense core with many isolated nodes).
+
+**Arguments**
+
+- `n`: how many nodes
+- `covariance`: c, from 0 to 0.5: the correlation of two pairs' weights when they share a node
+- `degree`: the mean degree the cut aims for
+- `seed`: random seed
+- `layout`: true lays the result out when it is small enough
+
+Example: makeThredgeCorr(250, covariance=0.25, degree=10)
 
 ### `makeUMAN(n, mutual=0.25, asymmetric=0.5, null=0.25, exact=False, seed=0, layout=True)`
 
@@ -6243,7 +6292,7 @@ runs reaching more than `large` of the nodes; with curves=true also
 - `model`: "SI", "SIR", "SIS", "SIRS", "SEIR", "cascade" or "threshold", as in spread
 - `beta`: the chance per step of infecting a neighbor, as in spread
 - `gamma`: the chance per step of recovering, as in spread
-- `threshold`: for "threshold": the share of neighbors that must be active, as in spread
+- `threshold`: for "threshold": the share of neighbors that must be active, or a node field of each node's share, as in spread
 - `immune`: nodes (vaccinated, isolated) that can't be infected or start an outbreak
 - `weight`: an edge field that makes long contacts riskier (see spread)
 - `steps`: the most steps a run may take (default 1000)
@@ -7618,6 +7667,23 @@ Example: saomTest(s, transTrip + cycle3)
 saomTest(s, time=true)
 ```
 
+### `saveRuns(runs, filename)`
+
+Writes simulation runs as a time-series table, one row per step
+of each run: columns run, step and one per node (its name), the
+table makeFromTimeSeries(filename, day="run", beep="step") reads to
+guess the network back from the dynamics. Numbers are written as
+they are, true/false as 1/0, spread's infected nodes as 1 (others
+0) and other states (voter's "A", "B", ...) as their place in
+sorted order, which it prints.
+
+**Arguments**
+
+- `runs`: a history (from voter, ising, degroot, simulateStates, schelling) or a spread result, or a list of them
+- `filename`: the CSV file to write
+
+Example: saveRuns([ising(0.3, seed=s, show=false) for s in range(10)], "spins.csv")
+
 ### `sbmClusters(count=2, degreeCorrected=True, restarts=5, seed=0, name='sbm_class')`
 
 Divide the nodes into groups by fitting a stochastic block model by
@@ -8386,7 +8452,10 @@ time. Directed edges are followed in their direction. Stores
 infected, e.g. for SIS prevalence by degree) and `infected_by` (the
 name of the node that first passed it on; "" for seeds and the
 threshold model), plots how many are in each state at each step, and
-returns those counts. outbreaks() repeats it many times.
+returns those counts; in steps (not continuous=true) their .infected
+lists the set of infected (active) nodes at each step, which
+saveRuns writes as a time-series table. outbreaks() repeats it
+many times.
 
 **Arguments**
 
@@ -8394,7 +8463,7 @@ returns those counts. outbreaks() repeats it many times.
 - `model`: "SI", "SIR", "SIS", "SIRS", "SEIR", "cascade" or "threshold" (see the table below)
 - `beta`: the chance per step that an infected node infects each susceptible neighbor (per unit of weight with weight=)
 - `gamma`: the chance per step that an infected node recovers (SIR, SIS, SIRS, SEIR)
-- `threshold`: for "threshold": the fraction of a node's neighbors that must be active before it becomes active
+- `threshold`: for "threshold": the fraction of a node's neighbors that must be active before it becomes active, or a node field holding each node's own fraction
 - `steps`: the most steps to run (it stops early once nothing more can change)
 - `seed`: random seed: the same seed gives the same outbreak; use another number (or None) for a different one
 - `show`: false skips the summary line and the chart
@@ -14278,6 +14347,25 @@ makeFromGraphQL can ask for.
 - `token`: sent as a Bearer token (default: none)
 - `headers`: a dict of extra HTTP headers
 
+### `makeFromMathGenealogy(ids, advisors=True, descendants=False)`
+
+Opens an academic family tree from the Mathematics Genealogy Project
+(mathgenealogy.org), fetched through Geneagrapher's server: an edge runs
+from each advisor to each student. Nodes are named by MGP id (label:
+the person's name) and carry mgp_id, institution, year (of the degree;
+empty when unknown) and start (true for the ids you asked for). In the
+browser the answer arrives after the cell ends (it can take a minute
+for large trees), so run it in a cell of its own. The graph replaces
+the current one and is laid out in layers, oldest at the top.
+
+**Arguments**
+
+- `ids`: an MGP id (the number in a mathgenealogy.org URL), a list of them, or a JSON file saved by geneagrapher -f json (loads without the network)
+- `advisors`: true follows advisors back from the ids
+- `descendants`: true follows students forward from the ids (can be thousands of people)
+
+Example: makeFromMathGenealogy(18231)
+
 ### `makeFromNDEx(uuid, server='https://www.ndexbio.org')`
 
 Opens a public network from the NDEx repository (Cytoscape's network
@@ -17734,6 +17822,20 @@ groupCentrality(dept == 'dept0')
 ```python
 egoStats(dept)
 egoStats(dept, write=true)
+```
+
+**Reconstruct a network from its dynamics**
+
+```python
+runs = [degroot(seed=k, show=false) for k in range(5)]
+saveRuns(runs, 'runs.csv')
+makeFromTimeSeries('runs.csv', day='run', beep='step', method='lasso')
+```
+
+**Thresholded correlated edge weights (ThredgeCorr)**
+
+```python
+makeThredgeCorr(250, covariance=0.25, degree=10)
 ```
 
 **Voter model: opinions until consensus**

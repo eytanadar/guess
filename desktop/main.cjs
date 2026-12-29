@@ -164,6 +164,8 @@ async function checkForUpdate(win) {
   } catch {}
 }
 
+// name the app to the servers it talks to, as Geneagrapher's backend asks (github.com/davidalber/geneagrapher/issues/38)
+app.userAgentFallback = `${app.userAgentFallback} GUESS/${app.getVersion()} (+https://cond.org/guess)`;
 app.whenReady().then(() => {
   protocol.handle("guess", serve);
   const win = createWindow();

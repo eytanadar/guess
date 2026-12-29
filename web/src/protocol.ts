@@ -413,6 +413,8 @@ export type FromWorker =
   | { type: "groupMotion"; group: number; members: number[]; c: [number, number]; opening: boolean; fade?: boolean }
   | { type: "messages"; do: "play" | "pause" | "seek"; speed?: number; loop?: boolean; t?: number }
   | { type: "llm"; do: "open" | "key" | "model" | "status"; provider?: string; key?: string; remember?: boolean; model?: string; url?: string }
+  /** makeFromMathGenealogy(): the page asks Geneagrapher's backend over a websocket */
+  | { type: "genealogy"; url: string; request: unknown }
   /** neo4jLogin(): the page asks for the password */
   | { type: "neo4jLogin"; url: string; user: string }
   | Overlay
@@ -489,6 +491,8 @@ export type ToWorker =
   /** nodes being dragged, as [id, x, y, ...]: a continuous layout holds them there; done = released */
   | { type: "hold"; pos: number[]; done: boolean }
   | { type: "install"; name: string }
+  /** the Geneagrapher backend's graph reply (JSON text) for makeFromMathGenealogy */
+  | { type: "genealogy"; text: string }
   /** neo4jLogin()'s answer: kept in the worker's memory only (py/guess/connectors.py) */
   | { type: "neo4jAuth"; url: string; user: string; password: string }
   /** the last click on the graph, in graph coordinates */

@@ -15,6 +15,10 @@
     makeActivityDriven(n, steps)   a temporal network of contacts (Perra et al.,
                                    "Activity driven modeling of time varying
                                    networks", Sci. Rep. 2012)
+    makeThredgeCorr(n, c)          thresholded correlated edge weights (Cantwell,
+                                   St-Onge & Young, "Thresholding normally
+                                   distributed data creates complex networks",
+                                   Phys. Rev. E 2020)
 
 SNAP's GenCopyModel (Kleinberg et al.'s copying model) is makeCopyingModel(n,
 c=1, copy=1-beta), and GenSmallWorld is makeWattsStrogatz, so they aren't here.
@@ -366,6 +370,43 @@ def install(session):
         f = session.graph.addNodeField("activity", DOUBLE, 0.0)
         for v, a in zip(session.graph._nodes_list(), act):
             f.set(v, float(a))
+
+    @cmd
+    def makeThredgeCorr(n, covariance=0.0, degree=8, seed=0, layout=True):
+        """Makes a thresholded edge-correlation network, ThredgeCorr
+        (Cantwell, St-Onge and Young 2020): every pair of nodes gets a
+        standard normal weight a y + b (z_i + z_j), y fresh for the pair and
+        z one per node, a = sqrt(1 - 2c), b = sqrt(c), so two pairs sharing
+        a node have weights correlated by c; pairs above the cut giving
+        mean degree `degree` become edges. c = 0 is an Erdos-Renyi graph;
+        larger c gives more triangles and more varied degrees (and, near
+        1/2, a dense core with many isolated nodes).
+
+        Arguments:
+            n           how many nodes
+            covariance  c, from 0 to 0.5: the correlation of two pairs'
+                        weights when they share a node
+            degree      the mean degree the cut aims for
+            seed        random seed
+            layout      true lays the result out when it is small enough
+
+        Example: makeThredgeCorr(250, covariance=0.25, degree=10)"""
+        from .varnets import norm_ppf
+        n, = whole("makeThredgeCorr", n=n)
+        c = float(covariance)
+        if not 0 <= c <= 0.5:
+            raise GuessError("makeThredgeCorr: covariance should be from 0 to 0.5")
+        if n < 2 or not 0 < float(degree) < n - 1:
+            raise GuessError("makeThredgeCorr: degree should be above 0 and below n - 1")
+        cut = float(norm_ppf(1 - float(degree) / (n - 1)))
+        rng = np.random.default_rng(seed)
+        z = rng.normal(size=n)
+        a, b = math.sqrt(1 - 2 * c), math.sqrt(c)
+        edges = []
+        for i in range(n - 1):                     # row by row, so memory stays O(n)
+            w = a * rng.normal(size=n - 1 - i) + b * (z[i] + z[i + 1:])
+            edges.extend((i, int(j)) for j in i + 1 + np.nonzero(w > cut)[0])
+        build("makeThredgeCorr", [f"nd{i}" for i in range(n)], edges, False, layout=layout)
 
     @cmd
     def makeUMAN(n, mutual=0.25, asymmetric=0.5, null=0.25, exact=False, seed=0, layout=True):

@@ -3152,6 +3152,42 @@ test("an uploaded file is found by its name alone too, and listed once", async (
   await expect(page.locator(".cell").last()).toContainText("gone False False");
 });
 
+test("makeFromMathGenealogy asks Geneagrapher over a websocket and opens the tree", async ({ page }) => {
+  // the backend is faked: a WebSocket that answers with progress, then the graph (cookbooks/data)
+  const payload = readFileSync(new URL("../../cookbooks/data/gauss-genealogy.json", import.meta.url), "utf8");
+  await page.addInitScript((graph: string) => {
+    const Real = window.WebSocket;
+    class Fake {
+      onopen: (() => void) | null = null; onmessage: ((e: { data: string }) => void) | null = null;
+      onerror: (() => void) | null = null; onclose: (() => void) | null = null;
+      constructor(public url: string) { setTimeout(() => this.onopen?.(), 10); }
+      send(text: string) {
+        (window as any).__mgpSent = [this.url, JSON.parse(text)];
+        setTimeout(() => this.onmessage?.({ data: JSON.stringify({ kind: "progress", payload: { queued: 2, fetching: 1, done: 1 } }) }), 10);
+        setTimeout(() => this.onmessage?.({ data: JSON.stringify({ kind: "graph", payload: JSON.parse(graph) }) }), 50);
+      }
+      close() { setTimeout(() => this.onclose?.(), 0); }
+    }
+    // only Geneagrapher's server is faked (Vite's own socket stays real)
+    (window as any).WebSocket = function (url: string, ...rest: any[]) {
+      return url.includes("ggrphr") ? new Fake(url) : new Real(url, ...rest);
+    };
+  }, payload);
+  await boot(page);
+  await menu(page, "File", "Mathematics Genealogy Project…");
+  const dlg = page.locator("dialog.ask-dialog[open] input");
+  await dlg.fill("18231");
+  await dlg.press("Enter");
+  await expect(page.locator(".console-out")).toContainText("4 people, 3 advisor links; data: Mathematics Genealogy Project via Geneagrapher");
+  await expect(page.locator(".console-out")).toContainText("saved as mgp-18231.json");
+  const sent = await page.evaluate(() => (window as any).__mgpSent);
+  expect(sent).toEqual(["wss://ggrphr.davidalber.net", { kind: "build-graph", options: { reportingCallback: true },
+    startNodes: [{ recordId: 18231, getAdvisors: true, getDescendants: false }] }]);
+  await run(page, "print('mgp', len(g.nodes), g.nodes['18231'].label, g.nodes['18231'].start, g.nodes['18230'].year)");
+  await expect(page.locator(".cell").last()).toContainText("mgp 4 Carl Friedrich Gauß True 1786");
+  expect(await lastError(page)).toBeNull();
+});
+
 test("neo4jLogin asks for the password once and keeps it only in memory", async ({ page }) => {
   await boot(page);
   await run(page, 'neo4jLogin("http://localhost:7474", "neo4j")');

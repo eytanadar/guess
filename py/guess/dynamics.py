@@ -6,11 +6,16 @@ A First Course in Network Science, chapter 7).
     ising(0.2)                         Glauber dynamics of the Ising model: spins +1/-1 follow their neighbors
     schelling(2, empty=0.2)            Schelling's segregation: unhappy agents move to empty nodes
     simulateStates(start, rule)        any rule: a node's next state from its own and its neighbors'
+    degroot(0.35, noise=0.15)          noisy linear diffusion (DeGroot averaging) of numbers
+    saveRuns(runs, "runs.csv")         runs' histories as a time-series table, for makeFromTimeSeries
 """
+import csv
 import inspect
 import math
 import random
 from collections import Counter
+
+import numpy as np
 
 from .model import BOOL, DOUBLE, INT, NODE, STRING, GuessError, Node, as_field
 
@@ -330,6 +335,101 @@ def install(session):
                   f"an agent's neighbors are in its group {like():.1%} of the time")
             chart(hist, "Schelling model")
         return hist
+
+    @cmd
+    def degroot(alpha=0.35, noise=0.15, steps=200, start=None, seed=0, name="value", show=True):
+        """Noisy linear diffusion (DeGroot averaging): every node holds a
+        number, and at each step all at once move alpha of the way to their
+        neighbors' average and get a normal shock of sd noise,
+        x(t+1) = (1 - alpha) x(t) + alpha W x(t) + noise e, W the
+        adjacency divided by degree (a node without neighbors only decays).
+        Without noise the numbers settle on a consensus; with it they keep
+        moving together along the edges, which makeFromTimeSeries can read
+        back. Edge directions and weights are ignored. Stores the last
+        values in a node field, charts their mean and sd per step and
+        returns the history (h[t] is {node: value} after t steps).
+
+        Arguments:
+            alpha  the share of the way to the neighbors' average per step
+            noise  the sd of each node's shock per step
+            steps  how many steps to run
+            start  the starting values: a node field or {node: value}
+                   (default: random normal, sd 1)
+            seed   random seed
+            name   the node field for the values
+            show   false skips the summary line and the chart
+
+        Example: runs = [degroot(seed=s, show=false) for s in range(5)]; saveRuns(runs, "runs.csv")"""
+        gr = g()
+        nodes = gr._nodes_list()
+        if not nodes:
+            raise GuessError("degroot needs a graph with nodes")
+        rng = np.random.default_rng(seed)
+        x = rng.normal(size=len(nodes)) if start is None else \
+            np.array([float(v) for v in start_states(gr, start, "degroot").values()])
+        idx = {n: i for i, n in enumerate(nodes)}
+        A = np.zeros((len(nodes), len(nodes)))      # shortcut: dense, fine to a few thousand nodes; sparse beyond
+        for n, nbs in neighbor_lists(gr, nodes).items():
+            A[idx[n], [idx[m] for m in nbs]] = 1
+        W = A / np.maximum(A.sum(1), 1)[:, None]
+        a, sd = float(alpha), float(noise)
+        hist, xs = History(zip(nodes, x.tolist()), "degroot"), [x]
+        for _ in range(int(steps)):
+            x = (1 - a) * x + a * (W @ x) + sd * rng.normal(size=len(nodes))
+            hist.append(dict(zip(nodes, x.tolist())))
+            xs.append(x)
+        put_states(gr, name, hist[-1])
+        if show:
+            print(f"degroot: {hist.steps} steps, alpha {a:g}, noise {sd:g}; at the end mean {x.mean():+.3f}, "
+                  f"sd {x.std():.3f}")
+            session.ns["plotLine"]({"mean": [(t, float(v.mean())) for t, v in enumerate(xs)],
+                                    "sd": [(t, float(v.std())) for t, v in enumerate(xs)]},
+                                   title="DeGroot diffusion", xlabel="step", ylabel="value")
+        return hist
+
+    @cmd
+    def saveRuns(runs, filename):
+        """Writes simulation runs as a time-series table, one row per step
+        of each run: columns run, step and one per node (its name), the
+        table makeFromTimeSeries(filename, day="run", beep="step") reads to
+        guess the network back from the dynamics. Numbers are written as
+        they are, true/false as 1/0, spread's infected nodes as 1 (others
+        0) and other states (voter's "A", "B", ...) as their place in
+        sorted order, which it prints.
+
+        Arguments:
+            runs      a history (from voter, ising, degroot, simulateStates,
+                      schelling) or a spread result, or a list of them
+            filename  the CSV file to write
+
+        Example: saveRuns([ising(0.3, seed=s, show=false) for s in range(10)], "spins.csv")"""
+        runs = runs if isinstance(runs, (list, tuple)) and not isinstance(runs, History) and \
+            not hasattr(runs, "infected") else [runs]
+        tables = []
+        for r in runs:
+            if hasattr(r, "infected"):
+                tables.append([{n: int(n in on) for n in g()._nodes_list()} for on in r.infected])
+            elif isinstance(r, History):
+                tables.append(r)
+            else:
+                raise GuessError("saveRuns needs histories (from voter, ising, degroot, ...) or spread results")
+        nodes = list(tables[0][0])
+        if not nodes:
+            raise GuessError("saveRuns: the runs have no nodes")
+        values = {v for t in tables for st in t for v in st.values()}
+        text = sorted({v for v in values if not isinstance(v, (int, float))}, key=str)
+        code = {v: i for i, v in enumerate(text)}
+        if text:
+            print("states written as " + ", ".join(f"{v} = {i}" for v, i in code.items()))
+        with open(filename, "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["run", "step"] + [n._name for n in nodes])
+            for k, t in enumerate(tables):
+                for step, st in enumerate(t):
+                    w.writerow([k, step] + [code[v] if v in code else int(v) if isinstance(v, bool) else v
+                                            for v in (st.get(n) for n in nodes)])
+        print(f"wrote {len(tables)} run{'s' if len(tables) != 1 else ''}, {sum(len(t) for t in tables)} rows, "
+              f"{len(nodes)} nodes to {filename}")
 
     @cmd
     def simulateStates(start, rule, stop=None, steps=100, sync=True, seed=0, name="state", show=True):

@@ -20,7 +20,7 @@ import numpy as np
 from .model import DOUBLE, GuessError
 from .varnets import binned, ebic_glasso, entropy, glasso, matrix, norm_cdf, read_table, refit_ggm, to_pcor
 
-METHODS = ("graphicalVAR", "mlVAR", "granger", "te", "mle", "tap")
+METHODS = ("graphicalVAR", "mlVAR", "granger", "cgranger", "lagged", "lasso", "te", "mle", "tap")
 
 
 def lag_pairs(ids, days, beeps, ok):
@@ -141,6 +141,85 @@ def granger(X, Y):
         S[:, i] = 0.5 * np.log(r @ r / np.maximum(r @ r - drop, 1e-300))
         S[i, i] = 0
     return S
+
+
+def conditional_granger(X, Y):
+    """Conditional Granger scores S[j, i] = log(s_without_j / s_all): s_all the
+    residual sd of Y[:, i] regressed on 1 and every column of X, s_without_j
+    the same with X[:, j] left out. The drop in the residual sum of squares
+    from leaving j out is B[j, i]^2 / inv(D'D)[j, j], so one fit per target."""
+    n, p = X.shape
+    D = np.column_stack([np.ones(n), X])
+    G = np.linalg.pinv(D.T @ D)
+    B = G @ D.T @ Y
+    rss = np.maximum(((Y - D @ B) ** 2).sum(0), 1e-300)
+    diag = np.diag(G)[1:, None]
+    drop = np.where(diag > 1e-12, B[1:] ** 2 / np.where(diag > 1e-12, diag, 1), 0)
+    S = 0.5 * np.log((rss + drop) / rss)
+    np.fill_diagonal(S, 0)
+    return S
+
+
+def lagged_correlation(X, Y):
+    """S[j, i] = corr(X[:, j], Y[:, i]): a's value with b's next one (0 for a
+    constant column)."""
+    Xc, Yc = X - X.mean(0), Y - Y.mean(0)
+    sx, sy = np.sqrt((Xc * Xc).sum(0)), np.sqrt((Yc * Yc).sum(0))
+    S = (Xc.T @ Yc) / np.where(sx > 0, sx, np.inf)[:, None] / np.where(sy > 0, sy, np.inf)[None]
+    np.fill_diagonal(S, 0)
+    return S
+
+
+def lasso_cd(G, c, lam, B=None, iters=1000, tol=1e-6):
+    """Coordinate descent for every target at once: column i of B minimizes
+    b'Gb/2 - c_i'b + lam_i |b|, G = X'X/n and c = X'Y/n of centred data
+    (scikit-learn's Lasso objective, (1/2n)|y - Xb|^2 + lam |b|)."""
+    p = G.shape[0]
+    B = np.zeros(c.shape) if B is None else B.copy()
+    d = np.diag(G)
+    for _ in range(iters):
+        moved = 0.0
+        for j in range(p):
+            if d[j] <= 0:
+                continue
+            r = c[j] - G[j] @ B + d[j] * B[j]
+            new = np.sign(r) * np.maximum(np.abs(r) - lam, 0) / d[j]
+            moved = max(moved, float(np.abs(new - B[j]).max()))
+            B[j] = new
+        if moved < tol:
+            break
+    return B
+
+
+def neighbourhood_lasso(X, Y, train, ratio=1e-3, nlambda=20):
+    """L1 neighbourhood selection on transitions: each column of Y regressed
+    on every column of X (standardized) by the lasso, the penalty picked from
+    nlambda values (from the smallest giving no coefficients down to ratio of
+    it) by the squared error on the rows not in `train` (fitted on train),
+    then refitted on every row. Returns B, B[j, i] the effect of j on i."""
+    def moments(Xs, Ys):
+        Xc = Xs - Xs.mean(0)
+        sd = Xc.std(0)
+        Xc = Xc / np.where(sd > 0, sd, 1)
+        return Xc, Ys - Ys.mean(0), sd
+
+    Xt, Yt, _ = moments(X[train], Y[train])
+    Xv, Yv = X[~train], Y[~train]
+    mu, sd = X[train].mean(0), X[train].std(0)
+    Xv = (Xv - mu) / np.where(sd > 0, sd, 1)
+    n = len(Xt)
+    G, c = Xt.T @ Xt / n, Xt.T @ Yt / n
+    top = np.abs(c).max(0)
+    grid = np.exp(np.linspace(0, math.log(ratio), nlambda))
+    best, pick, B = np.full(Y.shape[1], np.inf), top.copy(), None
+    for r in grid:
+        B = lasso_cd(G, c, top * r, B)
+        err = ((Yv - Y[train].mean(0) - Xv @ B) ** 2).mean(0)
+        better = err < best
+        best, pick = np.where(better, err, best), np.where(better, top * r, pick)
+    Xa, Ya, _ = moments(X, Y)
+    n = len(Xa)
+    return lasso_cd(Xa.T @ Xa / n, Xa.T @ Ya / n, pick)
 
 
 def transfer_entropy(X, Y, bins=2):
@@ -273,13 +352,23 @@ def install(session):
             id        the column naming each person (required for "mlVAR")
             day       the column of days
             beep      the column numbering the beeps within a day
-            method    "granger", "te", "mle" and "tap" score every ordered pair
-                      a -> b, opening one directed graph named after the
-                      method whose edges get score (how much a's last value
-                      helps predict b's next) and weight (its size); rank
-                      them rather than read them as tests. "granger": log of
-                      how much a's past shrinks the residual sd of b given
-                      b's own past (lag-1 regressions). "te": transfer
+            method    "granger", "cgranger", "lagged", "lasso", "te", "mle"
+                      and "tap" score every ordered pair a -> b, opening one
+                      directed graph named after the method whose edges get
+                      score (how much a's last value helps predict b's next)
+                      and weight (its size); rank them rather than read them
+                      as tests. "granger": log of how much a's past shrinks
+                      the residual sd of b given b's own past (lag-1
+                      regressions). "cgranger" (conditional Granger): the
+                      same, given every item's past, so a common driver
+                      doesn't link the items it drives. "lagged": the
+                      correlation of a with b's next value. "lasso" (L1
+                      neighbourhood selection): each item's next value
+                      regressed on every item's value by the lasso, the
+                      penalty chosen by the error on the last 30% of each
+                      run (each day), then refitted on all of it; score is
+                      the coefficient on standardized values and only
+                      nonzero ones become edges. "te": transfer
                       entropy in nats, the same question in information
                       terms, each item cut into two equal-width bins. "mle"
                       and "tap" are for +1/-1 states (spins, votes): the
@@ -311,7 +400,8 @@ def install(session):
 
         Example: makeFromTimeSeries("diary.csv", day="day", beep="beep") or
         makeFromTimeSeries("esm.csv", id="id", day="day", beep="beep",
-        method="mlVAR") or makeFromTimeSeries("spins.csv", method="granger")"""
+        method="mlVAR") or makeFromTimeSeries("spins.csv", method="granger") or
+        makeFromTimeSeries("runs.csv", day="run", beep="step", method="lasso")"""
         if method not in METHODS:
             raise GuessError(f"method should be one of {', '.join(METHODS)}")
         gamma = float(gamma)
@@ -348,14 +438,25 @@ def install(session):
         means = np.nanmean(D, axis=0)
         place = {}
         made = []
-        if method in ("granger", "te", "mle", "tap"):
+        if method not in ("graphicalVAR", "mlVAR"):
             X, Y = D[prev], D[cur]
             if method in ("mle", "tap") and not np.isin(D[ok], (-1, 1)).all():
                 raise GuessError(f'method="{method}" needs +1/-1 states')
-            S = (granger(X, Y) if method == "granger" else transfer_entropy(X, Y) if method == "te"
-                 else kinetic_mle(X, Y) if method == "mle" else kinetic_tap(D[ok], X, Y))
+            if method == "lasso":
+                runs = {}                               # the first 70% of each run's steps fit, the rest choose the penalty
+                for k, t in enumerate(cur):
+                    runs.setdefault((ids[t], days[t]), []).append(k)
+                train = np.zeros(len(cur), bool)
+                for ks in runs.values():
+                    train[ks[:max(1, int(0.7 * len(ks)))]] = True
+                if train.all():
+                    raise GuessError('method="lasso" needs runs of at least two steps (it holds out the last 30%)')
+                S = neighbourhood_lasso(X, Y, train)
+            else:
+                S = {"granger": granger, "cgranger": conditional_granger, "lagged": lagged_correlation,
+                     "te": transfer_entropy, "mle": kinetic_mle}.get(method, lambda X, Y: kinetic_tap(D[ok], X, Y))(X, Y)
             edges = [(j, i, {"weight": float(abs(S[j, i])), "score": float(S[j, i])})
-                     for j in range(p) for i in range(p) if i != j]
+                     for j in range(p) for i in range(p) if i != j and (method != "lasso" or S[j, i] != 0)]
             made.append(build(method, use, means, edges, True, ("score",), place))
             session.ns["use"](made[0])
             print(f"{p} items, {len(cur)} consecutive pairs ({method}): '{made[0]}' {len(edges)} edges")

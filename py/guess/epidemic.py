@@ -12,7 +12,7 @@ import random
 
 import numpy as np
 
-from .model import BOOL, DOUBLE, INT, Field, GSet, GuessError, Node, elements_of, progress_range
+from .model import BOOL, DOUBLE, INT, NODE, Field, GSet, GuessError, Node, as_field, elements_of, progress_range
 
 MODELS = ("si", "sir", "sis", "sirs", "seir", "cascade", "threshold")
 MODEL_NAMES = '"SI", "SIR", "SIS", "SIRS", "SEIR", "cascade" or "threshold"'
@@ -46,8 +46,21 @@ def contacts(gr, beta, weight=None, follow_direction=True, rates=False):
     return out, inc
 
 
+def node_thresholds(gr, threshold):
+    """The threshold model's threshold: a number, or {node: number} from a
+    node field (given or named) for thresholds that differ by node."""
+    if isinstance(threshold, (int, float)) and not isinstance(threshold, bool):
+        return float(threshold)
+    f = as_field(gr, threshold, "threshold", (NODE,))
+    th = {n: f.get(n) for n in gr._nodes_list()}
+    bad = [n for n, v in th.items() if not isinstance(v, (int, float)) or isinstance(v, bool)]
+    if bad:
+        raise GuessError(f"threshold: {bad[0]._name} has no number in {f.name}")
+    return th
+
+
 def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune=(), waning=0.0, sigma=0.5,
-             duration=None):
+             duration=None, record=None):
     """One outbreak. Returns ({node: S/E/I/R/V}, {node: step first reached or -1},
     Counts [(step, S, I, R)] with .exposed for SEIR). Immune nodes are V: never
     infected. SIS: infected nodes recover to S with probability gamma per step;
@@ -57,7 +70,9 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
     exactly k steps instead of recovering with probability gamma (then SIR is
     exactly bond percolation with T = 1 - (1 - beta)**k). counts.infected_steps
     gives each node's number of steps spent infectious; counts.infected_by the
-    node that first infected each one (seeds, and the threshold model, none)."""
+    node that first infected each one (seeds, and the threshold model, none).
+    threshold may be {node: threshold}. record, a list, gets the set of
+    infectious nodes at each step from step 0."""
     m = model
     state = {n: "S" for n in nodes}
     for n in immune:
@@ -90,13 +105,16 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
     steps_in = {n: 0 for n in nodes}
     by, src = {}, {}
     dur = None if duration is None else max(1, int(duration))
-    g_, th, w_, s_ig = float(gamma), float(threshold), float(waning), float(sigma)
+    g_, w_, s_ig = float(gamma), float(waning), float(sigma)
+    th = threshold if isinstance(threshold, dict) else dict.fromkeys(nodes, float(threshold))
+    if record is not None:
+        record.append(set(of["I"]))
     for t in range(1, int(steps) + 1):
         new, seen = [], set()
         if m == "threshold":
             for n in nodes:
                 if state[n] == "S" and inc[n]:
-                    if sum(1 for p in inc[n] if state[p] == "I") / len(inc[n]) >= th:
+                    if sum(1 for p in inc[n] if state[p] == "I") / len(inc[n]) >= th[n]:
                         new.append(n)
         else:
             sources = fresh if m == "cascade" else walk("I")
@@ -139,6 +157,8 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
         s_ = len(state) - i_ - e_ - len(of["R"]) - n_v
         counts.append((t, s_, i_, len(state) - s_ - i_ - e_ - n_v))
         counts.exposed.append(e_)
+        if record is not None:
+            record.append(set(of["I"]))
         if m in ("sir", "sis", "sirs", "seir"):
             if i_ == 0 and e_ == 0:
                 break
@@ -503,7 +523,8 @@ def install(session):
             beta       the chance per step of infecting a neighbor, as in spread
             gamma      the chance per step of recovering, as in spread
             threshold  for "threshold": the share of neighbors that must be
-                       active, as in spread
+                       active, or a node field of each node's share, as in
+                       spread
             immune     nodes (vaccinated, isolated) that can't be infected or
                        start an outbreak
             weight     an edge field that makes long contacts riskier (see spread)
@@ -537,6 +558,7 @@ def install(session):
         if continuous and duration is not None:
             raise GuessError("outbreaks: duration= is for steps (leave out continuous=true)")
         imm = set(node_list(immune, "immune")) if immune is not None else set()
+        th = node_thresholds(gr, threshold)
         pool = [n for n in nodes if n not in imm]
         fixed = None if isinstance(seeds, (int, float)) and not isinstance(seeds, bool) else node_list(seeds, "seeds")
         if fixed is None and not pool:
@@ -551,7 +573,7 @@ def install(session):
                 _st, when, c = simulate_ct(nodes, out, start, m, gamma, float(steps), rng, imm,
                                            waning=waning, sigma=sigma)
             else:
-                _st, when, c = simulate(nodes, out, inc, start, m, gamma, threshold, steps, rng, imm,
+                _st, when, c = simulate(nodes, out, inc, start, m, gamma, th, steps, rng, imm,
                                         waning=waning, sigma=sigma, duration=duration)
             if curves:
                 kept.append(c)

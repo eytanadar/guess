@@ -772,12 +772,14 @@ makeFromSPARQL("""
 makeFromNDEx("<network uuid>")                          # a network from ndexbio.org
 neo4jLogin("http://localhost:7474", "neo4j")            # asks for the password once
 makeFromCypher("MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 500")
+makeFromMathGenealogy(18231)                            # Gauss's advisors, from mathgenealogy.org
 makeFromGraphQL("{ ... }", "https://graphql.anilist.co")    # any GraphQL service
 makeFromGraphQLSchema("https://graphql.anilist.co")         # what that service offers
 ```
 
 Most of these are also on *File → Open from the web*: *Open a URL…* and
-*Bluesky ego network…* ask for the address or handle, and the others (Wikipedia,
+*Bluesky ego network…* ask for the address or handle, *Mathematics Genealogy
+Project…* for a person's id, and the others (Wikipedia,
 OpenAlex, STRING, PDB, GloBI, Neo4j, GraphQL, a live stream) put the command in the
 code cell for you to edit and run.
 
@@ -796,6 +798,27 @@ score`, adds fields to the current nodes, matching the first column (or
 `writeToNeo4j([pagerank, louvain])` writes node fields back as properties of
 the nodes they came from (by `neo4j_id`, or `key=` a property), in batches of
 1,000; nothing else in the database changes.
+
+`makeFromMathGenealogy(ids)` opens academic family trees from the
+Mathematics Genealogy Project, fetched through David Alber's Geneagrapher
+server (the project's own site can't be read from a web page). Give a
+person's MGP id (the number in their mathgenealogy.org address) or a list
+of ids; `advisors=true` (the default) follows their advisors back,
+`descendants=true` their students forward, which can mean thousands of
+people. An edge runs from each advisor to each student, and the tree is
+laid out in layers with the oldest at the top. Nodes are named by MGP id,
+labelled with the person's name, and carry `mgp_id`, `institution`, `year`
+(of the degree; empty when unknown) and `start` (true for the ids you
+asked for). In the browser the answer arrives after the cell ends, with
+progress in the status line, so run it in a cell of its own; the tree is
+also saved as `mgp-<id>.json`. That file, or one saved by the
+`geneagrapher -f json` command-line tool, opens again without the network.
+A large request can come back truncated, which GUESS reports.
+
+```python
+makeFromMathGenealogy("gauss-genealogy.json")
+(start == true).color = red
+```
 
 `makeFromSPARQL` turns each result row into an edge from the first column to
 the second (Wikidata is the default endpoint). Columns ending in `Label` name
@@ -3846,12 +3869,15 @@ the fast Newman–Ziff method, so it gives the whole curve in one pass, for
 nodes or (with `bond=true`) edges. `spread(seeds, model=)` simulates an
 outbreak with the models SI, SIR, SIS (no immunity), SIRS (immunity wanes
 at rate `waning=`), SEIR (a latent stage, leaving at rate `sigma=`), cascade
-or threshold. `duration=k` makes each infection last exactly k steps,
+or threshold (`threshold=` a share of neighbors, or a node field giving
+each node its own, as in Watts's cascades). `duration=k` makes each infection last exactly k steps,
 which makes SIR exactly bond percolation; each node's steps spent infected
 end up in `infected_steps`. `continuous=true` runs the SI, SIR, SIS, SIRS
 and SEIR models in continuous time instead (Gillespie's method, as igraph's
 `sir`): `beta`, `gamma`, `sigma` and `waning` become rates per unit of time,
-`steps` the latest time, and `infected_at` holds times. Like every random
+`steps` the latest time, and `infected_at` holds times. In steps, the
+result's `.infected` lists the infected nodes at each step, which
+`saveRuns` (below) writes as a time series. Like every random
 command, `spread` is seeded: run again, it gives the same outbreak, and
 `seed=1`, `seed=2`, ... (or `seed=None`) give others. `influenceMax(k)` picks the k seeds that reach
 the most nodes on average under the cascade or linear threshold model
@@ -3915,6 +3941,25 @@ exp(-2 beta h)), where h adds up its neighbors' spins. A step is N updates
 of random nodes (`sync=` as for `voter`); the spins go in `spin` and the
 result is the history, as for `voter`. Small beta (a high temperature)
 leaves the spins flickering on their own; large beta makes neighbors agree.
+
+`degroot(alpha=0.35, noise=0.15)` is noisy linear diffusion (DeGroot
+averaging): every node holds a number and at each step moves `alpha` of the
+way to its neighbors' average, plus a normal shock of sd `noise`; the
+values go in `value` and the result is the history. `saveRuns(runs,
+file)` writes histories (from `degroot`, `voter`, `ising`, `schelling`,
+`simulateStates`) or `spread` results as one table, a row per step with
+columns `run`, `step` and one per node, the input `makeFromTimeSeries`
+needs to guess the network back from the dynamics (section 7.7). Text
+states are written as their place in sorted order (A = 0, B = 1), spread's
+as 1 for infected:
+
+```python
+home = graphNames()[0]
+runs = [degroot(seed=k, show=false) for k in range(5)]
+saveRuns(runs, "runs.csv")
+makeFromTimeSeries("runs.csv", day="run", beep="step", method="lasso")   # opens the tab "lasso"
+use(home)
+```
 
 `schelling(groups, empty=0.2, tolerance=0.5)` is Schelling's segregation
 model on the network: nodes are cells, empty (0) or holding an agent of
@@ -4891,6 +4936,11 @@ Leskovec et al.; BSD license), ported to Python:
   activity-driven model (Perra et al. 2012): each step a node is active
   with its `activity` and then contacts m random others; each contact is an
   edge with its step in `time` (`simplify("sum")` aggregates them).
+  `makeThredgeCorr(n, covariance=c, degree=8)` thresholds correlated
+  normal edge weights (ThredgeCorr; Cantwell, St-Onge and Young 2020):
+  pairs that share a node have weights correlated by c, from 0 (an
+  Erdős–Rényi graph) to 0.5 (triangles and heavy-tailed degrees from
+  nothing but a threshold).
 - `makeForestFire(n)`: the forest fire model of growing networks;
   `sampleGraph(n, method=)` opens a sample of a large graph in a new tab
   (forest fire, random walk, Metropolis-Hastings walk, nodes, edges, edges
@@ -5082,7 +5132,8 @@ of ties:
   little from R's. `penalty=0.05` fixes the graphical lasso's penalty
   instead of choosing it (scikit-learn's `GraphicalLasso(alpha=0.05)` on
   standardized data). `method="mi"` weights every pair by its mutual
-  information (in nats, each column cut into 10 equal-width bins), which
+  information (in nats, each column cut into `bins=10` equal-width bins, or
+  with `binning="quantile"` bins holding about as many rows each), which
   also sees relations that aren't straight lines.
 - `tomogravity(loads, routing)`: how much traffic goes between each pair
   of places, estimated from the traffic counted on the links (network
@@ -5125,11 +5176,17 @@ of ties:
   smaller than mlVAR's unpenalized values). It estimates the average
   effects only, not how much they vary from person to person.
   For reconstructing a network from the dynamics on it (one column per
-  node, one row per step), four methods score every ordered pair a → b in
+  node, one row per step; several runs with `day="run", beep="step"`, as
+  `saveRuns` writes them), these methods score ordered pairs a → b in
   one directed graph named after the method (`score`, and `weight` its
   size), to be ranked: `method="granger"` (how much a's last value shrinks
   the error in predicting b from b's own last value; log of the ratio of
-  residual standard deviations), `"te"` (transfer entropy, the same
+  residual standard deviations), `"cgranger"` (conditional Granger: the
+  same given every node's last value, so a common driver doesn't link the
+  nodes it drives), `"lagged"` (the correlation of a with b's next value),
+  `"lasso"` (L1 neighbourhood selection: b's next value regressed on every
+  node's value by the lasso, the penalty chosen on the last 30% of each run;
+  only nonzero coefficients become edges), `"te"` (transfer entropy, the same
   question in information terms, each column cut into two bins), and for
   +1/−1 states the couplings of a kinetic Ising model, `"mle"` (maximum
   likelihood) and `"tap"` (the Thouless-Anderson-Palmer formula), as in

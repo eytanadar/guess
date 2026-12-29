@@ -425,6 +425,16 @@ function handle(msg: ToWorker) {
     case "install":
       void installPackage(msg.name);
       break;
+    case "genealogy": {     // makeFromMathGenealogy()'s answer, from the page's websocket: built between commands
+      const build = () => {
+        if (runningCell) return void setTimeout(build, 200);
+        py!.globals.set("__gj", msg.text);
+        py!.runPython("from guess import connectors as __c\n__c.genealogy_loaded(session, __gj)\ndel __gj");
+        saveToDisk();
+      };
+      build();
+      break;
+    }
     case "neo4jAuth":
       py!.globals.set("__auth", JSON.stringify([msg.url, msg.user, msg.password]));
       py!.runPython("from guess import connectors as __c\n__c.remember_login(*json.loads(__auth))\ndel __auth");

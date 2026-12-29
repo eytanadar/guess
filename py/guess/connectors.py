@@ -8,6 +8,7 @@ installing extra Python packages.
     neo4jLogin("http://localhost:7474", "neo4j")   asks for the password once (memory only)
     makeFromCypher("MATCH p=()-->() RETURN p LIMIT 200")
     writeToNeo4j([pagerank])           node fields back as properties of the same Neo4j nodes
+    makeFromMathGenealogy(18231)       an advisor tree from the Mathematics Genealogy Project
     makeFromGraphQL("{ ... }", endpoint)  objects with an id are nodes, nested ones edges
     makeFromGraphQLSchema(endpoint)    the service's types and how they connect
     installPackage("python-louvain")   pip-install a pure-Python package (micropip)
@@ -20,10 +21,12 @@ import base64
 import importlib
 import json
 import os
+import platform
 import tempfile
 import zipfile
 from .model import scatter_position, note
 import re
+import sys
 import urllib.parse
 
 from .model import BOOL, DOUBLE, INT, STRING, GuessError
@@ -765,6 +768,47 @@ def install(session):
         note(f"wrote {', '.join(names)} to {written} Neo4j nodes ({len(rows)} sent)")
         return written
 
+    # ---- Mathematics Genealogy Project ------------------------------------------
+    @cmd
+    def makeFromMathGenealogy(ids, advisors=True, descendants=False):
+        """Opens an academic family tree from the Mathematics Genealogy Project
+        (mathgenealogy.org), fetched through Geneagrapher's server: an edge runs
+        from each advisor to each student. Nodes are named by MGP id (label:
+        the person's name) and carry mgp_id, institution, year (of the degree;
+        empty when unknown) and start (true for the ids you asked for). In the
+        browser the answer arrives after the cell ends (it can take a minute
+        for large trees), so run it in a cell of its own. The graph replaces
+        the current one and is laid out in layers, oldest at the top.
+
+        Arguments:
+            ids          an MGP id (the number in a mathgenealogy.org URL), a
+                         list of them, or a JSON file saved by geneagrapher
+                         -f json (loads without the network)
+            advisors     true follows advisors back from the ids
+            descendants  true follows students forward from the ids (can be
+                         thousands of people)
+
+        Example: makeFromMathGenealogy(18231)"""
+        if isinstance(ids, str) and not ids.strip().isdigit():
+            with open(ids, encoding="utf-8") as fh:
+                data = json.load(fh)
+            # geneagrapher -f json saves the payload; a saved backend reply has it inside
+            return genealogy_graph(session, genealogy_reply(data) if isinstance(data, dict) and "kind" in data else data)
+        try:
+            ids = [int(i) for i in (ids if isinstance(ids, (list, tuple)) else [ids])]
+        except (TypeError, ValueError):
+            raise GuessError("makeFromMathGenealogy: ids should be MGP ids (numbers), or a geneagrapher JSON file") from None
+        if not ids:
+            raise GuessError("makeFromMathGenealogy: give at least one MGP id")
+        request = {"kind": "build-graph", "options": {"reportingCallback": True},
+                   "startNodes": [{"recordId": i, "getAdvisors": bool(advisors),
+                                   "getDescendants": bool(descendants)} for i in ids]}
+        if sys.platform == "emscripten":      # the page opens the websocket; genealogy_loaded gets the reply
+            session.emit({"type": "genealogy", "url": GENEALOGY_URL, "request": request})
+            print("asking the Mathematics Genealogy Project (via Geneagrapher); the graph opens when it answers")
+            return
+        genealogy_graph(session, _genealogy_fetch(request))
+
     @cmd
     def graphql(query, endpoint, token=None, headers=None, variables=None):
         """Runs a GraphQL query and returns its data as Python dicts and lists.
@@ -955,6 +999,96 @@ _QUERY_API = {}    # Neo4j url -> False once its Query API answered 404 (older s
 def remember_login(url, user, password):
     """neo4jLogin's answer, from the page."""
     _LOGINS[str(url).rstrip("/")] = (str(user), str(password))
+
+
+GENEALOGY_URL = "wss://ggrphr.davidalber.net"     # David Alber's Geneagrapher backend (it crawls mathgenealogy.org politely)
+
+
+def genealogy_reply(reply):
+    """The graph payload of a Geneagrapher backend reply ({"kind": "graph", ...})."""
+    if not isinstance(reply, dict) or reply.get("kind") != "graph":
+        raise GuessError(f"makeFromMathGenealogy: the Geneagrapher server failed: {json.dumps(reply)[:200]}")
+    return reply.get("payload")
+
+
+def _genealogy_fetch(request):
+    """Outside the browser: ask the backend over a websocket and wait for the graph."""
+    try:
+        from websockets.exceptions import WebSocketException
+        from websockets.sync.client import connect
+    except ImportError:
+        raise GuessError("makeFromMathGenealogy: fetching needs the websockets package (pip install websockets); "
+                         "or load a file saved by geneagrapher -f json: makeFromMathGenealogy(\"tree.json\")") from None
+    try:
+        from .extensions import GUESS_VERSION
+        # the backend's author asks clients to name themselves (github.com/davidalber/geneagrapher/issues/38)
+        agent = (f"Python/{platform.python_version()} GUESS/{'.'.join(map(str, GUESS_VERSION))} "
+                 "(+https://cond.org/guess)")
+        with connect(GENEALOGY_URL, open_timeout=20, user_agent_header=agent) as ws:
+            ws.send(json.dumps(request))
+            while True:
+                reply = json.loads(ws.recv(timeout=600))
+                if reply.get("kind") != "progress":
+                    return genealogy_reply(reply)
+    except (OSError, TimeoutError, WebSocketException) as e:
+        raise GuessError(f"makeFromMathGenealogy: the Geneagrapher server is unavailable ({e})") from None
+
+
+def genealogy_graph(session, payload):
+    """Build the graph from Geneagrapher's {start_nodes, nodes, status} (its JSON output)."""
+    nodes = payload.get("nodes") if isinstance(payload, dict) else None
+    if not isinstance(nodes, dict):
+        raise GuessError("makeFromMathGenealogy: not Geneagrapher JSON (expected start_nodes, nodes and status)")
+    nodes = {str(k): r for k, r in nodes.items()}
+    starts = {str(i) for i in payload.get("start_nodes") or []}
+    missing = sorted(starts - set(nodes))
+    if missing:
+        raise GuessError(f"makeFromMathGenealogy: no Mathematics Genealogy Project record {', '.join(missing)}")
+    g = session.graph
+    g.clear()
+    for name, t, default in (("mgp_id", INT, None), ("institution", STRING, None), ("year", INT, None),
+                             ("start", BOOL, False)):
+        g.addNodeField(name, t, default)
+    for k, r in nodes.items():
+        n = g.addNode(k)
+        n.label = r.get("name") or k
+        n.mgp_id, n.institution, n.year, n.start = int(k), r.get("institution") or None, r.get("year"), k in starts
+    links = {(str(a), k) for k, r in nodes.items() for a in r.get("advisors") or [] if str(a) in nodes}
+    links |= {(k, str(d)) for k, r in nodes.items() for d in r.get("descendants") or [] if str(d) in nodes}
+    for a, b in sorted(links):
+        g.addDirectedEdge(g._nodes[a], g._nodes[b])
+    _scatter(g)
+    if links:
+        session.ns["sugiyamaLayout"]()
+    session.scene()
+    truncated = payload.get("status") == "truncated"
+    print(f"{len(nodes)} people, {len(links)} advisor links{' (truncated)' if truncated else ''}; "
+          "data: Mathematics Genealogy Project via Geneagrapher")
+    if truncated:
+        print("warning: the tree is truncated (Geneagrapher stops large requests): ask for fewer ids or no descendants")
+
+
+def genealogy_loaded(session, text):
+    """The page's websocket got the backend's reply (makeFromMathGenealogy in the browser):
+    build the graph between commands, as streamFrom's events are (no undo step), and
+    save the tree so makeFromMathGenealogy(file) loads it again without the network."""
+    from .session import _Writer
+    old, sys.stdout = sys.stdout, _Writer(session)
+    g = session.graph
+    saved, g.journal = g.journal, None
+    try:
+        payload = genealogy_reply(json.loads(text))
+        genealogy_graph(session, payload)
+        name = "mgp-" + "-".join(str(i) for i in payload.get("start_nodes") or []) + ".json"
+        with open(name, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh)
+        print(f"saved as {name}: makeFromMathGenealogy({name!r}) opens it again offline")
+    except GuessError as e:
+        session.emit({"type": "error", "text": str(e)})
+    finally:
+        g.journal = saved
+        sys.stdout = old
+        session.flush()
 
 
 def _plain(v):

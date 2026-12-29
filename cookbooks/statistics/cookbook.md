@@ -1063,6 +1063,109 @@ arithmetic, so the amount it picks can differ a little from R's. The graphical
 lasso (`method="glasso"`, with `select="stars"`) is the other standard
 choice.
 
+## Can a network be recovered from its dynamics? [Advanced]{.level}
+
+**You want** to guess who is linked to whom from nothing but the way
+the nodes' values rise and fall over time, and to know which method to
+trust.
+
+::: ingredients
+**Ingredients:** `makeBlockModel` · `degroot` · `saveRuns` · `makeFromTimeSeries` · `roc`
+:::
+
+A method can only be scored on a network whose edges we already know,
+so we make one. The truth here is a block model of three groups of ten
+nodes, 53 edges in all. On it `degroot` runs DeGroot's (1974) averaging
+with noise: at every step each node moves 35% of the way toward its
+neighbours' average and then takes a small random shock. Five runs of
+200 steps, each from a different random start, go into one file with a
+row per step:
+
+```python
+makeBlockModel([10, 10, 10], 0.3, 0.02, seed=1)
+truth = {frozenset((e.node1.name, e.node2.name)) for e in g.edges}
+nbrs = {v.name: {n.name for n in v.getNeighbors()} for v in g.nodes}
+runs = [degroot(seed=s, show=false) for s in range(5)]
+saveRuns(runs, "runs.csv")
+```
+
+Every method gives each ordered pair a score, and `rate` keeps the
+larger of a → b and b → a for the pair. `roc` then asks how well the
+scores separate the 53 edges from the 382 pairs that are not edges. The
+top 53 pairs are the network one would draw from the scores, so the
+table also gives the share of them that are real edges, and how many of
+the wrong ones are two steps apart in the truth (they share a
+neighbour):
+
+```python
+def rate(method, file="runs.csv"):
+    makeFromTimeSeries(file, day="run", beep="step", method=method)
+    best = {}
+    for e in g.edges:                     # a -> b and b -> a: keep the larger
+        k = frozenset((e.node1.name, e.node2.name))
+        best[k] = max(best.get(k, 0), e.weight)
+    names = sorted(nbrs)
+    pairs = [frozenset((a, b)) for i, a in enumerate(names) for b in names[i + 1:]]
+    r = roc([best.get(p, 0) for p in pairs], [p in truth for p in pairs], k=len(truth), show=false)
+    top = sorted(pairs, key=lambda p: -best.get(p, 0))[:len(truth)]
+    wrong = [tuple(p) for p in top if p not in truth]
+    return (method, round(r["auc"], 3), round(r["precision"][len(truth)], 2), len(wrong),
+            sum(1 for a, b in wrong if nbrs[a] & nbrs[b]))
+[rate(m) for m in ("lagged", "granger", "cgranger", "lasso")] >> table(columns=["method", "AUC", "precision, top 53", "wrong in top 53", "of them two steps apart"])
+```
+
+**How it works.** The simplest guess, `method="lagged"`, correlates
+each node's value with every other node's value one step later. Its AUC
+is 0.97, but 12 of its top 53 pairs are not edges, and every one of the
+12 is a pair two steps apart. The reason is the chain of influence. If
+A is linked to B and B to C, then A's value today pulls on B's tomorrow,
+and B's pulls on C's the day after; since each node keeps most of its
+own value from one step to the next, A today still correlates with C
+tomorrow. Lagged correlation sees a path and an edge alike.
+
+Granger's (1969) test (`method="granger"`, R's
+`lmtest::grangertest(y ~ x, order=1)` for one pair) asks a sharper
+question: does A's past help predict C's next value once C's own past is
+known? That removes the part of the correlation that came from C simply
+persisting, and the wrong pairs fall to 7, though all 7 are still two
+steps apart. The path through B remains, because B is not in the
+regression. Conditional Granger (Geweke 1984; `method="cgranger"`) puts
+every node's past in it, B's included. Given B, A has nothing more to say
+about C, so the path is explained away: 3 wrong pairs, only one of them
+two steps apart. The lasso of the previous recipe, applied to each
+node's next value (`method="lasso"`, neighbourhood selection after
+Meinshausen and Bühlmann 2006), is conditional in the same way and does
+as well, with the bonus that it sets most coefficients to zero; it keeps
+291 of the 870 directed pairs.
+
+Conditioning has a price, which shows when the runs are short:
+
+```python
+use("main")
+runs = [degroot(seed=s, steps=25, show=false) for s in range(5)]
+saveRuns(runs, "runs-short.csv")
+[rate(m, "runs-short.csv") for m in ("lagged", "granger", "cgranger", "lasso")] >> table(columns=["method", "AUC", "precision, top 53", "wrong in top 53", "of them two steps apart"])
+```
+
+Five runs of 25 steps give 125 transitions, and conditional Granger
+fits 31 coefficients for each node from them. Its estimates are mostly
+noise: precision 0.34, worse than lagged correlation's 0.49. Plain
+Granger, with two coefficients per regression, and the lasso, which
+shrinks the many to a few, both reach 0.58. (`use("main")` matters
+here: `degroot` runs on the current tab, and the last one opened is
+`lasso`.)
+
+**Pitfalls.** The scores rank pairs; they are not tests, and the cut at
+53 used the true number of edges, which real data never offers. An
+arrow from a Granger score says that A's past predicts B's future, not
+that A causes B, and a node nobody measured that drives two others will
+link them under every method here. The advantage of the conditional
+methods also depends on recording every step. With runs of 2,000 steps
+the conditional Granger score and the lasso find all 53 edges; keeping
+only every tenth step, they find about two thirds, and nearly all their
+mistakes are pairs two steps apart: influence crosses several edges
+between recorded rows, so those pairs really do predict one another.
+
 # Processes on networks
 
 ## Guessing a label from the neighbours [Basic]{.level}
