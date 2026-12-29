@@ -47,7 +47,27 @@ pagerank (`gds.pageRank`), betweenness, louvainClusters (`gds.louvain`), compone
 layouts, styling, charts, undo/history, statistical models (ERGM, SAOM, SBM, regressions),
 simulations, most newer measures.
 
-## Steps when picked up
+## Step 0: prototype nodes and edges (decided 2026-12-29)
+The user agreed to build this first: live, describable query objects that the pattern syntax, the
+encircle fix and the translator all rest on.
+
+- `Node(dept='dept4', name='bob')` and `Edge(freq > 100)`: calling the class gives a prototype.
+  (`Node.newfield` for making a field is unaffected.)
+- Conditions: a value means equals (`dept='dept4'`); a list means any of (`dept=['dept3', 'dept4']`);
+  a comparison expression (`Edge(freq > 100)`); or a test (`Edge(freq=lambda f: f > 100)`). No
+  comparison strings such as `freq=">100"`: that is the quoted mini-language the formulas got rid of.
+- Live: a prototype re-evaluates each time it's used. Comparisons such as `freq > 100` are evaluated
+  at once today, so they must also remember how they were built (the same need as `encircle`, below).
+- It acts as a set wherever a set is accepted (`>> color`, `&`, `|`, `>> table`, `.set(...)`).
+- It describes itself: printed and saved in history as it was written, and translatable to Cypher
+  (`(n {dept: 'dept4', name: 'bob'})`).
+- Paths with the edge-filter syntax (`a -(freq > 100)- b`, built 2026-12-29):
+  `Node(dept='dept4') - Edge(freq > 100) - Node(name='bob')`; later multi-hop and variable-length paths.
+- Pattern commands take prototypes instead of strings: `countPattern(Node() - Node() - Node())` for
+  `countPattern("(a)-(b)-(c)")`, and `match(...)` likewise; the string forms stay as aliases.
+- `encircle(Node(dept='dept3'))` is live without the string `encircle("dept == 'dept3'")`.
+
+## Steps when picked up (after step 0)
 1. Check the compiler tree exposes field comparisons, set operators, edge operators and `.set()`.
 2. `cypher(expr)` for the direct table; refuse anything else with a clear message.
 3. `makeFromCypher(where=...)`, using the translator.

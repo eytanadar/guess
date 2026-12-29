@@ -53,6 +53,12 @@ def _all_terms(n, directed, rng):
                     np.array([[1.0, -2.0, 0.5]]))]
     if directed:
         ts.append(E.DyadCov(["dc.mutual", "dc.utri", "dc.ltri"], rng.random((n, n))))
+    else:                                                # two-mode terms (any graph: one() is defined there too)
+        mem, off = np.arange(n) < n // 2, ~np.eye(n, dtype=bool)
+        P = [np.outer(m, m) & off for m in (mem, ~mem)]
+        S = [((codes[:, None] == codes[None, :]) & p) * 1.0 for p in P]
+        ts += [E.PairSP(["gwb1nsp"], E._sp_gw(0.5), P[0] * 1.0), E.PairSP(["gwb2nsp"], E._sp_gw(0.3), P[1] * 1.0),
+               E.BNodeMatch(["b1nodematch"], S[0], mem, 0.5), E.BNodeMatch(["b2nodematch"], S[1], ~mem, 1.0)]
     half = [np.arange(n // 2), np.arange(n // 2, n)]
     parts = [[E.Edges(["edges"]), E.Triangle(["triangle"]),
               E.Summed(["m"], [E.Dyadic(["m0"], (codes[idx][:, None] == codes[idx][None, :])[..., None] * 1.0),

@@ -1,4 +1,4 @@
-"""Batch BC of docs/PHYS7332_PLAN.md: ergm(target=) from the targets (exact when dyad-independent,
+"""Batch BC of docs/archive/PHYS7332_PLAN.md: ergm(target=) from the targets (exact when dyad-independent,
 any start graph, directed=), edgecov matrices with names, mutual(by=), b1nodematch/b2nodematch(beta=),
 gwb1nsp/gwb2nsp, cugTest's "size" model and reciprocity method=, two-mode graphs as statnet (rows
 are the first mode; nodemix cells), and tergm on waves loaded as separate graphs."""
@@ -196,3 +196,12 @@ def test_tergm_reads_waves_loaded_as_separate_graphs(tmp_path):
     kept = (y1 & y0).sum() / y0.sum()
     f = ev(s, 'tergm("Form(edges) + Persist(edges)", states=["w0", "w1"])')
     assert list(f.coef.values()) == pytest.approx([_logit(formed), _logit(kept)], abs=1e-6)
+
+
+def test_directed_transitivity_by_matrices_equals_the_loop():
+    from guess.inference import _directed_triangles
+    for n, p, s in [(60, .1, 1), (200, .5, 2)]:
+        G = nx.gnp_random_graph(n, p, seed=s, directed=True)
+        G.add_edge(1, 1)
+        paths = [(i, k) for j in G for i in G.pred[j] for k in G.succ[j] if k != i]
+        assert _directed_triangles(G, "transitivity") == sum(G.has_edge(i, k) for i, k in paths) / len(paths)

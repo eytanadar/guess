@@ -10,6 +10,14 @@ netdiffuseR, RSiena, ca) exactly or within Monte Carlo error: about 66 of 76 ste
 chapters 2-9 and every comparable step in PHYS 7332. The R book's data is on the authors' GitHub, so many
 chapters were checked on stand-in data run through R and GUESS alike.
 
+## Status 2026-12-29: done, archived
+Built: BA-BE (7ce4866), BG (the timing pass and kernel ports: two-mode ERGM terms, SAOM maxDegree and
+timeDummy, cugTest's directed transitivity; six recipes; the ERGM kernel now loads beside igraph instead of
+after it), and Girvan-Newman on igraph. Skipped by decision: BF (scale), topic models. Left over: directed
+block models (sbmClusters/sbmHierarchy/sbmScore); a run against EpiModel's netsim; triadPositions above
+1000 nodes; cugTest's "man" model speed; tergm/simulateTERGM samplers in Python; b1nodematch alpha=/diff=,
+gwb1nsp fixed=false.
+
 ## Decisions (2026-12-29)
 
 1. Community commands' "modularity ... communities" line becomes a note: hidden by `;`, capped like other

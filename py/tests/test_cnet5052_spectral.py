@@ -1,4 +1,4 @@
-"""CNET 5052 batch AB (docs/CNET5052_PLAN.md): spectral commands. Graphs come from networkx's
+"""CNET 5052 batch AB (docs/archive/CNET5052_PLAN.md): spectral commands. Graphs come from networkx's
 deterministic generators; reference numbers from numpy / networkx as noted."""
 import networkx as nx
 import numpy as np

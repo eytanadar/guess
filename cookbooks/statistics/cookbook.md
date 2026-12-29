@@ -489,6 +489,66 @@ under `"man"`, or degree centralization under `"degrees"`.
 
 **See also.** [*SNA: Is the network itself unusual? (CUG tests)*](GUESS-for-sna.html#is-the-network-itself-unusual-cug-tests-intermediate) and [*SNA: Reciprocity, triads and status*](GUESS-for-sna.html#reciprocity-triads-and-status-intermediate).
 
+## Triads without simulation, and a test of a theory [Advanced]{.level}
+
+**You have** a directed network and a theory of which triads it should
+favour: a ranking, say, in which ties run from lower to higher and
+rarely come back round. **You want** exact expectations to compare the
+triad census with, and one number that says whether the theory fits.
+
+::: ingredients
+**Ingredients:** `org-lawfirm.gdf` · `triadTest`
+:::
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+remove(relation != "friends");
+t = triadTest()
+```
+
+**How it works.** The last recipe drew 200 random networks with the
+firm's dyad census (U|MAN) and found that they make about 31 transitive
+triads, with 95% of them between 20 and 44. Holland and Leinhardt (1975)
+worked out the mean and the covariance of all 16 triad counts under that
+model exactly, so no simulation is needed. `triadTest()` prints them
+beside the observed counts: 030T has an expectation of 30.6 and a
+standard deviation of 5.46, so the firm's 109 is 14.4 standard
+deviations above it. The simulated answer was right; the exact one is
+free of chance and takes a hundredth of a second. The table says more
+than the one count did. Triads in which a mutual pair both name a
+third person, or are both named by one (120U, 120D), and the nearly or
+fully reciprocated 210 and 300 are 20 or so standard deviations too
+common (19.7 to 26.2), while chains
+(021C, A → B → C with nothing between A and C) are 10 too rare. There
+is one cycle (030C) where chance gives 10.
+
+A theory says which of these should be common. Wasserman and Faust
+write it as a weight for each triad type, and their *tau* statistic is
+the weighted sum of the counts, less its expectation, over its standard
+deviation, using the covariances so that triads sharing ties aren't
+counted as independent evidence:
+
+```python
+ranking = {"030T": 1, "120U": 1, "120D": 1, "300": 1, "021C": -1, "030C": -1}
+round(triadTest(ranking, show=false)["tau"], 1)
+```
+
+Here the ranking gets +1 for each triad it predicts (the transitive
+ones) and −1 for each it forbids (chains and cycles); types left out
+weigh 0. tau is 24.6, where anything above about 1.65 supports the
+theory at the 5% level. Dropping all but the two purest types,
+`{"030T": 1, "030C": -1}`, still gives 13.8.
+
+**Pitfalls.** tau tests the weights you give it against chance, not
+against other theories: a model of cliques that favours 300 and 210
+would also score highly here. Compare the z-scores of the types on
+which two theories disagree. And a census compared with a handful of
+simulations is noisy: *SNA: Reciprocity, triads and status* gets z =
++10.5 for transitive triads among the political blogs from 20 random
+networks, where `triadTest` on the same data gives +8.2.
+
+**See also.** [*SNA: Is the hierarchy really a hierarchy?*](GUESS-for-sna.html#is-the-hierarchy-really-a-hierarchy-intermediate).
+
 ## Classic random graph models [Basic]{.level}
 
 **You want** to generate the standard random graphs and see how they

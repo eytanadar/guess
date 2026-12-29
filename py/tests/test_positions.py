@@ -1,4 +1,4 @@
-"""Positions, roles and multivariate tools (docs/PHYS7332_PLAN.md batch BD). Reference
+"""Positions, roles and multivariate tools (docs/archive/PHYS7332_PLAN.md batch BD). Reference
 numbers come from networkx, numpy, or R (igraph, sna, cluster) on the small graphs here."""
 import itertools
 import math

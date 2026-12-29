@@ -1,4 +1,4 @@
-"""Batch AA of docs/CNET5052_PLAN.md: small fixes and awkward calls found checking the CNET 5052
+"""Batch AA of docs/archive/CNET5052_PLAN.md: small fixes and awkward calls found checking the CNET 5052
 course (sbmClusters' default count, `a(); b();`, iterable cugTest, shortestPath hops,
 nodeRegression without permutations, triadCensus' G(n, p) null, generator usage, named constant
 columns, bbnam count data and disagreeing chains)."""

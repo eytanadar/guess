@@ -1,4 +1,4 @@
-"""Batch BB of docs/PHYS7332_PLAN.md: small bugs and awkward calls."""
+"""Batch BB of docs/archive/PHYS7332_PLAN.md: small bugs and awkward calls."""
 import math
 
 import networkx as nx

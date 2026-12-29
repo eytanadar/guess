@@ -31,7 +31,8 @@ list; `makeFromFile` on a binary file (a shapefile) loaded junk and on a folder 
    triangles is the common form (Estrada, Aref and Wilson); add it to `balanceScore` beside the
    2·share-1 scale. The course's 1-2L/m frustration scale is its own: no change.
 
-## Status 2026-12-29
+## Status 2026-12-29: done, archived
+All batches built: AE and the genealogy loader in 2c83498; AA and decision 1 (community commands unweighted unless weight=) in 12f678e; `sbmClusters()` now chooses the count; printed result lines after `;` became notes (docs/archive/PHYS7332_PLAN.md decision 1). Earlier:
 Built: AB, AC (rewire null as one chain), AD (replicates keep every edge: plain draws distinct pairs,
 degree-corrected swaps within each pair of groups), AF (fields grid_row/grid_col), AG, AH; recipes in
 sna (balance vs chance, spectrum's group count), statistics (block model check), economics (games).

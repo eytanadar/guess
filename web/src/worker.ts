@@ -116,18 +116,19 @@ __x.boot(session, records=json.loads(__ext_list), folder=${DESKTOP ? JSON.string
   // igraph (C core, about 1 MB) in the background: statistics use it once it is
   // here (py/guess/igr.py), and nothing waits for it
   const p = py;
-  p.loadPackage(["igraph"])
-    .then(() => p.runPython("import importlib; importlib.invalidate_caches()"))
-    .catch((e: unknown) => console.warn("igraph did not load; GUESS uses networkx/numpy instead", e))
-    // then the compiled ERGM and SAOM sampler (about 55 KB, built from py/guess/kernel/ergm_kernel.c):
-    // py/guess/ergmkernel.py calls its exports; until it's here ergm uses Python's sampler
-    .then(() => fetch(new URL("../kernel/ergm_kernel.wasm", self.location.href)))
+  // the compiled ERGM and SAOM sampler (about 100 KB, built from py/guess/kernel/ergm_kernel.c) first and
+  // alongside igraph: py/guess/ergmkernel.py calls its exports, and until it's here ergm uses Python's
+  // (much slower) sampler, so a fit started right after start-up shouldn't wait behind igraph's download
+  fetch(new URL("../kernel/ergm_kernel.wasm", self.location.href))
     .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
     .then((b) => WebAssembly.instantiate(b))
     .then(({ instance }) => {
       (self as unknown as { guessErgmKernel: unknown }).guessErgmKernel = instance.exports;
     })
-    .catch((e: unknown) => console.warn("the ERGM kernel did not load; ergm uses its Python sampler", e))
+    .catch((e: unknown) => console.warn("the ERGM kernel did not load; ergm uses its Python sampler", e));
+  p.loadPackage(["igraph"])
+    .then(() => p.runPython("import importlib; importlib.invalidate_caches()"))
+    .catch((e: unknown) => console.warn("igraph did not load; GUESS uses networkx/numpy instead", e))
     // then Graphviz (WebAssembly, about 0.8 MB): Python calls it synchronously (py/guess/gv.py)
     .then(() => import("@hpcc-js/wasm-graphviz"))
     .then(({ Graphviz }) => Graphviz.load())

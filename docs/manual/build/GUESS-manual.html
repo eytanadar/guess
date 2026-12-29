@@ -2696,7 +2696,7 @@ them. From the menu, <em>Layout → Choose the best layout…</em> first
 asks which layouts to try: the usual five are ticked, and a dozen more
 (BigAngle, spectral, fCoSE, Cola, DrL and others) can be added. Every
 layout tried is kept: click its name in the table (or type
-<code>morph(&quot;kkLayout()&quot;)</code>) to animate back to it, fitted to the
+<code>morph(kkLayout)</code>) to animate back to it, fitted to the
 view.</p>
 <table>
 <colgroup>
@@ -2829,11 +2829,11 @@ over states, <code>trackCommunities</code>) preview the same way.</p>
 <span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>bestLayout(weights<span class="op">=</span><span class="st">&quot;stress&quot;</span>)                        <span class="co"># rank by one measure</span></span>
 <span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>bestLayout(<span class="bu">apply</span><span class="op">=</span>false)                             <span class="co"># compare only; the graph stays as it was</span></span>
 <span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>bestLayout(tries<span class="op">=</span><span class="dv">3</span>)                                 <span class="co"># each layout from 3 starting positions; keep its best run</span></span>
-<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>morph(<span class="st">&quot;kkLayout()&quot;</span>)                                 <span class="co"># look at another candidate</span></span></code></pre></div>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>morph(kkLayout)                                 <span class="co"># look at another candidate</span></span></code></pre></div>
 <p>The search is one undo step, and the layouts don’t animate while it
 runs. Numbers alone can mislead, so look at the drawings too: each
 candidate is kept as a state named after it, and
-<code>morph(&quot;kkLayout()&quot;)</code> or <code>loadState(&quot;kkLayout()&quot;)</code>
+<code>morph(kkLayout)</code> or <code>loadState(&quot;kkLayout()&quot;)</code>
 shows it. These restore the whole graph as it was during the search, so
 do this before changing colors or other values. Layouts with randomness
 can do better or worse from another start, and <code>tries=</code> gives
@@ -12217,13 +12217,14 @@ as in bestLayout (there is one, r)</li>
 layoutStats(), and keeps the best one, returning a table of every
 layout’s statistics and score (1 = best on every measure, 0 = worst).
 Every layout tried is kept as a saved state named after it, so
-morph(“kkLayout()”) (or clicking its name in the table) goes back to it.
-The whole search is one undo step.</p>
+morph(kkLayout) (or clicking its name in the table) goes back to it. The
+whole search is one undo step.</p>
 <p><strong>Arguments</strong></p>
 <ul>
-<li><code>layouts</code>: a list of layouts to try, as commands,
-e.g. [“kkLayout()”, “forceAtlas2Layout(linLog=true)”,
-“circleLayout(dept)”]; default: one quick layout from each family:
+<li><code>layouts</code>: a list of layouts to try: commands,
+e.g. [kkLayout, frLayout, lglLayout], or calls with options in quotes,
+e.g. “forceAtlas2Layout(linLog=true)”, “circleLayout(dept)” (the two can
+be mixed); default: one quick layout from each family:
 forceAtlas2Layout(linLog=true) (energy), frLayout (spring), kkLayout
 (stress), lglLayout (multilevel) and motifLayout (structure first)</li>
 <li><code>weights</code>: how much each measure counts,
@@ -12248,16 +12249,16 @@ displacement (how far the layout moved nodes from where they started,
 after allowing for shifting, scaling and turning; give it a weight to
 prefer layouts that keep your drawing’s shape) are reported but not
 scored. Each layout is kept as a state named after it, so you can look:
-morph(“kkLayout()”) or loadState(“kkLayout()”) (these restore the whole
-graph as it was during the search). Runs are remembered: running the
-same layout again from the same positions, on a graph whose nodes, edges
-and data haven’t changed (colors don’t count), reuses the result, so
-changing weights= or adding layouts to the list only runs what’s new.
-Running bestLayout again on the drawing the last search left starts from
-where that search started, so the layouts are compared from the same
-place. To compare settings, give a grid:
-bestLayout(paramGrid(bigAngleLayout, cosine=[0, 1, 3], sine=[0, 1, 3]));
-the table gets a column per setting.</p>
+morph(kkLayout) or loadState(kkLayout) (these restore the whole graph as
+it was during the search). Runs are remembered: running the same layout
+again from the same positions, on a graph whose nodes, edges and data
+haven’t changed (colors don’t count), reuses the result, so changing
+weights= or adding layouts to the list only runs what’s new. Running
+bestLayout again on the drawing the last search left starts from where
+that search started, so the layouts are compared from the same place. To
+compare settings, give a grid: bestLayout(paramGrid(bigAngleLayout,
+cosine=[0, 1, 3], sine=[0, 1, 3])); the table gets a column per
+setting.</p>
 <p>Example: bestLayout(weights={“crossings”: 3})</p>
 <h3 id="bestlinksmethodsnone-hide0.1-folds3-weightsnone-count20-addfalse-seed0"><code>bestLinks(methods=None, hide=0.1, folds=3, weights=None, count=20, add=False, seed=0)</code></h3>
 <p>Compare link-prediction methods: for each of several rounds it hides

@@ -155,7 +155,11 @@ enum {
                               F[n+2][k] then dF[n+1][k] */
     T_NET,                 /* N(): the next b entries' statistics times X[network of i][a]; idata: networks */
     T_SUM,                 /* Sum(): W (k x a) times the next b entries' a statistics */
-    T_DYADR = 21           /* as T_DYAD, the table's rows 2k wide: the first k without the tie j->i, then with it */
+    T_DYADR = 21,          /* as T_DYAD, the table's rows 2k wide: the first k without the tie j->i, then with it */
+    T_PSP = 22,            /* undirected dsp over the pairs within a node set (gwb1nsp, gwb2nsp): F, dF as T_SP,
+                              then in[n] (0/1) */
+    T_BNM = 23             /* b1nodematch / b2nodematch, undirected: F[n+1] of the count; idata mode[n], value code[n]
+                              (-1: none) */
 };
 #define WRAPS(type) ((type) == T_NET || (type) == T_SUM)
 enum { P_TNT, P_EDGES, P_DEGREES };    /* proposals: tie / no-tie, tie count kept, degrees kept */
@@ -295,6 +299,27 @@ static int term_change(st_t *g, int t, int i, int j, double *ch) {
             sp_group(g, kind, own, x, skip, c, 1, dF, k, ch);
             sp_group(g, kind, own, x, skip, c, 0, dF, k, ch);
         }
+        break;
+    }
+    case T_PSP: {                  /* as PairSP.one: pairs (i, b), b ~ j, and (j, b), b ~ i, both ends in the set */
+        const double *dF = D + (size_t)(n + 2) * k, *in = dF + (size_t)(n + 1) * k;
+        for (int x = 0; x < k; x++) ch[x] = 0;
+        for (int side = 0; side < 2; side++) {
+            int a = side ? j : i, c = side ? i : j;
+            if (in[a] == 0) continue;
+            EACH_BIT(ROW(g->out, c), ~0ull, a, b, if (in[b] != 0) {
+                const double *d = dF + (size_t)spk(g, 0, a, b) * k;
+                for (int x = 0; x < k; x++) ch[x] += d[x];
+            })
+        }
+        break;
+    }
+    case T_BNM: {                  /* as BNodeMatch.one: m the end in the mode, F[c's neighbours with m's value] */
+        int m = I[i] ? i : j, c = m == i ? j : i, cm = I[n + m], cnt = 0;
+        ch[0] = 0;
+        if (!I[m] || I[c]) break;
+        if (cm >= 0) EACH_BIT(ROW(g->out, c), ~0ull, m, b, cnt += I[n + b] == cm;)
+        ch[0] = D[cnt];
         break;
     }
     case T_NET: case T_SUM: {
@@ -1111,6 +1136,7 @@ typedef struct {
     const double *data;               /* per behaviour: mean, range, mean similarity, lo, hi; then the tables */
     const double *bmask;              /* n: the actors with the behaviour (nonzero; two-mode: the first mode), or 0: all */
     const uint8_t *fixed;             /* n x n: ties that can't change this period (structural), or 0 */
+    int maxdeg;                       /* the first network's most ties out (saom(maxDegree=)), or 0: no limit */
     uint8_t *act;                     /* actors present now (composition change) */
     uint64_t *out, *inn, *bits;       /* the network deciding now (sa_use), and every network's rows */
     int32_t *outdeg, *indeg, *degs;
@@ -1270,8 +1296,9 @@ static void sa_util(sa_t *g, int i, int p0, int p1, int s0, int s1, const double
             U[j] += theta[p] * e;
         }
     }
+    int full = g->maxdeg && g->out == g->bits && g->outdeg[i] >= g->maxdeg;
     for (int j = 0; j < n; j++)
-        if (j != i && (!g->act[j] || (fixed && fixed[(size_t)i * n + j]))) U[j] = -KINF;
+        if (j != i && (!g->act[j] || (fixed && fixed[(size_t)i * n + j]) || (full && !sa_has(g, i, j)))) U[j] = -KINF;
 }
 static void sa_net(sa_t *g, int i, int p0, int p1, int s0, int s1, const double *theta, double *J,
                    const uint8_t *fixed) {
@@ -1392,6 +1419,7 @@ static sa_t *sa_new(const int32_t *spec, const double *data, uint32_t seed_lo, u
     g->nb = g->pb[g->K + 1]; g->zb = g->pb + g->K + 2;
     g->kz = g->zb[g->nb];                         /* the behaviour parameters */
     g->bmask = g->zb[g->nb + 1] ? data + g->zb[g->nb + 1] : 0;
+    g->maxdeg = g->zb[g->nb + 2];
     int nz = g->nb ? g->nb : 1;
     g->data = data; g->W = (n + 63) / 64;
     g->bits = kalloc(16 * (size_t)n * g->W * g->K); g->degs = kalloc(8 * (size_t)n * g->K);

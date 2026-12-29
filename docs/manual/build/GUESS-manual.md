@@ -1471,7 +1471,7 @@ measures each, keeps the best and prints a table of all of them. From the
 menu, *Layout → Choose the best layout…* first asks which layouts to try: the
 usual five are ticked, and a dozen more (BigAngle, spectral, fCoSE, Cola,
 DrL and others) can be added. Every layout tried is kept: click its name in the table (or
-type `morph("kkLayout()")`) to animate back to it, fitted to the view.
+type `morph(kkLayout)`) to animate back to it, fitted to the view.
 
 | measure | what it counts | better |
 |---|---|---|
@@ -1525,12 +1525,12 @@ bestLayout(weights={"edgeOrthogonality": 1, "crossings": 1})   # straight-ish, u
 bestLayout(weights="stress")                        # rank by one measure
 bestLayout(apply=false)                             # compare only; the graph stays as it was
 bestLayout(tries=3)                                 # each layout from 3 starting positions; keep its best run
-morph("kkLayout()")                                 # look at another candidate
+morph(kkLayout)                                 # look at another candidate
 ```
 
 The search is one undo step, and the layouts don't animate while it runs.
 Numbers alone can mislead, so look at the drawings too: each candidate is
-kept as a state named after it, and `morph("kkLayout()")` or
+kept as a state named after it, and `morph(kkLayout)` or
 `loadState("kkLayout()")` shows it. These restore the whole graph as it
 was during the search, so do this before changing colors or other values.
 Layouts with randomness can do better or worse from another start, and
@@ -8954,12 +8954,12 @@ Tries several layouts from the current positions, measures each with
 layoutStats(), and keeps the best one, returning a table of every
 layout's statistics and score (1 = best on every measure, 0 = worst).
 Every layout tried is kept as a saved state named after it, so
-morph("kkLayout()") (or clicking its name in the table) goes back to
+morph(kkLayout) (or clicking its name in the table) goes back to
 it. The whole search is one undo step.
 
 **Arguments**
 
-- `layouts`: a list of layouts to try, as commands, e.g. ["kkLayout()", "forceAtlas2Layout(linLog=true)", "circleLayout(dept)"]; default: one quick layout from each family: forceAtlas2Layout(linLog=true) (energy), frLayout (spring), kkLayout (stress), lglLayout (multilevel) and motifLayout (structure first)
+- `layouts`: a list of layouts to try: commands, e.g. [kkLayout, frLayout, lglLayout], or calls with options in quotes, e.g. "forceAtlas2Layout(linLog=true)", "circleLayout(dept)" (the two can be mixed); default: one quick layout from each family: forceAtlas2Layout(linLog=true) (energy), frLayout (spring), kkLayout (stress), lglLayout (multilevel) and motifLayout (structure first)
 - `weights`: how much each measure counts, e.g. {"crossings": 3, "overlaps": 0} (the others keep their defaults: 1, and 0 for edgeOrthogonality), or a measure's name to rank by that alone, e.g. "stress"
 - `apply`: false only compares: the graph stays as it was
 - `tries`: runs each layout that many times, the first from the current positions and the others from random ones, and keeps its best run
@@ -8975,7 +8975,7 @@ nodes from where they started, after allowing for shifting, scaling
 and turning; give it a weight to prefer layouts that keep your
 drawing's shape) are reported but not scored.
 Each layout is kept as a state named after it, so you can look:
-morph("kkLayout()") or loadState("kkLayout()") (these restore the
+morph(kkLayout) or loadState(kkLayout) (these restore the
 whole graph as it was during the search).
 Runs are remembered: running the same layout again from the same
 positions, on a graph whose nodes, edges and data haven't changed

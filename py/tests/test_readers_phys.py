@@ -1,4 +1,4 @@
-"""Readers fixed after the PHYS 7332 / R book check (docs/PHYS7332_PLAN.md batch BA)."""
+"""Readers fixed after the PHYS 7332 / R book check (docs/archive/PHYS7332_PLAN.md batch BA)."""
 import math
 
 import numpy as np

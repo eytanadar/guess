@@ -1513,16 +1513,18 @@ American Economic Review (0.126) and the Journal of Political Economy
 (0.112) first, then the QJE, the Review of Economic Studies and the
 Journal of Economic Theory: the journals economists of every field
 cite.</p>
-<p>Louvain finds five communities, with modularity only 0.15, since
-these journals cite each other a lot. Two are clear fields: agricultural
-and environmental economics (AJAE, JEEM, LAE), and economic history
-(EEH, EHR, JEH). The other three mix general journals with fields:
-Econometrica and JET with econometrics, macro, labour and health; the
-QJE, RES and JPE with industrial organization, law and urban economics;
-and the AER with development, public finance and European journals.
-Čopič, Jackson and Kirman used these data to test a likelihood method
-for finding communities, which, unlike modularity, says how much more
-likely a tie is inside a community than across.</p>
+<p>Louvain finds five communities, with modularity only 0.15 (the
+<code>;</code> hides that line;
+<code>modularity(louvain_class, weight=weight)</code> gives it again),
+since these journals cite each other a lot. Two are clear fields:
+agricultural and environmental economics (AJAE, JEEM, LAE), and economic
+history (EEH, EHR, JEH). The other three mix general journals with
+fields: Econometrica and JET with econometrics, macro, labour and
+health; the QJE, RES and JPE with industrial organization, law and urban
+economics; and the AER with development, public finance and European
+journals. Čopič, Jackson and Kirman used these data to test a likelihood
+method for finding communities, which, unlike modularity, says how much
+more likely a tie is inside a community than across.</p>
 <p><strong>Variations.</strong> <code>sbmClusters(4)</code> fits a
 stochastic block model instead, which groups journals by whom they cite,
 not only by how densely.</p>

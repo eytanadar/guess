@@ -1650,6 +1650,76 @@ boss, and clustering by REGE gives the three levels of the chart. `"hops"`
 clusters by distance instead, which finds communities rather than
 positions.
 
+## Positions across several kinds of tie [Advanced]{.level}
+
+**You have** more than one relation among the same people: who is
+friends with whom, who asks whom for advice, who works with whom.
+**You want** positions that use all of them, and some guidance on how
+many positions to keep.
+
+::: ingredients
+**Ingredients:** `org-lawfirm.gdf` · `structuralDistance` · `hierarchicalClusters` (`"ward"`) · `clusterQuality` · `matchClusters`
+:::
+
+```python
+makeFromGDF("org-lawfirm.gdf")
+D = structuralDistance(relation=relation)
+rows = []
+for k in range(2, 7):
+    hierarchicalClusters(D, "ward", k)
+    q = clusterQuality(hclust_class, D)
+    rows.append((k, q["silhouette"], q["calinskiHarabasz"]))
+rows >> table(columns=["positions", "silhouette", "Calinski-Harabasz"], digits=3)
+```
+
+```python
+hierarchicalClusters(D, "ward", 3);
+matchClusters(hclust_class, status, contingency=true)
+matchClusters(hclust_class, office, contingency=true)
+```
+
+**How it works.** The 71 lawyers of the firm answered three questions,
+and `relation` says which each tie answers: `friends`, `advice` or
+`cowork`. `structuralDistance(relation=relation)` lays each lawyer's
+ties in all three relations side by side, sent and received, after
+standardizing each relation so that the dense co-work network doesn't
+drown out the sparser friendship one. Two lawyers who name the same
+friends, ask the same people for advice and work with the same
+colleagues are at distance 0. Ward's method then merges, at each
+step, the two groups whose merger adds least to the spread within
+groups.
+
+How many positions? `clusterQuality` gives two common answers. The
+*silhouette* asks of each lawyer how much nearer they are to their own
+position than to the next nearest, and averages; the
+*Calinski-Harabasz* index divides the spread between positions by the
+spread within them. Both favour two positions here (0.085 and 6.54),
+but only barely, and a silhouette under 0.1 says the positions overlap
+a good deal. Real positions in a firm shade into each other, and the
+numbers say so. Three positions are easier to name. The first holds
+23 of the firm's 36 partners, nearly all in Boston; the second 25 of
+its 35 associates, also mostly in Boston; the third is the whole
+Hartford office, 17 lawyers, partners and associates together. Status
+sorts the Boston lawyers and the office sorts the rest.
+
+**Variations.** Treating every tie as one relation,
+`structuralDistance()`, also finds the Hartford office, but splits
+Boston into two positions that each hold about as many partners as
+associates. Co-work is the largest relation (1,104 of the 2,571 ties),
+and when the relations are pooled it presumably swamps the advice and
+friendship ties that follow seniority. `weight=` compares tie values
+instead of 0 and 1. `D` works anywhere a distance matrix does:
+`mds(matrix=D)` draws it, and `hierarchicalClusters(D, "complete", 3)`
+clusters it another way.
+
+**Pitfalls.** The two quality scores read distances as Euclidean, which
+suits Ward's method and `structuralDistance`; with correlation
+similarities (`"structural"`) compare partitions by what they say, not
+by these scores. Neither score can say that one position is best: on
+data without groups, the silhouette is still highest for some number.
+
+**See also.** [Who occupies the same position? (CONCOR, REGE, clustering)](#who-occupies-the-same-position-concor-rege-clustering-advanced) and [Advice, work and friendship: kinds of tie compared](#advice-work-and-friendship-kinds-of-tie-compared-intermediate).
+
 # Homophily and mixing
 
 ## Do like link to like? [Basic]{.level}
@@ -1822,7 +1892,8 @@ hierarchy?*](GUESS-for-organizations.html#does-advice-run-down-the-hierarchy-adv
 For a two-mode network (people and events), name the field that tells the
 two kinds apart: `ergm(edges + gwb1degree(0.5) + gwb2degree(0.5),
 bipartite=kind)`; only ties between the kinds can vary, and `b1star(k)`,
-`b2factor(field)` and the like describe each side. A statistic GUESS doesn't have can be
+`b2factor(field)` and the like describe each side (`b1` the field's
+first value, statnet's rows; see [Do the cliques keep to themselves?](#do-the-cliques-keep-to-themselves-two-mode-ergm-advanced)). A statistic GUESS doesn't have can be
 added in Python: `registerTerm("mindegree", lambda A, k: (A.sum(1) >= k).sum())`
 makes `mindegree(2)` usable in any formula. `estimate="MPLE"` is faster but its
 standard errors are too small when ties depend on each other. For a network
@@ -4977,6 +5048,61 @@ event. Here that's 55 of the 89 attendances.
 139 of them, so expect a few ties to pass by chance. Lower `alpha` for a
 stricter backbone.
 
+## Do the cliques keep to themselves? (two-mode ERGM) [Advanced]{.level}
+
+**You have** people and the events they attend, and a grouping of the
+people made without looking at the attendance. **You want** to know
+whether people of a group turn up at the same events more than their
+activity explains.
+
+::: ingredients
+**Ingredients:** `southern-women.gdf` · `ergmStats` · `ergm` (`bipartite=`, `b1factor`, `b1nodematch`)
+:::
+
+Davis and the Gardners, from interviews rather than the attendance
+records, described two cliques among the women: roughly the first nine
+in the data (Evelyn to Ruth) and the last nine (Verne to Flora).
+
+```python
+makeFromGDF("southern-women.gdf")
+addNodeField("clique", "VARCHAR", None)
+for w in g.nodes[:9]: w.clique = "first"        # Evelyn to Ruth
+for w in g.nodes[9:18]: w.clique = "second"     # Verne to Flora
+ergmStats(edges + b1star(2) + b2star(2) + b1nodematch(clique), bipartite=kind) >> table
+```
+
+```python
+fit = ergm(edges + b1factor(clique) + b1nodematch(clique), bipartite=kind, seed=1)
+fit
+```
+
+**How it works.** `bipartite=kind` tells the model that ties only run
+between the two kinds of node, so only the 18 × 14 woman-event pairs
+can vary. Terms starting `b1` describe the first kind, the first value
+of `kind` (here `woman`, as statnet calls the rows of an incidence
+matrix its first mode; `makeFromCSV` of such a matrix puts its rows
+first too), and `b2` terms the second. `b1star(2)` counts pairs of
+events that one woman attended, 214; `b2star(2)` counts pairs of women
+at one event, 322. Of those 322 meetings, `b1nodematch(clique)` counts
+the ones between women of the same clique: 211, about two in three.
+
+Is that more than the cliques' sizes and activity would give? The fit
+says yes. `b1factor(clique)` lets the second clique attend more or less
+often than the first; its coefficient is near 0 (−0.08, z = −0.6), so
+they are about equally busy. `b1nodematch(clique)` is 0.52 (z = 9.4):
+each meeting with a woman of her own clique that an attendance would add
+multiplies its odds by e^0.52^, about 1.7.
+
+**Pitfalls.** `b1nodematch` makes ties depend on each other, so `ergm`
+fits by MCMC, which takes under a second here; `estimate="MPLE"` is
+faster still and gives 0.55, but its standard errors are too small for
+a model like this. With two
+cliques taken from the very data, such as `twoModeClusters` groups, the
+test would be circular: the groups were chosen to make this count
+large.
+
+**See also.** [Which shared events mean something?](#which-shared-events-mean-something-advanced) and [Is it homophily, or just friends of friends? (ERGM)](#is-it-homophily-or-just-friends-of-friends-ergm-advanced).
+
 ## Women and events in the same groups [Intermediate]{.level}
 
 **You have** a two-mode network. **You want** groups that hold both kinds
@@ -5034,6 +5160,29 @@ instead of a boundary. The second axis (19%) sets Flora, Olivia and E11
 far apart from everyone. Coordinates are in `ca1` and `ca2`. Use it when
 the membership shades from one group to the other, or to find who sits
 between.
+
+Which women and events make the gradient, and which are merely placed
+on it? `details=true` returns what R's ca package reports:
+
+```python
+ca = correspondenceAnalysis(kind, details=true)
+top = sorted(ca["contributions"], key=lambda n: -ca["contributions"][n][0])[:6]
+[(n, ca["contributions"][n][0], ca["cos2"][n][0]) for n in top] >> table(columns=["node", "share of axis 1", "cos2 on axis 1"], digits=3)
+```
+
+A node's *contribution* is its share of an axis's inertia, counted
+separately for the women and for the events (each side adds up to 1).
+Katherina and Nora hold 12% and 11% of the women's part of the first
+axis; the events E3, E5, E10 and E12 hold 11% each of the events' part,
+nearly half between the four. A node's *cos2* is the share of the node's
+own deviation from average that the axis shows, so it says how well the
+map places it: 0.69 for E3, but 0.003 for E8 and 0.001 for Pearl, who
+sit in the middle of the first axis because they belong to neither end,
+not because the axis describes them. `ca["eigenvalues"]` lists all 13
+axes (0.627, 0.319, 0.179, ...), and `ca["chisq"]` the table's
+chi-square, 146.9 on 221 degrees of freedom. That isn't evidence
+against any pattern: in a table of 0s and 1s the usual chi-square test
+doesn't apply.
 
 ## Is it really two-mode? [Basic]{.level}
 
@@ -5518,6 +5667,64 @@ scores only 0.125. Being asked a lot is not the same as being followed.
 exposure, so the effect is clear. In real data, people who share advisers
 also share patients, journals and meetings; exposure can stand in for those.
 `direction="in"` measures exposure from the people who ask you instead.
+
+## One adviser or several? [Advanced]{.level}
+
+**You have** the clinicians' adoption months from the last recipe.
+**You want** to know whether what matters is the *share* of a person's
+advisers who have adopted or their *number*, and what each kind of rule
+would do if it were the whole story.
+
+::: ingredients
+**Ingredients:** `clinicians-SIMULATED.gdf` · `adoptionCurve` (`exposure=`, `periods=`) · `spread(model="threshold", exposure=)`
+:::
+
+```python
+makeFromGDF("clinicians-SIMULATED.gdf")
+adoptionCurve(adopted, exposure="count");
+adoptionCurve(adopted, exposure="count", periods="fixed");
+```
+
+```python
+early = adopted <= 3                     # the 10 who started in the first three months
+rows = []
+for rule, th in [("share", 0.3), ("share", 0.5), ("count", 1), ("count", 2)]:
+    spread(early, "threshold", threshold=th, exposure=rule, show=false)
+    reached = infected_at >= 0
+    rows.append((rule, th, len(reached), len([n for n in reached if n.adopted is not None])))
+rows >> table(columns=["threshold as", "threshold", "reached", "of them, real adopters"])
+```
+
+**How it works.** `exposure="count"` measures exposure as the number of
+advisers who had already adopted (netdiffuseR's unnormalized
+exposure). Each one multiplies the odds of starting next month by 2.38
+(z = 7.84). The last recipe measured it as a share instead and found
+an odds ratio of 15.9 from none of a clinician's advisers to all of
+them (z = 7.66). The two fit about equally well, and that is
+no accident: every clinician names two, three or four advisers, so "two
+advisers" and "at least half" pick out nearly the same people, and the
+data can't tell the rules apart. `periods="fixed"` replaces the straight
+time trend with a separate baseline for every month, as R's
+`factor(per)`, so a month that was busy for reasons of its own
+(a conference, a new guideline) can't pass for influence. The effect
+hardly moves (2.45, z = 7.78).
+
+The simulation asks the question the other way round: if each rule
+were all there was, where would the ten earliest adopters lead?
+`spread(..., "threshold")` reads a tie a → b as a asking b, so b's
+adoption exposes a, the same direction as `adoptionCurve`. A share of
+0.3, or a single adviser, reaches all 120 clinicians, including the 30
+who never adopted. A share of a half reaches 96, of whom 82 really did
+adopt. Two advisers, counted, stall at 23: from ten seeds, few
+clinicians ask two of them. A count threshold makes a contagion
+*complex* in the sense of [Simple and complex contagion](#simple-and-complex-contagion-advanced):
+it needs seeds that share the people who ask them.
+
+**Pitfalls.** With two to four advisers each, no regression on these
+data can separate a share rule from a count rule; a network in which
+people have very different numbers of contacts can. `covariates=` adds
+numeric node fields to the regression, to hold other differences
+between clinicians fixed.
 
 # Samples and models
 

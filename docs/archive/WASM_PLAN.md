@@ -303,6 +303,18 @@ and calls in chunks of about 2e7 arcs so interrupts land between calls. Fields: 
 domain_prestige, proximity_prestige, radiality, integration, wcloseness, groupCentrality's
 betweenness; each keeps its Python code for when the kernel isn't there.
 
+### 8. PHYS 7332 additions (2026-12-29, docs/archive/PHYS7332_PLAN.md batch BG)
+Two-mode ERGM terms: `T_PSP` (gwb1nsp / gwb2nsp: undirected dsp over the pairs within one
+node set) and `T_BNM` (b1nodematch / b2nodematch with beta=: a table of f(count), the mode and
+a value code per node); `test_change_statistics_equal_one` covers both. Davis with
+`edges + b1nodematch(grp, beta=0.5) + gwb2nsp(0.5)` 133.6 s → 0.97 s, `edges + gwb1nsp(0.5)`
+157.7 s → 0.92 s (CPython; same estimates within MC error). SAOM: `maxDegree=` is the
+spec's last int (sa_util shuts new ties of an actor at the limit on the first network);
+`timeDummy(effect, p)` uses its effect's slot, and `saom_period` multiplies its weight and
+score by the period's centered dummy, so period m draws exactly what the model without the
+dummy draws at the shifted weight (`test_max_degree_and_time_dummy_in_the_kernel`). Sampson,
+phase3=200: 12.4 s → 0.3 s each. The `.wasm` is now 102.7 KB.
+
 ### Later
 Event simulators only if larger data make them slow.
 

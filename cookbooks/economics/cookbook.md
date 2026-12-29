@@ -1258,8 +1258,9 @@ count) ranks Econometrica (`E`, 0.129), the American Economic Review
 QJE, the Review of Economic Studies and the Journal of Economic Theory:
 the journals economists of every field cite.
 
-Louvain finds five communities, with modularity only 0.15, since these
-journals cite each other a lot. Two are clear fields: agricultural and
+Louvain finds five communities, with modularity only 0.15 (the `;`
+hides that line; `modularity(louvain_class, weight=weight)` gives it
+again), since these journals cite each other a lot. Two are clear fields: agricultural and
 environmental economics (AJAE, JEEM, LAE), and economic history (EEH,
 EHR, JEH). The other three mix general journals with fields:
 Econometrica and JET with econometrics, macro, labour and health; the

@@ -410,6 +410,66 @@ as the ban on day 28: fit the periods separately.
 **See also.** [Superspreading: R and k](#superspreading-r-and-k-intermediate)
 measures R from who infected whom instead of from the curve.
 
+## The textbook curve, with chance put back [Intermediate]{.level}
+
+**You want** to know what the smooth curve of the textbook model leaves
+out when an outbreak starts from one case, before any network enters
+the picture.
+
+::: ingredients
+**Ingredients:** `meanFieldEpidemic` (`stochastic=true`) · `plotLine`
+:::
+
+```python
+import statistics
+mf = meanFieldEpidemic("SIR", beta=0.3, gamma=0.1, steps=150, population=1000, infected=1, show=false)
+runs = [meanFieldEpidemic("SIR", beta=0.3, gamma=0.1, steps=150, population=1000, infected=1, stochastic=true, seed=s, show=false) for s in range(200)]
+sizes = [1000 - r["S"][-1] for r in runs]
+took = [r for r, n in zip(runs, sizes) if n > 100]
+peaks = sorted(r["I"].index(max(r["I"])) for r in took)
+{"runs that died out": 1 - len(took) / 200, "mean size of the rest": statistics.mean(n for n in sizes if n > 100),
+ "mean-field size": 1000 - mf["S"][-1], "peak day, mean field": mf["I"].index(max(mf["I"])),
+ "peak day of the runs (earliest, median, latest)": (peaks[0], peaks[len(peaks) // 2], peaks[-1])} >> table
+```
+
+```python
+curves = {"mean field": list(enumerate(mf["I"]))}
+for s in range(6):
+    curves[f"run {s}"] = list(enumerate(runs[s]["I"]))
+plotLine(curves, title="Infected: the mean field and six chance runs", xlabel="day", ylabel="infected", dashed=["mean field"]);
+```
+
+**How it works.** `meanFieldEpidemic` runs the textbook model of a
+well-mixed town of 1,000: each day β·S·I/N people are infected and γ of
+the infected recover, here with R₀ = β/γ = 3. Run that way it is
+deterministic, and a fraction of a person can be infected. From one
+case it peaks on day 41 and reaches 947 people. `stochastic=true` draws
+whole people instead: the day's new infections are a binomial number
+out of the susceptibles, the recoveries another out of the infected.
+Of 200 such runs, 30% die out, none of them after infecting more than
+four people. That is the branching-process answer, 1/R₀ = 1/3: the
+first case recovers before passing it on often enough to matter. The
+runs that take off reach 946 people on average, as the textbook says,
+but their peaks fall anywhere from day 28 to day 73. The chart shows
+why: each run spends a different, random time crawling along at a few
+cases before it grows, and after that it follows the textbook shape,
+shifted in time.
+
+**Variations.** Start from ten cases and no run dies out, and the peaks
+bunch up (days 21 to 39, against day 28 for the mean field): chance
+matters most while the numbers are small. With `model="SEIR"`,
+`exposed=` starts people in the latent stage instead of infectious,
+as imported cases still incubating would be. Ten exposed people
+(`infected=0, exposed=10, sigma=0.2`) peak five days later than ten
+infectious ones, day 57 against 52.
+
+**Pitfalls.** Nobody has contacts in this model. A stochastic run
+stands in for `spread` on a complete graph of the same size (with β
+divided by N, the chance per pair), at a fraction of the cost, but not
+for any real contact network: for that,
+run `spread` or `outbreaks` on the network itself (see
+[One run is an anecdote](#one-run-is-an-anecdote-intermediate)).
+
 ## Diseases without lasting immunity [Intermediate]{.level}
 
 **You want** to model an infection people can catch again, or one with a
@@ -466,6 +526,93 @@ before recovering.
 (`n.reach = ...`) maps who would spread an infection furthest. Kitsak et
 al. (2010) found that `coreness` (the k-core a node is in) predicts it
 better than degree in many networks. Try both.
+
+## Partnerships that come and go [Advanced]{.level}
+
+**You have** a few numbers from a survey, not a network: how many
+partners people have at one time, how many of the partnerships are
+within an age group, how long partnerships last. **You want** a network
+that matches them, whose ties form and end over time, and an epidemic
+on it.
+
+::: ingredients
+**Ingredients:** `ergm(target=)` · `dissolutionCoef` · `simulateERGM` · `simulateTERGM(ranges=true)` · `spellDurations` · `spread(ranges=true)`
+:::
+
+```python
+newGraph("partners")
+addNodeField("age", "VARCHAR", "young")
+for i in range(100):
+    p = addNode(f"p{i}")
+    if i >= 50: p.age = "old"
+cross = ergm(edges + nodematch(age), target=[40, 32])
+cross
+```
+
+```python
+simulateERGM(cross, seed=1)
+still = []
+for s in range(50):
+    spread(g.nodes[:5], "SI", beta=0.3, steps=30, seed=s, show=false)
+    still.append(len(infected_at >= 0))
+```
+
+```python
+d = dissolutionCoef(10)
+c = cross.coef
+churn = simulateTERGM(Form(edges + nodematch(age)) + Persist(edges), coef=[c["edges"] - d["crude"], c["nodematch.age"], d["crude"]], steps=30, monitor=edges, save=false, seed=1, ranges=true);
+spellDurations();
+moving, ever = [], []
+for s in range(50):
+    spread(g.nodes[:5], "SI", beta=0.3, steps=30, seed=s, show=false, ranges=true)
+    moving.append(len(infected_at >= 0))
+    spread(g.nodes[:5], "SI", beta=0.3, steps=30, seed=s, show=false)
+    ever.append(len(infected_at >= 0))
+{"partners fixed": sum(still) / 50, "partners change": sum(moving) / 50, "every partnership at once": sum(ever) / 50} >> table
+```
+
+**How it works.** This is the way EpiModel builds its networks. Suppose
+a survey of 100 people, half of them young, says that at any moment
+there are about 40 partnerships (a mean of 0.8 partners each) and that 32
+of them are within an age group. `ergm(..., target=[40, 32])` finds the
+model whose networks have those numbers on average, without any
+observed network: the graph has no edges at all. Both terms are
+dyad-independent, so the fit is exact (a logistic regression on the
+targets) and instant. A partnership within an age group has e^1.42^ ≈ 4
+times the odds of one across. `simulateERGM` then draws one network from
+it: 43 partnerships, 35 within age groups.
+
+Partnerships last, though, and end. A partnership that survives each
+step with chance 1 − 1/10 lasts 10 steps on average, and
+`dissolutionCoef(10)` turns that into the `Persist(edges)` coefficient,
+log(10 − 1) = 2.20. Subtracting it from the cross-sectional edges
+coefficient gives the formation model (EpiModel's edges-dissolution
+approximation): ties form slowly but last, so that about 40 are there
+at any time. `simulateTERGM(..., ranges=true)` runs it for 30 steps
+and writes each partnership's spell on its edge. The count stays close
+to 40, but 174 different partnerships come and go. `spellDurations`
+gives a mean of 7.1 steps, not 10, because 78 of the spells are cut
+off by the start or end of the window.
+
+`spread(..., ranges=true)` passes infection only along partnerships
+that exist at the time. Over 30 steps, five infected people reach 8.6
+of the 100 on average when partners never change, 59.9 when they do,
+and 94.1 if every partnership of the 30 steps existed at once. Turnover
+is what carries an infection out of a pair: with fixed partners it
+mostly infects a partner or two and stops. But only partnerships that overlap, or
+follow one another in the right order, pass it on, so the network of
+everyone who was ever together says far too much.
+
+**Variations.** `dissolutionCoef(10, deathRate=0.01)` adjusts the
+coefficient for people who leave the population: a tie must then
+survive each partner's departure as well, and the coefficient rises
+from 2.20 to 2.42. An act rate a per step with a chance p per
+act is `beta = 1 - (1 - p)**a`.
+
+**Pitfalls.** The approximation is good when partnerships last long
+compared with a step, as here; for short ones, fit `tergm` properly.
+The simulation is slow in Python: 30 steps take several seconds, and
+long runs on thousands of people take minutes.
 
 # Interventions
 

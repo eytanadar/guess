@@ -1786,6 +1786,30 @@ def test_time_dummy_matches_rsiena():
     fit = ev(s, f"saom(outdegree + recip + transTrip + timeDummy(recip, 2), {W}, seed=1, phase3=200)")
     est = {r["effect"]: r["estimate"] for r in fit.rows()}
     assert abs(est["recip"] - 1.282) < 0.12 and abs(est["timeDummy(recip, 2)"] + 0.168) < 0.15, est
-    assert fit.engine == "python"
+    assert fit.engine == ("kernel" if __import__("guess.ergmkernel").ergmkernel.backend() else "python")
     assert not s.run(f"saom(outdegree + timeDummy(recip, 3), {W})")       # two periods
     assert not s.run(f"saom(outdegree + recip + transTrip + timeDummy(recip, 2), {W}, method='ml')")
+
+
+def test_max_degree_and_time_dummy_in_the_kernel():
+    """maxDegree: both engines agree and no run passes the limit. timeDummy: the kernel's period m
+    draws exactly what the model without the dummy draws with recip + dummy x ((m == 1) - 1/2)."""
+    K = kernel()
+    s = sampson()
+    f = ev(s, f"saom(outdegree + recip + transTrip, {W}, seed=1, phase3=50, maxDegree=4)")
+    data, rates, effs = f._sim
+    assert K.saom_unsupported(data, effs) is None
+    out = _engines(data, rates, effs, f.theta, B=800)
+    assert max(X.sum(-1).max() for X in out["kernel"][2]) <= 4
+    f = ev(s, f"saom(outdegree + recip + transTrip + timeDummy(recip, 2), {W}, seed=1, phase3=50)")
+    data, rates, effs = f._sim
+    _r, base = S.effects("outdegree + recip + transTrip", data)
+    th = np.array(f.theta)
+    for m in (0, 1):
+        tb = th[:-1].copy()
+        tb[3] += th[-1] * ((m == 1) - 1 / 2)                 # rates 1, 2, outdegree, recip, transTrip, dummy
+        P = S._rates_at(data, rates, th, m)
+        a = K.saom_period(data, effs, th[2:], P, m, 50, True, np.random.default_rng(3))
+        b = K.saom_period(data, base, tb[2:], P, m, 50, True, np.random.default_rng(3))
+        assert np.array_equal(a[0][0], b[0][0])
+        assert np.allclose(a[4][:, :3], b[4]) and np.allclose(a[4][:, 3], b[4][:, 1] * ((m == 1) - 1 / 2))

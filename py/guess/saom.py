@@ -169,6 +169,7 @@ class Effect:
     tie(W): each tie's own weight w_ij, s_i = sum_j x_ij w_ij, where it isn't the contribution
     (non-dyadic effects); egow: w_ij depends on the ego alone."""
     tie, egow, tested, on2, net, bk, ok, wk, on2nd = None, False, False, False, 0, None, False, None, False   # net: its network, bk: its behaviour
+    dummy = None                             # timeDummy: (period, periods, the effect's term)
     wmask = staticmethod(lambda S: 1.0)      # creation/maintenance weights: which ties count (missing values: not)
 
     def __init__(self, key, label, row, stat, dyadic, ego, kind="eval", fixed=None, pair=None, beh=None):
@@ -504,6 +505,7 @@ def effects(formula, data):
             if stat is not None:
                 e.stat = lambda W, stat=stat: stat(W) * ((data.m == p) - 1 / M)
             e.tie, e.kind, e.fixed, e.tested, e.on2 = None, "eval", None, False, nk > 0
+            e.dummy = (p, M, e.term)
             e.term, e.key, e.label = t, repr(t), f"{e.label} (period {p + 1} dummy)"
             if nk:
                 e.key, e.label = f"{names[nk]}: {e.key}", f"{names[nk]}: {e.label}"

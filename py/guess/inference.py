@@ -107,6 +107,12 @@ def _directed_triangles(G, kind):
     import networkx as nx
     if kind == "clustering":
         return nx.average_clustering(G) if len(G) else 0.0
+    if len(G) <= 4000:      # matrix products: cugTest's "size" draws are dense (every pair at 1/2)
+        A = nx.to_numpy_array(G, dtype=np.float32)      # float32: whole counts below 2^24 stay exact
+        A2 = A @ A
+        total = A2.sum(dtype=np.float64) - np.trace(A2, dtype=np.float64)
+        closed = (A2 * A).sum(dtype=np.float64) - (np.diag(A2) * np.diag(A)).sum(dtype=np.float64)
+        return float(closed / total) if total else 0.0
     total = closed = 0
     for j in G:
         for i in G.pred[j]:

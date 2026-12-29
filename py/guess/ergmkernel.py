@@ -27,6 +27,7 @@ _BACKEND = [None]         # the loaded backend, or False once CPython couldn't b
 # term_t types, as in ergm_kernel.c
 T_EDGES, T_DYAD, T_MUTUAL, T_ASYM, T_TRIANGLE, T_TTRIPLE, T_CTRIPLE, T_TWOPATH, T_DEGREE, T_SP, T_NET, T_SUM = range(12)
 T_VDYAD, T_VMUTUAL, T_VTRANS, T_VCOVAR, T_VBIN, T_RDEF, T_RNONC, T_RINCON, T_RCOV, T_DYADR = range(12, 22)
+T_PSP, T_BNM = 22, 23
 PROPOSALS = {"tnt": 0, "edges": 1, "degrees": 2}
 FKINDS = {"pow": 0, "nonzero": 1, "atleast": 2, "atmost": 3, "greaterthan": 4, "equalto": 5, "ininterval": 6,
           "lgamma": 7}
@@ -289,6 +290,17 @@ def _add(t, n, directed, out):
     elif ty is E.SharedPartners:
         F = np.atleast_2d(np.asarray(t.f(np.arange(n + 2, dtype=float)), float).T).T
         put(T_SP, F.shape[1], t._self, E.SP_TYPES.index(t.kind), np.concatenate([F.ravel(), (F[1:] - F[:-1]).ravel()]))
+    elif ty in (E.PairSP, E.BNodeMatch) and directed:
+        raise Unsupported(f"{t.names[0]} on a directed network")
+    elif ty is E.PairSP:                              # P is the set's pairs (ergm.py's gwb1nsp / gwb2nsp)
+        on = t.P.any(1)
+        if not np.array_equal(t.P, np.outer(on, on) * (1 - np.eye(n))):
+            raise Unsupported(f"{t.names[0]} over pairs that aren't one node set's")
+        F = np.atleast_2d(np.asarray(t.f(np.arange(n + 2, dtype=float)), float).T).T
+        put(T_PSP, F.shape[1], 0, 0, np.concatenate([F.ravel(), (F[1:] - F[:-1]).ravel(), on]))
+    elif ty is E.BNodeMatch:                          # a value's code: its first node (S's first match, or itself)
+        code = np.where(t.S.any(1), np.minimum(t.S.argmax(1), np.arange(n)), -1)
+        put(T_BNM, 1, 0, 0, t._f(np.arange(n + 1, dtype=float)), np.concatenate([t.member, code]))
     elif ty is E.ClosedTies:                          # as its fast(): esp with f(s) = [s > 0]
         _add(E.SharedPartners(t.names, "esp", lambda s: (np.asarray(s) > 0)[..., None] * 1.0,
                               "ITP" if t.cyclical and directed else "OTP"), n, directed, out)
@@ -654,7 +666,8 @@ class _SaomSpec:
             if e.pair:
                 s = put("inter", slot(e.pair[0]), slot(e.pair[1]))
             else:
-                name, args = e.term.name, e.term.args
+                term = e.dummy[2] if e.dummy else e.term      # timeDummy: its effect's slot (saom_period scales)
+                name, args = term.name, term.args
                 bk = S._bk(data, args[0]) if name in S.COVARIATE and name != "X" else None
                 if bk is not None:
                     s = put(name, bk)                # follows that behaviour's current values
@@ -699,9 +712,9 @@ class _SaomSpec:
             at[0] += len(d)
             return r
         try:
-            if getattr(data, "maxdeg", None) is not None:
-                # shortcut: maxDegree= runs in Python (about 20x slower); compile it in if fits with it get common
-                raise Unsupported("maxDegree=")
+            maxdeg = getattr(data, "maxdeg", None)
+            if maxdeg == 0:                         # the kernel's 0 means no limit
+                raise Unsupported("maxDegree=0")
             if K - 1 + nb > 64:
                 raise Unsupported("more than 64 networks and behaviours")
             pars, sb, pb, zb = [], [0], [0], [0]
@@ -720,7 +733,7 @@ class _SaomSpec:
                 at[0] += n
             self.why = None
             self.spec = np.array([n, len(slots), len(pars), len(rows), *np.ravel(slots), *np.ravel(pars),
-                                  *np.ravel(rows), K, *sb, *pb, nb, *zb, bmask], np.int32)
+                                  *np.ravel(rows), K, *sb, *pb, nb, *zb, bmask, maxdeg or 0], np.int32)
             self.data = np.concatenate(tables)
         except Unsupported as ex:
             self.why = str(ex)
@@ -767,6 +780,9 @@ def saom_period(data, effs, theta, P, m, B, score, rng, tau=0.0):
     fixed = None if all(f is None for f in fx) else np.concatenate([np.zeros((n, n)) if f is None else f for f in fx])
     act0, events = data.act0[m] if data.act0 else None, data.events[m] if data.events else ()
     CN = 2 * n + 7 + (K - 1) * (2 * n + 2) + nb * (2 * n + 4)
+    # timeDummy: its effect's row times ((m == period) - 1 / periods), so that factor goes on its weight and score
+    dum = np.array([1.0 if e.dummy is None else (m == e.dummy[0]) - 1 / e.dummy[1] for e in effs])
+    theta = np.asarray(theta, float) * dum
     E.check_time()
     seed = int(rng.integers(2 ** 63))
     spec, dat = b.statics(sp, lambda: (sp.spec, sp.data))
@@ -787,7 +803,7 @@ def saom_period(data, effs, theta, P, m, B, score, rng, tau=0.0):
         X = b.read(p_x, np.uint8, B * K * n * n).reshape(B, K, n, n).astype(float)
         Z = b.read(p_z, float, B * nb * n).reshape(B, nb, n)
         C = b.read(p_c, float, B * CN).reshape(B, CN)
-        J = b.read(p_j, float, B * p).reshape(B, p) if score else np.zeros((B, p))
+        J = b.read(p_j, float, B * p).reshape(B, p) * dum if score else np.zeros((B, p))
     finally:
         b.release(b.static[2])
     dcol = lambda o, dr: C[:, [o + (k == "in") for _a, k in dr]]     # noqa: E731

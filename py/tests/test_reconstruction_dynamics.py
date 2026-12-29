@@ -1,4 +1,4 @@
-"""Reconstruction from dynamics (docs/CNET5052_PLAN.md batch AE): lagged
+"""Reconstruction from dynamics (docs/archive/CNET5052_PLAN.md batch AE): lagged
 correlation, conditional Granger and lasso in makeFromTimeSeries, quantile
 bins for mutual information, degroot and saveRuns, per-node thresholds in
 spread, makeThredgeCorr. References: the CNET 5052 class 08 notebook's code."""
