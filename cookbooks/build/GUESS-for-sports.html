@@ -552,22 +552,23 @@ of the table.</p>
 <p><strong>You want</strong> a measure that rewards receiving from
 important players, not just receiving often.</p>
 <div class="ingredients">
-<p><strong>Ingredients:</strong> <code>pagerank</code> ·
+<p><strong>Ingredients:</strong> <code>wpagerank</code> ·
 <code>proximity_prestige</code> · <code>subgraph_centrality</code> ·
 <code>laplacian_centrality</code></p>
 </div>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;france-passes.csv&quot;</span>, <span class="st">&quot;france-players.csv&quot;</span>, directed<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>simplify()</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>highest(pagerank, <span class="dv">8</span>) <span class="op">&gt;&gt;</span> table(role, pagerank, proximity_prestige, subgraph_centrality, laplacian_centrality)</span></code></pre></div>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>highest(wpagerank, <span class="dv">8</span>) <span class="op">&gt;&gt;</span> table(role, wpagerank, proximity_prestige, subgraph_centrality, laplacian_centrality)</span></code></pre></div>
 <p><strong>How it works.</strong> PageRank follows the ball: each pass
-is a vote for the receiver, weighted by the passes on the link, and a
-vote counts for more when it comes from a player who is voted for. Peña
-and Touchette (2012) used it to rank players at a World Cup. Pogba and
-Kanté lead, then Pavard and Griezmann. The table adds the book’s other
-measures: <code>proximity_prestige</code> (how close, in steps, everyone
-who can reach a player is), <code>subgraph_centrality</code> (how many
-closed walks pass through a player, short ones counting most: a player
-inside tight passing triangles scores high) and
+is a vote for the receiver, weighted by the passes on the link
+(<code>wpagerank</code>; plain <code>pagerank</code> ignores weights),
+and a vote counts for more when it comes from a player who is voted for.
+Peña and Touchette (2012) used it to rank players at a World Cup. Pogba
+and Kanté lead, then Pavard and Griezmann. The table adds the book’s
+other measures: <code>proximity_prestige</code> (how close, in steps,
+everyone who can reach a player is), <code>subgraph_centrality</code>
+(how many closed walks pass through a player, short ones counting most:
+a player inside tight passing triangles scores high) and
 <code>laplacian_centrality</code> (how much of the network’s weighted
 connectedness disappears without the player). They mostly agree on the
 top of the table, which is a good sign.</p>
@@ -739,7 +740,7 @@ pattern a style.</p>
 whom, so that beating a strong team counts for more.</p>
 <div class="ingredients">
 <p><strong>Ingredients:</strong> <code>newGraph</code> ·
-<code>addDirectedEdge</code> · <code>pagerank</code> ·
+<code>addDirectedEdge</code> · <code>wpagerank</code> ·
 <code>rankNodes</code></p>
 </div>
 <div class="sourceCode" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> csv</span>
@@ -757,23 +758,24 @@ whom, so that beating a strong team counts for more.</p>
 <span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>        (loser <span class="op">+&gt;</span> winner).<span class="bu">set</span>(weight<span class="op">=</span><span class="bu">abs</span>(hg <span class="op">-</span> ag))</span>
 <span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>simplify()</span>
 <span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>rankNodes(endorsements<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>highest(points, <span class="dv">20</span>) <span class="op">&gt;&gt;</span> table(points, pagerank, rank)</span></code></pre></div>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>highest(points, <span class="dv">20</span>) <span class="op">&gt;&gt;</span> table(points, wpagerank, rank)</span></code></pre></div>
 <p><strong>How it works.</strong> The 2017/18 Premier League, from the
 same Wyscout release. Each win becomes an edge from the loser to the
 winner, weighted by the goal margin: a loss is a vote for the team that
-beat you. <code>pagerank</code> passes those votes on, so a win over a
-team that wins a lot is worth more; Radicchi (2011) ranked a century of
-tennis players this way. <code>rankNodes(endorsements=True)</code> fits
-SpringRank instead, a ladder on which most edges point upwards.
-Manchester City (100 points) top all three. Below them the network
-disagrees with the points: Liverpool (75) rank above Tottenham (77) on
-both, for their heavy wins over good sides, and Chelsea’s PageRank is
-low for 70 points, which came mostly from beating the bottom half.
-Burnley, seventh, have one of the lowest PageRanks, and West Bromwich,
-last, rank above them, lifted by wins at Manchester United and over
-Tottenham. In a double round robin everyone plays everyone, so points
-are fair; network rankings earn their keep when schedules are
-unbalanced: college leagues, tennis, international friendlies.</p>
+beat you. <code>wpagerank</code> (PageRank reading the weights) passes
+those votes on, so a win over a team that wins a lot is worth more;
+Radicchi (2011) ranked a century of tennis players this way.
+<code>rankNodes(endorsements=True)</code> fits SpringRank instead, a
+ladder on which most edges point upwards. Manchester City (100 points)
+top all three. Below them the network disagrees with the points:
+Liverpool (75) rank above Tottenham (77) on both, for their heavy wins
+over good sides, and Chelsea’s PageRank is low for 70 points, which came
+mostly from beating the bottom half. Burnley, seventh, have one of the
+lowest PageRanks, and West Bromwich, last, rank above them, lifted by
+wins at Manchester United and over Tottenham. In a double round robin
+everyone plays everyone, so points are fair; network rankings earn their
+keep when schedules are unbalanced: college leagues, tennis,
+international friendlies.</p>
 <p><strong>Pitfalls.</strong> Draws make no edge here, so a team that
 draws a lot has less to go on. Give each side a half-weight edge to the
 other for a draw if draws matter in your sport.</p>

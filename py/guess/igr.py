@@ -1127,7 +1127,7 @@ def install(session):
 
     @cmd
     def predictLinks(count=20, method="adamic_adar", show=True, add=False, name="predicted", twoMode=None,
-                     fields=None, threshold=None):
+                     fields=None, threshold=None, pairs=None):
         """Lists likely missing edges: pairs of nodes that aren't linked but share
         neighbors. Returns the pairs as (node, node, score), best first. A node's
         neighbors never include itself, so self-loops are ignored (networkx and
@@ -1141,8 +1141,10 @@ def install(session):
         Arguments:
             count      how many pairs to return (None: all that pass threshold)
             method     "adamic_adar" (shared neighbors, rare ones counting more),
-                       "jaccard", "common" (count of shared neighbors) or
-                       "resource" (resource allocation); with twoMode, "l3" (paths
+                       "jaccard", "common" (count of shared neighbors),
+                       "resource" (resource allocation) or "pa" (preferential
+                       attachment: degree times degree, for every pair; up to
+                       3000 nodes); with twoMode, "l3" (paths
                        of length 3, each counted 1/sqrt(degrees of its middle
                        nodes); Kovacs et al. 2019; used when method is left at its
                        default) or "sinh" (the odd part of the exponential of the
@@ -1163,10 +1165,17 @@ def install(session):
                        pairs then need a shared neighbor or a shared value. Can't
                        be given with twoMode
             threshold  keep only pairs scoring at least this (default: no limit)
+            pairs      score these pairs instead, linked or not, in the order
+                       given (0 for a pair with nothing shared): a list of
+                       (node, node) or a set of edges; count and threshold
+                       don't apply
 
-        Example: predictLinks(threshold=0.5, count=None, add=true)"""
+        Example: predictLinks(threshold=0.5, count=None, add=true),
+        predictLinks(pairs=[(v1, v2), (v3, v9)], method="pa")"""
         if twoMode is not None and fields is not None:
             raise GuessError("predictLinks: give twoMode= or fields=, not both")
+        if pairs is not None and (twoMode is not None or add):
+            raise GuessError("predictLinks: pairs= can't be given with twoMode= or add=true")
         if add:
             warn_predicted(name)
         if twoMode is not None:
@@ -1180,6 +1189,14 @@ def install(session):
         nbrs = [set(G.neighbors(v)) for v in range(len(I.nodes))]
         m = str(method).lower()
         groups = attribute_groups(g(), fields, I.nodes, "predictLinks") if fields is not None else ()
+        if pairs is not None:
+            scores = link_scores(nbrs, m, groups, linked=True)
+            out = []
+            for p in pairs:
+                a, b = (p._n1, p._n2) if hasattr(p, "_n1") else map(node, p)
+                i, j = sorted((I.index[a._id], I.index[b._id]))
+                out.append((a, b, round(scores.get((i, j), 0.0), 4)))
+            return predicted_tail(out, m, show, False, name)
         scores = link_scores(nbrs, m, groups)
         best = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
         out = [(I.nodes[a], I.nodes[b], round(s, 4)) for (a, b), s in best]
@@ -1464,14 +1481,15 @@ def install(session):
 
         Arguments:
             combine  how the weights combine: "sum", "max", "min", "mean" or
-                     "first"
+                     "first"; "last" keeps the last of them, all its fields
+                     (as networkx's Graph keeps the last line of an edge list)
             loops    true also removes self-loops
 
         Example: simplify("max")"""
         how = {"sum": sum, "max": max, "min": min, "mean": lambda xs: sum(xs) / len(xs),
-               "first": lambda xs: xs[0]}.get(str(combine).lower())
+               "first": lambda xs: xs[0], "last": "last"}.get(str(combine).lower())
         if how is None:
-            raise GuessError('combine should be "sum", "max", "min", "mean" or "first"')
+            raise GuessError('combine should be "sum", "max", "min", "mean", "first" or "last"')
         gr = g()
         groups = {}
         loops_out = []
@@ -1484,7 +1502,9 @@ def install(session):
             groups.setdefault(key, []).append(e)
         removed = list(loops_out)
         for es in groups.values():
-            if len(es) > 1:
+            if len(es) > 1 and how == "last":
+                removed += es[:-1]
+            elif len(es) > 1:
                 es[0].weight = how([_weight(e) for e in es])
                 removed += es[1:]
         if removed:
@@ -1492,22 +1512,26 @@ def install(session):
         note(f"removed {len(removed)} edges ({len(loops_out)} self-loops)")
 
     @cmd
-    def rewire(times=None, name=None, seed=0, keep=None):
+    def rewire(times=None, name=None, seed=0, keep=None, degrees=True):
         """Makes a randomized copy of the graph in a new tab keeping every node's
         degree (repeated swaps of edge ends): the null model for "is this
         structure more than chance?". Compare e.g. transitivity() or modularity
         here and there. Edge weights travel with the swapped ends (as in R's
         rewire), and weight-aware commands such as fastGreedyClusters use
         them; for an unweighted null like R's sample_degseq, set every
-        e.weight = 1 first.
+        e.weight = 1 first. With degrees=false degrees change instead: each
+        step moves one end of a random edge to a random node it isn't linked
+        to, so a heavy-tailed graph drifts towards a random one.
 
         Arguments:
-            times  how many swaps (default: 10 x the number of edges)
-            name   name of the new tab (default: "rewired")
-            seed   any number repeats the result; None varies it
-            keep   a node field: only swap ends that share its value, so the edges
-                   between each pair of values stay the same in number (default:
-                   any swap)
+            times    how many swaps or moves (default: 10 x the number of edges)
+            name     name of the new tab (default: "rewired")
+            seed     any number repeats the result; None varies it
+            keep     a node field: only swap ends that share its value, so the
+                     edges between each pair of values stay the same in number
+                     (default: any swap)
+            degrees  false moves edge ends at random instead of swapping them,
+                     so degrees change (keep= then doesn't apply)
 
         Example: rewire(keep=kind) keeps a two-mode network two-mode (plants still
         only link to pollinators)"""
@@ -1525,6 +1549,27 @@ def install(session):
         present = {frozenset((e._n1._id, e._n2._id)) for e in edges}
         where = {e._id: i for i, e in enumerate(edges)}
         n_swaps = int(times) if times is not None else 10 * len(edges)
+        if not degrees:
+            nodes, moved = gr._nodes_list(), 0
+            for _ in range(n_swaps * 3):
+                if moved >= n_swaps:
+                    break
+                i = rnd.randrange(len(edges))
+                e = edges[i]
+                a, b = (e._n1, e._n2) if rnd.random() < 0.5 else (e._n2, e._n1)
+                c = rnd.choice(nodes)
+                if c is a or frozenset((a._id, c._id)) in present:
+                    continue
+                w = _weight(e)
+                gr.remove([e])
+                present.discard(frozenset((a._id, b._id)))
+                edges[i] = gr.addEdge(a, c, e._directed) if a is e._n1 else gr.addEdge(c, a, e._directed)
+                edges[i].weight = w
+                present.add(frozenset((a._id, c._id)))
+                moved += 1
+            session.scene()
+            print(f"{moved} edge ends moved; degrees changed")
+            return
         done = 0
         for _ in range(n_swaps * 3):
             if done >= n_swaps:
@@ -1552,5 +1597,5 @@ def install(session):
             where[n1._id], where[n2._id] = i1, i2
             done += 1
         session.scene()
-        print(f"{done} swaps; degrees unchanged")
+        note(f"{done} swaps; degrees unchanged")
 

@@ -23,7 +23,7 @@ def ev(s, code):
 
 def test_chained_comparison_intersects():
     s = _s()
-    assert len(ev(s, "3 < degree < 6")) == len(ev(s, "(degree > 3) & (degree < 6)")) == 49
+    assert len(ev(s, "3 < degree < 6")) == len(ev(s, "(degree > 3) & (degree < 6)")) == 55     # nx.MultiGraph degrees, a self-loop counting 2
     assert ev(s, "(3 < degree < 6).annotation") == "(degree > 3) & (degree < 6)"
     assert ev(s, "(1 < 2 < 3, 1 < 3 < 2, 3 > 2 == 2)") == (True, False, True)
 

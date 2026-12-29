@@ -1079,12 +1079,12 @@ at least $10 million in 2009; `alliances-2000.gdf` links allies in 2000
 2015).
 
 ::: ingredients
-**Ingredients:** `world-trade-2009.gdf` · `alliances-2000.gdf` · `pagerank` · `louvainClusters`
+**Ingredients:** `world-trade-2009.gdf` · `alliances-2000.gdf` · `wpagerank` · `louvainClusters`
 :::
 
 ```python
 makeFromGDF("world-trade-2009.gdf")
-highest(pagerank, 6) >> table(country, degree, pagerank, columns=["state", "country", "partners", "pagerank"], digits={"pagerank": 3})
+highest(wpagerank, 6) >> table(country, degree, wpagerank, columns=["state", "country", "partners", "pagerank"], digits={"wpagerank": 3})
 ```
 
 ```python
@@ -1147,12 +1147,12 @@ among 42 economics journals (source: Pieters & Baumgartner 2002, via
 Čopič, Jackson & Kirman 2009).
 
 ::: ingredients
-**Ingredients:** `economics-journals.gdf` · `pagerank` · `louvainClusters`
+**Ingredients:** `economics-journals.gdf` · `wpagerank` · `louvainClusters`
 :::
 
 ```python
 makeFromGDF("economics-journals.gdf")
-highest(pagerank, 6) >> table(journal, pagerank, columns=["journal", "", "pagerank"], digits={"pagerank": 3})
+highest(wpagerank, 6) >> table(journal, wpagerank, columns=["journal", "", "pagerank"], digits={"wpagerank": 3})
 ```
 
 ```python

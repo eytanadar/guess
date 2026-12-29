@@ -527,7 +527,7 @@ dismantle("betweenness")
 ```
 
 The top scorer, `v271`, has 13 ties, fewer than the three people with the
-most (19, 18 and 16). `dismantle` removes people one at a time, from a
+most (19, 18 and 17). `dismantle` removes people one at a time, from a
 copy, until no piece holds more than 10% of the employees. Going by
 collective influence, recomputed after each removal, it takes 36 people;
 going by betweenness, 52, and by degree (`dismantle("degree")`), 50. Use

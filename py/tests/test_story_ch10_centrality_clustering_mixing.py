@@ -55,7 +55,8 @@ def test_no_timers_left(a):
 
 def test_claims_match_the_numbers(a):
     deg, eig, bet = a["cm_deg"], a["cm_eig"], a["cm_bet"]
-    assert deg["top"][0] == eig["top"][0] == bet["top"][0] == a["cm_top"]            # "still comes first"
+    assert deg["top"][0] == bet["top"][0] == a["cm_top"]
+    assert eig["top"][0] == "Gavroche" and a["cm_top"] in eig["top"]                 # "now comes first, ahead of"
     assert deg["share"] < eig["share"] < bet["share"]                                 # "stronger", "most skewed"
     assert a["cm_quiet"] in eig["top"] and a["cm_quiet"] not in deg["top"] and a["cm_quiet_nbrs"]
     assert bet["zeros"] > a["cm_n"] / 2

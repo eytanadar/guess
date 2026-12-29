@@ -185,7 +185,7 @@ die out, and stores how many species followed it in `cascade`. Sizing by
 catastrophic: the worst, `s17`, takes three other species with it. The
 species that set off cascades are producers and low-level consumers
 (trophic levels 1 to 2.5) that some consumers depend on entirely. They
-are not the best-connected species, which have 11 to 16 links and set off
+are not the best-connected species, which have 11 to 17 links and set off
 no cascade at all.
 
 **See also.** [Extinction cascades](#extinction-cascades-intermediate) and [*Infrastructure: Find the weak points*](GUESS-for-infrastructure.html#find-the-weak-points-basic).

@@ -436,7 +436,35 @@ def _zrand(m):
     return float((w - M1 * M2 / M) / math.sqrt(var))
 
 
-PARTITION_METHODS = ("nmi", "ami", "ari", "rand", "vi", "nvi", "zrand")
+def _jackknife_assortativity(pairs, categorical):
+    """(r, jackknife error) over the edges' end values, each edge counted both ways, as
+    graph-tool's assortativity does: r again without each edge, error = sqrt(sum (r - r_e)^2)."""
+    if categorical:
+        cats = {v: i for i, v in enumerate(dict.fromkeys(v for p in pairs for v in p))}
+        x = np.array([cats[a] for a, _b in pairs])
+        y = np.array([cats[b] for _a, b in pairs])
+        a = np.bincount(np.concatenate([x, y]), minlength=len(cats)).astype(float)    # ends per value
+        m, same, s2 = 2.0 * len(x), 2.0 * (x == y).sum(), (a ** 2).sum()
+
+        def r(m, same, s2):
+            t2 = s2 / m ** 2
+            with np.errstate(divide="ignore", invalid="ignore"):
+                return (same / m - t2) / (1 - t2)
+        s2_less = np.where(x == y, s2 - 4 * a[x] + 4, s2 - 2 * a[x] + 1 - 2 * a[y] + 1)
+        r0, rl = r(m, same, s2), r(m - 2, same - 2 * (x == y), s2_less)
+    else:
+        x, y = np.array(pairs, float).T
+
+        def r(m, s1, s11, s12):
+            mu = s1 / m
+            with np.errstate(divide="ignore", invalid="ignore"):
+                return (s12 / m - mu ** 2) / (s11 / m - mu ** 2)
+        m, s1, s11, s12 = 2.0 * len(x), (x + y).sum(), (x ** 2 + y ** 2).sum(), 2 * (x * y).sum()
+        r0, rl = r(m, s1, s11, s12), r(m - 2, s1 - x - y, s11 - x ** 2 - y ** 2, s12 - 2 * x * y)
+    return float(r0), float(np.sqrt(np.nansum((r0 - rl) ** 2)))
+
+
+PARTITION_METHODS = ("nmi", "ami", "ari", "rand", "vi", "nvi", "zrand", "overlap")
 
 
 def compare_partitions(a, b, method="nmi"):
@@ -447,6 +475,13 @@ def compare_partitions(a, b, method="nmi"):
     method = str(method).lower()
     if method == "zrand":
         return _zrand(m)
+    if method == "overlap":
+        # graph-tool's partition_overlap: the share of elements in the same group once the
+        # groups are paired up to agree the most (a maximum-weight matching of the contingency table)
+        import networkx as nx
+        B = nx.Graph()
+        B.add_weighted_edges_from((("a", i), ("b", j), int(m[i, j])) for i, j in zip(*np.nonzero(m)))
+        return float(sum(B.edges[x, y]["weight"] for x, y in nx.max_weight_matching(B)) / n)
     pa, pb, pab = m.sum(1) / n, m.sum(0) / n, m / n
     ha, hb = _entropy(pa), _entropy(pb)
     nz = pab > 0
@@ -750,7 +785,7 @@ def install(session):
 
     # ---- mixing --------------------------------------------------------------
     @cmd
-    def assortativity(field=None, categorical=None):
+    def assortativity(field=None, categorical=None, error=False):
         """Degree assortativity of the graph (positive when hubs link to hubs,
         negative when hubs link to small nodes), or homophily by a node field
         (near 1 = ties stay within the same value, 0 = random mixing, negative =
@@ -761,8 +796,16 @@ def install(session):
             field        a node field (e.g. dept); default: measure by degree
             categorical  true treats a numeric field (a grade, a class number)
                          as categories; false treats a text field's values as
-                         numbers (default: decided by the field's type)"""
-        if field is None and igr.module() is not None:
+                         numbers (default: decided by the field's type)
+            error        true returns (value, standard error), the error by
+                         a jackknife over edges, as graph-tool's
+                         assortativity gives it
+
+        Example: assortativity(dept, error=true)"""
+        if categorical is not None and not isinstance(categorical, (bool, int)):
+            name = getattr(categorical, "name", categorical)
+            raise GuessError(f"categorical= is true or false; the field goes first: assortativity({name}, categorical=true)")
+        if field is None and igr.module() is not None and not error:
             H = igr.simple_undirected(g())
             if H.ecount() == 0:
                 raise GuessError("no edges")
@@ -772,6 +815,8 @@ def install(session):
         if field is None:
             if G.number_of_edges() == 0:
                 raise GuessError("no edges")
+            if error:
+                return _jackknife_assortativity([(G.degree(a), G.degree(b)) for a, b in G.edges()], False)
             return float(nx.degree_assortativity_coefficient(G))
         f = _node_field(field, "assortativity")
         vals = {n: f.get(n) for n in G}
@@ -785,7 +830,11 @@ def install(session):
                 nx.set_node_attributes(G, {n: float(vals[n]) for n in G}, "v")
             except (TypeError, ValueError):
                 raise GuessError(f"{f.name} has values that aren't numbers; use categorical=true") from None
+            if error:
+                return _jackknife_assortativity([(float(vals[a]), float(vals[b])) for a, b in G.edges()], False)
             return float(nx.numeric_assortativity_coefficient(G, "v"))
+        if error:
+            return _jackknife_assortativity([(vals[a], vals[b]) for a, b in G.edges()], True)
         return float(nx.attribute_assortativity_coefficient(G, "v"))
 
     def _node_field(f, cmd_name):
@@ -1177,7 +1226,7 @@ def install(session):
         return {"mutual": m, "asymmetric": a, "null": n}
 
     @cmd
-    def transitivity(directed=False, measure=None):
+    def transitivity(directed=False, measure=None, error=False):
         """The share of connected triples that close into triangles (global
         clustering coefficient; direction ignored).
 
@@ -1193,7 +1242,27 @@ def install(session):
                       i -> j -> k holds exactly when i -> k does), "rank" (two-
                       step paths whose i -> k weight is at least the smaller of
                       the two), "correlation" (Dekker's: of the weights W
-                      with W squared, off the diagonal)"""
+                      with W squared, off the diagonal)
+            error     true returns (value, standard error), the error by a
+                      jackknife over nodes, as graph-tool's global_clustering
+                      gives it (direction ignored)
+
+        Example: transitivity(error=true)"""
+        if error:
+            if directed or measure is not None:
+                raise GuessError("transitivity: error= is for the undirected measure")
+            H = igr.simple_undirected(g())
+            t = np.zeros(H.vcount())
+            np.add.at(t, np.array(H.list_triangles(), np.int64).ravel(), 1)
+            k = np.array(H.degree(), float)
+            pairs = k * (k - 1) / 2
+            if not pairs.sum():
+                raise GuessError("no connected triples")
+            c = t.sum() / pairs.sum()
+            # graph-tool's jackknife: drop each node's own triangles and triples
+            with np.errstate(divide="ignore", invalid="ignore"):
+                left = (t.sum() - t) / (pairs.sum() - pairs)
+            return float(c), float(np.sqrt(np.nansum((c - left) ** 2)))
         if measure is not None:
             from .snaextra import adjacency, gtrans
             return gtrans(adjacency(g(), weighted=True)[1], str(measure))
@@ -1340,6 +1409,9 @@ def install(session):
                                above chance of the pairs grouped together in
                                both; best for a partition against node
                                attributes, or very different partitions
+                      "overlap"  the share of nodes in the same group once
+                               the groups are paired up to agree the most
+                               (graph-tool's partition_overlap; 0..1)
                     and for overlapping communities (bigclam_classes,
                     cpm_classes, ...; a partition field works too): "onmi"
                     (overlapping NMI, McDaid et al. 2011) or "omega" (the omega

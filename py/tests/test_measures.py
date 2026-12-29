@@ -300,6 +300,26 @@ def test_evaluate_links(s):
     assert "method should be" in fails(s, "evaluateLinks('magic')")
 
 
+# G = nx.karate_club_graph(); nx.preferential_attachment(G, [(0, 33), (0, 1), (5, 16)]) -> 272, 144, 8
+# nx.jaccard_coefficient(G, [(0, 33), (0, 1), (5, 16), (9, 25)]) -> 0.1379, 0.3889, 0.2, 0
+def test_predict_links_pa_and_given_pairs(s):
+    karate(s)
+    got = ev(s, "predictLinks(pairs=[(n0, n33), ('n0', 'n1'), (n5, n16)], method='pa', show=false)")
+    assert [(a.name, b.name, sc) for a, b, sc in got] == [("n0", "n33", 272), ("n0", "n1", 144), ("n5", "n16", 8)]
+    jac = ev(s, "predictLinks(pairs=[(n0, n33), (n0, n1), (n5, n16), (n9, n25)], method='jaccard', show=false)")
+    assert [sc for *_p, sc in jac] == [0.1379, 0.3889, 0.2, 0.0]          # linked pairs scored too
+    edges = ev(s, "predictLinks(pairs=g.edges[:2], method='common', show=false)")
+    assert len(edges) == 2
+    top = ev(s, "predictLinks(1, method='pa', show=false)")[0]
+    assert {top[0].name, top[1].name} == {"n0", "n33"} and top[2] == 272       # the two leaders aren't linked
+    r = ev(s, "evaluateLinks('pa', show=false)")
+    assert 0.5 < r["auc"] <= 1 and len(r["hidden"]) == 8
+    run(s, "remove(evaluateLinks(show=false)['hidden'])")
+    assert len(s.graph._edges) == 70
+    assert "pairs=" in fails(s, "predictLinks(pairs=[(n0, n1)], add=true)")
+    assert "doesn't apply" in fails(s, "predictLinks(method='pa', fields=[club])")
+
+
 def test_predict_links_counts_shared_field_values_as_items(s):
     """Friends and Neighbors (Adamic & Adar 2003): a shared value is an item like a
     shared neighbor, each adding 1/log(how many share it)."""

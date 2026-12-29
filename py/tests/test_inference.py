@@ -141,3 +141,24 @@ def test_join_counts_and_block_density():
     assert out["within"] == 1.0 and out["between"] == 0.25 and out["expected"] == 0.5
     assert out["difference"] == 0.75
     assert val(s, "blockDensity(val, permutations=50)") == out
+
+
+# sklearn LogisticRegression(tol=1e-12, max_iter=10000).fit(X, y) with X the 0/1 tags a, b, c:
+# coef_ rows x, y, z: [0.851818, -0.146153, -0.705666], [-0.705666, 0.851818, -0.146153], ...; intercepts 0.
+# With S = D^-1 (A + I) of nx.path_graph(9), fit(S @ X, y): intercepts [-0.070428, 0.021944, 0.048485],
+# coef_ row x [0.697759, 0.035391, -0.651314]; predict -> x x y y z z x z y
+def test_multinomial_regression_on_a_list_field():
+    s = _s()
+    tags = [["a"], ["a", "b"], ["b"], ["b", "c"], ["c"], ["c", "a"], ["a"], ["b"], ["c"]]
+    _graph(s, [(f"p{i}", f"p{i + 1}") for i in range(8)], {f"p{i}": v for i, v in enumerate("xxyyzzxyz")}, "kind")
+    assert s.run("addNodeField('tag', 'LIST', None)")
+    for i, t in enumerate(tags):
+        assert s.run(f"p{i}.tag = {t!r}")
+    r = val(s, "nodeRegression(kind, [tag], family='multinomial')")
+    assert [r["coefficients"]["x"][t] for t in ("taga", "tagb", "tagc")] == pytest.approx([0.851818, -0.146153, -0.705666], abs=1e-5)
+    assert r["coefficients"]["z"]["intercept"] == pytest.approx(0, abs=1e-5) and r["levels"] == ["x", "y", "z"]
+    r = val(s, "nodeRegression(kind, [tag], family='multinomial', smooth=1, predict='guess')")
+    assert [r["coefficients"][k]["intercept"] for k in "xyz"] == pytest.approx([-0.070428, 0.021944, 0.048485], abs=1e-5)
+    assert [r["coefficients"]["x"][t] for t in ("taga", "tagb", "tagc")] == pytest.approx([0.697759, 0.035391, -0.651314], abs=1e-5)
+    assert "".join(val(s, f"p{i}.guess") for i in range(9)) == "xxyyzzxzy"
+    assert r["accuracy"] == pytest.approx(7 / 9)

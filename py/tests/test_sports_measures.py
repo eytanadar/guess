@@ -147,7 +147,7 @@ def test_show_source_sends_code_of_commands_and_computed_fields():
     s.run('makeSample("karate")')
     assert s.run("showSource(hub)")
     codes = [p["code"] for p in shown[-1]["parts"]]
-    assert '"hub": lambda g: _hits(g)[0],' in codes[0] and codes[1].startswith("def _hits(graph):")   # wrapper followed
+    assert '"hub": lambda g: _hits(g)[0],' in codes[0] and codes[1].startswith("def _hits(graph, weighted=False):")   # wrapper followed
     assert shown[-1]["title"] == "showSource(hub)"
     assert s.run("showSource(kCore)")
     assert shown[-1]["parts"][0]["code"].startswith("@cmd\ndef kCore(k):") and "igraph" in shown[-1]["note"]

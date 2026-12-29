@@ -237,17 +237,18 @@ They agree on the leaders and disagree in the middle of the table.
 not just receiving often.
 
 ::: ingredients
-**Ingredients:** `pagerank` · `proximity_prestige` · `subgraph_centrality` · `laplacian_centrality`
+**Ingredients:** `wpagerank` · `proximity_prestige` · `subgraph_centrality` · `laplacian_centrality`
 :::
 
 ```python
 makeFromCSV("france-passes.csv", "france-players.csv", directed=True)
 simplify()
-highest(pagerank, 8) >> table(role, pagerank, proximity_prestige, subgraph_centrality, laplacian_centrality)
+highest(wpagerank, 8) >> table(role, wpagerank, proximity_prestige, subgraph_centrality, laplacian_centrality)
 ```
 
 **How it works.** PageRank follows the ball: each pass is a vote for
-the receiver, weighted by the passes on the link, and a vote counts for
+the receiver, weighted by the passes on the link (`wpagerank`; plain
+`pagerank` ignores weights), and a vote counts for
 more when it comes from a player who is voted for. Peña and Touchette
 (2012) used it to rank players at a World Cup. Pogba and Kanté lead,
 then Pavard and Griezmann. The table adds the book's other measures:
@@ -445,7 +446,7 @@ or the counts in a shuffled log, before calling a pattern a style.
 beating a strong team counts for more.
 
 ::: ingredients
-**Ingredients:** `newGraph` · `addDirectedEdge` · `pagerank` · `rankNodes`
+**Ingredients:** `newGraph` · `addDirectedEdge` · `wpagerank` · `rankNodes`
 :::
 
 ```python
@@ -464,13 +465,13 @@ for r in csv.DictReader(open("premier-league-2017-18.csv")):
         (loser +> winner).set(weight=abs(hg - ag))
 simplify()
 rankNodes(endorsements=True)
-highest(points, 20) >> table(points, pagerank, rank)
+highest(points, 20) >> table(points, wpagerank, rank)
 ```
 
 **How it works.** The 2017/18 Premier League, from the same Wyscout
 release. Each win becomes an edge from the loser to the winner, weighted
 by the goal margin: a loss is a vote for the team that beat you.
-`pagerank` passes those votes on, so a win over a team that wins a lot
+`wpagerank` (PageRank reading the weights) passes those votes on, so a win over a team that wins a lot
 is worth more; Radicchi (2011) ranked a century of tennis players this
 way. `rankNodes(endorsements=True)` fits SpringRank instead, a ladder on
 which most edges point upwards. Manchester City (100 points) top all

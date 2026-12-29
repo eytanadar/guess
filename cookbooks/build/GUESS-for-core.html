@@ -1253,6 +1253,11 @@ fragments)</td>
 </tr>
 </tbody>
 </table>
+<p>These ignore edge weights, as networkx does; a <code>w</code> in
+front reads the <code>weight</code> field instead:
+<code>wbetweenness</code>, <code>wcloseness</code>,
+<code>weigenvector</code>, <code>wpagerank</code>, <code>whub</code>,
+<code>wauthority</code> (and <code>strength</code> for degree).</p>
 <p><strong>Pitfalls.</strong> Centralities disagree, and the
 disagreement is informative: a node with low degree but high betweenness
 is a bridge between groups. Don’t report “the most central” node without

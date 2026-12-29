@@ -1359,11 +1359,11 @@ Correlates of War trade, ATOP alliances, via Jackson &amp; Nei
 2015).</p>
 <div class="ingredients">
 <p><strong>Ingredients:</strong> <code>world-trade-2009.gdf</code> ·
-<code>alliances-2000.gdf</code> · <code>pagerank</code> ·
+<code>alliances-2000.gdf</code> · <code>wpagerank</code> ·
 <code>louvainClusters</code></p>
 </div>
 <div class="sourceCode" id="cb38"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;world-trade-2009.gdf&quot;</span>)</span>
-<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>highest(pagerank, <span class="dv">6</span>) <span class="op">&gt;&gt;</span> table(country, degree, pagerank, columns<span class="op">=</span>[<span class="st">&quot;state&quot;</span>, <span class="st">&quot;country&quot;</span>, <span class="st">&quot;partners&quot;</span>, <span class="st">&quot;pagerank&quot;</span>], digits<span class="op">=</span>{<span class="st">&quot;pagerank&quot;</span>: <span class="dv">3</span>})</span></code></pre></div>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>highest(wpagerank, <span class="dv">6</span>) <span class="op">&gt;&gt;</span> table(country, degree, wpagerank, columns<span class="op">=</span>[<span class="st">&quot;state&quot;</span>, <span class="st">&quot;country&quot;</span>, <span class="st">&quot;partners&quot;</span>, <span class="st">&quot;pagerank&quot;</span>], digits<span class="op">=</span>{<span class="st">&quot;wpagerank&quot;</span>: <span class="dv">3</span>})</span></code></pre></div>
 <div class="sourceCode" id="cb39"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a>heaviest <span class="op">=</span> sortBy(trade, descending<span class="op">=</span>true)</span>
 <span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a>share <span class="op">=</span> heaviest[:<span class="dv">100</span>].trade.<span class="bu">sum</span> <span class="op">/</span> g.edges.trade.<span class="bu">sum</span></span>
 <span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>[(e.node1, e.node2, <span class="bu">round</span>(e.trade <span class="op">/</span> <span class="dv">1000</span>)) <span class="cf">for</span> e <span class="kw">in</span> heaviest[:<span class="dv">5</span>]] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;&quot;</span>, <span class="st">&quot;&quot;</span>, <span class="st">&quot;trade, $ billion&quot;</span>])</span>
@@ -1416,10 +1416,10 @@ who cites whom among 42 economics journals (source: Pieters &amp;
 Baumgartner 2002, via Čopič, Jackson &amp; Kirman 2009).</p>
 <div class="ingredients">
 <p><strong>Ingredients:</strong> <code>economics-journals.gdf</code> ·
-<code>pagerank</code> · <code>louvainClusters</code></p>
+<code>wpagerank</code> · <code>louvainClusters</code></p>
 </div>
 <div class="sourceCode" id="cb42"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;economics-journals.gdf&quot;</span>)</span>
-<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>highest(pagerank, <span class="dv">6</span>) <span class="op">&gt;&gt;</span> table(journal, pagerank, columns<span class="op">=</span>[<span class="st">&quot;journal&quot;</span>, <span class="st">&quot;&quot;</span>, <span class="st">&quot;pagerank&quot;</span>], digits<span class="op">=</span>{<span class="st">&quot;pagerank&quot;</span>: <span class="dv">3</span>})</span></code></pre></div>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>highest(wpagerank, <span class="dv">6</span>) <span class="op">&gt;&gt;</span> table(journal, wpagerank, columns<span class="op">=</span>[<span class="st">&quot;journal&quot;</span>, <span class="st">&quot;&quot;</span>, <span class="st">&quot;pagerank&quot;</span>], digits<span class="op">=</span>{<span class="st">&quot;wpagerank&quot;</span>: <span class="dv">3</span>})</span></code></pre></div>
 <div class="sourceCode" id="cb43"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>louvainClusters()<span class="op">;</span></span>
 <span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>[(<span class="bu">len</span>(grp), <span class="st">&quot; &quot;</span>.join(<span class="bu">sorted</span>(m.name <span class="cf">for</span> m <span class="kw">in</span> grp))) <span class="cf">for</span> grp <span class="kw">in</span> groupBy(louvain_class)] <span class="op">&gt;&gt;</span> table(columns<span class="op">=</span>[<span class="st">&quot;journals&quot;</span>, <span class="st">&quot;members&quot;</span>])</span></code></pre></div>
 <p><strong>How it works.</strong> PageRank on citations (citer → cited,

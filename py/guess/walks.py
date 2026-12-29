@@ -2,8 +2,12 @@
 Processing and Information Retrieval (2011), written from the published methods:
 harmonic functions for learning from a few labeled nodes (Zhu, Ghahramani and
 Lafferty 2003) and the electrical view of random walks (Doyle and Snell 1984):
-effective resistance and commute time.
+effective resistance and commute time. Also simple random walks: a walk's
+path (plain or Metropolis-Hastings), cover time and the stationary
+distribution.
 """
+import random
+
 import numpy as np
 
 from .model import DOUBLE, GuessError, Node, elements_of
@@ -225,4 +229,113 @@ def install(session):
             fld.set(nd, None)
         for m, v in zip(members.tolist(), R.tolist()):
             fld.set(nodes[m], round(float(v), 6))
+        return fld
+
+    def walk_lists(gr):
+        """nodes, and each node's neighbor indices (directions ignored, self-loops
+        dropped, a neighbor repeated once per parallel edge)."""
+        nodes, _idx, I, J, _W = _edges(gr, None)
+        nb = [[] for _ in nodes]
+        for i, j in zip(I.tolist(), J.tolist()):
+            nb[i].append(j)
+        return nodes, nb
+
+    def start_of(gr, nodes, start, rng, what):
+        if start is None:
+            return rng.randrange(len(nodes))
+        return nodes.index(nodes_of(start, what)[0])
+
+    @cmd
+    def randomWalk(start=None, steps=100, method="plain", seed=0):
+        """Walks at random from a node: at each step the walker moves to a
+        neighbor picked at random. Directions are ignored; a parallel edge is
+        one more way to go. Returns the path, a list of steps + 1 nodes
+        (shorter if the walker reaches a node with no neighbors), so
+        Counter(path) counts the visits. The plain walk visits a node in
+        proportion to its degree in the long run (stationaryDistribution());
+        the Metropolis-Hastings walk visits every node equally often.
+
+        Arguments:
+            start   the node to start from (default: a random node)
+            steps   how many steps to take
+            method  "plain", or "metropolis": the walker at a node of degree k
+                    moves to the picked neighbor (degree k') only with
+                    probability min(1, k / k'), and otherwise stays put for that
+                    step
+            seed    random seed
+
+        Example: path = randomWalk(v1, 1000)"""
+        if method not in ("plain", "metropolis"):
+            raise GuessError('randomWalk: method should be "plain" or "metropolis"')
+        gr = g()
+        nodes, nb = walk_lists(gr)
+        if not nodes:
+            raise GuessError("randomWalk needs a graph with nodes")
+        rng = random.Random(seed)
+        v = start_of(gr, nodes, start, rng, "randomWalk")
+        path = [v]
+        for _ in range(int(steps)):
+            if not nb[v]:
+                break
+            u = nb[v][int(rng.random() * len(nb[v]))]
+            if method == "plain" or rng.random() * len(nb[u]) < len(nb[v]):
+                v = u
+            path.append(v)
+        return [nodes[i] for i in path]
+
+    @cmd
+    def coverTime(start=None, runs=1, seed=0):
+        """How many steps a random walker takes to visit every node (the
+        cover time), averaged over runs, each starting from `start` or a new
+        random node. Directions are ignored; the graph must be connected.
+
+        Arguments:
+            start  the node to start from (default: a random node each run)
+            runs   how many walks to average over
+            seed   random seed
+
+        Example: coverTime(runs=30)"""
+        gr = g()
+        nodes, nb = walk_lists(gr)
+        n = len(nodes)
+        if n == 0:
+            raise GuessError("coverTime needs a graph with nodes")
+        _n, _idx, I, J, _W = _edges(gr, None)
+        if len(set(_components(n, I, J).tolist())) > 1:
+            raise GuessError("coverTime: the graph isn't connected, so no walk visits every node")
+        rng = random.Random(seed)
+        total = 0
+        for _ in range(int(runs)):
+            v = start_of(gr, nodes, start, rng, "coverTime")
+            seen, left, t = bytearray(n), n - 1, 0
+            seen[v] = 1
+            while left:
+                v = nb[v][int(rng.random() * len(nb[v]))]
+                t += 1
+                if not seen[v]:
+                    seen[v] = 1
+                    left -= 1
+            total += t
+        return total / int(runs)
+
+    @cmd
+    def stationaryDistribution(name="stationary"):
+        """The share of its time a long random walk spends at each node: its
+        degree over twice the number of edges (k / 2M), the same from any
+        start on a connected graph. Directions are ignored, so on a directed
+        graph pagerank is the walk that follows them; self-loops are left
+        out. Returns the field.
+
+        Arguments:
+            name  node field the shares are stored in
+
+        Example: stationaryDistribution()"""
+        gr = g()
+        nodes, _idx, I, _J, W = _edges(gr, None)
+        if not len(I):
+            raise GuessError("stationaryDistribution needs a graph with edges")
+        pi = np.bincount(I, W, len(nodes)) / W.sum()
+        fld = gr.addNodeField(str(getattr(name, "name", name)), DOUBLE, None)
+        for nd, v in zip(nodes, pi.tolist()):
+            fld.set(nd, v)
         return fld

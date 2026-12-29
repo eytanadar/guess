@@ -26,7 +26,7 @@ import traceback
 from . import colors, compiler, igr, multiedges, runtime, sandbox
 from . import colors as colors_mod
 from .model import (DEADLINE, EDGE, NODE, DistinctValues, Edge, Field, FieldNamespace, Graph, GSet, GuessError, Journal,
-                    Node, TimeLimitReached, _AT, QUIET, _Quiet, at_line, check_time,
+                    Node, TimeLimitReached, _AT, NOTES, QUIET, _Quiet, at_line, check_time,
                     progress_start)
 from .visuals import ConvexHull
 from .groups import matrix_record
@@ -284,6 +284,8 @@ class Session:
         signednet.install(self)
         from . import entropyvars                    # netropy: dyad/triad variables, entropies, divergence tests
         entropyvars.install(self)
+        from . import matrices                       # adjacency matrix, complement, graph distances, Euler paths
+        matrices.install(self)
         snapmotif.install(self)
         from . import motifcounts
         motifcounts.install(self)
@@ -807,6 +809,7 @@ class Session:
                 limit = getattr(self, "time_limit", 0)
                 DEADLINE[0] = (time.monotonic() + limit, limit) if limit else None
                 QUIET[0] = 0
+                NOTES.clear()
             if ring:
                 progress_start(self.emit)
                 g = self.graph
@@ -1518,7 +1521,10 @@ class Session:
                 m = re.search(r"no (?:field|attribute) '(\w+)'", str(e))
                 name = m.group(1) if m else None
             obj = getattr(e, "obj", None)
-            pool = list(g.node_schema) + list(g.edge_schema)
+            # a node suggests node fields, an edge edge fields
+            on_node = isinstance(obj, Node) or str(e).startswith("node '")
+            on_edge = isinstance(obj, Edge) or str(e).startswith("edge ")
+            pool = list(g.node_schema) * (not on_edge) + list(g.edge_schema) * (not on_node)
             if obj is not None and not isinstance(obj, (Node, Edge, GSet)):
                 try:
                     pool = [n for n in dir(obj) if not n.startswith("_")]

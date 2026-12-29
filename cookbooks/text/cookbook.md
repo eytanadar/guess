@@ -115,19 +115,20 @@ nodes, and random walks over them to rank, summarize and relate.
 the most frequent ones.
 
 ::: ingredients
-**Ingredients:** `scandal-in-bohemia.txt` · `makeFromText` · `pagerank`
+**Ingredients:** `scandal-in-bohemia.txt` · `makeFromText` · `wpagerank`
 :::
 
 ```python
 makeFromText("scandal-in-bohemia.txt", window=2, maxTerms=300, minCount=2)
-highest(pagerank, 12) >> table(pagerank)
+highest(wpagerank, 12) >> table(wpagerank)
 highest(count, 12) >> table(count)
-pagerank >> size(4, 30)
+wpagerank >> size(4, 30)
 labelBy(label)
 ```
 
 **How it works.** This is TextRank (Mihalcea and Tarau 2004): link words
-that occur within two words of each other, then rank them with PageRank. A
+that occur within two words of each other, then rank them with PageRank,
+counting how often they do (`wpagerank`; `pagerank` ignores the weights). A
 word ranks high when it sits next to other high-ranking words, so names
 and set phrases rise. By PageRank the story is about *holmes, sherlock,
 adler, irene, briony, lodge, majesty*. By frequency, after *holmes*, it's
@@ -147,12 +148,12 @@ roughly, so verbs such as *see* and *cried* slip in. Add them to
 for it, or the ones about a given topic.
 
 ::: ingredients
-**Ingredients:** `scandal-in-bohemia.txt` · `makeFromSentences` · `pagerank` · `personalizedPagerank`
+**Ingredients:** `scandal-in-bohemia.txt` · `makeFromSentences` · `wpagerank` · `personalizedPagerank`
 :::
 
 ```python
 makeFromSentences("scandal-in-bohemia.txt")
-sorted(highest(pagerank, 5), key=lambda n: n.position) >> table(position, text)
+sorted(highest(wpagerank, 5), key=lambda n: n.position) >> table(position, text)
 ```
 
 **How it works.** `makeFromSentences` makes one node per sentence (678
@@ -282,7 +283,7 @@ walkDistance(photograph)
 lowest(commute, 8) >> table(commute)
 personalizedPagerank(photograph)
 for n in g.nodes:
-    n.ppr = n.ppr / n.pagerank
+    n.ppr = n.ppr / n.wpagerank
 highest(ppr, 8) >> table(ppr)
 ```
 

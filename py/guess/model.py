@@ -139,9 +139,19 @@ def note(*parts, **kw):
     """A command's routine note: a line that reports what it just did and needs nothing
     from the user (generated, loaded, built, wrote, saved, added, removed ... with counts).
     It prints like print(), except while a statement ending in `;` runs. Warnings,
-    "note:" advisories, results and anything a user prints always show: use print() for them."""
-    if not QUIET[0]:
+    "note:" advisories, results and anything a user prints always show: use print() for them.
+    In a loop, the same note (numbers aside) prints three times, then a line says the rest are hidden."""
+    if QUIET[0]:
+        return
+    key = re.sub(r"\d+(\.\d+)?", "#", " ".join(map(str, parts)))
+    NOTES[key] = k = NOTES.get(key, 0) + 1
+    if k <= 3:
         print(*parts, **kw)
+    elif k == 4:
+        print("(more notes like that hidden; end the line with ; to hide them all)")
+
+
+NOTES = {}      # note text with numbers blanked -> times shown in this run (session.run clears it)
 
 
 class _Quiet:
@@ -751,6 +761,11 @@ def _flatten(seq):
             yield from _flatten(x)
         else:
             yield x
+
+
+def degree_of(n):
+    """A node's degree, a self-loop counting 2 (as networkx; handshake and Euler counts hold)."""
+    return len(n._inc) + sum(e._n1 is e._n2 for e in n._inc.values())
 
 
 def linked_pairs(edges):
@@ -1442,7 +1457,8 @@ class Node:
         object.__setattr__(self, "_inc", {})  # edge id -> Edge
 
     def __getattr__(self, name):
-        if name.startswith("_"):
+        # a field from a header such as "_0" reads like any other; slots and dunders don't come here
+        if name.startswith("_") and (name.startswith("__") or name in Node.__slots__ or name not in self._g.node_schema):
             raise AttributeError(name)
         g = self._g
         f = g.node_schema.get(name) or g._lazy_field(NODE, name) or _keyword_field(g.node_schema, name)
@@ -1618,7 +1634,8 @@ class Edge:
         object.__setattr__(self, "_vals", {})
 
     def __getattr__(self, name):
-        if name.startswith("_"):
+        # a field from a header such as "_0" reads like any other; slots and dunders don't come here
+        if name.startswith("_") and (name.startswith("__") or name in Edge.__slots__ or name not in self._g.edge_schema):
             raise AttributeError(name)
         g = self._g
         f = g.edge_schema.get(name) or g._lazy_field(EDGE, name) or _keyword_field(g.edge_schema, name)
@@ -1799,8 +1816,8 @@ class Graph:
                                            compute=(lambda n: n._name) if name == "name" else None)
         for name, fn in (("indegree", lambda n: len(n.getInEdges())),
                          ("outdegree", lambda n: len(n.getOutEdges())),
-                         ("totaldegree", lambda n: len(n._inc)),
-                         ("degree", lambda n: len(n._inc))):     # the usual name for totaldegree
+                         ("totaldegree", degree_of),
+                         ("degree", degree_of)):     # the usual name for totaldegree
             self.node_schema[name] = Field(self, name, NODE, INT, 0, readonly=True,
                                            compute=fn, builtin=True)
         self.edge_schema["node1"] = Field(self, "node1", EDGE, STRING, readonly=True,

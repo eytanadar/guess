@@ -183,3 +183,21 @@ def test_batched_fits_equal_one_at_a_time():
         many = varnets.fit_many(X, rows, opts)
         one = np.array([varnets.fit_network(X[r], opts, False) for r in rows])
         assert np.allclose(many, one, atol=1e-12) and ((many == 0) == (one == 0)).all()
+
+
+def test_mutual_information_and_fixed_penalty_glasso(tmp_path):
+    X = np.where(_ising_chain(2000, 4) > 0, 1.0, -1.0)
+    x, y = X[:, 0], X[:, 1]
+    # the class 21 notebook's formula: sum p(a,b) log p(a,b) / (p(a) p(b)) over the four states
+    hand = sum(np.mean((x == a) & (y == b)) * np.log(np.mean((x == a) & (y == b)) / (np.mean(x == a) * np.mean(y == b)))
+               for a in (-1, 1) for b in (-1, 1))
+    M = varnets.mi_matrix(X)
+    assert M[0, 1] == pytest.approx(hand) and M[0, 1] > M[0, 3]
+    f = _write(tmp_path / "s.csv", [f"n{i}" for i in range(4)], X.astype(int).tolist())
+    s = _s()
+    assert s.run(f"makeFromPartialCorrelations({f!r}, method='mi')")
+    assert len(s.graph._edges_list()) == 6
+    # fixed penalty: sklearn GraphicalLasso(alpha=0.2).fit(standardized X) has the same zeros
+    assert s.run(f"makeFromPartialCorrelations({f!r}, penalty=0.2)")
+    P = varnets.to_pcor(varnets.glasso(np.corrcoef(X, rowvar=False), 0.2)[0])
+    assert len(s.graph._edges_list()) == int((np.triu(P, 1) != 0).sum()) < 6

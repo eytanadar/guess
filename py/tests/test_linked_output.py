@@ -137,7 +137,7 @@ def test_peek_is_safe_and_describes_names_and_queries():
     s = _s()
     s.run("hubs = highest(degree, 5)")
     assert len(s.peek("hubs")["items"]) == 5
-    assert len(s.peek("3 < degree < 6")["items"]) == 49
+    assert len(s.peek("3 < degree < 6")["items"]) == 55
     f = s.peek("dept")
     assert "21 distinct values" in f["title"] and len(f["colors"]["n"]) == len(s.graph.nodes)
     assert s.peek("v1.degree")["title"] == "v1.degree = 1"

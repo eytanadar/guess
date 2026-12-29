@@ -5,6 +5,7 @@ before b meets c. Static paths overstate who can reach whom.
     temporalReach(source, time)       who the source can reach, and when (earliest arrival)
     temporalPath(source, target, time) the edges of the foremost, fastest or shortest journey
     temporalCentrality(time)          temporal reach, closeness and betweenness of every node
+    interEventTimes(time)             the gaps between each node's contacts; burstiness(gaps)
 
 A journey steps along contacts at strictly increasing times; the source can use
 a contact at the start time itself. maxWait= bounds the wait at each node in
@@ -604,3 +605,51 @@ def install(session):
         print(f"temporal reach: {sum(reach) / n:.1f} nodes on average, against {static:.1f} by static paths; "
               "stored temporal_reach, temporal_closeness, temporal_betweenness")
 
+
+    @cmd
+    def interEventTimes(time, minimum=0):
+        """The gaps between a node's successive contacts (inter-event times),
+        pooled over every node: for each node, the distinct times of the edges
+        it is on, sorted, and the differences between neighbors in that list.
+        Returns the gaps as a list (in seconds when the times are dates);
+        burstiness(gaps) tells how bursty they are.
+
+        Arguments:
+            time     the edge field holding each contact's time
+            minimum  gaps of this length or less are left out (e.g. 20 when
+                     contacts are logged every 20 seconds, so a contact that
+                     goes on isn't counted as new ones)
+
+        Example: gaps = interEventTimes(time, minimum=20); burstiness(gaps)"""
+        ev, _dates = events_of(g(), time, "both")
+        times = {}
+        for t, u, _v, _e in ev:
+            times.setdefault(u, set()).add(t)
+        lo, out = float(minimum), []
+        for ts in times.values():
+            ts = sorted(ts)
+            out += [b - a for a, b in zip(ts, ts[1:]) if b - a > lo]
+        return out
+
+    @cmd
+    def burstiness(gaps):
+        """The burstiness index B = (sd - mean) / (sd + mean) of inter-event
+        times (Goh and Barabasi 2008): -1 for perfectly regular events, about
+        0 for a Poisson process, towards 1 for bursts separated by long
+        silences.
+
+        Arguments:
+            gaps  the inter-event times (a list of numbers, e.g. from
+                  interEventTimes), or an edge field of contact times, whose
+                  interEventTimes are used
+
+        Example: burstiness(interEventTimes(time))"""
+        from .model import Field
+        if isinstance(gaps, (Field, str)):
+            gaps = interEventTimes(gaps)
+        x = [float(v) for v in gaps]
+        if len(x) < 2:
+            raise GuessError("burstiness needs at least two inter-event times")
+        mu = sum(x) / len(x)
+        sd = math.sqrt(sum((v - mu) ** 2 for v in x) / len(x))
+        return 0.0 if sd + mu == 0 else (sd - mu) / (sd + mu)

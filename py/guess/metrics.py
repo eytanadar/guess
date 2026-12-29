@@ -359,9 +359,8 @@ def install(session):
         are paired up uniformly at random (Newman, Networks, section 12.1).
         Some pairs make self-loops or join nodes already joined. The node
         field `stubs` keeps each node's intended degree. Returns the counts of
-        self-loops and repeated edges. (GUESS's degree field counts a
-        self-loop once; in the book's convention it adds 2 to the degree,
-        which is what `stubs` holds.)
+        self-loops and repeated edges. (A self-loop adds 2 to the degree, so
+        degree equals `stubs`.)
 
         Arguments:
             degrees  a list of degrees, one per node, adding up to an even
@@ -759,6 +758,50 @@ def install(session):
         Bernoulli block model's profile log-likelihood, as R's blockmodels reports it."""
         return float(_sbm_terms(M, kr if dc else nr, not dc).sum() / (1 if dc else 2))
 
+    def _log_partitions(m, n):
+        """ln q(m, n), the number of partitions of m into at most n parts: the coefficient of x^m in
+        prod_{j<=n} 1/(1 - x^j), each factor a running sum along the residues mod j (floats, rescaled)."""
+        import math
+        import numpy as np
+        m, n = int(round(m)), min(int(round(n)), int(round(m)))
+        if m <= 0:
+            return 0.0
+        c = np.zeros(m + 1)
+        c[0], scale = 1.0, 0.0
+        for j in range(1, n + 1):
+            p = np.zeros(-(-(m + 1) // j) * j)
+            p[:m + 1] = c
+            c = p.reshape(-1, j).cumsum(0).ravel()[:m + 1]
+            if c[m] > 1e250:                   # c grows with the index, so c[m] is the largest
+                scale += math.log(c[m])
+                c /= c[m]
+        return math.log(c[m]) + scale
+
+    def _sbm_dl(grp, nbrs, deg, dc):
+        """Peixoto's microcanonical description length in nats (Phys. Rev. E 95, 012317, 2017) of a
+        simple graph's partition: -ln P(A | e, b[, k]) - ln P(k | e, b) - ln P(e) - ln P(b), with the
+        uniform partition and edge-count priors and, degree-corrected, the degree prior through the
+        degree histograms ("distributed"). Lower is better, and plain and degree-corrected fits compare."""
+        import numpy as np
+        from math import lgamma, log
+        lf = lambda x: lgamma(x + 1)                          # noqa: E731
+        lb = lambda a, b: lf(a) - lf(b) - lf(a - b)           # noqa: E731
+        _labels, grp = np.unique(grp, return_inverse=True)
+        B, N = int(grp.max()) + 1, len(grp)
+        M, nr, kr = _counts(grp, nbrs, deg, B)               # M[r, s] = e_rs; M[r, r] = e_rr = 2 m_rr
+        E = deg.sum() / 2
+        S = lf(N) - sum(lf(x) for x in nr) + lb(N - 1, B - 1) + log(N)       # the partition
+        S += lb(B * (B + 1) / 2 + E - 1, E)                                    # the edge counts
+        S -= sum(lf(x) for x in M[np.triu_indices(B, 1)])
+        S -= sum(x * log(2) + lf(x) for x in np.diag(M) / 2)                  # e_rr!! = 2^m_rr m_rr!
+        if not dc:
+            return S + float(sum(e * log(x) for e, x in zip(kr, nr) if e))
+        S += sum(lf(x) for x in kr) - sum(lf(x) for x in deg)
+        for r in range(B):
+            _v, eta = np.unique(deg[grp == r], return_counts=True)
+            S += _log_partitions(kr[r], nr[r]) + lf(nr[r]) - sum(lf(c) for c in eta)
+        return S
+
     def _sbm_vem(A, grp, k, iters=200):
         """Variational EM for the Bernoulli block model (Daudin, Picard and Robin 2008) from the
         partition grp: (membership probabilities tau, group shares alpha, block probabilities Pi,
@@ -816,11 +859,14 @@ def install(session):
 
         Arguments:
             count            how many groups. None chooses the number too, by
-                             minimum description length (Peixoto 2013): the
-                             fit plus the cost of describing the model, so
-                             more groups must earn their place; it tries 1 to
-                             sqrt(n) (at most 12), printing each one's
-                             description length (lower is better)
+                             minimum description length (Peixoto 2017, the
+                             microcanonical model, in nats as graph-tool's
+                             state.entropy()): the fit plus the cost of
+                             describing the model, so more groups must earn
+                             their place; it tries 1 to sqrt(n) (at most 12),
+                             printing each one's description length (lower is
+                             better; plain and degree-corrected compare, and
+                             the result's .dl holds it)
             degreeCorrected  true allows hubs and small nodes in the same
                              group; the plain model (false) tends to put hubs
                              in one group and everyone else in another, as on
@@ -920,12 +966,6 @@ def install(session):
                     best = (L, grp.copy())
             return best
 
-        def description_length(L, k):
-            # Peixoto (2013): fit (-L/2, constants dropped) + the model, E h(k(k+1)/2E) + n ln k
-            E = max(deg.sum() / 2, 1)
-            x = k * (k + 1) / (2 * E)
-            return -L / (2 if dc else 1) + E * ((1 + x) * np.log(1 + x) - x * np.log(x)) + n * np.log(k)
-
         A = np.zeros((n, n))
         for i, ns in enumerate(nbrs):
             A[i, ns] = 1
@@ -945,14 +985,14 @@ def install(session):
             tries = []
             for k in range(1, min(12, max(2, int(np.sqrt(n)))) + 1):
                 L, grp, tau, icl = polish(k, *fit(k, [spectral(k)] if k > 1 else ()))
-                tries.append((description_length(L, k), k, L, grp, tau, icl))
+                tries.append((_sbm_dl(grp, nbrs, deg, dc), k, L, grp, tau, icl))
             dl, k, L, grp, tau, icl = min(tries, key=lambda t: t[0])
             print(f"sbmClusters: {k} group{'s' * (k != 1)} by minimum description length (" +
                   ", ".join(f"{t[1]}: {t[0]:.1f}" for t in tries) + ")" +
                   ("" if dc else "; ICL (higher is better): " + ", ".join(f"{t[1]}: {t[5]:.1f}" for t in tries)))
         else:
             k = int(count)
-            L, grp, tau, icl = polish(k, *fit(k))
+            L, grp, tau, icl = polish(k, *fit(k, [spectral(k)] if k > 1 else ()))
         members = [[nodes[i] for i in range(n) if grp[i] == r] for r in range(k)]
         out = store_partition(g(), members, name, "group")
         fld = g().node_schema[str(getattr(name, "name", name))]
@@ -962,6 +1002,7 @@ def install(session):
         nr = H.sum(0)
         E = H.T @ A @ H
         object.__setattr__(out, "loglik", round(L, 4))
+        object.__setattr__(out, "dl", round(_sbm_dl(grp, nbrs, deg, dc), 4))
         object.__setattr__(out, "sizes", (nr / n).tolist())
         object.__setattr__(out, "pi", (E / np.maximum(np.outer(nr, nr) - np.diag(nr), 1)).tolist())
         object.__setattr__(out, "memberships", None)

@@ -670,7 +670,7 @@ def install(session):
         Arguments:
             analysis  a command or computed field (pagerank, betweenness,
                       louvainClusters) or any function of no arguments
-                      (lambda: pagerank(damping=0.9))
+                      (lambda: louvainClusters(seed=1))
             states    a state name or list of names (default: all saved states
                       except slides)"""
         if isinstance(analysis, Field):                  # a computed field (pagerank): read it, so it is recomputed

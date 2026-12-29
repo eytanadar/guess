@@ -13,10 +13,11 @@ editing the graph):
     bridging_coef           Hwang's bridging coefficient
     bridging                betweenness x bridging_coef (bridging centrality)
     wclustering             weighted clustering coefficient (edge weights)
+    bclustering             Barrat's weighted clustering coefficient (edge weights)
 
 Commands: weightedBridging, cliques, mds, geoVectors, kBrace, castField,
 readNames, copyColors, makeWattsStrogatz, makeBarabasiAlbertAging,
-makeGeometricRandom, makePowerlawCluster, evaluateLinks.
+makeGeometricRandom, makePowerlawCluster, makeDuplicationDivergence, evaluateLinks.
 """
 import math
 import random
@@ -229,6 +230,14 @@ def _wclustering(graph):
     return {v: float(c) for v, c in nx.clustering(G, weight="weight").items()}
 
 
+def _bclustering(graph):
+    # Barrat et al. (2004): sum over triangles at i of (w_ij + w_ih) / 2, over s_i (k_i - 1)
+    I = igr.IG(graph, directed=False)
+    I.G.es["weight"] = [_wclustering_weight(sum(_wclustering_weight(e._vals.get("weight", 1.0)) for e in es))
+                        for es in I.pairs]
+    return I.node_values(I.G.transitivity_local_undirected(mode="zero", weights="weight"))
+
+
 LAZY = {
     "katz": _katz,
     "domain_prestige": _domain_prestige,
@@ -237,6 +246,7 @@ LAZY = {
     "bridging_coef": _bridging_coef,
     "bridging": _bridging,
     "wclustering": _wclustering,
+    "bclustering": _bclustering,
 }
 
 
@@ -244,7 +254,8 @@ LAZY = {
 # link prediction scores (shared with evaluateLinks)
 # --------------------------------------------------------------------------
 
-METHODS = ("adamic_adar", "jaccard", "common", "resource")
+METHODS = ("adamic_adar", "jaccard", "common", "resource")        # "all": the shared-neighbour scores
+PA_LIMIT = 3000                         # "pa" scores every pair of nodes
 
 
 def attribute_groups(graph, fields, nodes, who):
@@ -262,14 +273,29 @@ def attribute_groups(graph, fields, nodes, who):
     return groups
 
 
-def link_scores(nbrs, method, groups=()):
+def link_scores(nbrs, method, groups=(), linked=False):
     """{(a, b): score} for unlinked pairs a < b sharing an item; nbrs is a list
     of neighbor sets indexed 0..n-1, and each neighbor is an item shared by
     the nodes it links to. groups adds more items (attribute_groups), scored
-    the same way, so adamic_adar sums 1/log(how many share it) over both."""
+    the same way, so adamic_adar sums 1/log(how many share it) over both.
+    "pa" (preferential attachment) scores every pair: degree times degree.
+    linked=true scores linked pairs too."""
     m = str(method).lower()
-    if m not in METHODS:
-        raise GuessError('method should be "adamic_adar", "jaccard", "common" or "resource"')
+    if m not in METHODS + ("pa",):
+        raise GuessError('method should be "adamic_adar", "jaccard", "common", "resource" or "pa"')
+    if m == "pa":
+        if groups:
+            raise GuessError('fields= doesn\'t apply to method="pa"')
+        n = len(nbrs)
+        # shortcut: a dict entry per pair (~150 bytes), so n is capped; count pairs from sorted degrees to lift it
+        if n > PA_LIMIT:
+            raise GuessError(f'method="pa" scores every pair of nodes, too many for {n} nodes (at most {PA_LIMIT})')
+        d = np.array([len(ns) for ns in nbrs], float)
+        a, b = np.triu_indices(n, 1)
+        s = d[a] * d[b]
+        keep = s > 0
+        return {(i, j): v for i, j, v in zip(a[keep].tolist(), b[keep].tolist(), s[keep].tolist())
+                if linked or j not in nbrs[i]}
     scores = {}
     # shortcut: an item shared by s nodes costs s*s/2 steps, slow for a common value on 10k+ nodes
     for ns in list(nbrs) + list(groups):
@@ -280,7 +306,7 @@ def link_scores(nbrs, method, groups=()):
         ns = sorted(ns)
         for i, a in enumerate(ns):
             for b in ns[i + 1:]:
-                if b not in nbrs[a]:
+                if linked or b not in nbrs[a]:
                     scores[(a, b)] = scores.get((a, b), 0.0) + inc
     if m == "jaccard":
         mine = [set() for _ in nbrs]
@@ -293,12 +319,16 @@ def link_scores(nbrs, method, groups=()):
 
 def holdout(g, methods, hide, seed, fields=None):
     """Hide a share of g's edges, score the unlinked pairs from the rest with each
-    method: ({method: {"precision", "auc", "time"}}, edges hidden, edges)."""
+    method: ({method: {"precision", "auc", "time"}}, edges hidden, edges, the
+    hidden edges as a set)."""
     import time
     nodes = g._nodes_list()
     idx = {v: i for i, v in enumerate(nodes)}
-    pairs = sorted({(min(idx[e._n1], idx[e._n2]), max(idx[e._n1], idx[e._n2]))
-                    for e in g._edges_list() if e._n1 is not e._n2})
+    edge_of = {}
+    for e in g._edges_list():
+        if e._n1 is not e._n2:
+            edge_of.setdefault((min(idx[e._n1], idx[e._n2]), max(idx[e._n1], idx[e._n2])), e)
+    pairs = sorted(edge_of)
     hide = float(hide)
     if not 0 < hide < 1:
         raise GuessError("evaluateLinks: hide should be between 0 and 1, e.g. 0.1")
@@ -330,7 +360,7 @@ def holdout(g, methods, hide, seed, fields=None):
         trials = k * (len(neg) + zeros)
         results[m] = {"precision": precision, "auc": wins / trials if trials else None,
                       "time": time.perf_counter() - t0}
-    return results, k, len(pairs)
+    return results, k, len(pairs), GSet([edge_of[p] for p in sorted(hidden)], "hidden edges")
 
 
 # --------------------------------------------------------------------------
@@ -1076,6 +1106,28 @@ def install(session):
             raise GuessError("makePowerlawCluster: p should be between 0 and 1")
         make_from(nx.powerlaw_cluster_graph(n, m, p, seed=seed), "makePowerlawCluster")
 
+    @cmd
+    def makeDuplicationDivergence(n, p, seed=0):
+        """Grows a network by duplication and divergence (Ispolatov et al.
+        2005; networkx's duplication_divergence_graph), a model of gene
+        duplication in protein networks: from two linked nodes, a random node
+        is copied and the copy keeps each of its links with chance p; a copy
+        that keeps none is dropped. Low p gives hubs and many small degrees.
+
+        Arguments:
+            n     how many nodes
+            p     the chance a copy keeps each link, above 0 and at most 1
+            seed  random seed (the same seed gives the same graph)
+
+        Example: makeDuplicationDivergence(500, 0.4)"""
+        nx = _nx()
+        n, p = int(n), float(p)
+        if n < 2:
+            raise GuessError("makeDuplicationDivergence: n should be at least 2")
+        if not 0 < p <= 1:
+            raise GuessError("makeDuplicationDivergence: p should be above 0 and at most 1")
+        make_from(nx.duplication_divergence_graph(n, p, seed=seed), "makeDuplicationDivergence")
+
     # ---- link prediction evaluation --------------------------------------------------
     @cmd
     def evaluateLinks(method="adamic_adar", hide=0.1, seed=0, show=True, fields=None):
@@ -1084,11 +1136,13 @@ def install(session):
         (of the top-scored pairs, as many as were hidden, how many are hidden
         edges) and AUC (how often a hidden edge outscores a pair that was never
         linked; 0.5 is chance). The graph isn't changed. Returns {"precision",
-        "auc"}, or one such dict per method for "all".
+        "auc", "hidden"}, or one such dict per method for "all"; "hidden" is
+        the set of hidden edges, for scoring the split yourself (remove them,
+        then predictLinks(pairs=...)).
 
         Arguments:
-            method  as in predictLinks: "adamic_adar", "jaccard", "common" or
-                    "resource"; "all" compares them
+            method  as in predictLinks: "adamic_adar", "jaccard", "common",
+                    "resource" or "pa"; "all" compares the first four
             hide    share of the edges to hide, 0 to 1
             seed    random seed for choosing the hidden edges
             show    true prints the results
@@ -1097,8 +1151,8 @@ def install(session):
 
         Example: evaluateLinks(fields=[dept]) shows whether the attributes help"""
         methods = METHODS if str(method).lower() == "all" else (str(method).lower(),)
-        results, k, total = holdout(gr(), methods, hide, seed, fields)
-        results = {m: {"precision": r["precision"], "auc": r["auc"]} for m, r in results.items()}
+        results, k, total, hidden = holdout(gr(), methods, hide, seed, fields)
+        results = {m: {"precision": r["precision"], "auc": r["auc"], "hidden": hidden} for m, r in results.items()}
         if show:
             print(f"hid {k} of {total} edges")
             from .outformats import run_link

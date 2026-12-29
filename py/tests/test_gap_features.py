@@ -336,8 +336,7 @@ def test_configuration_model_and_expected_degree():
     assert s.run(f"r = makeConfigurationModel({ks}, seed=3)"), s.rec.of("error")
     # every stub is used: degrees match exactly (a self-loop counts 2)
     assert ev(s, "sorted(n.stubs for n in g.nodes)") == sorted(ks)
-    # GUESS's degree counts a self-loop once; the book's k counts it twice
-    assert ev(s, "sum(n.degree for n in g.nodes)") + ev(s, "r")["selfloops"] == sum(ks)
+    assert ev(s, "sum(n.degree for n in g.nodes)") == sum(ks)
     assert ev(s, "len(g.edges)") == sum(ks) // 2
     assert set(ev(s, "r")) == {"selfloops", "multiedges"}
     assert s.run("makeSample('karate')\nk0 = sorted(n.degree for n in g.nodes)\nmakeConfigurationModel(degree, simple=true)")

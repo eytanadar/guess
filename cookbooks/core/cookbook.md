@@ -700,6 +700,10 @@ use them:
 | `constraint`, `effsize` | spans structural holes (Burt): low constraint = broker |
 | `coreness` | sits in a deep k-core |
 
+These ignore edge weights, as networkx does; a `w` in front reads the
+`weight` field instead: `wbetweenness`, `wcloseness`, `weigenvector`,
+`wpagerank`, `whub`, `wauthority` (and `strength` for degree).
+
 **Pitfalls.** Centralities disagree, and the disagreement is informative: a
 node with low degree but high betweenness is a bridge between groups. Don't
 report "the most central" node without saying which measure.

@@ -4,7 +4,8 @@ Gephi "Statistics" and "Filters" panels as Gython commands and fields.
 Node fields computed on first use (like betweenness; ``recompute(...)`` after
 editing the graph):
 
-    pagerank, hub, authority, eigenvector     link analysis (numpy; no scipy)
+    pagerank, hub, authority, eigenvector     link analysis (numpy; no scipy), edge weights ignored
+    wpagerank, whub, wauthority, weigenvector the same reading the weight field
     closeness, harmonic, eccentricity         hop distances, ignoring direction
     clustering, triangles, coreness           local structure
     strength, instrength, outstrength         weighted degree (sum of weights; in/out follow direction)
@@ -27,7 +28,7 @@ import numpy as np
 from . import colors, igr
 from .algorithms import _betweenness_edges, _betweenness_nodes, _nx, to_networkx
 from .provenance import describe, sparkline
-from .model import EDGE, INT, NODE, Edge, Field, GSet, GuessError, Node, density_of, elements_of
+from .model import EDGE, INT, NODE, Edge, Field, GSet, GuessError, Node, degree_of, density_of, elements_of
 
 # --------------------------------------------------------------------------
 # arrays
@@ -39,9 +40,9 @@ def _plural(word):
     """community -> communities, cluster -> clusters."""
     return word[:-1] + "ies" if word.endswith("y") and word[-2:-1] not in "aeiou" else word + "s"
 
-def _arrays(graph, directed=None):
+def _arrays(graph, directed=None, weighted=True):
     """(nodes, src, dst, weight, directed?) with undirected edges doubled when
-    the graph is treated as directed; self-loops dropped."""
+    the graph is treated as directed; self-loops dropped; weights all 1 unless weighted."""
     nodes = graph._nodes_list()
     idx = {n._id: i for i, n in enumerate(nodes)}
     edges = [e for e in graph._edges_list() if e._n1 is not e._n2]
@@ -50,7 +51,7 @@ def _arrays(graph, directed=None):
     s, t, w = [], [], []
     for e in edges:
         a, b = idx[e._n1._id], idx[e._n2._id]
-        wt = _weight(e)
+        wt = _weight(e) if weighted else 1.0
         s.append(a); t.append(b); w.append(wt)
         if not directed or not e._directed:
             s.append(b); t.append(a); w.append(wt)
@@ -76,8 +77,8 @@ def _power(step, n, tol=1e-10, max_iter=1000):
     return x
 
 
-def _pagerank(graph, alpha=0.85):
-    nodes, s, t, w, _d = _arrays(graph)
+def _pagerank(graph, alpha=0.85, weighted=False):
+    nodes, s, t, w, _d = _arrays(graph, weighted=weighted)
     n = len(nodes)
     if n == 0:
         return {}
@@ -93,8 +94,8 @@ def _pagerank(graph, alpha=0.85):
     return dict(zip(nodes, _power(step, n).tolist()))
 
 
-def _hits(graph):
-    nodes, s, t, w, _d = _arrays(graph)
+def _hits(graph, weighted=False):
+    nodes, s, t, w, _d = _arrays(graph, weighted=weighted)
     n = len(nodes)
     if n == 0:
         return {}, {}
@@ -114,10 +115,10 @@ def _hits(graph):
     return dict(zip(nodes, h.tolist())), dict(zip(nodes, a.tolist()))
 
 
-def _eigenvector(graph):
+def _eigenvector(graph, weighted=False):
     """Eigenvector centrality (in-links for directed graphs), as networkx's
     eigenvector_centrality: power iteration on A^T + I, unit length."""
-    nodes, s, t, w, _d = _arrays(graph)
+    nodes, s, t, w, _d = _arrays(graph, weighted=weighted)
     n = len(nodes)
     if n == 0:
         return {}
@@ -393,7 +394,7 @@ def _components(graph, strong=False):
 def _degrank(graph):
     """Degree rank (JUNG DegreeDistributionRanker): each node's share of all
     edge ends, so the values sum to 1."""
-    deg = {n: len(n._inc) for n in graph._nodes_list()}
+    deg = {n: degree_of(n) for n in graph._nodes_list()}
     total = sum(deg.values()) or 1
     return {n: d / total for n, d in deg.items()}
 
@@ -440,6 +441,10 @@ LAZY = {
     "hub": lambda g: _hits(g)[0],
     "authority": lambda g: _hits(g)[1],
     "eigenvector": _eigenvector,
+    "wpagerank": lambda g: _pagerank(g, weighted=True),
+    "whub": lambda g: _hits(g, weighted=True)[0],
+    "wauthority": lambda g: _hits(g, weighted=True)[1],
+    "weigenvector": lambda g: _eigenvector(g, weighted=True),
     "closeness": _closeness,
     "harmonic": _harmonic,
     "eccentricity": _eccentricity,
@@ -679,11 +684,39 @@ def install(session):
         return int(ecc.max()) if len(ecc) else 0
 
     @cmd
-    def radius():
-        """The smallest eccentricity among nodes with at least one neighbor."""
-        _n, ecc, _r, _t = dist()
+    def radius(directed=False):
+        """The smallest eccentricity among nodes with at least one neighbor.
+
+        Arguments:
+            directed  true uses each node's out-eccentricity (outEccentricity,
+                      networkx's radius of a directed graph); default: ignore
+                      direction"""
+        ecc = np.array(list(outEccentricity(None).values()), np.int64) if directed else dist()[1]
         ecc = ecc[ecc > 0]
         return int(ecc.min()) if len(ecc) else 0
+
+    @cmd
+    def outEccentricity(name="out_eccentricity"):
+        """Each node's out-eccentricity: the most hops it takes to reach a node
+        it can reach, following edge direction (networkx's eccentricity of a
+        directed graph; the eccentricity field ignores direction). Undirected
+        edges go both ways; unreachable nodes are left out, so take it on a
+        strongly connected graph to match networkx. Stored in a node field
+        and returned.
+
+        Arguments:
+            name  the node field to store it in (None: return a dict, store
+                  nothing)
+
+        Example: outEccentricity() >> color"""
+        I = igr.IG(g, directed=None)
+        vals = dict(zip(I.nodes, (int(x) for x in I.G.eccentricity(mode="out"))))
+        if name is None:
+            return vals
+        f = g.addNodeField(str(getattr(name, "name", name)), INT, 0)
+        for v, x in vals.items():
+            f.set(v, x)
+        return f
 
     @cmd
     def averagePathLength(directed=False, weight=None, samples=None, seed=0):
@@ -819,17 +852,22 @@ def install(session):
         return f
 
     @cmd
-    def degreeDistribution(field="degree", cumulative=False):
+    def degreeDistribution(field="degree", cumulative=False, bins=None):
         """The share of nodes with each degree, as a list: p[k] for k = 0 up
         to the largest degree (R's degree_distribution; plotFrequency draws
-        it). A self-loop adds 1 to GUESS's degree, 2 to R's.
+        it). A self-loop adds 2 to the degree, as in R.
 
         Arguments:
             field       a node field of whole numbers: degree, indegree,
                         outdegree or your own
             cumulative  true gives the share with at least k instead
+            bins        a number of log-spaced bins from 1 to the largest
+                        degree + 1: returns {"bins": their edges, "density":
+                        the density in each}, as numpy.histogram(k,
+                        numpy.logspace(0, log10(kmax + 1), bins + 1),
+                        density=True) gives them (degree 0 is left out)
 
-        Example: degreeDistribution()[:6]"""
+        Example: degreeDistribution(bins=15)["density"]"""
         from .model import as_field
         f = as_field(g, field, "degreeDistribution", (NODE,))
         ks = [f.get(n) for n in g._nodes_list()]
@@ -837,6 +875,14 @@ def install(session):
             return []
         if any(not isinstance(k, (int, float)) or isinstance(k, bool) or k < 0 or k != int(k) for k in ks):
             raise GuessError(f"degreeDistribution: {f.name} should hold whole numbers of at least 0")
+        if bins is not None:
+            if cumulative:
+                raise GuessError("degreeDistribution: bins= gives densities, not a cumulative share")
+            if int(bins) < 1:
+                raise GuessError("degreeDistribution: bins should be 1 or more")
+            edges = np.logspace(0, np.log10(max(ks) + 1), int(bins) + 1)
+            dens = np.histogram(ks, edges, density=True)[0]
+            return {"bins": edges.tolist(), "density": np.nan_to_num(dens).tolist()}
         p = np.bincount(np.array(ks, np.int64)) / len(ks)
         return (p[::-1].cumsum()[::-1] if cumulative else p).tolist()
 
@@ -904,7 +950,7 @@ def install(session):
             f"edges            {ne}" + (f" ({directed} directed)" if directed else ""),
             f"density          {density_of(g._edges_list(), nn):.4f}",
             f"average degree   {(2 * ne / nn if nn else 0):.3f}",
-            f"degrees          {sparkline([len(n._inc) for n in g._nodes_list()])} (0 to {max((len(n._inc) for n in g._nodes_list()), default=0)})",
+            f"degrees          {sparkline([degree_of(n) for n in g._nodes_list()])} (0 to {max((degree_of(n) for n in g._nodes_list()), default=0)})",
             f"components       {ncomp} (largest {giant} nodes)",
             f"diameter         {int(ecc.max()) if nn else 0}",
             f"avg path length  {(float(total.sum()) / reach.sum() if reach.sum() else 0):.3f}",

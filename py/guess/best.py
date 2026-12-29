@@ -10,7 +10,7 @@ import time
 import numpy as np
 
 from . import igr
-from .model import DEADLINE, GuessError, TimeLimitReached
+from .model import DEADLINE, DOUBLE, GuessError, TimeLimitReached
 from .structure import compare_partitions
 
 
@@ -345,8 +345,9 @@ def weights_differ(gr, wname="weight"):
 
 
 def default_backbones(gr, wname="weight"):
-    """What bestBackbone() tries: every backbone, and threshold only when the weights differ."""
-    return [x for x in BACKBONES if weights_differ(gr, wname) or x != "threshold"]
+    """What bestBackbone() tries: every backbone but marginal (for counts only), and threshold only when the
+    weights differ."""
+    return [x for x in BACKBONES if (weights_differ(gr, wname) or x != "threshold") and x != "marginal"]
 
 
 def menu_choices(session, cmd):
@@ -531,11 +532,70 @@ def fit_models(n, pairs, which):
 
 BACKBONE_MEASURES = {"edges": False, "weight": True, "nodes": True, "giant": True,
                      "strength": True, "communities": True}
-BACKBONES = ["disparity", "noise", "threshold", "strongest", "quadrilateral", "spanning", "pathfinder"]
+BACKBONES = ["disparity", "noise", "marginal", "threshold", "strongest", "quadrilateral", "spanning", "pathfinder"]
+PVALUE_BACKBONES = ("disparity", "marginal")
 
 
-def backbone_mask(method, n, pairs, w, keep):
-    """Which of the pairs a backbone keeps. Ranked methods keep the top `keep` share."""
+def binomial_upper(k, n, p):
+    """P(X >= k) for X ~ Binomial(n, p), elementwise: the regularized incomplete
+    beta I_p(k, n - k + 1), by its continued fraction (DLMF 8.17.22) with
+    Lentz's method, run on every element at once."""
+    k, n, p = (np.asarray(v, float) for v in np.broadcast_arrays(k, n, p))
+    out = np.where(k <= 0, 1.0, 0.0)
+    ok = (k > 0) & (k <= n) & (p > 0)
+    out[ok & (p >= 1)] = 1.0
+    ok &= p < 1
+    a, b, x = k[ok], n[ok] - k[ok] + 1, p[ok]
+    flip = x >= (a + 1) / (a + b + 2)            # the fraction converges fast only below the mean
+    a, b, x = np.where(flip, b, a), np.where(flip, a, b), np.where(flip, 1 - x, x)
+    lg = np.vectorize(math.lgamma, otypes=[float])
+    front = np.exp(lg(a + b) - lg(a) - lg(b) + a * np.log(x) + b * np.log1p(-x)) / a
+    tiny = 1e-300
+    c = np.ones_like(x)
+    d = 1 - (a + b) * x / (a + 1)
+    d = 1 / np.where(np.abs(d) < tiny, tiny, d)
+    h = d.copy()
+    live = np.ones(len(x), bool)
+    for m in range(1, 100000):
+        i = np.flatnonzero(live)
+        if not len(i):
+            break
+        ai, bi, xi = a[i], b[i], x[i]
+        for num in (m * (bi - m) * xi / ((ai + 2 * m - 1) * (ai + 2 * m)),
+                    -(ai + m) * (ai + bi + m) * xi / ((ai + 2 * m) * (ai + 2 * m + 1))):
+            di = 1 + num * d[i]
+            di = 1 / np.where(np.abs(di) < tiny, tiny, di)
+            ci = 1 + num / c[i]
+            ci = np.where(np.abs(ci) < tiny, tiny, ci)
+            d[i], c[i] = di, ci
+            h[i] *= di * ci
+        live[i] = np.abs(d[i] * c[i] - 1) > 1e-12
+    val = np.clip(front * h, 0, 1)
+    out[ok] = np.where(flip, 1 - val, val)
+    return out
+
+
+def backbone_pvalues(method, n, pairs, w):
+    """Each pair's p-value under the method's null model (small: the edge stands out)."""
+    a, b = pairs[:, 0], pairs[:, 1]
+    s = np.bincount(a, w, n) + np.bincount(b, w, n)
+    if method == "disparity":                  # Serrano et al. 2009: the p-value at the edge's stronger end
+        k = np.bincount(pairs.ravel(), minlength=n)
+
+        def alpha(x):
+            p = w / np.maximum(s[x], 1e-300)
+            return np.where(k[x] > 1, (1 - p) ** (k[x] - 1), 1.0)
+        return np.minimum(alpha(a), alpha(b))
+    # Dianati 2016: weights are counts of T = sum w independent draws, each landing on the pair
+    # with probability s_i s_j / 2T^2; the p-value is the chance of w or more
+    wi = np.rint(w)
+    T = wi.sum()
+    return binomial_upper(wi, T, np.minimum(s[a] * s[b] / (2 * T * T), 1.0))
+
+
+def backbone_mask(method, n, pairs, w, keep, alpha=None):
+    """Which of the pairs a backbone keeps. Ranked methods keep the top `keep` share;
+    with alpha, disparity and marginal keep the edges significant at that level."""
     from .stresslayouts import backbone as quad, union_of_max_spanning_trees
     m = len(pairs)
     a, b = pairs[:, 0], pairs[:, 1]
@@ -563,11 +623,11 @@ def backbone_mask(method, n, pairs, w, keep):
         return mask
     if method == "threshold":
         score = w.copy()
-    elif method == "disparity":                # Serrano et al. 2009: the edge's p-value at its stronger end
-        def alpha(x):
-            p = w / np.maximum(s[x], 1e-300)
-            return np.where(k[x] > 1, (1 - p) ** (k[x] - 1), 1.0)
-        score = -np.minimum(alpha(a), alpha(b))
+    elif method in PVALUE_BACKBONES:
+        pv = backbone_pvalues(method, n, pairs, w)
+        if alpha is not None:                  # Serrano keeps p < alpha, Dianati p <= alpha
+            return pv < alpha if method == "disparity" else pv <= alpha
+        score = -pv
     elif method == "noise":                    # after Coscia & Neffke 2017: (w - expected) / sd, binomial null
         T = s.sum() / 2
         p = s[a] * s[b] / (4 * T * T)
@@ -855,7 +915,7 @@ def install(session):
 
         Arguments:
             methods  a list of predictLinks methods (default: "adamic_adar",
-                     "jaccard", "common", "resource")
+                     "jaccard", "common", "resource"; "pa" also works)
             hide     the share of edges hidden in each round (0 to 1)
             folds    how many rounds to run
             weights  how much each measure counts, as in bestLayout, or a
@@ -875,9 +935,9 @@ def install(session):
         from .measures import METHODS, holdout
         ms = list(METHODS) if methods is None else [methods] if isinstance(methods, str) else list(methods)
         ms = [str(m).lower() for m in ms]
-        bad = [m for m in ms if m not in METHODS]
+        bad = [m for m in ms if m not in METHODS + ("pa",)]
         if bad or not ms:
-            raise GuessError(f"bestLinks: methods are {', '.join(repr(m) for m in METHODS)}")
+            raise GuessError(f"bestLinks: methods are {', '.join(repr(m) for m in METHODS + ('pa',))}")
         wts = weights_for("bestLinks", weights, LINK_MEASURES)
         folds = max(1, int(folds))
         per = {m: {"auc": [], "precision": [], "time": 0.0} for m in ms}
@@ -1008,7 +1068,7 @@ def install(session):
         return table(session, rows, "model")
 
     @cmd
-    def bestBackbone(methods=None, keep=0.2, weight="weight", weights=None, apply=True, name="backbone"):
+    def bestBackbone(methods=None, keep=0.2, weight="weight", weights=None, apply=True, name="backbone", alpha=None):
         """Extract several backbones (the edges that matter most) and rank them
         by what they preserve. Direction is ignored and parallel edges are
         added up. Each backbone is kept as the edge field backbone_<method>
@@ -1025,12 +1085,22 @@ def install(session):
             apply    true copies the winner into the edge field name and shows
                      only its edges (showAll() brings the rest back)
             name     the edge field the winner is copied into
+            alpha    a significance level: disparity and marginal then keep
+                     every edge whose p-value is below it (marginal: at most
+                     it) instead of a share, and store the p-values in the
+                     edge fields pvalue_disparity and pvalue_marginal
 
         Methods:
           disparity      edges carrying an unusual share of a node's strength
-                         (Serrano et al. 2009)
+                         (Serrano et al. 2009): p = (1 - w/s)^(k - 1) at the
+                         end where it is smallest
           noise          weight beyond what the ends' strengths predict, in
                          standard deviations (after Coscia & Neffke 2017)
+          marginal       the marginal likelihood filter (Dianati 2016), for
+                         weights that count something: p = the chance of w or
+                         more of the T = total weight draws landing on the
+                         pair, each with probability s_i s_j / 2T^2 (weights
+                         rounded to whole numbers; tried only when named)
           threshold      the heaviest edges
           strongest      each edge's best rank among either end's edges
                          (as keepStrongest)
@@ -1057,6 +1127,8 @@ def install(session):
         keep = float(keep)
         if not 0 < keep <= 1:
             raise GuessError("bestBackbone: keep= is a share of the edges, between 0 and 1")
+        if alpha is not None and not 0 <= float(alpha) <= 1:
+            raise GuessError("bestBackbone: alpha= is a significance level, between 0 and 1")
         wts = weights_for("bestBackbone", weights, BACKBONE_MEASURES, set() if weighted else {"weight"})
         nodes, pairs, w, members = _undirected(gr, wname if weighted else None)
         n, m = len(nodes), len(pairs)
@@ -1071,10 +1143,15 @@ def install(session):
             check_time()
             t0 = time.perf_counter()
             try:
-                mask = backbone_mask(str(meth), n, pairs, w, keep)
+                mask = backbone_mask(str(meth), n, pairs, w, keep, None if alpha is None else float(alpha))
             except GuessError as e:
                 rows.append({"method": str(meth), "error": str(e)})
                 continue
+            if alpha is not None and str(meth) in PVALUE_BACKBONES:
+                pf = gr.addEdgeField(f"pvalue_{meth}", DOUBLE, None)
+                for pv, es in zip(backbone_pvalues(str(meth), n, pairs, w).tolist(), members):
+                    for e in es:
+                        pf.set(e, pv)
             P, W = pairs[mask], w[mask]
             s = np.bincount(P[:, 0], W, n) + np.bincount(P[:, 1], W, n)
             deg = np.bincount(P.ravel(), minlength=n)

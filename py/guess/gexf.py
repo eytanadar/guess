@@ -11,6 +11,9 @@ CSV, as Gephi's spreadsheet importer reads it:
     become edge fields);
   - a node table with an Id column (plus Label and other columns);
   - an adjacency matrix (empty top-left cell, node names across and down);
+  - a two-mode incidence matrix (empty top-left cell, numbers in the body,
+    other names across than down, as Paul Revere's people by groups): an
+    edge per nonzero cell, and kind = "row" or "column";
   - an adjacency list (each row: a node followed by its neighbors).
 The delimiter (comma, semicolon, tab or bar) is detected.
 """
@@ -260,7 +263,7 @@ def _val(v):
 
 def _rows(text):
     text = text.lstrip("\ufeff")
-    lines = text.splitlines()
+    lines = re.split(r"\r\n?|\n", text)      # not splitlines(): U+2028/2029 and friends can be in names
     k = 0
     while k < len(lines) and (not lines[k].strip() or lines[k].lstrip().startswith(("#", "%"))):
         k += 1
@@ -324,6 +327,11 @@ def rows_kind(rows):
         return "edges", [["Source", "Target"] + rows[0][2:]] + rows[1:]
     if rows[0] and rows[0][0] == "" and len(rows[0]) == len(rows):
         return "matrix", rows
+    # shortcut: a square incidence matrix still reads as an adjacency matrix; add an option if one turns up
+    if rows[0] and rows[0][0] == "" and len(rows) > 2 and all(len(r) == len(head) for r in rows) \
+            and not set(rows[0][1:]) & {r[0] for r in rows[1:]} \
+            and all(_is_number(c) for r in rows[1:] for c in r[1:] if c):
+        return "incidence", rows
     # "1 2 1" or "alice bob 2" on every row, no header: source, target, weight (an edge list),
     # not node 1's neighbours 2 and 1; "RDD SFO {}": networkx's edge list with its data
     edges = len(rows[0]) >= 3 and edge_list(rows)
@@ -365,7 +373,7 @@ def choose_columns(rows, source=None, target=None, interaction=None, weight=None
     """Rename an edge table's columns as Cytoscape's import does: the columns
     holding the source and target nodes, the interaction type and the weight,
     each given by header name (any case) or number (0 = first). header=False:
-    the first row is data, and columns are named col1, col2, … . Other columns
+    the first row is data, and columns are named col0, col1, … (their numbers). Other columns
     already called Source/Target/Weight are renamed so they stay fields."""
     from .model import GuessError
     rows = [list(r) for r in rows]
@@ -373,7 +381,7 @@ def choose_columns(rows, source=None, target=None, interaction=None, weight=None
         return rows
     if not header:
         width = max(len(r) for r in rows)
-        rows.insert(0, [f"col{k + 1}" for k in range(width)])
+        rows.insert(0, [f"col{k}" for k in range(width)])
     head = rows[0]
     low = [h.lower() for h in head]
 
@@ -397,7 +405,7 @@ def choose_columns(rows, source=None, target=None, interaction=None, weight=None
             "Weight": index(weight, "weight"), "interaction": index(interaction, "interaction")}
     chosen = {k: v for k, v in want.items() if v is not None}
     if not chosen:
-        return rows if header else rows[1:]       # no col1, col2 header: it would be read as data
+        return rows if header else rows[1:]       # no col0, col1 header: it would be read as data
     taken = set(chosen.values())
     new = list(head)
     for k, h in enumerate(head):              # a column already called Source etc. that isn't chosen
@@ -527,6 +535,20 @@ def read_csv(graph, text, directed=False, rows=None, kind=None):
             if w and not (sym and order.get(b, -1) < order.get(a, -1)):
                 graph.addEdge(get(a), get(b), directed, weight=w)
                 ne += 1
+    elif kind == "incidence":
+        if "kind" not in graph.node_schema:
+            graph.addNodeField("kind", STRING, None)
+        cols = [get(name) for name in rows[0][1:]]
+        for c in cols:
+            c.kind = "column"
+        for r in rows[1:]:
+            a = get(r[0])
+            a.kind = "row"
+            for c, v in zip(cols, r[1:]):
+                w = float(v) if v else 0.0
+                if w:
+                    graph.addEdge(a, c, False, weight=w)
+                    ne += 1
     elif kind == "list":
         for r in rows:
             a = get(r[0])

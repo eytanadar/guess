@@ -214,7 +214,7 @@ def install(session):
             raise GuessError("centralization needs at least 3 nodes")
         x = np.array([float(f.get(v) or 0.0) for v in nodes])
         directed = any(e._directed for e in gr._edges_list())
-        if f.name == "eigenvector":
+        if f.name in ("eigenvector", "weigenvector"):
             x = x / ((x.max() if normalize == "igraph" else np.linalg.norm(x)) or 1.0)
         loops = normalize == "igraph"
         one_way = n * (n - 1) if loops else (n - 1) ** 2 if directed else (n - 1) * (n - 2)
@@ -227,7 +227,7 @@ def install(session):
                 # raw betweenness: the star center lies on all (n-1)(n-2)/2 pairs (twice that directed)
                 "betweenness": (n - 1) ** 2 * (n - 2) / (1 if directed else 2),
                 "closeness": (n - 1) * (n - 2) / (2 * n - 3),
-                "eigenvector": eigen,
+                "eigenvector": eigen, "weigenvector": eigen,
                 # T = total edge weight: sum(x) for in/out strength, sum(x)/2 for strength (each edge counts twice)
                 "instrength": (n - 1 if directed else (n - 2) / 2) * x.sum(),
                 "outstrength": (n - 1 if directed else (n - 2) / 2) * x.sum(),

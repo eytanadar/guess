@@ -462,16 +462,19 @@ def install(session):
         row and/or first column of names labels the nodes (otherwise n1, n2,
         ...). The diagonal is ignored. (makeFromCSV also reads a matrix whose
         top-left cell is empty and whose first row and column hold the
-        names.)
+        names.) A matrix in memory works too: a list of rows, a numpy array or
+        adjacencyMatrix()'s result (which brings its node names).
 
         Arguments:
-            filename   the matrix file to read
+            filename   the matrix file to read, or the matrix itself
             directed   true makes directed edges, false undirected ones
                        (default: undirected if the matrix is symmetric,
                        directed if not)
             threshold  cells not above this number make no edge
 
         Example: makeFromMatrix("matrix.csv")"""
+        if not isinstance(filename, str):
+            return from_rows(filename, directed, threshold)
         text = read(filename)
         delim = "\t" if "\t" in text else "," if "," in text else None
         if delim:
@@ -501,6 +504,22 @@ def install(session):
         except ValueError as ex:
             raise GuessError(f"{filename}: not a number ({ex})") from None
         labels = names if names and len(names) == n else row_names or [f"n{i + 1}" for i in range(n)]
+        build_matrix(M, labels, directed, threshold, f"from {os.path.basename(str(filename))} (matrix)")
+
+    def from_rows(matrix, directed, threshold):
+        labels = [v._name for v in matrix.nodes] if hasattr(matrix, "nodes") else None
+        M = getattr(matrix, "values", matrix)
+        try:
+            M = [[float(c) for c in r] for r in (M.tolist() if hasattr(M, "tolist") else M)]
+        except (TypeError, ValueError):
+            raise GuessError("makeFromMatrix: the matrix should hold numbers only") from None
+        n = len(M)
+        if not n or any(len(r) != n for r in M):
+            raise GuessError(f"makeFromMatrix: the matrix isn't square ({n} rows)")
+        build_matrix(M, labels or [f"n{i + 1}" for i in range(n)], directed, threshold, "(matrix)")
+
+    def build_matrix(M, labels, directed, threshold, where):
+        n = len(M)
         sym = all(M[i][j] == M[j][i] for i in range(n) for j in range(i))
         directed = (not sym) if directed is None else bool(directed)
         t = float(threshold)
@@ -517,8 +536,7 @@ def install(session):
                     gr.addEdge(nodes[i], nodes[j], directed, weight=M[i][j])
                     ne += 1
         layout()
-        note(f"loaded {n} nodes, {ne} {'directed' if directed else 'undirected'} edges "
-              f"from {os.path.basename(str(filename))} (matrix)")
+        note(f"loaded {n} nodes, {ne} {'directed' if directed else 'undirected'} edges {where}")
 
     @cmd
     def makeCompleteTree(depth=3, children=2):

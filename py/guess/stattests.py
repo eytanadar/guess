@@ -44,6 +44,30 @@ def roc_curve(scores, labels):
     return (np.r_[0.0, fp / max(fp[-1], 1)], np.r_[0.0, tp / max(tp[-1], 1)], np.r_[np.inf, s[last]])
 
 
+def average_precision(scores, labels):
+    """Area under the precision-recall curve as scikit-learn's
+    average_precision_score: the sum over thresholds of precision times the
+    rise in recall; tied scores make one step."""
+    s, y = np.asarray(scores, float), np.asarray(labels, bool)
+    order = np.argsort(-s, kind="stable")
+    s, y = s[order], y[order]
+    last = np.r_[np.nonzero(np.diff(s))[0], len(s) - 1]
+    tp = np.cumsum(y)[last]
+    return float((np.diff(np.r_[0, tp]) * tp / (last + 1)).sum() / max(tp[-1], 1))
+
+
+def precision_at(scores, labels, k):
+    """The share of positives among the k top scores, ties at the cut broken
+    at random (its expected value)."""
+    s, y = np.asarray(scores, float), np.asarray(labels, bool)
+    k = int(k)
+    if not 0 < k <= len(s):
+        raise GuessError(f"k should be between 1 and {len(s)}")
+    t = np.sort(s)[::-1][k - 1]
+    above, tied = s > t, s == t
+    return float((y[above].sum() + (k - above.sum()) * y[tied].mean()) / k)
+
+
 P_METHODS = ("BH", "bonferroni", "holm", "hochberg", "BY", "none")
 
 
@@ -240,12 +264,15 @@ def install(session):
         return dict(zip(els, out)) if els is not None else list(out)
 
     @cmd
-    def roc(scores, labels, plot=False, show=True):
+    def roc(scores, labels, plot=False, show=True, k=None):
         """How well a score separates two kinds of things: the ROC curve and
         its area (AUC, the chance that a positive scores above a negative;
         ties count half; 0.5 is chance). Use it for link prediction (a score
         per pair, 1 where there is an edge), a classifier, or a centrality
-        against a known group. Returns {"auc", "fpr", "tpr", "thresholds"}.
+        against a known group. Returns {"auc", "averagePrecision" (as
+        scikit-learn's average_precision_score), "fpr", "tpr", "thresholds"},
+        and "precision" ({k: the share of positives among the k top scores})
+        when k is given; ties at the k-th score count as broken at random.
 
         Arguments:
             scores  a numeric field, or a list of numbers
@@ -254,8 +281,9 @@ def install(session):
                     is a field, or a list of 0/1 in the order of scores
             plot    true draws the curve
             show    true prints the AUC
+            k       a number or a list of numbers for precision at k
 
-        Example: roc(betweenness, dept == 'dept1')"""
+        Example: roc(betweenness, dept == 'dept1', k=[5, 10])"""
         s, els = series(scores, "scores")
         members = [] if isinstance(labels, Field) else list(elements_of(labels))
         if isinstance(labels, Field) or members:
@@ -272,13 +300,18 @@ def install(session):
         s, y = s[keep], np.asarray(y, bool)[keep]
         a = auc(s, y)
         fpr, tpr, th = roc_curve(s, y)
+        ap = average_precision(s, y)
+        ks = [] if k is None else [k] if isinstance(k, (int, float)) else list(k)
+        prec = {int(x): precision_at(s, y, x) for x in ks}
         if show:
-            print(f"AUC {a:.4f} ({int(y.sum())} positive, {int((~y).sum())} negative)")
+            at = "".join(f", precision@{x} {v:.4f}" for x, v in prec.items())
+            print(f"AUC {a:.4f}, average precision {ap:.4f}{at} ({int(y.sum())} positive, {int((~y).sum())} negative)")
         if plot:
             session.ns["plotLine"]({"ROC": list(zip(fpr.tolist(), tpr.tolist())),
                                     "chance": [(0, 0), (1, 1)]}, title="ROC curve",
                                    xlabel="false positive rate", ylabel="true positive rate", dashed=["chance"])
-        return {"auc": a, "fpr": fpr.tolist(), "tpr": tpr.tolist(), "thresholds": th.tolist()}
+        out = {"auc": a, "averagePrecision": ap, "fpr": fpr.tolist(), "tpr": tpr.tolist(), "thresholds": th.tolist()}
+        return {**out, "precision": prec} if ks else out
 
     @cmd
     def adjustP(pvalues, method="BH"):

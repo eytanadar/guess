@@ -172,12 +172,12 @@ each other (degree assortativity, in a later recipe, puts a number on it).
 **You want** the usual centrality scores, with R's conventions in mind.
 
 ::: ingredients
-**Ingredients:** `karate.gdf` · `org-lawfirm.gdf` · `closeness`, `betweenness`, `eigenvector`, `hub`, `authority` · `edgeBetweenness`
+**Ingredients:** `karate.gdf` · `org-lawfirm.gdf` · `closeness`, `betweenness`, `weigenvector`, `hub`, `authority` · `edgeBetweenness`
 :::
 
 ```python
 makeFromGDF("karate.gdf")
-highest(betweenness, 3) >> table(degree, closeness, betweenness, eigenvector, digits=3)
+highest(betweenness, 3) >> table(degree, closeness, betweenness, weigenvector, digits=3)
 ```
 
 ```python
@@ -201,7 +201,9 @@ president and to the president's best-connected friends.
 Three conventions differ from R's, and they matter when comparing numbers.
 `closeness` is (n − 1) over the sum of distances, as R's sna package
 gives it; igraph's `closeness` leaves out the n − 1 (`m1`: 0.569 here,
-0.0172 in igraph), so the ranking is the same. `eigenvector` has length 1
+0.0172 in igraph), so the ranking is the same. `weigenvector` reads the
+tie weights, as igraph's `eigen_centrality` does when there are any
+(`eigenvector`, like networkx, ignores them), and has length 1
 where igraph scales the largest to 1, and `hub` and `authority` add up to
 1 and leave self-loops out (igraph's `hub_score` counts them). Edge
 betweenness is the last: R's `edge_betweenness(g)` reads a weight as a

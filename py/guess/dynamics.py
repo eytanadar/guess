@@ -3,9 +3,12 @@ A First Course in Network Science, chapter 7).
 
     voter(4)                           random opinions A-D, copied from neighbors until all agree
     voter(4, sync=false, unfriend=true)  ... and ties between disagreeing nodes are cut
+    ising(0.2)                         Glauber dynamics of the Ising model: spins +1/-1 follow their neighbors
+    schelling(2, empty=0.2)            Schelling's segregation: unhappy agents move to empty nodes
     simulateStates(start, rule)        any rule: a node's next state from its own and its neighbors'
 """
 import inspect
+import math
 import random
 from collections import Counter
 
@@ -78,6 +81,30 @@ def install(session):
             f.set(n, v)
         return f
 
+    def update_mode(sync, what):
+        if isinstance(sync, str):
+            if sync != "random":
+                raise GuessError(f'{what}: sync should be true, false or "random"')
+            return sync
+        return bool(sync)
+
+    def order_of(nodes, mode, rng):
+        """Who updates, one at a time, in a step: a random order, or N random picks."""
+        if mode == "random":
+            return [rng.choice(nodes) for _ in nodes]
+        order = nodes[:]
+        rng.shuffle(order)
+        return order
+
+    def neighbor_lists(gr, nodes):
+        """{node: [distinct neighbors]}, directions ignored, self-loops left out."""
+        adj = {n: set() for n in nodes}
+        for e in gr._edges_list():
+            if e._n1 is not e._n2:
+                adj[e._n1].add(e._n2)
+                adj[e._n2].add(e._n1)
+        return {n: sorted(adj[n], key=lambda m: m._id) for n in nodes}
+
     def chart(hist, title):
         n = max(1, len(hist[0]))
         counts = [Counter(s.values()) for s in hist]
@@ -87,7 +114,7 @@ def install(session):
                                title=title, xlabel="step", ylabel="share of nodes", yrange=(0, 1))
 
     @cmd
-    def voter(opinions=4, sync=True, steps=100, unfriend=False, seed=0, name="opinion", show=True):
+    def voter(opinions=4, sync=True, steps=100, unfriend=False, noise=0, seed=0, name="opinion", show=True):
         """The voter model: at each step every node copies the opinion of a
         neighbor picked at random, until everyone agrees (consensus) or
         `steps` steps have run. Edge directions are ignored; nodes with no
@@ -98,17 +125,24 @@ def install(session):
         With unfriend=true (the adaptive voter model) a node, after copying,
         looks at another random neighbor and cuts its ties to it if they
         disagree; this removes edges from the graph (saveState first, or
-        undo).
+        undo). With noise (the noisy voter model) a node sometimes ignores
+        its neighbors and picks one of the starting opinions at random;
+        consensus then never lasts, so all `steps` steps run.
 
         Arguments:
             opinions  how many opinions to hand out at random ("A", "B", ...),
                       or a node field or {node: opinion} of starting opinions
             sync      true updates every node at once from the last step's
                       opinions; false updates them one at a time in a random
-                      order, each seeing the changes made before it
+                      order, each seeing the changes made before it; "random"
+                      makes a step N updates of a node picked at random (one
+                      listener at a time, so some nodes get two turns and
+                      some none)
             steps     the most steps to run
             unfriend  true cuts ties between disagreeing neighbors (needs
-                      sync=false)
+                      sync=false or "random")
+            noise     the chance per update that a node picks a random
+                      opinion instead of copying a neighbor
             seed      random seed
             name      the node field for the opinions
             show      false skips the summary line and the chart
@@ -118,7 +152,8 @@ def install(session):
         nodes = gr._nodes_list()
         if not nodes:
             raise GuessError("voter needs a graph with nodes")
-        if unfriend and sync:
+        mode = update_mode(sync, "voter")
+        if unfriend and mode is True:
             raise GuessError("voter: unfriend=true updates one node at a time; add sync=false")
         rng = random.Random(seed)
         if isinstance(opinions, int) and not isinstance(opinions, bool):
@@ -133,31 +168,167 @@ def install(session):
             if a is not b:
                 adj[a].setdefault(b, []).append(e)
                 adj[b].setdefault(a, []).append(e)
+        pool, noise = sorted(set(st.values()), key=str), float(noise)
+
+        def listen(n, src):
+            if noise and rng.random() < noise:
+                return rng.choice(pool)
+            return src[rng.choice(list(adj[n]))] if adj[n] else src[n]
+
         hist, cut = History(st, "voter"), 0
-        while len(set(st.values())) > 1 and hist.steps < int(steps):
-            if sync:
-                st = {n: st[rng.choice(list(adj[n]))] if adj[n] else st[n] for n in nodes}
+        while (noise or len(set(st.values())) > 1) and hist.steps < int(steps):
+            if mode is True:
+                st = {n: listen(n, st) for n in nodes}
             else:
-                order = nodes[:]
-                rng.shuffle(order)
-                for n in order:
-                    if adj[n]:
-                        st[n] = st[rng.choice(list(adj[n]))]
-                        if unfriend:
-                            m = rng.choice(list(adj[n]))
-                            if st[m] != st[n]:
-                                for e in adj[n].pop(m):
-                                    gr.removeEdge(e)
-                                    cut += 1
-                                del adj[m][n]
+                for n in order_of(nodes, mode, rng):
+                    st[n] = listen(n, st)
+                    if unfriend and adj[n]:
+                        m = rng.choice(list(adj[n]))
+                        if st[m] != st[n]:
+                            for e in adj[n].pop(m):
+                                gr.removeEdge(e)
+                                cut += 1
+                            del adj[m][n]
             hist.append(dict(st))
-        hist.stopped = len(set(st.values())) <= 1
+        hist.stopped = not noise and len(set(st.values())) <= 1
         put_states(gr, name, st)
         if show:
             end = (f"consensus on {next(iter(st.values()))} after {hist.steps} steps" if hist.stopped else
+                   f"ran {hist.steps} steps; {len(set(st.values()))} opinions held at the end" if noise else
                    f"no consensus after {hist.steps} steps; {len(set(st.values()))} opinions left")
             print(f"voter: {end}" + (f"; {cut} edges cut" if unfriend else ""))
             chart(hist, "Voter model")
+        return hist
+
+    @cmd
+    def ising(beta=0.2, steps=100, start=None, sync="random", seed=0, name="spin", show=True):
+        """The Ising model under Glauber (heat-bath) dynamics: every node
+        holds a spin, +1 or -1. A node that updates adds up its neighbors'
+        spins (h) and picks +1 with probability 1 / (1 + exp(-2 beta h)), so
+        it tends to agree with them, more so the larger beta (the inverse
+        temperature). A step is a sweep of N updates of nodes picked at
+        random. Edge directions and weights are ignored. Stores the final
+        spins in a node field, charts the share of nodes at each spin per
+        step and returns the history: h[t] is {node: spin} after t steps.
+
+        Arguments:
+            beta   the inverse temperature: 0 ignores the neighbors, large
+                   values make neighbors agree
+            steps  how many steps (sweeps) to run
+            start  the starting spins: a node field or {node: spin} of +1 and
+                   -1 (default: random)
+            sync   "random" (N random picks per step, as Glauber dynamics),
+                   false (every node once per step, in a random order) or
+                   true (every node at once from the last step's spins)
+            seed   random seed
+            name   the node field for the spins
+            show   false skips the summary line and the chart
+
+        Example: h = ising(0.2, steps=300)"""
+        gr = g()
+        nodes = gr._nodes_list()
+        if not nodes:
+            raise GuessError("ising needs a graph with nodes")
+        mode = update_mode(sync, "ising")
+        rng = random.Random(seed)
+        st = {n: rng.choice((-1, 1)) for n in nodes} if start is None else start_states(gr, start, "ising")
+        if any(v not in (-1, 1) for v in st.values()):
+            raise GuessError("ising: spins should be +1 or -1")
+        adj, b = neighbor_lists(gr, nodes), float(beta)
+
+        def flip(n, src):
+            h = sum(src[m] for m in adj[n])
+            return 1 if rng.random() < 1 / (1 + math.exp(max(-700.0, min(700.0, -2 * b * h)))) else -1
+
+        hist = History(st, "ising")
+        while hist.steps < int(steps):
+            if mode is True:
+                st = {n: flip(n, st) for n in nodes}
+            else:
+                for n in order_of(nodes, mode, rng):
+                    st[n] = flip(n, st)
+            hist.append(dict(st))
+        put_states(gr, name, st)
+        if show:
+            print(f"ising: {hist.steps} steps at beta {b:g}; mean spin at the end "
+                  f"{sum(st.values()) / len(st):+.3f}")
+            chart(hist, "Ising model")
+        return hist
+
+    @cmd
+    def schelling(groups=2, empty=0.2, tolerance=0.5, steps=50, ignoreEmpty=False, seed=0, name="group", show=True):
+        """Schelling's segregation model on the network (cells are nodes,
+        neighbors are linked nodes; makeLattice([50, 50]) gives the classic
+        grid). Each node is empty (0) or holds an agent of a group (1, 2,
+        ...). An agent is unhappy when the share of its neighbors in its own
+        group is below `tolerance`. At each step every unhappy agent, in a
+        random order, moves to a random empty node, as long as empty nodes
+        last. It stops when everyone is happy. Edge directions are ignored.
+        Stores the groups in a node field, charts the share of nodes in each
+        group at each step, prints the mean share of an agent's neighbors in
+        its own group and returns the history: h[t] is {node: group} after
+        t steps.
+
+        Arguments:
+            groups       how many groups to deal out at random, in equal
+                         numbers, or a node field or {node: group} of the
+                         starting groups (0 = empty)
+            empty        the share of nodes left empty when groups is a number
+            tolerance    the least share of like neighbors an agent accepts
+            steps        the most steps to run
+            ignoreEmpty  true counts only occupied neighbors in that share
+                         (an agent with none is happy); false counts empty
+                         ones too
+            seed         random seed
+            name         the node field for the groups
+            show         false skips the summary line and the chart
+
+        Example: makeLattice([30, 30]); h = schelling(2, tolerance=0.5)"""
+        gr = g()
+        nodes = gr._nodes_list()
+        if not nodes:
+            raise GuessError("schelling needs a graph with nodes")
+        rng = random.Random(seed)
+        if isinstance(groups, int) and not isinstance(groups, bool):
+            if groups < 1:
+                raise GuessError("schelling: groups should be at least 1, or a field of starting groups")
+            free = int(len(nodes) * float(empty))
+            agents = len(nodes) - free
+            cells = [0] * free + [1 + i * groups // agents for i in range(agents)] if agents else [0] * free
+            rng.shuffle(cells)
+            st = dict(zip(nodes, cells))
+        else:
+            st = start_states(gr, groups, "schelling")
+        adj, tol = neighbor_lists(gr, nodes), float(tolerance)
+
+        def happy(n):
+            if not adj[n]:
+                return True
+            around = [st[m] for m in adj[n]]
+            total = sum(1 for v in around if v != 0) if ignoreEmpty else len(around)
+            return total == 0 or sum(1 for v in around if v == st[n]) / total >= tol
+
+        def like():
+            shares = [sum(1 for m in adj[n] if st[m] == st[n]) / len(adj[n]) for n in nodes if st[n] != 0 and adj[n]]
+            return sum(shares) / len(shares) if shares else 0.0
+
+        hist = History(st, "schelling")
+        while hist.steps < int(steps):
+            unhappy = [n for n in nodes if st[n] != 0 and not happy(n)]
+            if not unhappy:
+                hist.stopped = True
+                break
+            free = [n for n in nodes if st[n] == 0]
+            rng.shuffle(unhappy)
+            rng.shuffle(free)
+            for a, c in zip(unhappy, free):
+                st[c], st[a] = st[a], 0
+            hist.append(dict(st))
+        put_states(gr, name, st)
+        if show:
+            print(f"schelling: {'everyone happy' if hist.stopped else 'stopped'} after {hist.steps} steps; "
+                  f"an agent's neighbors are in its group {like():.1%} of the time")
+            chart(hist, "Schelling model")
         return hist
 
     @cmd

@@ -25,7 +25,7 @@ import random
 import numpy as np
 
 from . import igr, persist
-from .model import DOUBLE, EDGE, INT, Field, GuessError, Node, as_field, scatter_position, note
+from .model import DOUBLE, EDGE, INT, Field, GSet, GuessError, Node, as_field, scatter_position, note
 
 EPS = 1e-64           # SNAP's probability of an infection with no known parent
 
@@ -255,53 +255,92 @@ def install(session):
                 "clustering": round(igr.average_clustering(G), 4) if n else 0,
                 "components": nx.number_connected_components(G)}
 
+    def choose_ratio(a, b, c):
+        """C(a, c) / C(b, c), 0 when c > a."""
+        if c > a:
+            return 0.0
+        return math.exp(math.lgamma(a + 1) - math.lgamma(a - c + 1) - math.lgamma(b + 1) + math.lgamma(b - c + 1))
+
     @cmd
-    def sampleGraph(n, method="forestfire", seed=0, name=None, seeds=None):
+    def sampleGraph(n=None, method="forestfire", seed=0, name=None, seeds=None, edges=None, waves=None,
+                    targets=None, flyback=0.15, tab=True):
         """Opens a sample of the current graph in a new tab (keeping fields,
         positions and look; use() goes back) and shows how it compares with the
-        whole: nodes, edges, mean degree, clustering and components. Methods
-        (Leskovec & Faloutsos 2006):
+        whole: nodes, edges, mean degree, clustering and components. With
+        tab=false it opens nothing and returns the sample's nodes and edges in
+        this graph as two sets (vs, es = sampleGraph(50, "nodes", tab=false)),
+        which is much faster for repeated samples.
+        Methods (Leskovec & Faloutsos 2006):
           "forestfire"  burn outwards from a random node, following a geometric
                         number of each reached node's links (mean 2.3, ignoring
                         direction), restarting elsewhere when the fire dies; the
                         sample keeps the edges among the burned nodes. Best at
                         keeping degree and clustering shapes
           "randomwalk"  walk from a random node, flying back to it with
-                        probability 0.15 a step (jumping to a new start if
+                        probability `flyback` a step (jumping to a new start if
                         stuck); edges among the visited nodes
+          "metropolis"  the same walk, but a step from a node of degree k to
+                        one of degree k' is taken only with probability
+                        min(1, k / k'), so hubs aren't favored
           "nodes"       n nodes chosen at random and the edges among them
                         (sparser than the original)
-          "edges"       random edges and their ends, until about n nodes
-                        (keeps only the chosen edges; favors hubs)
+          "edges"       random edges and their ends, until about n nodes, or
+                        exactly `edges` edges (incident sampling: keeps only
+                        the chosen edges; favors hubs)
+          "induced"     the same random edges, then every edge among their
+                        ends (edge sampling with induction)
         and the schemes of survey and measurement studies (Crane 2018, ch. 3):
           "snowball"    from `seeds` random people, ask each for their contacts,
-                        then ask those, wave by wave, until about n nodes; the
-                        last wave isn't asked, so ties among its members are
-                        missing
-          "ego"         random egos, each with their contacts and the ties among
-                        those (the ego networks a survey collects)
+                        then ask those, wave by wave, until about n nodes (or
+                        for `waves` waves); the last wave isn't asked, so ties
+                        among its members are missing
+          "ego"         random egos (until about n nodes, or `seeds` of them),
+                        each with their contacts and the ties among those (the
+                        ego networks a survey collects)
+          "star"        the same egos and contacts, but only the egos' own ties
+                        (labeled star sampling)
           "traceroute"  shortest paths from `seeds` random sources to random
                         targets (as traceroute maps the Internet), keeping only
-                        the edges on the paths; it makes even a random graph's
+                        the edges on the paths, until about n nodes (or to each
+                        of `targets` targets); it makes even a random graph's
                         degrees look heavy-tailed
+        Where the chance that a node or edge is sampled is known, it is
+        stored in the field `inclusion` of the sample's nodes and edges, for
+        Horvitz-Thompson estimates (sum 1 / inclusion over the sample):
+        "nodes"; "edges" and "induced" with edges= (nodes only for
+        "induced"); "star" and "ego" with seeds= (nodes only for "ego").
 
         Arguments:
-            n       about how many nodes to sample
-            method  one of the methods above
-            seed    random seed (the same seed gives the same sample)
-            name    name of the new tab (default: the graph's name + " sample")
-            seeds   number of starting points for "snowball" and "traceroute"
-                    (default: 1 and 3)
+            n        about how many nodes to sample
+            method   one of the methods above
+            seed     random seed (the same seed gives the same sample)
+            name     name of the new tab (default: the graph's name + " sample")
+            seeds    number of starting points for "snowball" and "traceroute"
+                     (default: 1 and 3), or of egos for "ego" and "star"
+            edges    for "edges" and "induced": how many edges to draw
+                     (n is then not needed)
+            waves    for "snowball": how many waves to ask (n is then not
+                     needed)
+            targets  for "traceroute": how many targets, each reached from
+                     every source (n is then not needed)
+            flyback  for "randomwalk" and "metropolis": the chance per step of
+                     going back to the start
+            tab      false returns the sample instead of opening it in a tab
 
         Example: sampleGraph(100)"""
         gr = session.graph
         nodes = gr._nodes_list()
-        n = int(n)
-        if not 0 < n <= len(nodes):
-            raise GuessError(f"sampleGraph: n should be between 1 and the number of nodes ({len(nodes)})")
-        methods = ("forestfire", "randomwalk", "nodes", "edges", "snowball", "ego", "traceroute")
+        methods = ("forestfire", "randomwalk", "metropolis", "nodes", "edges", "induced", "snowball", "ego", "star",
+                   "traceroute")
         if method not in methods:
             raise GuessError(f"sampleGraph: method should be one of {', '.join(map(repr, methods))}")
+        sized = {"edges": edges, "induced": edges, "snowball": waves, "traceroute": targets,
+                 "ego": seeds, "star": seeds}.get(method)
+        if n is None and sized is None:
+            raise GuessError("sampleGraph: give n, about how many nodes to sample")
+        n = len(nodes) if n is None else int(n)
+        if not 0 < n <= len(nodes):
+            raise GuessError(f"sampleGraph: n should be between 1 and the number of nodes ({len(nodes)})")
         rnd = random.Random(seed)
         all_edges = [e for e in gr._edges_list()]
         nbrs = {v._id: [] for v in nodes}
@@ -313,20 +352,38 @@ def install(session):
                 via[e._n1._id].setdefault(e._n2._id, e._id)
                 via[e._n2._id].setdefault(e._n1._id, e._id)
         ids = [v._id for v in nodes]
-        eids = None
+        N, M = len(ids), len(all_edges)
+        eids, pi_node, pi_edge = None, None, None
         if method == "nodes":
             picked = set(rnd.sample(ids, n))
-        elif method == "edges":
+            pi_node, pi_edge = (lambda v: n / N), (n * (n - 1) / (N * (N - 1)) if N > 1 else 1.0)
+        elif method in ("edges", "induced"):
             picked, eids = set(), set()
-            order = all_edges[:]
-            rnd.shuffle(order)
-            for e in order:
-                if len(picked) >= n:
-                    break
-                picked.update((e._n1._id, e._n2._id))
-                eids.add(e._id)
-            rest = [i for i in ids if i not in picked]   # too few edges: fill up with isolated nodes
-            picked.update(rnd.sample(rest, max(0, n - len(picked))))
+            if edges is not None:
+                ne = int(edges)
+                if not 0 <= ne <= M:
+                    raise GuessError(f"sampleGraph: edges should be between 0 and the number of edges ({M})")
+                for e in rnd.sample(all_edges, ne):
+                    picked.update((e._n1._id, e._n2._id))
+                    eids.add(e._id)
+                inc = {}
+                for e in all_edges:                    # a node is in if any of its edges is
+                    for x in {e._n1._id, e._n2._id}:
+                        inc[x] = inc.get(x, 0) + 1
+                pi_node = lambda v: 1 - choose_ratio(M - inc.get(v, 0), M, ne)
+                pi_edge = ne / M if M else 1.0
+            else:
+                order = all_edges[:]
+                rnd.shuffle(order)
+                for e in order:
+                    if len(picked) >= n:
+                        break
+                    picked.update((e._n1._id, e._n2._id))
+                    eids.add(e._id)
+                rest = [i for i in ids if i not in picked]   # too few edges: fill up with isolated nodes
+                picked.update(rnd.sample(rest, max(0, n - len(picked))))
+            if method == "induced":
+                eids, pi_edge = None, None
         elif method == "forestfire":
             picked = set()
             while len(picked) < n:
@@ -352,34 +409,52 @@ def install(session):
             while len(picked) < n:
                 wave = rnd.sample([i for i in ids if i not in picked], min(int(seeds or 1), n - len(picked)))
                 picked.update(wave)
-                while wave and len(picked) < n:
+                done = 0
+                while wave and len(picked) < n and (waves is None or done < int(waves)):
                     asked.update(wave)
                     nxt = sorted({u for v in wave for u in nbrs[v]} - picked)
                     rnd.shuffle(nxt)
                     nxt = nxt[:n - len(picked)]          # the last wave is cut at random
                     picked.update(nxt)
-                    wave = nxt
+                    wave, done = nxt, done + 1
+                if waves is not None:
+                    break
             eids = {e._id for e in all_edges if e._n1._id in picked and e._n2._id in picked
                     and (e._n1._id in asked or e._n2._id in asked)}
-        elif method == "ego":
-            picked, eids = set(), set()
-            egos = ids[:]
+        elif method in ("ego", "star"):
+            picked, eids, egos = set(), set(), ids[:]
             rnd.shuffle(egos)
+            if seeds is not None:
+                egos = egos[:int(seeds)]
+            chosen = set()
             for ego in egos:
-                if len(picked) >= n:
+                if seeds is None and len(picked) >= n:
                     break
+                chosen.add(ego)
                 net = {ego, *nbrs[ego]}
                 picked |= net
-                eids.update(e._id for e in all_edges if e._n1._id in net and e._n2._id in net)
+                if method == "ego":
+                    eids.update(e._id for e in all_edges if e._n1._id in net and e._n2._id in net)
+            if method == "star":
+                eids = {e._id for e in all_edges if e._n1._id in chosen or e._n2._id in chosen}
+            if seeds is not None:
+                s0 = len(chosen)
+                pi_node = lambda v: 1 - choose_ratio(N - 1 - len(set(nbrs[v])), N, s0)
+                if method == "star":
+                    pi_edge = 1 - (N - s0) * (N - s0 - 1) / (N * (N - 1)) if N > 1 else 1.0
         elif method == "traceroute":
             from collections import deque
             picked, eids = set(), set()
             sources = rnd.sample(ids, min(int(seeds or 3), len(ids)))
-            for _ in range(50 * n):
-                if len(picked) >= n:
+            if targets is not None:
+                others = [i for i in ids if i not in set(sources)]
+                pairs = [(s_, t_) for t_ in rnd.sample(others, min(int(targets), len(others))) for s_ in sources]
+            else:
+                pairs = ((rnd.choice(sources), rnd.choice(ids)) for _ in range(50 * n))
+            for s_, t in pairs:
+                if targets is None and len(picked) >= n:
                     break
-                s, t = rnd.choice(sources), rnd.choice(ids)
-                prev, q = {s: None}, deque([s])
+                prev, q = {s_: None}, deque([s_])
                 while q and t not in prev:             # BFS: one shortest path, as a route table gives
                     v = q.popleft()
                     for u in nbrs[v]:
@@ -394,31 +469,49 @@ def install(session):
                     t = prev[t]
                     picked.add(t)
         else:
-            picked = set()
+            picked, fb = set(), float(flyback)
             while len(picked) < n:
                 start = rnd.choice([i for i in ids if i not in picked])
                 v, idle = start, 0
                 picked.add(v)
                 while len(picked) < n and idle < 100 * n:
-                    if rnd.random() < 0.15 or not nbrs[v]:
+                    if rnd.random() < fb or not nbrs[v]:
                         v = start
                     if nbrs[v]:
-                        v = rnd.choice(nbrs[v])
+                        u = rnd.choice(nbrs[v])
+                        if method == "randomwalk" or rnd.random() * len(nbrs[u]) < len(nbrs[v]):
+                            v = u
                     idle = idle + 1 if v in picked else 0
                     picked.add(v)
         if eids is None:
-            kept = [(e._n1._id, e._n2._id) for e in all_edges if e._n1._id in picked and e._n2._id in picked]
+            kept = [e for e in all_edges if e._n1._id in picked and e._n2._id in picked]
         else:
-            kept = [(e._n1._id, e._n2._id) for e in all_edges if e._id in eids]
-        before = stats(ids, [(e._n1._id, e._n2._id) for e in all_edges])
-        after = stats(picked, kept)
-        came = session.workspaces["current"]
-        data = persist.serialize(session, subset=picked, edge_subset=eids)
-        session._switch_graph(fresh_name(str(name) if name else f"{came} sample"), data)
-        session._go_back(f"now in graph '{session.workspaces['current']}' ({method} sample of '{came}'); ", came)
-        from .outformats import Formatted, to_format
-        rows = [{"measure": k, "original": before[k], "sample": after[k]} for k in before]
-        return Formatted(rows, to_format(session, "table"))
+            kept = [e for e in all_edges if e._id in eids]
+        if not tab:
+            out = GSet([GSet([v for v in nodes if v._id in picked], annotation="sampled nodes"),
+                        GSet(kept, annotation="sampled edges")], annotation=f"{method} sample")
+            target = gr
+        else:
+            before = stats(ids, [(e._n1._id, e._n2._id) for e in all_edges])
+            after = stats(picked, [(e._n1._id, e._n2._id) for e in kept])
+            came = session.workspaces["current"]
+            data = persist.serialize(session, subset=picked, edge_subset=eids)
+            session._switch_graph(fresh_name(str(name) if name else f"{came} sample"), data)
+            session._go_back(f"now in graph '{session.workspaces['current']}' ({method} sample of '{came}'); ", came)
+            from .outformats import Formatted, to_format
+            rows = [{"measure": k, "original": before[k], "sample": after[k]} for k in before]
+            out = Formatted(rows, to_format(session, "table"))
+            target = session.graph
+        if pi_node is not None:
+            f = target.addNodeField("inclusion", DOUBLE, None)
+            for v in nodes:
+                if v._id in picked:
+                    f.set(v if not tab else target.getNodeByName(v._name), round(pi_node(v._id), 12))
+        if pi_edge is not None:
+            f = target.addEdgeField("inclusion", DOUBLE, None)
+            for e in (kept if not tab else target._edges_list()):
+                f.set(e, pi_edge)
+        return out
 
     @cmd
     def densification(time, steps=20, show=True):

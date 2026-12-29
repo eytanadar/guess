@@ -37,6 +37,15 @@ def test_auc_rank_and_roc_match_r():
     assert np.trapezoid(tpr, fpr) == pytest.approx(0.96)
 
 
+# s <- c(3,1,2,2,5,0,2,4,1,3); l <- c(1,0,1,0,1,0,0,1,0,1)
+# sklearn.metrics.average_precision_score(l, s) -> 0.942857; precision at 6: (4 + 2 * 1/3) / 6 (a tie at 2)
+def test_roc_average_precision_and_precision_at_k():
+    s = _s()
+    r = val(s, "roc([3, 1, 2, 2, 5, 0, 2, 4, 1, 3], [1, 0, 1, 0, 1, 0, 0, 1, 0, 1], show=false, k=[3, 6])")
+    assert r["averagePrecision"] == pytest.approx(0.9428571)
+    assert r["precision"] == {3: 1.0, 6: pytest.approx(7 / 9)}
+
+
 def test_commands():
     s = _s()
     assert val(s, "roc([3, 1, 2, 2, 5, 0, 2, 4, 1, 3], [1, 0, 1, 0, 1, 0, 0, 1, 0, 1], show=false)")["auc"] == pytest.approx(0.96)
@@ -138,8 +147,8 @@ def test_evaluate_links_auc_is_exact():
     s = _s()
     assert s.run("makeSample('karate')")
     g = s.graph
-    both, _, _ = measures.holdout(g, ["common", "adamic_adar"], 0.1, 0)
-    one, k, _ = measures.holdout(g, ["adamic_adar"], 0.1, 0)
+    both = measures.holdout(g, ["common", "adamic_adar"], 0.1, 0)[0]
+    one, k = measures.holdout(g, ["adamic_adar"], 0.1, 0)[:2]
     assert both["adamic_adar"]["auc"] == one["adamic_adar"]["auc"]
     nodes = g._nodes_list()
     idx = {v: i for i, v in enumerate(nodes)}

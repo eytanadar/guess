@@ -868,7 +868,7 @@ def install(session):
         return GSet(made, "directed edges" if want else "undirected edges")
 
     @cmd
-    def toUndirected(combine="sum", weight="weight"):
+    def toUndirected(combine="sum", weight="weight", pairs=False):
         """Makes every directed edge undirected, merging a -> b and b -> a (and
         parallel edges) into one edge (Pajek's Arcs to Edges). Other fields
         come from the first edge. undo() goes back.
@@ -876,7 +876,14 @@ def install(session):
         Arguments:
             combine  the merged edge's weight from theirs: "sum", "max", "min"
                      or "mean"
-            weight   the edge field to combine"""
+            weight   the edge field to combine
+            pairs    true merges each a -> b with one b -> a only (the one
+                     whose fields agree most) and keeps every other edge on
+                     its own, so two parallel streets stay two (osmnx's
+                     to_undirected); edges already undirected stay as they
+                     are
+
+        Example: toUndirected(pairs=true)"""
         how = str(combine).lower()
         if how not in ("sum", "max", "min", "mean"):
             raise GuessError('combine should be "sum", "max", "min" or "mean"')
@@ -892,12 +899,34 @@ def install(session):
                 a, b = sorted((e._n1, e._n2), key=lambda x: x._id)
                 if (a, b) in groups:
                     groups[(a, b)].append(e)
-        for (a, b), es in groups.items():
+        items = list(groups.items())
+        if pairs:
+            items = [(ab, part) for ab, es in items for part in _pair_up(ab[0], es)]
+        for (a, b), es in items:
             ws = [_num(_val(e, wname, 1.0)) for e in es]
             w = {"sum": sum(ws), "max": max(ws), "min": min(ws), "mean": sum(ws) / len(ws)}[how]
             replace_edge(es[0], a, b, False, **({wname: w} if wname in gr.edge_schema else {}))
             gr.remove(es, keep=False)
-        print(f"{len(groups)} undirected edges replace {sum(map(len, groups.values()))} ({how} of {wname})")
+        merged = sum(len(es) > 1 for _ab, es in items)
+        msg = f"{len(items)} undirected edges replace {sum(len(es) for _ab, es in items)} ({how} of {wname})"
+        if merged and how == "sum" and wname in gr.edge_schema:
+            msg += f"; {merged} pair{'s' if merged != 1 else ''} merged with their weights added (combine=\"max\" keeps the larger)"
+        print(msg)
+
+    def _pair_up(a, es):
+        """The directed edges of one node pair as groups to merge: each a -> b with the
+        b -> a whose fields agree with it most, the rest alone."""
+        fwd = [e for e in es if e._directed and e._n1 is a]
+        back = [e for e in es if e._directed and e._n1 is not a]
+        out = []
+        for e in fwd:
+            if back:
+                m = max(back, key=lambda x: sum(x._vals.get(k) == v for k, v in e._vals.items()))
+                back.remove(m)
+                out.append([e, m])
+            else:
+                out.append([e])
+        return out + [[e] for e in back]
 
     @cmd
     def toDirected():

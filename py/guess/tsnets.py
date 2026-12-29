@@ -18,9 +18,9 @@ import math
 import numpy as np
 
 from .model import DOUBLE, GuessError
-from .varnets import ebic_glasso, glasso, matrix, norm_cdf, read_table, refit_ggm, to_pcor
+from .varnets import binned, ebic_glasso, entropy, glasso, matrix, norm_cdf, read_table, refit_ggm, to_pcor
 
-METHODS = ("graphicalVAR", "mlVAR")
+METHODS = ("graphicalVAR", "mlVAR", "granger", "te", "mle", "tap")
 
 
 def lag_pairs(ids, days, beeps, ok):
@@ -125,6 +125,75 @@ def pooled_var(X, Y, groups):
     return B, P, E
 
 
+def granger(X, Y):
+    """Pairwise Granger scores S[j, i] = log(s_own / s_both): s_own the
+    residual sd of Y[:, i] regressed on 1 and X[:, i], s_both with X[:, j]
+    added (netrd's GrangerCausality at lag 1)."""
+    n, p = X.shape
+    S = np.zeros((p, p))
+    for i in range(p):
+        D = np.column_stack([np.ones(n), X[:, i]])
+        hat = D @ np.linalg.pinv(D)
+        r = Y[:, i] - hat @ Y[:, i]                   # own residuals
+        R = X - hat @ X                               # the others' pasts, with i's own past taken out
+        rr = (R * R).sum(0)
+        drop = np.where(rr > 1e-12, (R.T @ r) ** 2 / np.where(rr > 1e-12, rr, 1), 0)
+        S[:, i] = 0.5 * np.log(r @ r / np.maximum(r @ r - drop, 1e-300))
+        S[i, i] = 0
+    return S
+
+
+def transfer_entropy(X, Y, bins=2):
+    """T[j, i] = H(Y_i | X_i) - H(Y_i | X_i, X_j) in nats, every column cut
+    into `bins` equal-width bins (netrd's NaiveTransferEntropy, lag 1)."""
+    p = X.shape[1]
+    Xc = [binned(X[:, j], bins) for j in range(p)]
+    Yc = [binned(Y[:, j], bins) for j in range(p)]
+    T = np.zeros((p, p))
+    for i in range(p):
+        own = entropy(Yc[i], Xc[i]) - entropy(Xc[i])
+        for j in range(p):
+            if j != i:
+                T[j, i] = own - entropy(Yc[i], Xc[i], Xc[j]) + entropy(Xc[i], Xc[j])
+    return T
+
+
+def kinetic_mle(X, Y, iters=10000):
+    """Kinetic Ising couplings by gradient ascent of the likelihood of
+    Y given X (+1/-1 states), rate 1/(n+1), each node stopping when its mean
+    squared error stops falling (netrd's MaximumLikelihoodEstimation).
+    W[j, i] is j's coupling to i."""
+    n, p = X.shape
+    rate = 1 / (n + 1)
+    W, cost, on = np.zeros((p, p)), np.full(p, np.inf), np.arange(p)
+    for _ in range(iters):
+        W[:, on] += rate * X.T @ (Y[:, on] - np.tanh(X @ W[:, on]))
+        c = ((Y[:, on] - np.tanh(X @ W[:, on])) ** 2).mean(0)
+        stop = c >= cost[on]
+        cost[on] = c
+        on = on[~stop]
+        if not len(on):
+            break
+    return W
+
+
+def kinetic_tap(Z, X, Y):
+    """Kinetic Ising couplings by the Thouless-Anderson-Palmer mean-field
+    inversion (Roudi & Hertz 2011; netrd's ThoulessAndersonPalmer): Z every
+    state, X and Y the lagged pairs. W[j, i] is j's coupling to i."""
+    m = Z.mean(0)
+    C = np.cov(Z, rowvar=False, bias=True)
+    D = (Y - Y.mean(0)).T @ (X - X.mean(0)) / len(X)       # D[i, j] = cov(s_i(t + 1), s_j(t))
+    B = D @ np.linalg.inv(C)
+    a = 1 - m * m
+    nmf = B / a[:, None]
+    temp = a * (nmf ** 2 @ a)
+    F = np.arange(0, 1 / 3, 0.001)
+    hit = F[None] * (1 - F[None]) ** 2 - temp[:, None] >= 0
+    f = np.where(hit.any(1), F[hit.argmax(1)], F[-1])
+    return (B / (a * (1 - f))[:, None]).T
+
+
 def correlation(M):
     return np.corrcoef(M, rowvar=False)
 
@@ -204,7 +273,20 @@ def install(session):
             id        the column naming each person (required for "mlVAR")
             day       the column of days
             beep      the column numbering the beeps within a day
-            method    "graphicalVAR" is for one person: a lag-1 vector
+            method    "granger", "te", "mle" and "tap" score every ordered pair
+                      a -> b, opening one directed graph named after the
+                      method whose edges get score (how much a's last value
+                      helps predict b's next) and weight (its size); rank
+                      them rather than read them as tests. "granger": log of
+                      how much a's past shrinks the residual sd of b given
+                      b's own past (lag-1 regressions). "te": transfer
+                      entropy in nats, the same question in information
+                      terms, each item cut into two equal-width bins. "mle"
+                      and "tap" are for +1/-1 states (spins, votes): the
+                      couplings of a kinetic Ising model, by maximum
+                      likelihood (gradient ascent) or by the
+                      Thouless-Anderson-Palmer mean-field formula (fast).
+                      "graphicalVAR" is for one person: a lag-1 vector
                       autoregression on standardized items, with lasso penalties
                       on the temporal coefficients and on the contemporaneous
                       partial correlations, both chosen by the extended BIC;
@@ -229,7 +311,7 @@ def install(session):
 
         Example: makeFromTimeSeries("diary.csv", day="day", beep="beep") or
         makeFromTimeSeries("esm.csv", id="id", day="day", beep="beep",
-        method="mlVAR")"""
+        method="mlVAR") or makeFromTimeSeries("spins.csv", method="granger")"""
         if method not in METHODS:
             raise GuessError(f"method should be one of {', '.join(METHODS)}")
         gamma = float(gamma)
@@ -266,6 +348,18 @@ def install(session):
         means = np.nanmean(D, axis=0)
         place = {}
         made = []
+        if method in ("granger", "te", "mle", "tap"):
+            X, Y = D[prev], D[cur]
+            if method in ("mle", "tap") and not np.isin(D[ok], (-1, 1)).all():
+                raise GuessError(f'method="{method}" needs +1/-1 states')
+            S = (granger(X, Y) if method == "granger" else transfer_entropy(X, Y) if method == "te"
+                 else kinetic_mle(X, Y) if method == "mle" else kinetic_tap(D[ok], X, Y))
+            edges = [(j, i, {"weight": float(abs(S[j, i])), "score": float(S[j, i])})
+                     for j in range(p) for i in range(p) if i != j]
+            made.append(build(method, use, means, edges, True, ("score",), place))
+            session.ns["use"](made[0])
+            print(f"{p} items, {len(cur)} consecutive pairs ({method}): '{made[0]}' {len(edges)} edges")
+            return
         if method == "graphicalVAR":
             Z = (D - D[ok].mean(0)) / D[ok].std(0)
             X, Y = Z[prev] - Z[prev].mean(0), Z[cur] - Z[cur].mean(0)
@@ -305,3 +399,44 @@ def install(session):
         print(f"{p} items, {len(cur)} consecutive pairs ({method}, gamma {gamma}): "
               f"'{made[0]}' {n_t} edges, '{made[1]}' {len(undirected(Pc))} edges"
               + (f", '{made[2]}' {len(undirected(Pb))} edges" if len(made) > 2 else ""))
+
+    @cmd
+    def voterLikelihood(filename, noise=0.05):
+        """How probable a voter-model time series is if the current graph is the
+        network it ran on: the log-likelihood log P(data | graph). Each step every
+        node copies the state a random neighbour had at the step before, or with
+        probability noise picks +1 or -1 at random, so a node goes to +1 with
+        probability (1 - noise) f + noise / 2, f the share of its neighbours at
+        +1. Compare candidate networks on the same data: the higher (closer to 0)
+        is the more likely. Columns are matched to node names or labels; one row
+        per step, values +1 and -1.
+
+        Arguments:
+            filename  the time series (CSV), one row per step, one column per node
+            noise     the chance a node ignores its neighbours
+
+        Example: voterLikelihood("voter.csv", noise=0.05)"""
+        from .builders import _ident
+        _, rows, use = read_table(filename)
+        gr = session.graph
+        nodes = {}
+        for nd in gr._nodes_list():
+            nodes.setdefault(str(nd.label), nd._name)
+            nodes[nd._name] = nd._name
+        missing = [c for c in use if c not in nodes and _ident(c) not in nodes]
+        if missing:
+            raise GuessError(f"no node for column{'s' if len(missing) > 1 else ''} {', '.join(missing[:5])}")
+        idx = {nodes.get(c, nodes.get(_ident(c))): k for k, c in enumerate(use)}
+        A = np.zeros((len(use), len(use)))
+        for e in gr._edges_list():               # shortcut: edges count both ways, unweighted; fine for undirected graphs
+            i, j = idx.get(e._n1._name), idx.get(e._n2._name)
+            if i is not None and j is not None and i != j:
+                A[i, j] = A[j, i] = 1
+        S = matrix(rows, use) == 1
+        deg = A.sum(1, keepdims=True)
+        f = np.where(deg > 0, A @ S[:-1].T / np.maximum(deg, 1), 0.5)   # a node with no neighbours: a coin flip
+        up = (1 - float(noise)) * f + float(noise) / 2
+        P = np.where(S[1:].T, up, 1 - up)
+        ll = float(np.log(np.maximum(P, 1e-300)).sum())
+        print(f"log-likelihood {ll:.1f} ({len(use)} nodes, {len(rows) - 1} steps, noise {noise})")
+        return ll

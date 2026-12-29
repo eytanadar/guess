@@ -414,7 +414,9 @@ def install(session):
                     weight=None, header=True, id=None):  # noqa: A002
         """Replace the graph with a spreadsheet table as Gephi reads it: an
         edge table (Source, Target[, Type, Weight, Label, ...]), an adjacency
-        matrix or an adjacency list. Opening just a node table adds its columns
+        matrix, a two-mode incidence matrix (names down and other names
+        across, numbers inside, as people by groups: kind = "row" or
+        "column") or an adjacency list. Opening just a node table adds its columns
         to the current graph's nodes (matched by Id). Other columns become
         fields. As in Cytoscape, any columns can hold the edges (source=,
         target=). A node table needs an Id column (or id=); a name column
@@ -436,8 +438,10 @@ def install(session):
             interaction  column holding the type of interaction (stored in
                          the edge field `interaction`)
             weight       column holding the edge weight
-            header       false reads a table without a header row (columns
-                         col1, col2, ...; source=0, target=1 pick them)
+            header       false reads a table without a header row, edge or
+                         node table (columns col0, col1, ... numbered as
+                         source=0, target=1 pick them; a node table's names
+                         in col0 unless id= says otherwise)
             id           in a node table, the column (header or number) that
                          holds the nodes' names; "Tri-R Pueblo" also matches
                          the node Tri_R_Pueblo; "row": row 1 is node 1, row 2
@@ -449,7 +453,7 @@ def install(session):
         Example: makeFromCSV("nodes.xpt", id="NID")
         Example: makeFromCSV("s_nodes.xpt", id="row")"""
         cols = dict(source=source, target=target, interaction=interaction, weight=weight)
-        chosen = any(v is not None for v in cols.values()) or not header
+        chosen = any(v is not None for v in cols.values()) or (not header and id is None)
         if str(filename).lower().endswith((".xlsx", ".xlsm")):
             return session.system["makeFromExcel"][0](filename, nodes=nodes, directed=directed,
                                                       **({**cols, "header": header} if chosen else {}))
@@ -460,10 +464,21 @@ def install(session):
             else:
                 with open(_unpacked(name), encoding="utf-8", errors="replace") as fh:
                     text = drop_row_names(fh.read())
+            if node_table and not header and (name == nodes or id is not None):
+                text = numbered_header(text)
             key = id
             if node_table and key is None and name == nodes and gexf.table_kind(text)[0] != "nodes":
                 key = 0         # a node table without an Id column (R's write.csv): the first column names the nodes
             return with_id(text, key) if node_table and key is not None else text
+
+        def numbered_header(text):
+            # header=false: the first row is data; columns col0, col1, ... (as source=0 numbers them)
+            import csv as _csv
+            import io as _io
+            rows = gexf._rows(text)
+            out = _io.StringIO()
+            _csv.writer(out).writerows([[f"col{k}" for k in range(max(map(len, rows), default=0))]] + rows)
+            return out.getvalue()
 
         def drop_row_names(text):
             # R's write.csv: a first column headed "" holding row numbers 1, 2, ... is row names, not data
@@ -555,12 +570,13 @@ def install(session):
             nn += more
         session.scene()
         note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(filename)} "
-              f"(CSV {'edge table' if kind == 'edges' else 'adjacency ' + kind if kind in ('matrix', 'list') else kind})")
+              f"(CSV {'edge table' if kind == 'edges' else 'adjacency ' + kind if kind in ('matrix', 'list') else kind})"
+              + ("; two-mode, kind is \"row\" or \"column\": try project(kind, \"row\")" if kind == "incidence" else ""))
 
     def _split_lines(filename, comments, delimiter):
         # as networkx reads them: a comment runs to the end of its line; no delimiter splits on spaces and tabs
         rows = []
-        for ln in _read_text(filename).splitlines():
+        for ln in _read_text(filename).split("\n"):     # not splitlines(): U+2029 and friends can be in names
             if comments and comments in ln:
                 ln = ln[:ln.index(comments)]
             r = [c.strip() for c in ln.strip().split(delimiter)] if delimiter else ln.split()
@@ -570,11 +586,14 @@ def install(session):
 
     @cmd
     def makeFromEdgeList(filename, directed=False, comments="#", delimiter=None):
-        """Replace the graph with an edge list, one edge per line, as networkx's
-        read_edgelist reads it: a source and a target, then optionally a weight
-        or networkx's data dict ({} or {'weight': 2}; its keys become edge
-        fields). Lines with fewer than two names are skipped. Compressed files
-        (.gz, .bz2, .xz) are unpacked.
+        """Replace the graph with an edge list, one edge per line, in the format
+        networkx's read_edgelist reads: a source and a target, then optionally
+        a weight or networkx's data dict ({} or {'weight': 2}; its keys become
+        edge fields). Lines with fewer than two names are skipped. Compressed
+        files (.gz, .bz2, .xz) are unpacked. Unlike networkx's Graph, every
+        line is an edge: a repeated or reciprocal line is a parallel edge
+        (the load says how many); simplify("last", loops=false) then merges
+        them as networkx does, the last line winning.
 
         Arguments:
             filename   path of the edge list (.edges, .edgelist, .txt, ...)
@@ -587,11 +606,15 @@ def install(session):
         rows = [r for r in _split_lines(filename, comments, delimiter) if len(r) >= 2]
         width = max((len(r) for r in rows), default=2)
         table = (gexf.edge_list(rows) if width > 2 else None) or (
-            [["Source", "Target"] + [f"col{k + 1}" for k in range(2, width)]] + rows)
+            [["Source", "Target"] + [f"col{k}" for k in range(2, width)]] + rows)
         g.clear()
         _kind, _nn, ne = gexf.read_csv(g, None, bool(directed), rows=table)
         session.scene()
-        note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(str(filename))} (edge list)")
+        es = g._edges_list()
+        extra = len(es) - len({(e._n1._id, e._n2._id) if e._directed else frozenset((e._n1._id, e._n2._id)) for e in es})
+        note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(str(filename))} (edge list)"
+             + (f"; {extra} repeat a pair (parallel edges; simplify(\"last\", loops=false) merges them as networkx)"
+                if extra else ""))
 
     @cmd
     def makeFromAdjList(filename, directed=False, comments="#", delimiter=None):
@@ -843,11 +866,19 @@ def install(session):
     @cmd
     def addNode(name, **attrs):
         """Add a node (or return the existing one with that name). Extra
-        keyword arguments set its fields, e.g. addNode("a", color=red).
+        keyword arguments set its fields, e.g. addNode("a", color=red); a
+        field that doesn't exist yet is made, typed by the value.
 
         Arguments:
             name  the new node's name, or a removed node to put back with its
-                  field values"""
+                  field values
+
+        Example: addNode("zed", website="zed.org")"""
+        from .model import _infer_type, _keyword_field
+        for k, v in attrs.items():
+            if k != "size" and k not in g.node_schema and (NODE, k) not in g.lazy_fields \
+                    and _keyword_field(g.node_schema, k) is None:
+                g.addNodeField(k, _infer_type(v), None)
         if isinstance(name, Node):
             if g._nodes.get(name._name) is not name:
                 g.add([name])

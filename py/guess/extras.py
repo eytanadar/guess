@@ -242,6 +242,54 @@ def install(session):
                           "xq": "(infected_at >= 0) & (infected_at <= {x})"})
         return counts
 
+    @cmd
+    def meanFieldEpidemic(model="SIR", beta=0.3, gamma=0.1, sigma=0.5, steps=100, population=1000, infected=1,
+                          show=True):
+        """Runs the deterministic (mean-field) compartmental model of a
+        well-mixed population, one step at a time: everyone meets everyone,
+        so each step S*I/N times beta susceptibles are infected, gamma of the
+        infected recover and sigma of the exposed become infectious. It
+        ignores the network (compare spread() on one) and has no chance in
+        it. Charts the compartments and returns them: {"S": [...], "I":
+        [...], ...}, one number per step from step 0.
+
+        Arguments:
+            model       "SI", "SIS", "SIR" or "SEIR"
+            beta        the transmission rate per step
+            gamma       the recovery rate per step (SIS: back to S; SIR and
+                        SEIR: to R)
+            sigma       for "SEIR": the rate at which the exposed become
+                        infectious
+            steps       how many steps
+            population  N, the number of people
+            infected    how many are infected at the start
+            show        false skips the chart
+
+        Example: c = meanFieldEpidemic("SIR", beta=0.3, gamma=0.1); max(c["I"])"""
+        m = str(model).upper()
+        if m not in ("SI", "SIS", "SIR", "SEIR"):
+            raise GuessError('meanFieldEpidemic: model should be "SI", "SIS", "SIR" or "SEIR"')
+        N, b, gm, sg = float(population), float(beta), float(gamma), float(sigma)
+        if N <= 0 or not 0 <= float(infected) <= N:
+            raise GuessError("meanFieldEpidemic: population should be positive and infected between 0 and it")
+        S, E, I, R = N - float(infected), 0.0, float(infected), 0.0
+        out = {k: [] for k in m}
+        for _ in range(int(steps) + 1):
+            for k, v in zip("SEIR", (S, E, I, R)):
+                if k in out:
+                    out[k].append(v)
+            new, rec, inc = b * S * I / N, (0.0 if m == "SI" else gm * I), sg * E
+            if m == "SEIR":
+                S, E, I, R = S - new, E + new - inc, I + inc - rec, R + rec
+            elif m == "SIR":
+                S, I, R = S - new, I + new - rec, R + rec
+            else:
+                S, I = S - new + rec, I + new - rec
+        if show:
+            session.ns["plotLine"]({k: list(enumerate(v)) for k, v in out.items()},
+                                   title=f"Mean-field {m}", xlabel="step", ylabel="people")
+        return out
+
     # ---- motifs ----------------------------------------------------------------
     def motifs(kind, minimum):
         gr = g()

@@ -78,8 +78,9 @@ def sparkline(degrees, bins=16):
 
 def about(session):
     """What a report needs: the source, versions and the graph's size and degrees."""
+    from .model import degree_of
     g = session.graph
-    degs = [len(n._inc) for n in g._nodes_list()]
+    degs = [degree_of(n) for n in g._nodes_list()]
     try:
         import pyodide  # pyright: ignore[reportMissingImports] - only in the browser
         runtime = f"Pyodide {pyodide.__version__}, Python {sys.version.split()[0]}"

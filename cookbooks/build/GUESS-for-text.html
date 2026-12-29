@@ -516,22 +516,23 @@ relate.</p>
 it is about, which aren’t simply the most frequent ones.</p>
 <div class="ingredients">
 <p><strong>Ingredients:</strong> <code>scandal-in-bohemia.txt</code> ·
-<code>makeFromText</code> · <code>pagerank</code></p>
+<code>makeFromText</code> · <code>wpagerank</code></p>
 </div>
 <div class="sourceCode" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>makeFromText(<span class="st">&quot;scandal-in-bohemia.txt&quot;</span>, window<span class="op">=</span><span class="dv">2</span>, maxTerms<span class="op">=</span><span class="dv">300</span>, minCount<span class="op">=</span><span class="dv">2</span>)</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>highest(pagerank, <span class="dv">12</span>) <span class="op">&gt;&gt;</span> table(pagerank)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>highest(wpagerank, <span class="dv">12</span>) <span class="op">&gt;&gt;</span> table(wpagerank)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>highest(count, <span class="dv">12</span>) <span class="op">&gt;&gt;</span> table(count)</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>pagerank <span class="op">&gt;&gt;</span> size(<span class="dv">4</span>, <span class="dv">30</span>)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>wpagerank <span class="op">&gt;&gt;</span> size(<span class="dv">4</span>, <span class="dv">30</span>)</span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>labelBy(label)</span></code></pre></div>
 <p><strong>How it works.</strong> This is TextRank (Mihalcea and Tarau
 2004): link words that occur within two words of each other, then rank
-them with PageRank. A word ranks high when it sits next to other
-high-ranking words, so names and set phrases rise. By PageRank the story
-is about <em>holmes, sherlock, adler, irene, briony, lodge,
-majesty</em>. By frequency, after <em>holmes</em>, it’s about <em>man,
-photograph, know, street, room, door</em>, the furniture of any story.
-Adjacent top words are key phrases: <em>irene adler</em>, <em>briony
-lodge</em>.</p>
+them with PageRank, counting how often they do (<code>wpagerank</code>;
+<code>pagerank</code> ignores the weights). A word ranks high when it
+sits next to other high-ranking words, so names and set phrases rise. By
+PageRank the story is about <em>holmes, sherlock, adler, irene, briony,
+lodge, majesty</em>. By frequency, after <em>holmes</em>, it’s about
+<em>man, photograph, know, street, room, door</em>, the furniture of any
+story. Adjacent top words are key phrases: <em>irene adler</em>,
+<em>briony lodge</em>.</p>
 <p><strong>Pitfalls.</strong> The original TextRank keeps only nouns and
 adjectives, which needs a part-of-speech tagger; here a stopword list
 does that job more roughly, so verbs such as <em>see</em> and
@@ -545,11 +546,11 @@ few sentences that best stand for it, or the ones about a given
 topic.</p>
 <div class="ingredients">
 <p><strong>Ingredients:</strong> <code>scandal-in-bohemia.txt</code> ·
-<code>makeFromSentences</code> · <code>pagerank</code> ·
+<code>makeFromSentences</code> · <code>wpagerank</code> ·
 <code>personalizedPagerank</code></p>
 </div>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>makeFromSentences(<span class="st">&quot;scandal-in-bohemia.txt&quot;</span>)</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="bu">sorted</span>(highest(pagerank, <span class="dv">5</span>), key<span class="op">=</span><span class="kw">lambda</span> n: n.position) <span class="op">&gt;&gt;</span> table(position, text)</span></code></pre></div>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="bu">sorted</span>(highest(wpagerank, <span class="dv">5</span>), key<span class="op">=</span><span class="kw">lambda</span> n: n.position) <span class="op">&gt;&gt;</span> table(position, text)</span></code></pre></div>
 <p><strong>How it works.</strong> <code>makeFromSentences</code> makes
 one node per sentence (678 here) and links sentences that share words.
 The most central sentences by PageRank are the summary, listed in story
@@ -669,7 +670,7 @@ route between them, not only the shortest one.</p>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>lowest(commute, <span class="dv">8</span>) <span class="op">&gt;&gt;</span> table(commute)</span>
 <span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>personalizedPagerank(photograph)</span>
 <span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> g.nodes:</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    n.ppr <span class="op">=</span> n.ppr <span class="op">/</span> n.pagerank</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    n.ppr <span class="op">=</span> n.ppr <span class="op">/</span> n.wpagerank</span>
 <span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>highest(ppr, <span class="dv">8</span>) <span class="op">&gt;&gt;</span> table(ppr)</span></code></pre></div>
 <p><strong>How it works.</strong> <code>walkDistance(v)</code> gives
 every word’s commute time from <em>photograph</em>: the expected number

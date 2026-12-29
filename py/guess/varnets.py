@@ -576,10 +576,38 @@ def binary(col):
     return set(np.unique(col)) <= {0.0, 1.0}
 
 
-METHODS = ("glasso", "pcor", "ggmModSelect", "ising", "mgm", "mb", "correlation", "partial1")
+METHODS = ("glasso", "pcor", "ggmModSelect", "ising", "mgm", "mb", "correlation", "partial1", "mi")
 GAMMA = {"glasso": 0.5, "pcor": 0.0, "ggmModSelect": 0.0, "ising": 0.25, "mgm": 0.25}
 SELECT = ("ebic", "stars", "ric")
 WIDE = ("glasso", "mb", "correlation", "partial1")      # fine with more variables than rows
+
+
+def binned(x, bins):
+    """Equal-width bin numbers 0..bins-1 over x's range (np.histogram's bins)."""
+    lo, hi = x.min(), x.max()
+    return np.zeros(len(x), int) if hi == lo else np.minimum(((x - lo) / (hi - lo) * bins).astype(int), bins - 1)
+
+
+def entropy(*codes):
+    """Plug-in joint entropy (nats) of columns of small non-negative ints."""
+    key = np.zeros(len(codes[0]), dtype=np.int64)
+    for c in codes:
+        key = key * (int(c.max()) + 1) + c
+    p = np.bincount(key) / len(key)
+    p = p[p > 0]
+    return float(-(p * np.log(p)).sum())
+
+
+def mi_matrix(X, bins=10):
+    """Mutual information (nats) between columns, each cut into `bins`
+    equal-width bins (two-state data keeps its two states)."""
+    C = [binned(X[:, j], bins) for j in range(X.shape[1])]
+    H = [entropy(c) for c in C]
+    M = np.zeros((len(C), len(C)))
+    for i in range(len(C)):
+        for j in range(i + 1, len(C)):
+            M[i, j] = M[j, i] = H[i] + H[j] - entropy(C[i], C[j])
+    return M
 
 
 def fit_network(X, opts, strict=True):
@@ -592,6 +620,8 @@ def fit_network(X, opts, strict=True):
         return nodewise_network(X, gamma, ["binomial"] * X.shape[1])
     if method == "mgm":
         return nodewise_network(X, gamma, ["binomial" if binary(X[:, j]) else "gaussian" for j in range(X.shape[1])])
+    if method == "mi":
+        return mi_matrix(X)
     S = correlations(X, opts["correlation"], strict)
     if method in ("correlation", "partial1"):
         return tested_network(S, len(X), int(method == "partial1"), opts["fdr"])[0]
@@ -605,6 +635,8 @@ def fit_network(X, opts, strict=True):
         if strict:                              # the network itself, not a resample: report the choice
             opts["lambda"], opts["index"] = float(lam), k
         return next(huge_path(S, method, [lam]))[1]
+    if method == "glasso" and opts.get("penalty") is not None:
+        return to_pcor(glasso(S, opts["penalty"])[0])
     if method == "glasso":
         return ebic_glasso(S, len(X), gamma, opts["threshold"], opts["refit"])[0]
     if method == "ggmModSelect":
@@ -618,7 +650,7 @@ def fit_many(X, rows, opts):
     """fit_network on X[r] for each index array in rows, without failing on a
     constant column. EBICglasso fits are solved together (much faster than
     one by one); the other methods go one at a time. Returns a stack."""
-    if opts["method"] != "glasso" or opts.get("select", "ebic") != "ebic":
+    if opts["method"] != "glasso" or opts.get("select", "ebic") != "ebic" or opts.get("penalty") is not None:
         return np.array([fit_network(X[r], opts, False) for r in rows])
     S = np.array([correlations(X[r], opts["correlation"], False) for r in rows])
     return ebic_glasso(S, [len(r) for r in rows], opts["gamma"], opts["threshold"], opts["refit"])[0]
@@ -794,7 +826,7 @@ def install(session):
     @cmd
     def makeFromPartialCorrelations(filename, columns=None, method="glasso", gamma=None, correlation="pearson",
                                     threshold=False, refit=False, binarize=None, id=None, select=None,  # noqa: A002
-                                    fdr=0.05, seed=0):
+                                    fdr=0.05, seed=0, penalty=None):
         """Builds the network psychologists draw between questionnaire items or
         symptoms: one node per numeric column, one row per person, and an edge
         where two variables are still related after every other variable is held
@@ -824,12 +856,16 @@ def install(session):
           "partial1"      the same for first-order partial correlations: a pair is
                           linked when no single other variable explains it away
                           (the largest p-value over them is still significant)
+          "mi"            keeps every pair, weighted by its mutual information
+                          (nats; each column cut into 10 equal-width bins, so
+                          two-state data keeps its states): sees relations that
+                          are not straight lines
 
         Arguments:
             filename     the data table (CSV), one row per person
             columns      the columns to use as variables (default: every numeric
                          column)
-            method       "glasso", "ggmModSelect", "pcor", "ising" or "mgm"
+            method       one of the methods above
             gamma        the extended BIC's tuning: 0 keeps more edges, 1 fewer
                          (default: 0.5 for glasso, 0 for ggmModSelect and pcor, 0.25
                          for ising and mgm)
@@ -855,6 +891,9 @@ def install(session):
             fdr          correlation and partial1: the false discovery rate an
                          edge must beat
             seed         random seed for stars' subsamples and ric's shuffles
+            penalty      glasso: a fixed lasso penalty on the correlation matrix
+                         instead of choosing one (scikit-learn's GraphicalLasso
+                         alpha on standardized data)
 
         Example: makeFromPartialCorrelations("survey.csv")"""
         if method not in METHODS:
@@ -867,12 +906,12 @@ def install(session):
         X = X[~np.isnan(X).any(1)]
         if binarize is not None:
             X = (X > float(binarize)).astype(float)
-        if len(X) < (5 if method in WIDE and select != "ebic" or method in ("correlation", "partial1") else len(use) + 2):
+        if len(X) < (5 if method in WIDE and select != "ebic" or method in ("correlation", "partial1", "mi") else len(use) + 2):
             raise GuessError(f"{len(X)} complete rows is too few for {len(use)} variables"
                              + ('; try method="mb" or select="stars"' if len(X) >= 5 else ""))
         opts = {"method": method, "correlation": correlation, "threshold": bool(threshold), "refit": bool(refit),
                 "gamma": GAMMA.get(method, 0.0) if gamma is None else float(gamma), "select": select,
-                "fdr": float(fdr), "seed": seed}
+                "fdr": float(fdr), "seed": seed, "penalty": None if penalty is None else float(penalty)}
         P = fit_network(X, opts)
         gr = new_graph()
         tested = method in ("correlation", "partial1")
@@ -899,8 +938,9 @@ def install(session):
                                  "P": P, "opts": opts}
         session.ns["frLayout"]()
         session.scene()
-        how = (f", BH q < {fdr}" if tested else f", {select}" if method == "mb" or select != "ebic"
-               else f", gamma {opts['gamma']}" if method != "pcor" else "")
+        how = (f", penalty {penalty}" if opts["penalty"] is not None and method == "glasso"
+               else f", BH q < {fdr}" if tested else f", {select}" if method == "mb" or select != "ebic"
+               else f", gamma {opts['gamma']}" if method not in ("pcor", "mi") else "")
         if "lambda" in opts:
             how += f" lambda {opts['lambda']:.4g}" + (f", {opts['index'] + 1} of {NLAMBDA} on the path"
                                                        if opts["index"] is not None else "")

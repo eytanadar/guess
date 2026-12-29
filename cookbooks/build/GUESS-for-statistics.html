@@ -582,11 +582,11 @@ conventions in mind.</p>
 <div class="ingredients">
 <p><strong>Ingredients:</strong> <code>karate.gdf</code> ·
 <code>org-lawfirm.gdf</code> · <code>closeness</code>,
-<code>betweenness</code>, <code>eigenvector</code>, <code>hub</code>,
+<code>betweenness</code>, <code>weigenvector</code>, <code>hub</code>,
 <code>authority</code> · <code>edgeBetweenness</code></p>
 </div>
 <div class="sourceCode" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;karate.gdf&quot;</span>)</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>highest(betweenness, <span class="dv">3</span>) <span class="op">&gt;&gt;</span> table(degree, closeness, betweenness, eigenvector, digits<span class="op">=</span><span class="dv">3</span>)</span></code></pre></div>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>highest(betweenness, <span class="dv">3</span>) <span class="op">&gt;&gt;</span> table(degree, closeness, betweenness, weigenvector, digits<span class="op">=</span><span class="dv">3</span>)</span></code></pre></div>
 <div class="sourceCode" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>edgeBetweenness(weight<span class="op">=</span>weight)</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>highest(edge_betweenness, <span class="dv">3</span>) <span class="op">&gt;&gt;</span> table(weight, edge_betweenness, digits<span class="op">=</span><span class="dv">1</span>)</span></code></pre></div>
 <div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;org-lawfirm.gdf&quot;</span>)</span>
@@ -603,10 +603,12 @@ best-connected friends.</p>
 numbers. <code>closeness</code> is (n − 1) over the sum of distances, as
 R’s sna package gives it; igraph’s <code>closeness</code> leaves out the
 n − 1 (<code>m1</code>: 0.569 here, 0.0172 in igraph), so the ranking is
-the same. <code>eigenvector</code> has length 1 where igraph scales the
-largest to 1, and <code>hub</code> and <code>authority</code> add up to
-1 and leave self-loops out (igraph’s <code>hub_score</code> counts
-them). Edge betweenness is the last: R’s
+the same. <code>weigenvector</code> reads the tie weights, as igraph’s
+<code>eigen_centrality</code> does when there are any
+(<code>eigenvector</code>, like networkx, ignores them), and has length
+1 where igraph scales the largest to 1, and <code>hub</code> and
+<code>authority</code> add up to 1 and leave self-loops out (igraph’s
+<code>hub_score</code> counts them). Edge betweenness is the last: R’s
 <code>edge_betweenness(g)</code> reads a weight as a <em>length</em>,
 while the edge field <code>wbetweenness</code> treats it as a strength
 (a heavier tie is a shorter path).

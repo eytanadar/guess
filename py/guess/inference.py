@@ -29,7 +29,7 @@ import math
 import numpy as np
 
 from . import igr
-from .model import EDGE, NODE, Field, GuessError, as_field, progress, progress_range
+from .model import EDGE, LIST, NODE, Field, GuessError, as_field, progress, progress_range
 
 KINDS = ("same", "difference", "sender", "receiver")
 
@@ -273,6 +273,32 @@ def _poisson_fit(X, y):
     dev = lambda m: float(2 * (np.where(y > 0, y * np.log(np.where(y > 0, y, 1) / m), 0) - (y - m)).sum())  # noqa: E731
     return {"b": b, "se": se, "z": np.divide(b, se, out=np.zeros_like(b), where=se > 0),
             "ll": float((y * np.log(mu) - mu - lg).sum()), "deviance": dev(mu), "null_deviance": dev(y.mean())}
+
+
+def _multinom_fit(X, y, K):
+    """Multinomial logistic regression (softmax, a coefficient column per
+    level) with scikit-learn's default L2 penalty, half the sum of squared
+    coefficients, intercepts left out; by L-BFGS. Returns (B, log-likelihood)."""
+    from .latentspace import lbfgs
+    n, p = X.shape
+    Y = np.zeros((n, K))
+    Y[np.arange(n), y] = 1
+    pen = np.ones((p, 1))
+    pen[0] = 0
+
+    def f(w):
+        B = w.reshape(p, K)
+        Z = X @ B
+        Z -= Z.max(1, keepdims=True)
+        lse = np.log(np.exp(Z).sum(1))
+        P = np.exp(Z - lse[:, None])
+        ll = (Z[np.arange(n), y] - lse).sum()
+        return -ll + 0.5 * (pen * B * B).sum(), (X.T @ (P - Y) + pen * B).ravel()
+    w, _ = lbfgs(f, np.zeros(p * K), iters=5000, tol=1e-12)
+    B = w.reshape(p, K)
+    Z = X @ B
+    Z -= Z.max(1, keepdims=True)
+    return B, float((Z[np.arange(n), y] - np.log(np.exp(Z).sum(1))).sum())
 
 
 def _polr_fit(X, y, K):
@@ -863,6 +889,11 @@ def install(session):
         gives a row of NaN."""
         specs, names = [], []
         for f in fs:
+            if f.type == LIST:                    # one 0/1 column per item, e.g. the words a paper uses
+                items = sorted({v for n in nodes for v in f.get(n)}, key=lambda v: (str(type(v)), v))
+                specs.append((f, {v: c for c, v in enumerate(items)}))
+                names += [f"{f.name}{v}" for v in items]
+                continue
             try:
                 if getattr(f, "categorical", False):
                     raise GuessError("categorical")
@@ -877,6 +908,12 @@ def install(session):
         def rows(ns):
             X = [np.ones(len(ns))]
             for f, lv in specs:
+                if isinstance(lv, dict):
+                    B = np.zeros((len(ns), len(lv)))
+                    for i, n in enumerate(ns):
+                        B[i, [lv[v] for v in f.get(n) if v in lv]] = 1
+                    X += list(B.T)
+                    continue
                 if lv is None:
                     X.append(np.array([float(f.get(n)) for n in ns]))
                     continue
@@ -890,15 +927,33 @@ def install(session):
         for n, v in zip(nodes, values):
             f.set(n, v)
 
+    def smoothed(X, nodes, k):
+        """k rounds of D^-1 (A + I) X: each row becomes the mean of its own and
+        its neighbours' rows (direction ignored, parallel edges once)."""
+        at = {n._id: i for i, n in enumerate(nodes)}
+        ends = {(min(a, b), max(a, b)) for a, b in ((at.get(e._n1._id), at.get(e._n2._id)) for e in g()._edges_list())
+                if a is not None and b is not None and a != b}
+        a, b = (np.array(v, int) for v in zip(*ends)) if ends else (np.zeros(0, int),) * 2
+        deg = (np.bincount(a, minlength=len(nodes)) + np.bincount(b, minlength=len(nodes)) + 1)[:, None]
+        for _ in range(k):
+            Y = X.copy()
+            np.add.at(Y, a, X[b])
+            np.add.at(Y, b, X[a])
+            X = Y / deg
+        return X
+
     @cmd
-    def nodeRegression(y, predictors, permutations=1000, seed=0, logistic=False, family="gaussian", predict=None):
+    def nodeRegression(y, predictors, permutations=1000, seed=0, logistic=False, family="gaussian", predict=None,
+                       smooth=0):
         """Regress a numeric node field on others (ordinary least squares).
         p-values come from shuffling y among the nodes, as UCINET's
         node-level regression does. Nodes missing a value are left out.
         Prints and returns the coefficients, standardized coefficients,
         p-values and R². A predictor holding text (or a field marked
         categorical) enters as 0/1 dummies, one per value but the first in
-        sorted order (the baseline), named field + value, as R's factors.
+        sorted order (the baseline), named field + value, as R's factors. A
+        list field enters as one 0/1 column per item (a paper's words, a
+        person's clubs), named field + item.
 
         With logistic=true, y is a 0/1 outcome and the model is a logistic
         regression fitted by maximum likelihood, reported as SAS PROC
@@ -910,6 +965,11 @@ def install(session):
         result then carries a "note" and no standard errors or p-values.
         family="poisson" (y a count) and family="ordinal" (y ordered
         levels) are fitted by maximum likelihood in the same way.
+        family="multinomial" (y a few unordered levels) fits a softmax
+        regression with scikit-learn's default penalty, for many predictors
+        and few nodes (Cora's 1433 words on 140 papers); it reports the
+        coefficients per level and the share of the fitted nodes it gets
+        right, with no p-values.
 
         Arguments:
             y             the numeric node field to explain (0/1 or
@@ -931,32 +991,69 @@ def install(session):
                                         per predictor (positive: higher
                                         levels likelier) and a threshold
                                         between each two levels ("1|2")
+                            "multinomial"  unordered levels: softmax
+                                        regression with an L2 penalty of
+                                        half the squared coefficients
+                                        (intercepts free), as
+                                        scikit-learn's LogisticRegression()
             predict       a node field to store each node's prediction in:
                           the fitted value (a probability for "binomial", the
                           expected count for "poisson", the likeliest level
-                          for "ordinal"), for every node with the
-                          predictors' values, y missing or not
+                          for "ordinal" and "multinomial"), for every node
+                          with the predictors' values, y missing or not
+            smooth        replace each node's predictors by the mean over it
+                          and its neighbours this many times first
+                          (D^-1 (A+I) X, a simplified graph convolution, Wu
+                          et al. 2019), over every node with the predictors'
+                          values
 
         Example: nodeRegression(betweenness, [degree, age]),
         nodeRegression(fights, [female, grade], logistic=true),
-        nodeRegression(friends, [age, gender], family="poisson", predict="expected")"""
+        nodeRegression(friends, [age, gender], family="poisson", predict="expected"),
+        nodeRegression(known, [wordlist], family="multinomial", smooth=2, predict="guess")"""
         family = "binomial" if logistic else str(family).lower()
-        if family not in ("gaussian", "binomial", "poisson", "ordinal"):
-            raise GuessError('family should be "gaussian", "binomial", "poisson" or "ordinal"')
+        if family not in ("gaussian", "binomial", "poisson", "ordinal", "multinomial"):
+            raise GuessError('family should be "gaussian", "binomial", "poisson", "ordinal" or "multinomial"')
         logistic = family == "binomial"
         k = count(permutations) if family == "gaussian" else None
         preds = [predictors] if isinstance(predictors, (Field, str)) else list(predictors)
         fs, nodes = node_data([y] + preds, "nodeRegression")
-        rows_of, names = design(fs[1:], nodes)
-        X = rows_of(nodes)
-        if np.linalg.matrix_rank(X) < X.shape[1]:
+        everyone = [n for n in g()._nodes_list() if all(f.get(n) is not None for f in fs[1:])]
+        if smooth:
+            rows_of, names = design(fs[1:], everyone)
+            Xp = smoothed(rows_of(everyone), everyone, int(smooth))
+            at = {n._id: i for i, n in enumerate(everyone)}
+            X = Xp[[at[n._id] for n in nodes]]
+        else:
+            rows_of, names = design(fs[1:], nodes)
+            X = rows_of(nodes)
+            Xp = rows_of(everyone) if predict is not None else None
+        if family != "multinomial" and np.linalg.matrix_rank(X) < X.shape[1]:
             raise GuessError("nodeRegression: a predictor is constant or a combination of the others")
         r = float                         # full precision in the result; the printed table rounds
         d = lambda v: "" if v is None else round(v, 4)  # noqa: E731
         dp = lambda v: "<0.0001" if v is not None and v < 1e-4 else d(v)  # noqa: E731  as fit >> table shows p
-        everyone = [n for n in g()._nodes_list() if all(f.get(n) is not None for f in fs[1:])]
-        Xp = rows_of(everyone) if predict is not None else None
         ok = None if Xp is None else ~np.isnan(Xp).any(1)
+        if family == "multinomial":
+            raw = [fs[0].get(n) for n in nodes]
+            levels = sorted(set(raw), key=lambda v: (str(type(v)), v))
+            if len(levels) < 2:
+                raise GuessError(f"nodeRegression: {fs[0].name} is the same for every node; nothing to explain")
+            code = np.array([levels.index(v) for v in raw])
+            B, ll = _multinom_fit(X, code, len(levels))
+            hit = (X @ B).argmax(1) == code
+            out = {"coefficients": {lev: {nm: r(B[c, j]) for c, nm in enumerate(names)} for j, lev in enumerate(levels)},
+                   "levels": levels, "logLik": ll, "accuracy": r(hit.mean()), "nodes": len(nodes),
+                   "family": "multinomial"}
+            if predict is not None:
+                store_predictions(predict, [n for n, o in zip(everyone, ok) if o],
+                                  [levels[i] for i in (Xp[ok] @ B).argmax(1)],
+                                  not all(isinstance(v, (int, float)) for v in levels))
+            session.say_table(["level", "nodes", "fitted right"],
+                              [[lev, int((code == j).sum()), int(hit[code == j].sum())] for j, lev in enumerate(levels)],
+                              f"multinomial logistic regression of {fs[0].name} (L2 penalty): log-likelihood {d(ll)}, "
+                              f"{d(out['accuracy'])} of {len(nodes)} nodes fitted right, {len(names)} terms")
+            return out
         if family == "ordinal":
             raw = [fs[0].get(n) for n in nodes]
             levels = sorted(set(raw), key=lambda v: (str(type(v)), v))
@@ -1164,9 +1261,12 @@ def install(session):
 
         Arguments:
             field         the node field whose values are the groups
-            permutations  how many shuffles for the p-value
-            seed          random seed, for repeatable results"""
-        k = count(permutations)
+            permutations  how many shuffles for the p-value; 0 gives the
+                          densities only, with no test
+            seed          random seed, for repeatable results
+
+        Example: blockDensity(party, permutations=0)"""
+        k = count(permutations) if permutations else 0
         f, nodes, W, d = ties_by(field, "blockDensity")
         keys, lab = onehot(f, nodes)
         K, n = len(keys), len(nodes)
@@ -1182,16 +1282,19 @@ def install(session):
         C = block_counts(W, lab, K)
         dens = np.divide(C, possible, out=np.full(C.shape, np.nan), where=possible > 0)
         within, between = parts(lab)
-        null = [a - b for a, b in (parts(lab[p]) for p in perms(n, k, seed))]
         expected = W.sum() / (n * (n - 1))
         out = {"density": {a: {b: None if np.isnan(dens[i, j]) else round(float(dens[i, j]), 4)
                                for j, b in enumerate(keys)} for i, a in enumerate(keys)},
                "expected": round(float(expected), 4), "within": round(float(within), 4),
                "between": round(float(between), 4)}
-        out.update(_result("difference", within - between, null, k))
+        if k:
+            null = [a - b for a, b in (parts(lab[p]) for p in perms(n, k, seed))]
+            out.update(_result("difference", within - between, null, k))
+        else:
+            out.update(difference=round(float(within - between), 4), permutations=0)
         session.say_table([f.name] + [str(b) for b in keys],
                           [[str(a)] + ["" if v is None else v for v in out["density"][a].values()] for a in keys],
                           f"tie density by {f.name}; expected {out['expected']}")
-        print(f"within {out['within']}, between {out['between']}: difference {out['difference']}, "
-              f"p = {out['p']} ({k} permutations)")
+        print(f"within {out['within']}, between {out['between']}: difference {out['difference']}"
+              + (f", p = {out['p']} ({k} permutations)" if k else ""))
         return out

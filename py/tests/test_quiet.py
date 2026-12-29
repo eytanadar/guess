@@ -36,7 +36,7 @@ def test_nested_in_a_loop(s):
     ok, out = cell(s, code)
     assert ok and "generated" not in out and out.count("round") == 5
     ok, out = cell(s, code.replace(");\n", ")\n"))
-    assert ok and out.count("generated makeUMAN") == 5
+    assert ok and out.count("generated makeUMAN") == 3 and out.count("more notes like that hidden") == 1
 
 
 def test_warnings_errors_and_print_still_show(s):

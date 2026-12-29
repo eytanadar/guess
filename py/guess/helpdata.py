@@ -15,6 +15,7 @@ GROUPS = [
     ("egostats", "Centralization, reach, power and group centrality; ego-network composition (UCINET)"),
     ("signednet", "Signed networks: balance scores, signed degree and centralities, signed blockmodels (signnet)"),
     ("entropyvars", "Entropy analysis of multivariate network data: dyad and triad variables, divergence tests (netropy)"),
+    ("matrices", "Adjacency matrix and walk counts, complement graph, distances between graphs, Euler paths"),
     ("snaextra", "sna: Gil-Schmidt, prestige, flow and load betweenness, structure statistics, informant consensus, bbnam"),
     ("interop", "networkx bridge and sample graphs"),
     ("igr", "igraph: communities, large-graph layouts, similarity, patterns, cuts and flows"),

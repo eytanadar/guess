@@ -12,6 +12,9 @@
                                    Barabasi, "Hierarchical organization in complex
                                    networks", Phys. Rev. E 2003)
     makeRandomRegular(n, k)        every node with degree k (SNAP's GenRndDegK)
+    makeActivityDriven(n, steps)   a temporal network of contacts (Perra et al.,
+                                   "Activity driven modeling of time varying
+                                   networks", Sci. Rep. 2012)
 
 SNAP's GenCopyModel (Kleinberg et al.'s copying model) is makeCopyingModel(n,
 c=1, copy=1-beta), and GenSmallWorld is makeWattsStrogatz, so they aren't here.
@@ -25,7 +28,7 @@ import random
 import numpy as np
 
 from . import igr
-from .model import INT, GuessError, scatter_position, note
+from .model import DOUBLE, INT, GuessError, scatter_position, note
 
 
 def rmat_edges(n, m, probs, directed, rng):
@@ -320,6 +323,49 @@ def install(session):
                 else:
                     edges = ig.Graph.K_Regular(n, k).get_edgelist()
         build("makeRandomRegular", [f"nd{i}" for i in range(n)], edges, False, layout=layout)
+
+    @cmd
+    def makeActivityDriven(n=100, steps=50, m=3, activity=(0.1, 0.5), seed=0, layout=True):
+        """Makes a temporal network by the activity-driven model (Perra et
+        al. 2012): every node has an activity a, drawn at random. At each
+        step each node is active with probability a, and an active node
+        makes contacts with m other nodes picked at random; contacts last
+        one step. Each contact is an edge with its step in the field `time`
+        (repeated contacts are parallel edges: simplify("sum") gives the
+        aggregate network, slidingWindow(time, 1) the snapshots); the field
+        `activity` holds each node's activity.
+
+        Arguments:
+            n         how many nodes
+            steps     how many steps
+            m         how many contacts an active node makes per step
+            activity  the activities: (low, high) draws them uniformly in
+                      that range, or a list gives one per node
+            seed      random seed
+            layout    true lays the result out when it is small enough
+
+        Example: makeActivityDriven(100, 50, 3)"""
+        n, steps, m = whole("makeActivityDriven", n=n, steps=steps, m=m)
+        if not 0 <= m < n:
+            raise GuessError("makeActivityDriven: m should be between 0 and n - 1")
+        rnd = random.Random(seed)
+        act = list(activity)
+        if len(act) == 2 and n != 2:
+            act = [rnd.uniform(float(act[0]), float(act[1])) for _ in range(n)]
+        if len(act) != n or any(not 0 <= float(a) <= 1 for a in act):
+            raise GuessError("makeActivityDriven: activity should be (low, high) or one number from 0 to 1 per node")
+        edges, times = [], []
+        for t in range(steps):
+            for i in range(n):
+                if rnd.random() < act[i]:
+                    for j in rnd.sample(range(n - 1), m):
+                        edges.append((i, j + (j >= i)))       # any node but i
+                        times.append(t)
+        build("makeActivityDriven", [f"nd{i}" for i in range(n)], edges, False, edge_fields={"time": times},
+              layout=layout)
+        f = session.graph.addNodeField("activity", DOUBLE, 0.0)
+        for v, a in zip(session.graph._nodes_list(), act):
+            f.set(v, float(a))
 
     @cmd
     def makeUMAN(n, mutual=0.25, asymmetric=0.5, null=0.25, exact=False, seed=0, layout=True):

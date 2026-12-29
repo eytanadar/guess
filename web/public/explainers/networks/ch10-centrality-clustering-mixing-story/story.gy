@@ -144,6 +144,8 @@ def cm_status():
     return f"{shown.name}: {len(g.nodes)} nodes · {len(g.edges)} edges · {cm_cur['view']}"
 
 
+cm_eig_first = (f"{cm_top} still comes first" if cm_eig["top"][0] == cm_top else
+                f"{cm_eig['top'][0]} now comes first, ahead of {cm_top}")
 cm_why = f", because {cm_quiet} is joined to {cm_list(cm_quiet_nbrs)}" if cm_quiet_nbrs else ""
 cm_kar_lo, cm_kar_hi = min(cm_kar["sim"][1]), max(cm_kar["sim"][1])
 cm_yst_mean = sum(cm_yst["sim"][1]) / len(cm_yst["sim"][1])
@@ -162,7 +164,7 @@ hold {cm_deg['share']:.0%} of all the degree. Like degrees in most networks, cen
 **Eigenvector centrality** gives a node credit for being joined to nodes that are themselves central.
 The skew is stronger: the top 10% now hold {cm_eig['share']:.0%} of the total.
 
-{cm_top} still comes first, but {cm_quiet}, with only {cm_k[cm_quiet]} edges ({"rank " + str(cm_deg['rank'][cm_quiet] + 1)}
+{cm_eig_first}, but {cm_quiet}, with only {cm_k[cm_quiet]} edges ({"rank " + str(cm_deg['rank'][cm_quiet] + 1)}
 by degree), is now among the top five{cm_why}."""), Chart(centrality_chart),
          onEnter=cm_at(cm_LESMIS, "Centralities", "eigenvector", "eigenvector")),
     Step("betweenness", Markdown(f"""### Standing in between
