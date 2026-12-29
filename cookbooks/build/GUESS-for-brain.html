@@ -412,7 +412,7 @@ regions are hubs inside one module and which link several.</p>
 <code>moduleRoles</code> · <code>compareClusters</code></p>
 </div>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>makeFromFile(<span class="st">&quot;human-connectome.gdf&quot;</span>)</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>louvainClusters() <span class="op">&gt;&gt;</span> table</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>louvainClusters(weight<span class="op">=</span>weight) <span class="op">&gt;&gt;</span> table</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>g.edges.color <span class="op">=</span> <span class="st">&quot;90,90,90,60&quot;</span><span class="op">;</span> (weight <span class="op">&lt;</span> <span class="fl">0.0035</span>).visible <span class="op">=</span> <span class="va">False</span>   <span class="co"># the 300 strongest connections, in gray</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>g.nodes.size <span class="op">=</span> <span class="dv">16</span></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>louvain_class <span class="op">&gt;&gt;</span> color</span>

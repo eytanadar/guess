@@ -724,7 +724,7 @@ folders?
 <span class="level" data-level="Intermediate" title="Intermediate level"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10" role="img" aria-label="Intermediate level" stroke="currentColor" stroke-width="1"><title>Intermediate level</title><path d="M8.75 .5H5A4.5 4.5 0 0 0 5 9.5H8.75Z" fill="currentColor" /><path d="M11.25 .5H18.75V9.5H11.25Z" fill="currentColor" /><path d="M21.25 .5H25A4.5 4.5 0 0 1 25 9.5H21.25Z" fill="none" /></svg></span></h2>
 <div class="sourceCode" id="cb13"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;networkx-imports.gdf&quot;</span>)</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>remove(module <span class="op">==</span> <span class="st">&quot;networkx&quot;</span>)<span class="op">;</span></span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>leidenClusters() <span class="op">&gt;&gt;</span> table</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>leidenClusters(weight<span class="op">=</span>weight) <span class="op">&gt;&gt;</span> table</span>
 <span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>compareClusters(leiden_class, package)</span>
 <span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>leiden_class <span class="op">&gt;&gt;</span> color</span>
 <span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>g.edges.color <span class="op">=</span> <span class="st">&quot;90,90,90,40&quot;</span>           <span class="co"># light edges, so the communities show</span></span></code></pre></div>

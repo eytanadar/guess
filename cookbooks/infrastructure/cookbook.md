@@ -520,7 +520,7 @@ real logistics problems: freight, evacuation, network bandwidth.
 ```python
 makeFromGDF("us-airports.gdf")
 geoLayout(projection="albers")
-louvainClusters() >> table
+louvainClusters(weight=weight) >> table
 louvain_class >> color
 [{"airports": len(grp), "hubs": highest(degree, 3, grp)} for grp in groupBy(louvain_class)[:6]] >> table
 ```

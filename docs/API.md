@@ -449,7 +449,7 @@ communities  how alike Louvain communities are before and after (NMI)
 When the edges' weights are all the same, threshold is left out and
 weight isn't scored.
 
-### `bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name='best_class', consensus=False)`
+### `bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name='best_class', consensus=False, weight=None)`
 
 Run several community-detection methods and rank their partitions,
 returning a table best first (score 1 = best on every measure, 0 =
@@ -466,8 +466,9 @@ method's name in the table to color by it.
 - `each`: stop a method after this many seconds (only methods that report progress notice it; default: no limit)
 - `name`: the node field the winner is copied into
 - `consensus`: true also ranks a "consensus" row: the methods' partitions combined as consensusClusters(fields=...) does (each method counts once), stored in consensus_class. Its stability comes from combining each seed's reruns. It sits in the middle of the methods, so it tends to win on agreement; weights={"agreement": 0} drops that edge
+- `weight`: an edge field of tie strengths, passed to the methods that take weight= and used by the measures (default: unweighted, every edge 1)
 
-Measures (undirected, with edge weights):
+Measures (undirected; weighted with weight=):
 
 ```
 modularity   edges inside clusters beyond chance (higher)
@@ -1487,7 +1488,7 @@ CMU-ISR-20-110); help in the module orgdesign for each formula.
 - `resource`: the class name of resources
 - `relation`: only ties with this relation value count, or a dict by block, e.g. {"AA": "advice"} (A agent, T task, K knowledge, R resource: only advice ties between agents, every tie in the other blocks); default: every tie
 
-### `consensusClusters(fields=None, runs=10, threshold=0.5, resolution=1.0, seed=0, name='consensus_class')`
+### `consensusClusters(fields=None, runs=10, threshold=0.5, resolution=1.0, seed=0, name='consensus_class', weight=None)`
 
 Combines many community detections into one (Lancichinetti & Fortunato
 2012): it counts for every pair of nodes the share of results that group
@@ -1504,6 +1505,7 @@ clusterAgreement, for the starting results). Returns the communities.
 - `resolution`: Louvain's resolution, as in louvainClusters (default 1)
 - `seed`: seed for the first run; later runs add 1, 2, ... (default 0)
 - `name`: node field to store the community in (default "consensus_class")
+- `weight`: an edge field of tie strengths for the Louvain runs and modularity (default: unweighted, every edge 1)
 
 ### `constrainedStressLayout(x=None, y=None, length=50)`
 
@@ -1912,7 +1914,7 @@ styles it; edgeBetween(a, b)[0] is the edge itself.
 
 Example: edgeBetween("Alice", "Bob")
 
-### `edgeBoostClusters(method='louvain', link='common', runs=50, share=None, threshold=None, seed=0, name='edgeboost_class')`
+### `edgeBoostClusters(method='louvain', link='common', runs=50, share=None, threshold=None, seed=0, name='edgeboost_class', weight=None)`
 
 Finds communities that survive missing ties (EdgeBoost: Burgess, Adar &
 Cafarella 2016). It adds a random batch of likely-but-absent ties to the
@@ -1930,6 +1932,7 @@ most on sparse or partly observed networks. Returns the communities.
 - `threshold`: the share of runs a pair must be grouped together in (e.g. 0.8; default: the cutoff that best separates steady groups)
 - `seed`: seed for the random choices (default 0)
 - `name`: node field to store the community in (default "edgeboost_class")
+- `weight`: an edge field of tie strengths for the clustering (default: unweighted, every edge 1)
 
 Example: edgeBoostClusters(method="infomap", link="jaccard")
 
@@ -4157,7 +4160,7 @@ lombardiness() scores how close the drawing is to a Lombardi drawing,
 measured by their tangents, so arcs count; see lombardiEdges). Nodes
 with one edge are always perfect (Chernobelskiy et al., GD 2011).
 
-### `louvainLevels(resolution=1.0, seed=0)`
+### `louvainLevels(resolution=1.0, seed=0, weight=None)`
 
 Runs Louvain and keeps every level it passes through: louvain_level1 is
 the coarsest communities, then finer ones, each inside one of the level
@@ -4169,6 +4172,7 @@ zoom in.
 
 - `resolution`: Louvain's resolution: higher gives more, smaller communities
 - `seed`: random seed
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
 ### `lowest(field, count=10, seq=None)`
 
@@ -6090,7 +6094,7 @@ right, with no p-values.
 
 - `y`: the numeric node field to explain (0/1 or true/false when logistic)
 - `predictors`: a list of node fields
-- `permutations`: how many shuffles for the p-values
+- `permutations`: how many shuffles for the p-values (0: none, no p-values)
 - `seed`: random seed, for repeatable results
 - `logistic`: true fits a logistic regression for a 0/1 y (the same as family="binomial")
 - `family`: the model:
@@ -7201,7 +7205,7 @@ for an edge field).
 - `smallest`: the smallest size a value can get
 - `largest`: the largest size a value can get
 
-### `resolutionSweep(resolutions=None, runs=5, seed=0, chart=True)`
+### `resolutionSweep(resolutions=None, runs=5, seed=0, chart=True, weight=None)`
 
 Runs Louvain at a range of resolutions to show communities at every
 scale, past modularity's resolution limit: for each, the number of
@@ -7217,6 +7221,7 @@ scales; louvainClusters(resolution=r) then keeps one.
 - `runs`: Louvain runs at each resolution (default 5)
 - `seed`: seed for the first run; later runs add 1, 2, ... (default 0)
 - `chart`: true (default) also plots stability and communities against resolution
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
 ### `reverseEdges(seq=None)`
 
@@ -7684,7 +7689,7 @@ sorted order, which it prints.
 
 Example: saveRuns([ising(0.3, seed=s, show=false) for s in range(10)], "spins.csv")
 
-### `sbmClusters(count=2, degreeCorrected=True, restarts=5, seed=0, name='sbm_class')`
+### `sbmClusters(count=None, degreeCorrected=True, restarts=5, seed=0, name='sbm_class')`
 
 Divide the nodes into groups by fitting a stochastic block model by
 maximum likelihood (Newman, Networks, section 14.4; Karrer and Newman
@@ -7706,7 +7711,7 @@ nodes.
 
 **Arguments**
 
-- `count`: how many groups. None chooses the number too, by minimum description length (Peixoto 2017, the microcanonical model, in nats as graph-tool's state.entropy()): the fit plus the cost of describing the model, so more groups must earn their place. Peixoto's merge search (2014): from every node alone, merge groups and move nodes, halving the count while that helps, then home in; it prints the description length of each count tried (lower is better; plain and degree-corrected compare, and the result's .dl holds it)
+- `count`: how many groups; None (the default) chooses the number too, by minimum description length (Peixoto 2017, the microcanonical model, in nats as graph-tool's state.entropy()): the fit plus the cost of describing the model, so more groups must earn their place. Peixoto's merge search (2014): from every node alone, merge groups and move nodes, halving the count while that helps, then home in; it prints the description length of each count tried (lower is better; plain and degree-corrected compare, and the result's .dl holds it)
 - `degreeCorrected`: true allows hubs and small nodes in the same group; the plain model (false) tends to put hubs in one group and everyone else in another, as on the karate club
 - `restarts`: how many random starts (with count=None, how many merge searches)
 - `seed`: random seed
@@ -9532,10 +9537,10 @@ has at least k neighbors.
 
 Example: showOnly(kCore(3))
 
-### `louvainClusters(resolution=1.0, seed=0, name='louvain_class', directed=False)`
+### `louvainClusters(resolution=1.0, seed=0, name='louvain_class', directed=False, weight=None)`
 
 Find communities by Louvain modularity optimization (Gephi's
-Modularity statistic) using edge weights, store each node's community
+Modularity statistic), store each node's community
 in a field (0 = largest) and return the communities.
 louvainClusters() >> color colors by them.
 
@@ -9545,8 +9550,9 @@ louvainClusters() >> color colors by them.
 - `seed`: random seed; None varies the result between runs
 - `name`: the node field that gets each node's community number
 - `directed`: true optimizes directed modularity (Leicht and Newman 2008, Dugue and Perez's Louvain, as networkx's louvain_communities on a directed graph): a tie from a node with many out-ties to one with many in-ties is expected, so counts less
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
-### `modularity(field, resolution=1.0, twoMode=None, weight='weight', directed=False)`
+### `modularity(field, resolution=1.0, twoMode=None, weight=None, directed=False)`
 
 The modularity Q of the partition given by a node field, e.g.
 modularity(dept), modularity(louvain_class), or by a list of groups
@@ -9557,10 +9563,10 @@ of nodes that holds every node once.
 - `field`: the node field whose values define the groups, or a list of groups of nodes (nodes or names)
 - `resolution`: weighs the expected edges as in louvainClusters: above 1 favors smaller communities
 - `twoMode`: a node field marking the two sides of a two-mode network; gives Barber's bipartite modularity Q_B instead (only links across the sides are expected; weighted by the weight= field). Default: ordinary modularity
-- `weight`: the edge field of tie strengths (default: weight, if there is one); None counts every edge as 1
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 - `directed`: true gives Leicht and Newman's directed modularity (networkx's on a directed graph): the expected ties from i to j are out-degree(i) in-degree(j) / m. Undirected edges count both ways. Default: direction ignored
 
-Example: modularity([{"a", "b"}, {"c", "d"}], weight=None)
+Example: modularity([{"a", "b"}, {"c", "d"}])
 
 ### `mutualEdges()`
 
@@ -9656,7 +9662,8 @@ Example: setStyle(items, color=red, size=20, style="diamond", width=3)
 ### `shortestPath(source, target, weight=None)`
 
 The nodes and edges of a shortest path from source to target
-(following edge direction), or an empty set if there is none.
+(following edge direction), or an empty set if there is none. Its
+.hops is the number of edges on the path (None if there is none).
 
 **Arguments**
 
@@ -9704,7 +9711,7 @@ in, and -1 for nodes in none (isolated nodes).
 
 - `name`: node field to store each node's component in
 
-### `edgeBetweennessClusters(count=None, name='edgebetweenness_class', levels=False)`
+### `edgeBetweennessClusters(count=None, name='edgebetweenness_class', levels=False, weight=None)`
 
 Splits the graph into communities with Girvan-Newman (removing the
 edges of highest betweenness), stores each node's community in a field
@@ -9716,6 +9723,7 @@ every edge once and keeps the split of highest modularity.
 - `count`: how many communities to split into (it stops at the first split with at least this many); default: the split of highest modularity
 - `name`: node field to store each node's community in
 - `levels`: true returns every split instead, from 2 communities up to one per node (nothing is stored); modularity(split) scores one
+- `weight`: an edge field of tie strengths (default: unweighted): betweenness then takes 1/weight as each edge's length, and modularity weighs edges by it
 
 Example: edgeBetweennessClusters()
 
@@ -10075,7 +10083,7 @@ direction).
 
 ## More clustering: Chinese Whispers, MCL, DBSCAN, MCODE, overlapping communities
 
-### `chineseWhispersClusters(iterations=20, weight='weight', seed=0, name='cw_class')`
+### `chineseWhispersClusters(iterations=20, weight=None, seed=0, name='cw_class')`
 
 Finds communities by Chinese Whispers (Biemann 2006): every node starts
 in its own class and repeatedly takes the class with the most (weighted)
@@ -10085,7 +10093,7 @@ communities isn't chosen in advance. Returns the communities.
 **Arguments**
 
 - `iterations`: how many rounds of updates (default 20)
-- `weight`: the edge field read as tie strength (default "weight"; None: every tie counts 1)
+- `weight`: an edge field of tie strengths (default: unweighted, every tie counts 1)
 - `seed`: seed for the update order (default 0; None varies the result)
 - `name`: node field to store the community in, 0 = largest (default "cw_class")
 
@@ -10117,7 +10125,7 @@ the clusters.
 
 Example: dbscanClusters((degree, pagerank))
 
-### `egoSplitClusters(resolution=1.0, smallest=2, seed=0)`
+### `egoSplitClusters(resolution=1.0, smallest=2, seed=0, weight=None)`
 
 Finds overlapping communities by ego-splitting (Epasto, Lattanzi and
 Paes Leme, KDD 2017): each node is split into one copy per group of its
@@ -10133,8 +10141,9 @@ showOverlaps(ego_classes) draws them. Direction is ignored.
 - `resolution`: Louvain's resolution, as for louvainClusters (default 1; higher gives smaller communities)
 - `smallest`: communities of fewer nodes than this are dropped (default 2)
 - `seed`: seed for Louvain (default 0)
+- `weight`: an edge field of tie strengths for Louvain (default: unweighted, every edge 1)
 
-### `kCentersClusters(k, restarts=5, weight='weight', seed=0, name='kcenter_class')`
+### `kCentersClusters(k, restarts=5, weight=None, seed=0, name='kcenter_class')`
 
 Splits the network into k clusters around k central nodes
 (scikit-network's KCenters): the centers are spread out, each node
@@ -10149,7 +10158,7 @@ clusters.
 
 - `k`: how many clusters
 - `restarts`: how many random starts to try
-- `weight`: the edge field read as tie strength (None: every tie counts 1)
+- `weight`: an edge field of tie strengths (default: unweighted, every tie counts 1)
 - `seed`: random seed for the starting centers
 - `name`: node field to store the cluster in, 0 = largest
 
@@ -10169,11 +10178,11 @@ communities, largest first.
 - `threshold`: the similarity (0-1) to cut the dendrogram at (default: where partition density is highest)
 - `smallest`: communities of fewer edges than this are dropped (link_class -1; default 2)
 
-### `mclClusters(inflation=2.0, expansion=2, loops=True, iterations=100, name='mcl_class')`
+### `mclClusters(inflation=2.0, expansion=2, loops=True, iterations=100, name='mcl_class', weight=None)`
 
 Finds clusters by the Markov Cluster algorithm (MCL, van Dongen 2000):
 random walks are expanded and then "inflated" until flow stays inside
-clusters. Uses edge weights. Works on connected pieces of up to 3000
+clusters. Works on connected pieces of up to 3000
 nodes. Returns the clusters.
 
 **Arguments**
@@ -10183,6 +10192,7 @@ nodes. Returns the clusters.
 - `loops`: true (default; recommended) adds self loops
 - `iterations`: the most rounds to run before stopping (default 100)
 - `name`: node field to store the cluster in (default "mcl_class")
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
 ### `mcodeClusters(degreeCutoff=2, scoreCutoff=0.2, haircut=True, fluff=False, fluffDensity=0.1, kCore=2, maxDepth=100, name='mcode_class')`
 
@@ -10549,7 +10559,7 @@ arrows, and null="degree" swaps undirected edges.
 - `panel`: true also draws the 16 types in a gallery panel beside the network, each with its count; clicking one selects the nodes in triads of that type (003, 012 and 102 have none to select)
 - `side`: where the panel goes: "right", or "bottom" (in a row under the network)
 - `trials`: 0, or how many random graphs to compare each count with (at least 2): z = (count - random mean) / random sd, red in the panel when far commoner than chance, blue when far rarer
-- `null`: the random graphs: "degree" keeps every node's in- and out-degree (arc swaps, as motifCensus), so hubs alone don't make out- and in-stars stand out, but it breaks mutual pairs, so in a graph with many of them every type with one looks common; "man" keeps the numbers of mutual, one-way and empty pairs instead (U|MAN), but not degrees
+- `null`: the random graphs: "degree" keeps every node's in- and out-degree (arc swaps, as motifCensus), so hubs alone don't make out- and in-stars stand out, but it breaks mutual pairs, so in a graph with many of them every type with one looks common; "man" keeps the numbers of mutual, one-way and empty pairs instead (U|MAN), but not degrees (in an undirected graph: the edge count, G(n, m)); "gnp" ties each pair (each ordered pair if directed) with the density as its chance, G(n, p), so the edge count varies and the spread is wider than U|MAN's
 - `seed`: random seed for the random graphs
 - `by`: a node field (e.g. dept): splits each type by the values of its three nodes, as netUtils' triad_census_attr: returns {"T021D-112": count, ...} with every possible class, the values listed by the nodes' places in the triad (for 021D the sender, then the two receivers); show prints the classes that occur. Not with panel or trials. Time grows with the sum of squared degrees
 
@@ -11551,7 +11561,7 @@ Example: graphDistance("rewired", "dmeasure")
 
 ## sna: Gil-Schmidt, prestige, flow and load betweenness, structure statistics, informant consensus, bbnam
 
-### `bbnam(by, model='actor', observers=None, nprior=0.5, em=0.25, ep=0.25, emprior=(1, 11), epprior=(1, 11), draws=1500, burnin=500, chains=5, seed=0, threshold=0.5, name='bbnam')`
+### `bbnam(by, model='actor', observers=None, nprior=0.5, em=0.25, ep=0.25, emprior=(1, 11), epprior=(1, 11), draws=1500, burnin=500, chains=5, seed=0, threshold=0.5, name='bbnam', rounds=None)`
 
 Butts' (2003) Bayesian network accuracy model (sna's bbnam): several
 observers report the same network, each missing true ties (false
@@ -11579,6 +11589,11 @@ posterior mean}, "ep": {...}} (None for the fixed model).
 - `seed`: random seed
 - `threshold`: the smallest probability drawn as a tie
 - `name`: the new tab's name
+- `rounds`: count data: by holds each edge's number of reports out of rounds anonymous rounds (a pair never reported needs no edge); for model "pooled" or "fixed"
+
+Warns when the chains settle on different error rates (flat
+priors let them find mirror-image modes, which the means then
+average).
 
 ### `consensus(by, method='central.graph', observers=None, name='consensus')`
 
@@ -11806,7 +11821,7 @@ thousands of nodes in seconds, with clusters pulled well apart.
 
 Example: drlLayout("coarsen")
 
-### `eigenvectorClusters(count=None, name='eigen_class')`
+### `eigenvectorClusters(count=None, name='eigen_class', weight=None)`
 
 Splits the graph repeatedly by the leading eigenvector of the
 modularity matrix (Newman). Returns the communities.
@@ -11815,8 +11830,9 @@ modularity matrix (Newman). Returns the communities.
 
 - `count`: the most communities to make (default: split until modularity stops improving)
 - `name`: node field the communities are stored in
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
-### `fastGreedyClusters(count=None, name='fastgreedy_class')`
+### `fastGreedyClusters(count=None, name='fastgreedy_class', weight=None)`
 
 Merges communities greedily by modularity (Clauset-Newman-Moore),
 building a hierarchy, and cuts it into communities; cutDendrogram(count)
@@ -11826,6 +11842,7 @@ re-cuts it. Returns the communities.
 
 - `count`: how many communities to cut the hierarchy into (default: where modularity is highest); a graph in pieces gets at least one per piece
 - `name`: node field the communities are stored in
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
 ### `findPattern(pattern, induced=False, limit=100)`
 
@@ -11855,10 +11872,10 @@ part, e.g. in subgraph(giantComponent()). Returns the communities.
 
 Example: fluidClusters(4)
 
-### `infomapClusters(trials=10, seed=0, name='infomap_class')`
+### `infomapClusters(trials=10, seed=0, name='infomap_class', weight=None)`
 
 Finds communities by Infomap (how a random walker's flow stays inside
-groups), following edge direction and weights; a good choice for directed
+groups), following edge direction (and weights, with weight=); a good choice for directed
 networks such as citations or web links. Returns the communities.
 
 **Arguments**
@@ -11866,8 +11883,9 @@ networks such as citations or web links. Returns the communities.
 - `trials`: how many times to run it, keeping the best result
 - `seed`: any number repeats the result; None varies it
 - `name`: node field the communities are stored in
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
-### `labelPropagationClusters(field=None, seed=0, name='lpa_class')`
+### `labelPropagationClusters(field=None, seed=0, name='lpa_class', weight=None)`
 
 Finds communities very fast (linear time) by letting each node adopt its
 neighbors' most common label; good for very large graphs, rougher than
@@ -11878,6 +11896,7 @@ Leiden. Returns the communities.
 - `field`: a node field to start from: nodes with a value keep it and the rest are filled in (semi-supervised) (default: every node starts with its own label)
 - `seed`: any number repeats the result; None varies it
 - `name`: node field the communities are stored in
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
 ### `largestCliques()`
 
@@ -11885,7 +11904,7 @@ largestCliques() returns the largest cliques (groups where everyone is
 linked to everyone), each a set of nodes. Exponential in the worst
 case, fast on sparse graphs.
 
-### `leidenClusters(resolution=1.0, objective='modularity', iterations=-1, seed=0, name='leiden_class', initial=None)`
+### `leidenClusters(resolution=1.0, objective='modularity', iterations=-1, seed=0, name='leiden_class', initial=None, weight=None)`
 
 Finds communities with the Leiden algorithm (better than Louvain: every
 community is internally connected) and stores them in a node field
@@ -11899,6 +11918,7 @@ community is internally connected) and stores them in a node field
 - `seed`: any number repeats the result; None varies it
 - `name`: node field the communities are stored in
 - `initial`: a node field to start from (e.g. an earlier clustering), so a small change to the graph gives a similar result (clusterStates does this through a sequence of states); nodes with no value start alone (default: start from scratch)
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
 Example: leidenClusters(objective="CPM", resolution=0.01)
 
@@ -11915,7 +11935,7 @@ on top of each other; binPackLayout() afterward separates them.
 
 Example: lglLayout(v1)
 
-### `louvainHierarchy(depth=2, resolution=1.0, seed=0, name='louvain_tree_class')`
+### `louvainHierarchy(depth=2, resolution=1.0, seed=0, name='louvain_tree_class', weight=None)`
 
 Runs Louvain again inside each community it finds, down to depth
 levels, giving a hierarchy of communities within communities. Stores
@@ -11929,6 +11949,7 @@ community join at 0). Returns the communities.
 - `resolution`: above 1 gives more, smaller communities at each level
 - `seed`: any number repeats the result; None varies it
 - `name`: node field the finest communities are stored in
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
 Example: louvainHierarchy(3)
 
@@ -11969,7 +11990,7 @@ ignored). Prints the cut's size.
 
 Example: minCut(v1, v9, capacity=weight)
 
-### `optimalClusters(name='optimal_class')`
+### `optimalClusters(name='optimal_class', weight=None)`
 
 Finds the partition with the highest possible modularity (exact, by
 integer programming): only for small graphs (up to about 150 nodes), as a
@@ -11978,13 +11999,14 @@ baseline for the other methods. Returns the communities.
 **Arguments**
 
 - `name`: node field the communities are stored in
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
-### `parisClusters(count=None, name='paris_class')`
+### `parisClusters(count=None, name='paris_class', weight=None)`
 
 Builds a hierarchy with the Paris algorithm (Bonald et al. 2018):
 it keeps merging the two groups with the most edges between them
-relative to their degrees (distance p(a)p(b)/p(a,b)), using edge
-weights, and cuts it into communities; cutDendrogram(count) re-cuts it
+relative to their degrees (distance p(a)p(b)/p(a,b)), with edge
+weights if weight= names them, and cuts it into communities; cutDendrogram(count) re-cuts it
 and showDendrogram() draws it, at the merge distances. Fast on large
 graphs. Returns the communities.
 
@@ -11992,6 +12014,7 @@ graphs. Returns the communities.
 
 - `count`: how many communities to cut the hierarchy into (default: where modularity is highest); a graph in pieces gets at least one per piece
 - `name`: node field the communities are stored in
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
 Example: parisClusters(4)
 
@@ -12045,7 +12068,11 @@ rewire), and weight-aware commands such as fastGreedyClusters use
 them; for an unweighted null like R's sample_degseq, set every
 e.weight = 1 first. With degrees=false degrees change instead: each
 step moves one end of a random edge to a random node it isn't linked
-to, so a heavy-tailed graph drifts towards a random one.
+to, so a heavy-tailed graph drifts towards a random one. The new tab
+becomes the current graph, so rewire() again (in a loop) rewires the
+last copy: a chain of swaps, as a Markov chain sampler draws them. For
+draws that each start from the original, go back to it with
+use(its name) before each call.
 
 **Arguments**
 
@@ -12086,10 +12113,11 @@ direction) into one, whose weight combines theirs. One undo step.
 
 Example: simplify("max")
 
-### `spinglassClusters(spins=25, gamma=1.0, seed=0, name='spinglass_class')`
+### `spinglassClusters(spins=25, gamma=1.0, seed=0, name='spinglass_class', weight=None)`
 
 Finds communities by simulated annealing of a spin model
-(Reichardt-Bornholdt); handles negative edge weights (signed networks).
+(Reichardt-Bornholdt); handles negative edge weights (signed networks,
+with weight=).
 Slow: for graphs up to about 2,000 nodes (refuses above 5,000). Needs a
 connected graph. Returns the communities.
 
@@ -12099,6 +12127,7 @@ connected graph. Returns the communities.
 - `gamma`: above 1 favors smaller communities
 - `seed`: any number repeats the result; None varies it
 - `name`: node field the communities are stored in
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
 ### `umapLayout(minDist=0.01, epochs=500, seed=0)`
 
@@ -12122,17 +12151,18 @@ results or work around a problem). Prints which engine is active.
 
 Example: useIgraph(false)
 
-### `voronoiClusters(name='voronoi_class')`
+### `voronoiClusters(name='voronoi_class', weight=None)`
 
 Picks central "generator" nodes automatically and gives every other
-node to its nearest one (by weighted distance). Returns the communities,
+node to its nearest one (in hops, or with weight= at length 1/weight). Returns the communities,
 with the generator nodes in their .seeds.
 
 **Arguments**
 
 - `name`: node field the communities are stored in
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
-### `walktrapClusters(count=None, steps=4, name='walktrap_class')`
+### `walktrapClusters(count=None, steps=4, name='walktrap_class', weight=None)`
 
 Groups nodes that short random walks tend to stay among, building a
 hierarchy, and cuts it into communities; cutDendrogram(count) re-cuts it.
@@ -12143,6 +12173,7 @@ Returns the communities.
 - `count`: how many communities to cut the hierarchy into (default: where modularity is highest); a graph in pieces gets at least one per piece
 - `steps`: how long the random walks are
 - `name`: node field the communities are stored in
+- `weight`: an edge field of tie strengths (default: unweighted, every edge 1)
 
 Example: walktrapClusters(8)
 

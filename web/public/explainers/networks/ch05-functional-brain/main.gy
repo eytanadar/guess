@@ -60,7 +60,7 @@ def rebuild(v=None):
                 e.weight = round(float(C[i, j]), 3)
                 e.color = "120,120,120,110"
     if len(g.edges):
-        louvainClusters()
+        louvainClusters(weight=weight)
 
 
 def network_text():

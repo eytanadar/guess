@@ -47,18 +47,24 @@ def test_karate_measures():
     s = _s()
     s.run('makeSample("karate")')
     # K = nx.karate_club_graph(); clubs as sets
-    # nx.community.modularity(K, clubs) = 0.39144; weight=None: 0.35823
-    assert _val(s, "modularity(club)") == pytest.approx(0.391438, abs=1e-5)
-    assert _val(s, "modularity(club, weight=None)") == pytest.approx(0.358235, abs=1e-5)
+    # nx.community.modularity(K, clubs, weight=None) = 0.35823; weighted ("weight"): 0.39144
+    assert _val(s, "modularity(club)") == pytest.approx(0.358235, abs=1e-5)
+    assert _val(s, "modularity(club, weight=weight)") == pytest.approx(0.391438, abs=1e-5)
     # max(nx.edge_betweenness_centrality(K).values()) = 0.12726; max(nx.betweenness_centrality(K).values()) = 0.43764
     s.run("edgeBetweenness(normalized=true)")
     assert max(e.edge_betweenness for e in s.graph._edges_list()) == pytest.approx(0.127260, abs=1e-5)
     s.run("approxBetweenness(None, normalized=true)")
     assert max(n.approx_betweenness for n in s.graph._nodes_list()) == pytest.approx(0.437635, abs=1e-5)
-    # seq = list(nx.community.girvan_newman(K)): 33 splits; the best modularity (0.38497) has sizes 12, 10, 6, 5, 1
+    # seq = list(nx.community.girvan_newman(K)): 33 splits; the best modularity(K, s, weight=None)
+    # (0.40130) has sizes 12, 10, 6, 5, 1
     cs = _val(s, "edgeBetweennessClusters()")
     assert sorted(map(len, cs), reverse=True) == [12, 10, 6, 5, 1]
-    assert "modularity 0.3850" in _texts(s)
+    assert "modularity 0.4013 (unweighted)" in _texts(s)
+    # cut = max edge_betweenness_centrality(H, weight=lambda u, v, d: 1 / d["weight"]);
+    # girvan_newman(K, cut), best nx.community.modularity(K, s): 0.41046, sizes 17, 9, 8
+    cs = _val(s, "edgeBetweennessClusters(weight=weight)")
+    assert sorted(map(len, cs), reverse=True) == [17, 9, 8]
+    assert "modularity 0.4105 (weighted by weight)" in _texts(s)
     splits = _val(s, "edgeBetweennessClusters(levels=true)")
     assert len(splits) == 33 and len(splits[0]) == 2
     # nx.average_shortest_path_length(K) = 2.4082

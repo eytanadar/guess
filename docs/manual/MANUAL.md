@@ -1788,10 +1788,12 @@ makes sense, add a field so you can color by it:
 louvainClusters()                  # communities; adds the field louvain_class
 louvain_class >> color
 modularity(louvain_class)       # how good the partition is
+louvainClusters(weight=freq)       # communities with freq as each edge's strength
+modularity(louvain_class, weight=freq)   # Q with the same weights
 edgeBetweennessClusters(5)         # Girvan-Newman: 5 communities, in edgebetweenness_class
 edgeBetweennessClusters()          # Girvan-Newman's split of highest modularity
 splits = edgeBetweennessClusters(levels=true)   # every split, 2 communities up
-modularity(splits[0], weight=None) # Q of a list of groups, every edge counted as 1
+modularity(splits[0])              # Q of a list of groups
 isPartition(splits[0])             # true: every node in exactly one group
 weakComponentClusters()            # connected components, in weakcomponent_class
 biComponentClusters()              # biconnected components, in bicomponent_class
@@ -1799,12 +1801,17 @@ groupsOfSize(dept, 40)             # groups with at least 40 members
 ```
 
 `modularity` takes a node field or a list of groups of nodes (or names)
-that holds every node once (`isPartition` checks); it reads the edge field
-`weight` when there is one, `weight=None` counts every edge as 1 and
-`weight=` names another field. `edgeBetweennessClusters()` with no count
+that holds every node once (`isPartition` checks). Community commands and
+`modularity` count every edge as 1 unless `weight=` names an edge field
+of tie strengths, even when the graph has a field called `weight` (as
+networkx's plain measures do); the printed note says which, e.g.
+`modularity 0.4198 (unweighted): 4 communities` or `(weighted by
+weight)`. Give the same `weight=` to `modularity` to score a weighted
+partition. `edgeBetweennessClusters()` with no count
 removes every edge once and keeps the split of highest modularity;
 `levels=true` returns every split instead, for one run of Girvan–Newman
-rather than one per count. In a directed network `modularity(field,
+rather than one per count; with `weight=` its betweenness takes 1/weight
+as each edge's length, so strong ties are cut last. In a directed network `modularity(field,
 directed=true)` gives Leicht and Newman's directed modularity, and
 `louvainClusters(directed=true)` optimizes it.
 
@@ -1817,7 +1824,7 @@ the `count` groups of a stochastic block model that make the edges most
 probable.
 It is degree-corrected by default; `degreeCorrected=false` gives the plain
 model, which tends to put the hubs in a group of their own.
-`sbmClusters(count=None)` chooses the number of groups as well, by minimum
+`sbmClusters()` with no count (or `count=None`) chooses the number of groups as well, by minimum
 description length (Peixoto's microcanonical model, 2017): the fit plus the
 cost of describing the model, so each extra group must pay for itself. It
 searches as graph-tool's `minimize_blockmodel_dl` does (Peixoto 2014): from
@@ -2565,7 +2572,8 @@ Mrvar's 2001 algorithm: about a second for 100,000 nodes;
 `triadCensus(panel=true)` draws the 16 types in a gallery, and clicking one
 selects its nodes; `trials=20` adds each type's z-score against random graphs
 that keep every node's degrees, or with `null="man"` the numbers of mutual and
-one-way pairs; in a graph with no directed edges it counts just the four
+one-way pairs, or with `null="gnp"` only the density, G(n, p), whose edge
+count varies, so its spread is wider; in a graph with no directed edges it counts just the four
 undirected types: empty, one edge, open triad and triangle;
 `triadCensus(by=dept)` splits each type by its nodes' departments, as
 netUtils' triad_census_attr: `T021D-211` is an out-star from a node of the
@@ -2785,10 +2793,14 @@ heatMap(v1)                               # color everyone by distance from v1
 showOnly(kCore(3))                        # the 3-core
 showOnly(egoNetwork(v1, 2))               # everyone within 2 steps of v1
 showOnly(giantComponent())
+subgraph(giantComponent())                # keep only the giant component, in a new tab
 showOnly(intraEdges(dept))                # edges inside departments
 interEdges(dept)                          # edges between departments
 showAll()
 ```
+
+`shortestPath(v1, v14).hops` is the path's length in edges (`len()` counts
+its nodes and edges).
 
 The filters return sets, so they combine with queries:
 `showOnly(kCore(3) & (dept == 'dept1'))`. The **Filter panel** (*View → Panels →
@@ -4432,11 +4444,13 @@ cugTest("triangle", models=["gnp", "density"], samples=100, chart=true)
   `"dcsbm"` with `field=` holding groups draw from a block model of them
   (see section 7.1). `chart=true`
   draws each model's random values with the observed one marked; the
-  table's `.draws` holds them.
+  table's `.draws` holds them. The table is a list of rows too:
+  `for r in cugTest("transitivity"): print(r["model"], r["pGreater"])`.
 - *Node-level tests.* `nodeTTest(y, group)` compares two groups' means,
   `nodeAnova(y, group)` several groups (F and r²), and
   `nodeRegression(y, [x1, ...])` regresses a node field on others. The
-  p-values come from shuffling y among the nodes. With `logistic=true` a
+  p-values come from shuffling y among the nodes (`permutations=0` skips
+  them, for R² alone). With `logistic=true` a
   yes/no field (0/1 or true/false) is the outcome of a logistic regression,
   as SAS's PROC LOGISTIC or R's `glm` fit it: coefficients, standard errors,
   Wald p-values, odds ratios, AIC and McFadden's r². `family="poisson"` fits
@@ -5302,7 +5316,8 @@ switches back to the networkx and numpy versions, for comparison.
 
 igraph also adds community methods. Each stores its result in a field
 (`leiden_class`, `infomap_class`, ...; 0 is the largest community) and prints
-the modularity:
+the modularity. Like `louvainClusters`, each is unweighted unless `weight=`
+names an edge field:
 
 | command | method |
 |---|---|
@@ -5347,7 +5362,9 @@ Also: `maxFlow(source, target)` (writes an edge field `flow`), `dominatorTree(ro
 and two commands that don't need igraph: `simplify()` merges parallel edges,
 and `rewire()` makes a degree-preserving random copy in a new tab, to check
 whether a pattern is more than chance (`degrees=false` moves edge ends at
-random instead, so degrees change).
+random instead, so degrees change). The copy becomes the current graph, so
+`rewire()` in a loop rewires the last copy each time, a chain; `use()` the
+original before each call for draws that each start from it.
 
 `predictLinks(threshold=0.5)` keeps only pairs scoring at least 0.5
 (`count=None` for all of them). With `add=true` each added edge stores its

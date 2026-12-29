@@ -123,7 +123,7 @@ def _betweenness_sampled(graph, samples=None, seed=0, cutoff=None, edges=False):
 def install(session):
     g = session.graph   # computed fields (betweenness, pagerank, ...) live in analysis.py
 
-    def edgeBetweennessClusters(count=None, name="edgebetweenness_class", levels=False):
+    def edgeBetweennessClusters(count=None, name="edgebetweenness_class", levels=False, weight=None):
         """Splits the graph into communities with Girvan-Newman (removing the
         edges of highest betweenness), stores each node's community in a field
         (0 = largest) and returns the communities. With no count it removes
@@ -137,23 +137,34 @@ def install(session):
             levels  true returns every split instead, from 2 communities up
                     to one per node (nothing is stored); modularity(split)
                     scores one
+            weight  an edge field of tie strengths (default: unweighted):
+                    betweenness then takes 1/weight as each edge's length,
+                    and modularity weighs edges by it
 
         Example: edgeBetweennessClusters()"""
+        from . import igr
+        from .analysis import _weighted_nx
         nx = _nx()
-        G = to_networkx(g, directed=False)
+        wname = igr.weight_name(g, weight, "edgeBetweennessClusters")
+        G = _weighted_nx(g, False, wname)
+        cut = None
+        if wname:
+            def cut(H):          # networkx's default, with strengths as lengths 1/w
+                b = nx.edge_betweenness_centrality(H, weight=lambda _u, _v, d: 1.0 / d["weight"])
+                return max(b, key=b.get)
         if count is None or levels:
-            splits = list(nx.community.girvan_newman(G)) if G.number_of_edges() else []
+            splits = list(nx.community.girvan_newman(G, cut)) if G.number_of_edges() else []
             if levels:
                 return [store_partition_sets(s) for s in splits]
             if not splits:
                 return store_partition(g, [set(G.nodes)], name, "community")
             q = session.ns["modularity"]
-            scores = [q(list(s)) for s in splits]
+            scores = [q(list(s), weight=wname) for s in splits]
             best = max(range(len(splits)), key=scores.__getitem__)
-            print(f"modularity {scores[best]:.4f}: {len(splits[best])} communities")
+            print(f"modularity {scores[best]:.4f} ({igr.weight_note(wname)}): {len(splits[best])} communities")
             return store_partition(g, splits[best], name, "community")
         comps = None
-        for level in nx.community.girvan_newman(G):
+        for level in nx.community.girvan_newman(G, cut):
             comps = level
             if len(level) >= count:
                 break
@@ -230,8 +241,10 @@ def install(session):
             nx = _nx()
             try:
                 inspect.signature(build).bind(nx, *args, **kw)
-            except TypeError:
-                raise GuessError("usage: " + doc.split(":")[0]) from None
+            except TypeError as err:
+                hint = ("; it has no layout= (it never lays out: the console lays out a new graph after "
+                        "the line, a script leaves it unplaced)" if "layout" in kw else f" ({err})")
+                raise GuessError("usage: " + doc.split(":")[0] + hint) from None
             state = random.getstate()
             if seed is not None:
                 random.seed(seed)

@@ -177,7 +177,7 @@ def install(session):
     session.choices["zoomGroups.show"] = lambda: ["node", "hull", *sorted(session.group_reps)]
     session.register_command("zoomGroups", zoomGroups)
 
-    def louvainLevels(resolution=1.0, seed=0):
+    def louvainLevels(resolution=1.0, seed=0, weight=None):
         """Runs Louvain and keeps every level it passes through: louvain_level1 is
         the coarsest communities, then finer ones, each inside one of the level
         above. It returns the fields from coarse to fine, so
@@ -187,19 +187,20 @@ def install(session):
         Arguments:
             resolution  Louvain's resolution: higher gives more, smaller
                         communities
-            seed        random seed"""
-        from .algorithms import to_networkx
-        from .analysis import _positive_weights
+            seed        random seed
+            weight      an edge field of tie strengths (default: unweighted,
+                        every edge 1)"""
+        from .analysis import _weighted_nx
         gr = g()
         if not gr._nodes:
             raise GuessError("louvainLevels needs some nodes")
-        fast = igr.louvain_graph(gr, float(resolution), seed, levels=True)
+        wname = igr.weight_name(gr, weight, "louvainLevels")
+        fast = igr.louvain_graph(gr, float(resolution), seed, levels=True, weight=wname)
         if fast:
             levels = fast[0]
         else:
-            G = to_networkx(gr, directed=False)
-            _positive_weights(G)
-            levels = igr.louvain(G, weight="weight", resolution=float(resolution), seed=seed, levels=True)
+            G = _weighted_nx(gr, False, wname)
+            levels = igr.louvain(G, weight=wname and "weight", resolution=float(resolution), seed=seed, levels=True)
         levels.reverse()                                  # coarsest first
         # each level's communities numbered by size, largest 0
         out = []
@@ -210,7 +211,7 @@ def install(session):
                 for n in c:
                     f.set(n, i)
             out.append(f)
-        print(f"{len(out)} level{'s' * (len(out) != 1)}: " + ", ".join(f"{len(p)} communities" for p in levels))
+        print(f"{len(out)} level{'s' * (len(out) != 1)} ({igr.weight_note(wname)}): " + ", ".join(f"{len(p)} communities" for p in levels))
         return out
 
     session.register_command("louvainLevels", louvainLevels)

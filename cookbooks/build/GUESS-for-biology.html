@@ -692,7 +692,7 @@ know what each group does.</p>
 <code>readSets</code> · <code>enrichment</code></p>
 </div>
 <div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;yeast-modules.gdf&quot;</span>)</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>leidenClusters() <span class="op">&gt;&gt;</span> table</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>leidenClusters(weight<span class="op">=</span>weight) <span class="op">&gt;&gt;</span> table</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>go <span class="op">=</span> readSets(<span class="st">&quot;yeast-go-slim.csv&quot;</span>, item<span class="op">=</span><span class="st">&quot;gene&quot;</span>, <span class="bu">set</span><span class="op">=</span><span class="st">&quot;term&quot;</span>,</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>              where<span class="op">=</span>{<span class="st">&quot;aspect&quot;</span>: <span class="st">&quot;process&quot;</span>})</span>
 <span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> enrichment(leiden_class <span class="op">==</span> <span class="dv">0</span>, go, count<span class="op">=</span><span class="dv">5</span>)</span></code></pre></div>
@@ -744,7 +744,7 @@ row, and <code>r[0][&quot;members&quot;]</code> is a set of the genes, so
 <code>r[0][&quot;members&quot;].color = red</code> shows them.</p>
 <p><strong>Variations.</strong> Name every community at once:</p>
 <div class="sourceCode" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;yeast-modules.gdf&quot;</span>)</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>leidenClusters() <span class="op">&gt;&gt;</span> table</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>leidenClusters(weight<span class="op">=</span>weight) <span class="op">&gt;&gt;</span> table</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>go <span class="op">=</span> readSets(<span class="st">&quot;yeast-go-slim.csv&quot;</span>, item<span class="op">=</span><span class="st">&quot;gene&quot;</span>, <span class="bu">set</span><span class="op">=</span><span class="st">&quot;term&quot;</span>,</span>
 <span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>              where<span class="op">=</span>{<span class="st">&quot;aspect&quot;</span>: <span class="st">&quot;process&quot;</span>})</span>
 <span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
@@ -796,7 +796,7 @@ walks, alternately spreading them out and sharpening them, until the
 flow stays inside clusters. Every protein ends up in exactly one
 cluster:</p>
 <div class="sourceCode" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;yeast-modules.gdf&quot;</span>)</span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>mclClusters(inflation<span class="op">=</span><span class="dv">2</span>) <span class="op">&gt;&gt;</span> table</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>mclClusters(inflation<span class="op">=</span><span class="dv">2</span>, weight<span class="op">=</span>weight) <span class="op">&gt;&gt;</span> table</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>compareClusters(mcl_class, module)</span></code></pre></div>
 <p><strong>Variations.</strong> Higher <code>inflation</code> gives
 more, smaller clusters. MCODE’s <code>fluff=true</code> adds the dense
@@ -1537,11 +1537,11 @@ modules
 workflow is:</p>
 <div class="sourceCode" id="cb33"><pre class="sourceCode python norun"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>hits <span class="op">=</span> <span class="st">&quot;RPN11 RPT5 PRE1 CDC28 CLN2 FAR1 FUS3 STE12 RPO21 MSH2&quot;</span></span>
 <span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>makeFromSTRING(hits, species<span class="op">=</span><span class="dv">4932</span>, add<span class="op">=</span><span class="dv">20</span>)</span>
-<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>leidenClusters()</span></code></pre></div>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>leidenClusters(weight<span class="op">=</span>weight)</span></code></pre></div>
 <p>The bundled network stands in for that result here:</p>
 <div class="sourceCode" id="cb34"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;yeast-modules.gdf&quot;</span>)</span>
 <span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>subgraph(experiments <span class="op">&gt;</span> <span class="fl">0.5</span>, <span class="st">&quot;physical&quot;</span>)</span>
-<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>leidenClusters() <span class="op">&gt;&gt;</span> table</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>leidenClusters(weight<span class="op">=</span>weight) <span class="op">&gt;&gt;</span> table</span>
 <span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>go <span class="op">=</span> readSets(<span class="st">&quot;yeast-go-slim.csv&quot;</span>, item<span class="op">=</span><span class="st">&quot;gene&quot;</span>, <span class="bu">set</span><span class="op">=</span><span class="st">&quot;term&quot;</span>,</span>
 <span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>              where<span class="op">=</span>{<span class="st">&quot;aspect&quot;</span>: <span class="st">&quot;process&quot;</span>})</span>
 <span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
@@ -1585,7 +1585,7 @@ point;</li>
 <div class="sourceCode" id="cb35"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>makeFromGDF(<span class="st">&quot;yeast-modules.gdf&quot;</span>)</span>
 <span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>makeFromCSV(<span class="st">&quot;pheromone-expression-SIMULATED.csv&quot;</span>)</span>
 <span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>forceAtlas2Layout()</span>
-<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> leidenClusters()</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> leidenClusters(weight<span class="op">=</span>weight)</span>
 <span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>go <span class="op">=</span> readSets(<span class="st">&quot;yeast-go-slim.csv&quot;</span>, item<span class="op">=</span><span class="st">&quot;gene&quot;</span>, <span class="bu">set</span><span class="op">=</span><span class="st">&quot;term&quot;</span>, where<span class="op">=</span>{<span class="st">&quot;aspect&quot;</span>: <span class="st">&quot;process&quot;</span>})</span>
 <span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> {}</span>
 <span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> grp <span class="kw">in</span> groupBy(leiden_class):</span>

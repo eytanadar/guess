@@ -387,7 +387,8 @@ def install(session):
         return round(float(ag.mean()), 4)
 
     @cmd
-    def consensusClusters(fields=None, runs=10, threshold=0.5, resolution=1.0, seed=0, name="consensus_class"):
+    def consensusClusters(fields=None, runs=10, threshold=0.5, resolution=1.0, seed=0, name="consensus_class",
+                          weight=None):
         """Combines many community detections into one (Lancichinetti & Fortunato
         2012): it counts for every pair of nodes the share of results that group
         them together, keeps the pairs at or above a threshold as a weighted
@@ -408,9 +409,12 @@ def install(session):
             seed        seed for the first run; later runs add 1, 2, ...
                         (default 0)
             name        node field to store the community in (default
-                        "consensus_class")"""
+                        "consensus_class")
+            weight      an edge field of tie strengths for the Louvain runs
+                        and modularity (default: unweighted, every edge 1)"""
         gr = g()
-        nodes, pairs, w, _ = _undirected(gr)
+        wname = igr.weight_name(gr, weight, "consensusClusters")
+        nodes, pairs, w, _ = _undirected(gr, wname)
         n = len(nodes)
         if n < 2:
             raise GuessError("consensusClusters needs a graph with nodes")
@@ -433,7 +437,8 @@ def install(session):
             fa.set(x, round(float(v), 4))
         q = partition_stats(n, pairs, w, lab)["modularity"] if len(pairs) else 0.0
         print(f"consensus of {len(labels)} results after {rounds} rounds: {len(members)} communities, "
-              f"modularity {q:.4f} ({getattr(name, 'name', name)}); mean agreement of the inputs {ag.mean():.3f}")
+              f"modularity {q:.4f} ({igr.weight_note(wname)}; {getattr(name, 'name', name)}); "
+              f"mean agreement of the inputs {ag.mean():.3f}")
         return out
 
     def cluster_once(n, pairs, w, method, seed):
@@ -454,7 +459,7 @@ def install(session):
 
     @cmd
     def edgeBoostClusters(method="louvain", link="common", runs=50, share=None, threshold=None, seed=0,
-                          name="edgeboost_class"):
+                          name="edgeboost_class", weight=None):
         """Finds communities that survive missing ties (EdgeBoost: Burgess, Adar &
         Cafarella 2016). It adds a random batch of likely-but-absent ties to the
         network, scored by link prediction, clusters it, and repeats. Nodes
@@ -476,10 +481,13 @@ def install(session):
             seed       seed for the random choices (default 0)
             name       node field to store the community in (default
                        "edgeboost_class")
+            weight     an edge field of tie strengths for the clustering
+                       (default: unweighted, every edge 1)
 
         Example: edgeBoostClusters(method="infomap", link="jaccard")"""
         gr = g()
-        nodes, pairs, w, _ = _undirected(gr)
+        wname = igr.weight_name(gr, weight, "edgeBoostClusters")
+        nodes, pairs, w, _ = _undirected(gr, wname)
         n, runs = len(nodes), max(3, int(runs))
         if not len(pairs):
             raise GuessError("edgeBoostClusters needs a graph with edges")
@@ -514,7 +522,7 @@ def install(session):
         q = partition_stats(n, pairs, w, lab)["modularity"]
         print(f"EdgeBoost ({method}, {link}): {runs} runs adding {added / runs:.0f} ties on average; "
               f"pairs together in {t}+ runs form {len(members)} communities, modularity {q:.4f} "
-              f"({getattr(name, 'name', name)})")
+              f"({igr.weight_note(wname)}; {getattr(name, 'name', name)})")
         return out
 
     @cmd
@@ -560,7 +568,7 @@ def install(session):
                 "z": round(z, 2) if math.isfinite(z) else z, "p": round(p, 4)}
 
     @cmd
-    def resolutionSweep(resolutions=None, runs=5, seed=0, chart=True):
+    def resolutionSweep(resolutions=None, runs=5, seed=0, chart=True, weight=None):
         """Runs Louvain at a range of resolutions to show communities at every
         scale, past modularity's resolution limit: for each, the number of
         communities, the modularity (at resolution 1), the stability (mean NMI
@@ -576,10 +584,12 @@ def install(session):
             seed         seed for the first run; later runs add 1, 2, ...
                          (default 0)
             chart        true (default) also plots stability and communities
-                         against resolution"""
+                         against resolution
+            weight       an edge field of tie strengths (default: unweighted,
+                         every edge 1)"""
         from .structure import compare_partitions
         gr = g()
-        nodes, pairs, w, _ = _undirected(gr)
+        nodes, pairs, w, _ = _undirected(gr, igr.weight_name(gr, weight, "resolutionSweep"))
         n = len(nodes)
         if not len(pairs):
             raise GuessError("resolutionSweep needs a graph with edges")

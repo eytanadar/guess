@@ -200,7 +200,22 @@ def man_arcs(n, A, rng):
     U|MAN null of Holland & Leinhardt): the pairs at random, each one-way pair a random way."""
     keys = A[:, 0] * n + A[:, 1]
     mutual = np.isin(A[:, 1] * n + A[:, 0], keys)
-    M, one = int(mutual.sum()) // 2, int((~mutual).sum())
+    return _dyad_arcs(n, int(mutual.sum()) // 2, int((~mutual).sum()), rng)
+
+
+def gnp_arcs(n, A, rng, undirected=False):
+    """G(n, p) with p the density of A: each pair (undirected) or each ordered pair tied by chance,
+    so the edge count varies (nx.gnp_random_graph); as M and one-way counts drawn by the multinomial."""
+    N = n * (n - 1) // 2
+    if undirected:
+        return _dyad_arcs(n, int(rng.binomial(N, len(A) / 2 / N)) if N else 0, 0, rng)
+    p = len(A) / (2 * N) if N else 0.0
+    M, one, _ = rng.multinomial(N, [p * p, 2 * p * (1 - p), (1 - p) ** 2])
+    return _dyad_arcs(n, int(M), int(one), rng)
+
+
+def _dyad_arcs(n, M, one, rng):
+    """Arcs of M mutual and `one` one-way pairs at random, each one-way pair a random way."""
     pairs = np.zeros(0, np.int64)
     while len(pairs) < M + one:
         a, b = rng.integers(0, n, 2 * (M + one) + 16), rng.integers(0, n, 2 * (M + one) + 16)
@@ -935,7 +950,11 @@ def install(session):
                     make out- and in-stars stand out, but it breaks mutual
                     pairs, so in a graph with many of them every type with one
                     looks common; "man" keeps the numbers of mutual, one-way
-                    and empty pairs instead (U|MAN), but not degrees
+                    and empty pairs instead (U|MAN), but not degrees (in
+                    an undirected graph: the edge count, G(n, m)); "gnp" ties
+                    each pair (each ordered pair if directed) with the
+                    density as its chance, G(n, p), so the edge count varies
+                    and the spread is wider than U|MAN's
             seed    random seed for the random graphs
             by      a node field (e.g. dept): splits each type by the values
                     of its three nodes, as netUtils' triad_census_attr:
@@ -957,8 +976,9 @@ def install(session):
         method, null = str(method).lower(), str(null).lower()
         if method not in ("batagelj", "networkx"):
             raise GuessError('triadCensus: method should be "batagelj" or "networkx"')
-        if null not in ("degree", "man"):
-            raise GuessError('triadCensus: null should be "degree" (keep degrees) or "man" (keep mutual/one-way pair counts)')
+        if null not in ("degree", "man", "gnp"):
+            raise GuessError('triadCensus: null should be "degree" (keep degrees), "man" (keep mutual/one-way pair '
+                             'counts) or "gnp" (each pair tied with the density as its chance)')
         trials = int(trials)
         if trials < 0 or trials == 1:
             raise GuessError("triadCensus: trials should be 0 (no comparison) or at least 2")
@@ -977,6 +997,9 @@ def install(session):
             if null == "man":
                 def make():
                     return man_arcs(n, A, rng)
+            elif null == "gnp":
+                def make():
+                    return gnp_arcs(n, A, rng, undirected)
             elif undirected:
                 def make():
                     B = rewired_arcs(n, A[A[:, 0] < A[:, 1]], rng, undirected=True)
@@ -1007,7 +1030,7 @@ def install(session):
                 return [k, cell] + extra + [meaning[k]]
             session.say_table(head, [row(k, census[k]) for k in kinds if (census[k] or stats) and k != "003"]
                               + [row("003", census["003"])],
-                              ann="triad census" + (f" against {trials} random graphs ({'same degrees' if null == 'degree' else 'U|MAN'})" if stats else ""))
+                              ann="triad census" + (f" against {trials} random graphs ({ {'degree': 'same degrees', 'man': 'U|MAN', 'gnp': 'G(n, p)'}[null]})" if stats else ""))
         if panel:
             from .clusterview import emit_tiles, z_color
             if method == "networkx":

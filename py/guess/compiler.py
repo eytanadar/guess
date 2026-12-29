@@ -729,11 +729,8 @@ class _Transformer(ast.NodeTransformer):
     def visit_Module(self, node):
         body = []
         quiet = getattr(self, "quiet", set())
-        last_on_row = {}
-        for i, stmt in enumerate(node.body):
-            last_on_row[getattr(stmt, "end_lineno", None)] = i
-        for i, stmt in enumerate(node.body):
-            hush = stmt.end_lineno in quiet and last_on_row.get(stmt.end_lineno) == i
+        for stmt in node.body:
+            hush = stmt.end_lineno in quiet          # `a(); b();` hides both values
             new = self.visit(stmt)
             if self.interactive and isinstance(stmt, ast.Expr) and isinstance(new, ast.Expr) and not hush:
                 v = new.value

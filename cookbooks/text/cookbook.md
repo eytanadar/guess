@@ -83,7 +83,7 @@ they cluster.
 makeFromText("scandal-in-bohemia.txt", maxTerms=50, minCount=4,
              stopwords=["cried", "come", "came", "asked", "looked", "know", "see"])
 remove(weight < 2);
-louvainClusters()
+louvainClusters(weight=weight)
 louvain_class >> color
 count >> size(6, 30)
 labelBy(label)
@@ -323,7 +323,7 @@ context = hand.neighbors()
 remove([n for n in g.nodes if n not in context]);
 remove(weight < 2);
 removeDisconnected();
-chineseWhispersClusters()
+chineseWhispersClusters(weight=weight)
 groupBy(cw_class)[:4] >> table
 ```
 
@@ -690,7 +690,7 @@ cocitation()
 [(e.node1, e.node2, e.shared) for e in highest(shared, 4)] >> table(columns=["paper", "paper", "cited together"])
 remove(shared < 5);
 removeDisconnected();
-louvainClusters()
+louvainClusters(weight=weight)
 [{"papers": len(grp), "most cited": highest(cites, 3, grp)} for grp in groupBy(louvain_class)[:5]] >> table
 ```
 
@@ -807,7 +807,7 @@ project(kind, "keyword", method="jaccard")
 remove(affiliations < 8);
 remove(weight < 0.05);
 showOnly(giantComponent())
-louvainClusters() >> table
+louvainClusters(weight=weight) >> table
 louvain_class >> color
 affiliations >> size(12, 60)
 labelBy(label)
@@ -841,7 +841,7 @@ whether or not they cite each other.
 ```python
 makeFromSimilarity("vis-paper-keywords.csv", features="keyword", values="score", count=4)
 makeFromCSV("vis-papers-nodes.csv")
-leidenClusters() >> table
+leidenClusters(weight=weight) >> table
 kw = readSets("vis-paper-keywords.csv", item="paper", set="keyword")
 [{"papers": len(grp), "keyword": enrichment(grp, kw, show=False)[0]["set"]} for grp in groupBy(leiden_class)[:5]] >> table
 ```

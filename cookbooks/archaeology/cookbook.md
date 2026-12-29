@@ -196,7 +196,7 @@ makeFromSimilarity(download(book + "Cibola_clust.csv"), threshold=0.65, method="
 makeFromCSV(download(book + "Cibola_attr.csv"), id="Site")
 for v in g.nodes:
     v.x, v.y = v.x / 200, -v.y / 200   # UTM meters to screen units, north up
-louvainClusters() >> table
+louvainClusters(weight=weight) >> table
 louvain_class >> color
 g.nodes.labelvisible = True
 center()
@@ -828,7 +828,7 @@ unknown = (label == "Unknown")[0]
 print("Unknown shares a manuscript with", len(unknown.neighbors()), "of", len(g.nodes) - 1, "authors")
 _ = remove(unknown)
 mergeNodes((label == "James Ryman")[0], (label == "James Rayman")[0])
-louvainClusters() >> table
+louvainClusters(weight=weight) >> table
 louvain_class >> color
 betweenness >> size(3, 40)
 for v in highest(betweenness, 8):
@@ -885,7 +885,7 @@ def rebuild(*_):
     for a, b, w in pairs:
         if w >= threshold.value:
             (a <+> b).set(weight=w, color="80,80,80,60")
-    louvainClusters()
+    louvainClusters(weight=weight)
     recolor()
     summary.text = (f"{len(g.edges)} links at BR >= {threshold.value:.2f}, density {density():.2f}, "
                     f"{len(set(v.louvain_class for v in g.nodes))} communities")

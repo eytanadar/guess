@@ -155,7 +155,7 @@ FIXED = {
     "showMotifs.side": ["right", "bottom"],
     "triadCensus.side": ["right", "bottom"],
     "triadCensus.method": ["batagelj", "networkx"],
-    "triadCensus.null": ["degree", "man"],
+    "triadCensus.null": ["degree", "man", "gnp"],
     "corePeriphery.method": ["flip", "degree", "eigenvector", "search"],
     "stateGallery.side": ["bottom", "right"],
     "morph.path": ["straight", "polar"],

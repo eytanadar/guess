@@ -454,7 +454,7 @@ losing any node.
 ```python
 makeFromMatrix("human-connectome-fc-SIMULATED.csv")
 keepStrongest(3)
-louvainClusters(seed=1);
+louvainClusters(seed=1, weight=weight);
 frLayout()
 louvain_class >> color
 ```
@@ -1221,9 +1221,9 @@ boundary between two communities.
   them as pies.
 - On a small network, `optimalClusters()` finds the partition with the
   highest modularity there is, so you can see how far a fast method falls
-  short. In the karate club the best is 0.4449. Louvain reaches it with 1
-  of 10 seeds, gets 0.4439 with 7 of them (NMI 0.89 against the best), and
-  0.4266 at worst. The method is exact and slow, so it refuses graphs over
+  short. In the karate club the best is 0.4198. Louvain reaches it with 2
+  of 10 seeds, gets 0.4188 with 5 of them (NMI 0.92 against the best), and
+  0.4151 at worst. The method is exact and slow, so it refuses graphs over
   150 nodes.
 
 ```python

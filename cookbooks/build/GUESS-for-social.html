@@ -523,7 +523,7 @@ hashtags are used together.</p>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>count <span class="op">&gt;&gt;</span> size(<span class="dv">6</span>, <span class="dv">40</span>)</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>weight <span class="op">&gt;&gt;</span> width(<span class="fl">0.5</span>, <span class="dv">4</span>)</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>labelBy(label)</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>leidenClusters()</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>leidenClusters(weight<span class="op">=</span>weight)</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>leiden_class <span class="op">&gt;&gt;</span> color</span>
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>g.edges.color <span class="op">=</span> <span class="st">&quot;120,120,120,50&quot;</span></span>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>frLayout()</span>
@@ -547,7 +547,7 @@ side more or less arbitrarily, and modularity is low (0.12).</p>
 structure. Remove it and the camps’ tags separate more cleanly:</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>makeFromCooccurrence(<span class="st">&quot;posts-SIMULATED.csv&quot;</span>, <span class="st">&quot;hashtags&quot;</span>)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>remove(label <span class="op">==</span> <span class="st">&quot;#HarborWind&quot;</span>)<span class="op">;</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>leidenClusters()</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>leidenClusters(weight<span class="op">=</span>weight)</span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>[e <span class="cf">for</span> e <span class="kw">in</span> g.edges <span class="cf">if</span> <span class="st">&quot;#BayTruth&quot;</span> <span class="kw">in</span> (e.node1.label, e.node2.label)] <span class="op">&gt;&gt;</span> table(weight)</span></code></pre></div>
 <p>Modularity rises to 0.29. <code>#BayTruth</code> appears in 23 posts
 and has a single partner, <code>#SaveTheBay</code> (13 posts). A tag

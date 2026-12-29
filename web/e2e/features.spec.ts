@@ -163,7 +163,7 @@ test("gephi statistics, layouts, label options and click tools", async ({ page }
   const errors = await boot(page);
   await run(page, "louvainClusters()\ncolorize(louvain_class)\nforceAtlas2Layout(iterations=80)");
   expect(await lastError(page)).toBeNull();
-  await expect(page.locator(".cell").last()).toContainText(/modularity 0\.\d+: \d+ communities/);
+  await expect(page.locator(".cell").last()).toContainText(/modularity 0\.\d+ \(unweighted\): \d+ communities/);
   await run(page, "graphStats()");
   await expect(page.locator(".cell").last()).toContainText("diameter");
   await run(page, 'labelOutlines(); hideOverlappingLabels(); g.nodes.labelvisible = true; resize(pagerank, 6, 30, "sqrt")');
@@ -783,7 +783,7 @@ test("igraph loads in the background and powers statistics, communities and layo
   await run(page, "useIgraph()");
   await expect(page.locator(".cell").last()).toContainText("engine: igraph");
   await run(page, "leidenClusters()\ncolorize(leiden_class)");
-  await expect(page.locator(".cell").last()).toContainText(/modularity 0\.\d+: \d+ communities in leiden_class/);
+  await expect(page.locator(".cell").last()).toContainText(/modularity 0\.\d+ \(unweighted\): \d+ communities in leiden_class/);
   await run(page, "print(round(sortBy(betweenness)[-1].betweenness), len(findPattern([('a','b'),('b','c'),('c','a')])) > 0)");
   await expect(page.locator(".cell").last()).toContainText("True");
   await run(page, "drlLayout()\nprint(len(similarTo(v1)), len(predictLinks(3, show=False)))");

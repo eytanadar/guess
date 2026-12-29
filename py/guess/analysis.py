@@ -530,9 +530,9 @@ def install(session):
 
     # ---- communities ------------------------------------------------------
     @cmd
-    def louvainClusters(resolution=1.0, seed=0, name="louvain_class", directed=False):
+    def louvainClusters(resolution=1.0, seed=0, name="louvain_class", directed=False, weight=None):
         """Find communities by Louvain modularity optimization (Gephi's
-        Modularity statistic) using edge weights, store each node's community
+        Modularity statistic), store each node's community
         in a field (0 = largest) and return the communities.
         louvainClusters() >> color colors by them.
 
@@ -545,18 +545,21 @@ def install(session):
                         2008, Dugue and Perez's Louvain, as networkx's
                         louvain_communities on a directed graph): a tie
                         from a node with many out-ties to one with many
-                        in-ties is expected, so counts less"""
+                        in-ties is expected, so counts less
+            weight      an edge field of tie strengths (default: unweighted,
+                        every edge 1)"""
         if not g._nodes:
             return GSet(annotation="no communities")
-        fast = None if directed else igr.louvain_graph(g, float(resolution), seed)     # igraph straight from the graph
+        wname = igr.weight_name(g, weight, "louvainClusters")
+        fast = None if directed else igr.louvain_graph(g, float(resolution), seed, weight=wname)  # igraph straight from the graph
         if fast:
             comms, modularity = fast
         else:
             nx = _nx()
-            G = to_networkx(g, directed=bool(directed))
-            _positive_weights(G)
-            comms = igr.louvain(G, weight="weight", resolution=float(resolution), seed=seed)
-            modularity = lambda parts: nx.community.modularity(G, parts, weight="weight", resolution=float(resolution))
+            G = _weighted_nx(g, bool(directed), wname)
+            comms = igr.louvain(G, weight=wname and "weight", resolution=float(resolution), seed=seed)
+            modularity = lambda parts: nx.community.modularity(G, parts, weight=wname and "weight",
+                                                               resolution=float(resolution))
         out = partition(comms, "community")
         f = g.addNodeField(str(getattr(name, "name", name)), INT, -1)
         f.categorical = True          # group ids, not quantities
@@ -564,7 +567,7 @@ def install(session):
             for n in c:
                 f.set(n, i)
         q = modularity([set(c) for c in out])
-        print(f"modularity {q:.4f}: {len(out)} communities")
+        print(f"modularity {q:.4f} ({igr.weight_note(wname)}): {len(out)} communities")
         return out
 
     def _groups(parts, who):
@@ -590,7 +593,7 @@ def install(session):
             return False
 
     @cmd
-    def modularity(field, resolution=1.0, twoMode=None, weight="weight", directed=False):
+    def modularity(field, resolution=1.0, twoMode=None, weight=None, directed=False):
         """The modularity Q of the partition given by a node field, e.g.
         modularity(dept), modularity(louvain_class), or by a list of groups
         of nodes that holds every node once.
@@ -605,20 +608,17 @@ def install(session):
                         instead (only links across the sides are expected;
                         weighted by the weight= field). Default: ordinary
                         modularity
-            weight      the edge field of tie strengths (default: weight, if
-                        there is one); None counts every edge as 1
+            weight      an edge field of tie strengths (default: unweighted,
+                        every edge 1)
             directed    true gives Leicht and Newman's directed modularity
                         (networkx's on a directed graph): the expected ties
                         from i to j are out-degree(i) in-degree(j) / m.
                         Undirected edges count both ways. Default: direction
                         ignored
 
-        Example: modularity([{"a", "b"}, {"c", "d"}], weight=None)"""
+        Example: modularity([{"a", "b"}, {"c", "d"}])"""
         nx = _nx()
-        wname = getattr(weight, "name", weight)
-        if weight is not None and wname != "weight":
-            from .model import as_field
-            weight = as_field(g, weight, "modularity's weight=", (EDGE,))
+        wname = igr.weight_name(g, weight, "modularity")
         if isinstance(field, (list, tuple)) and not isinstance(field, Field):
             sets = _groups(field, "modularity")
             if not _covers(sets):
@@ -631,14 +631,9 @@ def install(session):
             if sets is not None:
                 raise GuessError("modularity: twoMode= needs a node field")
             from .twomode import barber_q, two_mode
-            R, C, M, _f, _s = two_mode(g, twoMode, None, None if weight is None or wname not in g.edge_schema else wname,
-                                       "modularity")
+            R, C, M, _f, _s = two_mode(g, twoMode, None, wname, "modularity")
             return barber_q(M, [field.get(n) for n in R], [field.get(n) for n in C])
-        G = to_networkx(g, directed=bool(directed))
-        if weight is not None and wname != "weight":
-            for _a, _b, d in G.edges(data=True):
-                d["weight"] = weight.get(d["edge"])
-        _positive_weights(G)
+        G = _weighted_nx(g, bool(directed), wname)
         if sets is None:
             groups = {}
             for n in g._nodes_list():
@@ -646,8 +641,7 @@ def install(session):
             sets = list(groups.values())
         if G.number_of_edges() == 0:
             return 0.0
-        return nx.community.modularity(G, sets, weight=None if weight is None else "weight",
-                                       resolution=float(resolution))
+        return nx.community.modularity(G, sets, weight=wname and "weight", resolution=float(resolution))
 
     # ---- whole-graph statistics -------------------------------------------
     def dist():
@@ -1172,7 +1166,8 @@ def install(session):
     @cmd
     def shortestPath(source, target, weight=None):
         """The nodes and edges of a shortest path from source to target
-        (following edge direction), or an empty set if there is none.
+        (following edge direction), or an empty set if there is none. Its
+        .hops is the number of edges on the path (None if there is none).
 
         Arguments:
             source  the start node
@@ -1202,8 +1197,11 @@ def install(session):
             path = nx.shortest_path(G, a, b, weight=length if wf is not None else None)
         except nx.NetworkXNoPath:
             session.say("no path from ", a, " to ", b)
-            return GSet(annotation="no path")
+            out = GSet(annotation="no path")
+            object.__setattr__(out, "hops", None)
+            return out
         out = GSet(annotation=f"path {a._name} to {b._name}")
+        object.__setattr__(out, "hops", len(path) - 1)
         for i, v in enumerate(path):
             out.append(v)
             if i + 1 < len(path):
@@ -1333,6 +1331,16 @@ def install(session):
             if isinstance(x, Node) == (kind == NODE):
                 for f in _LOOK[kind]:
                     setattr(x, f, getattr(source, f))
+
+
+def _weighted_nx(graph, directed, wname):
+    """to_networkx with edge field wname as positive "weight" (None: unweighted)."""
+    G = to_networkx(graph, directed=directed)
+    if wname:
+        for _a, _b, d in G.edges(data=True):
+            d["weight"] = d["edge"]._vals.get(wname, 1.0)
+        _positive_weights(G)
+    return G
 
 
 def _positive_weights(G):

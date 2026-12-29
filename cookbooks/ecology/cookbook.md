@@ -388,7 +388,7 @@ removeDisconnected();
 mods = twoModeClusters(kind, weight=weight)      # LPAwb+
 twomode_class >> color
 bipartiteLayout(kind)
-modularity(twomode_class, twoMode=kind)          # Barber's Q_B again: 0.299
+modularity(twomode_class, twoMode=kind, weight=weight)   # Barber's Q_B again: 0.299
 ```
 
 **How it works.** Ordinary modularity expects links between any two
@@ -460,7 +460,7 @@ every animal keeps its number of sightings and every group its size:
 ```python
 makeFromTwoMode("dolphin-sightings-SIMULATED.csv", "sighting", "animal")
 project(kind, "animal", method="hwi", backbone="fdsm")
-louvainClusters()
+louvainClusters(weight=weight)
 louvain_class >> color
 ```
 

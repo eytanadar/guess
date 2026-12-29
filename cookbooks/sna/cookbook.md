@@ -1072,7 +1072,7 @@ friends know each other, splits the person into one copy per circle, and
 clusters the copies:
 
 ```python
-egoSplitClusters(smallest=3)
+egoSplitClusters(smallest=3, weight=weight)
 showOverlaps(ego_classes, hulls=true)
 ```
 
@@ -1306,7 +1306,7 @@ It then lists the winner's top 20 pairs.
 ```python
 makeFromGDF("karate.gdf")
 frLayout()
-louvainClusters()
+louvainClusters(weight=weight)
 louvain_class >> color
 club >> shape
 compareClusters(louvain_class, club)
@@ -1338,7 +1338,7 @@ the last:
 
 ```python
 makeFromGDF("school-contacts-SIMULATED.gdf")
-louvainLevels(resolution=0.2)
+louvainLevels(resolution=0.2, weight=weight)
 compareClusters(louvain_level1, grade)
 compareClusters(louvain_level2, room)
 ```
@@ -1383,8 +1383,8 @@ different answers. **You want** to know which answer holds up.
 ```python
 makeFromGDF("karate.gdf")
 frLayout()
-bestClusters()
-bestClusters(truth=club)
+bestClusters(weight=weight)
+bestClusters(truth=club, weight=weight)
 club >> shape
 best_class >> color
 ```
@@ -4504,14 +4504,13 @@ rivalries sits inside one. With two groups the error is 0.8.
 
 `signedClusters` needs to be told how many groups to look for.
 `spinglassClusters` (Reichardt and Bornholdt, with Traag and Bruggeman's
-version for negative ties) chooses the number itself. It reads the signs
-from the `weight` field, so copy them there first:
+version for negative ties) chooses the number itself. Give it the signs
+as `weight=`:
 
 ```python
-g.edges.weight = sign
-spinglassClusters()
+spinglassClusters(weight=sign)
 spinglass_class >> color
-spinglassClusters(gamma=2)
+spinglassClusters(gamma=2, weight=sign)
 ```
 
 It finds the same two camps as `structuralBalance`. A larger `gamma` asks
@@ -4520,7 +4519,7 @@ and Eve; Fay and Gus. Unlike `signedClusters(3)`, which left Gus alone,
 it breaks up the Dee–Eve–Fay triangle to keep Gus with his friend Fay and
 apart from his rival Dee. Use it when you don't know how many groups to
 expect, or when the ties have strengths as well as signs (−3 for a feud,
-−1 for a coolness). Forget the first line and every rivalry counts as a
+−1 for a coolness). Forget `weight=sign` and every rivalry counts as a
 friendship. Here that happens to give the same two camps, so the mistake
 wouldn't show; check the weights before trusting the groups.
 
@@ -4849,7 +4848,7 @@ project(kind, "woman", method="newman")
 frLayout()
 affiliations >> size(8, 30)
 weight >> width(1, 8)
-louvainClusters(); louvain_class >> color
+louvainClusters(weight=weight); louvain_class >> color
 name >> label
 ```
 
@@ -6043,7 +6042,7 @@ for n in g.nodes:
     closer = len(shortestPath(n, m1)) <= len(shortestPath(n, m34))
     n.side = "Mr Hi" if closer else "Officer"
 compareClusters(side, club, method="ari")
-louvainClusters(resolution=0.6)
+louvainClusters(resolution=0.6, weight=weight)
 compareClusters(louvain_class, club, method="ari")
 club >> color
 louvain_class >> shape

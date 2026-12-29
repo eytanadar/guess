@@ -62,8 +62,8 @@ def need(what):
     return ig
 
 
-def _weight(e):
-    v = e._vals.get("weight", 1.0)
+def _weight(e, name="weight"):
+    v = e._vals.get(name, 1.0)
     try:
         v = float(v)
     except (TypeError, ValueError):
@@ -71,14 +71,29 @@ def _weight(e):
     return v if math.isfinite(v) else 1.0
 
 
+def weight_name(graph, weight, who):
+    """The edge field name weight= gives (a field or its name), or None:
+    community commands are unweighted unless weight= names a field."""
+    if weight is None:
+        return None
+    from .model import as_field
+    return as_field(graph, weight, f"{who}'s weight=", (EDGE,)).name
+
+
+def weight_note(wname):
+    """How a community command's printed note says which weight it used."""
+    return f"weighted by {wname}" if wname else "unweighted"
+
+
 class IG:
     """The GUESS graph as an igraph Graph on the same nodes (vertex i =
     nodes[i]). Parallel edges merge into one (weights summed) and self-loops
     are dropped, as networkx's simple graphs do; `pairs[k]` lists the GUESS
     edges behind igraph edge k. directed=None follows the graph (directed if
-    any edge is); undirected edges then go both ways."""
+    any edge is); undirected edges then go both ways. weight: the edge field
+    read as weights; None counts every edge as 1."""
 
-    def __init__(self, graph, directed=False, nodes=None):
+    def __init__(self, graph, directed=False, nodes=None, weight="weight"):
         ig = need("this command")
         self.graph = graph
         self.nodes = list(nodes) if nodes is not None else graph._nodes_list()
@@ -88,6 +103,7 @@ class IG:
         if directed is None:
             directed = any(e._directed for e in edges)
         self.directed = directed
+        self.weight = weight
         merged = {}
         for e in edges:
             a, b = self.index[e._n1._id], self.index[e._n2._id]
@@ -95,7 +111,7 @@ class IG:
             for x, y in arcs:
                 key = (x, y) if directed else (min(x, y), max(x, y))
                 slot = merged.setdefault(key, [0.0, []])
-                slot[0] += _weight(e)
+                slot[0] += _weight(e, weight) if weight else 1.0
                 slot[1].append(e)
         keys = list(merged)
         self.pairs = [merged[k][1] for k in keys]
@@ -191,13 +207,15 @@ def multilevel(ig, H, nodes, w, resolution=1.0, seed=0, levels=False):
     return [sets(cl) for cl in res] if levels else sets(res)
 
 
-def louvain_graph(graph, resolution=1.0, seed=0, levels=False):
+def louvain_graph(graph, resolution=1.0, seed=0, levels=False, weight="weight"):
     """louvain(to_networkx(graph, directed=False)) with Louvain's positive
-    weights, without the networkx graph: (communities, modularity function of
-    a partition), or None where louvain() would run networkx."""
+    weights (of edge field weight; None: unweighted), without the networkx
+    graph: (communities, modularity function of a partition), or None where
+    louvain() would run networkx."""
     if module() is None:
         return None
-    ig, H, nodes, _edges, w = from_graph(graph, weight=_louvain_weight, directed=False)
+    ig, H, nodes, _edges, w = from_graph(graph, weight=weight and (lambda e: _louvain_weight(e, weight)),
+                                         directed=False)
     if H.ecount() < LOUVAIN_IGRAPH_EDGES:
         return None
     at = {v: i for i, v in enumerate(nodes)}
@@ -211,9 +229,9 @@ def louvain_graph(graph, resolution=1.0, seed=0, levels=False):
     return multilevel(ig, H, nodes, w, resolution, seed, levels), modularity
 
 
-def _louvain_weight(e):
+def _louvain_weight(e, name="weight"):
     """analysis._positive_weights's value, as _from_nx reads it."""
-    v = e._vals.get("weight", 1.0)
+    v = e._vals.get(name, 1.0)
     return float(v if isinstance(v, (int, float)) and v > 0 else 1e-9)
 
 
@@ -483,20 +501,22 @@ def install(session):
         q = I.G.modularity(renum, weights=I.positive_weights()) if I.G.ecount() else 0.0
         if show:
             signed = I.G.ecount() and min(I.G.es["weight"] or [1]) < 0
-            note = " (positive ties only)" if signed else ""
-            print(f"modularity {q:.4f}{note}: {len(ordered)} communities in {fieldname}")
+            note = ", positive ties only" if signed else ""
+            print(f"modularity {q:.4f} ({weight_note(I.weight)}{note}): {len(ordered)} communities in {fieldname}")
         return GSet((GSet(sorted(c, key=lambda n: n._id), f"{label} {i}") for i, c in enumerate(ordered)),
                     f"{len(ordered)} {_plural(label)}")
 
-    def undirected():
-        I = IG(g(), directed=False)
+    def undirected(weight="weight", who=None):
+        """The graph for igraph, undirected; who= (a community command) reads
+        weight= as that command's option: None is unweighted."""
+        I = IG(g(), directed=False, weight=weight_name(g(), weight, who) if who else weight)
         if not I.nodes:
             raise GuessError("the graph is empty")
         return I
 
     @cmd
     def leidenClusters(resolution=1.0, objective="modularity", iterations=-1, seed=0, name="leiden_class",
-                       initial=None):
+                       initial=None, weight=None):
         """Finds communities with the Leiden algorithm (better than Louvain: every
         community is internally connected) and stores them in a node field
         (0 = largest community); returns the communities.
@@ -515,10 +535,12 @@ def install(session):
                         (clusterStates does this through a sequence of states);
                         nodes with no value start alone (default: start from
                         scratch)
+            weight      an edge field of tie strengths (default:
+                        unweighted, every edge 1)
 
         Example: leidenClusters(objective="CPM", resolution=0.01)"""
         need("leidenClusters")
-        I = undirected()
+        I = undirected(weight, "leidenClusters")
         obj = "modularity" if str(objective).lower() == "modularity" else "CPM"
         start = None
         if initial is not None:
@@ -534,17 +556,19 @@ def install(session):
         return store(I, cl.membership, name, "community")
 
     @cmd
-    def infomapClusters(trials=10, seed=0, name="infomap_class"):
+    def infomapClusters(trials=10, seed=0, name="infomap_class", weight=None):
         """Finds communities by Infomap (how a random walker's flow stays inside
-        groups), following edge direction and weights; a good choice for directed
+        groups), following edge direction (and weights, with weight=); a good choice for directed
         networks such as citations or web links. Returns the communities.
 
         Arguments:
             trials  how many times to run it, keeping the best result
             seed    any number repeats the result; None varies it
-            name    node field the communities are stored in"""
+            name    node field the communities are stored in
+            weight  an edge field of tie strengths (default:
+                    unweighted, every edge 1)"""
         need("infomapClusters")
-        I = IG(g(), directed=None)
+        I = IG(g(), directed=None, weight=weight_name(g(), weight, "infomapClusters"))
         with _Seeded(seed):
             cl = I.G.community_infomap(edge_weights=I.positive_weights(), trials=int(trials))
         return store(I, cl.membership, name, "community")
@@ -569,66 +593,72 @@ def install(session):
         return store(I, cut(dendrogram, I, count).membership, fieldname, label)
 
     @cmd
-    def walktrapClusters(count=None, steps=4, name="walktrap_class"):
+    def walktrapClusters(count=None, steps=4, name="walktrap_class", weight=None):
         """Groups nodes that short random walks tend to stay among, building a
         hierarchy, and cuts it into communities; cutDendrogram(count) re-cuts it.
         Returns the communities.
 
         Arguments:
-            count  how many communities to cut the hierarchy into (default: where
-                   modularity is highest); a graph in pieces gets at least one per
-                   piece
-            steps  how long the random walks are
-            name   node field the communities are stored in
+            count   how many communities to cut the hierarchy into (default: where
+                    modularity is highest); a graph in pieces gets at least one per
+                    piece
+            steps   how long the random walks are
+            name    node field the communities are stored in
+            weight  an edge field of tie strengths (default:
+                    unweighted, every edge 1)
 
         Example: walktrapClusters(8)"""
         need("walktrapClusters")
-        I = undirected()
+        I = undirected(weight, "walktrapClusters")
         return dendro(I.G.community_walktrap(weights=I.positive_weights(), steps=int(steps)),
                       I, count, name, "community")
 
     @cmd
-    def fastGreedyClusters(count=None, name="fastgreedy_class"):
+    def fastGreedyClusters(count=None, name="fastgreedy_class", weight=None):
         """Merges communities greedily by modularity (Clauset-Newman-Moore),
         building a hierarchy, and cuts it into communities; cutDendrogram(count)
         re-cuts it. Returns the communities.
 
         Arguments:
-            count  how many communities to cut the hierarchy into (default: where
-                   modularity is highest); a graph in pieces gets at least one per
-                   piece
-            name   node field the communities are stored in"""
+            count   how many communities to cut the hierarchy into (default: where
+                    modularity is highest); a graph in pieces gets at least one per
+                    piece
+            name    node field the communities are stored in
+            weight  an edge field of tie strengths (default:
+                    unweighted, every edge 1)"""
         need("fastGreedyClusters")
-        I = undirected()
+        I = undirected(weight, "fastGreedyClusters")
         return dendro(I.G.community_fastgreedy(weights=I.positive_weights()),
                       I, count, name, "community")
 
     @cmd
-    def parisClusters(count=None, name="paris_class"):
+    def parisClusters(count=None, name="paris_class", weight=None):
         """Builds a hierarchy with the Paris algorithm (Bonald et al. 2018):
         it keeps merging the two groups with the most edges between them
-        relative to their degrees (distance p(a)p(b)/p(a,b)), using edge
-        weights, and cuts it into communities; cutDendrogram(count) re-cuts it
+        relative to their degrees (distance p(a)p(b)/p(a,b)), with edge
+        weights if weight= names them, and cuts it into communities; cutDendrogram(count) re-cuts it
         and showDendrogram() draws it, at the merge distances. Fast on large
         graphs. Returns the communities.
 
         Arguments:
-            count  how many communities to cut the hierarchy into (default:
-                   where modularity is highest); a graph in pieces gets at
-                   least one per piece
-            name   node field the communities are stored in
+            count   how many communities to cut the hierarchy into (default:
+                    where modularity is highest); a graph in pieces gets at
+                    least one per piece
+            name    node field the communities are stored in
+            weight  an edge field of tie strengths (default:
+                    unweighted, every edge 1)
 
         Example: parisClusters(4)"""
         ig = need("parisClusters")
         from .paris import paris
-        I = undirected()
+        I = undirected(weight, "parisClusters")
         w = I.positive_weights()
         merges, heights, best = paris(len(I.nodes), I.G.get_edgelist(), w or [])
         D = ig.VertexDendrogram(I.G, merges, optimal_count=best, modularity_params={"weights": w})
         return dendro(D, I, count, name, "community", heights)
 
     @cmd
-    def louvainHierarchy(depth=2, resolution=1.0, seed=0, name="louvain_tree_class"):
+    def louvainHierarchy(depth=2, resolution=1.0, seed=0, name="louvain_tree_class", weight=None):
         """Runs Louvain again inside each community it finds, down to depth
         levels, giving a hierarchy of communities within communities. Stores
         the finest communities; cutDendrogram(count) cuts coarser and
@@ -640,11 +670,13 @@ def install(session):
             resolution  above 1 gives more, smaller communities at each level
             seed        any number repeats the result; None varies it
             name        node field the finest communities are stored in
+            weight      an edge field of tie strengths (default:
+                        unweighted, every edge 1)
 
         Example: louvainHierarchy(3)"""
         ig = need("louvainHierarchy")
         from .paris import reorder
-        I = undirected()
+        I = undirected(weight, "louvainHierarchy")
         n, depth = len(I.nodes), max(1, int(depth))
         if I.G.ecount():
             I.G.es["weight"] = I.positive_weights()
@@ -733,19 +765,21 @@ def install(session):
         return scores(len(nodes), I.G.get_edgelist(), I.positive_weights(), last["merges"])[str(measure)]
 
     @cmd
-    def labelPropagationClusters(field=None, seed=0, name="lpa_class"):
+    def labelPropagationClusters(field=None, seed=0, name="lpa_class", weight=None):
         """Finds communities very fast (linear time) by letting each node adopt its
         neighbors' most common label; good for very large graphs, rougher than
         Leiden. Returns the communities.
 
         Arguments:
-            field  a node field to start from: nodes with a value keep it and the
-                   rest are filled in (semi-supervised) (default: every node starts
-                   with its own label)
-            seed   any number repeats the result; None varies it
-            name   node field the communities are stored in"""
+            field   a node field to start from: nodes with a value keep it and the
+                    rest are filled in (semi-supervised) (default: every node starts
+                    with its own label)
+            seed    any number repeats the result; None varies it
+            name    node field the communities are stored in
+            weight  an edge field of tie strengths (default:
+                    unweighted, every edge 1)"""
         need("labelPropagationClusters")
-        I = undirected()
+        I = undirected(weight, "labelPropagationClusters")
         initial = fixed = None
         if field is not None:
             f = field_arg(field, "labelPropagationClusters")
@@ -762,16 +796,18 @@ def install(session):
         return store(I, cl.membership, name, "community")
 
     @cmd
-    def eigenvectorClusters(count=None, name="eigen_class"):
+    def eigenvectorClusters(count=None, name="eigen_class", weight=None):
         """Splits the graph repeatedly by the leading eigenvector of the
         modularity matrix (Newman). Returns the communities.
 
         Arguments:
-            count  the most communities to make (default: split until modularity
-                   stops improving)
-            name   node field the communities are stored in"""
+            count   the most communities to make (default: split until modularity
+                    stops improving)
+            name    node field the communities are stored in
+            weight  an edge field of tie strengths (default:
+                    unweighted, every edge 1)"""
         need("eigenvectorClusters")
-        I = undirected()
+        I = undirected(weight, "eigenvectorClusters")
         last = None
         for attempt in range(5):        # ARPACK starts from a random vector: seed it, and retry if it doesn't converge
             try:
@@ -798,7 +834,7 @@ def install(session):
 
         Example: fluidClusters(4)"""
         need("fluidClusters")
-        I = undirected()
+        I = undirected(None)
         if not I.G.is_connected():
             raise GuessError("fluidClusters needs a connected graph: try subgraph(giantComponent()) first")
         G = I.G.copy()
@@ -808,15 +844,17 @@ def install(session):
         return store(I, cl.membership, name, "community")
 
     @cmd
-    def voronoiClusters(name="voronoi_class"):
+    def voronoiClusters(name="voronoi_class", weight=None):
         """Picks central "generator" nodes automatically and gives every other
-        node to its nearest one (by weighted distance). Returns the communities,
+        node to its nearest one (in hops, or with weight= at length 1/weight). Returns the communities,
         with the generator nodes in their .seeds.
 
         Arguments:
-            name  node field the communities are stored in"""
+            name    node field the communities are stored in
+            weight  an edge field of tie strengths (default: unweighted,
+                    every edge 1)"""
         need("voronoiClusters")
-        I = undirected()
+        I = undirected(weight, "voronoiClusters")
         w = I.positive_weights()
         lengths = [1.0 / x for x in w] if w else None
         cl = I.G.community_voronoi(lengths=lengths, weights=w)
@@ -827,19 +865,22 @@ def install(session):
         return out
 
     @cmd
-    def spinglassClusters(spins=25, gamma=1.0, seed=0, name="spinglass_class"):
+    def spinglassClusters(spins=25, gamma=1.0, seed=0, name="spinglass_class", weight=None):
         """Finds communities by simulated annealing of a spin model
-        (Reichardt-Bornholdt); handles negative edge weights (signed networks).
+        (Reichardt-Bornholdt); handles negative edge weights (signed networks,
+        with weight=).
         Slow: for graphs up to about 2,000 nodes (refuses above 5,000). Needs a
         connected graph. Returns the communities.
 
         Arguments:
-            spins  the most communities allowed
-            gamma  above 1 favors smaller communities
-            seed   any number repeats the result; None varies it
-            name   node field the communities are stored in"""
+            spins   the most communities allowed
+            gamma   above 1 favors smaller communities
+            seed    any number repeats the result; None varies it
+            name    node field the communities are stored in
+            weight  an edge field of tie strengths (default:
+                    unweighted, every edge 1)"""
         need("spinglassClusters")
-        I = undirected()
+        I = undirected(weight, "spinglassClusters")
         if len(I.nodes) > 5000:
             raise GuessError("spinglassClusters is too slow for more than 5,000 nodes; try leidenClusters()")
         if not I.G.is_connected():
@@ -851,15 +892,17 @@ def install(session):
         return store(I, cl.membership, name, "community")
 
     @cmd
-    def optimalClusters(name="optimal_class"):
+    def optimalClusters(name="optimal_class", weight=None):
         """Finds the partition with the highest possible modularity (exact, by
         integer programming): only for small graphs (up to about 150 nodes), as a
         baseline for the other methods. Returns the communities.
 
         Arguments:
-            name  node field the communities are stored in"""
+            name    node field the communities are stored in
+            weight  an edge field of tie strengths (default: unweighted,
+                    every edge 1)"""
         need("optimalClusters")
-        I = undirected()
+        I = undirected(weight, "optimalClusters")
         if len(I.nodes) > 150:
             raise GuessError("optimalClusters is exact and exponential: only for graphs up to about 150 nodes")
         try:
@@ -1533,7 +1576,11 @@ def install(session):
         them; for an unweighted null like R's sample_degseq, set every
         e.weight = 1 first. With degrees=false degrees change instead: each
         step moves one end of a random edge to a random node it isn't linked
-        to, so a heavy-tailed graph drifts towards a random one.
+        to, so a heavy-tailed graph drifts towards a random one. The new tab
+        becomes the current graph, so rewire() again (in a loop) rewires the
+        last copy: a chain of swaps, as a Markov chain sampler draws them. For
+        draws that each start from the original, go back to it with
+        use(its name) before each call.
 
         Arguments:
             times    how many swaps or moves (default: 10 x the number of edges)

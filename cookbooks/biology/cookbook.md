@@ -298,7 +298,7 @@ group does.
 
 ```python
 makeFromGDF("yeast-modules.gdf")
-leidenClusters() >> table
+leidenClusters(weight=weight) >> table
 go = readSets("yeast-go-slim.csv", item="gene", set="term",
               where={"aspect": "process"})
 r = enrichment(leiden_class == 0, go, count=5)
@@ -327,7 +327,7 @@ shows them.
 
 ```python
 makeFromGDF("yeast-modules.gdf")
-leidenClusters() >> table
+leidenClusters(weight=weight) >> table
 go = readSets("yeast-go-slim.csv", item="gene", set="term",
               where={"aspect": "process"})
 rows = []
@@ -380,7 +380,7 @@ inside clusters. Every protein ends up in exactly one cluster:
 
 ```python
 makeFromGDF("yeast-modules.gdf")
-mclClusters(inflation=2) >> table
+mclClusters(inflation=2, weight=weight) >> table
 compareClusters(mcl_class, module)
 ```
 
@@ -1096,7 +1096,7 @@ A screen gives you genes. With a network connection, the full workflow is:
 ```{.python .norun}
 hits = "RPN11 RPT5 PRE1 CDC28 CLN2 FAR1 FUS3 STE12 RPO21 MSH2"
 makeFromSTRING(hits, species=4932, add=20)
-leidenClusters()
+leidenClusters(weight=weight)
 ```
 
 The bundled network stands in for that result here:
@@ -1104,7 +1104,7 @@ The bundled network stands in for that result here:
 ```python
 makeFromGDF("yeast-modules.gdf")
 subgraph(experiments > 0.5, "physical")
-leidenClusters() >> table
+leidenClusters(weight=weight) >> table
 go = readSets("yeast-go-slim.csv", item="gene", set="term",
               where={"aspect": "process"})
 rows = []
@@ -1148,7 +1148,7 @@ Which genes lead? This recipe builds a module browser:
 makeFromGDF("yeast-modules.gdf")
 makeFromCSV("pheromone-expression-SIMULATED.csv")
 forceAtlas2Layout()
-_ = leidenClusters()
+_ = leidenClusters(weight=weight)
 go = readSets("yeast-go-slim.csv", item="gene", set="term", where={"aspect": "process"})
 names = {}
 for grp in groupBy(leiden_class):

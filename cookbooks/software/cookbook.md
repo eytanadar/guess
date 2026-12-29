@@ -405,7 +405,7 @@ useful when deciding what to load lazily.
 ```python
 makeFromGDF("networkx-imports.gdf")
 remove(module == "networkx");
-leidenClusters() >> table
+leidenClusters(weight=weight) >> table
 compareClusters(leiden_class, package)
 leiden_class >> color
 g.edges.color = "90,90,90,40"           # light edges, so the communities show

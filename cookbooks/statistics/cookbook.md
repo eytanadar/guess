@@ -316,7 +316,7 @@ against something known.
 
 ```python
 makeFromGDF("karate.gdf")
-fastGreedyClusters()
+fastGreedyClusters(weight=weight)
 matchClusters(fastgreedy_class, club, contingency=true)
 ```
 

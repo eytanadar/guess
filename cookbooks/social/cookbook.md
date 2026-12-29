@@ -157,7 +157,7 @@ makeFromCooccurrence("posts-SIMULATED.csv", "hashtags")
 count >> size(6, 40)
 weight >> width(0.5, 4)
 labelBy(label)
-leidenClusters()
+leidenClusters(weight=weight)
 leiden_class >> color
 g.edges.color = "120,120,120,50"
 frLayout()
@@ -182,7 +182,7 @@ and the camps' tags separate more cleanly:
 ```python
 makeFromCooccurrence("posts-SIMULATED.csv", "hashtags")
 remove(label == "#HarborWind");
-leidenClusters()
+leidenClusters(weight=weight)
 [e for e in g.edges if "#BayTruth" in (e.node1.label, e.node2.label)] >> table(weight)
 ```
 

@@ -763,7 +763,7 @@ def install(session):
 
     @cmd
     def bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name="best_class",
-                     consensus=False):
+                     consensus=False, weight=None):
         """Run several community-detection methods and rank their partitions,
         returning a table best first (score 1 = best on every measure, 0 =
         worst). Each method keeps its own field (louvain_class, ...); click a
@@ -792,8 +792,11 @@ def install(session):
                        each seed's reruns. It sits in the middle of the
                        methods, so it tends to win on agreement;
                        weights={"agreement": 0} drops that edge
+            weight     an edge field of tie strengths, passed to the methods
+                       that take weight= and used by the measures (default:
+                       unweighted, every edge 1)
 
-        Measures (undirected, with edge weights):
+        Measures (undirected; weighted with weight=):
           modularity   edges inside clusters beyond chance (higher)
           conductance  share of each cluster's edges that leave it, mean over
                        nodes (lower)
@@ -810,7 +813,9 @@ def install(session):
         if not cands:
             raise GuessError("bestClusters needs at least one method")
         gr = g()
-        nodes, pairs, w, _ = _undirected(gr)
+        from . import igr
+        wname = igr.weight_name(gr, weight, "bestClusters")
+        nodes, pairs, w, _ = _undirected(gr, wname)
         if not len(pairs) or not w.sum():
             raise GuessError("bestClusters needs a graph with edges")
         n = len(nodes)
@@ -829,6 +834,8 @@ def install(session):
             for code in cands:
                 label = label_of(code)
                 try:
+                    if wname and isinstance(code, str) and "weight=" not in code and "weight" in _command(session, code):
+                        code = _with_arg(code, f"weight={wname!r}")
                     has_seed = "seed" in _command(session, code) and not (isinstance(code, str) and "seed=" in code)
                     reruns = []
                     for k in range(1, seeds if has_seed and isinstance(code, str) else 1):

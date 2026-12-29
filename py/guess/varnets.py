@@ -920,6 +920,9 @@ def install(session):
         if len(X) < (5 if method in WIDE and select != "ebic" or method in ("correlation", "partial1", "mi") else len(use) + 2):
             raise GuessError(f"{len(X)} complete rows is too few for {len(use)} variables"
                              + ('; try method="mb" or select="stars"' if len(X) >= 5 else ""))
+        flat = [c for c, sd in zip(use, X.std(0)) if sd == 0]
+        if flat and method not in ("ising", "mgm", "mi"):
+            raise GuessError(f"no variation in {', '.join(flat)}; drop it with columns=[...]")
         opts = {"method": method, "correlation": correlation, "threshold": bool(threshold), "refit": bool(refit),
                 "gamma": GAMMA.get(method, 0.0) if gamma is None else float(gamma), "select": select,
                 "fdr": float(fdr), "seed": seed, "penalty": None if penalty is None else float(penalty),

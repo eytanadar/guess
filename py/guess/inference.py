@@ -373,8 +373,8 @@ def install(session):
         return session.graph
 
     def table(rows):
-        from .outformats import Formatted, to_format
-        return Formatted(rows, to_format(session, "table"))
+        from .outformats import Rows, to_format
+        return Rows(rows, to_format(session, "table"))
 
     def count(permutations):
         k = int(permutations)
@@ -573,7 +573,7 @@ def install(session):
         coefs = {}
         for c, name in enumerate(["intercept"] + labels[1:]):
             coefs[name] = {"coef": r(b[c]), ("oddsRatio" if logistic else "std"): None if c == 0 else r(scale[c]),
-                           "p": None if c == 0 else r((1 + hits[c]) / (k + 1))}
+                           "p": None if c == 0 or k == 0 else r((1 + hits[c]) / (k + 1))}
         out = {"coefficients": coefs, "r2": r(r2), "dyads": len(yv), "permutations": k}
         session.say_table(["term", "coef", "odds ratio" if logistic else "std coef", "p"],
                           [[n, v["coef"], "" if c == 0 else list(v.values())[1], "" if c == 0 else v["p"]]
@@ -998,7 +998,8 @@ def install(session):
             y             the numeric node field to explain (0/1 or
                           true/false when logistic)
             predictors    a list of node fields
-            permutations  how many shuffles for the p-values
+            permutations  how many shuffles for the p-values (0: none, no
+                          p-values)
             seed          random seed, for repeatable results
             logistic      true fits a logistic regression for a 0/1 y (the
                           same as family="binomial")
@@ -1038,7 +1039,7 @@ def install(session):
         if family not in ("gaussian", "binomial", "poisson", "ordinal", "multinomial"):
             raise GuessError('family should be "gaussian", "binomial", "poisson", "ordinal" or "multinomial"')
         logistic = family == "binomial"
-        k = count(permutations) if family == "gaussian" else None
+        k = (0 if permutations == 0 else count(permutations)) if family == "gaussian" else None   # 0: R² only
         preds = [predictors] if isinstance(predictors, (Field, str)) else list(predictors)
         fs, nodes = node_data([y] + preds, "nodeRegression")
         everyone = [n for n in g()._nodes_list() if all(f.get(n) is not None for f in fs[1:])]
@@ -1159,7 +1160,7 @@ def install(session):
             store_predictions(predict, [n for n, o in zip(everyone, ok) if o], (Xp[ok] @ b).tolist())
         std = b * X.std(0) / (yv.std() or 1)
         coefs = {name: {"coef": r(b[c]), "std": None if c == 0 else r(std[c]),
-                        "p": None if c == 0 else r((1 + hits[c]) / (k + 1))}
+                        "p": None if c == 0 or k == 0 else r((1 + hits[c]) / (k + 1))}
                  for c, name in enumerate(names)}
         out = {"coefficients": coefs, "r2": r(r2), "nodes": len(nodes), "permutations": k}
         session.say_table(["term", "coef", "std coef", "p"],

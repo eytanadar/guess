@@ -207,14 +207,24 @@ def uman_edges(n, mutual, asymmetric, null, exact, rng):
 
 # ---- several informants -------------------------------------------------------
 
-def reports(gr, by, observers):
-    """(nodes, observers, X, directed): X[k, i, j] = 1 when observer k reported i -> j."""
+def reports(gr, by, observers, rounds=None):
+    """(nodes, observers, X, directed): X[k, i, j] = 1 when observer k reported i -> j. With
+    rounds, by holds each edge's count of reports out of that many rounds, the observers unnamed."""
     f = as_field(gr, by, "consensus")
     if f.kind == "node":
         raise GuessError("needs an edge field naming who reported each edge, e.g. consensus(reporter)")
     nodes = gr._nodes_list()
     idx = {v: i for i, v in enumerate(nodes)}
     vals = [f.get(e) for e in gr._edges_list()]
+    if rounds is not None:
+        try:
+            counts = [int(v or 0) for v in vals]
+        except (TypeError, ValueError):
+            raise GuessError(f"with rounds=, {f.name} should hold each edge's number of reports") from None
+        if min(counts, default=0) < 0 or max(counts, default=0) > int(rounds):
+            raise GuessError(f"{f.name} should count reports from 0 to rounds ({int(rounds)})")
+        vals = [list(range(c)) for c in counts]          # report k of an edge comes from round k
+        observers = range(int(rounds))
     obs = list(observers) if observers is not None else sorted({v for v in vals if v is not None}, key=str)
     if not obs:
         raise GuessError(f"no edges have a value of {f.name}")
@@ -222,14 +232,15 @@ def reports(gr, by, observers):
     X = np.zeros((len(obs), len(nodes), len(nodes)))
     directed = False
     for e, v in zip(gr._edges_list(), vals):
-        k = oi.get(str(v))
         a, b = idx[e._n1], idx[e._n2]
-        if k is None or a == b:
+        ks = [k for k in (v if rounds is not None else [oi.get(str(v))]) if k is not None]
+        if not ks or a == b:
             continue
-        X[k, a, b] = 1
         directed |= e._directed
-        if not e._directed:
-            X[k, b, a] = 1
+        for k in ks:
+            X[k, a, b] = 1
+            if not e._directed:
+                X[k, b, a] = 1
     return nodes, obs, X, directed
 
 
@@ -287,7 +298,9 @@ def bbnam_fit(X, model, nprior, em, ep, emprior, epprior, draws, burnin, chains,
     each = max(1, int(draws) // int(chains))
     psum = np.zeros(Y.shape[1])
     esum, fsum = np.zeros(m), np.zeros(m)
+    means = []                  # each chain's mean error rates, to spot chains in different modes
     for _c in range(int(chains)):
+        e0, f0 = esum.copy(), fsum.copy()
         emk, epk = rng.beta(am[:, 0], am[:, 1]), rng.beta(ap[:, 0], ap[:, 1])
         if pooled:
             emk[:], epk[:] = emk[0], epk[0]
@@ -305,6 +318,12 @@ def bbnam_fit(X, model, nprior, em, ep, emprior, epprior, draws, burnin, chains,
                 psum += p
                 esum += emk
                 fsum += epk
+        means.append(np.concatenate([esum - e0, fsum - f0]) / each)
+    spread = np.ptp(means, 0).max() if len(means) > 1 else 0.0
+    if spread > 0.25:
+        print(f"warning: bbnam's chains disagree (an error rate differs by {spread:.2f} between chains): they "
+              "found different modes, such as mirror images where ties and non-ties swap, and the results "
+              "average them; use the default priors emprior=(1, 11), epprior=(1, 11) or stronger ones")
     k = each * int(chains)
     P[cells] = psum / k
     if not directed:
@@ -463,7 +482,8 @@ def install(session):
 
     @cmd
     def bbnam(by, model="actor", observers=None, nprior=0.5, em=0.25, ep=0.25, emprior=(1, 11),
-              epprior=(1, 11), draws=1500, burnin=500, chains=5, seed=0, threshold=0.5, name="bbnam"):
+              epprior=(1, 11), draws=1500, burnin=500, chains=5, seed=0, threshold=0.5, name="bbnam",
+              rounds=None):
         """Butts' (2003) Bayesian network accuracy model (sna's bbnam): several
         observers report the same network, each missing true ties (false
         negatives, rate em) and inventing others (false positives, rate ep);
@@ -492,10 +512,20 @@ def install(session):
             chains     independent Gibbs chains
             seed       random seed
             threshold  the smallest probability drawn as a tie
-            name       the new tab's name"""
+            name       the new tab's name
+            rounds     count data: by holds each edge's number of reports
+                       out of rounds anonymous rounds (a pair never
+                       reported needs no edge); for model "pooled" or
+                       "fixed"
+
+        Warns when the chains settle on different error rates (flat
+        priors let them find mirror-image modes, which the means then
+        average)."""
         if model not in ("actor", "pooled", "fixed"):
             raise GuessError('model should be "actor", "pooled" or "fixed"')
-        nodes, obs, X, directed = reports(g(), by, observers)
+        if rounds is not None and model == "actor":
+            raise GuessError('with rounds= the observers are unnamed: use model="pooled" or "fixed"')
+        nodes, obs, X, directed = reports(g(), by, observers, rounds)
         P, e_m, e_p = bbnam_fit(X, model, nprior, em, ep, emprior, epprior, draws, burnin, chains,
                                 directed, np.random.default_rng(seed))
         new_tab(nodes, np.where(P >= float(threshold), P, 0.0), directed, name, "probability")

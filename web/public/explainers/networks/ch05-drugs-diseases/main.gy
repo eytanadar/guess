@@ -69,7 +69,7 @@ def drug_view(choice):
         g.nodes.labelvisible = true
         degree >> size(10, 26)
         g.edges.color = "120,120,120,170"
-        louvainClusters()
+        louvainClusters(weight=weight)
         if keep == "drug":
             treats >> color
         else:

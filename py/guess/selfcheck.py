@@ -29,7 +29,7 @@ EXPECTED = {
     "makeBarabasiAlbertRandom igraph": "f7013c49a823", "makeBarabasiAlbertRandom networkx": "e227b1368f0b",
     "makeRandomRegular igraph": "f4690458e1d7", "makeRandomRegular networkx": "ec24fbfe4b1c",
     "frLayout igraph": "577831595b02", "frLayout networkx": "0510dc25fa1d",
-    "louvain": "7fff40e23775",
+    "louvain": "ebbd9a90c15e",
 }
 # seconds on that Mac (CPython); a check more than 5x slower is flagged SLOW
 MAC_SECONDS = {"bundled sample graphs": 0.02, "sample graph sizes": 0.02, "save and reopen: session, GraphML, GDF, CSV": 0.01,

@@ -96,7 +96,7 @@ def pick_view(choice):
     keep = "people" if choice == VIEWS[1] else "groups"
     other = "groups" if keep == "people" else "people"
     project(side, keep, method=method, name="projection")
-    louvainClusters()
+    louvainClusters(weight=weight)
     louvain_class >> color
     degree >> size(6, 22)
     g.edges.width = 1

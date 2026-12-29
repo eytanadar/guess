@@ -108,7 +108,7 @@ inside one module and which link several.
 
 ```python
 makeFromFile("human-connectome.gdf")
-louvainClusters() >> table
+louvainClusters(weight=weight) >> table
 g.edges.color = "90,90,90,60"; (weight < 0.0035).visible = False   # the 300 strongest connections, in gray
 g.nodes.size = 16
 louvain_class >> color

@@ -101,7 +101,9 @@ def test_semi_supervised_label_propagation_keeps_seeds(s):
 
 def test_small_graph_methods(s):
     run(s, "makeSample('karate')\noptimalClusters()")
-    assert "modularity 0.4449: 4 communities" in text(s)            # the known optimum
+    assert "modularity 0.4198 (unweighted): 4 communities" in text(s)            # the known optimum
+    run(s, "optimalClusters(weight=weight)")
+    assert "modularity 0.4449 (weighted by weight): 4 communities" in text(s)
     run(s, "spinglassClusters()")
     run(s, "cohesiveBlocks()")
     assert ev(s, "cohesion.max") == 4
@@ -260,3 +262,26 @@ def test_balanced_cut_and_louvain_hierarchy(s):
     assert ev(s, "louvain_tree_class.max") + 1 == top    # the first level is Louvain's own communities
     run(s, "louvainHierarchy(3)")
     assert ev(s, "louvain_tree_class.max") + 1 > top
+
+
+def test_community_commands_are_unweighted_unless_weight_is_given(s):
+    # K = nx.karate_club_graph(); P = the partition found
+    # nx.community.modularity(K, P, weight=None) vs weight="weight"
+    run(s, "makeSample('karate')")
+    K = nx.karate_club_graph()
+    for cmd in ["louvainClusters()", "leidenClusters()", "walktrapClusters()", "fastGreedyClusters()"]:
+        run(s, cmd)
+        assert "(unweighted)" in text(s), cmd
+        field = cmd.split("C")[0].lower() + "_class"
+        parts = {}
+        for n in s.graph._nodes_list():
+            parts.setdefault(getattr(n, field), set()).add(int(n._name[1:]))
+        q = nx.community.modularity(K, list(parts.values()), weight=None)
+        assert f"modularity {q:.4f} (unweighted)" in text(s), cmd
+        assert ev(s, f"modularity({field})") == pytest.approx(q)
+        wq = nx.community.modularity(K, list(parts.values()), weight="weight")
+        assert ev(s, f"modularity({field}, weight=weight)") == pytest.approx(wq)
+    run(s, "leidenClusters(weight=weight)")
+    assert "(weighted by weight)" in text(s)
+    s.rec.clear()
+    assert not s.run("louvainClusters(weight=nope)")

@@ -608,7 +608,7 @@ def install(session):
     # ---- single membership ---------------------------------------------------------
 
     @cmd
-    def chineseWhispersClusters(iterations=20, weight="weight", seed=0, name="cw_class"):
+    def chineseWhispersClusters(iterations=20, weight=None, seed=0, name="cw_class"):
         """Finds communities by Chinese Whispers (Biemann 2006): every node starts
         in its own class and repeatedly takes the class with the most (weighted)
         ties among its neighbors. Fast and parameter-free; the number of
@@ -616,20 +616,21 @@ def install(session):
 
         Arguments:
             iterations  how many rounds of updates (default 20)
-            weight      the edge field read as tie strength (default "weight";
-                        None: every tie counts 1)
+            weight      an edge field of tie strengths (default: unweighted,
+                        every tie counts 1)
             seed        seed for the update order (default 0; None varies the
                         result)
             name        node field to store the community in, 0 = largest
                         (default "cw_class")"""
         g = session.graph
-        groups = chinese_whispers(_adjacency(g, weight), iterations, seed)
+        wname = igr.weight_name(g, weight, "chineseWhispersClusters")
+        groups = chinese_whispers(_adjacency(g, wname), iterations, seed)
         ranked = store(name, groups, "community")
-        print(f"Chinese Whispers: {len(ranked)} communities ({name})")
+        print(f"Chinese Whispers ({igr.weight_note(wname)}): {len(ranked)} communities ({name})")
         return _result(ranked, "community")
 
     @cmd
-    def kCentersClusters(k, restarts=5, weight="weight", seed=0, name="kcenter_class"):
+    def kCentersClusters(k, restarts=5, weight=None, seed=0, name="kcenter_class"):
         """Splits the network into k clusters around k central nodes
         (scikit-network's KCenters): the centers are spread out, each node
         joins the center whose personalized PageRank ranks it highest, and
@@ -642,27 +643,28 @@ def install(session):
         Arguments:
             k         how many clusters
             restarts  how many random starts to try
-            weight    the edge field read as tie strength (None: every tie
-                      counts 1)
+            weight    an edge field of tie strengths (default: unweighted,
+                      every tie counts 1)
             seed      random seed for the starting centers
             name      node field to store the cluster in, 0 = largest
 
         Example: kCentersClusters(3)"""
         from .walks import _edges
-        nodes, _idx, I, J, W = _edges(session.graph, weight)
+        wname = igr.weight_name(session.graph, weight, "kCentersClusters")
+        nodes, _idx, I, J, W = _edges(session.graph, wname)
         k = int(k)
         if not 2 <= k <= len(nodes):
             raise GuessError(f"k should be between 2 and the number of nodes ({len(nodes)})")
         lab, centers = k_centers(len(nodes), I, J, W, k, restarts, np.random.default_rng(seed))
         ranked = store(name, [[x for x, c in zip(nodes, lab) if c == i] for i in range(k)], "cluster")
-        print(f"k-centers: {len(ranked)} clusters ({name}) around " + ", ".join(str(nodes[c].name) for c in centers))
+        print(f"k-centers ({igr.weight_note(wname)}): {len(ranked)} clusters ({name}) around " + ", ".join(str(nodes[c].name) for c in centers))
         return _result(ranked, "cluster")
 
     @cmd
-    def mclClusters(inflation=2.0, expansion=2, loops=True, iterations=100, name="mcl_class"):
+    def mclClusters(inflation=2.0, expansion=2, loops=True, iterations=100, name="mcl_class", weight=None):
         """Finds clusters by the Markov Cluster algorithm (MCL, van Dongen 2000):
         random walks are expanded and then "inflated" until flow stays inside
-        clusters. Uses edge weights. Works on connected pieces of up to 3000
+        clusters. Works on connected pieces of up to 3000
         nodes. Returns the clusters.
 
         Arguments:
@@ -672,15 +674,18 @@ def install(session):
                         (default 2)
             loops       true (default; recommended) adds self loops
             iterations  the most rounds to run before stopping (default 100)
-            name        node field to store the cluster in (default "mcl_class")"""
+            name        node field to store the cluster in (default "mcl_class")
+            weight      an edge field of tie strengths (default: unweighted,
+                        every edge 1)"""
         if float(inflation) <= 1:
             raise GuessError("inflation should be more than 1 (try 1.5 to 4)")
         if int(expansion) < 2:
             raise GuessError("expansion should be 2 or more")
         g = session.graph
-        groups = mcl(_adjacency(g), float(inflation), int(expansion), bool(loops), int(iterations))
+        wname = igr.weight_name(g, weight, "mclClusters")
+        groups = mcl(_adjacency(g, wname), float(inflation), int(expansion), bool(loops), int(iterations))
         ranked = store(name, groups, "cluster")
-        print(f"MCL (inflation {float(inflation):g}): {len(ranked)} clusters ({name})")
+        print(f"MCL (inflation {float(inflation):g}, {igr.weight_note(wname)}): {len(ranked)} clusters ({name})")
         return _result(ranked, "cluster")
 
     @cmd
@@ -918,7 +923,7 @@ def install(session):
         return _result(node_groups, "community", f"{len(kept)} overlapping communities")
 
     @cmd
-    def egoSplitClusters(resolution=1.0, smallest=2, seed=0):
+    def egoSplitClusters(resolution=1.0, smallest=2, seed=0, weight=None):
         """Finds overlapping communities by ego-splitting (Epasto, Lattanzi and
         Paes Leme, KDD 2017): each node is split into one copy per group of its
         neighbors that know each other (family, work, school), each edge joins
@@ -933,9 +938,13 @@ def install(session):
                         higher gives smaller communities)
             smallest    communities of fewer nodes than this are dropped
                         (default 2)
-            seed        seed for Louvain (default 0)"""
+            seed        seed for Louvain (default 0)
+            weight      an edge field of tie strengths for Louvain (default:
+                        unweighted, every edge 1)"""
+        from .analysis import _weighted_nx
         nx = _nx()
-        G = to_networkx(session.graph, directed=False)
+        wname = igr.weight_name(session.graph, weight, "egoSplitClusters")
+        G = _weighted_nx(session.graph, False, wname)
         G.remove_edges_from(list(nx.selfloop_edges(G)))
         persona = {}                                     # (node, neighbor) -> the node's copy facing it
         owner = []
@@ -947,7 +956,7 @@ def install(session):
         P = nx.Graph()
         P.add_nodes_from(range(len(owner)))
         for a, b, w in G.edges(data="weight", default=1.0):
-            P.add_edge(persona[a, b], persona[b, a], weight=w)
+            P.add_edge(persona[a, b], persona[b, a], weight=w if wname else 1.0)
         P.remove_nodes_from([p for p in list(P) if P.degree(p) == 0])
         groups = defaultdict(set)
         for c in igr.louvain(P, weight="weight", resolution=float(resolution), seed=seed):
@@ -956,7 +965,7 @@ def install(session):
                 groups[len(groups)] = members
         ranked = _ranked(groups.values())
         shared = store_overlapping("ego", ranked)
-        print(f"ego-splitting: {len(ranked)} communities, {shared} nodes in more than one (ego_classes)")
+        print(f"ego-splitting ({igr.weight_note(wname)}): {len(ranked)} communities, {shared} nodes in more than one (ego_classes)")
         return _result(ranked, "community", f"{len(ranked)} overlapping communities")
 
     # ---- display ---------------------------------------------------------------------

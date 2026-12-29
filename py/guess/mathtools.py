@@ -5,6 +5,7 @@ import math
 
 import numpy as np
 
+from . import igr
 from .algorithms import store_partition
 from .model import GSet, GuessError, Node
 
@@ -506,7 +507,7 @@ def install(session):
         X = X / np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-12)
         lab = _cluster(X, count, seed)
         out = store_partition(g(), [[nodes[i] for i in np.flatnonzero(lab == c)] for c in range(count)], name, "cluster")
-        print(f"spectral clustering ({'weight ' + str(getattr(weight, 'name', weight)) if weight is not None else 'unweighted'}): "
+        print(f"spectral clustering ({igr.weight_note(weight is not None and str(getattr(weight, 'name', weight)))}): "
               f"{len(out)} clusters ({name})")
         return out
 

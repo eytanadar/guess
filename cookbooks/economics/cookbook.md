@@ -1187,7 +1187,7 @@ round(share, 2)
 ```
 
 ```python
-louvainClusters();
+louvainClusters(weight=weight);
 remove(heaviest[150:]);
 remove(degree == 0);
 louvain_class >> color
@@ -1248,7 +1248,7 @@ highest(wpagerank, 6) >> table(journal, wpagerank, columns=["journal", "", "page
 ```
 
 ```python
-louvainClusters();
+louvainClusters(weight=weight);
 [(len(grp), " ".join(sorted(m.name for m in grp))) for grp in groupBy(louvain_class)] >> table(columns=["journals", "members"])
 ```
 

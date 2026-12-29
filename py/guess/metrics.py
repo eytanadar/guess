@@ -889,7 +889,7 @@ def install(session):
         icl = comp - k * (k + 1) / 4 * np.log(n * (n - 1) / 2) - (k - 1) / 2 * np.log(n)
         return tau, alpha, Pi, icl
 
-    def sbmClusters(count=2, degreeCorrected=True, restarts=5, seed=0, name="sbm_class"):
+    def sbmClusters(count=None, degreeCorrected=True, restarts=5, seed=0, name="sbm_class"):
         """Divide the nodes into groups by fitting a stochastic block model by
         maximum likelihood (Newman, Networks, section 14.4; Karrer and Newman
         2011): the groups that make the observed edges most probable. Uses
@@ -909,8 +909,8 @@ def install(session):
         nodes.
 
         Arguments:
-            count            how many groups. None chooses the number too, by
-                             minimum description length (Peixoto 2017, the
+            count            how many groups; None (the default) chooses the
+                             number too, by minimum description length (Peixoto 2017, the
                              microcanonical model, in nats as graph-tool's
                              state.entropy()): the fit plus the cost of
                              describing the model, so more groups must earn
