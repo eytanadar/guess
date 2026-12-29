@@ -445,7 +445,7 @@ estimates (5 seeds each unless said) as follows.
   - creation/maintenance(simX(z)) (and sameX) of a Behaviour with missing values count only pairs
     observed at the period's start: targets equal RSiena's (creation 4.277, 3.289; endowment -1.618,
     -3.063; were 4.875, 3.386 and -1.417, -3.660).
-- **Changing covariates** (RSiena's varCovar; built 2026-12-28 for the R4SNA check, docs/R4SNA_PLAN.md
+- **Changing covariates** (RSiena's varCovar; built 2026-12-28 for the R4SNA check, docs/archive/R4SNA_PLAN.md
   batch N): `saom(..., changing=["smoke"])` reads each period's values from the wave it starts at
   (the last wave's never), centered over those waves, with simX's mean similarity over the periods'
   pairs (RSiena's `mean` and `simMean` attributes: Glasgow's tobacco 1.3101 and 0.7415). Network

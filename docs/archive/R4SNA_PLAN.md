@@ -1,5 +1,7 @@
 # Plan: what "R for Social Network Analysis" (R4SNA) showed
 
+**Status: done.** Batches L-R built and committed 2026-12-28 (d9671f8).
+
 Checked 2026-12-28 against R4SNA (schochastics/R4SNA, Quarto chapters; no license, so read for topics
 and numbers only: nothing from it goes into the repo). Four agents ran each chapter's R code and the
 same steps in GUESS; reports in the session scratchpad (`r4sna/<part>/report.md`).
