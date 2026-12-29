@@ -169,6 +169,30 @@ def _cug_measure(nx, measure, val, directed):
     return fns[m]
 
 
+def _grecip_stat(measure, method, n):
+    """cugTest("reciprocity", method=): the measure of a networkx or igraph graph (None
+    where it isn't defined, e.g. no ties)."""
+    from .cohesion import GRECIP, grecip_counts
+    if str(measure) != "reciprocity":
+        raise GuessError('cugTest: method= is for "reciprocity"')
+    if method not in ("arc", "dyad") + GRECIP:
+        raise GuessError('cugTest: method should be "arc", "dyad", or one of sna\'s: ' + ", ".join(map(repr, GRECIP)))
+
+    def stat(H):
+        E = H.get_edgelist() if hasattr(H, "get_edgelist") else list(H.edges())
+        arcs = set(E) | (set() if H.is_directed() else {(b, a) for a, b in E})
+        mut = sum((b, a) in arcs for a, b in arcs if a != b) // 2
+        asym = sum(1 for a, b in arcs if a != b) - 2 * mut
+        if method == "arc":
+            return 2 * mut / (2 * mut + asym) if arcs else None
+        try:
+            return grecip_counts(mut, asym, n * (n - 1) // 2 - mut - asym,
+                                 "dyadic.nonnull" if method == "dyad" else method)
+        except GuessError:
+            return None
+    return stat
+
+
 def _cug_igraph(m, vals, directed):
     """_cug_measure's built-in statistic m as a function of a simple igraph graph;
     vals: the field's value per vertex, or None."""
@@ -364,6 +388,32 @@ def is_plain_matrix(x):
     return isinstance(x, np.ndarray) or (isinstance(x, list) and bool(x) and
                                          all(isinstance(r, (list, tuple, np.ndarray)) for r in x))
 
+def is_named_matrix(x):
+    """A matrix whose rows and columns are named by node: a dict of rows ({"a": {"b": 1}})
+    or a pandas DataFrame."""
+    return (isinstance(x, dict) and all(isinstance(r, dict) for r in x.values())) or \
+        (hasattr(x, "columns") and hasattr(x, "index") and hasattr(x, "to_numpy"))
+
+
+def named_matrix(x, nodes, what):
+    """The n x n matrix of is_named_matrix(x), rows and columns matched to the nodes by name
+    (a dict's missing pairs are 0)."""
+    names = [str(v.name) for v in nodes]
+    if isinstance(x, dict):
+        rows = {str(k): {str(c): w for c, w in r.items()} for k, r in x.items()}
+        unknown = sorted({k for k in rows if k not in names} | {c for r in rows.values() for c in r if c not in names})
+        if unknown:
+            raise GuessError(f"{what}: no node named {unknown[0]!r} ({len(unknown)} names don't match)")
+        M = np.array([[float(rows.get(a, {}).get(b) or 0.0) for b in names] for a in names])
+    else:
+        ri, ci = ({str(k): i for i, k in enumerate(ix)} for ix in (x.index, x.columns))
+        lack = [nm for nm in names if nm not in ri or nm not in ci]
+        if lack:
+            raise GuessError(f"{what}: the matrix has no row or column named {lack[0]!r} ({len(lack)} nodes missing)")
+        M = np.asarray(x.to_numpy(), float)[np.ix_([ri[nm] for nm in names], [ci[nm] for nm in names])]
+    return np.nan_to_num(M, nan=0.0, posinf=0.0, neginf=0.0)
+
+
 def install(session):
     def cmd(fn):
         session.register_command(fn.__name__, fn)
@@ -399,6 +449,8 @@ def install(session):
         idx = {n: i for i, n in enumerate(nodes)}
         M = np.zeros((len(nodes), len(nodes)))
         kind = None
+        if is_named_matrix(x):
+            return named_matrix(x, nodes, what), "matrix", False
         if is_plain_matrix(x):                   # numpy array or list of rows, in g.nodes order
             M = np.asarray(x, float)
             if M.shape != (len(nodes), len(nodes)):
@@ -584,7 +636,7 @@ def install(session):
 
     # ---- permutation tests of existing measures -------------------------------------
     @cmd
-    def cugTest(measure, models=("density", "degrees"), field=None, samples=200, seed=0, chart=False):
+    def cugTest(measure, models=("density", "degrees"), field=None, samples=200, seed=0, chart=False, method=None):
         """A conditional uniform graph (CUG) test: is a statistic of this
         network unusual for random networks that share some of its features?
         Returns a table, a row per model: observed, nullMean, range95 (middle
@@ -615,7 +667,9 @@ def install(session):
                      count varies), "degrees" (every node keeps its degree,
                      edges rewired by swaps) and, directed, "man" (the same
                      dyad census, U|MAN: as many mutual, one-way and empty
-                     pairs, placed at random); and "sbm" and "dcsbm", a posterior predictive check of
+                     pairs, placed at random); "size" (only the number of
+                     nodes: every pair tied with chance 1/2, as sna's
+                     cmode="size"); and "sbm" and "dcsbm", a posterior predictive check of
                      a block model fitted to the partition in field= (e.g.
                      sbmClusters' sbm_class): every pair of groups keeps its
                      number of edges and, with "dcsbm", every node its degree
@@ -628,6 +682,10 @@ def install(session):
             seed     random seed, for repeatable results
             chart    true draws a histogram per model with the observed
                      value marked
+            method   for "reciprocity": as reciprocity(method=), "arc"
+                     (default), "dyad", or sna's "dyadic", "dyadic.nonnull"
+                     (grecip's default), "edgewise", "edgewise.lrr",
+                     "correlation"
 
         Example: cugTest("mutual", models=["gnp", "density"], chart=true)"""
         nx = __import__("networkx")
@@ -642,6 +700,8 @@ def install(session):
                 G.add_edge(e._n1._name, e._n2._name)
                 if dirn and not e._directed:
                     G.add_edge(e._n2._name, e._n1._name)
+        if measure == "reciprocity" and not G.number_of_edges():
+            raise GuessError("no edges, so no reciprocity")
         val = None
         if field is not None:
             f = node_field(field, "cugTest")
@@ -650,8 +710,8 @@ def install(session):
         if isinstance(models, str):
             models = (models,)
         for model in models:
-            if model not in ("density", "degrees", "gnp", "man", "sbm", "dcsbm"):
-                raise GuessError('models are "density", "gnp", "degrees", "man", "sbm" and "dcsbm"')
+            if model not in ("density", "degrees", "gnp", "man", "size", "sbm", "dcsbm"):
+                raise GuessError('models are "density", "gnp", "degrees", "man", "size", "sbm" and "dcsbm"')
             if model in ("sbm", "dcsbm") and (dirn or val is None or None in val.values()):
                 # shortcut: undirected only; a directed version would match out- with in-stubs
                 raise GuessError(f'the "{model}" model is for undirected networks and needs field= with '
@@ -682,6 +742,8 @@ def install(session):
             idx = {v: i for i, v in enumerate(nodes)}
             A = np.array([(idx[a], idx[b]) for a, b in G.edges()], np.int64).reshape(-1, 2)
             G = ig.Graph(n=n, edges=A.tolist(), directed=dirn)
+        if method is not None:
+            stat = _grecip_stat(measure, method, n)
         obs = stat(G)
         rows, draws = [], {}
         for mi, model in enumerate(models):
@@ -701,16 +763,18 @@ def install(session):
                         nx.relabel_nodes(nx.Graph(E), dict(enumerate(nodes)))
                     if ig is None:
                         R.add_nodes_from(nodes)
-                elif ig is not None and model in ("density", "gnp"):
+                elif ig is not None and model in ("density", "gnp", "size"):
                     with igr._Seeded(s):
-                        R = ig.Graph.Erdos_Renyi(n, **({"m": m} if model == "density" else {"p": p}), directed=dirn)
+                        R = ig.Graph.Erdos_Renyi(n, **({"m": m} if model == "density" else
+                                                       {"p": p if model == "gnp" else 0.5}), directed=dirn)
                 elif ig is not None:
                     R = G.copy()
                     with igr._Seeded(s):
                         R.rewire(n=4 * m)      # trials, rejected ones included; networkx made 2m swaps
-                elif model in ("density", "gnp"):
+                elif model in ("density", "gnp", "size"):
                     R = nx.relabel_nodes(nx.gnm_random_graph(n, m, seed=s, directed=dirn) if model == "density"
-                                         else nx.gnp_random_graph(n, p, seed=s, directed=dirn), dict(enumerate(nodes)))
+                                         else nx.gnp_random_graph(n, p if model == "gnp" else 0.5, seed=s,
+                                                                  directed=dirn), dict(enumerate(nodes)))
                 else:
                     R = G.copy()
                     swap = nx.directed_edge_swap if dirn else nx.double_edge_swap
@@ -728,7 +792,7 @@ def install(session):
             rows.append({"model": model, "observed": r(obs), "nullMean": r(null.mean()), "range95": [r(lo), r(hi)],
                          "pGreater": r((1 + (null >= obs - 1e-12).sum()) / (len(null) + 1)),
                          "pLess": r((1 + (null <= obs + 1e-12).sum()) / (len(null) + 1))})
-        name = getattr(measure, "__name__", measure)
+        name = getattr(measure, "__name__", measure) + ("" if method is None else f" ({method})")
         print(f"CUG test of {name}: observed {rows[0]['observed']}; "
               + "; ".join(f"{x['model']} model mean {x['nullMean']} (p greater {x['pGreater']}, less {x['pLess']})"
                           for x in rows))
@@ -966,6 +1030,28 @@ def install(session):
         return X
 
     @cmd
+    def fieldCorrelations(fields):
+        """Pearson correlations between numeric node fields, every pair (R's
+        cor() on a table of node measures, such as several centralities).
+        Nodes missing a value in any field are left out. Prints the table and
+        returns {field: {field: r}} (None where a field doesn't vary).
+
+        Arguments:
+            fields  the node fields, e.g. [degree, betweenness, closeness]
+
+        Example: fieldCorrelations([indegree, outdegree, betweenness, pagerank])"""
+        from .cohesion import field_table
+        nodes, X, fs = field_table(g(), fields, "fieldCorrelations")
+        with np.errstate(invalid="ignore", divide="ignore"):
+            R = np.corrcoef(X, rowvar=False) if len(fs) > 1 else np.ones((1, 1))
+        names = [f.name for f in fs]
+        out = {a: {b: None if not np.isfinite(R[i, j]) else float(R[i, j]) for j, b in enumerate(names)}
+               for i, a in enumerate(names)}
+        session.say_table([""] + names, [[a] + ["" if v is None else f"{v:.3f}" for v in out[a].values()]
+                                         for a in names], f"correlations over {len(nodes)} nodes")
+        return out
+
+    @cmd
     def nodeRegression(y, predictors, permutations=1000, seed=0, logistic=False, family="gaussian", predict=None,
                        smooth=0):
         """Regress a numeric node field on others (ordinary least squares).
@@ -1170,20 +1256,23 @@ def install(session):
         return out
 
     # ---- autocorrelation and mixing ------------------------------------------------
-    def ties_by(field, what):
-        """(field, nodes with a value, 0/1 tie matrix among them, directed)."""
+    def ties_by(field, what, weight=None):
+        """(field, nodes with a value, 0/1 tie matrix among them, directed); with weight, the
+        matrix holds the edge field's values (parallel edges add up)."""
         f = node_field(field, what)
         gr = g()
+        wname = igr.weight_name(gr, weight, what)
         nodes = [n for n in gr._nodes_list() if f.get(n) is not None]
         idx = {n: i for i, n in enumerate(nodes)}
         W = np.zeros((len(nodes), len(nodes)))
         for e in gr._edges_list():
             a, b = idx.get(e._n1), idx.get(e._n2)
             if a is not None and b is not None and a != b:
-                W[a, b] = 1
+                x = igr._weight(e, wname) if wname else 1
+                W[a, b] = W[a, b] + x if wname else 1
                 if not e._directed:
-                    W[b, a] = 1
-        if W.sum() == 0 or len(nodes) < 3:
+                    W[b, a] = W[a, b]
+        if not W.any() or len(nodes) < 3:
             raise GuessError(f"{what} needs ties between at least 3 nodes with a value of {f.name}")
         return f, nodes, W, directed()
 
@@ -1274,7 +1363,7 @@ def install(session):
         return table(rows)
 
     @cmd
-    def blockDensity(field, permutations=1000, seed=0):
+    def blockDensity(field, permutations=1000, seed=0, weight=None):
         """Print the density of ties within and between the groups of a node
         field (the share of possible ties present; the diagonal is within each
         group) with the expected density, that of the whole network. It tests
@@ -1282,17 +1371,20 @@ def install(session):
         within groups and between them, against shuffling the field's values
         among the nodes. Returns {"density": {value: {value: d}}, "expected",
         "within", "between", "difference", "nullMean", "range95", "p",
-        "permutations"}.
+        "permutations"}. With weight, each "density" is the mean tie value over
+        the possible pairs (sna's blockmodel on a valued matrix).
 
         Arguments:
             field         the node field whose values are the groups
             permutations  how many shuffles for the p-value; 0 gives the
                           densities only, with no test
             seed          random seed, for repeatable results
+            weight        an edge field of tie values (parallel edges add up);
+                          default: each tie counts 1
 
         Example: blockDensity(party, permutations=0)"""
         k = count(permutations) if permutations else 0
-        f, nodes, W, d = ties_by(field, "blockDensity")
+        f, nodes, W, d = ties_by(field, "blockDensity", weight)
         keys, lab = onehot(f, nodes)
         K, n = len(keys), len(nodes)
         sizes = np.bincount(lab, minlength=K)

@@ -100,11 +100,21 @@ def install(session):
 
     def state_name(state):
         """A state's name: a string or number (saved with the session); a field
-        stands for its name (saveState(katz) is saveState("katz"))."""
+        stands for its name (saveState(katz) is saveState("katz")), and a command for
+        the state saved for it (morph(kkLayout) is morph("kkLayout()"))."""
         if isinstance(state, Field):
             return state.name
         if isinstance(state, (str, int, float)) and not isinstance(state, bool):
             return state
+        if callable(state) and hasattr(state, "__name__"):
+            # a command stands for the state bestLayout saved for it: morph(kkLayout) is morph("kkLayout()")
+            name = state.__name__
+            tried = [k for k in states if isinstance(k, str) and (k == name or k.startswith(name + "("))]
+            if len(tried) == 1:
+                return tried[0]
+            if tried:
+                raise GuessError(f"{name} was saved more than once ({', '.join(map(repr, tried))}): give the state's name")
+            raise GuessError(f"no saved state for {name} (bestLayout saves one for each layout it tries)")
         raise GuessError(f"a state's name is a string or a number, not {type(state).__name__} ({state!r})")
 
     def lookup(state):

@@ -40,6 +40,20 @@ def test_mean_field_matches_the_course_equations():
     assert [round(x, 4) for x in c["I"]] == [10, 11.7, 13.5942] and set(c) == {"S", "I", "R"}
     seir = _s("x1 = 1").ns["meanFieldEpidemic"]("SEIR", steps=300, show=False)
     assert abs(sum(seir[k][-1] for k in "SEIR") - 1000) < 1e-6
+    # E0 = 40: S' = 1000 - .3*1000*40/1080, E' = 40 + 11.11 - .5*40, I' = 40 + 20 - 4
+    c = _s("x1 = 1").ns["meanFieldEpidemic"]("SEIR", steps=1, population=1080, infected=40, exposed=40, show=False)
+    assert [round(c[k][1], 4) for k in "SEIR"] == [988.8889, 31.1111, 56.0, 4.0]
+
+
+def test_stochastic_well_mixed():
+    # The course's binomial SIS (N 1020, I0 20, beta .02, mu .009) in plain numpy, 400 runs: I[499] mean 495.3,
+    # sd 36.5 (S_out ~ Bin(S, beta I / N), I_out ~ Bin(I, mu))
+    f = _s("x1 = 1").ns["meanFieldEpidemic"]
+    ends = [f("SIS", beta=.02, gamma=.009, steps=499, population=1020, infected=20, stochastic=True, seed=i,
+              show=False)["I"][-1] for i in range(200)]
+    assert abs(sum(ends) / 200 - 495.3) < 8 and all(isinstance(x, int) for x in ends)
+    c = f("SEIR", steps=50, population=1080, infected=40, exposed=40, stochastic=True, show=False)
+    assert all(sum(c[k][t] for k in "SEIR") == 1080 for t in range(51))
 
 
 def test_voter_one_listener_and_noise():
@@ -139,3 +153,14 @@ def test_sample_without_a_tab_and_inclusion_probabilities():
     assert len(sample(40, method="metropolis", flyback=0, seed=1, tab=False)[0]) == 40
     assert s.run('sampleGraph(30, "nodes")')                 # the default still opens a tab
     assert s.graph.node_schema["inclusion"].get(s.graph._nodes_list()[0]) == 30 / 200
+
+
+def test_walk_sample_jumps_after_idle_steps():
+    import statistics as st
+    s = _s("makeBarabasiAlbert(2000, 3, seed=2)")
+    # The class 22 Metropolis-Hastings walk (jump to a random node after more than 10 steps finding no new node
+    # or edge, no fly-back), re-run in numpy on these edges, 100 samples of 600: mean original degree 7.584
+    # (se .026). Without jump= GUESS gives 7.73.
+    means = [st.mean(v.degree for v in s.ns["sampleGraph"](600, "metropolis", flyback=0, jump=10, seed=i,
+                                                            tab=False)[0]) for i in range(100)]
+    assert abs(st.mean(means) - 7.584) < 0.1

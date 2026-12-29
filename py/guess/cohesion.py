@@ -22,7 +22,7 @@ import math
 import numpy as np
 
 from . import igr
-from .model import BOOL, DOUBLE, EDGE, INT, GSet, GuessError, Node
+from .model import BOOL, DOUBLE, EDGE, INT, GSet, GuessError, Node, note
 
 MAX_STEPS = 500000          # k-plex search budget
 
@@ -63,17 +63,69 @@ def _groups(found, limit, what, smallest):
     return GSet((GSet(c, f"{what[:-2] if what.endswith('xes') else what[:-1]} {i} ({len(c)})") for i, c in enumerate(found)), note)
 
 
-def _matrix(gr, nodes):
-    """Arc counts: X[i, j] = number of edges from i to j (undirected both ways)."""
+def _matrix(gr, nodes, weight=None, edges=None):
+    """Arc counts: X[i, j] = number of edges from i to j (undirected both ways); with weight
+    (an edge field name), the sum of their values. edges: only these."""
     idx = {n: i for i, n in enumerate(nodes)}
     X = np.zeros((len(nodes), len(nodes)))
-    for e in gr._edges_list():
-        a, b = idx[e._n1], idx[e._n2]
-        if a != b:
-            X[a, b] += 1
+    for e in gr._edges_list() if edges is None else edges:
+        a, b = idx.get(e._n1), idx.get(e._n2)
+        if a is not None and b is not None and a != b:
+            x = igr._weight(e, weight) if weight else 1
+            X[a, b] += x
             if not e._directed:
-                X[b, a] += 1
+                X[b, a] += x
     return X
+
+
+def field_table(gr, fields, what):
+    """(nodes with a number in every field, their values as rows, the fields)."""
+    from .model import NODE, Field, as_field
+    fs = [as_field(gr, f, what, (NODE,)) for f in ([fields] if isinstance(fields, (str, Field)) else list(fields))]
+    if not fs:
+        raise GuessError(f"{what} needs at least one numeric node field")
+    nodes, rows = [], []
+    for v in gr._nodes_list():
+        x = [f.get(v) for f in fs]
+        if all(isinstance(a, (int, float)) and not isinstance(a, bool) and math.isfinite(a) for a in x):
+            nodes.append(v)
+            rows.append(x)
+    if len(nodes) < 2:
+        raise GuessError(f"{what}: fewer than two nodes have a number in every one of {', '.join(f.name for f in fs)}")
+    return nodes, np.array(rows, float), fs
+
+
+def euclidean(X):
+    """Euclidean distances between the rows of X."""
+    sq = (X ** 2).sum(1)
+    return np.sqrt(np.maximum(sq[:, None] + sq[None, :] - 2 * X @ X.T, 0))
+
+
+def structural_distance(gr, nodes, relation=None, weight=None):
+    """Euclidean distances between the nodes' tie profiles over every relation (the values
+    of the edge field relation; one relation without it), each relation's matrix
+    standardized over all its n x n cells first, with incoming ties as columns too when the
+    relation has directed edges (sna's sedist with stacked, standardized relations)."""
+    from .model import EDGE, as_field
+    edges = gr._edges_list()
+    if relation is None:
+        groups = {None: edges}
+    else:
+        rf = as_field(gr, relation, "structuralDistance's relation=", (EDGE,))
+        groups = {}
+        for e in edges:
+            if rf.get(e) is not None:
+                groups.setdefault(rf.get(e), []).append(e)
+    wname = igr.weight_name(gr, weight, "structuralDistance")
+    cols = []
+    for es in groups.values():
+        X = _matrix(gr, nodes, wname, es)
+        sd = X.std(ddof=1)
+        X = (X - X.mean()) / sd if sd > 0 else X * 0
+        cols.append(X)
+        if any(e._directed for e in es):
+            cols.append(X.T)
+    return euclidean(np.hstack(cols)) if cols else np.zeros((len(nodes), len(nodes)))
 
 
 def _corr(P):
@@ -122,6 +174,8 @@ def agglomerate(S, method="average"):
     n = len(S)
     D = S.max() - S
     D = (D + D.T) / 2
+    if method == "ward":                       # Lance-Williams on squared distances (R's ward.D2)
+        D = D ** 2
     np.fill_diagonal(D, np.inf)
     ids, size = list(range(n)), np.ones(n)
     merges, heights = [], []
@@ -130,11 +184,13 @@ def agglomerate(S, method="average"):
         if not np.isfinite(D[a, b]):
             break
         merges.append((ids[a], ids[b]))
-        heights.append(float(D[a, b]))
+        heights.append(float(math.sqrt(D[a, b]) if method == "ward" else D[a, b]))
         if method == "single":
             new = np.minimum(D[a], D[b])
         elif method == "complete":
             new = np.maximum(D[a], D[b])
+        elif method == "ward":
+            new = ((size[a] + size) * D[a] + (size[b] + size) * D[b] - size * D[a, b]) / (size[a] + size[b] + size)
         else:
             new = (size[a] * D[a] + size[b] * D[b]) / (size[a] + size[b])
         D[a, :] = D[:, a] = new
@@ -325,7 +381,11 @@ def grecip(gr, method):
     """sna's grecip measures (Butts, sna docs): dyadic (M + N) / all pairs, dyadic.nonnull
     M / (M + A), edgewise 2M / (2M + A), edgewise.lrr log(edgewise / density), correlation
     of y_ij with y_ji over ordered pairs."""
-    m, a, nul = dyad_census(gr)
+    return grecip_counts(*dyad_census(gr), method)
+
+
+def grecip_counts(m, a, nul, method):
+    """grecip from the dyad census (mutual, asymmetric, null)."""
     pairs = m + a + nul
     if not pairs:
         raise GuessError("reciprocity needs at least two nodes")
@@ -699,7 +759,7 @@ def install(session):
         return res
 
     @cmd
-    def concor(splits=1, iterations=50, name="concor_class"):
+    def concor(splits=1, iterations=50, name="concor_class", fields=None):
         """Split the nodes into positions by CONCOR (Breiger, Boorman and
         Arabie 1975): correlate the nodes' tie profiles (whom each sends to
         and receives from), then correlate the correlations again and again
@@ -712,13 +772,19 @@ def install(session):
                         each half again (4 positions), and so on
             iterations  the most rounds of correlating per split
             name        the node field that gets each node's position (0 =
-                        largest)"""
+                        largest)
+            fields      node fields to correlate instead of the tie profiles
+                        (a node-by-feature table, such as triadPositions()'s
+                        counts); nodes without a number in each are left out"""
         gr = g()
-        nodes = gr._nodes_list()
-        if len(nodes) < 2:
-            raise GuessError("concor needs at least two nodes")
-        X = _matrix(gr, nodes)
-        P = np.hstack([X, X.T])
+        if fields is not None:
+            nodes, P, _f = field_table(gr, fields, "concor")
+        else:
+            nodes = gr._nodes_list()
+            if len(nodes) < 2:
+                raise GuessError("concor needs at least two nodes")
+            X = _matrix(gr, nodes)
+            P = np.hstack([X, X.T])
 
         def split(ix):
             if len(ix) < 2:
@@ -914,7 +980,7 @@ def install(session):
         _, part = np.unique(part, return_inverse=True)
         H = (part[:, None] == np.arange(part.max() + 1)[None, :]).astype(float)
         q = float(np.trace(H.T @ A @ H) / (2 * m) - ((H.T @ deg) ** 2).sum() / (4 * m * m))
-        print(f"crowds: {part.max() + 1} groups, modularity {q:.3f}")
+        note(f"crowds: {part.max() + 1} groups, modularity {q:.3f}")
         return store_partition(gr, [[nodes[i] for i in np.nonzero(part == c)[0]] for c in range(part.max() + 1)],
                                name, "crowd")
 
@@ -953,7 +1019,7 @@ def install(session):
         return GSet(ranked[:10], f"most regularly equivalent to {me._name}")
 
     @cmd
-    def hierarchicalClusters(similarity="structural", linkage="average", count=4, name="hclust_class"):
+    def hierarchicalClusters(similarity="structural", linkage="average", count=4, name="hclust_class", weight=None):
         """Group nodes by agglomerative clustering: start with each node alone
         and keep merging the two most similar groups. Returns the groups;
         showDendrogram() then draws the tree and showMatrix(order="dendrogram")
@@ -962,29 +1028,48 @@ def install(session):
         Arguments:
             similarity  "structural" (correlation of tie profiles), "rege"
                         (regular equivalence, as rege()), "hops" (fewer steps
-                        apart is more similar), or any square matrix of
+                        apart is more similar), any square matrix of
                         similarities in the order of g.nodes (for distances,
-                        pass their negatives)
+                        pass their negatives), a node matrix of distances
+                        (structuralDistance(), distances()), or a list of
+                        numeric node fields: Euclidean distances between the
+                        nodes' values (nodes without a number in each are
+                        left out, in group -1)
             linkage     "average" (mean similarity between the groups),
-                        "single" (most similar pair: long chains) or
-                        "complete" (least similar pair: tight groups)
+                        "single" (most similar pair: long chains),
+                        "complete" (least similar pair: tight groups) or
+                        "ward" (the merge that adds least to the spread
+                        within groups; for Euclidean distances, R's ward.D2)
             count       how many groups to cut the tree into
             name        the node field that gets each node's group (0 =
                         largest)
+            weight      for "structural": an edge field of tie values, so
+                        profiles compare values, not just ties
 
         Example: hierarchicalClusters("rege", "complete", 3)"""
+        from .communication import NodeMatrix
         gr = g()
         nodes = gr._nodes_list()
+        if isinstance(similarity, (list, tuple)) and similarity and not isinstance(similarity[0], (list, tuple)):
+            nodes, X, _f = field_table(gr, similarity, "hierarchicalClusters")
+            similarity = -euclidean(X)
+        elif isinstance(similarity, NodeMatrix):
+            at = [similarity._index.get(v) for v in nodes]
+            if None in at:
+                raise GuessError("hierarchicalClusters: the matrix doesn't cover every node of the graph")
+            D = similarity.values[np.ix_(at, at)].copy()
+            D[~np.isfinite(D)] = (D[np.isfinite(D)].max() if np.isfinite(D).any() else 0) + 1
+            similarity = -D
         n = len(nodes)
-        if linkage not in ("average", "single", "complete"):
-            raise GuessError('linkage should be "average", "single" or "complete"')
+        if linkage not in ("average", "single", "complete", "ward"):
+            raise GuessError('linkage should be "average", "single", "complete" or "ward"')
         if n < 2:
             raise GuessError("hierarchicalClusters needs at least two nodes")
         if n > 1000:
             raise GuessError(f"hierarchicalClusters compares every pair; {n} nodes is too many (1000 at most)")
         if isinstance(similarity, str):
             if similarity == "structural":
-                S = profile_correlation(_matrix(gr, nodes))
+                S = profile_correlation(_matrix(gr, nodes, igr.weight_name(gr, weight, "hierarchicalClusters")))
             elif similarity == "rege":
                 if n > 300:
                     raise GuessError("rege handles up to 300 nodes")
@@ -1015,6 +1100,87 @@ def install(session):
         for i in range(n):
             groups.setdefault(root(i), []).append(nodes[i])
         return store_partition(gr, list(groups.values()), name, "cluster")
+
+    def distance_data(data, what):
+        """(nodes, distances between them) from node fields (Euclidean) or a node matrix."""
+        from .communication import NodeMatrix
+        if isinstance(data, NodeMatrix):
+            live = set(g()._nodes_list())
+            nodes = [v for v in data.nodes if v in live]
+            at = [data._index[v] for v in nodes]
+            return nodes, data.values[np.ix_(at, at)]
+        nodes, X, _f = field_table(g(), data, what)
+        return nodes, euclidean(X)
+
+    @cmd
+    def structuralDistance(relation=None, weight=None):
+        """How differently two nodes are tied to everyone else, over one or
+        several relations (structural equivalence as a distance, sna's
+        sedist): each relation's tie matrix is standardized (minus its mean,
+        over its standard deviation, across all cells), the nodes' rows (ties
+        sent) and, for a relation with directed edges, columns (ties received)
+        are laid side by side, and the distance is Euclidean. 0 means the same
+        ties to the same people. Returns a node matrix: give it to
+        hierarchicalClusters, mds(matrix=) or clusterQuality.
+            D = structuralDistance(relation=kind, weight=weight)
+            hierarchicalClusters(D, "complete", 4)
+
+        Arguments:
+            relation  an edge field whose values are the relations (friend,
+                      task, ...); default: all edges are one relation
+            weight    an edge field of tie values; default: each tie 1"""
+        from .communication import NodeMatrix
+        gr = g()
+        nodes = gr._nodes_list()
+        if len(nodes) > 3000:
+            raise GuessError(f"structuralDistance compares every pair; {len(nodes)} nodes is too many (3000 at most)")
+        return NodeMatrix(session, nodes, structural_distance(gr, nodes, relation, weight),
+                          "structural distances")
+
+    @cmd
+    def clusterQuality(field, data):
+        """How well a partition separates the nodes in some data, to choose
+        the number of groups: the mean silhouette (for each node, how much
+        nearer it is to its own group than to the next nearest, -1 to 1;
+        Rousseeuw 1987; a node alone in its group scores 0) and the
+        Calinski-Harabasz index (spread between groups over spread within,
+        each per degree of freedom; higher is better). Both read the distances
+        between nodes, so they suit Euclidean data. Nodes with no group (-1)
+        are left out. Returns {"silhouette", "calinskiHarabasz", "groups"}.
+            for k in range(2, 7):
+                hierarchicalClusters([ca1, ca2], "ward", k)
+                print(k, clusterQuality(hclust_class, [ca1, ca2]))
+
+        Arguments:
+            field  the node field holding each node's group
+            data   numeric node fields (Euclidean distances between their
+                   values) or a node matrix of distances (structuralDistance())"""
+        from .model import NODE, as_field
+        f = as_field(g(), field, "clusterQuality", (NODE,))
+        nodes, D = distance_data(data, "clusterQuality")
+        keep = [i for i, v in enumerate(nodes) if f.get(v) not in (None, -1)]
+        D = D[np.ix_(keep, keep)]
+        lab = [f.get(nodes[i]) for i in keep]
+        keys = sorted(set(lab), key=lambda x: (str(type(x)), x))
+        L = np.array([keys.index(x) for x in lab])
+        n, k = len(L), len(keys)
+        if k < 2 or k >= n:
+            raise GuessError(f"clusterQuality needs between 2 and {n - 1} groups (there are {k})")
+        H = np.zeros((n, k))
+        H[np.arange(n), L] = 1
+        size = H.sum(0)
+        mean_to = (D @ H) / size                  # mean distance from each node to each group
+        own = size[L]
+        a = np.where(own > 1, mean_to[np.arange(n), L] * own / np.maximum(own - 1, 1), 0)   # leave the node out
+        other = mean_to.copy()
+        other[np.arange(n), L] = np.inf
+        b = other.min(1)
+        sil = np.where((own > 1) & (np.maximum(a, b) > 0), (b - a) / np.maximum(np.maximum(a, b), 1e-300), 0)
+        D2 = D ** 2
+        total = D2.sum() / 2 / n
+        within = sum(D2[np.ix_(L == c, L == c)].sum() / 2 / size[c] for c in range(k))
+        ch = ((total - within) / (k - 1)) / (within / (n - k)) if within > 0 else None
+        return {"silhouette": float(sil.mean()), "calinskiHarabasz": None if ch is None else float(ch), "groups": k}
 
     @cmd
     def lineGraph(name=None):
@@ -1123,18 +1289,21 @@ def install(session):
         Example:
             w = slidingWindow(year, 5)
             showOnly(w[2])"""
-        from .timeline import duration, fmt_time, to_time
+        from .timeline import duration, fmt_time, shift, to_time
         gr = g()
         when, dates = _timing(time, "slidingWindow")
         w = duration(width) if dates else float(width)
         if w <= 0:
             raise GuessError("width should be more than 0")
 
+        def end(s):
+            return shift(s, width) if dates else s + w
+
         def label(t):
             return fmt_time(t, bool(t % 86400)) if dates else f"{t:g}"
         if start is not None:
             s = to_time(start) if dates and isinstance(start, str) else float(start)
-            picked = [e for e in gr._edges_list() if _in(when[e], s, s + w)]
+            picked = [e for e in gr._edges_list() if _in(when[e], s, end(s))]
             agg = {}
             for e in picked:
                 k = _key(e)
@@ -1150,7 +1319,7 @@ def install(session):
             for (a, b), (d, wt) in agg.items():
                 g2.addEdge(g2._nodes[a], g2._nodes[b], d).weight = wt
             session.scene()
-            print(f"{len(agg)} ties from {len(picked)} edges in {label(s)} .. {label(s + w)}")
+            print(f"{len(agg)} ties from {len(picked)} edges in {label(s)} .. {label(end(s))}")
             return
         times = [t for iv in when.values() if iv for p in iv for t in p if math.isfinite(t)]
         if not times:
@@ -1161,9 +1330,9 @@ def install(session):
             raise GuessError("step should be more than 0 and give at most 500 windows")
         out, s = [], lo
         while s <= hi:
-            out.append(GSet(_sorted(e for e, iv in when.items() if _in(iv, s, s + w)),
-                            f"window {label(s)} .. {label(s + w)}"))
-            s += dt
+            out.append(GSet(_sorted(e for e, iv in when.items() if _in(iv, s, end(s))),
+                            f"window {label(s)} .. {label(end(s))}"))
+            s = shift(lo, width if step is None else step, len(out)) if dates else s + dt
         return GSet(out, f"{len(out)} windows")
 
     @cmd
@@ -1185,7 +1354,7 @@ def install(session):
         Example:
             ch = tieChange(1999, 2000)
             ch["formed"].color = green"""
-        from .timeline import _inside, duration, to_time
+        from .timeline import _inside, duration, shift, to_time
         gr = g()
         states = getattr(gr, "states", None) or {}
         by_text = {str(k): k for k in states}      # makeSnapshots names states 0, 1, ...: "0" means the same
@@ -1198,7 +1367,7 @@ def install(session):
             def at(t):
                 t = to_time(t) if dates and isinstance(t, str) else float(t)
                 if w is not None:
-                    return [e for e, iv in when.items() if _in(iv, t, t + w)]
+                    return [e for e, iv in when.items() if _in(iv, t, shift(t, width) if dates else t + w)]
                 if time is None:
                     return [e for e, iv in when.items() if iv is None or _inside(iv, t)]
                 return [e for e, iv in when.items() if iv and iv[0][0] <= t]

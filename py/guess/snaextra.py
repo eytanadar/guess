@@ -164,7 +164,7 @@ def gtrans(W, measure):
     P = (I @ I) * off                      # P[i, k]: 2-paths i -> j -> k, i != k
     if measure in ("weak", "weakcensus"):
         hits = int((P * I).sum())
-        return hits if measure == "weakcensus" else hits / P.sum() if P.sum() else float("nan")
+        return hits if measure == "weakcensus" else hits / int(P.sum()) if P.sum() else float("nan")
     if measure in ("strong", "strongcensus"):
         # (i -> j -> k) <=> (i -> k) for every triple: count the ones that agree
         two = A[:, :, None] & A[None, :, :]                    # [i, j, k]
@@ -360,18 +360,23 @@ def install(session):
         session.ns["fromNetworkX"](H, str(name))
 
     @cmd
-    def gilSchmidt(normalize=True, name="gilschmidt"):
+    def gilSchmidt(normalize=True, name="gilschmidt", mode="out"):
         """Gil and Schmidt's (1996) power index (sna's gilschmidt): the mean of 1 /
         distance from a node to each node it can reach, so 1 when it points at
         all of them directly and near 0 when they are all far away; 0 for a node
         that reaches no one. A closeness that copes with unreachable nodes.
-        Directed edges are followed forwards. Stored and returned.
+        Directed edges are followed forwards; mode="in" measures the distances
+        from the others to the node instead. normalize=false is the harmonic
+        closeness (out or in). Stored and returned.
 
         Arguments:
             normalize  false gives the sum of 1 / distance instead of the mean
-            name       node field to store it in"""
+            name       node field to store it in
+            mode       "out" (distances from the node) or "in" (to it)"""
+        if mode not in ("out", "in"):
+            raise GuessError('gilSchmidt: mode should be "out" or "in"')
         nodes, A, _d = adjacency(g())
-        return store(nodes, gil_schmidt(A, bool(normalize)), name)
+        return store(nodes, gil_schmidt(A.T if mode == "in" else A, bool(normalize)), name)
 
     @cmd
     def prestige(measure="indegree", name=None):

@@ -224,6 +224,25 @@ def _alive(graph, e):
     return e._id in graph._edges
 
 
+def wave_snapshots(graph):
+    """makeFromWaves' graph as states, one per wave (wave k is [t0 + k, t0 + k + 1), as saom reads
+    them): (labels, snapshots), or None when no edge has a range."""
+    import math
+    from .states import Snapshot
+    spans = [iv for e in graph._edges_list() for iv in graph.ranges.get(e, [])]
+    if not spans:
+        return None
+    t0, t1 = math.floor(min(a for a, _b in spans)), math.ceil(max(b for _a, b in spans))
+    snaps = []
+    for t in range(t0, t1):
+        sn = Snapshot(graph)
+        sn.nodes = {v: x for v, x in sn.nodes.items() if v not in graph.ranges or spell_on(graph.ranges[v], t)}
+        for e, x in sn.edges.items():
+            x["visible"] = x.get("visible", True) and spell_on(graph.ranges.get(e), t)
+        snaps.append(sn)
+    return [f"wave {k + 1}" for k in range(len(snaps))], snaps
+
+
 def install(session):
     g = session.graph
     g.ranges = {}
@@ -406,7 +425,8 @@ def install(session):
         """Replace the graph with a dynamic network from a spell table, as
         networkDynamic's networkDynamic(edge.spells=, vertex.spells=): a row
         per spell with columns onset, terminus, tail and head (also from/to
-        or source/target). Each spell [onset, terminus) becomes a range on
+        or source/target); with other names, the first four columns in that
+        order, as networkDynamic reads them. Each spell [onset, terminus) becomes a range on
         its edge: one edge per edge.id when the table has that column, else
         per pair of nodes. Columns networkDynamic writes besides
         (onset.censored, terminus.censored, duration) are skipped; any
@@ -432,8 +452,11 @@ def install(session):
         on, off, tail, hd = (pick(head, "onset"), pick(head, "terminus"), pick(head, "tail", "from", "source"),
                              pick(head, "head", "to", "target"))
         if None in (on, off, tail, hd):
-            raise GuessError(f"{what}: the edge spells need columns onset, terminus, tail and head "
-                             f"(it has {', '.join(head)})")
+            if len(head) < 4:
+                raise GuessError(f"{what}: the edge spells need columns onset, terminus, tail and head "
+                                 f"(it has {', '.join(head)})")
+            on, off, tail, hd = head[:4]
+            print(f"{what}: columns by position: onset {on}, terminus {off}, tail {tail}, head {hd}")
         eid = pick(head, "edge.id")
         skip = {on, off, tail, hd, eid, "onset.censored", "terminus.censored", "duration"}
         vrows, vhead, vid = [], [], None
@@ -444,9 +467,9 @@ def install(session):
                 raise GuessError(f"{what}: the node spells need columns onset, terminus and vertex.id "
                                  f"(it has {', '.join(vhead)})")
 
-        def spell(r, where):
+        def spell(r, where, on="onset", off="terminus"):
             try:
-                a, b = float(r["onset"]), float(r["terminus"])
+                a, b = float(r[on]), float(r[off])
             except (KeyError, ValueError):
                 raise GuessError(f"{what}: {where} has a spell without numbers: {r}") from None
             if b < a:
@@ -470,7 +493,7 @@ def install(session):
             e = edges.get(key)
             if e is None:
                 e = edges[key] = g.addEdge(g.addNode(a), g.addNode(b), bool(directed))
-            sp = spell(r, filename)
+            sp = spell(r, filename, on, off)
             g.ranges[e] = _merge(g.ranges.get(e, []) + [sp])
             for k in head:
                 if k not in skip and r[k].strip():
@@ -481,7 +504,7 @@ def install(session):
              + (f" ({merged} once overlapping and touching spells merge)" if merged != len(erows) else "")
              + (f", {len(vrows)} node spells" if vrows else ""))
 
-    def makeFromWaves(waves, start=0):
+    def makeFromWaves(waves, start=0, directed=None):
         """Combine several networks (panel waves) into one dynamic network,
         as networkDynamic(network.list=): wave k (from 0) is the spell
         [start + k, start + k + 1), so each edge's range says in which waves
@@ -494,6 +517,8 @@ def install(session):
         Arguments:
             waves  a list of saved states' names or file names, in order
             start  the time of the first wave
+            directed  true makes the edges of wave files without their
+                      own direction (edge lists, tables) directed
 
         Example: makeFromWaves(["wave1.csv", "wave2.csv", "wave3.csv"])"""
         import os
@@ -503,7 +528,7 @@ def install(session):
         node_vals, node_in, edge_vals, edge_in = {}, {}, {}, {}
         for k, w in enumerate(waves):
             if isinstance(w, str) and os.path.isfile(w):
-                session.system["makeFromFile"][0](w)
+                session.system["makeFromFile"][0](w, directed=directed)
             else:
                 session.ns["loadState"](w)
             for v in g._nodes_list():

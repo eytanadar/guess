@@ -273,6 +273,12 @@ def _add(t, n, directed, out):
             d = t._kernel_dyadic = E.Dyadic(t.names * 2, U)
         codes, R, C, tab = _codes(d)
         put(T_DYADR, 3, R, C, tab, codes)
+    elif ty is E.Reciprocated:                        # 0 without j->i, W with it
+        d = getattr(t, "_kernel_dyadic", None)
+        if d is None:
+            d = t._kernel_dyadic = E.Dyadic(t.names * 2, np.concatenate([np.zeros_like(t.W), t.W], -1))
+        codes, R, C, tab = _codes(d)
+        put(T_DYADR, len(t.names), R, C, tab, codes)
     elif ty is E.TwoPaths:
         put(T_TWOPATH, 1, -1 if t.closed is None else int(t.closed))
     elif ty in (E.KStar, E.GWDegree, E.Degree):
@@ -693,6 +699,9 @@ class _SaomSpec:
             at[0] += len(d)
             return r
         try:
+            if getattr(data, "maxdeg", None) is not None:
+                # shortcut: maxDegree= runs in Python (about 20x slower); compile it in if fits with it get common
+                raise Unsupported("maxDegree=")
             if K - 1 + nb > 64:
                 raise Unsupported("more than 64 networks and behaviours")
             pars, sb, pb, zb = [], [0], [0], [0]

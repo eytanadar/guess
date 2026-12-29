@@ -45,6 +45,7 @@ sameX(v): same v: ties to actors with the same v
 egoXaltX(v): v ego x v alter: ties between actors whose centered v have the same sign
 X(w): dyadic covariate w: ties where w is high (an edge field or an n x n matrix, centered)
 fix(effect, value): holds an effect at a value instead of estimating it
+timeDummy(effect, period): the effect times a dummy for that period (1 for the first), centered over the periods, estimated (RSiena's includeTimeDummy; network effects)
 test(effect): holds an effect at 0 and reports a score-type test of adding it, without fitting it (Schweinberger 2012)
 creation(effects): the effects count only when a tie is created
 maintenance(effects): the effects count only when a tie is kept or dropped (RSiena's endowment)
@@ -75,7 +76,7 @@ to(w): w to agreement: ties i -> j where someone i chooses in w chooses j here (
 closure(w): closure of w: ties i -> j closing two-paths i -> h -> j in w
 cycle4: four-cycles (two-mode networks): actors who share one activity share others (pairs of activities shared, summed over the other actors)""".splitlines()}
 
-WRAPPERS = ("fix", "test", "creation", "maintenance", "rate", "Behaviour", "Network")
+WRAPPERS = ("fix", "test", "timeDummy", "creation", "maintenance", "rate", "Behaviour", "Network")
 BEHAVIOUR = ("linear", "quad", "avSim", "totSim", "avAlt", "indeg", "outdeg", "effFrom", "feedback", "intercept", "avXAlt",
              "totXAlt")
 CONTINUOUS = ("feedback", "intercept", "avAlt", "indeg", "outdeg", "effFrom")    # linear in z_i: a drift
@@ -488,6 +489,28 @@ def effects(formula, data):
             if len(t.args) != 2:
                 raise GuessError("fix takes an effect and its value, e.g. fix(transTies, 0)")
             return add(_one(t.args[0], "fix"), kind, float(t.args[1]), bk, test, nk)
+        if t.name == "timeDummy":
+            M = len(data.Y) - 1
+            if len(t.args) != 2 or t.kw or not str(t.args[1]).isdigit() or not 1 <= int(str(t.args[1])) <= M:
+                raise GuessError(f"timeDummy takes a network effect and a period from 1 to {M}, e.g. timeDummy(recip, 2)")
+            if bk is not None or kind != "eval" or fixed is not None or test:
+                raise GuessError(f"{t!r}: timeDummy goes around a network effect, on its own")
+            p = int(str(t.args[1])) - 1
+            e = base(_one(t.args[0], "timeDummy"), None, nk)
+            # the effect times the period-p dummy centered over the periods (RSiena's varCovar centering);
+            # data.m is the period simulated or counted
+            row, stat = e.row, e.stat
+            e.row = lambda R, row=row: row(R) * ((data.m == p) - 1 / M)
+            if stat is not None:
+                e.stat = lambda W, stat=stat: stat(W) * ((data.m == p) - 1 / M)
+            e.tie, e.kind, e.fixed, e.tested, e.on2 = None, "eval", None, False, nk > 0
+            e.term, e.key, e.label = t, repr(t), f"{e.label} (period {p + 1} dummy)"
+            if nk:
+                e.key, e.label = f"{names[nk]}: {e.key}", f"{names[nk]}: {e.label}"
+            if any(x.key == e.key for x in sum(outs + bouts, [])):
+                raise GuessError(f"{e.key} is in the model twice")
+            outs[nk].append(e)
+            return
         if t.name == "test":
             if len(t.args) != 1 or t.kw:
                 raise GuessError("test takes one effect, e.g. test(cycle3) (held at 0, with a score-type test)")
@@ -805,6 +828,8 @@ def _period(data, effs, theta, P, m, B, rng, J=None, rec=None, tau=0.0, Jt=None)
         U = np.einsum("bkn,k->bn", E, be)
         fk = nd[k].fixed[m] if nd[k].fixed else None
         shut = ~active if fk is None else ~active | fk[i]     # ties that can't change now
+        if k == 0 and getattr(data, "maxdeg", None) is not None:
+            shut = shut | ((Rw.xi == 0) & (dk[1][bb, i] >= data.maxdeg)[:, None])
         shut[bb, i] = False
         U = np.where(shut, -np.inf, U)
         P = np.exp(U - U.max(1, keepdims=True))
@@ -1950,7 +1975,7 @@ def install(session):
     @takes_formula(formula="saom")
     def saom(formula, waves=None, seed=0, start=None, phase3=1000, engine="auto", missing=None, structural=None,
              group=None, net=None, bipartite=None, method="mom", mult=5, prior=10, random=None, composition=1,
-             impute=None, changing=None):
+             impute=None, changing=None, maxDegree=None):
         """Fits a stochastic actor-oriented model to panel network data, as
         RSiena's siena07: between waves, actors get chances to change one
         tie at a time and pick the change (or none) that raises their
@@ -2097,6 +2122,9 @@ def install(session):
                      the values of the wave it starts from (RSiena's
                      varCovar; centered over those waves); others take each
                      actor's first wave (coCovar)
+            maxDegree  the most ties out an actor may have in the (first)
+                     network, as RSiena's MaxDegree: at that many, an actor
+                     can only drop ties (the waves must keep to it)
 
         Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])
                  saom(outdegree + recip + simX(drink) + Behaviour(drink, linear + quad + avSim), waves=["w1", "w2", "w3"])
@@ -2159,6 +2187,11 @@ def install(session):
         if len(datas) > 1:
             for d in datas:
                 d.pool = datas
+        if maxDegree is not None:
+            for d in datas:
+                d.maxdeg = int(maxDegree)
+                if max(Y.sum(1).max() for Y in d.Y) > d.maxdeg:
+                    raise GuessError(f"saom: an actor has more than maxDegree={d.maxdeg} ties out in some wave")
         parts = [(d, *effects(model, d)) for d in datas]
         if both := sorted(datas[0].changing & {b.name for b in datas[0].behs}):
             raise GuessError(f"saom: {both[0]} is a Behaviour, which changes already: leave it out of changing=")
@@ -2399,6 +2432,50 @@ def install(session):
     def table(rows):
         from .outformats import Rows, to_format
         return Rows(rows, to_format(session, "table"))
+
+    def saomInfluence(fit, behaviour=None, levels=None):
+        """The influence table of a saom(...) fit with a Behaviour, as
+        RSiena's influenceTable: how much an actor's behaviour objective
+        function gains from each value of its own behaviour (columns),
+        when all its alters have one value (rows: for avAlt and avSim, the
+        alters' average; totSim counts one alter). It sums the linear,
+        quad, avAlt, avSim and totSim effects. In each row,
+        the column with the highest value is where influence pulls an
+        actor whose alters are there. Returns a table: alter, then a
+        column per ego value.
+
+        Arguments:
+            fit        a saom(...) fit with a Behaviour
+            behaviour  which Behaviour (its field name; default the first)
+            levels     the values to tabulate (default: from the lowest
+                       observed value to the highest, in steps of 1)
+
+        Example: saomInfluence(fit)"""
+        if not isinstance(fit, SaomFit):
+            raise GuessError("saomInfluence takes a saom(...) fit")
+        _gl, data, _r, effs, theta = parts_of(fit)[0]
+        names = [b.name for b in data.behs]
+        if not names:
+            raise GuessError("saomInfluence: the fit has no Behaviour")
+        if behaviour is not None and str(behaviour) not in names:
+            raise GuessError(f"saomInfluence: behaviour= is one of {', '.join(names)}")
+        bk = names.index(str(behaviour)) if behaviour is not None else 0
+        bh, th = data.behs[bk], theta[len(theta) - len(effs):]
+        if bh.cont:
+            raise GuessError("saomInfluence is for an ordinal behaviour")
+        lv = np.arange(bh.lo, bh.hi + 1) if levels is None else np.array([float(v) for v in levels])
+        one = np.ones((1, 1))
+        rows = []
+        for a in lv:
+            row = {"alter": float(a)}
+            for z in lv:
+                zi = np.array([z - bh.mean])
+                row[f"ego {z:g}"] = round(float(sum(
+                    t * e.beh(one, one, np.array([[a - bh.mean]]), zi, None, None)[0]
+                    for e, t in zip(effs, th) if e.bk == bk and e.kind == "eval" and not e.pair
+                    and e.term.name in ("linear", "quad", "avAlt", "avSim", "totSim"))), 5)
+            rows.append(row)
+        return table(rows)
 
     @takes_formula(effects="saom")
     def saomTest(fit, effects=None, time=False):
@@ -2705,6 +2782,7 @@ def install(session):
     session.register_command("saom", saom)
     session.register_command("simulateSAOM", simulateSAOM)
     session.register_command("saomTest", saomTest)
+    session.register_command("saomInfluence", saomInfluence)
     session.register_command("saomGOF", saomGOF)
     session.register_command("saomMeta", saomMeta)
     for name, doc in EFFECT_DOCS.items():

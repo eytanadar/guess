@@ -7,7 +7,8 @@ import numpy as np
 
 from . import igr
 from .algorithms import store_partition
-from .model import GSet, GuessError, Node
+from .model import GSet, GuessError, Node, note
+from .roles import kmeans_best
 
 
 def smo(K, y, C, tol=1e-6):
@@ -475,17 +476,6 @@ def install(session):
         nodes, M = _matrix(matrix, weight, "laplacianMatrix")
         return NodeMatrix(session, nodes, M, f"{str(matrix).lower()} matrix")
 
-    def _cluster(X, count, seed):
-        """k-means (best of 10 starts) on the rows of X, stored as a partition."""
-        from .roles import _kmeans
-        best = None
-        for s in range(10):
-            lab = _kmeans(X, count, None if seed is None else seed + s)
-            cost = sum(((X[lab == c] - X[lab == c].mean(0)) ** 2).sum() for c in set(lab.tolist()))
-            if best is None or cost < best[0] - 1e-12:
-                best = (cost, lab)
-        return best[1]
-
     def spectralClusters(count, weight=None, seed=0, name="spectral_class"):
         """Splits the graph into count clusters by spectral clustering (Ng,
         Jordan and Weiss 2002): the eigenvectors of the count smallest
@@ -505,9 +495,9 @@ def install(session):
         if not 1 <= count <= len(nodes):
             raise GuessError(f"spectralClusters needs a count between 1 and the {len(nodes)} visible nodes")
         X = X / np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-12)
-        lab = _cluster(X, count, seed)
+        lab = kmeans_best(X, count, seed)
         out = store_partition(g(), [[nodes[i] for i in np.flatnonzero(lab == c)] for c in range(count)], name, "cluster")
-        print(f"spectral clustering ({igr.weight_note(weight is not None and str(getattr(weight, 'name', weight)))}): "
+        note(f"spectral clustering ({igr.weight_note(weight is not None and str(getattr(weight, 'name', weight)))}): "
               f"{len(out)} clusters ({name})")
         return out
 
@@ -544,9 +534,9 @@ def install(session):
             count = max(1, min(int(count), n))
             nodes, vals, X = _eigen("bethe", None, count, "betheHessianClusters")
             found = None
-        lab = _cluster(X[:, :count], count, seed) if count > 1 else np.zeros(n, int)
+        lab = kmeans_best(X[:, :count], count, seed) if count > 1 else np.zeros(n, int)
         out = store_partition(g(), [[nodes[i] for i in np.flatnonzero(lab == c)] for c in range(count)], name, "community")
-        print((f"Bethe Hessian: {found} negative eigenvalue{'s' * (found != 1)}; " if found is not None else "Bethe Hessian: ")
+        note((f"Bethe Hessian: {found} negative eigenvalue{'s' * (found != 1)}; " if found is not None else "Bethe Hessian: ")
               + f"{len(out)} communities ({name})")
         return out
 

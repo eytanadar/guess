@@ -15,6 +15,7 @@ import re
 import unicodedata
 
 from .builders import _ident
+from .gexf import mark_respondents
 from .model import DOUBLE, INT, STRING, GuessError, note
 
 MAX_ENTRIES = 5000      # makeFromFolder stops after this many files and folders
@@ -460,10 +461,13 @@ def install(session):
         an adjacency matrix, replacing the current graph: the number in row
         i, column j is the weight of the edge from node i to node j. A first
         row and/or first column of names labels the nodes (otherwise n1, n2,
-        ...). The diagonal is ignored. (makeFromCSV also reads a matrix whose
+        ...); R's write.csv matrix (a blank corner, the names across and
+        down) works too. The diagonal is ignored. "NA" cells are no tie, and
+        a node whose row is all NA gets respondent = false (for imputeTies). (makeFromCSV also reads a matrix whose
         top-left cell is empty and whose first row and column hold the
-        names.) A matrix in memory works too: a list of rows, a numpy array or
-        adjacencyMatrix()'s result (which brings its node names).
+        names.) A matrix in memory works too: a list of rows or a numpy array
+        (nodes 0, 1, ..., as networkx names them), or adjacencyMatrix()'s
+        result (which brings its node names).
 
         Arguments:
             filename   the matrix file to read, or the matrix itself
@@ -488,10 +492,15 @@ def install(session):
             except ValueError:
                 return None
         names = None
-        if rows and any(c.strip() and num(c) is None for c in rows[0][1:]):
+        head = [c.strip() for c in rows[0][1:]] if rows else []
+        if rows and not rows[0][0].strip() and len(rows) == len(rows[0]) and len(set(head)) == len(head) \
+                and head == [r[0].strip() for r in rows[1:]]:
+            # R's write.csv: a blank corner, then the same names (1, 2, ... too) across and down
+            names, rows = head, [r[1:] for r in rows[1:]]
+        elif rows and any(c.strip() and num(c) is None for c in rows[0][1:]):
             names = [c.strip() for c in rows.pop(0)]
         row_names = None
-        if rows and any(r[0].strip() and num(r[0]) is None for r in rows):
+        if rows and any(r[0].strip() and num(r[0]) is None and r[0].strip().upper() != "NA" for r in rows):
             row_names = [r[0].strip() for r in rows]
             rows = [r[1:] for r in rows]
         n = len(rows)
@@ -500,11 +509,11 @@ def install(session):
         if not n or any(len(r) != n for r in rows):
             raise GuessError(f"{filename} isn't a square matrix of numbers ({n} rows)")
         try:
-            M = [[float(c) if c.strip() else 0.0 for c in r] for r in rows]
+            M = [[float(c) if c.strip() and c.strip().upper() != "NA" else 0.0 for c in r] for r in rows]
         except ValueError as ex:
             raise GuessError(f"{filename}: not a number ({ex})") from None
         labels = names if names and len(names) == n else row_names or [f"n{i + 1}" for i in range(n)]
-        build_matrix(M, labels, directed, threshold, f"from {os.path.basename(str(filename))} (matrix)")
+        build_matrix(M, labels, directed, threshold, f"from {os.path.basename(str(filename))} (matrix)", rows)
 
     def from_rows(matrix, directed, threshold):
         labels = [v._name for v in matrix.nodes] if hasattr(matrix, "nodes") else None
@@ -516,9 +525,9 @@ def install(session):
         n = len(M)
         if not n or any(len(r) != n for r in M):
             raise GuessError(f"makeFromMatrix: the matrix isn't square ({n} rows)")
-        build_matrix(M, labels or [f"n{i + 1}" for i in range(n)], directed, threshold, "(matrix)")
+        build_matrix(M, labels or [str(i) for i in range(n)], directed, threshold, "(matrix)")
 
-    def build_matrix(M, labels, directed, threshold, where):
+    def build_matrix(M, labels, directed, threshold, where, cells=None):
         n = len(M)
         sym = all(M[i][j] == M[j][i] for i in range(n) for j in range(i))
         directed = (not sym) if directed is None else bool(directed)
@@ -526,7 +535,8 @@ def install(session):
         gr = fresh()
         nodes = []
         for lab in labels:
-            v = gr.addNode(unique(gr, lab))
+            # numbers stay numbers (as makeFromCSV and networkx name them); other labels become identifiers
+            v = gr.addNode(lab if lab.isdigit() and lab not in gr._nodes else unique(gr, lab))
             v.label = lab
             nodes.append(v)
         ne = 0
@@ -535,8 +545,12 @@ def install(session):
                 if i != j and M[i][j] > t:
                     gr.addEdge(nodes[i], nodes[j], directed, weight=M[i][j])
                     ne += 1
+        na = mark_respondents(gr, nodes, cells) if cells else 0
+        silent = sum(v._vals.get("respondent") is False for v in nodes) if na else 0
         layout()
-        note(f"loaded {n} nodes, {ne} {'directed' if directed else 'undirected'} edges {where}")
+        note(f"loaded {n} nodes, {ne} {'directed' if directed else 'undirected'} edges {where}"
+             + (f"; {na} NA cells read as no tie" + (f", {silent} all-NA rows have respondent = false" if silent else "")
+                if na else ""))
 
     @cmd
     def makeCompleteTree(depth=3, children=2):

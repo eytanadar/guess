@@ -117,5 +117,5 @@ def test_paths_shortest_length_k_via_avoid():
 
 def test_paths_direction():
     s = _s([("a", "b"), ("c", "b")], directed=True)
-    assert len(val(s, "paths(a, c)")) == 1
-    assert len(val(s, "paths(a, c, direction='out')")) == 0
+    assert len(val(s, "paths(a, c)")) == 0          # follows the arrows, as networkx
+    assert len(val(s, "paths(a, c, direction='both')")) == 1

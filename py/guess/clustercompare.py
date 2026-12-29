@@ -26,7 +26,7 @@ import math
 import numpy as np
 
 from . import igr
-from .model import INT, NODE, GSet, GuessError, as_field, progress_range
+from .model import INT, NODE, GSet, GuessError, as_field, progress_range, note
 
 MAX_DENSE = 5000          # nodes: consensusClusters and the omega index hold an n x n matrix
 
@@ -436,7 +436,7 @@ def install(session):
         for x, v in zip(nodes, ag):
             fa.set(x, round(float(v), 4))
         q = partition_stats(n, pairs, w, lab)["modularity"] if len(pairs) else 0.0
-        print(f"consensus of {len(labels)} results after {rounds} rounds: {len(members)} communities, "
+        note(f"consensus of {len(labels)} results after {rounds} rounds: {len(members)} communities, "
               f"modularity {q:.4f} ({igr.weight_note(wname)}; {getattr(name, 'name', name)}); "
               f"mean agreement of the inputs {ag.mean():.3f}")
         return out

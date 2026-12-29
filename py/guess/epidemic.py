@@ -22,9 +22,27 @@ class Counts(list):
     """[(step, S, I, R)] per step; .exposed lists E per step for SEIR."""
 
 
+def edge_spells(gr):
+    """{(node, neighbor): [(onset, terminus)]} from the edges' ranges, the way contacts()
+    pairs them; pairs with an edge without ranges are left out (always on)."""
+    out, always = {}, set()
+    for e in gr._edges_list():
+        pairs = [(e._n1, e._n2)] if e._directed else [(e._n1, e._n2), (e._n2, e._n1)]
+        iv = gr.ranges.get(e)
+        for k in pairs:
+            if iv is None:
+                always.add(k)
+            else:
+                out.setdefault(k, []).extend(iv)
+    for k in always:
+        out.pop(k, None)
+    return out
+
+
 def contacts(gr, beta, weight=None, follow_direction=True, rates=False):
-    """({node: [(neighbor, chance per step)]}, {node: [nodes that reach it]}).
-    With a weight field, an edge of weight w transmits with chance
+    """({node: [(neighbor, chance per step)]}, {node: [nodes whose state it watches]}).
+    The second is for the threshold model: on a directed edge a -> b, a watches
+    b (a names b, so b's adoption exposes a, as netdiffuseR). With a weight field, an edge of weight w transmits with chance
     1 - (1 - beta)**w per step (beta per unit of weight: per minute, say);
     rates=True: beta is a rate and the edge's rate is beta * w."""
     out = {n: [] for n in gr._nodes_list()}
@@ -39,10 +57,10 @@ def contacts(gr, beta, weight=None, follow_direction=True, rates=False):
             w = float(w) if isinstance(w, (int, float)) and not isinstance(w, bool) else 0.0
             p = b * max(0.0, w) if rates else 1.0 - (1.0 - b) ** max(0.0, w)
         out[e._n1].append((e._n2, p))
-        inc[e._n2].append(e._n1)
+        inc[e._n1].append(e._n2)
         if not (e._directed and follow_direction):
             out[e._n2].append((e._n1, p))
-            inc[e._n1].append(e._n2)
+            inc[e._n2].append(e._n1)
     return out, inc
 
 
@@ -60,7 +78,7 @@ def node_thresholds(gr, threshold):
 
 
 def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune=(), waning=0.0, sigma=0.5,
-             duration=None, record=None):
+             duration=None, record=None, count=False, spells=None):
     """One outbreak. Returns ({node: S/E/I/R/V}, {node: step first reached or -1},
     Counts [(step, S, I, R)] with .exposed for SEIR). Immune nodes are V: never
     infected. SIS: infected nodes recover to S with probability gamma per step;
@@ -71,7 +89,10 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
     exactly bond percolation with T = 1 - (1 - beta)**k). counts.infected_steps
     gives each node's number of steps spent infectious; counts.infected_by the
     node that first infected each one (seeds, and the threshold model, none).
-    threshold may be {node: threshold}. record, a list, gets the set of
+    threshold may be {node: threshold}, a share of the nodes it watches (in
+    inc) or with count=True their number. spells, {(node, neighbor): [(onset,
+    terminus)]} (a pair left out: always on), keeps step t to the contacts on at
+    time t. record, a list, gets the set of
     infectious nodes at each step from step 0."""
     m = model
     state = {n: "S" for n in nodes}
@@ -114,12 +135,14 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
         if m == "threshold":
             for n in nodes:
                 if state[n] == "S" and inc[n]:
-                    if sum(1 for p in inc[n] if state[p] == "I") / len(inc[n]) >= th[n]:
+                    if sum(1 for p in inc[n] if state[p] == "I") / (1 if count else len(inc[n])) >= th[n]:
                         new.append(n)
         else:
             sources = fresh if m == "cascade" else walk("I")
             for n in sources:
                 for nb, p in out[n]:
+                    if spells is not None and (n, nb) in spells and not any(a <= t < b for a, b in spells[n, nb]):
+                        continue
                     if state[nb] == "S" and nb not in seen and rng.random() < p:
                         new.append(nb)
                         seen.add(nb)
@@ -162,7 +185,7 @@ def simulate(nodes, out, inc, start, model, gamma, threshold, steps, rng, immune
         if m in ("sir", "sis", "sirs", "seir"):
             if i_ == 0 and e_ == 0:
                 break
-        elif not new:
+        elif not new and (spells is None or m != "si"):     # over spells, an SI contact may come on later
             break
     counts.infected_steps = steps_in
     counts.infected_by = by
@@ -507,7 +530,7 @@ def install(session):
     @cmd
     def outbreaks(runs=200, seeds=1, model="SIR", beta=0.3, gamma=0.1, threshold=0.5, immune=None,
                   weight=None, steps=1000, large=0.1, seed=0, name="risk", show=True, waning=0.05, sigma=0.5,
-                  duration=None, continuous=False, curves=False):
+                  duration=None, continuous=False, curves=False, exposure="share"):
         """Repeats spread() many times, because one simulated outbreak is an
         anecdote. Charts the final sizes (hover a bar to see where those
         outbreaks started), and returns them (.mean, .median, .large = share of
@@ -547,6 +570,8 @@ def install(session):
                        across the runs, with the 10% and 90% quantiles
                        dashed (igraph's plot of sir), instead of the sizes;
                        they are in .curves: time, median, low, high
+            exposure   for "threshold": "share" (default) or "count", as in
+                       spread
 
         Example: outbreaks(500)"""
         gr = g()
@@ -559,6 +584,8 @@ def install(session):
             raise GuessError("outbreaks: duration= is for steps (leave out continuous=true)")
         imm = set(node_list(immune, "immune")) if immune is not None else set()
         th = node_thresholds(gr, threshold)
+        if exposure not in ("share", "count"):
+            raise GuessError('outbreaks: exposure should be "share" or "count"')
         pool = [n for n in nodes if n not in imm]
         fixed = None if isinstance(seeds, (int, float)) and not isinstance(seeds, bool) else node_list(seeds, "seeds")
         if fixed is None and not pool:
@@ -574,7 +601,7 @@ def install(session):
                                            waning=waning, sigma=sigma)
             else:
                 _st, when, c = simulate(nodes, out, inc, start, m, gamma, th, steps, rng, imm,
-                                        waning=waning, sigma=sigma, duration=duration)
+                                        waning=waning, sigma=sigma, duration=duration, count=exposure == "count")
             if curves:
                 kept.append(c)
             reached = [n for n, t in when.items() if t >= 0]

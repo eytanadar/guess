@@ -60,9 +60,9 @@ def precision_at(scores, labels, k):
     """The share of positives among the k top scores, ties at the cut broken
     at random (its expected value)."""
     s, y = np.asarray(scores, float), np.asarray(labels, bool)
-    k = int(k)
-    if not 0 < k <= len(s):
-        raise GuessError(f"k should be between 1 and {len(s)}")
+    k = min(int(k), len(s))         # k past the end: all of them
+    if k < 1:
+        raise GuessError("k should be at least 1, with at least one score")
     t = np.sort(s)[::-1][k - 1]
     above, tied = s > t, s == t
     return float((y[above].sum() + (k - above.sum()) * y[tied].mean()) / k)

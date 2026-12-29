@@ -11,7 +11,7 @@ connectivity counts (igraph, or networkx without it).
 """
 from collections import defaultdict, deque
 
-from .model import INT, GSet, GuessError
+from .model import INT, GSet, GuessError, Node
 
 
 def _simple(gr):
@@ -401,11 +401,34 @@ def install(session):
         return bool(nodes) and _components(adj) == 1
 
     @cmd
-    def nodeConnectivity():
+    def nodeConnectivity(source=None, target=None):
         """The fewest nodes whose removal disconnects the graph (R's
         vertex_connectivity; 0 if it is already disconnected, n - 1 for a
-        complete graph). Follows edge direction when there is any."""
-        return _connectivity(g(), "node")
+        complete graph). Follows edge direction when there is any. With two
+        nodes: the most paths from source to target that share no node
+        but the ends (R's vertex_disjoint_paths; a direct edge counts as one
+        path). maxFlow counts edge-disjoint paths instead.
+
+        Arguments:
+            source  a node: count paths from it (give target too)
+            target  the node the paths end at
+
+        Example: nodeConnectivity(v1, v9)"""
+        if source is None and target is None:
+            return _connectivity(g(), "node")
+        import networkx as nx
+        from .algorithms import to_networkx
+        ends = []
+        for x in (source, target):
+            x = g()._nodes.get(x) if isinstance(x, str) else x
+            if not isinstance(x, Node) or g()._nodes.get(x._name) is not x:
+                raise GuessError("nodeConnectivity needs two nodes of this graph, e.g. nodeConnectivity(v1, v9)")
+            ends.append(x)
+        if ends[0] is ends[1]:
+            raise GuessError("nodeConnectivity: source and target should be different nodes")
+        G = to_networkx(g())
+        G.remove_edges_from(list(nx.selfloop_edges(G)))
+        return int(nx.node_connectivity(G, ends[0], ends[1]))
 
     @cmd
     def edgeConnectivity():

@@ -1748,3 +1748,44 @@ def test_bayes_fit_in_the_session():
     assert f.coef["recip"] > 0 and all(e > 0 for e in f.se.values())
     assert not s.run(f"saom(outdegree + recip + rate(outRate), {W}, method='bayes')")
     assert 'method="bayes" doesn\'t handle degree rate effects' in s.rec.of("error")[-1]["summary"]
+
+
+def test_max_degree_matches_rsiena():
+    s = sampson()
+    # RSiena 1.6.6, siena07 on these waves with MaxDegree = c(net = 4), seed 1, n3 2000: outdegree -1.293,
+    # recip 1.388, transTrip 0.489 (without MaxDegree: -1.482, 1.279, 0.271)
+    fit = ev(s, f"saom(outdegree + recip + transTrip, {W}, seed=1, phase3=200, maxDegree=4)")
+    est = {r["effect"]: r["estimate"] for r in fit.rows()}
+    assert abs(est["outdegree"] + 1.293) < 0.12 and abs(est["transTrip"] - 0.489) < 0.1, est
+    assert not s.run(f"saom(outdegree + recip, {W}, maxDegree=3)")         # the waves have 4 ties out
+
+
+def test_influence_table():
+    s = behaviour_sampson()
+    f = ev(s, f"saom(outdegree + recip + Behaviour(z, linear + quad + avAlt + avSim), {W}, seed=1, phase3=50)")
+    b = f._sim[0].behs[0]
+    c = {k: f.coef[f"z: {k}"] for k in ("linear", "quad", "avAlt", "avSim")}
+    # RSiena's influenceTable (checked against RSiena 1.6.6 on s50 at its estimates, to 5 decimals): rows the
+    # alters' value a, columns ego's z, each linear (z - m) + quad (z - m)^2 + avAlt (z - m)(a - m)
+    # + avSim (1 - |z - a| / range - mean similarity)
+    rows = s.ns["saomInfluence"](f).value
+    assert [r["alter"] for r in rows] == [1, 2, 3]
+    for r in rows:
+        for z in (1, 2, 3):
+            a, zc = r["alter"] - b.mean, z - b.mean
+            want = (c["linear"] * zc + c["quad"] * zc ** 2 + c["avAlt"] * zc * a
+                    + c["avSim"] * (1 - abs(z - r["alter"]) / b.r - b.sbar))
+            assert abs(r[f"ego {z}"] - want) < 1e-4
+    assert not s.run("saomInfluence(__r, behaviour='nope')")
+
+
+def test_time_dummy_matches_rsiena():
+    s = sampson()
+    # RSiena 1.6.6, includeTimeDummy(eff, recip, timeDummy = "2") on these waves, seed 1, n3 2000: outdegree
+    # -1.499, recip 1.282 (se .269), transTrip 0.278, dummy x recip -0.168 (se .439)
+    fit = ev(s, f"saom(outdegree + recip + transTrip + timeDummy(recip, 2), {W}, seed=1, phase3=200)")
+    est = {r["effect"]: r["estimate"] for r in fit.rows()}
+    assert abs(est["recip"] - 1.282) < 0.12 and abs(est["timeDummy(recip, 2)"] + 0.168) < 0.15, est
+    assert fit.engine == "python"
+    assert not s.run(f"saom(outdegree + timeDummy(recip, 3), {W})")       # two periods
+    assert not s.run(f"saom(outdegree + recip + transTrip + timeDummy(recip, 2), {W}, method='ml')")

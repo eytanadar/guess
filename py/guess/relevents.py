@@ -384,7 +384,8 @@ def install(session):
             start       with ordinal=false, when observation began (default:
                         0, or the first event when times are dates)
             end         with ordinal=false, when observation ended (default:
-                        the last event)
+                        the last event's time, and that event only ends
+                        observation, as relevent: it is not fitted)
             nodes       who could send or receive: "all" for every node of
                         the graph, as R's rem.dyad(n=), or a list of nodes;
                         default: those in some event
@@ -431,6 +432,11 @@ def install(session):
             if not set(names) <= given:
                 raise GuessError(f"relationalEvents: nodes= leaves out {sorted(set(names) - given)[0]!r}, who takes part")
             names = sorted(given)
+        if not ordinal and end is None:
+            end = ev.pop()[2]
+            if not ev:
+                raise GuessError("relationalEvents: with ordinal=false and no end=, the last event ends observation, "
+                                 "so at least two are needed")
         idx = {x: i for i, x in enumerate(names)}
         n, E = len(names), len(ev)
         if n < 3:

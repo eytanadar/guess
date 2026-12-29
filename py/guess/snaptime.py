@@ -637,6 +637,9 @@ def install(session):
         xlabel = "time"
         if states is not None or (time is None and not gr.ranges):
             names = _state_names(gr, states)
+            if not names and gr.ranges:
+                raise GuessError("statsOverTime(states=true): no saved states; run makeSnapshots() first, or "
+                                 "leave out states= to count over the ranges")
             if not names:
                 raise GuessError("statsOverTime needs a time field (statsOverTime(year)), ranges (addRange) "
                                  "or saved states (saveState)")

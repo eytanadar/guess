@@ -72,18 +72,20 @@ def install(session):
         show = (lambda t: fmt_time(t * 86400)) if dates else (lambda t: t)
         return nodes, at, nb, show
 
-    def exposure(n, t, at, nb):
-        """Share (weighted) of n's contacts who adopted strictly before t; None without contacts."""
+    def exposed(n, t, at, nb, count=False):
+        """Share (weighted) of n's contacts who adopted strictly before t; None without contacts.
+        count=True: their number (total weight) instead, 0 without contacts."""
         tot = sum(x for _, x in nb[n])
-        if tot <= 0:
+        if tot <= 0 and not count:
             return None
-        return sum(x for m, x in nb[n] if at.get(m) is not None and at[m] < t) / tot
+        k = sum(x for m, x in nb[n] if at.get(m) is not None and at[m] < t)
+        return k if count else k / tot
 
     def r4(v):
         return None if v is None else round(float(v), 4)
 
     @cmd
-    def adoptionCurve(time, weight=None, direction=None):
+    def adoptionCurve(time, weight=None, direction=None, exposure="share", periods="trend", covariates=None):
         """Follow an innovation through the network. Returns a table with a
         row per period (each distinct adoption time): adopters, cumulative,
         share (of all nodes: the S-shaped curve), atRisk (not yet adopted),
@@ -92,7 +94,10 @@ def install(session):
         (p: adopting on one's own, q: by imitation) and a discrete-time
         logistic regression of adopting in a period on exposure at its start,
         with a linear time trend, among those at risk: is exposure tied to
-        adopting beyond the general rise over time?
+        adopting beyond the general rise over time? As netdiffuseR's
+        diffreg, the regression starts at the second period (the first has
+        no earlier adopters to be exposed to) and nodes without contacts
+        are in it with exposure 0.
 
         Arguments:
             time       node field with when each node took the innovation up
@@ -103,18 +108,36 @@ def install(session):
                        "out" (the nodes it points to, the default), "in"
                        (those pointing to it) or "both"; on undirected ties,
                        all neighbours
+            exposure   in the regression: "share" of contacts who had
+                       adopted (the default) or "count", their number (total
+                       weight), as netdiffuseR's exposure(normalized=FALSE)
+            periods    in the regression: "trend" (a linear time trend, the
+                       default) or "fixed" (a dummy for each period: period
+                       fixed effects, as factor(per))
+            covariates  node fields to add to the regression (numbers), e.g.
+                       [city]
 
         Example: adoptionCurve(adopted)"""
+        if exposure not in ("share", "count") or periods not in ("trend", "fixed"):
+            raise GuessError('adoptionCurve: exposure should be "share" or "count", periods "trend" or "fixed"')
         nodes, at, nb, show = read(time, weight, direction)
-        periods = sorted(set(at.values()))
-        M = len(nodes)
+        cov = [as_field(g(), c, "covariates", (NODE,)) for c in (covariates or [])]
+        bad = next(((c, n) for c in cov for n in nodes if _num(c.get(n)) is None), None)
+        if bad:
+            raise GuessError(f"adoptionCurve: {bad[1]._name} has no number in {bad[0].name}")
+        times = sorted(set(at.values()))
+        M, P = len(nodes), len(times)
         rows, X, y, before = [], [], [], 0
-        for k, t in enumerate(periods):
+        for k, t in enumerate(times):
             risk = [n for n in nodes if n not in at or at[n] >= t]
-            ex = [(exposure(n, t, at, nb), at.get(n) == t) for n in risk]
+            ex = [(exposed(n, t, at, nb), at.get(n) == t) for n in risk]
             ex = [(e, a) for e, a in ex if e is not None]
-            X += [[1.0, e, k] for e, _ in ex]
-            y += [float(a) for _, a in ex]
+            if k:
+                for n in risk:
+                    e = exposed(n, t, at, nb, exposure == "count") or 0.0
+                    X.append([1.0, e] + ([k] if periods == "trend" else [float(j == k) for j in range(2, P)])
+                             + [_num(c.get(n)) for c in cov])
+                    y.append(float(at.get(n) == t))
             new = sum(1 for v in at.values() if v == t)
             rows.append({"period": show(t), "adopters": new, "cumulative": before + new,
                          "share": r4((before + new) / M), "atRisk": len(risk), "hazard": r4(new / len(risk)),
@@ -124,15 +147,19 @@ def install(session):
         N = np.cumsum([0] + [x["adopters"] for x in rows])[:-1]
         A = np.column_stack([M - N, (M - N) * N / M])
         (p, q), *_ = np.linalg.lstsq(A, [x["adopters"] for x in rows], rcond=None)
-        print(f"{len(at)} of {M} nodes adopted over {len(periods)} periods; Bass p = {p:.4f} (on their own), "
+        print(f"{len(at)} of {M} nodes adopted over {P} periods; Bass p = {p:.4f} (on their own), "
               f"q = {q:.4f} (imitation)")
         X, y = np.array(X), np.array(y)
-        if len(periods) > 2 and 0 < y.sum() < len(y) and np.ptp(X[:, 1]) > 0:
+        if P > 2 and 0 < y.sum() < len(y) and np.ptp(X[:, 1]) > 0:
             from .inference import _logit
             b, z, _ = _logit(X, y)
             pval = math.erfc(abs(z[1]) / math.sqrt(2))
-            print(f"exposure predicts adopting: odds ratio {math.exp(b[1]):.3g} from no contact adopted to all, "
-                  f"z = {z[1]:.2f}, p = {pval:.3g} ({len(y)} node-periods at risk, time trend held fixed)")
+            per = "time trend" if periods == "trend" else "period"
+            print(f"exposure predicts adopting: odds ratio {math.exp(b[1]):.3g} "
+                  + ("per adopted contact" if exposure == "count" else "from no contact adopted to all")
+                  + f", z = {z[1]:.2f}, p = {pval:.3g} ({len(y)} node-periods at risk, {per} held fixed)"
+                  + "".join(f"; {c.name} {b[-len(cov) + i]:.4g} (z = {z[-len(cov) + i]:.2f})"
+                            for i, c in enumerate(cov)))
         return table(rows)
 
     @cmd
@@ -158,7 +185,7 @@ def install(session):
         Example: adoptionThresholds(adopted) >> table(adopted, threshold, adopter_type)"""
         nodes, at, nb, _ = read(time, weight, direction)
         gr = g()
-        th = {n: exposure(n, t, at, nb) for n, t in at.items()}
+        th = {n: exposed(n, t, at, nb) for n, t in at.items()}
         ft = gr.addNodeField("threshold", DOUBLE, None)
         fc = gr.addNodeField("adopter_type", STRING, None)
         fc.categorical = True

@@ -71,3 +71,18 @@ def test_direction_weight_dates_and_errors():
     assert val(s, "b.infectiousness") == 0.0                                        # nobody points to a
     assert not s.run("adoptionInfluence(adopted, window=0)")
     assert not s.run("adoptionThresholds(adopted, direction='up')")
+
+
+def test_regression_matches_netdiffusers_diffreg():
+    from tests.test_course_dynamics import _s as karate
+    s = karate()
+    assert s.run("addNodeField('toa', DOUBLE, None); addNodeField('xx', DOUBLE, 0)\nfor i, n in enumerate(g.nodes):\n"
+                 "    n.toa = None if (i + 1) % 5 == 0 else ((i + 1) * 7) % 11 + 1\n    n.xx = (i + 1) % 3")
+    s.run("adoptionCurve(toa)")
+    s.run('adoptionCurve(toa, exposure="count", periods="fixed", covariates=[xx])')
+    said = [m["text"] for m in s.rec.msgs if "predicts" in m.get("text", "")]
+    # netdiffuseR on this karate graph and toa: diffreg(d ~ exposure + per) exposure -0.65003 (z -0.62), N 201;
+    # diffreg(d ~ exposure(normalized=FALSE, lags=1) + factor(per) + x) exposure 0.12442 (z 1.02), x 0.07625
+    assert "odds ratio 0.522 from no contact" in said[0] and "z = -0.62" in said[0] and "201 node-periods" in said[0]
+    assert "odds ratio 1.13 per adopted contact, z = 1.02" in said[1] and "xx 0.07625 (z = 0.28)" in said[1]
+    assert not s.run('adoptionCurve(toa, exposure="counts")')

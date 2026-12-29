@@ -83,6 +83,19 @@ def duration(w):
     return float(w) * 86400
 
 
+def shift(t, w, k=1):
+    """The time t moved on by k windows of w (as duration); whole "mo" and "y"
+    are calendar months and years (31 Jan + 1mo is 28/29 Feb)."""
+    m = re.fullmatch(r"\s*(\d+)\s*(mo|y)\s*", w) if isinstance(w, str) else None
+    if not m:
+        return t + k * duration(w)
+    import calendar
+    d = datetime.fromtimestamp(t, timezone.utc)
+    y, mo = divmod(d.month - 1 + k * int(m[1]) * (12 if m[2] == "y" else 1), 12)
+    y += d.year
+    return d.replace(year=y, month=mo + 1, day=min(d.day, calendar.monthrange(y, mo + 1)[1])).timestamp()
+
+
 def _date_steps(lo, hi, whole_days=False):
     """Steps of a whole minute, hour, day or week (at most 400; days at least
     when every value is a plain date), else 120 even ones."""

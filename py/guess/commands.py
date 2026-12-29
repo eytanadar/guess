@@ -410,8 +410,8 @@ def install(session):
         _load(filename, gexf.read_gexf, "GEXF")
 
     @cmd
-    def makeFromCSV(filename, nodes=None, directed=False, source=None, target=None, interaction=None,
-                    weight=None, header=True, id=None):  # noqa: A002
+    def makeFromCSV(filename, nodes=None, directed=None, source=None, target=None, interaction=None,
+                    weight=None, header=True, id=None, delimiter=None):  # noqa: A002
         """Replace the graph with a spreadsheet table as Gephi reads it: an
         edge table (Source, Target[, Type, Weight, Label, ...]), an adjacency
         matrix, a two-mode incidence matrix (names down and other names
@@ -431,7 +431,11 @@ def install(session):
                          as its first two columns taken as source and target
             nodes        path of a node table (Id[, Label, ...]) to read too
             directed     true makes edges without a Type column directed;
-                         false (the default) leaves them undirected
+                         false leaves them undirected (the default, but an
+                         adjacency matrix that isn't symmetric is directed
+                         unless directed=false). "NA" cells of a matrix
+                         are no tie; a node whose row is all NA gets
+                         respondent = false (for imputeTies)
             source       column holding each edge's source, by header or
                          number from 0
             target       column holding each edge's target, as for source
@@ -446,12 +450,16 @@ def install(session):
                          holds the nodes' names; "Tri-R Pueblo" also matches
                          the node Tri_R_Pueblo; "row": row 1 is node 1, row 2
                          node 2, ... (when the edges number the table's rows)
+            delimiter    what separates the file's columns, when guessing
+                         goes wrong: " " (spaces, as R's write.table and
+                         pandas' sep=" " write), "\t", ";", "|", ...
 
         Example: makeFromCSV("edges.csv", "nodes.csv")
         Example: makeFromCSV("ppi.tsv", source="gene_a", target="gene_b", interaction="type")
         Example: makeFromCSV("sites.csv", id="Site")
         Example: makeFromCSV("nodes.xpt", id="NID")
-        Example: makeFromCSV("s_nodes.xpt", id="row")"""
+        Example: makeFromCSV("s_nodes.xpt", id="row")
+        Example: makeFromCSV("languages.txt", source="Meaning", target="Word", delimiter=" ")"""
         cols = dict(source=source, target=target, interaction=interaction, weight=weight)
         chosen = any(v is not None for v in cols.values()) or (not header and id is None)
         if str(filename).lower().endswith((".xlsx", ".xlsm")):
@@ -463,13 +471,23 @@ def install(session):
                 text = xpt_text(name)
             else:
                 with open(_unpacked(name), encoding="utf-8", errors="replace") as fh:
-                    text = drop_row_names(fh.read())
+                    text = fh.read()
+                    text = drop_row_names(split_by(text) if delimiter is not None and name == filename else text)
             if node_table and not header and (name == nodes or id is not None):
                 text = numbered_header(text)
             key = id
             if node_table and key is None and name == nodes and gexf.table_kind(text)[0] != "nodes":
                 key = 0         # a node table without an Id column (R's write.csv): the first column names the nodes
             return with_id(text, key) if node_table and key is not None else text
+
+        def split_by(text):
+            # the columns as delimiter= splits them, written back as plain CSV for the rest to read
+            import csv as _csv
+            import io as _io
+            out = _io.StringIO()
+            _csv.writer(out).writerows(_csv.reader((ln.strip() for ln in text.splitlines()), delimiter=str(delimiter),
+                                                   skipinitialspace=delimiter == " "))
+            return out.getvalue()
 
         def numbered_header(text):
             # header=false: the first row is data; columns col0, col1, ... (as source=0 numbers them)
@@ -564,17 +582,27 @@ def install(session):
                         f", {len(g._nodes) - added} updated")
             return
         g.clear()
-        kind, nn, ne = gexf.read_csv(g, text, bool(directed))
+        kind, nn, ne = gexf.read_csv(g, text, directed if directed is None else bool(directed))
         if nodes is not None:
             _k, more, _ = gexf.read_csv(g, read(nodes, True))
             nn += more
         session.scene()
+        na = sum(c.strip().upper() == "NA" for r in _rows[1:] for c in r[1:]) if kind == "matrix" else 0
+        silent = sum(v._vals.get("respondent") is False for v in g._nodes_list()) if na else 0
         note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(filename)} "
               f"(CSV {'edge table' if kind == 'edges' else 'adjacency ' + kind if kind in ('matrix', 'list') else kind})"
+              + ("; directed, as the matrix isn't symmetric" if kind == "matrix" and directed is None
+                 and any(e._directed for e in g._edges_list()) else "")
+              + (f"; {na} NA cells read as no tie" + (f", {silent} all-NA rows have respondent = false" if silent else "")
+                 if na else "")
               + ("; two-mode, kind is \"row\" or \"column\": try project(kind, \"row\")" if kind == "incidence" else ""))
 
     def _split_lines(filename, comments, delimiter):
         # as networkx reads them: a comment runs to the end of its line; no delimiter splits on spaces and tabs
+        if isinstance(filename, dict):                   # networkx's dict of lists
+            return [[str(k)] + [str(x) for x in v] for k, v in filename.items()]
+        if not isinstance(filename, str):                # a list of edges, as nx.from_edgelist takes
+            return [[str(c) for c in (r if isinstance(r, (list, tuple)) else [r])] for r in filename]
         rows = []
         for ln in _read_text(filename).split("\n"):     # not splitlines(): U+2029 and friends can be in names
             if comments and comments in ln:
@@ -596,14 +624,24 @@ def install(session):
         them as networkx does, the last line winning.
 
         Arguments:
-            filename   path of the edge list (.edges, .edgelist, .txt, ...)
+            filename   path of the edge list (.edges, .edgelist, .txt, ...),
+                       or the edges themselves: a list of (source, target)
+                       or (source, target, weight or data dict)
             directed   true makes the edges directed
             comments   text that starts a comment, to the end of the line
-            delimiter  text between the columns (default: spaces or tabs)
+            delimiter  text between the columns (default: spaces or tabs;
+                       commas when no line has a space or tab between names)
 
         Example: makeFromEdgeList("openflights_usa.edges.gz")
+        Example: makeFromEdgeList([(0, 1), (1, 2), (2, 0)])
         Example: makeFromEdgeList("email-Enron.edges.gz", directed=true)"""
         rows = [r for r in _split_lines(filename, comments, delimiter) if len(r) >= 2]
+        commas = not rows and delimiter is None and isinstance(filename, str)
+        if commas:
+            from .xport import edge_pair
+            rows = [r for r in _split_lines(filename, comments, ",") if len(r) >= 2]
+            if rows and (edge_pair(rows[0]) or {"source", "target"} <= {c.lower() for c in rows[0]}):
+                rows = rows[1:]                          # a header line
         width = max((len(r) for r in rows), default=2)
         table = (gexf.edge_list(rows) if width > 2 else None) or (
             [["Source", "Target"] + [f"col{k}" for k in range(2, width)]] + rows)
@@ -612,7 +650,9 @@ def install(session):
         session.scene()
         es = g._edges_list()
         extra = len(es) - len({(e._n1._id, e._n2._id) if e._directed else frozenset((e._n1._id, e._n2._id)) for e in es})
-        note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(str(filename))} (edge list)"
+        where = os.path.basename(filename) if isinstance(filename, str) else "a list"
+        note(f"loaded {len(g._nodes)} nodes, {ne} edges from {where} (edge list"
+             + (", split by commas" if commas and rows else "") + ")"
              + (f"; {extra} repeat a pair (parallel edges; simplify(\"last\", loops=false) merges them as networkx)"
                 if extra else ""))
 
@@ -624,17 +664,21 @@ def install(session):
         .xz) are unpacked.
 
         Arguments:
-            filename   path of the adjacency list (.adjlist, .txt, ...)
+            filename   path of the adjacency list (.adjlist, .txt, ...), or a
+                       dict of lists ({node: [its neighbours]}) or a list
+                       of lists (each a node, then its neighbours)
             directed   true makes the edges directed, from each line's first node
             comments   text that starts a comment, to the end of the line
             delimiter  text between the names (default: spaces or tabs)
 
-        Example: makeFromAdjList("friends.adjlist")"""
+        Example: makeFromAdjList("friends.adjlist")
+        Example: makeFromAdjList({0: [1, 2], 1: [2], 3: []})"""
         rows = _split_lines(filename, comments, delimiter)
         g.clear()
         _kind, _nn, ne = gexf.read_csv(g, None, bool(directed), rows=rows, kind="list")
         session.scene()
-        note(f"loaded {len(g._nodes)} nodes, {ne} edges from {os.path.basename(str(filename))} (adjacency list)")
+        where = os.path.basename(filename) if isinstance(filename, str) else "a dict" if isinstance(filename, dict) else "a list"
+        note(f"loaded {len(g._nodes)} nodes, {ne} edges from {where} (adjacency list)")
 
     def _load_edges(filename, kind, head, rows, directed, names):
         """Replace the graph with edge rows under head, plus the nodes in names (isolates too)."""
@@ -999,12 +1043,25 @@ def install(session):
             g._keep_names = False
 
     @cmd
-    def removeEdge(e):
-        """Remove one edge.
+    def removeEdge(e, b=None):
+        """Remove one edge, a set of edges, or the edges joining two nodes.
 
         Arguments:
-            e  the edge to remove"""
-        return g.removeEdge(e)
+            e  the edge to remove, a set of edges (edgeBetween(a, b)), or with
+               b a node (or name)
+            b  the other node: removes every edge joining e and b
+
+        Example: removeEdge("Alice", "Bob")"""
+        if b is not None:
+            a, b = g._resolve(e), g._resolve(b)
+            e = [x for x in a._inc.values() if x.opposite(a) is b]
+            if not e:
+                raise GuessError(f"no edge joins {a._name} and {b._name}")
+        if isinstance(e, Edge):
+            return g.removeEdge(e)
+        if not isinstance(e, (list, tuple, set, GSet)) or not all(isinstance(x, Edge) for x in e):
+            raise GuessError("removeEdge takes an edge, a set of edges, or two nodes; remove() takes nodes")
+        return remove(e)
 
     @cmd
     def addNodeField(name, type="VARCHAR", default=None):
@@ -1459,6 +1516,8 @@ def install(session):
         if order is not None:
             from .model import check_order
             check_order(field, order)
+        if isinstance(palette, dict) and not cs:
+            cs, palette = (palette,), None
         if len(cs) == 1 and isinstance(cs[0], dict) and palette is None and transform is None:
             from .channels import _by_map
             _by_map(session, field, "color", cs[0])

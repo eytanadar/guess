@@ -135,8 +135,10 @@ def _stats(A, directed, x, c, X, mode1):
         b1 = [i for i in range(n) if mode1[i]]
         b2 = [i for i in range(n) if not mode1[i]]
         side = lambda i, j: (i, j) if mode1[i] else (j, i)       # noqa: E731
-        for lev in lv[1:]:
+        # each mode's own values, as statnet (the first is the baseline)
+        for lev in sorted({c[i] for i in b1})[1:]:
             out[f"b1factor.c.{lev}"] = sum(1 for i, j in ties if c[side(i, j)[0]] == lev)
+        for lev in sorted({c[i] for i in b2})[1:]:
             out[f"b2factor.c.{lev}"] = sum(1 for i, j in ties if c[side(i, j)[1]] == lev)
         out["b1cov.x"] = sum(x[side(i, j)[0]] for i, j in ties)
         out["b2cov.x"] = sum(x[side(i, j)[1]] for i, j in ties)
@@ -200,6 +202,8 @@ def test_change_statistics_are_exact(which):
             A = A * (mode1[:, None] != mode1[None, :])
         x = rng.integers(0, 4, n).astype(float).tolist()
         c = rng.integers(0, 3, n).tolist()
+        if mode1 is not None:
+            c[0], c[3] = (c[1] + 1) % 3, (c[4] + 1) % 3     # two values in each mode
         X = rng.integers(0, 3, (n, n)).astype(float)
         terms = parse(_FORMULA[which], _G({"x": x, "c": c}), list(range(n)), directed,
                       relation=lambda name, attr: X, mode1=mode1)

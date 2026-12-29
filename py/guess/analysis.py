@@ -7,6 +7,7 @@ editing the graph):
     pagerank, hub, authority, eigenvector     link analysis (numpy; no scipy), edge weights ignored
     wpagerank, whub, wauthority, weigenvector the same reading the weight field
     closeness, harmonic, eccentricity         hop distances, ignoring direction
+    incloseness, outcloseness                 directed closeness over the nodes reached (igraph's scale)
     clustering, triangles, coreness           local structure
     strength, instrength, outstrength         weighted degree (sum of weights; in/out follow direction)
     wbetweenness, wcloseness                  betweenness, closeness with length 1/weight (strong ties short)
@@ -28,7 +29,7 @@ import numpy as np
 from . import colors, igr
 from .algorithms import _betweenness_edges, _betweenness_nodes, _nx, to_networkx
 from .provenance import describe, sparkline
-from .model import EDGE, INT, NODE, Edge, Field, GSet, GuessError, Node, degree_of, density_of, elements_of
+from .model import EDGE, INT, NODE, Edge, Field, GSet, GuessError, Node, degree_of, density_of, elements_of, note
 
 # --------------------------------------------------------------------------
 # arrays
@@ -177,6 +178,19 @@ def _closeness(graph):
         # networkx's closeness_centrality (Wasserman-Faust scaling for disconnected graphs)
         out[nd] = 0.0 if tot == 0 or n < 2 else (r / tot) * (r / (n - 1))
     return out
+
+
+def _dir_closeness(graph, mode):
+    """igraph's closeness(mode=, normalized=True): the nodes reached (out) or
+    reaching it (in), over their total distance; 0 when there are none."""
+    if igr.module():
+        I = igr.IG(graph, directed=None)
+        return I.node_values([0.0 if x != x else float(x) for x in I.G.closeness(mode=mode, normalized=True)])
+    nx = _nx()
+    G = to_networkx(graph)
+    # networkx measures distances to the node (in); wf_improved=False keeps reachable nodes only
+    return dict(nx.closeness_centrality(G if mode == "in" or not G.is_directed() else G.reverse(),
+                                        wf_improved=False))
 
 
 def _harmonic(graph):
@@ -447,6 +461,8 @@ LAZY = {
     "weigenvector": lambda g: _eigenvector(g, weighted=True),
     "closeness": _closeness,
     "harmonic": _harmonic,
+    "incloseness": lambda g: _dir_closeness(g, "in"),
+    "outcloseness": lambda g: _dir_closeness(g, "out"),
     "eccentricity": _eccentricity,
     "clustering": _clustering,
     "triangles": _triangles,
@@ -567,7 +583,7 @@ def install(session):
             for n in c:
                 f.set(n, i)
         q = modularity([set(c) for c in out])
-        print(f"modularity {q:.4f} ({igr.weight_note(wname)}): {len(out)} communities")
+        note(f"modularity {q:.4f} ({igr.weight_note(wname)}): {len(out)} communities")
         return out
 
     def _groups(parts, who):
@@ -868,7 +884,7 @@ def install(session):
         return f
 
     @cmd
-    def degreeDistribution(field="degree", cumulative=False, bins=None):
+    def degreeDistribution(field="degree", cumulative=False, bins=None, linear=False):
         """The share of nodes with each degree, as a list: p[k] for k = 0 up
         to the largest degree (R's degree_distribution; plotFrequency draws
         it). A self-loop adds 2 to the degree, as in R.
@@ -878,10 +894,14 @@ def install(session):
                         outdegree or your own
             cumulative  true gives the share with at least k instead
             bins        a number of log-spaced bins from 1 to the largest
-                        degree + 1: returns {"bins": their edges, "density":
-                        the density in each}, as numpy.histogram(k,
+                        degree + 1: returns {"bins": their edges, "mids":
+                        their midpoints (to plot against), "density": the
+                        density in each}, as numpy.histogram(k,
                         numpy.logspace(0, log10(kmax + 1), bins + 1),
                         density=True) gives them (degree 0 is left out)
+            linear      true makes the bins evenly spaced from 0 to the
+                        largest degree + 1 instead (numpy.linspace; degree 0
+                        is in)
 
         Example: degreeDistribution(bins=15)["density"]"""
         from .model import as_field
@@ -896,9 +916,11 @@ def install(session):
                 raise GuessError("degreeDistribution: bins= gives densities, not a cumulative share")
             if int(bins) < 1:
                 raise GuessError("degreeDistribution: bins should be 1 or more")
-            edges = np.logspace(0, np.log10(max(ks) + 1), int(bins) + 1)
+            edges = (np.linspace(0, max(ks) + 1, int(bins) + 1) if linear else
+                     np.logspace(0, np.log10(max(ks) + 1), int(bins) + 1))
             dens = np.histogram(ks, edges, density=True)[0]
-            return {"bins": edges.tolist(), "density": np.nan_to_num(dens).tolist()}
+            return {"bins": edges.tolist(), "mids": (edges[1:] - np.diff(edges) / 2).tolist(),
+                    "density": np.nan_to_num(dens).tolist()}
         p = np.bincount(np.array(ks, np.int64)) / len(ks)
         return (p[::-1].cumsum()[::-1] if cumulative else p).tolist()
 

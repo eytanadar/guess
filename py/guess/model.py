@@ -724,6 +724,12 @@ class _LiveSet(GSet):
             return d[key]
         return super().__getitem__(key)
 
+    def __contains__(self, x):
+        c, label, d = self.__dict__.get("_cache", (None, None, None))
+        if isinstance(x, str) and label == "g.nodes":        # "1" in g.nodes: by name, as g.nodes["1"]
+            return x in d
+        return super().__contains__(x)
+
     def __setattr__(self, name, value):
         if name in ("annotation", "grouplabel"):
             self._detach()
@@ -1312,6 +1318,17 @@ def _field_hint(schema, name):
     return f" (did you mean '{close[0]}'?)" if close else ""
 
 
+def _new_field(g, kind, name, value):
+    """v.score = 3 with no field score: make it (empty for the others), unless the
+    name looks like a misspelt field."""
+    schema, which = (g.node_schema, "Node") if kind == NODE else (g.edge_schema, "Edge")
+    hint = _field_hint(schema, name)
+    if hint or name.startswith("_") or not name.isidentifier():
+        raise GuessError(f"no {kind} field '{name}'{hint}; to make one: {which}.{name} = {_default_for(value)}")
+    note(f"new {kind} field {name}")
+    return (g.addNodeField if kind == NODE else g.addEdgeField)(name, _infer_type(value), None)
+
+
 def _keyword_field(schema, name):
     """n.class_ for a field called class (a Python keyword)."""
     import keyword
@@ -1505,10 +1522,8 @@ class Node:
             self.width = value
             self.height = value
             return
-        f = self._g.node_schema.get(name) or _keyword_field(self._g.node_schema, name)
-        if f is None:
-            raise GuessError(f"no node field '{name}'{_field_hint(self._g.node_schema, name)}; "
-                             f"to make one: Node.{name} = {_default_for(value)}")
+        f = self._g.node_schema.get(name) or _keyword_field(self._g.node_schema, name) or \
+            _new_field(self._g, NODE, name, value)
         f.set(self, value)
 
     def __repr__(self):
@@ -1678,10 +1693,8 @@ class Edge:
         return _read(f, self, name)
 
     def __setattr__(self, name, value):
-        f = self._g.edge_schema.get(name) or _keyword_field(self._g.edge_schema, name)
-        if f is None:
-            raise GuessError(f"no edge field '{name}'{_field_hint(self._g.edge_schema, name)}; "
-                             f"to make one: Edge.{name} = {_default_for(value)}")
+        f = self._g.edge_schema.get(name) or _keyword_field(self._g.edge_schema, name) or \
+            _new_field(self._g, EDGE, name, value)
         f.set(self, value)
 
     def __repr__(self):

@@ -715,7 +715,7 @@ def install(session):
             f.set(v, rank[c])
         out = _result([GSet([v for v, c in zip(nodes, best) if c == gc], f"group {r}") for r, gc in enumerate(groups)], "group")
         object.__setattr__(out, "error", best_err)
-        print(f"{len(groups)} groups ({fname(name)}); {best_err} disagreements of {len(s)} linked pairs")
+        note(f"{len(groups)} groups ({fname(name)}); {best_err} disagreements of {len(s)} linked pairs")
         return out
 
     @cmd
@@ -768,5 +768,5 @@ def install(session):
         f.categorical = True
         for v, c in zip(nodes, best.tolist()):
             f.set(v, c)
-        print(f"{k} groups ({fname(name)})")
+        note(f"{k} groups ({fname(name)})")
         return _result([GSet([nodes[v] for v in np.flatnonzero(best == c)], f"group {c}") for c in range(k)], "group")

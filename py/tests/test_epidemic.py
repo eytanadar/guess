@@ -132,3 +132,31 @@ def test_continuous_sir_median_curve_matches_igraph():
     got = infected_curves(s.ns["__runs"], until=10, points=21)["median"]
     for a, b in zip(got, r_median):
         assert abs(a - b) <= 0.12 * b + 3, (got, r_median)
+
+
+def test_epidemic_on_a_changing_network():
+    s = _s()
+    assert s.run("a, b, c = [addNode(x) for x in 'abc']\nab = addEdge(a, b); addRange(ab, (1, 2))\n"
+                 "bc = addEdge(b, c); addRange(bc, (1, 2)); addRange(bc, (5, 6))"), s.rec.of("error")
+    g = s.graph
+    at = lambda: [g.getNodeByName(x).infected_at for x in "abc"]     # noqa: E731
+    assert s.run("spread([a], 'SI', beta=1.0, steps=10)") and at() == [0, 1, 2]      # ranges ignored
+    # step t passes along the edges on at time t: a -> b at 1; b -> c not at 2-4 (b-c off), at 5
+    assert s.run("spread([a], 'SI', beta=1.0, steps=10, ranges=true)") and at() == [0, 1, 5]
+    assert s.run("spread([a], 'SI', beta=1.0, steps=4, ranges=true)") and at() == [0, 1, -1]
+    assert not s.run("spread([a], 'threshold', ranges=true)")
+    # EpiModel's dissolution_coefs(~offset(edges), duration = 25, d.rate = .001): crude 3.178054, adjusted 3.229321
+    assert s.run("__d = dissolutionCoef(25, deathRate=0.001)")
+    assert abs(s.ns["__d"]["crude"] - 3.178054) < 1e-6 and abs(s.ns["__d"]["adjusted"] - 3.229321) < 1e-6
+    # a simulated temporal network (simulateTERGM's ranges), then SIS on it: each infection along an edge on then
+    assert s.run('makeSample("karate")'), s.rec.of("error")
+    d = s.ns["__d"]
+    assert s.run(f"simulateTERGM(Form(edges) + Persist(edges), coef=[-5.0, {d['adjusted']}], steps=40, save=false, "
+                 "seed=1, ranges=true)\n__c = spread(g.nodes[:3], 'SIS', beta=0.5, gamma=0.05, steps=40, ranges=true)"), \
+        s.rec.of("error")
+    g = s.graph
+    assert sum(1 for v in g.nodes if v.infected_by) > 3
+    for v in g.nodes:
+        if v.infected_by:
+            u, t = g.getNodeByName(v.infected_by), v.infected_at
+            assert any(a <= t < b for e in g.edges if {e.node1, e.node2} == {u, v} for a, b in g.ranges.get(e, []))

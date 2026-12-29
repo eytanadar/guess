@@ -307,7 +307,7 @@ def test_predict_links_pa_and_given_pairs(s):
     got = ev(s, "predictLinks(pairs=[(n0, n33), ('n0', 'n1'), (n5, n16)], method='pa', show=false)")
     assert [(a.name, b.name, sc) for a, b, sc in got] == [("n0", "n33", 272), ("n0", "n1", 144), ("n5", "n16", 8)]
     jac = ev(s, "predictLinks(pairs=[(n0, n33), (n0, n1), (n5, n16), (n9, n25)], method='jaccard', show=false)")
-    assert [sc for *_p, sc in jac] == [0.1379, 0.3889, 0.2, 0.0]          # linked pairs scored too
+    assert [round(sc, 4) for *_p, sc in jac] == [0.1379, 0.3889, 0.2, 0.0]  # linked pairs scored too
     edges = ev(s, "predictLinks(pairs=g.edges[:2], method='common', show=false)")
     assert len(edges) == 2
     top = ev(s, "predictLinks(1, method='pa', show=false)")[0]

@@ -642,7 +642,15 @@ A note after loading lists what was renamed, hidden or will be recomputed.
   Tables written by R's `write.csv` read as you'd expect: a two-column
   header such as `"V1","V2"` or `from,to` is an edge table (not an
   adjacency list), a node table without an `Id` column takes its first
-  column as the node names, and `NA` in a number column is a missing value.
+  column as the node names, and `NA` is a missing value. An adjacency
+  matrix that isn't symmetric loads directed (`directed=false` says
+  otherwise); its `NA` cells are no tie, and a node whose row is all `NA`
+  (someone who didn't answer the survey) gets `respondent = false`, ready
+  for `imputeTies()`. `makeFromMatrix` reads such files the same way. A
+  table split by spaces (R's `write.table`, pandas' `sep=" "`) reads as a
+  table when every line has the same number of columns; when the columns
+  are split by something else GUESS doesn't guess, say so:
+  `makeFromCSV("words.txt", source="Meaning", target="Word", delimiter=" ")`.
 - **R's own files** (`.rda`, `.RData`, `.rds`) open without R:
   `makeFromRData("f.rda", "net")` reads an igraph object (vertex names as
   node names, the other vertex and edge attributes as fields) as well as
@@ -675,7 +683,9 @@ edge field `interaction`. A table with an empty top-left cell, names down
 the side and other names across the top and numbers inside is a two-mode
 incidence matrix (people by the groups they belong to, as Paul Revere's): an
 edge for each nonzero cell, with the node field `kind` = `"row"` or
-`"column"`, ready for `project(kind, "row")`.
+`"column"`, ready for `project(kind, "row")`. The rows come first, so they
+are the first mode (statnet's b1) in `twoModeStats(kind)` and
+`ergm(..., bipartite=kind)`.
 
 **Plain edge and adjacency lists** (the `.edges` and `.adjlist` files
 networkx writes, SNAP's text files) open with `makeFromFile` or
@@ -685,7 +695,11 @@ lines. To say which, read them as networkx's `read_edgelist` and
 line, then a weight or networkx's data dict (`{}`, `{'weight': 2}`: its keys
 become edge fields); `makeFromAdjList(file)` reads a node and its
 neighbours per line. Both take `directed=`, `comments=` (`"#"`; a comment
-runs to the end of its line) and `delimiter=` (spaces or tabs by default).
+runs to the end of its line) and `delimiter=` (spaces or tabs by default;
+a file with no spaces or tabs between names is split by commas). Both also
+take the edges themselves, as networkx's `from_edgelist` and
+`from_dict_of_lists` do: `makeFromEdgeList([(0, 1), (1, 2)])`,
+`makeFromAdjList({0: [1, 2], 1: [2]})`.
 `makeFromFile` takes `directed=` too, for the readers that do. GUESS keeps
 every line's edge: a file that lists each undirected edge twice (`a b` and
 `b a`) gives two edges where networkx's `Graph` keeps one, and the load
@@ -899,11 +913,13 @@ valid Python name: `alice.bsky.social` isn't, so reach it as
 `addDirectedEdge` connect two nodes, adding any named node that isn't there
 yet, as networkx's `add_edge` does. `addPath(nodes)` and `addCycle(nodes)`
 link a list of nodes in order (`directed=true` points each edge on).
-Keyword arguments set fields. A new field must be made before you assign to it:
-`Node.score = 0.0` makes a number field whose default is 0.0 (`0` an integer
-field, `""` text, `false` true/false), as does `addNodeField("score",
-DOUBLE, 0.0)`. GUESS won't make a new field from a typo: `ann.scroe = 1` is
-an error that suggests `score`.
+Keyword arguments set fields. `Node.score = 0.0` makes a number field whose
+default is 0.0 (`0` an integer field, `""` text, `false` true/false), as
+does `addNodeField("score", DOUBLE, 0.0)`. Assigning to one node or edge
+also makes a field (`ann.score = 3`: an integer field, empty for the other
+nodes), unless the name is close to a field there already: `ann.scroe = 1`
+is an error that suggests `score`. `"ann" in g.nodes` asks whether a node
+has that name.
 
 Classic networks from the literature load with `makeSample(name)`:
 `karate` (Zachary's karate club, with each member's `club`), `lesmis` (Les
@@ -1187,7 +1203,8 @@ a list is spread over the members only when it is exactly as long as the set.
 
 **Finding things by name.** `g.nodes["New York"]` is the node with that
 name (for names that aren't valid variable names). `edgeBetween("a", "b")`
-is the set of edges joining two nodes (names or nodes; usually one edge), and
+is the set of edges joining two nodes (names or nodes; usually one edge;
+`removeEdge("a", "b")` or `removeEdge(edgeBetween("a", "b"))` removes them), and
 `pathEdges(path)` the edges along a list of nodes (following the path's
 direction where edges are directed), so a path from elsewhere
 (networkx, your own search) can be styled at once:
@@ -1247,6 +1264,8 @@ paths(v1, v40, k=3)                           # the three shortest
     edges instead, and `k=5` gives the five shortest.
   - `via=` and `avoid=` keep the paths to some edges and off some nodes,
     and `weight=` makes it the cheapest by an edge field.
+  - Paths follow directed edges forward; `direction="both"` lets them run
+    against the arrows.
   - Each path is a set of its nodes and edges in order, with `.length`
     and `.cost`. `p.shortest()` keeps the shortest ones, and
     `p.where(lambda q: …)` filters them.
@@ -1806,7 +1825,8 @@ that holds every node once (`isPartition` checks). Community commands and
 of tie strengths, even when the graph has a field called `weight` (as
 networkx's plain measures do); the printed note says which, e.g.
 `modularity 0.4198 (unweighted): 4 communities` or `(weighted by
-weight)`. Give the same `weight=` to `modularity` to score a weighted
+weight)`. Like other notes it is hidden by a closing `;`, and in a loop
+it prints three times. Give the same `weight=` to `modularity` to score a weighted
 partition. `edgeBetweennessClusters()` with no count
 removes every edge once and keeps the split of highest modularity;
 `levels=true` returns every split instead, for one run of Girvan–Newman
@@ -2053,6 +2073,7 @@ More algorithms, each storing its result in a field named after it:
 | `chineseWhispersClusters()` | fast, parameter-free communities: each node repeatedly takes its neighbors' most common class (`cw_class`) |
 | `mclClusters(inflation=2)` | Markov clustering: random-walk flow sharpened until it stays in clusters; higher inflation, smaller clusters (`mcl_class`) |
 | `dbscanClusters()` | nodes close together in the layout, or in any numeric fields, with the rest marked noise (-1) (`dbscan_class`) |
+| `kmeansClusters(fields, k)` | k-means on numeric node fields (coordinates, embedding vectors, counts), best of 10 starts (`kmeans_class`) |
 | `mcodeClusters()` | MCODE's dense complexes (Bader & Hogue), best first (`mcode_class`, `mcode_score`) |
 | `nonBacktrackingClusters()` | spectral communities that hold up in sparse networks; counts the groups itself (`nb_class`) |
 | `kCentersClusters(k)` | k clusters around central nodes: each node joins the center whose personalized PageRank ranks it highest, and centers move until they settle (scikit-network's KCenters; `kcenter_class`) |
@@ -2061,7 +2082,16 @@ More algorithms, each storing its result in a field named after it:
 chineseWhispersClusters()
 cw_class >> color
 dbscanClusters((degree, pagerank), minPts=5)       # clusters in two fields, not positions
+kmeansClusters([x, y], 4)                           # four compact groups of positions
 ```
+
+`clusterQuality(kmeans_class, [x, y])` scores a partition of such a table:
+the mean silhouette (-1 to 1, Rousseeuw) and the Calinski-Harabasz index
+(higher is better), to choose the number of groups. It also takes a node
+matrix of distances, such as `structuralDistance()` (section on roles).
+`fieldCorrelations([indegree, outdegree, betweenness])` prints and returns
+the Pearson correlations between node fields, every pair (R's `cor()` on a
+table of measures).
 
 **Overlapping communities.** In real networks people belong to several
 groups at once. `cliquePercolationClusters(k)` chains cliques of k nodes that
@@ -2516,7 +2546,8 @@ other field:
 | `wpagerank`, `whub`, `wauthority`, `weigenvector` | the same reading the edge field `weight` (`pagerank`, `hub`, `authority` and `eigenvector` ignore it, as networkx's do by default) |
 | `betweenness` | betweenness centrality (also an edge field) |
 | `rwbetweenness` | random-walk (current-flow) betweenness |
-| `closeness`, `harmonic` | closeness and harmonic centrality |
+| `closeness`, `harmonic` | closeness and harmonic centrality (direction ignored) |
+| `incloseness`, `outcloseness` | directed closeness on igraph's scale (`closeness(mode="in"/"out", normalized=TRUE)`): the nodes that reach it, or that it reaches, over their total distance; 0 when none (`gilSchmidt(mode="in")` stores the mean of 1/distance from the others, and with `normalize=false` the in-harmonic closeness) |
 | `eccentricity` | the greatest distance to another node |
 | `clustering`, `triangles` | local clustering coefficient, triangle count |
 | `coreness` | k-core number |
@@ -2577,7 +2608,12 @@ count varies, so its spread is wider; in a graph with no directed edges it count
 undirected types: empty, one edge, open triad and triangle;
 `triadCensus(by=dept)` splits each type by its nodes' departments, as
 netUtils' triad_census_attr: `T021D-211` is an out-star from a node of the
-second value to two of the first),
+second value to two of the first; `triadTest()` gives each type's exact
+expected count, standard deviation and z-score under U|MAN, with no
+simulation, and `triadTest({"030T": 1, "300": 1, "030C": -1})` Wasserman and
+Faust's tau for a model's weights; `triadPositions()` counts, for every
+node, the triads that put it in each of the 36 positions of the 16 types
+(Burt's triad census: `triadpos1` .. `triadpos36`)),
 and `graphStats()` for a summary. `distance(v1, v2)` is the distance between two nodes on the screen.
 
 Path lengths ignore direction and count hops unless told otherwise.
@@ -2610,12 +2646,16 @@ ignoring direction; `isConnected(mode="strong")` follows it.
 `nodeConnectivity()` and `edgeConnectivity()` are the fewest nodes or edges
 whose removal breaks the graph apart (R's `vertex_connectivity` and
 `edge_connectivity`; 0 for a graph already in pieces).
+`nodeConnectivity(v1, v9)` is the most paths from one node to another that
+share no node but the ends (R's `vertex_disjoint_paths`; `maxFlow` counts
+edge-disjoint paths).
 `degreeDistribution()` gives the share of nodes with each degree as a list,
 p[0], p[1], ... (`cumulative=true` for the share with at least k; the
 numbers `plotFrequency(degree)` draws). `degreeDistribution(bins=15)` bins
 the degrees in 15 log-spaced bins from 1 to the largest degree + 1 and
-returns `{"bins": ..., "density": ...}`, as numpy's `histogram(...,
-density=True)` gives them. `degreeHeterogeneity()` is
+returns `{"bins": ..., "mids": ..., "density": ...}` (edges, midpoints
+to plot against, densities), as numpy's `histogram(..., density=True)`
+gives them; `linear=true` spaces the bins evenly from 0 instead. `degreeHeterogeneity()` is
 ⟨k²⟩/⟨k⟩²: 1 when every node has the same degree, large with hubs.
 `neighborMean(field)` stores each
 node's mean of a field over its neighbors in `neighbor_<field>`; `knn` is
@@ -2696,6 +2736,7 @@ A few more commands measure and store:
 weightedBridging()                 # wbridging: bridging with heavy edges as short ones
 cliques(4)                         # every maximal clique of 4 or more
 mds(3)                             # mds1, mds2, mds3: coordinates from graph distances
+mds(matrix=structuralDistance())   # or from any distances (R's cmdscale)
 pca([degree, betweenness, closeness], scale=true)   # pc1, pc2: principal components
 showOnly(kBrace(2))                # edges whose ends share 2+ neighbors, after pruning
 showAll()
@@ -3248,7 +3289,8 @@ adjacency matrix (networkx's `to_numpy_array`): `.values` is the numpy
 array, `.nodes` the order of its rows (`order=` picks it), `weight=` adds up
 an edge field instead of counting edges, and `power=k` gives A^k, whose
 entries count the walks of k steps. `makeFromMatrix(m)` turns a matrix, a
-list of rows or a numpy array back into a graph. `complementGraph()` opens
+list of rows or a numpy array back into a graph (nodes `"0"`, `"1"`, ...,
+as networkx numbers them, unless the matrix brings its names). `complementGraph()` opens
 the complement in a new tab. `graphDistance(other, method)` compares this
 graph with another tab, as netrd does: `"jaccard"` (1 − shared edges over
 edges in either, nodes matched by name), `"degree"` (the Jensen-Shannon
@@ -3291,6 +3333,8 @@ joined with `+`: `edges`, `mutual`, `triangle`, `ttriple`, `ctriple`,
 `nodecov(field)`, `nodeicov`, `nodeocov`, `absdiff(field)`,
 `nodefactor(field)` and `edgecov(relation)`, and also:
 
+- `mutual(by=sex)`: each node of a mutual pair counted under its value, one
+  statistic per value (`mutual.by.sex.1`, ...), as statnet's;
 - dyad-independent: `density`, `asymmetric`, `nodemix(field)` (one term per
   pair of values, the first pair the baseline), `nodeifactor`, `nodeofactor`,
   `absdiffcat(field)`, `dyadcov(relation)` (directed: `mutual`, `utri`,
@@ -3309,7 +3353,14 @@ joined with `+`: `edges`, `mutual`, `triangle`, `ttriple`, `ctriple`,
 - two-mode networks, with `ergm(formula, bipartite=kind)` naming the field
   that says which side each node is on (the first mode is its first value):
   `b1factor`, `b2factor`, `b1cov`, `b2cov`, `b1star(k)`, `b2star(k)`,
-  `gwb1degree(decay)`, `gwb2degree(decay)`. Only ties between the modes vary.
+  `gwb1degree(decay)`, `gwb2degree(decay)`, `b1nodematch(field)` and
+  `b2nodematch(field)` (two-paths between same-valued nodes of that mode;
+  `beta=0.5` discounts each node's count, Bomiriya et al. 2014), and
+  `gwb1nsp(decay)`, `gwb2nsp(decay)` (shared partners of the pairs within a
+  mode). Only ties between the modes vary. As in statnet, `b1factor` and
+  `b2factor` take the values of their own mode's nodes, and `nodemix` crosses
+  a first-mode value with a second-mode value (`mix.grp.A.x`, `levels2=`
+  positions counted as statnet's).
 
 Factor terms (`nodefactor`, `nodeifactor`, `nodeofactor`, `nodemix`,
 `nodematch`, `b1factor`, `b2factor`) take `levels=[...]`, the values to
@@ -3325,8 +3376,10 @@ gives each value its own homophily term (`nodematch.grade.7`, ...); a value
 no tie could match (a group of one) gets −∞, as in statnet. `edgecov` takes
 a value for every pair of nodes: another graph's name (its ties, nodes
 matched by name), `edgecov(clubs, "overlap")` for one of its edge fields, an
-edge field of this graph, a matrix from `readMatrix`, or an n × n numpy
-array or list of rows in `g.nodes` order. On directed
+edge field of this graph, a matrix from `readMatrix`, a matrix whose rows
+and columns are named by node (a dict of rows, `{"a": {"b": 1.5}}`, or a
+pandas DataFrame), or an n × n numpy array or list of rows in `g.nodes`
+order. On directed
 networks `gwesp` counts transitive shared partners (statnet's OTP,
 `gwesp.OTP.fixed.0.5`). `sender` and `receiver` give every node but the first
 its own out-tie and in-tie effect, so `"edges + sender + receiver + mutual"`
@@ -3339,7 +3392,9 @@ Handcock 2006; `loglik=false` skips it). If the MCMC doesn't converge from
 the MPLE, `ergm` tries again with Hummel, Hunter & Handcock's stepping;
 `init="CD"` starts from contrastive divergence instead, `init=[...]` or
 `init={"edges": -2}` from given coefficients, `target=[...]` fits to given
-statistics instead of the network's, `maxit=` caps the iterations (with
+statistics instead of the network's (exactly when every term is
+dyad-independent; the graph may be empty, with `directed=true` if it should
+be directed), `maxit=` caps the iterations (with
 no second try) and `verbose=true` prints each one. The sampler's settings
 are statnet's: `samples=500` networks per iteration, `interval=` 1024 tie
 toggles between them and `burnin=` 16 times that before the first, and the
@@ -3440,12 +3495,17 @@ later wave and `Change(...)` on the dyads that changed. So
 is a separable model (formation and persistence fitted apart, as the older
 `tergm(formation, persistence, states)` call still does), `tergm(Form(edges),
 ...)` fits formation alone and `tergm(Cross(edges + mutual) + Change(edges),
-...)` one joint model. `offset(...)` inside an operator, with `offsetCoef=`,
-fixes a coefficient. `simulateTERGM(fit, steps=100, monitor=edges + mutual)`
+...)` one joint model. The states may come from one graph or from waves
+loaded one by one (`makeFromCSV(...)` then `saveState(...)` for each): nodes
+are matched by name, and only those in both waves of a transition count.
+`offset(...)` inside an operator, with `offsetCoef=`, fixes a coefficient. `simulateTERGM(fit, steps=100, monitor=edges + mutual)`
 runs a fit (or a formula with `coef=`) forward from the graph, saves each
 step as a state (`sim1`, ...) and returns the model's and the monitor's
 statistics per step; `ergmGOF(fit)` of a tergm fit simulates each observed
-transition again from the wave before it. `tergm(Form(edges + gwesp(0.5)) +
+transition again from the wave before it. `dissolutionCoef(25,
+deathRate=0.001)` gives the Persist(edges) coefficient for ties lasting 25
+steps on average (EpiModel's `dissolution_coefs`: crude 3.178, adjusted for
+partners leaving 3.229). `tergm(Form(edges + gwesp(0.5)) +
 Persist(offset(edges)), estimate="EGMME", targets=edges + gwesp(0.5),
 offsetCoef=[2.2])` fits one network instead (equilibrium generalized method
 of moments): the coefficients whose simulated long run matches the
@@ -3590,10 +3650,17 @@ models can still be fitted from it (Krivitsky & Morris 2017, statnet's
 ergm.ego). `egoData("egos.csv", "alters.csv", "aaties.csv")` reads the
 survey as egor does: a row per ego, a row per alter named (with its ego's
 `egoID`) and, optionally, the ties among each ego's alters (`egoID`,
-`Source`, `Target`, the alters' `alterID`s). `egoSample(50, seed=1)` takes
+`Source`, `Target`, the alters' `alterID`s). A survey kept as one wide file
+(egor's onefile_to_egor) reads with the number of alter slots in place of
+the alters: `egoData("gss.csv", 5, aaties="close", egoID="id")` takes alter
+k's fields from the columns ending in k (`age1` .. `age5`) and their ties
+from `close12`, `close13`, ... (or `close1_2`; a tie unless empty or 0).
+`egoSample(50, seed=1)` takes
 the same data from the graph (every node when no number is given), and
 `egoSample(50, replace=true, data=e)` resamples egos. `egoDegrees(e,
-by="sex")` and `egoMixing(e, "race", rowprob=true)` are the descriptives.
+by="sex")` and `egoMixing(e, "race", rowprob=true)` are the descriptives;
+`egoHomophily(e, "race")` is the odds that an ego and an alter match on a
+field over the odds that two egos paired at random do (1: no homophily).
 `makeFromEgoData(e)` replaces the graph with the ego networks side by side
 (each ego, its alters and their ties; node fields `role` and `ego`), so
 `egoStats(sex, nodes=(role == "ego"))` gives each ego's network size,
@@ -3759,7 +3826,10 @@ are mutual: if j named i, it adds i→j. `"preferential"` sends ties to the
 people named most. `"model"` fits a logistic model on the observed pairs
 (reciprocity, the target's in-degree and any `covariates=`) and draws ties
 by its probabilities. New edges carry `imputed = 1`, so `colorize(imputed)`
-shows them and `remove(imputed > 0)` takes them out; `imputations=5` keeps
+shows them and `remove(imputed > 0)` takes them out. `"symmetric"` is
+`"reconstruct"` with no ties drawn between two non-respondents;
+`"probabilistic"` keeps each reverse tie with a chance (`chance=`, by default
+the respondents' reciprocity). `imputations=5` keeps
 the ties drawn in at least half of five draws. Directed networks only.
 
 **Roles and whole-graph comparison** (ported from the karateclub library).
@@ -3820,6 +3890,15 @@ positions of structurally equivalent nodes; `rege()` scores regular
 equivalence (White & Reitz 1983), which `hierarchicalClusters("rege")`
 groups. `showDendrogram()` draws the last tree and
 `showMatrix(order="dendrogram")` the matrix in its order.
+`hierarchicalClusters("structural", weight=weight)` compares valued tie
+profiles. `structuralDistance(relation=kind, weight=weight)` measures
+structural equivalence over several relations at once (each relation's
+matrix standardized, ties sent and received side by side, Euclidean
+distance, as R's `dist` on stacked matrices) and returns a node matrix that
+`hierarchicalClusters`, `mds(matrix=)` and `clusterQuality` take.
+`hierarchicalClusters` also clusters a table of node fields
+(`hierarchicalClusters([ca1, ca2], "ward", 5)`; `"ward"` is R's ward.D2),
+and `concor(fields=[...])` splits on a table instead of tie profiles.
 
 ```python
 nCliques(2)[:3]                           # the three largest 2-cliques
@@ -3829,6 +3908,9 @@ simmelianTies().color = red
 localBridges(4).width = 4                 # span in bridge_span
 concor(splits=2)                          # 4 positions in concor_class
 hierarchicalClusters("structural", "complete", 4)
+D = structuralDistance()
+hierarchicalClusters(D, "ward", 3)
+clusterQuality(hclust_class, D)           # silhouette, Calinski-Harabasz
 showDendrogram()
 showMatrix(order="dendrogram")
 ```
@@ -3856,7 +3938,8 @@ use("main")
 
 Over time, `slidingWindow(year, width)` returns the edges whose time falls
 in each window `width` wide (`start=` opens that one window as a graph,
-repeated ties merged into one with their weights summed), and
+repeated ties merged into one with their weights summed; for dates,
+`"1y"` and `"3mo"` are calendar years and months), and
 `tieChange(a, b)` the ties formed, dissolved and kept between two saved
 states or times:
 
@@ -3882,7 +3965,10 @@ nodes or (with `bond=true`) edges. `spread(seeds, model=)` simulates an
 outbreak with the models SI, SIR, SIS (no immunity), SIRS (immunity wanes
 at rate `waning=`), SEIR (a latent stage, leaving at rate `sigma=`), cascade
 or threshold (`threshold=` a share of neighbors, or a node field giving
-each node its own, as in Watts's cascades). `duration=k` makes each infection last exactly k steps,
+each node its own, as in Watts's cascades; `exposure="count"` makes it a
+number of neighbors; on directed edges a node watches the nodes it points
+to, as netdiffuseR, while the other models pass infection along the
+arrows). `duration=k` makes each infection last exactly k steps,
 which makes SIR exactly bond percolation; each node's steps spent infected
 end up in `infected_steps`. `continuous=true` runs the SI, SIR, SIS, SIRS
 and SEIR models in continuous time instead (Gillespie's method, as igraph's
@@ -3898,7 +3984,11 @@ expected reach in `influence`. For spread that has already happened, give
 a node field with when each node took something up (a number or a date,
 empty if never): `adoptionCurve(adopted)` shows adoptions and the hazard
 per period, fits a Bass curve and tests whether exposure (the share of a
-node's contacts who had adopted) predicts adopting next.
+node's contacts who had adopted) predicts adopting next, as netdiffuseR's
+`diffreg` (from the second period; nodes without contacts have exposure 0).
+`exposure="count"` uses the number of adopted contacts, `periods="fixed"`
+a dummy per period instead of a time trend, and `covariates=[city]` adds
+node fields.
 `adoptionThresholds(adopted)` stores each adopter's exposure when it
 adopted (Valente's `threshold`) and sorts adopters into early or late and
 low or high threshold (`adopter_type`). `adoptionInfluence(adopted,
@@ -3922,12 +4012,16 @@ compartmental model of a well-mixed population ("SI", "SIS", "SIR" or
 "SEIR"), step by step: each step beta S I / N susceptibles are infected,
 gamma of the infected recover and `sigma=` of the exposed become
 infectious. It ignores the network, which makes it the baseline to compare
-`spread()` with; `population=` (1000) and `infected=` (1) set the start, and
-it returns `{"S": [...], "I": [...], ...}`, one number per step:
+`spread()` with; `population=` (1000), `infected=` (1) and `exposed=` (0,
+for SEIR) set the start, and it returns `{"S": [...], "I": [...], ...}`,
+one number per step. `stochastic=true` draws whole people each step
+(binomial infections, recoveries and onsets), a well-mixed simulation that
+needs no complete graph and can die out:
 
 ```python
 c = meanFieldEpidemic("SIR", beta=0.3, gamma=0.1, steps=100)
 max(c["I"])                               # the peak
+c = meanFieldEpidemic("SIS", beta=0.02, gamma=0.009, steps=500, population=1020, infected=20, stochastic=true)
 ```
 
 **Opinions and other states.** `voter(4)` is the voter model: every node
@@ -4440,9 +4534,13 @@ cugTest("triangle", models=["gnp", "density"], samples=100, chart=true)
   an ergm term (`"mutual"`, `"nodematch(dept)"`) or a triad type
   (`"030T"`). `models=` also takes `"gnp"` (each pair tied with the
   network's density as its chance, so the edge count varies) and, in a
-  directed network, `"man"` (U|MAN: the same dyad census); `"sbm"` and
+  directed network, `"man"` (U|MAN: the same dyad census); `"size"` (only
+  the number of nodes, every pair tied with chance 1/2, as sna's
+  `cmode="size"`); `"sbm"` and
   `"dcsbm"` with `field=` holding groups draw from a block model of them
-  (see section 7.1). `chart=true`
+  (see section 7.1). Reciprocity is arc reciprocity unless `method=` says
+  otherwise, as `reciprocity(method=)`: `cugTest("reciprocity",
+  method="dyadic.nonnull")` is sna's `grecip` default. `chart=true`
   draws each model's random values with the observed one marked; the
   table's `.draws` holds them. The table is a list of rows too:
   `for r in cugTest("transitivity"): print(r["model"], r["pGreater"])`.
@@ -4500,7 +4598,8 @@ cugTest("triangle", models=["gnp", "density"], samples=100, chart=true)
   when eta is large. Each draw is {node: 0 or 1}.
 - *Density by groups.* `blockDensity(field)` prints the density of ties within
   and between groups, beside the whole network's density, and tests whether
-  ties stay within groups more than chance allows.
+  ties stay within groups more than chance allows. `weight=` gives the mean
+  tie value per block instead (sna's `blockmodel` on a valued matrix).
 
 ```python
 makeSample("karate")
@@ -4658,7 +4757,11 @@ use(home)
   standard deviations).
 - *Correspondence analysis.* `correspondenceAnalysis(side)` maps both
   sides of a two-mode network together. Rows and columns that share ties
-  sit close. It stores `ca1` and `ca2`; `layout=true` draws them.
+  sit close. It stores `ca1` and `ca2`; `layout=true` draws them. `dims=4`
+  keeps more axes, and `details=true` returns what R's ca package reports:
+  every axis's eigenvalue (principal inertia) and share, the chi-square,
+  and each node's mass, contributions to the axes and cos2 (how well an
+  axis shows it).
 - *Local closeness.* `kCloseness(k)` is closeness within k steps,
   (r / (n − 1)) × (r / total distance) for the r nodes in reach. It takes
   `mode=` as `reachCentrality` does.
@@ -4963,7 +5066,9 @@ Leskovec et al.; BSD license), ported to Python:
   is sampled shapes what it seems to be, after Crane 2018, ch. 3).
   `edges=`, `waves=` and `targets=` size a sample by edges drawn, snowball
   waves or traceroute targets instead of nodes, `seeds=` sets the egos of
-  `"ego"` and `"star"`, and `flyback=` the walks' return chance. Where the
+  `"ego"` and `"star"`, `flyback=` the walks' return chance, and `jump=10`
+  makes a walk jump to a random node after more than 10 steps that find
+  nothing new (as many course notebooks' walks do). Where the
   chance that a node or edge is sampled is known (nodes, edges, star) it is
   stored in `inclusion`, for Horvitz-Thompson estimates. `tab=false` opens
   nothing and returns the sample's nodes and edges (`vs, es =
@@ -5012,7 +5117,8 @@ Leskovec et al.; BSD license), ported to Python:
   (`NIDSnd`, `NTDegRec`, ...), `FrPSndSnd`, two-paths, `"CovSnd(x)"`,
   `CovRec`, `CovInt`, `CovEvent` and fixed effects `FESnd`. `ordinal=False`
   uses the exact times as well (add `"intercept"` for the base rate;
-  `end=` closes the observation), `fixed={term: value}` holds a
+  `end=` closes the observation; without it the last event closes it and
+  isn't fitted, as in relevent), `fixed={term: value}` holds a
   coefficient, and the result carries AIC, AICc, BIC, the covariance
   matrix, each event's deviance residual and rank, and how often the
   likeliest pair was right (`fit["match"]`; per event, sender and receiver
@@ -5364,7 +5470,8 @@ and `rewire()` makes a degree-preserving random copy in a new tab, to check
 whether a pattern is more than chance (`degrees=false` moves edge ends at
 random instead, so degrees change). The copy becomes the current graph, so
 `rewire()` in a loop rewires the last copy each time, a chain; `use()` the
-original before each call for draws that each start from it.
+original before each call for draws that each start from it (each call
+replaces the tab of the same name, so a loop leaves one copy).
 
 `predictLinks(threshold=0.5)` keeps only pairs scoring at least 0.5
 (`count=None` for all of them). With `add=true` each added edge stores its
@@ -6197,13 +6304,19 @@ closed intervals, so at exactly a spell's end they still show it.
   `v1` in time, and `plotTransmission()` draws the last reach as a
   transmission timeline.
 - `simulateTERGM(..., ranges=true)` and `simulateEGP(..., ranges=true)`
-  write a simulated history as spells.
+  write a simulated history as spells; `spread(seeds, "SIS",
+  ranges=true)` then runs an epidemic on it, step t passing infection only
+  along the edges on at time t (EpiModel's `netsim`; for an act rate a
+  per step use `beta = 1 - (1 - p)**a`).
 - `makeFromSpells("edges.csv", "nodes.csv")` reads a spell table, a row
   per spell with onset, terminus, tail and head (networkDynamic's
-  `as.data.frame`; vertex spells with `vertex.id`); other columns become
+  `as.data.frame`; vertex spells with `vertex.id`; columns with other names
+  are taken by position, in that order); other columns become
   time-varying values. `spellTable(filename="spells.csv")` writes one.
   `makeFromWaves(["w1", "w2", "w3"])` combines saved states or files into
-  one network, wave k the spell [k, k + 1), as `networkDynamic(network.list=)`.
+  one network, wave k the spell [k, k + 1), as `networkDynamic(network.list=)`
+  (`directed=true` for wave files that don't say). `tergm(...)` and
+  `saom(...)` then read its waves without saved states.
 
 ```python
 spellDurations("nodes")          # v1 is on 1..5, v2 at 3 and over 7..9
@@ -8512,7 +8625,7 @@ node.
 - `source`: one end: a node or a node's name
 - `target`: the other end: a node or a node's name
 
-### `adoptionCurve(time, weight=None, direction=None)`
+### `adoptionCurve(time, weight=None, direction=None, exposure='share', periods='trend', covariates=None)`
 
 Follow an innovation through the network. Returns a table with a
 row per period (each distinct adoption time): adopters, cumulative,
@@ -8522,13 +8635,19 @@ who had already adopted, among those at risk). Prints a Bass fit
 (p: adopting on one's own, q: by imitation) and a discrete-time
 logistic regression of adopting in a period on exposure at its start,
 with a linear time trend, among those at risk: is exposure tied to
-adopting beyond the general rise over time?
+adopting beyond the general rise over time? As netdiffuseR's
+diffreg, the regression starts at the second period (the first has
+no earlier adopters to be exposed to) and nodes without contacts
+are in it with exposure 0.
 
 **Arguments**
 
 - `time`: node field with when each node took the innovation up (a number or a date; empty: never)
 - `weight`: edge field that weighs each contact (default: all count the same)
 - `direction`: on directed ties, which nodes count as contacts: "out" (the nodes it points to, the default), "in" (those pointing to it) or "both"; on undirected ties, all neighbours
+- `exposure`: in the regression: "share" of contacts who had adopted (the default) or "count", their number (total weight), as netdiffuseR's exposure(normalized=FALSE)
+- `periods`: in the regression: "trend" (a linear time trend, the default) or "fixed" (a dummy for each period: period fixed effects, as factor(per))
+- `covariates`: node fields to add to the regression (numbers), e.g. [city]
 
 Example: adoptionCurve(adopted)
 
@@ -9094,7 +9213,7 @@ the triangles of one side's projection, with the nodes each pair shares
 
 - `field`: node field with two values saying which side each node is on, e.g. kind (default: found by two-coloring the graph)
 
-### `blockDensity(field, permutations=1000, seed=0)`
+### `blockDensity(field, permutations=1000, seed=0, weight=None)`
 
 Print the density of ties within and between the groups of a node
 field (the share of possible ties present; the diagonal is within each
@@ -9103,13 +9222,15 @@ whether ties stay within groups: the difference between the density
 within groups and between them, against shuffling the field's values
 among the nodes. Returns {"density": {value: {value: d}}, "expected",
 "within", "between", "difference", "nullMean", "range95", "p",
-"permutations"}.
+"permutations"}. With weight, each "density" is the mean tie value over
+the possible pairs (sna's blockmodel on a valued matrix).
 
 **Arguments**
 
 - `field`: the node field whose values are the groups
 - `permutations`: how many shuffles for the p-value; 0 gives the densities only, with no test
 - `seed`: random seed, for repeatable results
+- `weight`: an edge field of tie values (parallel edges add up); default: each tie counts 1
 
 Example: blockDensity(party, permutations=0)
 
@@ -9889,19 +10010,21 @@ pattern). Direction is ignored.
 
 Example: corePeriphery(method="search").fit
 
-### `correspondenceAnalysis(field, rows=None, weight=None, name='ca', layout=False)`
+### `correspondenceAnalysis(field, rows=None, weight=None, name='ca', layout=False, dims=2, details=False)`
 
 Places both sides of a two-mode network on the same map (Greenacre 1984;
 ORA's Correspondence Analysis): rows and columns (the other side) that
 share ties sit close together, and the first axis is the strongest
 pattern in who goes with what. It is the SVD of the standardized
-residuals of the row x column table. Coordinates go in <name>1 and
-<name>2 (nodes with no ties get none). Prints each axis's share of the
-inertia (how much of the pattern it shows) and returns the two fields.
+residuals of the row x column table. Coordinates (principal) go in
+<name>1, <name>2, ... (nodes with no ties get none). Prints each axis's
+share of the inertia (how much of the pattern it shows) and returns the
+fields; with details=true returns a dict as R's ca package reports it.
 
 ```
 correspondenceAnalysis(kind)
 correspondenceAnalysis(kind, layout=true)    # also draw it
+correspondenceAnalysis(kind, dims=4, details=true)
 ```
 
 **Arguments**
@@ -9910,7 +10033,9 @@ correspondenceAnalysis(kind, layout=true)    # also draw it
 - `rows`: the value of field that marks the row side (default: its first value)
 - `weight`: an edge field that counts ties by weight (default: each tie 1)
 - `name`: the prefix of the coordinate fields (default ca: ca1, ca2)
-- `layout`: true also places the nodes at their coordinates
+- `layout`: true also places the nodes at their coordinates (the first two)
+- `dims`: how many axes to keep (default 2)
+- `details`: true returns {"fields", "eigenvalues" (every axis's principal inertia), "shares", "inertia" (their total), "chisq" (the table's chi-square, total x inertia), "df", "mass" ({node: share of the ties}), "contributions" ({node: [share of each kept axis's inertia]}), "cos2" ({node: [share of the node's inertia on each kept axis]})}
 
 ### `countPattern(pattern, at=None, name='pattern_count', without=None, **conditions)`
 
@@ -9944,7 +10069,7 @@ random node. Directions are ignored; the graph must be connected.
 
 Example: coverTime(runs=30)
 
-### `cugTest(measure, models=('density', 'degrees'), field=None, samples=200, seed=0, chart=False)`
+### `cugTest(measure, models=('density', 'degrees'), field=None, samples=200, seed=0, chart=False, method=None)`
 
 A conditional uniform graph (CUG) test: is a statistic of this
 network unusual for random networks that share some of its features?
@@ -9957,11 +10082,12 @@ random networks' values ({model: [...]}) for a chart of your own.
 **Arguments**
 
 - `measure`: "transitivity", "clustering" (average local; both follow direction in a directed network, as transitivity(directed=true) and averageClustering( directed=true)), "centralization" (of degree, as centralization(degree)), "reciprocity", "degreeAssortativity", "averagePathLength" and "diameter" (over pairs that can reach each other), "components", or with field: "eiIndex" and "assortativity" (the nodes keep their values, the edges move). A count works too: an ergm term ("mutual", "triangle", "nodematch(gender)", "kstar(2)") or, directed, a triad type ("030T", "300"). Or a function: it gets a networkx graph and returns a number
-- `models`: which random networks to compare with, each on the same nodes: "density" (the same number of edges, placed at random, G(n, m)), "gnp" (each pair tied with the network's density as its chance, G(n, p): the edge count varies), "degrees" (every node keeps its degree, edges rewired by swaps) and, directed, "man" (the same dyad census, U|MAN: as many mutual, one-way and empty pairs, placed at random); and "sbm" and "dcsbm", a posterior predictive check of a block model fitted to the partition in field= (e.g. sbmClusters' sbm_class): every pair of groups keeps its number of edges and, with "dcsbm", every node its degree ("sbm" draws that many distinct pairs; "dcsbm" swaps the observed edges' ends between edges joining the same two groups, so every replicate is simple)
+- `models`: which random networks to compare with, each on the same nodes: "density" (the same number of edges, placed at random, G(n, m)), "gnp" (each pair tied with the network's density as its chance, G(n, p): the edge count varies), "degrees" (every node keeps its degree, edges rewired by swaps) and, directed, "man" (the same dyad census, U|MAN: as many mutual, one-way and empty pairs, placed at random); "size" (only the number of nodes: every pair tied with chance 1/2, as sna's cmode="size"); and "sbm" and "dcsbm", a posterior predictive check of a block model fitted to the partition in field= (e.g. sbmClusters' sbm_class): every pair of groups keeps its number of edges and, with "dcsbm", every node its degree ("sbm" draws that many distinct pairs; "dcsbm" swaps the observed edges' ends between edges joining the same two groups, so every replicate is simple)
 - `field`: the node field for "eiIndex" and "assortativity", and the groups for "sbm" and "dcsbm"
 - `samples`: random networks drawn per model
 - `seed`: random seed, for repeatable results
 - `chart`: true draws a histogram per model with the observed value marked
+- `method`: for "reciprocity": as reciprocity(method=), "arc" (default), "dyad", or sna's "dyadic", "dyadic.nonnull" (grecip's default), "edgewise", "edgewise.lrr", "correlation"
 
 Example: cugTest("mutual", models=["gnp", "density"], chart=true)
 
@@ -10163,6 +10289,25 @@ is ignored. bestAttack() compares the methods.
 - `name`: the node field for the order of removal (default attack_order)
 - `show`: true prints the result and draws the chart
 
+### `dissolutionCoef(duration, deathRate=0)`
+
+The Persist(edges) coefficient that makes ties last `duration`
+steps on average, as EpiModel's dissolution_coefs(~offset(edges)):
+a tie survives a step with chance 1 - 1/duration, so its coefficient
+is log(duration - 1) (crude). With deathRate, each partner also
+leaves with that chance per step, so the tie itself must last
+longer: chance (1 - 1/duration) / (1 - deathRate)^2 (adjusted).
+Subtract it from the formation coefficient of edges fitted on a
+cross-section (EpiModel's edges-dissolution approximation). Returns
+{"crude": ..., "adjusted": ...}.
+
+**Arguments**
+
+- `duration`: the mean length of a tie, in steps (above 1)
+- `deathRate`: the chance per step that a node leaves (default 0)
+
+Example: dissolutionCoef(25, deathRate=0.001)
+
 ### `distance(source, target)`
 
 The straight-line distance between two nodes' positions on screen.
@@ -10332,13 +10477,21 @@ with it. Returns the field.
 Ego data from survey tables, as egor() reads them: one row per
 ego, one row per alter an ego named (with that ego's id), and
 optionally the ties among each ego's alters. Columns other than
-the ids are fields. ergmEgo fits an ERGM to the result.
+the ids are fields. ergmEgo fits an ERGM to the result. With alters
+a number, egos is one wide file instead (egor's onefile_to_egor): a
+row per ego, alter k's fields in columns ending in k (age1 .. age5
+give the alters' age), and aaties the prefix of the alter-alter tie
+columns (close12, close13, ... or close1_2: a tie unless empty or 0).
+
+```
+e = egoData("gss.csv", 5, aaties="close", egoID="id")
+```
 
 **Arguments**
 
 - `egos`: the egos: a CSV file's path or a list of rows ({column: value})
-- `alters`: the alters, one row each, as egos
-- `aaties`: the ties among an ego's alters: ego id, and the two alters' ids (needed for triangle, esp, gwesp)
+- `alters`: the alters, one row each, as egos; or how many alter slots the wide file egos has
+- `aaties`: the ties among an ego's alters: ego id, and the two alters' ids (needed for triangle, esp, gwesp); for a wide file, the tie columns' prefix
 - `egoID`: the column holding the ego's id (in all three)
 - `alterID`: the alters' column of their ids (used by aaties)
 - `source`: aaties' column of the first alter
@@ -10359,6 +10512,23 @@ as egor's degreedist. Returns a table: a row per degree.
 - `prob`: true gives proportions (of each column's egos)
 
 Example: egoDegrees(e, by="sex")
+
+### `egoHomophily(data, field)`
+
+How much more often egos name alters like themselves than chance
+would give: the odds that an ego-alter pair matches on field, over the
+odds that two egos paired at random (every ego with every other) match.
+1 is no homophily; 2 means matching is twice as likely in the odds.
+Pairs with a value missing are left out. Returns {"oddsRatio",
+"observed" (share of ego-alter pairs that match), "chance" (share of
+random pairs that match)}.
+
+**Arguments**
+
+- `data`: ego data (egoSample or egoData)
+- `field`: a field of egos and alters
+
+Example: egoHomophily(e, "race")
 
 ### `egoMixing(data, field, rowprob=False, show=True)`
 
@@ -10498,7 +10668,7 @@ over all sets tested). Returns all rows as dicts, best first.
 - `smallest`: skip sets with fewer background members than this
 - `show`: false prints nothing (just returns the rows)
 
-### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=None, verbose=False, loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600, engine='auto')`
+### `ergm(formula, estimate=None, samples=500, interval=None, burnin=None, seed=0, bipartite=None, constraints=None, offsetCoef=None, missing=None, init=None, target=None, maxit=None, verbose=False, loglik=True, response=None, reference=None, layers=None, networks=None, timeout=600, engine='auto', directed=None)`
 
 Fits an exponential random graph model to the graph: how likely each
 tie is given the rest of the network and the nodes' fields. A positive
@@ -10526,7 +10696,7 @@ others; see the manual), up to 3000 nodes.
 - `offsetCoef`: the coefficients of the offset(...) terms, in order: a number or a list; -inf forbids the statistic (no network has more than the least possible), inf forces it
 - `missing`: the ties nobody observed (statnet's NA edges): an edge field, whose edges with the value true or no value mark their pair of nodes unobserved (they aren't ties), or nodes whose ties are unknown (directed: the ties they send). The MPLE leaves those dyads out and the MLE samples them (Handcock & Gile 2010)
 - `init`: where the MCMC starts: "MPLE" (default), "CD" (contrastive divergence), or the starting coefficients (a list in the fit's order, or {"edges": -2})
-- `target`: fit to these statistics instead of the network's: one per statistic (a list) or {"edges": 40}
+- `target`: fit to these statistics instead of the network's: one per statistic (a list) or {"edges": 40}; exact when every term is dyad-independent. The graph may be empty (then say directed=true if it is)
 - `maxit`: the most MCMC iterations; by default 20, and if they don't converge from the MPLE, up to 30 more with Hummel, Hunter & Handcock's (2012) stepping
 - `verbose`: true prints a line per MCMC iteration
 - `loglik`: false skips the log-likelihood (AIC, BIC) of a fit by MCMC, which takes 16 more samples (bridge sampling)
@@ -10536,6 +10706,7 @@ others; see the manual), up to 3000 nodes.
 - `networks`: a model of several networks (Krivitsky, Coletti & Hens 2023; ergm.multi's Networks): the node field saying which network each node is in (no ties between networks). N(terms) sums the terms over the networks (one pooled coefficient); N(terms, ~lm) makes the coefficients depend on network covariates, an R-style formula of n (the network's size) and node fields with one value per network: N(edges, ~log(n)), N(edges, ~I(n <= 20) + region), N(mutual, ~0 + factor(network)) (one coefficient per network). ergmGOF(fit) checks each network (statnet's gofN)
 - `timeout`: the most seconds the fit may take (default 600; None: no limit): a fit that hasn't converged by then stops with an error. A model whose simulated networks fill up (or empty out) stops sooner, with a message saying it looks degenerate
 - `engine`: the MCMC sampler: "auto" (default) the compiled one when every term has a compiled version, else Python's; "python" always Python's; "kernel" the compiled one or an error saying why not
+- `directed`: true or false: whether the network is directed (default: directed if any edge is), e.g. for an empty graph and target=
 
 Example: ergm("edges + nodematch(dept) + gwesp(0.5)", constraints="bd(maxout=5)")
 
@@ -11171,6 +11342,19 @@ species (higher = more robust). The graph isn't changed. Returns
 - `seed`: random seed for the "random" order
 - `show`: false skips the plot and the printed R50 values
 
+### `fieldCorrelations(fields)`
+
+Pearson correlations between numeric node fields, every pair (R's
+cor() on a table of node measures, such as several centralities).
+Nodes missing a value in any field are left out. Prints the table and
+returns {field: {field: r}} (None where a field doesn't vary).
+
+**Arguments**
+
+- `fields`: the node fields, e.g. [degree, betweenness, closeness]
+
+Example: fieldCorrelations([indegree, outdegree, betweenness, pagerank])
+
 ### `financialContagion(model='egj', exposure='weight', value=None, shock=None, threshold=0.9, integration=None, failureCost=0.5, name='failed_wave', show=True)`
 
 Follows a cascade of failures through a network of financial claims.
@@ -11799,7 +11983,7 @@ immediateImpact(3, trials=50)      # 3 random nodes, averaged over 50 draws
 - `seed`: for a number: random seed
 - `perNode`: true also stores, per remaining node, the change in degree and betweenness in impact_degree and impact_betweenness
 
-### `imputeTies(missing=None, respondent='respondent', method='reconstruct', covariates=None, imputations=1, seed=0, name='imputed')`
+### `imputeTies(missing=None, respondent='respondent', method='reconstruct', covariates=None, imputations=1, seed=0, name='imputed', chance=None)`
 
 imputeTies() fills in the outgoing ties of non-respondents in a
 directed network: people who were named by others but never filled in
@@ -11812,11 +11996,12 @@ new edges; one undo step.
 
 - `missing`: the non-respondents, a node or list of nodes (default: the nodes whose respondent field is false)
 - `respondent`: the node field that is true for people who answered
-- `method`: "reconstruct" adds i -> j wherever j named i, on the idea that ties are mostly mutual; ties between two non-respondents are drawn at the observed density. "preferential" draws ties to popular people: j is picked with chance proportional to its in-degree + 1, about as many ties per person as the respondents report. "model" fits a logistic model on the dyads that were observed, tie ~ reciprocity + log(1 + target's in-degree) (+ covariates), prints its coefficients and draws ties by its probabilities (Huisman 2009; Krause, Huisman and Snijders 2018)
+- `method`: "reconstruct" adds i -> j wherever j named i, on the idea that ties are mostly mutual; ties between two non-respondents are drawn at the observed density. "symmetric" is the same with no ties between two non-respondents. "probabilistic" keeps each such reverse tie with a chance (chance=, default the respondents' reciprocity), none between two non-respondents. "preferential" draws ties to popular people: j is picked with chance proportional to its in-degree + 1, about as many ties per person as the respondents report. "model" fits a logistic model on the dyads that were observed, tie ~ reciprocity + log(1 + target's in-degree) (+ covariates), prints its coefficients and draws ties by its probabilities (Huisman 2009; Krause, Huisman and Snijders 2018)
 - `covariates`: for method="model", node fields to add to the model: same value for text, absolute difference for numbers
 - `imputations`: how many times to draw: with more than 1, keeps the ties drawn in at least half of them, with the name field the share of draws that had the tie
 - `seed`: random seed, to fix the draws
 - `name`: the edge field set to 1 on new edges and 0 on observed ones, so colorize(imputed) shows them and remove(imputed > 0) takes them out
+- `chance`: for method="probabilistic", the chance each reverse tie is kept (default: the share of ties among respondents that are returned, as reciprocity())
 
 Example: imputeTies(method="model", covariates=[dept])
 
@@ -12675,12 +12860,13 @@ one name is a node without edges here). Compressed files (.gz, .bz2,
 
 **Arguments**
 
-- `filename`: path of the adjacency list (.adjlist, .txt, ...)
+- `filename`: path of the adjacency list (.adjlist, .txt, ...), or a dict of lists ({node: [its neighbours]}) or a list of lists (each a node, then its neighbours)
 - `directed`: true makes the edges directed, from each line's first node
 - `comments`: text that starts a comment, to the end of the line
 - `delimiter`: text between the names (default: spaces or tabs)
 
 Example: makeFromAdjList("friends.adjlist")
+Example: makeFromAdjList({0: [1, 2], 1: [2], 3: []})
 
 ### `makeFromBibTeX(filename, mode='coauthor')`
 
@@ -12744,7 +12930,7 @@ modules.
 
 Example: makeFromCoexpression("expression.csv")
 
-### `makeFromCSV(filename, nodes=None, directed=False, source=None, target=None, interaction=None, weight=None, header=True, id=None)`
+### `makeFromCSV(filename, nodes=None, directed=None, source=None, target=None, interaction=None, weight=None, header=True, id=None, delimiter=None)`
 
 Replace the graph with a spreadsheet table as Gephi reads it: an
 edge table (Source, Target[, Type, Weight, Label, ...]), an adjacency
@@ -12762,19 +12948,21 @@ skipped.
 
 - `filename`: path of the CSV/TSV file (an .xlsx is passed to makeFromExcel); a SAS transport file (.xpt) is read as a table too, with N1/N2, from/to or ego/alter as its first two columns taken as source and target
 - `nodes`: path of a node table (Id[, Label, ...]) to read too
-- `directed`: true makes edges without a Type column directed; false (the default) leaves them undirected
+- `directed`: true makes edges without a Type column directed; false leaves them undirected (the default, but an adjacency matrix that isn't symmetric is directed unless directed=false). "NA" cells of a matrix are no tie; a node whose row is all NA gets respondent = false (for imputeTies)
 - `source`: column holding each edge's source, by header or number from 0
 - `target`: column holding each edge's target, as for source
 - `interaction`: column holding the type of interaction (stored in the edge field `interaction`)
 - `weight`: column holding the edge weight
 - `header`: false reads a table without a header row, edge or node table (columns col0, col1, ... numbered as source=0, target=1 pick them; a node table's names in col0 unless id= says otherwise)
 - `id`: in a node table, the column (header or number) that holds the nodes' names; "Tri-R Pueblo" also matches the node Tri_R_Pueblo; "row": row 1 is node 1, row 2 node 2, ... (when the edges number the table's rows)
+- `delimiter`: what separates the file's columns, when guessing goes wrong: " " (spaces, as R's write.table and pandas' sep=" " write), "      ", ";", "|", ...
 
 Example: makeFromCSV("edges.csv", "nodes.csv")
 Example: makeFromCSV("ppi.tsv", source="gene_a", target="gene_b", interaction="type")
 Example: makeFromCSV("sites.csv", id="Site")
 Example: makeFromCSV("nodes.xpt", id="NID")
 Example: makeFromCSV("s_nodes.xpt", id="row")
+Example: makeFromCSV("languages.txt", source="Meaning", target="Word", delimiter=" ")
 
 ### `makeFromDIMACS(filename, directed=True)`
 
@@ -12823,12 +13011,13 @@ them as networkx does, the last line winning.
 
 **Arguments**
 
-- `filename`: path of the edge list (.edges, .edgelist, .txt, ...)
+- `filename`: path of the edge list (.edges, .edgelist, .txt, ...), or the edges themselves: a list of (source, target) or (source, target, weight or data dict)
 - `directed`: true makes the edges directed
 - `comments`: text that starts a comment, to the end of the line
-- `delimiter`: text between the columns (default: spaces or tabs)
+- `delimiter`: text between the columns (default: spaces or tabs; commas when no line has a space or tab between names)
 
 Example: makeFromEdgeList("openflights_usa.edges.gz")
+Example: makeFromEdgeList([(0, 1), (1, 2), (2, 0)])
 Example: makeFromEdgeList("email-Enron.edges.gz", directed=true)
 
 ### `makeFromEgoData(data)`
@@ -13013,10 +13202,13 @@ Reads a square table of numbers (comma, tab or space separated) as
 an adjacency matrix, replacing the current graph: the number in row
 i, column j is the weight of the edge from node i to node j. A first
 row and/or first column of names labels the nodes (otherwise n1, n2,
-...). The diagonal is ignored. (makeFromCSV also reads a matrix whose
+...); R's write.csv matrix (a blank corner, the names across and
+down) works too. The diagonal is ignored. "NA" cells are no tie, and
+a node whose row is all NA gets respondent = false (for imputeTies). (makeFromCSV also reads a matrix whose
 top-left cell is empty and whose first row and column hold the
-names.) A matrix in memory works too: a list of rows, a numpy array or
-adjacencyMatrix()'s result (which brings its node names).
+names.) A matrix in memory works too: a list of rows or a numpy array
+(nodes 0, 1, ..., as networkx names them), or adjacencyMatrix()'s
+result (which brings its node names).
 
 **Arguments**
 
@@ -13784,7 +13976,7 @@ nodes and edges.
 
 Example: maxBiclique(kind)
 
-### `meanFieldEpidemic(model='SIR', beta=0.3, gamma=0.1, sigma=0.5, steps=100, population=1000, infected=1, show=True)`
+### `meanFieldEpidemic(model='SIR', beta=0.3, gamma=0.1, sigma=0.5, steps=100, population=1000, infected=1, show=True, exposed=0, stochastic=False, seed=0)`
 
 Runs the deterministic (mean-field) compartmental model of a
 well-mixed population, one step at a time: everyone meets everyone,
@@ -13792,7 +13984,11 @@ so each step S*I/N times beta susceptibles are infected, gamma of the
 infected recover and sigma of the exposed become infectious. It
 ignores the network (compare spread() on one) and has no chance in
 it. Charts the compartments and returns them: {"S": [...], "I":
-[...], ...}, one number per step from step 0.
+[...], ...}, one number per step from step 0. stochastic=true draws
+whole people instead: each step the new infections are binomial(S,
+beta*I/N), the recoveries binomial(I, gamma) and the onsets
+binomial(E, sigma), so small outbreaks can die out (a well-mixed
+population without building a complete graph for spread()).
 
 **Arguments**
 
@@ -13804,6 +14000,9 @@ it. Charts the compartments and returns them: {"S": [...], "I":
 - `population`: N, the number of people
 - `infected`: how many are infected at the start
 - `show`: false skips the chart
+- `exposed`: for "SEIR": how many are exposed at the start
+- `stochastic`: true draws binomial numbers of people each step (see above); false gives the expected values
+- `seed`: random seed for stochastic=true
 
 Example: c = meanFieldEpidemic("SIR", beta=0.3, gamma=0.1); max(c["I"])
 
@@ -14352,11 +14551,21 @@ papers) and {"F", "nullMean", "range95", "p", "permutations"}.
 
 Example: nodeAnova(betweenness, dept)
 
-### `nodeConnectivity()`
+### `nodeConnectivity(source=None, target=None)`
 
 The fewest nodes whose removal disconnects the graph (R's
 vertex_connectivity; 0 if it is already disconnected, n - 1 for a
-complete graph). Follows edge direction when there is any.
+complete graph). Follows edge direction when there is any. With two
+nodes: the most paths from source to target that share no node
+but the ends (R's vertex_disjoint_paths; a direct edge counts as one
+path). maxFlow counts edge-disjoint paths instead.
+
+**Arguments**
+
+- `source`: a node: count paths from it (give target too)
+- `target`: the node the paths end at
+
+Example: nodeConnectivity(v1, v9)
 
 ### `nodeData(*args)`
 
@@ -14603,7 +14812,7 @@ oraStats(dag_level)
 
 - `level`: a numeric node field (dagLevel() makes one) or a root node (levels = distance from it): also gives lateral links, the share of ties between two nodes on the same level (default: none)
 
-### `outbreaks(runs=200, seeds=1, model='SIR', beta=0.3, gamma=0.1, threshold=0.5, immune=None, weight=None, steps=1000, large=0.1, seed=0, name='risk', show=True, waning=0.05, sigma=0.5, duration=None, continuous=False, curves=False)`
+### `outbreaks(runs=200, seeds=1, model='SIR', beta=0.3, gamma=0.1, threshold=0.5, immune=None, weight=None, steps=1000, large=0.1, seed=0, name='risk', show=True, waning=0.05, sigma=0.5, duration=None, continuous=False, curves=False, exposure='share')`
 
 Repeats spread() many times, because one simulated outbreak is an
 anecdote. Charts the final sizes (hover a bar to see where those
@@ -14631,6 +14840,7 @@ runs reaching more than `large` of the nodes; with curves=true also
 - `duration`: make every infection last exactly this many steps instead of recovering with chance gamma (default: use gamma)
 - `continuous`: true runs in continuous time, as spread(continuous=true): beta, gamma, sigma and waning are rates and steps is the latest time
 - `curves`: true charts the median number infected over time across the runs, with the 10% and 90% quantiles dashed (igraph's plot of sir), instead of the sizes; they are in .curves: time, median, low, high
+- `exposure`: for "threshold": "share" (default) or "count", as in spread
 
 Example: outbreaks(500)
 
@@ -14765,7 +14975,7 @@ handle up to 1000 nodes.
 - `distances`: false treats weights as similarities (stronger = closer, taken as distance 1/w; 0 = no tie, never kept); true treats them as distances
 - `name`: the true/false edge field marking kept edges
 
-### `paths(source, target=None, length=None, via=None, avoid=None, direction='both', k=None, weight=None, limit=1000)`
+### `paths(source, target=None, length=None, via=None, avoid=None, direction='out', k=None, weight=None, limit=1000)`
 
 Finds paths between nodes or sets of nodes, as Cypher's variable-length
 patterns and Gremlin's repeat() do. Between two sets, the shortest are
@@ -14787,7 +14997,7 @@ paths(v1, v40, k=5)                     the 5 shortest (k shortest paths)
 - `length`: a number of edges, or (shortest, longest), e.g. (2, 4): every simple path of that length (default: the shortest paths)
 - `via`: only use these edges: a set (freq > 50) or a function of the edge
 - `avoid`: keep these nodes off the path's inside (dept == 'dept1')
-- `direction`: "both", or "out" to follow directed edges forward only (undirected edges always count)
+- `direction`: "out" follows directed edges forward only (as networkx; undirected edges always count), "both" either way
 - `k`: return the k shortest paths
 - `weight`: an edge field read as each edge's length, for the shortest and k shortest (default: each edge 1)
 - `limit`: the most paths to return (default 1000)
@@ -15347,7 +15557,7 @@ graph's node order, sender then receiver, counts, as relevent).
 - `ordinal`: true (the default) uses only the order of events; false also uses the waiting times between them (add the "intercept" term for the base rate)
 - `fixed`: {term: coefficient} for terms held at a value instead of fitted
 - `start`: with ordinal=false, when observation began (default: 0, or the first event when times are dates)
-- `end`: with ordinal=false, when observation ended (default: the last event)
+- `end`: with ordinal=false, when observation ended (default: the last event's time, and that event only ends observation, as relevent: it is not fitted)
 - `nodes`: who could send or receive: "all" for every node of the graph, as R's rem.dyad(n=), or a list of nodes; default: those in some event
 - `method`: "ml" (default) maximum likelihood; "bpm" the posterior mode under relevent's default prior (its fit.method="BPM": a t with location 0, scale 100 and 4 degrees of freedom on each coefficient), which keeps estimates finite when a term separates the events perfectly
 
@@ -15412,13 +15622,16 @@ removeDensityMap() takes away the density map (densityMap()).
 
 Remove (and return) nodes with no edges other than self loops.
 
-### `removeEdge(e)`
+### `removeEdge(e, b=None)`
 
-Remove one edge.
+Remove one edge, a set of edges, or the edges joining two nodes.
 
 **Arguments**
 
-- `e`: the edge to remove
+- `e`: the edge to remove, a set of edges (edgeBetween(a, b)), or with b a node (or name)
+- `b`: the other node: removes every edge joining e and b
+
+Example: removeEdge("Alice", "Bob")
 
 ### `removeExtension(name, confirm=False)`
 
@@ -15667,7 +15880,7 @@ in/out degree.
 - `seed`: random seed for the factorization
 - `name`: the node field for the main role, and the prefix of the share fields (default rolx)
 
-### `sampleGraph(n=None, method='forestfire', seed=0, name=None, seeds=None, edges=None, waves=None, targets=None, flyback=0.15, tab=True)`
+### `sampleGraph(n=None, method='forestfire', seed=0, name=None, seeds=None, edges=None, waves=None, targets=None, flyback=0.15, tab=True, jump=None)`
 
 Opens a sample of the current graph in a new tab (keeping fields,
 positions and look; use() goes back) and shows how it compares with the
@@ -15735,10 +15948,11 @@ Horvitz-Thompson estimates (sum 1 / inclusion over the sample):
 - `targets`: for "traceroute": how many targets, each reached from every source (n is then not needed)
 - `flyback`: for "randomwalk" and "metropolis": the chance per step of going back to the start
 - `tab`: false returns the sample instead of opening it in a tab
+- `jump`: for "randomwalk" and "metropolis": after more than this many steps in a row that reach no new node and walk no new edge, jump to a random node (as the class notebooks' walks, with 10; default: only after 100 x n such steps, when it starts afresh)
 
 Example: sampleGraph(100)
 
-### `saom(formula, waves=None, seed=0, start=None, phase3=1000, engine='auto', missing=None, structural=None, group=None, net=None, bipartite=None, method='mom', mult=5, prior=10, random=None, composition=1, impute=None, changing=None)`
+### `saom(formula, waves=None, seed=0, start=None, phase3=1000, engine='auto', missing=None, structural=None, group=None, net=None, bipartite=None, method='mom', mult=5, prior=10, random=None, composition=1, impute=None, changing=None, maxDegree=None)`
 
 Fits a stochastic actor-oriented model to panel network data, as
 RSiena's siena07: between waves, actors get chances to change one
@@ -15842,6 +16056,7 @@ avAlt, indeg, outdeg and effFrom(v).
 - `composition`: how joiners' and leavers' ties count, as RSiena's sienaCompositionChange option: 1 (default) 0 before joining and a leaver's last ties carried forward, both counted in the moments; 2 as 1, but a leaver's ties after leaving are missing; 3 every absent actor's ties are missing; 4 absent actors stay in the network, their ties structural zeros at the waves they're absent from
 - `impute`: {field: other field}: a covariate's missing values (None) are simulated with the other field's values instead of the mean (RSiena's imputationValues); either way they stay out of the moment equations
 - `changing`: node fields whose values change: each period reads the values of the wave it starts from (RSiena's varCovar; centered over those waves); others take each actor's first wave (coCovar)
+- `maxDegree`: the most ties out an actor may have in the (first) network, as RSiena's MaxDegree: at that many, an actor can only drop ties (the waves must keep to it)
 
 Example: s = saom(outdegree + recip + transTrip + cycle3, waves=["w1", "w2", "w3"])
 
@@ -15905,6 +16120,26 @@ Example: saomGOF(s, chart=true)
 saomGOF(s, "indegree", join=false)
 saomGOF(s2, network=advice)
 ```
+
+### `saomInfluence(fit, behaviour=None, levels=None)`
+
+The influence table of a saom(...) fit with a Behaviour, as
+RSiena's influenceTable: how much an actor's behaviour objective
+function gains from each value of its own behaviour (columns),
+when all its alters have one value (rows: for avAlt and avSim, the
+alters' average; totSim counts one alter). It sums the linear,
+quad, avAlt, avSim and totSim effects. In each row,
+the column with the highest value is where influence pulls an
+actor whose alters are there. Returns a table: alter, then a
+column per ego value.
+
+**Arguments**
+
+- `fit`: a saom(...) fit with a Behaviour
+- `behaviour`: which Behaviour (its field name; default the first)
+- `levels`: the values to tabulate (default: from the lowest observed value to the highest, in steps of 1)
+
+Example: saomInfluence(fit)
 
 ### `saomMeta(fits, bound=10)`
 
@@ -16770,10 +17005,12 @@ components; the second smallest is the algebraic connectivity.
 
 Example: vals, vecs = spectrum(weight=weight, vectors=true)
 
-### `spread(seeds, model='SIR', beta=0.3, gamma=0.1, threshold=0.5, steps=100, seed=0, show=True, immune=None, weight=None, waning=0.05, sigma=0.5, duration=None, continuous=False)`
+### `spread(seeds, model='SIR', beta=0.3, gamma=0.1, threshold=0.5, steps=100, seed=0, show=True, immune=None, weight=None, waning=0.05, sigma=0.5, duration=None, continuous=False, exposure='share', ranges=False)`
 
 Simulates something spreading from the seed nodes, one step at a
-time. Directed edges are followed in their direction. Stores
+time. Directed edges are followed in their direction, except by
+"threshold": there a -> b means a names b, so b exposes a (as
+netdiffuseR). Stores
 `infected_at` (the step a node was reached; -1 = never), `state`
 (S, E, I, R or V at the end), `infected_steps` (steps spent
 infected, e.g. for SIS prevalence by degree) and `infected_by` (the
@@ -16800,6 +17037,8 @@ many times.
 - `sigma`: for "SEIR": the chance per step that an exposed node becomes infectious
 - `duration`: every infection lasts exactly this many steps instead of recovering with chance gamma; SIR is then exactly bond percolation with transmissibility T = 1 - (1 - beta)**k for duration k (default: recover with chance gamma)
 - `continuous`: true runs in continuous time (Gillespie's method, as igraph's sir): beta, gamma, sigma and waning are rates per unit of time, steps is the latest time, and infected_at and infected_steps hold times. For SI, SIR, SIS, SIRS and SEIR, without duration=
+- `exposure`: for "threshold": "share" (default: threshold is a fraction of neighbors) or "count" (threshold is a number of active neighbors, as netdiffuseR's exposure(normalized=FALSE))
+- `ranges`: true: the edges' ranges (spells [onset, terminus), as simulateTERGM(ranges=true) or makeFromSpells write them) say when each contact happens: step t passes it only along edges on at time t, an epidemic on a changing network (EpiModel's netsim; an act rate a per step is beta = 1 - (1 - p)**a for a chance p per act). Edges without ranges are always on. Not for "threshold" or continuous=true
 
 Models:
 
@@ -16817,7 +17056,8 @@ Models:
 "cascade"    independent cascade: a newly active node gets one chance
              (probability beta) to activate each neighbor
 "threshold"  a node becomes active when at least `threshold` of its
-             neighbors are (complex contagion: ideas, adoption)
+             neighbors are (complex contagion: ideas, adoption);
+             on directed edges, of the nodes it points to
 ```
 
 
@@ -17681,7 +17921,7 @@ shown.
 
 Example: averagePathLength(samples=300)
 
-### `degreeDistribution(field='degree', cumulative=False, bins=None)`
+### `degreeDistribution(field='degree', cumulative=False, bins=None, linear=False)`
 
 The share of nodes with each degree, as a list: p[k] for k = 0 up
 to the largest degree (R's degree_distribution; plotFrequency draws
@@ -17691,7 +17931,8 @@ it). A self-loop adds 2 to the degree, as in R.
 
 - `field`: a node field of whole numbers: degree, indegree, outdegree or your own
 - `cumulative`: true gives the share with at least k instead
-- `bins`: a number of log-spaced bins from 1 to the largest degree + 1: returns {"bins": their edges, "density": the density in each}, as numpy.histogram(k, numpy.logspace(0, log10(kmax + 1), bins + 1), density=True) gives them (degree 0 is left out)
+- `bins`: a number of log-spaced bins from 1 to the largest degree + 1: returns {"bins": their edges, "mids": their midpoints (to plot against), "density": the density in each}, as numpy.histogram(k, numpy.logspace(0, log10(kmax + 1), bins + 1), density=True) gives them (degree 0 is left out)
+- `linear`: true makes the bins evenly spaced from 0 to the largest degree + 1 instead (numpy.linspace; degree 0 is in)
 
 Example: degreeDistribution(bins=15)["density"]
 
@@ -18044,7 +18285,7 @@ every edge once and keeps the split of highest modularity.
 
 - `count`: how many communities to split into (it stops at the first split with at least this many); default: the split of highest modularity
 - `name`: node field to store each node's community in
-- `levels`: true returns every split instead, from 2 communities up to one per node (nothing is stored); modularity(split) scores one
+- `levels`: true returns every split instead, from the components (or 2 communities) up to one per node (nothing is stored); modularity(split) scores one
 - `weight`: an edge field of tie strengths (default: unweighted): betweenness then takes 1/weight as each edge's length, and modularity weighs edges by it
 
 Example: edgeBetweennessClusters()
@@ -18340,10 +18581,11 @@ are drawn on the ring.
 
 Example: makeWattsStrogatz(100, 10, 0.05, endpoints=true)
 
-### `mds(dims=2, weight=None, name='mds')`
+### `mds(dims=2, weight=None, name='mds', matrix=None)`
 
 Places the nodes by classical multidimensional scaling of their
-shortest-path distances, storing the coordinates in fields mds1, mds2, ...
+shortest-path distances (or of a matrix= of distances), storing the
+coordinates in fields mds1, mds2, ...
 and returning them as a list. Unreachable pairs count as one more than the
 longest distance. scatterLayout(mds1, mds2) draws them. (mdsLayout() is
 different: it scales edge weights, with every other pair at distance 1.)
@@ -18353,6 +18595,7 @@ different: it scales edge weights, with every other pair at distance 1.)
 - `dims`: how many dimensions (coordinates per node)
 - `weight`: edge field read as a distance (default: none, distances in hops)
 - `name`: prefix for the coordinate fields: name1, name2, ...
+- `matrix`: distances to scale instead (R's cmdscale): a node matrix such as structuralDistance(), or a square matrix in the order of g.nodes
 
 ### `pca(data, dims=2, center=True, scale=False, name='pc')`
 
@@ -18485,6 +18728,24 @@ clusters.
 - `name`: node field to store the cluster in, 0 = largest
 
 Example: kCentersClusters(3)
+
+### `kmeansClusters(fields, count, seed=0, name='kmeans_class')`
+
+Splits the nodes into count groups by k-means on numeric node
+fields (Lloyd's algorithm from k-means++ starts, the best of 10): each
+node joins the group whose mean is nearest, so groups are compact
+balls. Fields aren't rescaled, so give them comparable ranges. Nodes
+without a number in every field get -1. clusterQuality helps choose
+count. Returns the groups.
+
+**Arguments**
+
+- `fields`: numeric node fields (coordinates, embed() vectors, triadPositions() counts, ...)
+- `count`: how many groups
+- `seed`: random seed for the starts
+- `name`: node field to store the group in (default "kmeans_class")
+
+Example: kmeansClusters([x, y], 5)
 
 ### `linkCommunities(threshold=None, smallest=2)`
 
@@ -18885,9 +19146,72 @@ arrows, and null="degree" swaps undirected edges.
 - `seed`: random seed for the random graphs
 - `by`: a node field (e.g. dept): splits each type by the values of its three nodes, as netUtils' triad_census_attr: returns {"T021D-112": count, ...} with every possible class, the values listed by the nodes' places in the triad (for 021D the sender, then the two receivers); show prints the classes that occur. Not with panel or trials. Time grows with the sum of squared degrees
 
+### `triadPositions(name='triadpos')`
+
+Burt's (1990) triad position census: for every node, how many of the
+triads it belongs to put it in each of the 36 positions of the 16
+directed triad types (the sender of an out-star, the middle of a
+transitive triple, the node left out of a one-edge triad, ...). Nodes
+with alike counts play alike roles: give the fields to
+hierarchicalClusters, kmeansClusters or concor(fields=). Undirected
+edges count as mutual.
+Stores <name>1 .. <name>36 and returns a table of the positions:
+number, triad type, the node's ties out and in within the triad, the
+total. Each node's counts add up to (n - 1)(n - 2) / 2.
+
+**Arguments**
+
+- `name`: the start of the 36 field names (default triadpos)
+
+### `triadTest(weights=None, show=True)`
+
+Compares the triad census with its exact expectation under U|MAN
+(Holland and Leinhardt 1975): random graphs with the same numbers of
+mutual, one-way and empty pairs. No simulation: the mean and the
+covariance of the 16 counts come from formulas, so the z-scores are
+exact where triadCensus(trials=, null="man") estimates them. With
+weights, Wasserman and Faust's tau tests a model of which triads should
+be common: tau = (w'T - w'E) / sqrt(w' C w) for counts T, expectation E
+and covariance C; a large positive tau (above 1.65 or so) supports the
+model. Undirected edges count as mutual pairs. Returns {"count",
+"expected", "sd", "z"} (each {type: value}), "covariance" (16 x 16 as
+{type: {type: value}}) and, with weights, "tau".
+
+```
+triadTest()
+triadTest({"030T": 1, "120U": 1, "120D": 1, "300": 1, "021C": -1, "030C": -1})
+```
+
+**Arguments**
+
+- `weights`: {type: weight} (other types weigh 0) or 16 numbers in TRIAD_TYPES order (003, 012, 102, 021D, ...)
+- `show`: true prints the table (and tau)
+
 ## Cohesive subgroups, Krackhardt hierarchy, CONCOR/REGE positions, line graphs, sliding windows
 
-### `concor(splits=1, iterations=50, name='concor_class')`
+### `clusterQuality(field, data)`
+
+How well a partition separates the nodes in some data, to choose
+the number of groups: the mean silhouette (for each node, how much
+nearer it is to its own group than to the next nearest, -1 to 1;
+Rousseeuw 1987; a node alone in its group scores 0) and the
+Calinski-Harabasz index (spread between groups over spread within,
+each per degree of freedom; higher is better). Both read the distances
+between nodes, so they suit Euclidean data. Nodes with no group (-1)
+are left out. Returns {"silhouette", "calinskiHarabasz", "groups"}.
+
+```
+for k in range(2, 7):
+    hierarchicalClusters([ca1, ca2], "ward", k)
+    print(k, clusterQuality(hclust_class, [ca1, ca2]))
+```
+
+**Arguments**
+
+- `field`: the node field holding each node's group
+- `data`: numeric node fields (Euclidean distances between their values) or a node matrix of distances (structuralDistance())
+
+### `concor(splits=1, iterations=50, name='concor_class', fields=None)`
 
 Split the nodes into positions by CONCOR (Breiger, Boorman and
 Arabie 1975): correlate the nodes' tie profiles (whom each sends to
@@ -18901,6 +19225,7 @@ with identical profiles always end up together.
 - `splits`: how many times to split: 1 gives 2 positions, 2 splits each half again (4 positions), and so on
 - `iterations`: the most rounds of correlating per split
 - `name`: the node field that gets each node's position (0 = largest)
+- `fields`: node fields to correlate instead of the tie profiles (a node-by-feature table, such as triadPositions()'s counts); nodes without a number in each are left out
 
 ### `crowds(seed=0, name='crowd')`
 
@@ -18946,7 +19271,7 @@ groups; showMatrix(order=faction) shows the blocks.
 - `seed`: random seed, for repeatable results
 - `name`: the node field that gets each node's group (0 = largest)
 
-### `hierarchicalClusters(similarity='structural', linkage='average', count=4, name='hclust_class')`
+### `hierarchicalClusters(similarity='structural', linkage='average', count=4, name='hclust_class', weight=None)`
 
 Group nodes by agglomerative clustering: start with each node alone
 and keep merging the two most similar groups. Returns the groups;
@@ -18955,10 +19280,11 @@ the matrix in its leaf order.
 
 **Arguments**
 
-- `similarity`: "structural" (correlation of tie profiles), "rege" (regular equivalence, as rege()), "hops" (fewer steps apart is more similar), or any square matrix of similarities in the order of g.nodes (for distances, pass their negatives)
-- `linkage`: "average" (mean similarity between the groups), "single" (most similar pair: long chains) or "complete" (least similar pair: tight groups)
+- `similarity`: "structural" (correlation of tie profiles), "rege" (regular equivalence, as rege()), "hops" (fewer steps apart is more similar), any square matrix of similarities in the order of g.nodes (for distances, pass their negatives), a node matrix of distances (structuralDistance(), distances()), or a list of numeric node fields: Euclidean distances between the nodes' values (nodes without a number in each are left out, in group -1)
+- `linkage`: "average" (mean similarity between the groups), "single" (most similar pair: long chains), "complete" (least similar pair: tight groups) or "ward" (the merge that adds least to the spread within groups; for Euclidean distances, R's ward.D2)
 - `count`: how many groups to cut the tree into
 - `name`: the node field that gets each node's group (0 = largest)
+- `weight`: for "structural": an edge field of tie values, so profiles compare values, not just ties
 
 Example: hierarchicalClusters("rege", "complete", 3)
 
@@ -19114,6 +19440,27 @@ Example:
 w = slidingWindow(year, 5)
 showOnly(w[2])
 ```
+
+### `structuralDistance(relation=None, weight=None)`
+
+How differently two nodes are tied to everyone else, over one or
+several relations (structural equivalence as a distance, sna's
+sedist): each relation's tie matrix is standardized (minus its mean,
+over its standard deviation, across all cells), the nodes' rows (ties
+sent) and, for a relation with directed edges, columns (ties received)
+are laid side by side, and the distance is Euclidean. 0 means the same
+ties to the same people. Returns a node matrix: give it to
+hierarchicalClusters, mds(matrix=) or clusterQuality.
+
+```
+D = structuralDistance(relation=kind, weight=weight)
+hierarchicalClusters(D, "complete", 4)
+```
+
+**Arguments**
+
+- `relation`: an edge field whose values are the relations (friend, task, ...); default: all edges are one relation
+- `weight`: an edge field of tie values; default: each tie 1
 
 ### `tieChange(before, after, time=None, width=None)`
 
@@ -19947,18 +20294,21 @@ nodes. Stored and returned.
 - `measure`: "raw" (the sum), "norm" (over the total flow between the other pairs) or "frac" (each pair's lost share, summed)
 - `name`: node field to store it in
 
-### `gilSchmidt(normalize=True, name='gilschmidt')`
+### `gilSchmidt(normalize=True, name='gilschmidt', mode='out')`
 
 Gil and Schmidt's (1996) power index (sna's gilschmidt): the mean of 1 /
 distance from a node to each node it can reach, so 1 when it points at
 all of them directly and near 0 when they are all far away; 0 for a node
 that reaches no one. A closeness that copes with unreachable nodes.
-Directed edges are followed forwards. Stored and returned.
+Directed edges are followed forwards; mode="in" measures the distances
+from the others to the node instead. normalize=false is the harmonic
+closeness (out or in). Stored and returned.
 
 **Arguments**
 
 - `normalize`: false gives the sum of 1 / distance instead of the mean
 - `name`: node field to store it in
+- `mode`: "out" (distances from the node) or "in" (to it)
 
 ### `loadCentrality(name='load')`
 
@@ -20392,14 +20742,15 @@ e.weight = 1 first. With degrees=false degrees change instead: each
 step moves one end of a random edge to a random node it isn't linked
 to, so a heavy-tailed graph drifts towards a random one. The new tab
 becomes the current graph, so rewire() again (in a loop) rewires the
-last copy: a chain of swaps, as a Markov chain sampler draws them. For
-draws that each start from the original, go back to it with
-use(its name) before each call.
+last copy in place: a chain of swaps, as a Markov chain sampler draws
+them. For draws that each start from the original, go back to it with
+use(its name) before each call; each call then replaces the tab of
+the same name, so a loop leaves one copy.
 
 **Arguments**
 
 - `times`: how many swaps or moves (default: 10 x the number of edges)
-- `name`: name of the new tab (default: "rewired")
+- `name`: name of the new tab (default: "rewired"); a tab of that name is replaced, or rewired again if it is the current one
 - `seed`: any number repeats the result; None varies it
 - `keep`: a node field: only swap ends that share its value, so the edges between each pair of values stay the same in number (default: any swap)
 - `degrees`: false moves edge ends at random instead of swapping them, so degrees change (keep= then doesn't apply)
@@ -23562,7 +23913,8 @@ Example: isActive(g.edges[0], 0, 1)
 Replace the graph with a dynamic network from a spell table, as
 networkDynamic's networkDynamic(edge.spells=, vertex.spells=): a row
 per spell with columns onset, terminus, tail and head (also from/to
-or source/target). Each spell [onset, terminus) becomes a range on
+or source/target); with other names, the first four columns in that
+order, as networkDynamic reads them. Each spell [onset, terminus) becomes a range on
 its edge: one edge per edge.id when the table has that column, else
 per pair of nodes. Columns networkDynamic writes besides
 (onset.censored, terminus.censored, duration) are skipped; any
@@ -23578,7 +23930,7 @@ Values "Inf" and "-Inf" are open-ended spells.
 
 Example: makeFromSpells("edge_spells.csv", "vertex_spells.csv")
 
-### `makeFromWaves(waves, start=0)`
+### `makeFromWaves(waves, start=0, directed=None)`
 
 Combine several networks (panel waves) into one dynamic network,
 as networkDynamic(network.list=): wave k (from 0) is the spell
@@ -23593,6 +23945,7 @@ get ranges only when some wave lacks them.
 
 - `waves`: a list of saved states' names or file names, in order
 - `start`: the time of the first wave
+- `directed`: true makes the edges of wave files without their own direction (edge lists, tables) directed
 
 Example: makeFromWaves(["wave1.csv", "wave2.csv", "wave3.csv"])
 
@@ -27452,7 +27805,7 @@ Built-in edge fields:
 | `maxzoom` | DOUBLE | 0.0 |
 
 Computed node fields (calculated the first time they are used, by name or
-as `n.<field>`; `recompute()` after editing the graph): `pagerank`, `hub`, `authority`, `eigenvector`, `wpagerank`, `whub`, `wauthority`, `weigenvector`, `closeness`, `harmonic`, `eccentricity`, `clustering`, `triangles`, `coreness`, `strength`, `instrength`, `outstrength`, `wbetweenness`, `wcloseness`, `stress`, `subgraph_centrality`, `laplacian_centrality`, `component`, `strongcomponent`, `betweenness`, `degrank`, `hits`, `rwbetweenness`, `knn`; edge field `betweenness`.
+as `n.<field>`; `recompute()` after editing the graph): `pagerank`, `hub`, `authority`, `eigenvector`, `wpagerank`, `whub`, `wauthority`, `weigenvector`, `closeness`, `harmonic`, `incloseness`, `outcloseness`, `eccentricity`, `clustering`, `triangles`, `coreness`, `strength`, `instrength`, `outstrength`, `wbetweenness`, `wcloseness`, `stress`, `subgraph_centrality`, `laplacian_centrality`, `component`, `strongcomponent`, `betweenness`, `degrank`, `hits`, `rwbetweenness`, `knn`; edge field `betweenness`.
 
 ## Gython syntax
 

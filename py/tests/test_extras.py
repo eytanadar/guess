@@ -33,6 +33,25 @@ def test_spread_models():
     assert not s.run("spread([p0], 'zombie')")
 
 
+def test_threshold_follows_netdiffuser_direction_and_counts():
+    # a -> b means a names b, so b's adoption exposes a (netdiffuseR's rdiffnet; on its medInnovations
+    # network with seeds 1, 5, 9, 13, 17, 21 and threshold 1 (counts) both give 6, 11, 18, 33, 49, 54, 56, 58, 60, 60)
+    s = _s()
+    assert s.run("a, b, c, d = [addNode(x) for x in 'abcd']\naddDirectedEdge(a, b); addDirectedEdge(a, c); "
+                 "addDirectedEdge(d, a)"), s.rec.of("error")
+    g = s.graph
+
+    def reached():
+        return sorted(n.name for n in g.nodes if n.infected_at >= 0)
+    assert s.run("spread([b], 'threshold', threshold=0.5)")
+    assert reached() == ["a", "b", "d"] and g.getNodeByName("d").infected_at == 2     # a watches b and c; d watches a
+    assert s.run("spread([b], 'threshold', threshold=2, exposure='count')")
+    assert reached() == ["b"]
+    assert s.run("spread([b, c], 'threshold', threshold=2, exposure='count')")
+    assert reached() == ["a", "b", "c"]                     # d watches only a: 1 < 2
+    assert not s.run("spread([b], 'threshold', exposure='counts')")
+
+
 def test_motifs_and_collapse():
     s = _s()
     for leaf in "abc":

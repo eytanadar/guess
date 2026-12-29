@@ -378,13 +378,14 @@ def install(session):
         layoutStats(), and keeps the best one, returning a table of every
         layout's statistics and score (1 = best on every measure, 0 = worst).
         Every layout tried is kept as a saved state named after it, so
-        morph("kkLayout()") (or clicking its name in the table) goes back to
+        morph(kkLayout) (or clicking its name in the table) goes back to
         it. The whole search is one undo step.
 
         Arguments:
-            layouts  a list of layouts to try, as commands, e.g.
-                     ["kkLayout()", "forceAtlas2Layout(linLog=true)",
-                     "circleLayout(dept)"]; default: one quick layout from
+            layouts  a list of layouts to try: commands, e.g. [kkLayout,
+                     frLayout, lglLayout], or calls with options in quotes,
+                     e.g. "forceAtlas2Layout(linLog=true)", "circleLayout(dept)"
+                     (the two can be mixed); default: one quick layout from
                      each family: forceAtlas2Layout(linLog=true) (energy),
                      frLayout (spring), kkLayout (stress), lglLayout
                      (multilevel) and motifLayout (structure first)
@@ -410,7 +411,7 @@ def install(session):
         and turning; give it a weight to prefer layouts that keep your
         drawing's shape) are reported but not scored.
         Each layout is kept as a state named after it, so you can look:
-        morph("kkLayout()") or loadState("kkLayout()") (these restore the
+        morph(kkLayout) or loadState(kkLayout) (these restore the
         whole graph as it was during the search).
         Runs are remembered: running the same layout again from the same
         positions, on a graph whose nodes, edges and data haven't changed

@@ -449,9 +449,10 @@ def install(session):
 
     # ---- MDS -----------------------------------------------------------------------
     @cmd
-    def mds(dims=2, weight=None, name="mds"):
+    def mds(dims=2, weight=None, name="mds", matrix=None):
         """Places the nodes by classical multidimensional scaling of their
-        shortest-path distances, storing the coordinates in fields mds1, mds2, ...
+        shortest-path distances (or of a matrix= of distances), storing the
+        coordinates in fields mds1, mds2, ...
         and returning them as a list. Unreachable pairs count as one more than the
         longest distance. scatterLayout(mds1, mds2) draws them. (mdsLayout() is
         different: it scales edge weights, with every other pair at distance 1.)
@@ -460,7 +461,11 @@ def install(session):
             dims    how many dimensions (coordinates per node)
             weight  edge field read as a distance (default: none, distances in
                     hops)
-            name    prefix for the coordinate fields: name1, name2, ..."""
+            name    prefix for the coordinate fields: name1, name2, ...
+            matrix  distances to scale instead (R's cmdscale): a node matrix
+                    such as structuralDistance(), or a square matrix in the
+                    order of g.nodes"""
+        from .communication import NodeMatrix
         g = gr()
         dims = int(dims)
         if dims < 1 or dims > 10:
@@ -471,20 +476,30 @@ def install(session):
             raise GuessError("mds needs at least two nodes")
         if n > 4000:
             raise GuessError(f"mds compares every pair of nodes; {n} is too many (4000 at most)")
-        nx = _nx()
-        G = to_networkx(g, directed=False)
-        wname = None
-        if weight is not None:
-            wf = field_of(weight, (EDGE,), "mds")
-            wname = "dist"
-            for a, b, d in G.edges(data=True):
-                try:
-                    v = float(wf.get(d["edge"]))
-                except (TypeError, ValueError):
-                    v = 1.0
-                d["dist"] = v if math.isfinite(v) and v > 0 else 1.0
+        if matrix is not None:
+            if isinstance(matrix, NodeMatrix):
+                at = [matrix._index.get(v) for v in nodes]
+                if None in at:
+                    raise GuessError("mds: the matrix doesn't cover every node of the graph")
+                D = matrix.values[np.ix_(at, at)].copy()
+            else:
+                D = np.array(matrix, float)
+                if D.shape != (n, n):
+                    raise GuessError(f"mds: the matrix should be {n} x {n}, one row and column per node")
+        else:
+            G = to_networkx(g, directed=False)
+            wname = None
+            if weight is not None:
+                wf = field_of(weight, (EDGE,), "mds")
+                wname = "dist"
+                for a, b, d in G.edges(data=True):
+                    try:
+                        v = float(wf.get(d["edge"]))
+                    except (TypeError, ValueError):
+                        v = 1.0
+                    d["dist"] = v if math.isfinite(v) and v > 0 else 1.0
+            D = igr.distance_matrix(G, weight=wname, nodes=nodes)
         idx = {v: i for i, v in enumerate(nodes)}
-        D = igr.distance_matrix(G, weight=wname, nodes=nodes)
         finite = D[np.isfinite(D)]
         far = (finite.max() if finite.size else 0.0) + 1.0
         D[~np.isfinite(D)] = far

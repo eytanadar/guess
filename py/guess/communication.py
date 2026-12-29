@@ -15,6 +15,7 @@ Measures, reimplemented from the papers (as in the Brain Connectivity Toolbox, B
 Direction is ignored: an edge carries signals both ways.
 """
 import math
+import re
 
 import numpy as np
 
@@ -72,14 +73,14 @@ class NodeMatrix:
         i = self._i(v)
         vec = self.values[i].copy()
         vec[i] = np.nan
-        return self._field(vec, name or self.label.split()[0])
+        return self._field(vec, name or re.sub(r"\W", "_", self.label.split()[0]))
 
     def column(self, v, name=None):
         """The values from every node to v, in a node field."""
         i = self._i(v)
         vec = self.values[:, i].copy()
         vec[i] = np.nan
-        return self._field(vec, name or self.label.split()[0])
+        return self._field(vec, name or re.sub(r"\W", "_", self.label.split()[0]))
 
     def show(self, order=None, title=None):
         """Draws the matrix like showMatrix, a cell per pair."""

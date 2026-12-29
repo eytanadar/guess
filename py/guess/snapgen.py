@@ -263,7 +263,7 @@ def install(session):
 
     @cmd
     def sampleGraph(n=None, method="forestfire", seed=0, name=None, seeds=None, edges=None, waves=None,
-                    targets=None, flyback=0.15, tab=True):
+                    targets=None, flyback=0.15, tab=True, jump=None):
         """Opens a sample of the current graph in a new tab (keeping fields,
         positions and look; use() goes back) and shows how it compares with the
         whole: nodes, edges, mean degree, clustering and components. With
@@ -326,6 +326,11 @@ def install(session):
             flyback  for "randomwalk" and "metropolis": the chance per step of
                      going back to the start
             tab      false returns the sample instead of opening it in a tab
+            jump     for "randomwalk" and "metropolis": after more than this
+                     many steps in a row that reach no new node and walk no
+                     new edge, jump to a random node (as the class notebooks'
+                     walks, with 10; default: only after 100 x n such steps,
+                     when it starts afresh)
 
         Example: sampleGraph(100)"""
         gr = session.graph
@@ -474,15 +479,23 @@ def install(session):
                 start = rnd.choice([i for i in ids if i not in picked])
                 v, idle = start, 0
                 picked.add(v)
+                walked = set()
                 while len(picked) < n and idle < 100 * n:
                     if rnd.random() < fb or not nbrs[v]:
                         v = start
+                    fresh = False
                     if nbrs[v]:
                         u = rnd.choice(nbrs[v])
                         if method == "randomwalk" or rnd.random() * len(nbrs[u]) < len(nbrs[v]):
+                            if jump is not None:
+                                fresh = (min(u, v), max(u, v)) not in walked
+                                walked.add((min(u, v), max(u, v)))
                             v = u
-                    idle = idle + 1 if v in picked else 0
+                    idle = 0 if fresh or v not in picked else idle + 1
                     picked.add(v)
+                    if jump is not None and idle > int(jump):
+                        v, idle = rnd.choice(ids), 0
+                        picked.add(v)
         if eids is None:
             kept = [e for e in all_edges if e._n1._id in picked and e._n2._id in picked]
         else:

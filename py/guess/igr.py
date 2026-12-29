@@ -501,8 +501,8 @@ def install(session):
         q = I.G.modularity(renum, weights=I.positive_weights()) if I.G.ecount() else 0.0
         if show:
             signed = I.G.ecount() and min(I.G.es["weight"] or [1]) < 0
-            note = ", positive ties only" if signed else ""
-            print(f"modularity {q:.4f} ({weight_note(I.weight)}{note}): {len(ordered)} communities in {fieldname}")
+            only = ", positive ties only" if signed else ""
+            note(f"modularity {q:.4f} ({weight_note(I.weight)}{only}): {len(ordered)} communities in {fieldname}")
         return GSet((GSet(sorted(c, key=lambda n: n._id), f"{label} {i}") for i, c in enumerate(ordered)),
                     f"{len(ordered)} {_plural(label)}")
 
@@ -1245,16 +1245,19 @@ def install(session):
         if m == "embedding" and fields is not None:
             raise GuessError('predictLinks: fields= doesn\'t go with method="embedding"')
         if pairs is not None:
-            scores = link_embedding_scores(nbrs) if m == "embedding" else link_scores(nbrs, m, groups, linked=True)
+            if m == "pa" and not groups:        # just these pairs: no need to score every pair
+                scores = None
+            else:
+                scores = link_embedding_scores(nbrs) if m == "embedding" else link_scores(nbrs, m, groups, linked=True)
             out = []
             for p in pairs:
                 a, b = (p._n1, p._n2) if hasattr(p, "_n1") else map(node, p)
                 i, j = sorted((I.index[a._id], I.index[b._id]))
-                out.append((a, b, round(scores.get((i, j), 0.0), 4)))
+                out.append((a, b, float(len(nbrs[i]) * len(nbrs[j])) if scores is None else scores.get((i, j), 0.0)))
             return predicted_tail(out, m, show, False, name)
         scores = link_embedding_scores(nbrs) if m == "embedding" else link_scores(nbrs, m, groups)
         best = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
-        out = [(I.nodes[a], I.nodes[b], round(s, 4)) for (a, b), s in best]
+        out = [(I.nodes[a], I.nodes[b], s) for (a, b), s in best]
         return predicted_tail(keep(out, count, threshold), m, show, add, name)
 
     def keep(out, count, threshold):
@@ -1290,13 +1293,13 @@ def install(session):
             raise GuessError('with twoMode=, method should be "l3" or "sinh"')
         S = np.where(A > 0, -np.inf, S)
         flat = np.argsort(-S, axis=None, kind="stable")[:count]          # count None: every pair
-        return [(R[i], C[j], round(float(S[i, j]), 4))
+        return [(R[i], C[j], float(S[i, j]))
                 for i, j in zip(*np.unravel_index(flat, S.shape)) if np.isfinite(S[i, j]) and S[i, j] > 0]
 
     def predicted_tail(out, m, show, add, name):
         if show:
             for a, b, s in out:
-                session.say((a, ">14"), " - ", (b, "<14"), f" {s}")
+                session.say((a, ">14"), " - ", (b, "<14"), f" {round(s, 4)}")
         if add and out:
             gr = g()
             fname = str(getattr(name, "name", name))
@@ -1578,13 +1581,15 @@ def install(session):
         step moves one end of a random edge to a random node it isn't linked
         to, so a heavy-tailed graph drifts towards a random one. The new tab
         becomes the current graph, so rewire() again (in a loop) rewires the
-        last copy: a chain of swaps, as a Markov chain sampler draws them. For
-        draws that each start from the original, go back to it with
-        use(its name) before each call.
+        last copy in place: a chain of swaps, as a Markov chain sampler draws
+        them. For draws that each start from the original, go back to it with
+        use(its name) before each call; each call then replaces the tab of
+        the same name, so a loop leaves one copy.
 
         Arguments:
             times    how many swaps or moves (default: 10 x the number of edges)
-            name     name of the new tab (default: "rewired")
+            name     name of the new tab (default: "rewired"); a tab of that
+                     name is replaced, or rewired again if it is the current one
             seed     any number repeats the result; None varies it
             keep     a node field: only swap ends that share its value, so the
                      edges between each pair of values stay the same in number
@@ -1598,7 +1603,11 @@ def install(session):
         keep_name = None if keep is None else (keep.name if hasattr(keep, "name") else str(keep))
         if keep_name is not None and keep_name not in gr.node_schema:
             raise GuessError(f"keep= needs a node field (no node field {keep_name!r})")
-        session.ns["subgraph"](list(gr._nodes_list()), name or "rewired")
+        target = str(name) if name else "rewired"
+        if target != session.workspaces["current"]:
+            if target in session.workspaces["stored"]:
+                session.ns["closeGraph"](target)
+            session.ns["subgraph"](list(gr._nodes_list()), target)
         gr = g()
         keep_f = None if keep_name is None else gr.node_schema[keep_name]
         rnd = random.Random(seed)

@@ -134,9 +134,9 @@ def install(session):
                     split with at least this many); default: the split of
                     highest modularity
             name    node field to store each node's community in
-            levels  true returns every split instead, from 2 communities up
-                    to one per node (nothing is stored); modularity(split)
-                    scores one
+            levels  true returns every split instead, from the components
+                    (or 2 communities) up to one per node (nothing is
+                    stored); modularity(split) scores one
             weight  an edge field of tie strengths (default: unweighted):
                     betweenness then takes 1/weight as each edge's length,
                     and modularity weighs edges by it
@@ -152,8 +152,14 @@ def install(session):
             def cut(H):          # networkx's default, with strengths as lengths 1/w
                 b = nx.edge_betweenness_centrality(H, weight=lambda _u, _v, d: 1.0 / d["weight"])
                 return max(b, key=b.get)
+        def levels_of():         # the split into components first, as igraph lists it
+            comps = list(nx.connected_components(G))
+            if len(comps) > 1:
+                yield tuple(comps)
+            if G.number_of_edges():
+                yield from nx.community.girvan_newman(G, cut)
         if count is None or levels:
-            splits = list(nx.community.girvan_newman(G, cut)) if G.number_of_edges() else []
+            splits = list(levels_of())
             if levels:
                 return [store_partition_sets(s) for s in splits]
             if not splits:
@@ -161,10 +167,10 @@ def install(session):
             q = session.ns["modularity"]
             scores = [q(list(s), weight=wname) for s in splits]
             best = max(range(len(splits)), key=scores.__getitem__)
-            print(f"modularity {scores[best]:.4f} ({igr.weight_note(wname)}): {len(splits[best])} communities")
+            note(f"modularity {scores[best]:.4f} ({igr.weight_note(wname)}): {len(splits[best])} communities")
             return store_partition(g, splits[best], name, "community")
         comps = None
-        for level in nx.community.girvan_newman(G, cut):
+        for level in levels_of():
             comps = level
             if len(level) >= count:
                 break

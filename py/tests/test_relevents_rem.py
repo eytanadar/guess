@@ -176,6 +176,11 @@ def test_temporal_model_matches_r():
     assert abs(out["aicc"] - 1668.0589) < 1e-3 and abs(out["bic"] - 1679.8256) < 1e-3
     assert out["residuals"][:3] == pytest.approx([17.5853, 7.7554, 11.0201], abs=1e-3)
     assert abs(np.mean(out["ranks"]) - 10.5267) < 1e-3
+    # without end=, the last event ends observation and isn't fitted, as relevent's rem.dyad(ordinal=FALSE)
+    s.ns["last"] = EVENTS[-1][2]
+    a = val(s, 'relationalEvents(ev, stats=["intercept", "CovSnd(x)"], ordinal=False, nodes="all")')
+    b = val(s, 'relationalEvents(ev[:-1], stats=["intercept", "CovSnd(x)"], ordinal=False, nodes="all", end=last)')
+    assert a["coefficients"] == b["coefficients"] and a["events"] == len(EVENTS) - 1
 
 
 def test_fixed_coefficient_is_an_offset():

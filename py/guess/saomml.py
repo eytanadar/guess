@@ -46,7 +46,9 @@ def ml_unsupported(data, rates, effs, method="ml"):
            (any(any(map(len, d.events or [])) for d in ds), "actors joining or leaving within a period"),
            (any(isinstance(v, str) for _k, _l, v, _o in rates), "degree rate effects"),
            (any(e.tested for e in effs), "test()"),
-           (any(d.changing for d in ds), "changing covariates")]
+           (any(d.changing for d in ds), "changing covariates"),
+           (any(getattr(d, "maxdeg", None) is not None for d in ds), "maxDegree="),
+           (any(e.term.name == "timeDummy" for e in effs), "timeDummy")]
     got = [w for bad, w in why if bad]
     return None if not got else f'method="{method}" doesn\'t handle {", ".join(got)} yet'
 

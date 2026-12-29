@@ -11,7 +11,7 @@ from collections import deque
 import numpy as np
 
 from .algorithms import store_partition
-from .model import DOUBLE, INT, NODE, GuessError, as_field
+from .model import DOUBLE, INT, NODE, GuessError, as_field, note
 from .netops import _num
 from .walks import MAX_DENSE, _components, _edges
 
@@ -322,7 +322,7 @@ def install(session):
             groups.setdefault(c, []).append(nodes[i])
         out = store_partition(g(), groups.values(), name, "cluster")
         cut = "no edge cut" if t == math.inf else f"edges with strength below {t:.4g} cut"
-        print(f"modularity {q:.4f}: {len(out)} clusters in {fname(name)} ({cut})")
+        note(f"modularity {q:.4f}: {len(out)} clusters in {fname(name)} ({cut})")
         return out
 
     @cmd
@@ -377,5 +377,5 @@ def install(session):
             groups.setdefault(c, []).append(nd)
         out = store_partition(g(), groups.values(), name, "class")
         at = ", ".join(f"{c:.4g}" for c in cuts) or "nowhere"
-        print(f"{len(out)} classes in {fname(name)}: {f.name} cut at {at} (width {width:.4g})")
+        note(f"{len(out)} classes in {fname(name)}: {f.name} cut at {at} (width {width:.4g})")
         return out

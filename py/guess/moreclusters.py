@@ -4,6 +4,7 @@ plus overlapping communities and a way to see them.
     chineseWhispersClusters()      fast label spreading (Biemann 2006)     -> cw_class
     mclClusters(inflation=2)       Markov clustering (van Dongen 2000)     -> mcl_class
     dbscanClusters((x, y))         density clusters of positions or fields  -> dbscan_class
+    kmeansClusters(fields, k)      k-means on numeric node fields          -> kmeans_class
     mcodeClusters()                dense protein-complex style regions      -> mcode_class
                                    (Bader & Hogue 2003)
     kCentersClusters(k)            k clusters around PageRank centers       -> kcenter_class
@@ -38,7 +39,7 @@ import numpy as np
 from . import igr
 from . import colors
 from .algorithms import _nx, to_networkx
-from .model import EDGE, INT, NODE, Field, GSet, GuessError, Node, as_field
+from .model import EDGE, INT, NODE, Field, GSet, GuessError, Node, as_field, note
 
 MCL_MAX = 3000          # nodes in one connected piece (dense matrices)
 MAX_LEGEND = 20
@@ -626,7 +627,7 @@ def install(session):
         wname = igr.weight_name(g, weight, "chineseWhispersClusters")
         groups = chinese_whispers(_adjacency(g, wname), iterations, seed)
         ranked = store(name, groups, "community")
-        print(f"Chinese Whispers ({igr.weight_note(wname)}): {len(ranked)} communities ({name})")
+        note(f"Chinese Whispers ({igr.weight_note(wname)}): {len(ranked)} communities ({name})")
         return _result(ranked, "community")
 
     @cmd
@@ -657,7 +658,7 @@ def install(session):
             raise GuessError(f"k should be between 2 and the number of nodes ({len(nodes)})")
         lab, centers = k_centers(len(nodes), I, J, W, k, restarts, np.random.default_rng(seed))
         ranked = store(name, [[x for x, c in zip(nodes, lab) if c == i] for i in range(k)], "cluster")
-        print(f"k-centers ({igr.weight_note(wname)}): {len(ranked)} clusters ({name}) around " + ", ".join(str(nodes[c].name) for c in centers))
+        note(f"k-centers ({igr.weight_note(wname)}): {len(ranked)} clusters ({name}) around " + ", ".join(str(nodes[c].name) for c in centers))
         return _result(ranked, "cluster")
 
     @cmd
@@ -685,7 +686,7 @@ def install(session):
         wname = igr.weight_name(g, weight, "mclClusters")
         groups = mcl(_adjacency(g, wname), float(inflation), int(expansion), bool(loops), int(iterations))
         ranked = store(name, groups, "cluster")
-        print(f"MCL (inflation {float(inflation):g}, {igr.weight_note(wname)}): {len(ranked)} clusters ({name})")
+        note(f"MCL (inflation {float(inflation):g}, {igr.weight_note(wname)}): {len(ranked)} clusters ({name})")
         return _result(ranked, "cluster")
 
     @cmd
@@ -741,8 +742,40 @@ def install(session):
                 groups[int(lab)].append(n)
         ranked = store(name, groups.values(), "cluster")
         noise = len(g._nodes_list()) - sum(map(len, ranked))
-        print(f"DBSCAN: {len(ranked)} clusters, {noise} noise nodes ({name}; -1 = noise)")
+        note(f"DBSCAN: {len(ranked)} clusters, {noise} noise nodes ({name}; -1 = noise)")
         return _result(ranked, "cluster", f"{len(ranked)} clusters, {noise} noise")
+
+    @cmd
+    def kmeansClusters(fields, count, seed=0, name="kmeans_class"):
+        """Splits the nodes into count groups by k-means on numeric node
+        fields (Lloyd's algorithm from k-means++ starts, the best of 10): each
+        node joins the group whose mean is nearest, so groups are compact
+        balls. Fields aren't rescaled, so give them comparable ranges. Nodes
+        without a number in every field get -1. clusterQuality helps choose
+        count. Returns the groups.
+
+        Arguments:
+            fields  numeric node fields (coordinates, embed() vectors,
+                    triadPositions() counts, ...)
+            count   how many groups
+            seed    random seed for the starts
+            name    node field to store the group in (default "kmeans_class")
+
+        Example: kmeansClusters([x, y], 5)"""
+        from .cohesion import field_table
+        from .roles import kmeans_best
+        nodes, X, _f = field_table(session.graph, fields, "kmeansClusters")
+        count = int(count)
+        if not 1 <= count <= len(nodes):
+            raise GuessError(f"kmeansClusters: count should be between 1 and {len(nodes)} (the nodes with values)")
+        lab = kmeans_best(X, count, seed)
+        groups = defaultdict(list)
+        for v, c in zip(nodes, lab.tolist()):
+            groups[c].append(v)
+        ranked = store(name, groups.values(), "cluster")
+        within = sum(((X[lab == c] - X[lab == c].mean(0)) ** 2).sum() for c in set(lab.tolist()))
+        print(f"k-means: {len(ranked)} clusters ({name}), within-cluster sum of squares {within:.4g}")
+        return _result(ranked, "cluster", f"{len(ranked)} clusters")
 
     @cmd
     def mcodeClusters(degreeCutoff=2, scoreCutoff=0.2, haircut=True, fluff=False, fluffDensity=0.1,
@@ -787,7 +820,7 @@ def install(session):
         out = GSet((GSet(sorted(m, key=lambda n: n._id), f"complex {i} (score {sc:.2f})")
                     for i, (sc, m) in enumerate(complexes)), f"{len(complexes)} complexes")
         top = ", ".join(f"{sc:.2f}" for sc, _ in complexes[:5])
-        print(f"MCODE: {len(complexes)} complexes ({name})" + (f"; best scores {top}" if complexes else ""))
+        note(f"MCODE: {len(complexes)} complexes ({name})" + (f"; best scores {top}" if complexes else ""))
         return out
 
     # ---- overlapping -----------------------------------------------------------------
@@ -812,7 +845,7 @@ def install(session):
             raise GuessError("the graph is empty")
         groups, found = nonbacktracking(adj, count, seed)
         ranked = store(name, groups, "community")
-        print(f"non-backtracking spectrum: {found} informative eigenvalue{'s' * (found != 1)}; "
+        note(f"non-backtracking spectrum: {found} informative eigenvalue{'s' * (found != 1)}; "
               f"{len(ranked)} communities ({name})")
         return _result(ranked, "community")
 
@@ -850,7 +883,7 @@ def install(session):
         for i, c in enumerate(ranked):
             main.append([v for v in c if max(where[v], key=lambda j: (counts[v][_label_of(ranked[j], counts)], -j)) == i])
         store(f"{prefix}_class", main, "community")
-        print(f"SLPA: {len(ranked)} communities, {shared} nodes in more than one ({prefix}_classes, {prefix}_class)")
+        note(f"SLPA: {len(ranked)} communities, {shared} nodes in more than one ({prefix}_classes, {prefix}_class)")
         return _result(ranked, "community")
 
     def _label_of(community, counts):
@@ -884,7 +917,7 @@ def install(session):
             G.remove_edges_from(list(nx.selfloop_edges(G)))
             ranked = _ranked(nx.community.k_clique_communities(G, k))
         shared = store_overlapping("cpm", ranked)
-        print(f"clique percolation (k={k}): {len(ranked)} communities, {shared} nodes in more than one (cpm_classes)")
+        note(f"clique percolation (k={k}): {len(ranked)} communities, {shared} nodes in more than one (cpm_classes)")
         return _result(ranked, "community", f"{len(ranked)} overlapping communities")
 
     @cmd
@@ -965,7 +998,7 @@ def install(session):
                 groups[len(groups)] = members
         ranked = _ranked(groups.values())
         shared = store_overlapping("ego", ranked)
-        print(f"ego-splitting ({igr.weight_note(wname)}): {len(ranked)} communities, {shared} nodes in more than one (ego_classes)")
+        note(f"ego-splitting ({igr.weight_note(wname)}): {len(ranked)} communities, {shared} nodes in more than one (ego_classes)")
         return _result(ranked, "community", f"{len(ranked)} overlapping communities")
 
     # ---- display ---------------------------------------------------------------------

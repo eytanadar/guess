@@ -97,6 +97,49 @@ def read_ego(egos, alters, aaties, egoID, alterID, source, target):
     return EgoData(ids, E, alt, ties)
 
 
+def read_wide(egos, count, aaties, egoID):
+    """EgoData from one wide table (egor's onefile_to_egor): a row per ego; alter k's
+    fields in columns <field><k> (k = 1..count), an alter existing when any of them has a
+    value; with aaties a column prefix, a tie between alters a and b where <prefix><a><b>
+    (or <prefix><a>_<b>) is neither empty nor 0. Other columns are the ego's fields."""
+    import re
+    rows = _table(egos, "egos")
+    if not rows:
+        raise GuessError("egos: the table is empty")
+    if egoID not in rows[0]:
+        raise GuessError(f"egos: no column {egoID!r} (columns: {', '.join(rows[0])}); egoID= names it")
+    sep = "_?" if count < 10 else "_"           # two digits run together only below 10 alters
+    tie_col = re.compile(re.escape(str(aaties)) + r"(\d+)" + sep + r"(\d+)$") if aaties else None
+    alter_col = re.compile(r"(.*?\D)(\d+)$")
+    ties, slots, own = {}, {}, []
+    for col in rows[0]:
+        t = tie_col.match(col) if tie_col else None
+        m = alter_col.match(col)
+        if t and 1 <= int(t[1]) <= count and 1 <= int(t[2]) <= count and t[1] != t[2]:
+            ties[col] = (int(t[1]), int(t[2]))
+        elif m and 1 <= int(m[2]) <= count and col != egoID:
+            slots.setdefault(int(m[2]), {})[col] = m[1]
+        else:
+            own.append(col)
+    if not slots:
+        raise GuessError(f"egos: no alter columns (<field>1 .. <field>{count}, such as age1)")
+    E, A, T = [], [], []
+    for r in rows:
+        E.append({c: r[c] for c in own})
+        named = set()
+        for k in sorted(slots):
+            d = {stem: r[col] for col, stem in slots[k].items()}
+            if any(v is not None for v in d.values()):
+                A.append({egoID: r[egoID], "alterID": k, **d})
+                named.add(k)
+        seen = set()                             # close12 and close21 are one tie
+        for col, (a, b) in ties.items():
+            if a in named and b in named and r[col] not in (None, 0, "0", False) and (min(a, b), max(a, b)) not in seen:
+                seen.add((min(a, b), max(a, b)))
+                T.append({egoID: r[egoID], "Source": a, "Target": b})
+    return read_ego(E, A, T if aaties else None, egoID, "alterID", "Source", "Target")
+
+
 def from_graph(graph, n, seed, replace, fields):
     """Ego data of n of the graph's nodes (all, in order, when n is None): each node's
     neighbours (ties' direction ignored) and the ties among them."""
@@ -423,20 +466,31 @@ def install(session):
         """Ego data from survey tables, as egor() reads them: one row per
         ego, one row per alter an ego named (with that ego's id), and
         optionally the ties among each ego's alters. Columns other than
-        the ids are fields. ergmEgo fits an ERGM to the result.
+        the ids are fields. ergmEgo fits an ERGM to the result. With alters
+        a number, egos is one wide file instead (egor's onefile_to_egor): a
+        row per ego, alter k's fields in columns ending in k (age1 .. age5
+        give the alters' age), and aaties the prefix of the alter-alter tie
+        columns (close12, close13, ... or close1_2: a tie unless empty or 0).
+            e = egoData("gss.csv", 5, aaties="close", egoID="id")
 
         Arguments:
             egos     the egos: a CSV file's path or a list of rows
                      ({column: value})
-            alters   the alters, one row each, as egos
+            alters   the alters, one row each, as egos; or how many alter
+                     slots the wide file egos has
             aaties   the ties among an ego's alters: ego id, and the two
-                     alters' ids (needed for triangle, esp, gwesp)
+                     alters' ids (needed for triangle, esp, gwesp); for a
+                     wide file, the tie columns' prefix
             egoID    the column holding the ego's id (in all three)
             alterID  the alters' column of their ids (used by aaties)
             source   aaties' column of the first alter
             target   aaties' column of the second alter
 
         Example: e = egoData("egos.csv", "alters.csv", "aaties.csv")"""
+        if isinstance(alters, int) and not isinstance(alters, bool):
+            if alters < 1:
+                raise GuessError("egoData: give at least 1 alter slot")
+            return read_wide(egos, alters, aaties, egoID)
         return read_ego(egos, alters, aaties, egoID, alterID, source, target)
 
     @cmd
@@ -467,16 +521,19 @@ def install(session):
                 recs.append((f"{name}_{a + 1}", d, eid, "alter"))
                 edges.append((name, f"{name}_{a + 1}"))
             edges += [(f"{name}_{a + 1}", f"{name}_{b + 1}") for a, b in (ego.ties[k] if ego.ties else [])]
+        from .gexf import _field_name
+        fname = {}                                  # age.years -> age_years, as the CSV readers name columns
         for f in ego.fields:
             typ = _infer_type(r[1].get(f) for r in recs) or STRING
-            gr.addNodeField(f, typ, None)
+            fname[f] = _field_name(f, gr.node_schema)
+            gr.addNodeField(fname[f], typ, None)
         gr.addNodeField("ego", STRING, "")
         gr.addNodeField("role", STRING, "")
         for name, d, eid, role in recs:
             v = gr.addNode(name)
             v.x, v.y = scatter_position(name)
             for f, x in d.items():
-                setattr(v, f, str(x) if x is not None and gr.node_schema[f].type == STRING else x)
+                setattr(v, fname[f], str(x) if x is not None and gr.node_schema[fname[f]].type == STRING else x)
             v.ego, v.role = str(eid), role
         for a, b in edges:
             gr.addEdge(a, b, False)
@@ -520,6 +577,41 @@ def install(session):
                               [[str(a)] + [str(out[a].get(b, 0)) for b in keys] for a in keys if a in out],
                               ann=f"egos (rows) by their alters' {field} (columns)")
         return out
+
+    @cmd
+    def egoHomophily(data, field):
+        """How much more often egos name alters like themselves than chance
+        would give: the odds that an ego-alter pair matches on field, over the
+        odds that two egos paired at random (every ego with every other) match.
+        1 is no homophily; 2 means matching is twice as likely in the odds.
+        Pairs with a value missing are left out. Returns {"oddsRatio",
+        "observed" (share of ego-alter pairs that match), "chance" (share of
+        random pairs that match)}.
+
+        Arguments:
+            data   ego data (egoSample or egoData)
+            field  a field of egos and alters
+
+        Example: egoHomophily(e, "race")"""
+        ego = check(data)
+        same = diff = 0
+        for e, al in zip(ego.egos, ego.alters):
+            a = e.get(field)
+            for d in al:
+                if a is not None and d.get(field) is not None:
+                    same += d.get(field) == a
+                    diff += d.get(field) != a
+        counts = Counter(e.get(field) for e in ego.egos if e.get(field) is not None)
+        n = sum(counts.values())
+        pairs = n * (n - 1)
+        match = sum(c * (c - 1) for c in counts.values())
+        if not same + diff or not pairs:
+            raise GuessError(f"egoHomophily: no ego-alter pairs or egos with a value of {field!r}")
+        if not diff or not match or match == pairs:
+            raise GuessError("egoHomophily: the odds ratio is undefined (no mismatched pairs, or every random pair "
+                             "matches or none do)")
+        orr = (same / diff) / (match / (pairs - match))
+        return {"oddsRatio": orr, "observed": same / (same + diff), "chance": match / pairs}
 
     @cmd
     @takes_formula(formula="terms")

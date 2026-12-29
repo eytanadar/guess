@@ -203,6 +203,75 @@ def man_arcs(n, A, rng):
     return _dyad_arcs(n, int(mutual.sum()) // 2, int((~mutual).sum()), rng)
 
 
+def man_moments(n, M, A):
+    """Exact mean and covariance of the 16 triad counts under U|MAN (n nodes, M mutual and A
+    one-way pairs placed at random, each one-way pair a random way; Holland & Leinhardt 1975).
+    Each triad's three pairs, and each pair of triads' five or six pairs, are a draw without
+    replacement from the pairs, so the sums run over Tricodes with falling factorials (exact
+    fractions: the covariance is a small difference of huge numbers). Returns (E, C) as floats
+    in TRIAD_TYPES order."""
+    from fractions import Fraction
+    D, N = n * (n - 1) // 2, n * (n - 1) // 2 - M - A
+
+    def ff(x, k):
+        out = 1
+        for i in range(k):
+            out *= x - i
+        return out
+
+    def states(code, pairs):                   # dyad states: 0 empty, 1 and 2 one-way, 3 mutual
+        return [(code >> (2 * i)) & 3 for i in range(pairs)]
+
+    def prob(st):                              # chance these distinct pairs are in these states
+        km, ka = st.count(3), st.count(1) + st.count(2)
+        k = len(st)
+        den = ff(D, k)
+        return Fraction(ff(M, km) * ff(A, ka) * ff(N, k - km - ka), den * 2 ** ka) if den else Fraction(0)
+
+    T = _TRICODE_TYPE
+    P = [Fraction(0)] * 16
+    for c in range(64):
+        P[T[c]] += prob(states(c, 3))
+    Q2 = [[Fraction(0)] * 16 for _ in range(16)]       # two triads sharing the pair (0, 1)
+    for c in range(64):
+        for rest in range(16):
+            Q2[T[c]][T[(c & 3) | (rest << 2)]] += prob(states(c | (rest << 6), 5))
+    by_mix = defaultdict(lambda: [Fraction(0)] * 16)   # (mutual, one-way, empty) -> chance weights
+    for c in range(64):
+        st = states(c, 3)
+        by_mix[(st.count(3), st.count(1) + st.count(2))][T[c]] += Fraction(1, 2 ** (st.count(1) + st.count(2)))
+    Q6 = [[Fraction(0)] * 16 for _ in range(16)]       # two triads with no pair in common
+    den = ff(D, 6)
+    if den:
+        for (m1, a1), w1 in by_mix.items():
+            for (m2, a2), w2 in by_mix.items():
+                p = Fraction(ff(M, m1 + m2) * ff(A, a1 + a2) * ff(N, 6 - m1 - m2 - a1 - a2), den)
+                for i in range(16):
+                    if w1[i]:
+                        for j in range(16):
+                            Q6[i][j] += p * w1[i] * w2[j]
+    t3 = math.comb(n, 3)
+    share2, apart = t3 * 3 * max(n - 3, 0), t3 * (3 * math.comb(max(n - 3, 0), 2) + math.comb(max(n - 3, 0), 3))
+    E = [t3 * p for p in P]
+    C = [[(t3 * P[i] if i == j else 0) + share2 * Q2[i][j] + apart * Q6[i][j] - E[i] * E[j]
+          for j in range(16)] for i in range(16)]
+    return np.array([float(x) for x in E]), np.array([[float(x) for x in r] for r in C])
+
+
+def triad_positions():
+    """(position of node 0 for each of the 64 Tricodes, the 36 positions as (type, ties out,
+    ties in)); a position is a Tricode up to swapping nodes 1 and 2, and (type, out, in) tells
+    the 36 apart."""
+    def swap(c):
+        return ((c >> 2) & 3) | ((c & 3) << 2) | (((c >> 5) & 1) << 4) | (((c >> 4) & 1) << 5)
+    lab = [(TRIAD_TYPES[_TRICODE_TYPE[c]], (c & 1) + ((c >> 2) & 1), ((c >> 1) & 1) + ((c >> 3) & 1))
+           for c in range(64)]
+    labels = sorted(set(lab), key=lambda x: (TRIAD_TYPES.index(x[0]), -x[1], -x[2]))
+    assert len(labels) == 36 and all(lab[c] == lab[swap(c)] for c in range(64))
+    index = {x: i for i, x in enumerate(labels)}
+    return np.array([index[x] for x in lab]), labels
+
+
 def gnp_arcs(n, A, rng, undirected=False):
     """G(n, p) with p the density of A: each pair (undirected) or each ordered pair tied by chance,
     so the edge count varies (nx.gnp_random_graph); as M and one-way counts drawn by the multinomial."""
@@ -1064,6 +1133,99 @@ def install(session):
         if undirected:
             census = {k: census[k] for k in kinds}
         return stats or census
+
+    @cmd
+    def triadTest(weights=None, show=True):
+        """Compares the triad census with its exact expectation under U|MAN
+        (Holland and Leinhardt 1975): random graphs with the same numbers of
+        mutual, one-way and empty pairs. No simulation: the mean and the
+        covariance of the 16 counts come from formulas, so the z-scores are
+        exact where triadCensus(trials=, null="man") estimates them. With
+        weights, Wasserman and Faust's tau tests a model of which triads should
+        be common: tau = (w'T - w'E) / sqrt(w' C w) for counts T, expectation E
+        and covariance C; a large positive tau (above 1.65 or so) supports the
+        model. Undirected edges count as mutual pairs. Returns {"count",
+        "expected", "sd", "z"} (each {type: value}), "covariance" (16 x 16 as
+        {type: {type: value}}) and, with weights, "tau".
+            triadTest()
+            triadTest({"030T": 1, "120U": 1, "120D": 1, "300": 1, "021C": -1, "030C": -1})
+
+        Arguments:
+            weights  {type: weight} (other types weigh 0) or 16 numbers in
+                     TRIAD_TYPES order (003, 012, 102, 021D, ...)
+            show     true prints the table (and tau)"""
+        n, A = _arcs(g())
+        keys = A[:, 0] * n + A[:, 1]
+        mutual = int(np.isin(A[:, 1] * n + A[:, 0], keys).sum())
+        E, C = man_moments(n, mutual // 2, len(A) - mutual)
+        census = triad_census(g())
+        T = np.array([census[k] for k in TRIAD_TYPES], float)
+        sd = np.sqrt(np.maximum(np.diag(C), 0))
+        z = [(T[i] - E[i]) / sd[i] if sd[i] > 1e-9 else None for i in range(16)]
+        out = {"count": dict(zip(TRIAD_TYPES, T.astype(int).tolist())), "expected": dict(zip(TRIAD_TYPES, E.tolist())),
+               "sd": dict(zip(TRIAD_TYPES, sd.tolist())), "z": dict(zip(TRIAD_TYPES, z)),
+               "covariance": {a: dict(zip(TRIAD_TYPES, C[i].tolist())) for i, a in enumerate(TRIAD_TYPES)}}
+        if weights is not None:
+            if isinstance(weights, dict):
+                bad = [k for k in weights if str(k) not in TRIAD_TYPES]
+                if bad:
+                    raise GuessError(f"triadTest: no triad type {bad[0]!r} (types: {', '.join(TRIAD_TYPES)})")
+                w = np.array([float(weights.get(k, 0)) for k in TRIAD_TYPES])
+            else:
+                w = np.array([float(x) for x in weights])
+                if len(w) != 16:
+                    raise GuessError("triadTest: weights should be a {type: weight} dict or 16 numbers")
+            var = float(w @ C @ w)
+            out["tau"] = float(w @ (T - E)) / math.sqrt(var) if var > 1e-12 else None
+        if show:
+            kinds = UNDIRECTED_TRIADS if not any(e._directed for e in g()._edges_list()) else TRIAD_TYPES
+            session.say_table(["type", "count", "expected", "sd", "z"],
+                              [[k, int(T[i]), f"{E[i]:,.2f}", f"{sd[i]:,.2f}", "" if z[i] is None else f"{z[i]:+.2f}"]
+                               for i, k in enumerate(TRIAD_TYPES) if k in kinds],
+                              ann="triad census against U|MAN (exact)")
+            if "tau" in out:
+                print("tau " + ("undefined (no variance)" if out["tau"] is None else f"{out['tau']:.3f}"))
+        return out
+
+    @cmd
+    def triadPositions(name="triadpos"):
+        """Burt's (1990) triad position census: for every node, how many of the
+        triads it belongs to put it in each of the 36 positions of the 16
+        directed triad types (the sender of an out-star, the middle of a
+        transitive triple, the node left out of a one-edge triad, ...). Nodes
+        with alike counts play alike roles: give the fields to
+        hierarchicalClusters, kmeansClusters or concor(fields=). Undirected
+        edges count as mutual.
+        Stores <name>1 .. <name>36 and returns a table of the positions:
+        number, triad type, the node's ties out and in within the triad, the
+        total. Each node's counts add up to (n - 1)(n - 2) / 2.
+
+        Arguments:
+            name  the start of the 36 field names (default triadpos)"""
+        from .outformats import Formatted, to_format
+        n, A = _arcs(g())
+        # shortcut: n^3 / 2 work over every triad (5 s at 600 nodes); count only connected triads if bigger graphs need it
+        if n > 1000:
+            raise GuessError(f"triadPositions handles up to 1000 nodes (this graph has {n})")
+        M = np.zeros((n, n), np.int64)
+        M[A[:, 0], A[:, 1]] = 1
+        code_pos, labels = triad_positions()
+        counts = np.zeros((n, 36), np.int64)
+        iu, ju = np.triu_indices(n, 1)
+        tie = M[iu, ju] + 2 * M[ju, iu]               # the u-w pair's bits 16 and 32
+        for v in range(n):
+            keep = (iu != v) & (ju != v)
+            u, w = iu[keep], ju[keep]
+            code = M[v, u] + 2 * M[u, v] + 4 * M[v, w] + 8 * M[w, v] + 16 * tie[keep]
+            counts[v] = np.bincount(code_pos[code], minlength=36)
+        nodes, gr = g()._nodes_list(), g()
+        for j in range(36):
+            f = gr.addNodeField(f"{name}{j + 1}", INT, None)
+            for i, x in enumerate(nodes):
+                f.set(x, int(counts[i, j]))
+        rows = [{"position": j + 1, "triad": t, "out": o, "in": i, "total": int(counts[:, j].sum())}
+                for j, (t, o, i) in enumerate(labels)]
+        return Formatted(rows, to_format(session, "table"))
 
     @cmd
     def percolation(order="random", bond=False, trials=10, seed=0, show=True, alpha=None, theory=False, core=None):

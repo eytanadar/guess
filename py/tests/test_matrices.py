@@ -55,7 +55,7 @@ def test_adjacency_matrix_walks_and_back(s):
     assert "n0" in s.graph._nodes                       # node names come along
     run(s, "makeFromMatrix([[0, 1, 0], [0, 0, 2], [0, 0, 0]])")
     assert sorted((e._n1._name, e._n2._name, e._directed, e.weight) for e in s.graph._edges_list()) == \
-        [("n1", "n2", True, 1.0), ("n2", "n3", True, 2.0)]
+        [("0", "1", True, 1.0), ("1", "2", True, 2.0)]
 
 
 def test_barrat_clustering(s):
@@ -187,6 +187,11 @@ def test_duplication_divergence_and_log_bins(s):
     edges = np.logspace(0, np.log10(max(k) + 1), 16)
     got = ev(s, "degreeDistribution(bins=15)")
     assert np.allclose(got["bins"], edges) and np.allclose(got["density"], np.histogram(k, edges, density=True)[0])
+    # the course's linear binning: numpy.linspace(0, kmax + 1, bins + 1), plotted at the midpoints
+    lin = np.linspace(0, max(k) + 1, 51)
+    got = ev(s, "degreeDistribution(bins=50, linear=true)")
+    assert np.allclose(got["density"], np.histogram(k, lin, density=True)[0])
+    assert np.allclose(got["mids"], lin[1:] - np.diff(lin) / 2)
 
 
 def test_to_undirected_pairs_keeps_parallel_streets(s):

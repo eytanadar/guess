@@ -1044,7 +1044,7 @@ def install(session):
             k, grp = best.B, np.array(best.compact())
             L = _sbm_loglik(*_counts(grp, nbrs, deg, k), dc)
             _L, _g, tau, icl = polish(k, L, grp)          # memberships and ICL only: the groups are the DL's
-            print(f"sbmClusters: {k} group{'s' * (k != 1)} by minimum description length (" +
+            note(f"sbmClusters: {k} group{'s' * (k != 1)} by minimum description length (" +
                   ", ".join(f"{B}: {v[0]:.1f}" for B, v in sorted(tried.items())) + ")")
         else:
             k = int(count)

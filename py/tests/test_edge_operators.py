@@ -127,7 +127,7 @@ def test_set_several_fields(s):
     assert isinstance(e, Edge) and e.cited is True and e.weight == 2.5 and e.color == "red"
     ok(s, "(dept == 'x').set(color=blue, size=3)")
     assert all(x.color == "blue" and x.width == 3 for x in s.graph.nodes if x.dept == "x")
-    assert not s.run("a.set(nosuch=1)")                     # unknown fields and bad values as today
+    assert not s.run("a.set(colr=1)")                       # a near-typo of a field is refused; a new name makes a field
     assert not s.run("a.set(color='not a color at all')")
     ok(s, "undo()")
     ok(s, "undo()")                                         # the add and its .set were one step

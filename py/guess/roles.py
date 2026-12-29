@@ -11,7 +11,7 @@
 """
 import numpy as np
 
-from .model import DOUBLE, INT, GuessError
+from .model import DOUBLE, INT, GuessError, note
 
 MAX_NODES = 2000          # both need a full eigendecomposition (n^2 memory, n^3 time)
 WAVE_POINTS = np.linspace(0, 100, 25)       # GraphWave reference code's sample points
@@ -88,6 +88,17 @@ def _kmeans(X, k, seed):
     return lab
 
 
+def kmeans_best(X, count, seed, starts=10):
+    """k-means, the best of several starts (least spread within clusters); labels 0..count-1."""
+    best = None
+    for s in range(starts):
+        lab = _kmeans(X, count, None if seed is None else seed + s)
+        cost = sum(((X[lab == c] - X[lab == c].mean(0)) ** 2).sum() for c in set(lab.tolist()))
+        if best is None or cost < best[0] - 1e-12:
+            best = (cost, lab)
+    return best[1]
+
+
 def role_similarity(graph, node):
     """(nodes, similarity of every node to `node`, 1 / (1 + distance between signatures))."""
     nodes = graph._nodes_list()
@@ -160,7 +171,7 @@ def install(session):
         for r, members in enumerate(ranked):
             for x in members:
                 f.set(x, r)
-        print(f"{len(ranked)} roles ({name}): sizes {', '.join(str(len(c)) for c in ranked)}")
+        note(f"{len(ranked)} roles ({name}): sizes {', '.join(str(len(c)) for c in ranked)}")
         return _result(ranked, "role")
 
     def compareGraphs(*states, models=True, seed=0):

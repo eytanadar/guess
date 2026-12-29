@@ -280,6 +280,14 @@ def _rows(text):
         delim = dialect.delimiter
     except csv.Error:
         delim = "," if "," in sample else ("\t" if "\t" in sample else ";")
+    if not any(d in sample for d in ",;\t"):
+        # a space-separated table with a header (R's write.table, pandas sep=" "): the same number of
+        # columns, 3 or more, on every line; "|" inside a cell (click consonants) doesn't make it a pipe table
+        body = [ln for ln in lines if ln.strip() and not ln.lstrip().startswith(("#", "%"))]
+        widths = {len(ln.split()) for ln in body}
+        if '"' not in sample and len(widths) == 1 and min(widths) >= 3 and \
+                not ("|" in sample and len({len(ln.split("|")) for ln in body}) == 1):
+            return [ln.split() for ln in body]
     if not any(d in sample for d in ",;\t|"):
         # an edge or adjacency list split by spaces ("1 2", "alice bob 3", networkx's .adjlist
         # with single-name lines; SNAP, Pajek-style): the first column shares nodes with the
@@ -402,6 +410,9 @@ def choose_columns(rows, source=None, target=None, interaction=None, weight=None
             import difflib
             close = difflib.get_close_matches(str(spec), head, n=1)
             hint = f" (did you mean '{close[0]}'?)" if close else ""
+            if len(head) == 1:
+                raise GuessError(f"no column '{spec}': the table was read as one column, {head[0]!r}; "
+                                 f"say what separates the columns with delimiter=, e.g. delimiter=\" \"")
             raise GuessError(f"no column '{spec}' in the table{hint}; columns: {', '.join(head)}")
         return low.index(name)
     want = {"Source": index(source, "source"), "Target": index(target, "target"),
@@ -462,6 +473,7 @@ def read_csv(graph, text, directed=False, rows=None, kind=None):
     else:
         kind, rows = table_kind(text)
     added = []
+    auto, directed = directed is None, bool(directed)      # None: a matrix is directed when it isn't symmetric
 
     def get(name):
         n = graph._nodes.get(name)
@@ -500,7 +512,7 @@ def read_csv(graph, text, directed=False, rows=None, kind=None):
             if cell("label"):
                 e.label = cell("label")
             for k, name in fields.items():
-                if k < len(r) and r[k] != "":
+                if k < len(r) and r[k] not in ("", "NA"):     # R's NA is missing, not a value
                     _set(e, name, r[k])
             ne += 1
     elif kind == "nodes":
@@ -518,7 +530,7 @@ def read_csv(graph, text, directed=False, rows=None, kind=None):
             if lc is not None and lc < len(r) and r[lc]:
                 n.label = r[lc]
             for k, name in fields.items():
-                if k < len(r) and r[k] != "":
+                if k < len(r) and r[k] not in ("", "NA"):
                     _set(n, name, r[k])
     elif kind == "matrix":
         names = rows[0][1:]
@@ -531,8 +543,11 @@ def read_csv(graph, text, directed=False, rows=None, kind=None):
                     cells[(r[0], name)] = float(v) if v else 0.0
                 except ValueError:
                     pass
+        mark_respondents(graph, [get(r[0]) for r in rows[1:]], [r[1:] for r in rows[1:]], names)
         # a symmetric matrix read as undirected gives one edge per pair
-        sym = not directed and all(cells.get((b, a), 0.0) == w for (a, b), w in cells.items())
+        sym = all(cells.get((b, a), 0.0) == w for (a, b), w in cells.items())
+        directed = not sym if auto else directed
+        sym = sym and not directed
         order = {name: i for i, name in enumerate(names)}
         for (a, b), w in cells.items():
             if w and not (sym and order.get(b, -1) < order.get(a, -1)):
@@ -541,12 +556,13 @@ def read_csv(graph, text, directed=False, rows=None, kind=None):
     elif kind == "incidence":
         if "kind" not in graph.node_schema:
             graph.addNodeField("kind", STRING, None)
+        for r in rows[1:]:              # rows first: they are the first mode (b1), as in statnet
+            get(r[0]).kind = "row"
         cols = [get(name) for name in rows[0][1:]]
         for c in cols:
             c.kind = "column"
         for r in rows[1:]:
             a = get(r[0])
-            a.kind = "row"
             for c, v in zip(cols, r[1:]):
                 w = float(v) if v else 0.0
                 if w:
@@ -561,6 +577,24 @@ def read_csv(graph, text, directed=False, rows=None, kind=None):
                     ne += 1
     _place(graph, added)
     return kind, len(added), ne
+
+
+def mark_respondents(graph, nodes, cells, names=None):
+    """R's NA in an adjacency matrix: a node whose row is NA off the diagonal (names: the
+    columns' node names, to find it) didn't answer: respondent false, the others true (for
+    imputeTies). Returns how many cells were NA."""
+    na = [[c.strip().upper() == "NA" for c in r] for r in cells]
+    count = sum(map(sum, na))
+    if not count:
+        return 0
+    silent = [any(r) and all(x for j, x in enumerate(r) if (names[j] if names else j) != (v._name if names else i))
+              for i, (v, r) in enumerate(zip(nodes, na))]
+    if any(silent):
+        if "respondent" not in graph.node_schema:
+            graph.addNodeField("respondent", BOOL, True)
+        for v, s in zip(nodes, silent):
+            v.respondent = not s
+    return count
 
 
 def _set(elem, name, raw):

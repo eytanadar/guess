@@ -27,7 +27,7 @@ from collections import defaultdict, deque
 import numpy as np
 
 from . import igr
-from .model import DOUBLE, INT, NODE, Edge, Field, GSet, GuessError, Node
+from .model import DOUBLE, INT, NODE, Edge, Field, GSet, GuessError, Node, note
 
 
 # ---- shared helpers (also used by ecology, workspaces, analysis, igr) --------
@@ -888,7 +888,7 @@ def install(session):
         labels = {n: int(x) for n, x in zip(R, gr_)}
         labels.update({n: int(x) for n, x in zip(C, gc_)})
         out = groups_out(labels, "module", name)
-        print(f"Q_B {q:.4f}: {len(out)} modules")
+        note(f"Q_B {q:.4f}: {len(out)} modules")
         return out
 
     @cmd

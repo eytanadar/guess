@@ -5501,7 +5501,7 @@ holding out, the share of advisers who had already adopted rose from 0 to
 0.37. The regression asks if exposure predicts starting next month among
 those who hadn't yet, with the general rise over time held fixed. It does:
 someone whose advisers have all adopted is 16 times as likely (in odds) to
-start as someone none of whose advisers have (z = 7.7, 1,441
+start as someone none of whose advisers have (z = 7.7, 1,321
 clinician-months at risk).
 
 `threshold` is a clinician's exposure when they started (mean 0.48).

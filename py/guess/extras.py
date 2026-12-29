@@ -199,9 +199,12 @@ def install(session):
     # ---- spreading -------------------------------------------------------------
     @cmd
     def spread(seeds, model="SIR", beta=0.3, gamma=0.1, threshold=0.5, steps=100, seed=0, show=True,
-               immune=None, weight=None, waning=0.05, sigma=0.5, duration=None, continuous=False):
+               immune=None, weight=None, waning=0.05, sigma=0.5, duration=None, continuous=False, exposure="share",
+               ranges=False):
         """Simulates something spreading from the seed nodes, one step at a
-        time. Directed edges are followed in their direction. Stores
+        time. Directed edges are followed in their direction, except by
+        "threshold": there a -> b means a names b, so b exposes a (as
+        netdiffuseR). Stores
         `infected_at` (the step a node was reached; -1 = never), `state`
         (S, E, I, R or V at the end), `infected_steps` (steps spent
         infected, e.g. for SIS prevalence by degree) and `infected_by` (the
@@ -245,6 +248,18 @@ def install(session):
                        per unit of time, steps is the latest time, and
                        infected_at and infected_steps hold times. For SI, SIR,
                        SIS, SIRS and SEIR, without duration=
+            exposure   for "threshold": "share" (default: threshold is a
+                       fraction of neighbors) or "count" (threshold is a
+                       number of active neighbors, as netdiffuseR's
+                       exposure(normalized=FALSE))
+            ranges     true: the edges' ranges (spells [onset, terminus), as
+                       simulateTERGM(ranges=true) or makeFromSpells write them)
+                       say when each contact happens: step t passes it only
+                       along edges on at time t, an epidemic on a changing
+                       network (EpiModel's netsim; an act rate a per step
+                       is beta = 1 - (1 - p)**a for a chance p per act).
+                       Edges without ranges are always on. Not for
+                       "threshold" or continuous=true
 
         Models:
           "SI"         each step, every infected node infects each susceptible
@@ -260,7 +275,8 @@ def install(session):
           "cascade"    independent cascade: a newly active node gets one chance
                        (probability beta) to activate each neighbor
           "threshold"  a node becomes active when at least `threshold` of its
-                       neighbors are (complex contagion: ideas, adoption)
+                       neighbors are (complex contagion: ideas, adoption);
+                       on directed edges, of the nodes it points to
 
         Replay it with showTime(t, infected_at), or watch it pass from node to
         node:
@@ -274,6 +290,10 @@ def install(session):
         m = str(model).lower()
         if m not in epidemic.MODELS:
             raise GuessError(f"model should be {epidemic.MODEL_NAMES}")
+        if exposure not in ("share", "count"):
+            raise GuessError('spread: exposure should be "share" or "count"')
+        if ranges and (continuous or m == "threshold"):
+            raise GuessError('spread: ranges=true is for the models in steps, not "threshold" or continuous=true')
         rng = random.Random(seed)
         if isinstance(weight, str):
             weight = gr.edge_schema.get(weight) or session.ns.get(weight)
@@ -288,7 +308,9 @@ def install(session):
             record = []
             state, when, counts = epidemic.simulate(gr._nodes_list(), out, inc, start, m, gamma,
                                                     epidemic.node_thresholds(gr, threshold), steps, rng, imm,
-                                                    waning=waning, sigma=sigma, duration=duration, record=record)
+                                                    waning=waning, sigma=sigma, duration=duration, record=record,
+                                                    count=exposure == "count",
+                                                    spells=epidemic.edge_spells(gr) if ranges else None)
             counts.infected = record
         f_at = gr.addNodeField("infected_at", DOUBLE if continuous else INT, -1)
         f_st = gr.addNodeField("state", STRING, None)
@@ -319,14 +341,18 @@ def install(session):
 
     @cmd
     def meanFieldEpidemic(model="SIR", beta=0.3, gamma=0.1, sigma=0.5, steps=100, population=1000, infected=1,
-                          show=True):
+                          show=True, exposed=0, stochastic=False, seed=0):
         """Runs the deterministic (mean-field) compartmental model of a
         well-mixed population, one step at a time: everyone meets everyone,
         so each step S*I/N times beta susceptibles are infected, gamma of the
         infected recover and sigma of the exposed become infectious. It
         ignores the network (compare spread() on one) and has no chance in
         it. Charts the compartments and returns them: {"S": [...], "I":
-        [...], ...}, one number per step from step 0.
+        [...], ...}, one number per step from step 0. stochastic=true draws
+        whole people instead: each step the new infections are binomial(S,
+        beta*I/N), the recoveries binomial(I, gamma) and the onsets
+        binomial(E, sigma), so small outbreaks can die out (a well-mixed
+        population without building a complete graph for spread()).
 
         Arguments:
             model       "SI", "SIS", "SIR" or "SEIR"
@@ -339,21 +365,35 @@ def install(session):
             population  N, the number of people
             infected    how many are infected at the start
             show        false skips the chart
+            exposed     for "SEIR": how many are exposed at the start
+            stochastic  true draws binomial numbers of people each step (see
+                        above); false gives the expected values
+            seed        random seed for stochastic=true
 
         Example: c = meanFieldEpidemic("SIR", beta=0.3, gamma=0.1); max(c["I"])"""
         m = str(model).upper()
         if m not in ("SI", "SIS", "SIR", "SEIR"):
             raise GuessError('meanFieldEpidemic: model should be "SI", "SIS", "SIR" or "SEIR"')
         N, b, gm, sg = float(population), float(beta), float(gamma), float(sigma)
-        if N <= 0 or not 0 <= float(infected) <= N:
-            raise GuessError("meanFieldEpidemic: population should be positive and infected between 0 and it")
-        S, E, I, R = N - float(infected), 0.0, float(infected), 0.0
+        if N <= 0 or not 0 <= float(infected) + float(exposed) <= N or float(exposed) < 0:
+            raise GuessError("meanFieldEpidemic: population should be positive and infected + exposed between 0 "
+                             "and it")
+        if m != "SEIR" and exposed:
+            raise GuessError('meanFieldEpidemic: exposed= is for "SEIR"')
+        S, E, I, R = N - float(infected) - float(exposed), float(exposed), float(infected), 0.0
+        rng = np.random.default_rng(seed) if stochastic else None
+        if rng is not None:
+            S, E, I, R, N = round(S), round(E), round(I), 0, round(N)
         out = {k: [] for k in m}
         for _ in range(int(steps) + 1):
             for k, v in zip("SEIR", (S, E, I, R)):
                 if k in out:
                     out[k].append(v)
-            new, rec, inc = b * S * I / N, (0.0 if m == "SI" else gm * I), sg * E
+            if rng is not None:
+                new, rec, inc = (int(rng.binomial(S, min(1.0, b * I / N))), int(rng.binomial(I, 0.0 if m == "SI"
+                                 else gm)), int(rng.binomial(E, sg)))
+            else:
+                new, rec, inc = b * S * I / N, (0.0 if m == "SI" else gm * I), sg * E
             if m == "SEIR":
                 S, E, I, R = S - new, E + new - inc, I + inc - rec, R + rec
             elif m == "SIR":
@@ -362,7 +402,7 @@ def install(session):
                 S, I = S - new + rec, I + new - rec
         if show:
             session.ns["plotLine"]({k: list(enumerate(v)) for k, v in out.items()},
-                                   title=f"Mean-field {m}", xlabel="step", ylabel="people")
+                                   title=f"{'Stochastic well-mixed' if stochastic else 'Mean-field'} {m}", xlabel="step", ylabel="people")
         return out
 
     # ---- motifs ----------------------------------------------------------------

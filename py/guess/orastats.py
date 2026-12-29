@@ -388,53 +388,82 @@ def install(session):
                 "mean": mu, "sd": sd}
 
     @cmd
-    def correspondenceAnalysis(field, rows=None, weight=None, name="ca", layout=False):
+    def correspondenceAnalysis(field, rows=None, weight=None, name="ca", layout=False, dims=2, details=False):
         """Places both sides of a two-mode network on the same map (Greenacre 1984;
         ORA's Correspondence Analysis): rows and columns (the other side) that
         share ties sit close together, and the first axis is the strongest
         pattern in who goes with what. It is the SVD of the standardized
-        residuals of the row x column table. Coordinates go in <name>1 and
-        <name>2 (nodes with no ties get none). Prints each axis's share of the
-        inertia (how much of the pattern it shows) and returns the two fields.
+        residuals of the row x column table. Coordinates (principal) go in
+        <name>1, <name>2, ... (nodes with no ties get none). Prints each axis's
+        share of the inertia (how much of the pattern it shows) and returns the
+        fields; with details=true returns a dict as R's ca package reports it.
             correspondenceAnalysis(kind)
             correspondenceAnalysis(kind, layout=true)    # also draw it
+            correspondenceAnalysis(kind, dims=4, details=true)
 
         Arguments:
-            field   the node field saying which side each node is on
-            rows    the value of field that marks the row side (default: its
-                    first value)
-            weight  an edge field that counts ties by weight (default: each tie 1)
-            name    the prefix of the coordinate fields (default ca: ca1, ca2)
-            layout  true also places the nodes at their coordinates"""
+            field    the node field saying which side each node is on
+            rows     the value of field that marks the row side (default: its
+                     first value)
+            weight   an edge field that counts ties by weight (default: each tie 1)
+            name     the prefix of the coordinate fields (default ca: ca1, ca2)
+            layout   true also places the nodes at their coordinates (the first two)
+            dims     how many axes to keep (default 2)
+            details  true returns {"fields", "eigenvalues" (every axis's
+                     principal inertia), "shares", "inertia" (their total),
+                     "chisq" (the table's chi-square, total x inertia), "df",
+                     "mass" ({node: share of the ties}), "contributions"
+                     ({node: [share of each kept axis's inertia]}), "cos2"
+                     ({node: [share of the node's inertia on each kept axis]})}"""
         gr = g()
         R, C, M, f, side = two_mode(gr, field, rows, weight, "correspondenceAnalysis")
         rk, ck = M.sum(1) > 0, M.sum(0) > 0
         R, C, M = [v for v, ok in zip(R, rk) if ok], [v for v, ok in zip(C, ck) if ok], M[rk][:, ck]
         if len(R) < 2 or len(C) < 2:
             raise GuessError("correspondenceAnalysis needs at least two tied nodes on each side")
+        dims = int(dims)
+        if dims < 1:
+            raise GuessError("correspondenceAnalysis: dims should be at least 1")
         P = M / M.sum()
         r, c = P.sum(1), P.sum(0)
         S = (P - np.outer(r, c)) / np.sqrt(np.outer(r, c))
         U, s, Vt = np.linalg.svd(S, full_matrices=False)
-        dims = 2
-        s2 = np.zeros(dims)
-        s2[:min(dims, len(s))] = s[:dims]
+        s = s[:min(len(R), len(C)) - 1]                       # the last singular value is 0 by construction
+        U, Vt = U[:, :len(s)], Vt[:len(s)]
+        Fall = U * s / np.sqrt(r)[:, None]                    # principal coordinates on every axis
+        Gall = Vt.T * s / np.sqrt(c)[:, None]
         F = np.zeros((len(R), dims))
         G = np.zeros((len(C), dims))
-        F[:, :min(dims, len(s))] = (U[:, :dims] * s[:dims]) / np.sqrt(r)[:, None]
-        G[:, :min(dims, len(s))] = (Vt.T[:, :dims] * s[:dims]) / np.sqrt(c)[:, None]
+        k = min(dims, len(s))
+        F[:, :k], G[:, :k] = Fall[:, :k], Gall[:, :k]
         out = []
         for d in range(dims):
             fd = gr.addNodeField(f"{name}{d + 1}", DOUBLE, None)
             for v, x in list(zip(R, F[:, d])) + list(zip(C, G[:, d])):
                 fd.set(v, float(x))
             out.append(fd)
-        inertia = float((s ** 2).sum()) or 1.0
-        print(", ".join(f"{name}{d + 1}: {100 * s2[d] ** 2 / inertia:.0f}%" for d in range(dims)) +
+        eig = s ** 2
+        inertia = float(eig.sum()) or 1.0
+        print(", ".join(f"{name}{d + 1}: {100 * (eig[d] if d < len(eig) else 0) / inertia:.0f}%" for d in range(dims)) +
               f" of the inertia ({f.name} = {side!r} are the rows)")
         if layout:
-            session.ns["scatterLayout"](out[0], out[1])
-        return out
+            session.ns["scatterLayout"](out[0], out[min(1, dims - 1)])
+        if not details:
+            return out
+        nodes = R + C
+        mass = np.concatenate([r, c])
+        X, Xall = np.vstack([F, G]), np.vstack([Fall, Gall])
+        lam = np.concatenate([eig, np.zeros(max(0, dims - len(eig)))])[:dims]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            ctr = np.where(lam > 0, mass[:, None] * X ** 2 / lam, 0.0)
+            dist2 = (Xall ** 2).sum(1)
+            cos2 = np.where(dist2[:, None] > 0, X ** 2 / dist2[:, None], 0.0)
+        return {"fields": out, "eigenvalues": eig.tolist(), "shares": (eig / inertia).tolist(),
+                "inertia": float(eig.sum()), "chisq": float(M.sum() * eig.sum()),
+                "df": (len(R) - 1) * (len(C) - 1),
+                "mass": dict(zip(nodes, mass.tolist())),
+                "contributions": {v: x.tolist() for v, x in zip(nodes, ctr)},
+                "cos2": {v: x.tolist() for v, x in zip(nodes, cos2)}}
 
     @cmd
     def kCloseness(k=2, mode="out", name="kcloseness"):

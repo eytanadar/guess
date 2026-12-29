@@ -305,7 +305,7 @@ def install(session):
 
     # ---- paths -------------------------------------------------------------
     @cmd
-    def paths(source, target=None, length=None, via=None, avoid=None, direction="both", k=None,
+    def paths(source, target=None, length=None, via=None, avoid=None, direction="out", k=None,
               weight=None, limit=1000):
         """Finds paths between nodes or sets of nodes, as Cypher's variable-length
         patterns and Gremlin's repeat() do. Between two sets, the shortest are
@@ -327,8 +327,9 @@ def install(session):
             via        only use these edges: a set (freq > 50) or a function of
                        the edge
             avoid      keep these nodes off the path's inside (dept == 'dept1')
-            direction  "both", or "out" to follow directed edges forward only
-                       (undirected edges always count)
+            direction  "out" follows directed edges forward only (as
+                       networkx; undirected edges always count), "both"
+                       either way
             k          return the k shortest paths
             weight     an edge field read as each edge's length, for the shortest
                        and k shortest (default: each edge 1)

@@ -11,6 +11,9 @@ Statistics 2018):
 
   reconstruct   i -> j when j -> i was reported (j a respondent); ties between
                 two non-respondents drawn at the observed density
+  symmetric     the same, but no ties between two non-respondents
+  probabilistic each reverse tie kept with a chance (default: the respondents'
+                reciprocity); none between two non-respondents
   preferential  i -> j at random, likelier the more j is named
                 (in-degree + 1), so each non-respondent gets about the
                 respondents' mean out-degree (a simplification of Huisman's,
@@ -24,7 +27,7 @@ import numpy as np
 
 from .model import DOUBLE, INT, NODE, GuessError, as_field
 
-METHODS = ("reconstruct", "preferential", "model")
+METHODS = ("reconstruct", "symmetric", "probabilistic", "preferential", "model")
 
 
 def _logit_fit(X, y, ridge=1e-4, iters=50):
@@ -40,10 +43,12 @@ def _logit_fit(X, y, ridge=1e-4, iters=50):
     return b
 
 
-def impute_probs(Y, miss, method, cov=()):
+def impute_probs(Y, miss, method, cov=(), chance=None):
     """P(i -> j) for each non-respondent sender i (rows of miss), from the
     observed n x n 0/1 matrix Y (rows of non-respondents are ignored).
-    Returns (P, fixed, coef): fixed marks dyads imputed for sure."""
+    Returns (P, fixed, coef): fixed marks dyads imputed for sure. chance: for
+    "probabilistic", the chance of each reverse tie (default: the share of
+    respondents' ties to respondents that are returned)."""
     n = len(Y)
     resp = ~miss
     Y = Y * resp[:, None]                      # non-respondents' own reports aren't data
@@ -53,10 +58,15 @@ def impute_probs(Y, miss, method, cov=()):
     coef = None
     obs = off & resp[:, None]                  # dyads whose tie we saw (or saw absent)
     dens = Y[obs].mean() if obs.any() else 0.0
-    if method == "reconstruct":
-        rows = miss[:, None] & resp[None, :]
-        fixed = rows & (Y.T > 0)
-        P[miss[:, None] & miss[None, :] & off] = dens
+    if method in ("reconstruct", "symmetric"):
+        fixed = miss[:, None] & resp[None, :] & (Y.T > 0)
+        if method == "reconstruct":
+            P[miss[:, None] & miss[None, :] & off] = dens
+    elif method == "probabilistic":
+        if chance is None:
+            R = Y[np.ix_(resp, resp)]
+            chance = (R * R.T).sum() / R.sum() if R.sum() else 0.0
+        P[miss[:, None] & resp[None, :] & (Y.T > 0)] = float(chance)
     elif method == "preferential":
         w = Y.sum(0) + 1.0
         m = Y[resp].sum(1).mean() if resp.any() else 0.0
@@ -83,7 +93,7 @@ def install(session):
 
     @cmd
     def imputeTies(missing=None, respondent="respondent", method="reconstruct", covariates=None,
-                   imputations=1, seed=0, name="imputed"):
+                   imputations=1, seed=0, name="imputed", chance=None):
         """imputeTies() fills in the outgoing ties of non-respondents in a
         directed network: people who were named by others but never filled in
         the survey themselves. Leaving their ties out makes them look like
@@ -98,6 +108,11 @@ def install(session):
             method       "reconstruct" adds i -> j wherever j named i, on the
                          idea that ties are mostly mutual; ties between two
                          non-respondents are drawn at the observed density.
+                         "symmetric" is the same with no ties between two
+                         non-respondents. "probabilistic" keeps each such
+                         reverse tie with a chance (chance=, default the
+                         respondents' reciprocity), none between two
+                         non-respondents.
                          "preferential" draws ties to popular people: j is
                          picked with chance proportional to its in-degree + 1,
                          about as many ties per person as the respondents
@@ -115,6 +130,9 @@ def install(session):
             name         the edge field set to 1 on new edges and 0 on
                          observed ones, so colorize(imputed) shows them and
                          remove(imputed > 0) takes them out
+            chance       for method="probabilistic", the chance each reverse
+                         tie is kept (default: the share of ties among
+                         respondents that are returned, as reciprocity())
 
         Example: imputeTies(method="model", covariates=[dept])"""
         gr = session.graph
@@ -151,7 +169,9 @@ def install(session):
                     cov.append((f"absdiff.{f.name}", np.nan_to_num(np.abs(v[:, None] - v[None]))))
                 else:
                     cov.append((f"same.{f.name}", np.array([[float(x is not None and x == y) for y in v] for x in v])))
-        P, fixed, coef = impute_probs(Y, miss, method, [c for _, c in cov])
+        if chance is not None and not 0 <= float(chance) <= 1:
+            raise GuessError("imputeTies: chance should be between 0 and 1")
+        P, fixed, coef = impute_probs(Y, miss, method, [c for _, c in cov], chance)
         if coef is not None:
             labels = ["intercept", "reciprocity", "target missing", "log(1+indegree)"] + [k for k, _ in cov]
             print("model: " + ", ".join(f"{k} {b:+.2f}" for k, b in zip(labels, coef)))
