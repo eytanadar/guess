@@ -45,7 +45,7 @@ def install(session):
         return fn
 
     @cmd
-    def plotBest(table, baseline=None, measures=None, title=None):
+    def plotBest(table, baseline=None, measures=None, title=None, inline=False):
         """Draw a bestX result (bestBackbone, bestSample, bestSeeds, ...) as
         a dot plot in the dock: a panel per measure, a row per method (best
         score on top), a blue dot for each method and an orange diamond for
@@ -60,6 +60,8 @@ def install(session):
             measures  the measures to draw (default: the command's measures
                       in the table)
             title     the chart's title
+            inline    true draws the chart in the console under the cell, not in
+                      the dock
 
         Example: t = bestSeeds(); plotBest(t)"""
         rows = getattr(table, "value", table)
@@ -118,12 +120,13 @@ def install(session):
             layer = layer[1:]                    # no baseline: an empty layer only draws warnings
         spec = {"$schema": SCHEMA, "data": {"values": data},
                 "facet": {"field": "measure", "type": "nominal", "title": None, "sort": [panel(m) for m in measures]},
-                "columns": 1, "resolve": {"scale": {"x": "independent"}},      # one column: fits the dock's width
+                # one column fits the dock's width; the console has room for three
+                "columns": 3 if inline else 1, "resolve": {"scale": {"x": "independent"}},
                 "spec": {"width": 130, "height": max(50, 13 * len(names)), "layer": layer}}
-        session.vega_out(spec, title or f"{key}s compared")
+        session.vega_out(spec, title or f"{key}s compared", bool(inline))
 
     @cmd
-    def backboneSweep(methods=None, measure="giant", points=20, weight="weight"):
+    def backboneSweep(methods=None, measure="giant", points=20, weight="weight", inline=False):
         """Chart how a backbone measure changes as each backbone grows from a
         few edges to all of them (after Keegan's "How large should the
         backbone be?"): a line per ranked method, the share of edges kept
@@ -139,6 +142,7 @@ def install(session):
                      share of nodes in the largest component)
             points   how many sizes each ranked method is cut at
             weight   the edge field holding the weights
+            inline   true draws the chart in the console under the cell, not in the dock
 
         Example: backboneSweep(["disparity", "noise", "threshold"], "communities")"""
         from .best import (BACKBONE_MEASURES, PVALUE_BACKBONES, backbone_base, backbone_mask, backbone_stats,
@@ -182,10 +186,10 @@ def install(session):
                  only("own size", {"type": "point", "shape": "square", "filled": True, "size": 90}),
                  only("alpha 0.05", {"type": "point", "shape": "cross", "filled": True, "size": 120})]
         session.vega_out({"$schema": SCHEMA, "data": {"values": data}, "width": 200, "height": 200, "layer": layer},
-                         f"backbone {measure} by size")
+                         f"backbone {measure} by size", bool(inline))
 
     @cmd
-    def backboneShuffle(methods=None, runs=20, alpha=0.05, seed=0, weight="weight"):
+    def backboneShuffle(methods=None, runs=20, alpha=0.05, seed=0, weight="weight", inline=False):
         """Chart how many edges each backbone keeps from the real weights
         against the same edges with their weights shuffled (the same
         topology, the weights' signal gone): a filled dot for the real
@@ -202,6 +206,7 @@ def install(session):
             alpha    the significance level of the methods with p-values
             seed     random seed of the shuffles
             weight   the edge field holding the weights
+            inline   true draws the chart in the console under the cell, not in the dock
 
         Example: backboneShuffle(["disparity", "noise", "marginal"], runs=50)"""
         from .best import backbone_mask, default_backbones
@@ -241,7 +246,7 @@ def install(session):
                   "encoding": {"y": y, "x": {"field": "real", "type": "quantitative"}, "tooltip": tip}}]
         session.vega_out({"$schema": SCHEMA, "data": {"values": data}, "width": 190,
                           "height": max(60, 22 * len(data)), "layer": layer},
-                         f"edges kept: real weights (filled) vs {int(runs)} shuffles (hollow, range)")
+                         f"edges kept: real weights (filled) vs {int(runs)} shuffles (hollow, range)", bool(inline))
         print("filled: real weights; hollow: shuffled mean (bar: range). "
               "Methods keeping as much from shuffled weights are suspect.")
 

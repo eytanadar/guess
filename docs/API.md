@@ -355,7 +355,7 @@ drawn; the edge field backbone says which ones shaped the layout, e.g.
 - `keep`: the share of the strongest edges kept (default 0.2)
 - `length`: pixels per hop (default 50)
 
-### `backboneShuffle(methods=None, runs=20, alpha=0.05, seed=0, weight='weight')`
+### `backboneShuffle(methods=None, runs=20, alpha=0.05, seed=0, weight='weight', inline=False)`
 
 Chart how many edges each backbone keeps from the real weights
 against the same edges with their weights shuffled (the same
@@ -373,10 +373,11 @@ The graph isn't changed.
 - `alpha`: the significance level of the methods with p-values
 - `seed`: random seed of the shuffles
 - `weight`: the edge field holding the weights
+- `inline`: true draws the chart in the console under the cell, not in the dock
 
 Example: backboneShuffle(["disparity", "noise", "marginal"], runs=50)
 
-### `backboneSweep(methods=None, measure='giant', points=20, weight='weight')`
+### `backboneSweep(methods=None, measure='giant', points=20, weight='weight', inline=False)`
 
 Chart how a backbone measure changes as each backbone grows from a
 few edges to all of them (after Keegan's "How large should the
@@ -392,6 +393,7 @@ alpha = 0.05. The graph isn't changed.
 - `measure`: one of bestBackbone's measures (default "giant", the share of nodes in the largest component)
 - `points`: how many sizes each ranked method is cut at
 - `weight`: the edge field holding the weights
+- `inline`: true draws the chart in the console under the cell, not in the dock
 
 Example: backboneSweep(["disparity", "noise", "threshold"], "communities")
 
@@ -6875,7 +6877,7 @@ they've all arrived).
 - `loop`: true starts over at the end, false stops there (default: unchanged)
 - `at`: a time in seconds to jump to first
 
-### `plotBest(table, baseline=None, measures=None, title=None)`
+### `plotBest(table, baseline=None, measures=None, title=None, inline=False)`
 
 Draw a bestX result (bestBackbone, bestSample, bestSeeds, ...) as
 a dot plot in the dock: a panel per measure, a row per method (best
@@ -6888,6 +6890,7 @@ the baseline it should beat. Each panel says which way is better.
 - `baseline`: a method in the table to compare every other with (default: each row's own baseline when it has one, as bestBackbone's same-size weight cut; else "random" or "nodes" when the table has it; else none)
 - `measures`: the measures to draw (default: the command's measures in the table)
 - `title`: the chart's title
+- `inline`: true draws the chart in the console under the cell, not in the dock
 
 Example: t = bestSeeds(); plotBest(t)
 

@@ -81,3 +81,14 @@ def test_backbone_shuffle_compares_real_and_shuffled_weights_without_changing_th
     assert all(v["low"] <= v["shuffled"] <= v["high"] for v in vals)
     assert ev(s, "[e.weight for e in g.edges]") == before
     assert not _s().run("backboneShuffle()")                                       # all weights alike
+
+
+def test_best_charts_can_be_drawn_in_the_console():
+    s = _lesmis()
+    for code in ("plotBest(bestBackbone(apply=false), inline=true)", "backboneSweep(['disparity'], points=4, inline=true)",
+                 "backboneShuffle(['disparity'], runs=3, inline=true)", "plotBest(bestBackbone(apply=false))"):
+        assert s.run(code), s.rec.of("error")
+        m = [m for m in s.rec.msgs if m.get("type") == "vega"][-1]
+        assert m.get("inline", False) == ("inline=true" in code), code
+    inl = [m for m in s.rec.msgs if m.get("type") == "vega" and m.get("inline")][0]
+    assert inl["spec"]["columns"] == 3                 # the console is wider than the dock
