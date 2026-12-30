@@ -46,3 +46,16 @@ def test_overlap_separation_matches_cose_base():
     # same center: slope 1, pushed diagonally
     f = _separation(np.zeros((1, 2)), np.zeros((1, 2)), np.full((1, 2), 5.0), np.full((1, 2), 5.0), 25)
     assert f[0, 0] == f[0, 1] == -(10 / 2 + 25)
+
+
+def test_components_laid_out_together_match_one_at_a_time(monkeypatch):
+    import numpy as np
+    import guess.layouts as L
+    from guess.session import Session
+
+    def run(batch):
+        monkeypatch.setattr(L, "_FCOSE_BATCH", batch)
+        s = Session(lambda m: None)
+        s.run("makeSimpleRandom(400, 330, seed=3)\nfcoseLayout()")
+        return np.array([(n.x, n.y) for n in s.graph._nodes_list()])
+    assert np.array_equal(run(1), run(20_000))

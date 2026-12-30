@@ -45,7 +45,7 @@ def uses(session, path):
         inside = zip_graphs(path)
         q = repr(path).replace("'", '"')
         return [[m, f"makeFromFile({q}, {m!r})".replace("'", '"')] for m in inside] if len(inside) > 1 else []
-    if path.lower().endswith((".gz", ".bz2", ".xz")):
+    if path.lower().endswith((".gz", ".bz2", ".xz", ".zst")):
         return []
     with open(path, encoding="utf-8", errors="replace") as fh:
         text = fh.read(262144)

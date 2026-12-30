@@ -440,7 +440,7 @@ def nx_graph(H):
 
 
 def install(session):
-    from .layouts import BOX, _Layouts
+    from .layouts import BOX, _Layouts, _binpack_positions
     lay = _Layouts(session)
     state = {"dendrogram": None}
 
@@ -963,6 +963,9 @@ def install(session):
                     "refine" (polish the current layout) or "final"
             seed    any number repeats the layout; None varies it
 
+        DrL can't keep pinned nodes (fixed = true) in place, so with any pinned
+        openOrdLayout() (DrL's successor) lays the graph out around them.
+
         Example: drlLayout("coarsen")"""
         need("drlLayout")
         s, I = layout_graph()
@@ -970,33 +973,58 @@ def install(session):
                    "refine": "refine", "final": "final"}.get(str(preset).lower())
         if options is None:
             raise GuessError('preset should be "default", "coarsen", "coarsest", "refine" or "final"')
+        if s.fixed.any():
+            from . import openord
+            if openord.backend() is not None:
+                print("drlLayout: DrL can't keep pinned nodes in place, so OpenOrd (DrL's successor) lays "
+                      "the graph out around them instead")
+                return session.ns["openOrdLayout"](seed=seed)
         seed_pos = s.pos.tolist() if options in ("refine", "final") else None
         with _Seeded(seed):
             layout = I.G.layout_drl(weights=I.positive_weights(), seed=seed_pos, options=options)
         place(I, layout, s, pull=True)
 
     @cmd
-    def lglLayout(root=None, seed=0):
+    def lglLayout(root=None, seed=0, binpack=True):
         """The Large Graph Layout: grows the drawing outward from a root node,
-        suited to big, tree-like networks. A graph in pieces gets its pieces drawn
-        on top of each other; binPackLayout() afterward separates them.
+        suited to big, tree-like networks.
 
         Arguments:
-            root  the node to grow from (default: a random one)
-            seed  any number repeats the layout; None varies it
+            root     the node to grow from (default: a random one; in a graph in
+                     pieces, each other piece grows from a random node of its own)
+            seed     any number repeats the layout; None varies it
+            binpack  true lays out each piece separately and packs the pieces side
+                     by side (default); false runs LGL once on the whole graph, which
+                     lays out only the root's piece and leaves the rest where they were
 
-        Example: lglLayout(v1)"""
+        Example: lglLayout(v1), lglLayout(binpack=false)"""
         need("lglLayout")
         s, I = layout_graph()
         r = I.vid(node(root)) if root is not None else None
         import warnings
-        if not I.G.is_connected():
-            print("lglLayout: the graph is in pieces, which LGL lays out on top of each other; "
-                  "binPackLayout() afterward separates them")
         with _Seeded(seed), warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            layout = I.G.layout_lgl(root=r)
-        place(I, layout, s, pull=True)
+            if not binpack or I.G.is_connected():
+                if not binpack and not I.G.is_connected():
+                    print("lglLayout: the graph is in pieces; LGL lays out only the root's piece "
+                          "(lglLayout() lays out each piece and packs them)")
+                place(I, I.G.layout_lgl(root=r), s, pull=True)
+                return
+            P = np.zeros((len(I.nodes), 2))
+            for members in I.G.connected_components():
+                if len(members) < 2:
+                    continue
+                sub = I.G.subgraph(members)
+                sr = members.index(r) if r is not None and r in members else None
+                Q = np.array(sub.layout_lgl(root=sr).coords, float)[:, :2]
+                P[members] = Q - Q.min(0)
+        keep, s.pos = s.pos, P
+        try:
+            P = _binpack_positions(s, False)
+        finally:
+            s.pos = keep
+        lo, span = P.min(0), float(np.ptp(P, 0).max()) or 1.0
+        lay.apply(s, (P - lo) / span * (BOX - 100) + 50)
 
     @cmd
     def umapLayout(minDist=0.01, epochs=500, seed=0):

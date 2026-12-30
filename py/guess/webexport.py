@@ -933,7 +933,7 @@ def install(session):
         note(f"wrote {len(data['nodes'])} nodes, {len(data['edges'])} edges to {os.path.basename(filename)}")
 
     @cmd
-    def makeFromJSON(filename):
+    def makeFromJSON(filename, id=None):  # noqa: A002
         """Replace the graph with graphology JSON
         (sigma.js 2 and later; what exportJSON writes) or the older sigma.js
         JSON that Gephi's JSON Exporter makes: positions, sizes, colors,
@@ -942,12 +942,16 @@ def install(session):
 
         Arguments:
             filename  path of the JSON file to read
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: the JSON node keys)
 
         Example: makeFromJSON("graph.json")"""
         with open(filename, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         session.graph.clear()
         nn, ne = read_json(session.graph, text)
+        if id is not None:
+            session.graph.tidy_names(id)
         session.scene()
         note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (graphology / sigma.js JSON)")
 

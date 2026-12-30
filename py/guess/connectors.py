@@ -87,9 +87,9 @@ _LOADERS = [(".gdf", "makeFromGDF"), (".gexf", "makeFromGEXF"), (".graphml", "ma
 _AMBIGUOUS = {"", ".xml", ".txt", ".tab", ".json", ".owl", ".rdf", ".dat", ".tsv", ".csv"}
 
 
-_PACKED = {".gz": "gzip", ".bz2": "bz2", ".xz": "lzma"}
+_PACKED = {".gz": "gzip", ".bz2": "bz2", ".xz": "lzma", ".zst": "compression.zstd"}   # zstd: Python 3.14+
 _ADDS = {".clu": "readPartition", ".vec": "readVector", ".per": "readPermutation", ".cls": "readCluster"}
-_BINARY = {".xlsx": "makeFromExcel", ".xlsm": "makeFromExcel", ".xpt": "makeFromCSV", ".cys": "makeFromCYS", ".gephi": "makeFromGephi",
+_BINARY = {".gt": "makeFromGT", ".xlsx": "makeFromExcel", ".xlsm": "makeFromExcel", ".xpt": "makeFromCSV", ".cys": "makeFromCYS", ".gephi": "makeFromGephi",
            ".rda": "makeFromRData", ".rdata": "makeFromRData", ".rds": "makeFromRData"}
 
 
@@ -106,7 +106,7 @@ def zip_graphs(path):
 
 
 def unpack(path, member=None):
-    """For a .gz, .bz2, .xz or .zip: the path of the graph file inside it, unpacked
+    """For a .gz, .bz2, .xz, .zst or .zip: the path of the graph file inside it, unpacked
     into a temporary folder. None for any other file."""
     base = os.path.basename(path)
     ext = os.path.splitext(path)[1].lower()
@@ -291,7 +291,7 @@ def install(session):
         ...), from its content: GraphML, XGMML, SBML, PSI-MI, KGML or GPML in .xml;
         PSI-MI TAB, SIF or CSV in .txt; Cytoscape.js JSON or CX in .json. A Pajek
         .clu, .vec, .per or .cls adds a field to the current graph instead
-        (readPartition, ...). Compressed files (.gz, .bz2, .xz, .zip) are unpacked
+        (readPartition, ...). Compressed files (.gz, .bz2, .xz, .zst, .zip) are unpacked
         first. A SAS transport file (.xpt) is read by makeFromCSV. A zip with an
         __init__.gy is a project: openProject runs it.
         Opening a file in the page (File -> Open, or dropping it) does this.

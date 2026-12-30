@@ -1977,7 +1977,10 @@ class Graph:
         return list(self._edges.values())
 
     def getNodeByName(self, name):
-        return self._nodes.get(name)
+        n = self._nodes.get(name)
+        if n is None and isinstance(name, str):            # "Richard Alba", read in as Richard_Alba
+            n = self._nodes.get(re.sub(r"\W+", "_", name).strip("_"))
+        return n
 
     def node_by_id(self, nid):
         return self._node_ids.get(nid)
@@ -2140,6 +2143,51 @@ class Graph:
         self._emit("on_node_renamed", n, old)
         return n
 
+    def tidy_names(self, field=None):
+        """After a file is read: name the nodes by `field` (a file column) if given, and make every
+        name usable as a console variable (Richard Alba -> Richard_Alba; Jean-Paul -> Jean_Paul).
+        Labels keep the text; repeats get _2, _3. Returns how many names changed."""
+        nodes = self._nodes_list()
+        if field is not None:
+            f = self.node_schema.get(str(field)) or self.node_schema.get(f"{field}_")   # name -> name_
+            if f is None:
+                raise GuessError(f"id={field!r}: no node field {field!r} (fields: "
+                                 + ", ".join(k for k, v in self.node_schema.items() if not v.builtin) + ")")
+            want = [f.get(n) for n in nodes]
+            if any(v in (None, "") for v in want):
+                raise GuessError(f"id={field!r}: some nodes have no {f.name}")
+            want = [str(int(v)) if isinstance(v, float) and v.is_integer() else str(v) for v in want]
+        else:
+            want = [n._name for n in nodes]
+        new = [re.sub(r"\W+", "_", w).strip("_") or w for w in want]
+        if new == [n._name for n in nodes]:
+            return 0
+        taken, out = set(), []
+        for nm in new:
+            k, nm2 = 1, nm
+            while nm2 in taken:
+                k += 1
+                nm2 = f"{nm}_{k}"
+            taken.add(nm2)
+            out.append(nm2)
+        renamed = []
+        for n, text, nm in zip(nodes, want, out):
+            old = n._name
+            if nm == old:
+                continue
+            if n.label in (None, "", old):
+                n.label = text
+            object.__setattr__(n, "_name", nm)   # Node.__setattr__ is for fields
+            if self.journal is not None:
+                self.journal.ops.append(("rename", n, old))
+            renamed.append((n, old))
+        self._nodes = {n._name: n for n in nodes}   # once: renameNode would rebuild it per node
+        self._version += 1
+        for n, old in renamed:
+            self._mark(n)
+            self._emit("on_node_renamed", n, old)
+        return len(renamed)
+
     def removeNode(self, n):
         n = self._resolve(n)
         for e in list(n._inc.values()):
@@ -2225,6 +2273,7 @@ class Graph:
         that isn't built in, so nothing of the old graph lingers. Computed
         fields that were in use (pagerank, ...) are computed again for the new
         graph once it is loaded (Session.scene). Undo restores all of it."""
+        self._clears = getattr(self, "_clears", 0) + 1   # readers tell a new graph from one they added to
         self._clearing = True
         self.encodings.clear()
         try:
@@ -2351,7 +2400,7 @@ class Graph:
             if self._nodes.get(n._name) is not n:
                 raise GuessError(f"node {n._name} is not in the graph")
             return n
-        node = self._nodes.get(str(n))
+        node = self.getNodeByName(str(n))
         if node is None:
             raise GuessError(f"no such node: {n!r}")
         return node

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { zstdCompressSync } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
 import { boot, clickNode, input, lastError, menu, nodePoint, run, type, setting, ctxItem } from "./helpers";
 
@@ -221,6 +222,12 @@ test("open GEXF and CSV files", async ({ page }) => {
   await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
   await run(page, "print(len(g.nodes), len(g.edges))");
   await expect(page.locator(".cell").last()).toContainText("2 1");
+  // compressed: zstd needs the browser's Python 3.14 compression.zstd
+  const gml = 'graph [ node [ id 1 label "a" ] node [ id 2 label "b" ] node [ id 3 label "c" ] edge [ source 1 target 2 ] ]\n';
+  await page.locator("#file").setInputFiles({ name: "network.gml.zst", mimeType: "application/zstd", buffer: zstdCompressSync(Buffer.from(gml)) });
+  await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
+  await run(page, "print(len(g.nodes), len(g.edges))");
+  await expect(page.locator(".cell").last()).toContainText("3 1");
 });
 
 test("a project zip: exportProject downloads it, opening it runs __init__.gy", async ({ page }) => {
@@ -3037,6 +3044,15 @@ test("field >> channel styles the graph and can add a legend", async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test("fcoseLayout runs in the browser (its grid keys need 64-bit integers there)", async ({ page }) => {
+  const errors = await boot(page);
+  await run(page, "fcoseLayout()");
+  expect(await lastError(page)).toBeNull();
+  await run(page, 'makeSimpleRandom(300, 250, seed=3)\nfcoseLayout()');
+  expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
 test("an uploaded file without positions is laid out; a large one gets a link that lays it out", async ({ page }) => {
   const errors = await boot(page);
   const ring = (n: number) => "Source,Target\n" + Array.from({ length: n }, (_, i) => `v${i},v${(i + 1) % n}`).join("\n");
@@ -3046,7 +3062,7 @@ test("an uploaded file without positions is laid out; a large one gets a link th
   const link = page.locator(".cell").last().locator(".run-link", { hasText: "lay it out" });
   await expect(link).toBeVisible();
   await link.click();
-  await expect(page.locator(".cell").last()).toContainText("fcoseLayout()");
+  await expect(page.locator(".cell").last()).toContainText("drlLayout()");
   await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
   await run(page, "from guess.model import unplaced\nprint(unplaced(g))");
   await expect(page.locator(".cell").last()).toContainText("False");

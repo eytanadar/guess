@@ -23,6 +23,8 @@ _PAJEK_HEADER = re.compile(r"\*(\w+)\s*(?::\s*(\d+))?\s*(.*)")
 
 
 def _pajek_tokens(line):
+    if '"' not in line and "'" not in line and "\\" not in line:   # shlex is slow; most lines need no quoting
+        return line.split()
     try:
         return shlex.split(line, posix=True)
     except ValueError:
@@ -362,12 +364,13 @@ def write_pajek(graph, partitions=(), vectors=(), name="graph"):
     num = {x: i for i, x in enumerate(nodes, 1)}
     xs = [x.x or 0.0 for x in nodes] or [0.0]
     ys = [x.y or 0.0 for x in nodes] or [0.0]
-    span = max(max(xs) - min(xs), max(ys) - min(ys)) or 1.0
+    x0, y0 = min(xs), min(ys)
+    span = max(max(xs) - x0, max(ys) - y0) or 1.0
     out = [f"*Vertices {len(nodes)}"]
     for x in nodes:
         label = str(x.label if x.label is not None else x._name).replace('"', "'")
-        px = 0.05 + 0.9 * ((x.x or 0.0) - min(xs)) / span
-        py = 0.05 + 0.9 * ((x.y or 0.0) - min(ys)) / span
+        px = 0.05 + 0.9 * ((x.x or 0.0) - x0) / span
+        py = 0.05 + 0.9 * ((x.y or 0.0) - y0) / span
         out.append(f'{num[x]} "{label}" {px:.4f} {py:.4f} 0.5{_pajek_when(graph, x)}')
     for header, directed in (("*Arcs", True), ("*Edges", False)):
         lines = [f"{num[e._n1]} {num[e._n2]} {e.weight if e.weight is not None else 1:.10g}{_pajek_when(graph, e)}"
@@ -390,6 +393,23 @@ def write_pajek(graph, partitions=(), vectors=(), name="graph"):
 # --------------------------------------------------------------------------
 
 _GML_TYPES = {"boolean": BOOL, "int": INT, "long": INT, "float": DOUBLE, "double": DOUBLE, "string": STRING}
+
+
+def _xy_pair(v):
+    """'1.5, -2' (graph-tool's vector property as text) -> (1.5, -2.0); None for anything else."""
+    parts = v.split(",") if isinstance(v, str) else ()
+    try:
+        return (float(parts[0]), float(parts[1])) if len(parts) == 2 else None
+    except ValueError:
+        return None
+
+
+def _fit_box(pos):
+    """{key: (x, y)} at any scale -> the same shape in a 1000-wide box (GUESS's layout size)."""
+    xs, ys = [p[0] for p in pos.values()], [p[1] for p in pos.values()]
+    x0, y0 = min(xs, default=0.0), min(ys, default=0.0)
+    s = 1000.0 / (max(max(xs, default=0.0) - x0, max(ys, default=0.0) - y0) or 1.0)
+    return {k: ((x - x0) * s, (y - y0) * s) for k, (x, y) in pos.items()}
 
 
 def _local(tag):
@@ -429,13 +449,28 @@ def read_graphml(graph, text):
     if keep_id:
         graph.addNodeField("graphml_id", STRING, None)
     missing = {"NA"} if "<!-- Created by igraph -->" in text[:2000] else set()   # igraph writes R's NA as "NA"
+    # Netzschleuder's (graph-tool's) layout: _pos "x, y", used when there are no x and y keys
+    nkeys = [k for k in root.iter() if _local(k.tag) == "key" and k.get("for", "all") in ("node", "all")]
+    pos_keys = set() if {"x", "y"} <= {k.get("attr.name") for k in nkeys} else \
+        {k.get("id") for k in nkeys if k.get("attr.name") == "_pos"}
+    pos = {}
+    for el in gel:
+        if pos_keys and _local(el.tag) == "node":
+            p = next((_xy_pair(d.text) for d in el if _local(d.tag) == "data" and d.get("key") in pos_keys), None)
+            if p is None:
+                pos_keys = set()                 # some node without one: keep _pos as a field
+                break
+            pos[el.get("id")] = p
+    pos = _fit_box(pos)                          # graph-tool's units are about one edge long
     keys = {}
     for k in root.iter():
-        if _local(k.tag) != "key" or (k.get("id") in name_keys and k.get("for", "all") == "node"):
+        if _local(k.tag) != "key" or (k.get("id") in name_keys | pos_keys and k.get("for", "all") == "node"):
             continue
         kind = k.get("for", "all")
         name = _ident(k.get("attr.name") or k.get("id"))
         name = file_column(graph.edge_schema if kind == "edge" else graph.node_schema, name)   # degree -> degree_
+        if name in ("width", "height") and k.get("id") not in (f"n_{name}", f"e_{name}"):
+            name += "_"                          # pokemon's height is data; only GUESS's own files (n_height) size with it
         ftype = _GML_TYPES.get((k.get("attr.type") or "string").lower(), STRING)
         default = None
         for d in k:
@@ -458,6 +493,9 @@ def read_graphml(graph, text):
             n.label = labels[el.get("id")]
             if keep_id:
                 n.graphml_id = el.get("id")
+            if pos_keys:
+                n.x, n.y = pos[el.get("id")]
+                has_xy = True
             for d in el:
                 if _local(d.tag) == "data" and d.get("key") in keys and d.get("key") not in name_keys:
                     name = keys[d.get("key")][0]
@@ -598,28 +636,46 @@ def read_gml(graph, text):
     edges = [dict(_flat(v)) for k, v in gl if k.lower() == "edge" and isinstance(v, list)]
     if not nodes and not edges:
         raise GuessError("GML: no nodes or edges")
-    # names: unique labels when every node has one, else the ids ("n" + a numeric id)
-    labels = [n.get("label") for n in nodes]
-    use_labels = all(isinstance(lbl, str) and lbl for lbl in labels) and len(set(labels)) == len(labels)
+    # names: a name attribute (igraph's and graph-tool's vertex names), else labels, when every node has a
+    # different one; else the ids ("n" + a numeric id). shortcut: repeats fall back to ids, as GraphML's don't
+    def unique(key):
+        vals = [n.get(key) for n in nodes]
+        return all(isinstance(v, str) and v for v in vals) and len(set(vals)) == len(vals)
+    key = "name" if unique("name") else "label" if unique("label") else None
     def name_of(n):
-        if use_labels:
-            return n["label"]
+        if key:
+            return n[key]
         i = n.get("id")
         return f"n{i}" if isinstance(i, (int, float)) else str(i)
     by_id = {}
     STRUCT_N = {"id", "label", "graphics.x", "graphics.y", "graphics.w", "graphics.h", "graphics.fill",
                 "graphics.type", "graphics.outline"}
+    # Netzschleuder's (graph-tool's) layout: _pos "x, y", used when there are no graphics coordinates
+    pos = {} if any("graphics.x" in n for n in nodes) else \
+        {i: p for i, n in enumerate(nodes) if (p := _xy_pair(n.get("_pos"))) is not None}
+    if key == "name":
+        STRUCT_N = STRUCT_N | {"name"}            # it names the nodes (and labels them, below)
+    if len(pos) < len(nodes):
+        pos = {}                                 # some nodes without one: the file has no usable layout
+    else:
+        STRUCT_N = STRUCT_N | {"_pos"}
+        pos = _fit_box(pos)                      # graph-tool's units are about one edge long
     STRUCT_E = {"source", "target", "id", "graphics.fill", "graphics.width"}
     _fields(graph, graph.node_schema, graph.addNodeField, nodes, STRUCT_N)
     _fields(graph, graph.edge_schema, graph.addEdgeField, edges, STRUCT_E)
     has_xy = False
-    for rec in nodes:
+    for i, rec in enumerate(nodes):
         n = graph.addNode(name_of(rec))
         by_id[rec.get("id")] = n
         if isinstance(rec.get("label"), str):
             n.label = rec["label"]
+        elif key == "name":
+            n.label = rec["name"]
         if isinstance(rec.get("graphics.x"), (int, float)) and isinstance(rec.get("graphics.y"), (int, float)):
             n.x, n.y = float(rec["graphics.x"]), float(rec["graphics.y"])
+            has_xy = True
+        elif i in pos:
+            n.x, n.y = pos[i]
             has_xy = True
         for k, attr in (("graphics.w", "width"), ("graphics.h", "height")):
             if isinstance(rec.get(k), (int, float)) and rec[k] > 0:
@@ -662,6 +718,13 @@ def _gml_field_name(key):
     return _ident(key.replace(".", "_"))
 
 
+def _gml_col(schema, key):
+    """The field for a GML attribute: degree -> degree_; a plain width or height is data
+    (pokemon's height), since GML sizes nodes with graphics [ w h ]."""
+    name = file_column(schema, _gml_field_name(key))
+    return name + "_" if name in ("width", "height") else name
+
+
 def _fields(graph, schema, add, recs, skip):
     keys = {}
     for r in recs:
@@ -669,7 +732,7 @@ def _fields(graph, schema, add, recs, skip):
             if k not in skip:
                 keys.setdefault(k, []).append(v)
     for k, vals in keys.items():
-        name = file_column(schema, _gml_field_name(k))     # degree -> degree_
+        name = _gml_col(schema, k)
         if name not in schema:
             ftype = _gml_type(vals)
             add(name, ftype, coerce(ftype, None))
@@ -679,7 +742,7 @@ def _set_fields(schema, elem, rec, skip):
     for k, v in rec.items():
         if k in skip:
             continue
-        f = schema.get(file_column(schema, _gml_field_name(k)))
+        f = schema.get(_gml_col(schema, k))
         if f is None or f.readonly:
             continue
         try:

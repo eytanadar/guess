@@ -1676,6 +1676,9 @@ function handle(m: FromWorker) {
     case "table":
       void openTable(m.kind, m.ids, m.fields);
       break;
+    case "freshStart":    // freshStart(execute=true) in the console: it asked already
+      void freshStart(false);
+      break;
     case "center":
       renderer.center(m.nodes, m.edges);
       break;
@@ -2684,7 +2687,7 @@ const LOADERS: [RegExp, string][] = [
   [/\.guess$/i, "makeFromSession"],
   // every graph format: makeFromFile picks the reader by extension, or by
   // content when the extension doesn't say (.xml, .txt, .json)
-  [/\.(gz|bz2|xz|zip|gdf|gephi|bib|tgf|lgl|dimacs|vna|tlp|mat|dat|pdb|cif|net|paj|graphml|xml|gml|dot|gv|mmd|mermaid|dl|gexf|csv|tsv|txt|tab|json|xlsx|xlsm|xpt|rda|rdata|rds|ttl|nt|n3|rdf|owl|sif|nnf|cyjs|cx|cx2|xgmml|cys|mitab|psimitab|mif|psi|sbml|kgml|gpml|biopax)$/i, "makeFromFile"],
+  [/\.(gz|bz2|xz|zst|zip|gt|gdf|gephi|bib|tgf|lgl|dimacs|vna|tlp|mat|dat|pdb|cif|net|paj|graphml|xml|gml|dot|gv|mmd|mermaid|dl|gexf|csv|tsv|txt|tab|json|xlsx|xlsm|xpt|rda|rdata|rds|ttl|nt|n3|rdf|owl|sif|nnf|cyjs|cx|cx2|xgmml|cys|mitab|psimitab|mif|psi|sbml|kgml|gpml|biopax)$/i, "makeFromFile"],
 ];
 
 /** Put a file the user gave into the session. On the web it goes in upload/ and is kept

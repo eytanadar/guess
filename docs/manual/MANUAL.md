@@ -79,7 +79,8 @@ itself, and your work is autosaved in the browser. If you close the tab and
 come back, the graph, the history and the display are where you left them.
 Python variables you defined are not kept, but the commands that made them
 are in the history. *Start fresh*, at the end of *Edit → Settings*, forgets all of it (the saved
-session, the history, your settings) and starts again with the sample graph.
+session, the history, your settings) and starts again with the sample graph;
+`freshStart(execute=true)` does the same from the console.
 To start with the sample graph once without forgetting anything, add `?new` to the
 address; add `?blank` as well (`?new&blank`) to start with an empty graph. A file dropped on the page while GUESS is still starting opens once it is
 ready, after the saved session has been restored.
@@ -372,6 +373,11 @@ center()
 Made a mess? Press **Cmd/Ctrl+Z** (when the cursor isn't in the code cell),
 choose *Edit → Undo*, or type `undo()`. Each command is one step, and
 undone cells are struck through in the console. Redo brings them back.
+Undo keeps a copy of a graph you replaced by loading another, so after
+loading a large graph over a large one the console offers `freeMemory()`.
+It forgets the undo history and the table-row previews; the graph, saved
+states and your variables stay. In the browser the page itself shrinks only
+when it's reloaded.
 
 A cell that stops with an error is undone by itself: nothing it did before
 the error is kept, not even its variables, the panels and charts it opened or the
@@ -442,7 +448,7 @@ be a new graph or `readMatrix`, and a list of its node names a new graph or
 node positions is laid out with `frLayout()` as it opens, when it has up to
 1,000 nodes; a larger one is placed at random and pulled toward its
 neighbors (`randomLayout(smooth=3)`, quick at any size, edges much shorter
-than a plain scatter), with a *lay it out* link (`fcoseLayout()`) after the
+than a plain scatter), with a *lay it out* link (`drlLayout()`) after the
 "loaded" line. Random-graph generators that don't place their nodes
 (`makeSimpleRandom`, `makeErdosRenyiRandom`, ...) get the same. The other
 generators (`makeRMat`, `makeLFR`, `makePriceModel`, ...) run `frLayout()` up
@@ -450,12 +456,22 @@ to 3,000 nodes and `randomLayout(smooth=3)` above that, in scripts too. This hap
 only for commands run in the console: scripts and explainers get the nodes
 where the file or generator left them.
 
-Compressed files open too: a `.gz`, `.bz2` or `.xz` file is unpacked and the
+Compressed files open too: a `.gz`, `.bz2`, `.xz` or `.zst` file is unpacked and the
 file inside opened as usual (`makeFromFile("net.graphml.gz")`; the readers
 themselves unpack them too: `makeFromGraphML("net.graphml.gz")`). A `.zip`
 holding one graph file opens it; one holding several asks which, and in the
 console you name it: `makeFromFile("data.zip", "edges.csv")`. 7-Zip (`.7z`)
 and Unix `.Z` files aren't read: unpack those first.
+
+Node names from files are made to work as console variables: spaces and
+punctuation become `_` (`Richard Alba` is the node `Richard_Alba`, its label
+keeps the text, and `getNodeByName("Richard Alba")` still finds it); repeats
+get `_2`. GDF files keep their names as written. Readers of formats with node
+fields take `id=` to name the nodes by one of them (`makeFromGML("f.gml",
+id="label")`). Netzschleuder's layout (`_pos`, from graph-tool) places the
+nodes when the file has no other positions, and an attribute called `width`
+or `height` (a pokemon's height) is kept as data in `width_` or `height_`
+rather than sizing the nodes.
 
 | extension | format | command |
 |---|---|---|
@@ -463,7 +479,8 @@ and Unix `.Z` files aren't read: unpack those first.
 | `.gexf` | Gephi | `makeFromGEXF("f.gexf")` |
 | `.gephi` | Gephi project (the graph, its columns, colors, sizes, positions and time intervals; not the appearance or layout settings) | `makeFromGephi("f.gephi")` |
 | `.graphml`, `.xml` | GraphML (a node attribute `name` names the nodes, repeats made unique as `Woman_2`; the GraphML id is kept in `graphml_id`) | `makeFromGraphML("f.graphml")` |
-| `.gml` | GML (networkx, igraph, yEd, Cytoscape) | `makeFromGML("f.gml")` |
+| `.gml` | GML (networkx, igraph, yEd, Cytoscape; a node attribute `name` names the nodes) | `makeFromGML("f.gml")` |
+| `.gt` | graph-tool (as Netzschleuder offers its networks, `.gt.zst`; pickled Python values aren't read) | `makeFromGT("f.gt.zst")` |
 | `.dot`, `.gv` | Graphviz DOT | `makeFromDOT("f.dot")` |
 | `.json` | graphology / sigma.js JSON (sigma.js 2+, and the older sigma JSON that Gephi exports), or Cytoscape.js JSON: GUESS tells them apart | `makeFromJSON("f.json")` |
 | `.mmd`, `.mermaid` | Mermaid flowchart (laid out in layers in its own direction; subgraphs become a `cluster` field and labeled hulls) | `makeFromMermaid("f.mmd")` |
@@ -1446,6 +1463,7 @@ stopLayout()
 | `scatterLayout(x, y)` | a scatter plot of two fields |
 | `randomLayout()`, `randomLayout(smooth=3)` | random positions; smooth= then pulls each node toward its neighbors a few times (quick, much shorter edges) |
 | `drlLayout()`, `lglLayout()`, `umapLayout()` | for large graphs (igraph, section 7.9): DrL (tens of thousands of nodes, clusters well apart), LGL (grown from a root), UMAP (tight islands) |
+| `openOrdLayout(edgeCut=0.8)` | OpenOrd, DrL's successor, compiled into GUESS: two to three times faster than `drlLayout()` on 40,000 nodes, with a sixth of the memory. `edgeCut=` from 0 to 1 sets how far apart clusters pull; `multilevel=true` merges clusters, lays out the smaller graph, then spreads them back out. Pieces of the graph are packed side by side |
 | `dhLayout()` | Davidson–Harel: even spacing, few crossings; small graphs |
 | `dotLayout(rankdir="TB", clusters=None)` | Graphviz dot: layers with few crossings, long edges routed around nodes; `clusters=dept` keeps groups together |
 | `neatoLayout()` | Graphviz neato (stress majorization): distances on screen follow distances in the graph; the best quality up to a few thousand nodes |

@@ -391,6 +391,8 @@ export type FromWorker =
       live?: boolean; canLive?: boolean }
   /** a chart stopped (or started) being live */
   | { type: "liveState"; id: string; live: boolean }
+  /** freshStart(execute=true): Settings → Start fresh, without asking again */
+  | { type: "freshStart" }
   /** demo(): the guided tour's steps, starting at `at` */
   | { type: "demo"; steps: TourStep[]; at: number | null }
   /** pauseDisplay(): updates to the view are held until it's resumed */

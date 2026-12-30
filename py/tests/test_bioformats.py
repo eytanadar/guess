@@ -198,17 +198,18 @@ def test_sbml_levels_modifiers_and_layout(s, tmp_path):
     f.write_text(SBML2)
     assert s.run(f"makeFromSBML({str(f)!r})"), s.rec.of("error")
     g = s.graph
-    assert {"ATP [cytosol]", "ATP [mitochondrion]", "glucose", "hexokinase reaction"} <= set(g._nodes)
+    assert {"ATP_cytosol", "ATP_mitochondrion", "glucose", "hexokinase_reaction"} <= set(g._nodes)
+    assert g.getNodeByName("ATP [cytosol]").label == "ATP [cytosol]"     # names work in the console; labels keep the text
     roles = {(e._n1._name, e._n2._name): e.role for e in g._edges_list()}
-    assert roles[("glucose", "hexokinase reaction")] == "reactant"
-    assert roles[("hexokinase reaction", "G6P")] == "product"
-    assert roles[("hexokinase", "hexokinase reaction")] == "modifier"
+    assert roles[("glucose", "hexokinase_reaction")] == "reactant"
+    assert roles[("hexokinase_reaction", "G6P")] == "product"
+    assert roles[("hexokinase", "hexokinase_reaction")] == "modifier"
     assert all(e._directed for e in g._edges_list())
     assert g._nodes["glucose"].initial == 5 and g._nodes["hexokinase"].sbo == "SBO:0000252"
     assert s.run(f"makeFromSBML({str(f)!r}, reactions='edges')")
     pairs = {(e._n1._name, e._n2._name) for e in s.graph._edges_list()}
     assert ("glucose", "G6P") in pairs and ("hexokinase", "G6P") in pairs
-    assert "hexokinase reaction" not in s.graph._nodes
+    assert "hexokinase_reaction" not in s.graph._nodes
     f3 = tmp_path / "m3.xml"
     f3.write_text(SBML3)
     assert s.run(f"makeFromSBML({str(f3)!r})"), s.rec.of("error")
@@ -248,12 +249,12 @@ def test_biopax_sif_and_reactions(s, tmp_path):
     assert s.run(f"makeFromBioPAX({str(f)!r})"), s.rec.of("error")
     g = s.graph
     names = set(g._nodes)
-    assert {"glucose", "glucose-6-phosphate", "ProtA", "ProtB", "A:B complex"} <= names
+    assert {"glucose", "glucose_6_phosphate", "ProtA", "ProtB", "A_B_complex"} <= names
     hk = [n for n in g._nodes_list() if n.xref == "UniProt:P19367"]
     assert len(hk) == 1                                   # both forms of HK1 are one node
     kinds = {(e._n1._name, e._n2._name): e.kind for e in g._edges_list()}
-    assert kinds[("glucose", "glucose-6-phosphate")] == "used-to-produce"
-    assert kinds[(hk[0]._name, "glucose-6-phosphate")] == "controls-production-of"
+    assert kinds[("glucose", "glucose_6_phosphate")] == "used-to-produce"
+    assert kinds[(hk[0]._name, "glucose_6_phosphate")] == "controls-production-of"
     ctl = next(e for e in g._edges_list() if e.kind == "controls-production-of")
     assert ctl.sign == "activation"
     assert any(e.kind == "interacts-with" and {e._n1._name, e._n2._name} == {"ProtA", hk[0]._name}
@@ -261,8 +262,8 @@ def test_biopax_sif_and_reactions(s, tmp_path):
     assert sum(e.kind == "in-complex-with" for e in g._edges_list()) == 2
     assert s.run(f"makeFromBioPAX({str(f)!r}, mode='reactions')"), s.rec.of("error")
     roles = {(e._n1._name, e._n2._name): e.kind for e in s.graph._edges_list()}
-    assert roles[("glucose", "glucose phosphorylation")] == "left"
-    assert roles[("glucose phosphorylation", "glucose-6-phosphate")] == "right"
+    assert roles[("glucose", "glucose_phosphorylation")] == "left"
+    assert roles[("glucose_phosphorylation", "glucose_6_phosphate")] == "right"
     assert any(k == "controller" for k in roles.values())
     bad = tmp_path / "x.owl"
     bad.write_text('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>')

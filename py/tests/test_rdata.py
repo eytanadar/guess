@@ -52,7 +52,7 @@ def test_network_dynamic_spells_and_timed_values():
     assert (len(s.graph._nodes), len(s.graph._edges)) == (18, 88)
     assert len(ev(s, "spellTable()").value) == 93           # R: nrow(as.data.frame(samp))
     names = [v._name for v in s.graph._nodes_list()][:5]
-    assert names == ["John Bosco", "Gregory", "Basil", "Peter", "Bonaventure"]
+    assert names == ["John_Bosco", "Gregory", "Basil", "Peter", "Bonaventure"]
     # R: get.vertex.attribute.active(samp, "nominated", at=2) and (onset=1, terminus=4, rule="latest")
     assert ev(s, "[getTimed(v, 'nominated', 2) for v in g.nodes][:5]") == [3, 4, 3, 3, 3]
     assert s.run("makeSnapshots(step=3, window=3, rule='latest', start=1, end=4)"), s.rec.of("error")

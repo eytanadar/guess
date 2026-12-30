@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (520)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (524)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (32)
 - [Clustering and generators](#clustering-and-generators) (12)
@@ -3492,6 +3492,30 @@ noverlapLayout(), neighborhoods and relative positions change less.
 
 - `margin`: the gap left between nodes that overlapped
 
+### `freeMemory()`
+
+Forgets what GUESS keeps only for undoing and previewing: the undo
+and redo history (which holds a whole graph after a load, so the load
+can be undone) and what hovering best* table rows previews. Then
+Python's garbage collector runs. The graph, saved states, other graph
+tabs and your variables stay. In the browser, Python reuses the freed
+memory, but the page doesn't shrink until it's reloaded.
+
+Example: freeMemory()
+
+### `freshStart(execute=False)`
+
+Does what Settings → Start fresh does: forgets what GUESS saved in this
+browser (the autosaved session, the command history, settings and panel
+sizes, uploaded files) and reloads the page with the sample graph. Only
+freshStart(execute=true) does it; without it, nothing happens.
+
+**Arguments**
+
+- `execute`: true to clear everything and reload (default false)
+
+Example: freshStart(execute=true)
+
 ### `generalizedCore(method='degree', mode='all', weight='weight', name='gcore')`
 
 Gives each node its generalized core number (Batagelj and Zaversnik
@@ -4677,8 +4701,8 @@ revealUpTo(step) replays the growth.
 
 Replace the graph with an adjacency list, as networkx's read_adjlist
 reads it: each line is a node followed by its neighbours (a line with
-one name is a node without edges here). Compressed files (.gz, .bz2,
-.xz) are unpacked.
+one name is a node without edges here). Compressed files (.gz, .bz2, .xz,
+.zst) are unpacked.
 
 **Arguments**
 
@@ -4809,7 +4833,7 @@ Replace the current graph with a UCINET DL file (fullmatrix, edgelist1, nodelist
 
 - `filename`: path of the DL file to read
 
-### `makeFromDOT(filename)`
+### `makeFromDOT(filename, id=None)`
 
 Replace the current graph with a Graphviz DOT file (.dot, .gv): node
 and edge statements, subgraphs (cluster_* members get a `cluster` field),
@@ -4819,6 +4843,7 @@ penwidth and weight map to GUESS, other attributes become fields.
 **Arguments**
 
 - `filename`: path of the .dot or .gv file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the DOT node ids)
 
 ### `makeFromEdgeList(filename, directed=False, comments='#', delimiter=None)`
 
@@ -4826,7 +4851,7 @@ Replace the graph with an edge list, one edge per line, in the format
 networkx's read_edgelist reads: a source and a target, then optionally
 a weight or networkx's data dict ({} or {'weight': 2}; its keys become
 edge fields). Lines with fewer than two names are skipped. Compressed
-files (.gz, .bz2, .xz) are unpacked. Unlike networkx's Graph, every
+files (.gz, .bz2, .xz, .zst) are unpacked. Unlike networkx's Graph, every
 line is an edge: a repeated or reciprocal line is a parallel edge
 (the load says how many); simplify("last", loops=false) then merges
 them as networkx does, the last line winning.
@@ -4900,7 +4925,7 @@ the printout gives the share of couples in it (structural endogamy).
 
 Example: makeFromGenealogy("people.csv")
 
-### `makeFromGephi(filename)`
+### `makeFromGephi(filename, id=None)`
 
 Replace the current graph with the
 graph in a Gephi project: nodes and edges, their columns as fields,
@@ -4911,10 +4936,11 @@ change over time become text ("3 [1920, 1925]; 5 [1925, 1930]").
 **Arguments**
 
 - `filename`: path of the .gephi project file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the Gephi node ids)
 
 Example: makeFromGephi("project.gephi")
 
-### `makeFromGEXF(filename)`
+### `makeFromGEXF(filename, id=None)`
 
 Replace the current graph with a GEXF file (Gephi's format): attributes,
 colors, positions, sizes, edge weights and thickness.
@@ -4922,6 +4948,7 @@ colors, positions, sizes, edge weights and thickness.
 **Arguments**
 
 - `filename`: path of the .gexf file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the GEXF node ids)
 
 ### `makeFromGloBI(taxa, interaction='eats', limit=500, server='https://api.globalbioticinteractions.org')`
 
@@ -4941,7 +4968,7 @@ GloBI and the sources you use.
 
 Example: makeFromGloBI(["Vulpes vulpes", "Lynx lynx"])
 
-### `makeFromGML(filename)`
+### `makeFromGML(filename, id=None)`
 
 Replace the current graph with a GML file (Graph Modeling Language, as
 written by networkx, igraph, yEd and Cytoscape: labels, graphics x/y,
@@ -4951,6 +4978,7 @@ compatibility with GUESS 2006, a GraphML (XML) file works too.
 **Arguments**
 
 - `filename`: path of the .gml (or GraphML) file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: a name attribute, else labels, when every node has a different one; else the GML ids)
 
 ### `makeFromGraphDB(filename, directed=True)`
 
@@ -4966,13 +4994,28 @@ Nodes are named 0 to n - 1.
 
 Example: makeFromGraphDB("si2_b03_m200.A00")
 
-### `makeFromGraphML(filename)`
+### `makeFromGraphML(filename, id=None)`
 
 Replace the current graph with a GraphML file.
 
 **Arguments**
 
 - `filename`: path of the .graphml file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: a name attribute when every node has one; else the GraphML ids)
+
+### `makeFromGT(filename, id=None)`
+
+Replace the current graph with a graph-tool .gt file (as Netzschleuder
+offers its networks, often compressed: .gt.zst): vertex and edge
+property maps become fields, a vertex "name" names the nodes and _pos
+places them. Pickled Python objects aren't read (unpickling runs code).
+
+**Arguments**
+
+- `filename`: path of the .gt file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the name property when every vertex has a different one; else n0, n1, ...)
+
+Example: makeFromGT("network.gt.zst")
 
 ### `makeFromImports(target, external=False, tests=False, level=None)`
 
@@ -5055,7 +5098,7 @@ and class colors.
 
 Example: makeFromMermaid("chart.mmd")
 
-### `makeFromPajek(filename, network=None)`
+### `makeFromPajek(filename, network=None, id=None)`
 
 Replace the current graph with a Pajek
 network; nodes are named pajek1, pajek2, ... with the file's labels.
@@ -5072,6 +5115,7 @@ field), vector (DOUBLE field), permutation (INTEGER field) and cluster
 
 - `filename`: path of the Pajek file (.net, or a .paj project)
 - `network`: for a .paj project, which network to load: its number (1, 2, ...) or its name (default: the first)
+- `id`: the node field to name the nodes by, e.g. id="label" (default: pajek1, pajek2, ...)
 
 Example: makeFromPajek("file.net")
 
@@ -5290,7 +5334,7 @@ makeFromTimeSeries("esm.csv", id="id", day="day", beep="beep",
 method="mlVAR") or makeFromTimeSeries("spins.csv", method="granger") or
 makeFromTimeSeries("runs.csv", day="run", beep="step", method="lasso")
 
-### `makeFromTLP(filename)`
+### `makeFromTLP(filename, id=None)`
 
 Replace the current graph with a Tulip TLP
 file: its nodes and (directed) edges, labels, positions, colors and sizes
@@ -5300,6 +5344,7 @@ fields, and each node's subgraph (cluster) in the node field `subgraph`.
 **Arguments**
 
 - `filename`: path of the .tlp file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: n0, n1, ... from the Tulip node numbers)
 
 Example: makeFromTLP("graph.tlp")
 
@@ -5320,7 +5365,7 @@ project(kind, "author"). Repeated rows add to the weight.
 
 Example: makeFromTwoMode("paper-authors.csv", "paper", "author")
 
-### `makeFromVNA(filename)`
+### `makeFromVNA(filename, id=None)`
 
 Replace the current graph with a NetDraw VNA
 file: node attributes become node fields, each relation column of the
@@ -5331,6 +5376,7 @@ active) set positions, colors, sizes, labels and what's visible.
 **Arguments**
 
 - `filename`: path of the .vna file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the VNA node ids)
 
 Example: makeFromVNA("net.vna")
 
@@ -6556,6 +6602,22 @@ oneSidedLinks("one-way", cost=0.5, steps=500)
 - `steps`: how many turns to take; 0 only checks (default 200). Stops early at a strict Nash network (above 12 nodes, at a Nash network)
 - `seed`: random seed for whose turn it is and for ties
 - `show`: true prints the summary
+
+### `openOrdLayout(edgeCut=0.8, seed=0, multilevel=False, iterations=None)`
+
+OpenOrd's layout for large graphs (DrL's successor): five rounds of
+simulated annealing over a density grid that pull clusters together and
+cut long edges so clusters separate. Tens of thousands of nodes in seconds.
+The graph's pieces are packed side by side afterward.
+
+**Arguments**
+
+- `edgeCut`: how much edge cutting, from 0 (none: one round blob) to 1 (most: clusters far apart); OpenOrd's default 0.8
+- `seed`: any number repeats the layout; None varies it
+- `multilevel`: true runs OpenOrd's multilevel scheme: lay out, merge clusters into nodes, lay out that smaller graph, then spread each cluster back out and polish; a number gives how many times to merge (true is 1). Slower, with cleaner clusters on big graphs
+- `iterations`: a dict of stage names (liquid, expansion, cooldown, crunch, simmer) to iteration counts, overriding OpenOrd's 200, 200, 200, 50 and 100
+
+Example: openOrdLayout(edgeCut=0.95, multilevel=true)
 
 ### `openProject(filename)`
 
@@ -12444,18 +12506,18 @@ community is internally connected) and stores them in a node field
 
 Example: leidenClusters(objective="CPM", resolution=0.01)
 
-### `lglLayout(root=None, seed=0)`
+### `lglLayout(root=None, seed=0, binpack=True)`
 
 The Large Graph Layout: grows the drawing outward from a root node,
-suited to big, tree-like networks. A graph in pieces gets its pieces drawn
-on top of each other; binPackLayout() afterward separates them.
+suited to big, tree-like networks.
 
 **Arguments**
 
-- `root`: the node to grow from (default: a random one)
+- `root`: the node to grow from (default: a random one; in a graph in pieces, each other piece grows from a random node of its own)
 - `seed`: any number repeats the layout; None varies it
+- `binpack`: true lays out each piece separately and packs the pieces side by side (default); false runs LGL once on the whole graph, which lays out only the root's piece and leaves the rest where they were
 
-Example: lglLayout(v1)
+Example: lglLayout(v1), lglLayout(binpack=false)
 
 ### `louvainHierarchy(depth=2, resolution=1.0, seed=0, name='louvain_tree_class', weight=None)`
 
@@ -12981,8 +13043,8 @@ broken first.
 ### `fcoseLayout(quality='default', seed=0, idealEdgeLength=50, nodeRepulsion=4500, edgeElasticity=0.45, gravity=0.25, gravityRange=3.8, nodeSeparation=75, sampleSize=25, iterations=2500)`
 
 Runs fCoSE (Balci & Dogrusoz 2022, as in Cytoscape.js): a fast spectral
-draft, then the CoSE spring embedder to tidy it. Good all-round quality,
-fast on large graphs. Pinned (fixed) nodes stay where they are.
+draft, then the CoSE spring embedder to tidy it. Good all-round quality
+up to a few thousand nodes; for larger graphs use drlLayout(). Pinned (fixed) nodes stay where they are.
 Components are packed side by side.
 
 **Arguments**
@@ -14869,7 +14931,7 @@ file's extension or, when the extension doesn't say (.xml, .txt, .json,
 ...), from its content: GraphML, XGMML, SBML, PSI-MI, KGML or GPML in .xml;
 PSI-MI TAB, SIF or CSV in .txt; Cytoscape.js JSON or CX in .json. A Pajek
 .clu, .vec, .per or .cls adds a field to the current graph instead
-(readPartition, ...). Compressed files (.gz, .bz2, .xz, .zip) are unpacked
+(readPartition, ...). Compressed files (.gz, .bz2, .xz, .zst, .zip) are unpacked
 first. A SAS transport file (.xpt) is read by makeFromCSV. A zip with an
 __init__.gy is a project: openProject runs it.
 Opening a file in the page (File -> Open, or dropping it) does this.
@@ -15166,7 +15228,7 @@ width, height, shape) for a style to map.
 
 - `filename`: the file to write
 
-### `makeFromCX(filename, directed=True)`
+### `makeFromCX(filename, directed=True, id=None)`
 
 Replace the graph with a network in CX2 or CX (version 1), the
 formats of NDEx and Cytoscape's exchange format: attributes (typed as
@@ -15178,10 +15240,11 @@ gets the id added).
 
 - `filename`: the .cx2 or .cx file to read
 - `directed`: true loads edges directed (CX edges have a direction, as in Cytoscape); false loads them undirected
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the CX node ids)
 
 Example: makeFromCX("network.cx2")
 
-### `makeFromCYJS(filename)`
+### `makeFromCYJS(filename, id=None)`
 
 Replace the graph with Cytoscape.js JSON, as Cytoscape exports for
 the web (File → Export → Network to File → Cytoscape.js JSON) and as
@@ -15194,6 +15257,7 @@ format.
 **Arguments**
 
 - `filename`: the .cyjs (JSON) file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the Cytoscape node ids)
 
 Example: makeFromCYJS("network.cyjs")
 
@@ -15242,7 +15306,7 @@ in the edge field `interaction` (colorize(interaction) shows it).
 
 Example: makeFromSIF("network.sif")
 
-### `makeFromXGMML(filename)`
+### `makeFromXGMML(filename, id=None)`
 
 Replace the graph with an XGMML file, Cytoscape's XML format: node
 and edge attributes (typed: string, integer, real, boolean; lists
@@ -15253,6 +15317,7 @@ fault) are repaired as they are read.
 **Arguments**
 
 - `filename`: the .xgmml file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the XGMML node ids)
 
 Example: makeFromXGMML("network.xgmml")
 
@@ -15473,7 +15538,7 @@ makeFromCSV("data.xlsx") does the same.
 
 Example: makeFromExcel("data.xlsx")
 
-### `makeFromJSON(filename)`
+### `makeFromJSON(filename, id=None)`
 
 Replace the graph with graphology JSON
 (sigma.js 2 and later; what exportJSON writes) or the older sigma.js
@@ -15484,6 +15549,7 @@ every other attribute as a field.
 **Arguments**
 
 - `filename`: path of the JSON file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the JSON node keys)
 
 Example: makeFromJSON("graph.json")
 

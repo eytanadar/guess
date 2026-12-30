@@ -27,7 +27,7 @@ LAYOUT_FAMILIES = [
                "bigAngleLayout()"]),
     ("Stress and embeddings", ["kkLayout()", "sgdLayout()", "neatoLayout()", "mdsLayout()", "pivotMDSLayout()",
                                "spectralLayout()", "umapLayout()", "ricciLayout()", "backboneLayout()"]),
-    ("Large graphs", ["drlLayout()", "lglLayout()", "sfdpLayout()"]),
+    ("Large graphs", ["openOrdLayout()", "drlLayout()", "lglLayout()", "sfdpLayout()"]),
     ("Circles and structure", ["circleLayout()", "circoLayout()", "lombardiLayout()", "tutteLayout()",
                                "motifLayout()", "hairballLayout()", "randomLayout()"]),
     ("Layers and trees", ["sugiyamaLayout()", "dotLayout()", "elkLayout()", "dagLayout()", "treeLayout()",
@@ -76,6 +76,10 @@ def _node_edge_overlaps(c, r, E):
     """(node, edge) pairs where the edge passes through a node that isn't one of its ends."""
     if not len(E):
         return 0
+    scale = 1.0
+    if len(E) > CROSS_EXACT:                     # every node against every edge is n * m: a sample of edges, scaled up
+        scale = len(E) / CROSS_SAMPLE
+        E = E[np.random.default_rng(0).choice(len(E), CROSS_SAMPLE, replace=False)]
     a, b = c[E[:, 0]], c[E[:, 1]]
     ab = b - a
     L2 = np.maximum((ab ** 2).sum(1), 1e-12)
@@ -87,7 +91,7 @@ def _node_edge_overlaps(c, r, E):
         ids = np.arange(s, s + len(p))[:, None]
         hit = (d < r[s:s + 256, None] * 0.999) & (E[:, 0] != ids) & (E[:, 1] != ids)
         count += int(hit.sum())
-    return count
+    return round(count * scale)
 
 
 def _nearest(c):
@@ -117,7 +121,7 @@ def _overlaps(c, r):
         d = np.hypot(*(c[rows, None, :] - c[None, :, :]).transpose(2, 0, 1))
         hit = (d < (r[rows, None] + r[None, :]) * 0.999) & (cols[None, :] > rows[:, None])
         count += int(hit.sum())
-    return count
+    return round(count * scale)
 
 
 def _stress(c, E, n):
@@ -163,6 +167,41 @@ def _angular(c, E, n):
             gaps = np.diff(np.append(t, t[0] + 2 * math.pi))
             vals.append(gaps.min() / (2 * math.pi / len(t)))
     return float(np.mean(vals)) if vals else 1.0
+
+
+CROSS_EXACT = 20_000   # edges up to which every crossing is found; above, a sample estimates them
+CROSS_SAMPLE = 5_000
+
+
+def _sampled_crossings(c, E):
+    """(estimated crossings, mean crossing angle) from the crossings among CROSS_SAMPLE edges
+    drawn straight, scaled up to all pairs: counting them all is quadratic (ca-AstroPh's 198k
+    edges have about 10^8 crossings)."""
+    m = len(E)
+    S = np.random.default_rng(0).choice(m, CROSS_SAMPLE, replace=False)
+    a, b = E[S, 0], E[S, 1]
+    p, q = c[a], c[b]
+    d = q - p
+
+    def side(i, x):                              # which side of segment i the points x are on
+        v = d[i, 0] * (x[:, 1] - p[i, 1]) - d[i, 1] * (x[:, 0] - p[i, 0])
+        return np.sign(np.where(np.abs(v) < 1e-9, 0, v))
+    hits, angles = 0, []
+    for i in range(len(S) - 1):
+        j = np.arange(i + 1, len(S))
+        j = j[(a[j] != a[i]) & (a[j] != b[i]) & (b[j] != a[i]) & (b[j] != b[i])]
+        x = j[(side(i, p[j]) * side(i, q[j]) < 0)]
+        if not len(x):
+            continue
+        u = d[x]
+        s1 = d[x, 0] * (p[i, 1] - p[x, 1]) - d[x, 1] * (p[i, 0] - p[x, 0])
+        s2 = d[x, 0] * (q[i, 1] - p[x, 1]) - d[x, 1] * (q[i, 0] - p[x, 0])
+        x, u = x[s1 * s2 < 0], u[s1 * s2 < 0]
+        hits += len(x)
+        t = np.degrees(np.arctan2(np.abs(d[i, 0] * u[:, 1] - d[i, 1] * u[:, 0]), u @ d[i]))
+        angles.append(np.minimum(t, 180 - t))
+    est = round(hits * (m * (m - 1)) / (len(S) * (len(S) - 1)))
+    return est, float(np.concatenate(angles).mean()) if angles else 90.0
 
 
 def _crossing_angle(pairs):
@@ -313,10 +352,14 @@ def layout_stats(session, label_scale=1.0):
         return round(float(x.std() / x.mean()), 4) if len(x) and x.mean() > 0 else 0.0
     # each edge's angle away from the nearest axis, 0-45 degrees
     dev = np.abs((np.degrees(np.arctan2(vec[:, 1], vec[:, 0])) + 45) % 90 - 45) if len(E) else np.zeros(0)
-    pairs = session.ns["edgeCrossings"](pairs=True)
+    if len(E) > CROSS_EXACT:
+        crossings, angle = _sampled_crossings(c, E)
+    else:
+        pairs = session.ns["edgeCrossings"](pairs=True)
+        crossings, angle = len(pairs), _crossing_angle(pairs)
     out = {
-        "crossings": len(pairs),
-        "crossingAngle": round(_crossing_angle(pairs), 2),
+        "crossings": crossings,
+        "crossingAngle": round(angle, 2),
         "overlaps": _overlaps(c, r) if n else 0,
         "nodeEdgeOverlaps": _node_edge_overlaps(c, r, E) if n else 0,
         "stress": round(_stress(c, E, n), 4) if n else 0.0,

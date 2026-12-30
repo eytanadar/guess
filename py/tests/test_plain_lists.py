@@ -83,7 +83,7 @@ def test_gzipped_files_open_with_their_own_reader(s, tmp_path):
         b'<edge source="IND" target="ORD"/></graph></graphml>'))
     # nx.read_graphml: 2 nodes, 1 edge (nodes IND and ORD, with name attributes)
     assert _load(s, f"makeFromGraphML({str(gml)!r})") == (2, 1)
-    assert {n._name: n.graphml_id for n in s.graph._nodes_list()} == {"Indianapolis": "IND", "O'Hare": "ORD"}
+    assert {n._name: n.graphml_id for n in s.graph._nodes_list()} == {"Indianapolis": "IND", "O_Hare": "ORD"}
     assert not s.run(f"makeFromFile({str(gml)!r}, directed=true)")       # GraphML says its own direction
     edges = tmp_path / "air.edges.gz"
     edges.write_bytes(gzip.compress(b"IND ORD {}\nORD ATL {}\n"))

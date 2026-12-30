@@ -72,3 +72,17 @@ test("path fields run in the WebAssembly kernel", async ({ page }) => {
   expect(await lastError(page)).toBeNull();
   await expect(page.locator(".cell").last()).toContainText("same True True True");
 });
+
+// OpenOrd's layout (py/guess/kernel/openord_kernel.c, in the same .wasm): no DrL fallback note, nodes spread
+test("openOrdLayout runs in the WebAssembly kernel", async ({ page }) => {
+  await boot(page);
+  await expect.poll(async () => {
+    await run(page, "import guess.openord as O\nprint('openord', O.backend() is not None)");
+    return page.locator(".cell").last().textContent();
+  }, { timeout: 60_000 }).toContain("openord True");
+  await run(page, "makeSample('karate')\nopenOrdLayout(multilevel=true)\nopenOrdLayout(seed=2)\n"
+    + "xs = [n.x for n in g.nodes]\nprint('spread', max(xs) - min(xs) > 50)");
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText("spread True");
+  await expect(page.locator(".cell").last()).not.toContainText("DrL");
+});

@@ -974,7 +974,7 @@ def install(session):
         done(filename, "NNF", nn, ne, extra)
 
     @cmd
-    def makeFromCYJS(filename):
+    def makeFromCYJS(filename, id=None):  # noqa: A002
         """Replace the graph with Cytoscape.js JSON, as Cytoscape exports for
         the web (File → Export → Network to File → Cytoscape.js JSON) and as
         Cytoscape.js uses: each node's and edge's data become fields,
@@ -985,12 +985,16 @@ def install(session):
 
         Arguments:
             filename  the .cyjs (JSON) file to read
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: the Cytoscape node ids)
 
         Example: makeFromCYJS("network.cyjs")"""
         text = text_of(filename)
         g = session.graph
         g.clear()
         nn, ne = read_cyjs(g, text)
+        if id is not None:
+            g.tidy_names(id)
         done(filename, "Cytoscape.js JSON", nn, ne)
 
     @cmd
@@ -1006,7 +1010,7 @@ def install(session):
         _write_and_offer(session, str(filename), write_cyjs(session.graph), ".cyjs")
 
     @cmd
-    def makeFromCX(filename, directed=True):
+    def makeFromCX(filename, directed=True, id=None):  # noqa: A002
         """Replace the graph with a network in CX2 or CX (version 1), the
         formats of NDEx and Cytoscape's exchange format: attributes (typed as
         declared), node positions, and the default and per-node colors, sizes
@@ -1017,16 +1021,20 @@ def install(session):
             filename  the .cx2 or .cx file to read
             directed  true loads edges directed (CX edges have a direction, as
                       in Cytoscape); false loads them undirected
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: the CX node ids)
 
         Example: makeFromCX("network.cx2")"""
         text = text_of(filename)
         g = session.graph
         g.clear()
         nn, ne, title = read_cx(g, text, bool(directed))
+        if id is not None:
+            g.tidy_names(id)
         done(filename, "CX", nn, ne, f": {title!r}" if title else "")
 
     @cmd
-    def makeFromXGMML(filename):
+    def makeFromXGMML(filename, id=None):  # noqa: A002
         """Replace the graph with an XGMML file, Cytoscape's XML format: node
         and edge attributes (typed: string, integer, real, boolean; lists
         joined with '; '), and each node's graphics: position, size, fill and
@@ -1035,12 +1043,16 @@ def install(session):
 
         Arguments:
             filename  the .xgmml file to read
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: the XGMML node ids)
 
         Example: makeFromXGMML("network.xgmml")"""
         text = text_of(filename)
         g = session.graph
         g.clear()
         nn, ne, title = read_xgmml(g, text)
+        if id is not None:
+            g.tidy_names(id)
         done(filename, "XGMML", nn, ne, f": {title!r}" if title else "")
 
     @cmd

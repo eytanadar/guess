@@ -366,6 +366,7 @@
 <div class="menu-pop menu-sub-pop" role="menu" hidden>
 <button role="menuitem" data-run="sfdpLayout()" title="Graphviz sfdp: multilevel, for thousands of nodes (sfdpLayout())">Large graph (sfdp)</button>
 <button role="menuitem" data-run="drlLayout()" title="igraph DrL: tens of thousands of nodes (drlLayout())">Very large graph (DrL)</button>
+<button role="menuitem" data-run="openOrdLayout()" title="OpenOrd, compiled: tens of thousands of nodes, faster than DrL (openOrdLayout())">Very large graph (OpenOrd)</button>
 <button role="menuitem" data-run="lglLayout()" title="igraph LGL (lglLayout())">Large graph, grown from a root (LGL)</button>
 <button role="menuitem" data-run="hairballLayout()" title="nodes by degree rank, a tick under each neighbor (hairballLayout())">Hairball Buster plot</button>
 <button role="menuitem" data-run="pivotMDSLayout()" title="fast multidimensional scaling from a few pivot nodes (pivotMDSLayout())">Pivot MDS</button>
@@ -623,7 +624,7 @@
 </div>
 </div>
 </nav>
-      <input id="file" type="file" accept=".guess,.gdf,.gephi,.gz,.bz2,.xz,.zip,.bib,.tgf,.lgl,.dimacs,.vna,.tlp,.mat,.dat,.clu,.vec,.per,.cls,.pdb,.cif,.gexf,.net,.paj,.graphml,.xml,.gml,.dot,.gv,.mmd,.mermaid,.dl,.csv,.tsv,.txt,.tab,.json,.xlsx,.xlsm,.rda,.rdata,.RData,.rds,.ttl,.nt,.n3,.rdf,.owl,.sif,.nnf,.cyjs,.cx,.cx2,.xgmml,.cys,.mitab,.psimitab,.mif,.psi,.sbml,.kgml,.gpml,.biopax,.py,.gy,image/*" multiple hidden />
+      <input id="file" type="file" accept=".guess,.gdf,.gephi,.gt,.gz,.bz2,.xz,.zst,.zip,.bib,.tgf,.lgl,.dimacs,.vna,.tlp,.mat,.dat,.clu,.vec,.per,.cls,.pdb,.cif,.gexf,.net,.paj,.graphml,.xml,.gml,.dot,.gv,.mmd,.mermaid,.dl,.csv,.tsv,.txt,.tab,.json,.xlsx,.xlsm,.rda,.rdata,.RData,.rds,.ttl,.nt,.n3,.rdf,.owl,.sif,.nnf,.cyjs,.cx,.cx2,.xgmml,.cys,.mitab,.psimitab,.mif,.psi,.sbml,.kgml,.gpml,.biopax,.py,.gy,image/*" multiple hidden />
       <span class="toolgroup" role="group" aria-label="Selection tools">
         <button data-tool="select" aria-pressed="true" title="Click a node to highlight it; shift-drag a box or Alt-drag a lasso to select (sel)">Select</button>
         <button data-tool="lens" aria-pressed="false" title="Excentric lens: lists the labels under the pointer; L toggles it (excentricLens)">◎ Lens</button>

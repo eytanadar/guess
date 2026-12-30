@@ -142,6 +142,20 @@ def test_layouts_place_every_node(s):
     assert len(rows) == 2
 
 
+def test_lgl_lays_out_every_piece(s):
+    # LGL grows from one root: run once, the other pieces stayed where they were (dic28's 26k-node box)
+    run(s, "makeSample('karate')\nfor n in g.nodes: addNode(n.name + 'b')")
+    run(s, "for e in list(g.edges): addEdge(g.getNodeByName(e.node1.name + 'b'), g.getNodeByName(e.node2.name + 'b'))")
+    run(s, "for n in g.nodes: n.x = 500; n.y = 500")
+    run(s, "lglLayout()")
+    a = ev(s, "[(n.x, n.y) for n in g.nodes if not n.name.endswith('b')]")
+    b = ev(s, "[(n.x, n.y) for n in g.nodes if n.name.endswith('b')]")
+    assert len(set(a)) > 30 and len(set(b)) > 30
+    ax, bx = [x for x, _ in a], [x for x, _ in b]
+    ay, by = [y for _, y in a], [y for _, y in b]
+    assert max(ax) < min(bx) or max(bx) < min(ax) or max(ay) < min(by) or max(by) < min(ay)
+
+
 def test_similarity_prediction_patterns(s):
     run(s, "makeSample('karate')")
     G = nx.karate_club_graph()

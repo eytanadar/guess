@@ -21,16 +21,60 @@ def install(session):
 
     # ---- loading / saving ------------------------------------------------
     def _unpacked(filename):
-        from .connectors import unpack      # a .gz, .bz2, .xz or .zip: the file inside it
+        from .connectors import unpack      # a .gz, .bz2, .xz, .zst or .zip: the file inside it
         return unpack(str(filename)) or filename
 
-    def _load(filename, reader, label):
-        with open(_unpacked(filename), encoding="utf-8", errors="replace") as fh:
+    def _load(filename, reader, label, id=None):  # noqa: A002
+        with open(_unpacked(filename), encoding="utf-8-sig", errors="replace") as fh:
             text = fh.read()
         g.clear()
         nn, ne = reader(g, text)
+        if id is not None:
+            g.tidy_names(id)
         session.scene()
         note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} ({label})")
+
+    @cmd
+    def freshStart(execute=False):
+        """Does what Settings → Start fresh does: forgets what GUESS saved in this
+        browser (the autosaved session, the command history, settings and panel
+        sizes, uploaded files) and reloads the page with the sample graph. Only
+        freshStart(execute=true) does it; without it, nothing happens.
+
+        Arguments:
+            execute  true to clear everything and reload (default false)
+
+        Example: freshStart(execute=true)"""
+        if execute is not True:
+            note("freshStart() did nothing. freshStart(execute=true) forgets the saved session, "
+                 "history, settings and uploads, and reloads with the sample graph.")
+            return
+        session.emit({"type": "freshStart"})
+
+    @cmd
+    def freeMemory():
+        """Forgets what GUESS keeps only for undoing and previewing: the undo
+        and redo history (which holds a whole graph after a load, so the load
+        can be undone) and what hovering best* table rows previews. Then
+        Python's garbage collector runs. The graph, saved states, other graph
+        tabs and your variables stay. In the browser, Python reuses the freed
+        memory, but the page doesn't shrink until it's reloaded.
+
+        Example: freeMemory()"""
+        import gc
+        stacks = session.undo_stack + session.redo_stack
+        values = sum(e["journal"].size() for e in stacks if e.get("journal") is not None)
+        session.undo_stack.clear()
+        session.redo_stack.clear()
+        session._live = None
+        previews = getattr(session, "row_previews", {})
+        for k in previews:            # keys stay taken: older rows' keys mustn't point at new previews
+            previews[k] = None
+        session.ns.pop("_", None)
+        gc.collect()
+        note(f"freeMemory: forgot {len(stacks)} undo step{'s' * (len(stacks) != 1)} "
+             f"({values:,} recorded values) and {len(previews)} row preview{'s' * (len(previews) != 1)}; "
+             "undo starts again from here")
 
     @cmd
     def makeFromGDF(filename):
@@ -41,7 +85,7 @@ def install(session):
         _load(filename, gdf.read, "GDF")
 
     @cmd
-    def makeFromVNA(filename):
+    def makeFromVNA(filename, id=None):  # noqa: A002
         """Replace the current graph with a NetDraw VNA
         file: node attributes become node fields, each relation column of the
         ties an edge field (ties are directed; a row with every relation 0 is no
@@ -50,12 +94,14 @@ def install(session):
 
         Arguments:
             filename  path of the .vna file to read
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: the VNA node ids)
 
         Example: makeFromVNA("net.vna")"""
-        _load(filename, formats.read_vna, "VNA")
+        _load(filename, formats.read_vna, "VNA", id)
 
     @cmd
-    def makeFromTLP(filename):
+    def makeFromTLP(filename, id=None):  # noqa: A002
         """Replace the current graph with a Tulip TLP
         file: its nodes and (directed) edges, labels, positions, colors and sizes
         (viewLabel, viewLayout, viewColor, viewSize), its other properties as
@@ -63,12 +109,14 @@ def install(session):
 
         Arguments:
             filename  path of the .tlp file to read
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: n0, n1, ... from the Tulip node numbers)
 
         Example: makeFromTLP("graph.tlp")"""
-        _load(filename, formats.read_tlp, "Tulip")
+        _load(filename, formats.read_tlp, "Tulip", id)
 
     @cmd
-    def makeFromGephi(filename):
+    def makeFromGephi(filename, id=None):  # noqa: A002
         """Replace the current graph with the
         graph in a Gephi project: nodes and edges, their columns as fields,
         positions, colors and sizes, edge weights, edge types (the edge field
@@ -77,6 +125,8 @@ def install(session):
 
         Arguments:
             filename  path of the .gephi project file to read
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: the Gephi node ids)
 
         Example: makeFromGephi("project.gephi")"""
         from . import gephi
@@ -84,8 +134,34 @@ def install(session):
             data = fh.read()
         g.clear()
         nn, ne = gephi.read_gephi(g, data)
+        if id is not None:
+            g.tidy_names(id)
         session.scene()
         note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (Gephi)")
+
+    @cmd
+    def makeFromGT(filename, id=None):  # noqa: A002
+        """Replace the current graph with a graph-tool .gt file (as Netzschleuder
+        offers its networks, often compressed: .gt.zst): vertex and edge
+        property maps become fields, a vertex "name" names the nodes and _pos
+        places them. Pickled Python objects aren't read (unpickling runs code).
+
+        Arguments:
+            filename  path of the .gt file to read
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: the name property when every vertex has a
+                      different one; else n0, n1, ...)
+
+        Example: makeFromGT("network.gt.zst")"""
+        from .gtformat import read_gt
+        with open(_unpacked(filename), "rb") as fh:
+            data = fh.read()
+        g.clear()
+        nn, ne = read_gt(g, data)
+        if id is not None:
+            g.tidy_names(id)
+        session.scene()
+        note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (graph-tool)")
 
     @cmd
     def makeFromRData(filename, name=None, directed=None, edges=False):
@@ -181,7 +257,7 @@ def install(session):
         print(f"loaded {nn} nodes, {ne} edges from {label} (R)" + "".join(f"; {x}" for x in notes))
 
     @cmd
-    def makeFromPajek(filename, network=None):
+    def makeFromPajek(filename, network=None, id=None):  # noqa: A002
         """Replace the current graph with a Pajek
         network; nodes are named pajek1, pajek2, ... with the file's labels.
         Arcs are directed, edges undirected, line values become `weight`.
@@ -197,9 +273,11 @@ def install(session):
             filename  path of the Pajek file (.net, or a .paj project)
             network   for a .paj project, which network to load: its number
                       (1, 2, ...) or its name (default: the first)
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: pajek1, pajek2, ...)
 
         Example: makeFromPajek("file.net")"""
-        _load(filename, lambda gr, text: formats.read_pajek(gr, text, network), "Pajek")
+        _load(filename, lambda gr, text: formats.read_pajek(gr, text, network), "Pajek", id)
 
     def _pajek_fields(fields):
         if fields is None:
@@ -235,7 +313,7 @@ def install(session):
     def _read_text(filename):
         if not os.path.isfile(str(filename)):
             raise GuessError(f"no file named {filename!r}")
-        with open(_unpacked(filename), encoding="utf-8", errors="replace") as fh:
+        with open(_unpacked(filename), encoding="utf-8-sig", errors="replace") as fh:
             return fh.read()
 
     def _read_values(filename, name, ftype, order=False):
@@ -325,40 +403,47 @@ def install(session):
         _offer(filename or f"{f.name}.vec", formats.write_pajek_values(g, f, "vector"), ".vec")
 
     @cmd
-    def makeFromGML(filename):
+    def makeFromGML(filename, id=None):  # noqa: A002
         """Replace the current graph with a GML file (Graph Modeling Language, as
         written by networkx, igraph, yEd and Cytoscape: labels, graphics x/y,
         fill color, size and shape, and every other attribute as a field). For
         compatibility with GUESS 2006, a GraphML (XML) file works too.
 
         Arguments:
-            filename  path of the .gml (or GraphML) file to read"""
-        with open(_unpacked(filename), encoding="utf-8", errors="replace") as fh:
+            filename  path of the .gml (or GraphML) file to read
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: a name attribute, else labels, when every
+                      node has a different one; else the GML ids)"""
+        with open(_unpacked(filename), encoding="utf-8-sig", errors="replace") as fh:
             xml = fh.read(4096).lstrip().startswith("<")
         if xml:
-            _load(filename, formats.read_graphml, "GraphML")
+            _load(filename, formats.read_graphml, "GraphML", id)
         else:
-            _load(filename, formats.read_gml, "GML")
+            _load(filename, formats.read_gml, "GML", id)
 
     @cmd
-    def makeFromGraphML(filename):
+    def makeFromGraphML(filename, id=None):  # noqa: A002
         """Replace the current graph with a GraphML file.
 
         Arguments:
-            filename  path of the .graphml file to read"""
-        _load(filename, formats.read_graphml, "GraphML")
+            filename  path of the .graphml file to read
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: a name attribute when every node has one; else the GraphML ids)"""
+        _load(filename, formats.read_graphml, "GraphML", id)
 
     @cmd
-    def makeFromDOT(filename):
+    def makeFromDOT(filename, id=None):  # noqa: A002
         """Replace the current graph with a Graphviz DOT file (.dot, .gv): node
         and edge statements, subgraphs (cluster_* members get a `cluster` field),
         default attributes; pos, color/fillcolor, label, width/height, shape,
         penwidth and weight map to GUESS, other attributes become fields.
 
         Arguments:
-            filename  path of the .dot or .gv file to read"""
+            filename  path of the .dot or .gv file to read
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: the DOT node ids)"""
         from . import dot
-        _load(filename, dot.read_dot, "DOT")
+        _load(filename, dot.read_dot, "DOT", id)
 
     @cmd
     def makeFromMermaid(filename, layout=True):
@@ -376,7 +461,7 @@ def install(session):
         Example: makeFromMermaid("chart.mmd")"""
         from . import mermaid
         from .model import scatter_position
-        with open(filename, encoding="utf-8", errors="replace") as fh:
+        with open(filename, encoding="utf-8-sig", errors="replace") as fh:
             text = fh.read()
         g.clear()
         nn, ne, direction, groups = mermaid.read_mermaid(g, text)
@@ -404,13 +489,15 @@ def install(session):
         _load(filename, formats.read_dl, "DL")
 
     @cmd
-    def makeFromGEXF(filename):
+    def makeFromGEXF(filename, id=None):  # noqa: A002
         """Replace the current graph with a GEXF file (Gephi's format): attributes,
         colors, positions, sizes, edge weights and thickness.
 
         Arguments:
-            filename  path of the .gexf file to read"""
-        _load(filename, gexf.read_gexf, "GEXF")
+            filename  path of the .gexf file to read
+            id        the node field to name the nodes by, e.g. id="label"
+                      (default: the GEXF node ids)"""
+        _load(filename, gexf.read_gexf, "GEXF", id)
 
     @cmd
     def makeFromCSV(filename, nodes=None, directed=None, source=None, target=None, interaction=None,
@@ -473,7 +560,7 @@ def install(session):
             if str(name).lower().endswith(".xpt"):
                 text = xpt_text(name)
             else:
-                with open(_unpacked(name), encoding="utf-8", errors="replace") as fh:
+                with open(_unpacked(name), encoding="utf-8-sig", errors="replace") as fh:
                     text = fh.read()
                     text = drop_row_names(split_by(text) if delimiter is not None and name == filename else text)
             if node_table and not header and (name == nodes or id is not None):
@@ -621,7 +708,7 @@ def install(session):
         networkx's read_edgelist reads: a source and a target, then optionally
         a weight or networkx's data dict ({} or {'weight': 2}; its keys become
         edge fields). Lines with fewer than two names are skipped. Compressed
-        files (.gz, .bz2, .xz) are unpacked. Unlike networkx's Graph, every
+        files (.gz, .bz2, .xz, .zst) are unpacked. Unlike networkx's Graph, every
         line is an edge: a repeated or reciprocal line is a parallel edge
         (the load says how many); simplify("last", loops=false) then merges
         them as networkx does, the last line winning.
@@ -663,8 +750,8 @@ def install(session):
     def makeFromAdjList(filename, directed=False, comments="#", delimiter=None):
         """Replace the graph with an adjacency list, as networkx's read_adjlist
         reads it: each line is a node followed by its neighbours (a line with
-        one name is a node without edges here). Compressed files (.gz, .bz2,
-        .xz) are unpacked.
+        one name is a node without edges here). Compressed files (.gz, .bz2, .xz,
+        .zst) are unpacked.
 
         Arguments:
             filename   path of the adjacency list (.adjlist, .txt, ...), or a

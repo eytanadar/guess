@@ -1147,6 +1147,10 @@ def _fcose_spectral(hops, k, sep, samples, rng):
     return X
 
 
+_FCOSE_PAIRS = 3_000_000     # nearby node pairs per spring step: ~10 arrays of this length are made each step
+_FCOSE_BATCH = 20_000        # nodes laid out together in one spring run
+
+
 def _fcose_gen(snap, comps, rng, opts):
     """fCoSE (Balci & Dogrusoz, IEEE TVCG 2022), after cytoscape.js-fcose 2.2 and
     cose-base 2.2 / layout-base 2.0: a spectral draft per component, then CoSE's spring embedder run
@@ -1186,125 +1190,178 @@ def _fcose_gen(snap, comps, rng, opts):
     yield place()
     if opts["quality"] == "draft":
         return
-    loc = np.full(snap.n, -1, np.intp)
-    for comp, _ in jobs:
-        loc[comp] = np.arange(len(comp))
-    src, dst = snap.src, snap.dst
-    for comp, X in jobs:
-        k = len(comp)
-        if k < 2:
-            continue
-        inc = np.zeros(snap.n, bool)
-        inc[comp] = True
-        keep_e = inc[src] & inc[dst] & (src != dst)
-        ea, eb = loc[src[keep_e]], loc[dst[keep_e]]
-        half = snap.size[comp] / 2                  # half width, half height
-        free = ~snap.fixed[comp]
-        est = (half.sum(1)).sum() / math.sqrt(k)     # sum of (w + h) / 2, over sqrt(n)
-        rng_rep = 2 * L
-        # FDLayout/CoSELayout.initSpringEmbedder, incremental: the schedule counts down
-        # from initialCoolingFactor (0.3) even when a big graph starts cooler
-        cool = init = opts["energy"]
-        if k > 1000:
-            cool = max(cool * 0.33, cool - (k - 1000) / 4000 * cool * (1 - 0.33))
-        max_disp = 100.0
-        max_it = max(k * 5, opts["iterations"])
-        final = 0.04
-        max_cycle = max_it / 100
-        threshold = (3.0 * L / 100) * k
-        old_total = 0.0
-        cycle = 0
-        pa = pb = None
-        for it in range(1, max_it + 1):
-            progress(it, max_it, "iterations")
-            if it % 100 == 0:
-                total = old_total_now
-                osc = it > max_it / 3 and abs(total - old_total) < 2
-                if total < threshold or osc:
-                    break
-                old_total = total
-                cycle += 1
-                adj = cycle if opts["quality"] != "proof" else 1
-                cool = max(init - cycle ** (math.log(100 * max(init - final, 1e-9)) / math.log(max(max_cycle, 1.0001))) / 100 * adj, final)
-            if pa is None or it % 10 == 1:          # neighbor grid, as in FDLayout.updateGrid
-                cell = np.floor((X - X.min(0)) / rng_rep).astype(np.int64)
-                key = cell[:, 0] * 1_000_003 + cell[:, 1]
-                buckets = {}
-                for i, kk in enumerate(key.tolist()):
-                    buckets.setdefault(kk, []).append(i)
-                A, B = [], []
-                for kk, mem in buckets.items():
-                    for dx, dy in ((0, 0), (1, -1), (1, 0), (1, 1), (0, 1)):
-                        other = buckets.get(kk + dx * 1_000_003 + dy)
-                        if other is None:
-                            continue
-                        if (dx, dy) == (0, 0):
-                            m = np.array(mem)
-                            ii, jj = np.triu_indices(len(m), 1)
-                            A.append(m[ii]); B.append(m[jj])
-                        else:
-                            m, o = np.array(mem), np.array(other)
-                            A.append(np.repeat(m, len(o))); B.append(np.tile(o, len(m)))
-                pa = np.concatenate(A) if A else np.zeros(0, np.intp)
-                pb = np.concatenate(B) if B else np.zeros(0, np.intp)
-            F = np.zeros((k, 2))
-            # springs, between the node borders (edge.updateLength's clipping points)
-            if len(ea):
-                d = X[eb] - X[ea]
-                ln = np.hypot(d[:, 0], d[:, 1])
-                ok = ln > 0
-                u = d[ok] / ln[ok, None]
-                clip = _rect_clip(half[ea[ok]], u) + _rect_clip(half[eb[ok]], u)
-                length = ln[ok] - clip
-                live = length > 0                  # overlapping ends: no spring
-                f = (opts["elastic"] * (length - L))[:, None] * u
-                f[~live] = 0
-                np.add.at(F, ea[ok], f)
-                np.add.at(F, eb[ok], -f)
-            # repulsion between neighbors in the grid
-            if len(pa):
-                d = X[pb] - X[pa]
-                ox = half[pa, 0] + half[pb, 0] - np.abs(d[:, 0])
-                oy = half[pa, 1] + half[pb, 1] - np.abs(d[:, 1])
-                over = (ox > 0) & (oy > 0)
-                gapx, gapy = np.maximum(-ox, 0), np.maximum(-oy, 0)
-                near = over | ((gapx <= rng_rep) & (gapy <= rng_rep))
-                f = np.zeros_like(d)
-                if over.any():
-                    f[over] = _separation(X[pa[over]], X[pb[over]], half[pa[over]], half[pb[over]], L / 2)
-                # apart: inverse-square on the clipped distance, at least MIN_REPULSION_DIST per axis
-                ap = near & ~over
-                dd = d[ap]
-                ln = np.maximum(np.hypot(dd[:, 0], dd[:, 1]), 1e-9)
-                u = dd / ln[:, None]
-                cl = ln - _rect_clip(half[pa[ap]], u) - _rect_clip(half[pb[ap]], u)
-                vx = u[:, 0] * cl
-                vy = u[:, 1] * cl
-                mn = L / 10
-                vx = np.where(np.abs(vx) < mn, np.where(vx >= 0, 1, -1) * mn, vx)
-                vy = np.where(np.abs(vy) < mn, np.where(vy >= 0, 1, -1) * mn, vy)
-                d2 = vx * vx + vy * vy
-                mag = opts["repulsion"] / d2
-                dn = np.sqrt(d2)
-                f[ap, 0] = mag * vx / dn
-                f[ap, 1] = mag * vy / dn
-                np.add.at(F, pa, -f)
-                np.add.at(F, pb, f)
-            # gravity toward the center of the bounding box, beyond the gravity range
-            lo = (X - half).min(0)
-            hi = (X + half).max(0)
-            c = (lo + hi) / 2
-            dc = X - c
-            out = ((np.abs(dc[:, 0]) + half[:, 0]) > est * opts["gravity_range"]) | \
-                  ((np.abs(dc[:, 1]) + half[:, 1]) > est * opts["gravity_range"])
-            F[out] -= opts["gravity"] * dc[out]
-            disp = np.clip(cool * F, -cool * max_disp, cool * max_disp)
-            disp[~free] = 0
-            X += disp
-            old_total_now = float(np.abs(disp).sum())
-            if it % 10 == 0:
-                yield place()
+    shown = time.monotonic()
+    # components with the same schedule (step count, starting temperature) run together, up to
+    # _FCOSE_BATCH nodes at a time: dic28's ~4,500 small pieces one by one took minutes of overhead
+    groups = {}
+    for job in jobs:
+        k = len(job[0])
+        if k >= 2:
+            init = opts["energy"]
+            if k > 1000:
+                init = max(init * 0.33, init - (k - 1000) / 4000 * init * (1 - 0.33))
+            groups.setdefault((max(k * 5, opts["iterations"]), init), []).append(job)
+    for (max_it, cool0), members in groups.items():
+        batch, size = [], 0
+        for job in members + [None]:
+            if job is not None and (not batch or size + len(job[0]) <= _FCOSE_BATCH):
+                batch.append(job)
+                size += len(job[0])
+                continue
+            for P_ in _fcose_springs(snap, batch, opts, max_it, cool0):
+                if time.monotonic() - shown > 0.2:   # place() packs every component: not each step
+                    shown = time.monotonic()
+                    yield place()
+            batch, size = ([job], len(job[0])) if job is not None else ([], 0)
     yield place()
+
+
+def _fcose_springs(snap, batch, opts, max_it, cool):
+    """CoSE's spring embedder on several components at once (same schedule): nodes carry their
+    component's number, so the grid, gravity and the stopping test stay per component and nodes
+    of different components never meet. Writes each job's X in place; yields every 10 steps."""
+    L = opts["ideal"]
+    comps = [np.asarray(c) for c, _ in batch]
+    nodes = np.concatenate(comps)
+    sizes = np.array([len(c) for c in comps])
+    m = len(comps)
+    cid = np.repeat(np.arange(m), sizes)
+    offs = np.concatenate([[0], np.cumsum(sizes)])
+    X = np.concatenate([x for _, x in batch]).astype(float)
+    loc = np.full(snap.n, -1, np.intp)
+    loc[nodes] = np.arange(len(nodes))
+    src, dst = snap.src, snap.dst
+    keep_e = (loc[src] >= 0) & (loc[dst] >= 0) & (src != dst)
+    ea, eb = loc[src[keep_e]], loc[dst[keep_e]]
+    same = cid[ea] == cid[eb]
+    ea, eb = ea[same], eb[same]
+    half = snap.size[nodes] / 2
+    free = ~snap.fixed[nodes]
+    est = np.bincount(cid, half.sum(1), m) / np.sqrt(sizes)    # sum of (w + h) / 2, over sqrt(n), per component
+    rng_rep = 2 * L
+    init, final, max_disp = opts["energy"], 0.04, 100.0
+    max_cycle = max_it / 100
+    threshold = (3.0 * L / 100) * sizes
+    old_total = np.zeros(m)
+    total_now = np.zeros(m)
+    live = np.ones(m, bool)
+    cycle = 0
+    pa = pb = None
+
+    def write_back():
+        for i, (_, x) in enumerate(batch):
+            x[:] = X[offs[i]:offs[i + 1]]
+
+    def per_comp(fn, v):                 # per-component min/max of node values (components are contiguous)
+        return fn.reduceat(v, offs[:-1], axis=0)
+
+    def add(idx, f):                     # F[idx] += f with repeats; ufunc.at is many times slower
+        F[:, 0] += np.bincount(idx, f[:, 0], len(F))
+        F[:, 1] += np.bincount(idx, f[:, 1], len(F))
+
+    for it in range(1, max_it + 1):
+        progress(it, max_it, "iterations")
+        if it % 100 == 0:
+            osc = it > max_it / 3 and np.abs(total_now - old_total) < 2
+            live &= ~((total_now < threshold) | osc)
+            if not live.any():
+                break
+            old_total = total_now
+            cycle += 1
+            adj = cycle if opts["quality"] != "proof" else 1
+            cool = max(init - cycle ** (math.log(100 * max(init - final, 1e-9)) / math.log(max(max_cycle, 1.0001))) / 100 * adj, final)
+        if pa is None or it % 10 == 1:          # neighbor grid, as in FDLayout.updateGrid
+            cell = np.floor((X - per_comp(np.minimum, X)[cid]) / rng_rep).astype(np.int64)
+            key = cid.astype(np.int64) * 10 ** 13 + cell[:, 0] * 1_000_003 + cell[:, 1]   # int64: the browser's intp is 32-bit
+            buckets = {}
+            for i, kk in enumerate(key.tolist()):
+                buckets.setdefault(kk, []).append(i)
+            near = np.zeros(m, np.int64)
+            for kk, mem in buckets.items():
+                near[kk // 10 ** 13] += len(mem) * (len(mem) - 1) // 2 + sum(
+                    len(mem) * len(buckets.get(kk + dx * 1_000_003 + dy, ()))
+                    for dx, dy in ((1, -1), (1, 0), (1, 1), (0, 1)))
+            crowded = live & (near > _FCOSE_PAIRS)       # a crowded draft (dic28's 26k-node piece: ~80M pairs, GBs)
+            for i in np.flatnonzero(crowded):
+                print(f"fcoseLayout: a component of {sizes[i]:,} nodes is too crowded for the spring step "
+                      f"({near[i]:,} nearby pairs); it keeps the spectral draft")
+            live &= ~crowded
+            if not live.any():
+                break
+            A, B = [], []
+            for kk, mem in buckets.items():
+                if not live[kk // 10 ** 13]:
+                    continue
+                for dx, dy in ((0, 0), (1, -1), (1, 0), (1, 1), (0, 1)):
+                    other = buckets.get(kk + dx * 1_000_003 + dy)
+                    if other is None:
+                        continue
+                    if (dx, dy) == (0, 0):
+                        mm = np.array(mem)
+                        ii, jj = np.triu_indices(len(mm), 1)
+                        A.append(mm[ii]); B.append(mm[jj])
+                    else:
+                        mm, o = np.array(mem), np.array(other)
+                        A.append(np.repeat(mm, len(o))); B.append(np.tile(o, len(mm)))
+            pa = np.concatenate(A) if A else np.zeros(0, np.intp)
+            pb = np.concatenate(B) if B else np.zeros(0, np.intp)
+        F = np.zeros((len(X), 2))
+        # springs, between the node borders (edge.updateLength's clipping points)
+        if len(ea):
+            d = X[eb] - X[ea]
+            ln = np.hypot(d[:, 0], d[:, 1])
+            ok = ln > 0
+            u = d[ok] / ln[ok, None]
+            clip = _rect_clip(half[ea[ok]], u) + _rect_clip(half[eb[ok]], u)
+            length = ln[ok] - clip
+            stretched = length > 0                  # overlapping ends: no spring
+            f = (opts["elastic"] * (length - L))[:, None] * u
+            f[~stretched] = 0
+            add(ea[ok], f)
+            add(eb[ok], -f)
+        # repulsion between neighbors in the grid
+        if len(pa):
+            d = X[pb] - X[pa]
+            ox = half[pa, 0] + half[pb, 0] - np.abs(d[:, 0])
+            oy = half[pa, 1] + half[pb, 1] - np.abs(d[:, 1])
+            over = (ox > 0) & (oy > 0)
+            gapx, gapy = np.maximum(-ox, 0), np.maximum(-oy, 0)
+            close = over | ((gapx <= rng_rep) & (gapy <= rng_rep))
+            f = np.zeros_like(d)
+            if over.any():
+                f[over] = _separation(X[pa[over]], X[pb[over]], half[pa[over]], half[pb[over]], L / 2)
+            # apart: inverse-square on the clipped distance, at least MIN_REPULSION_DIST per axis
+            ap = close & ~over
+            dd = d[ap]
+            ln = np.maximum(np.hypot(dd[:, 0], dd[:, 1]), 1e-9)
+            u = dd / ln[:, None]
+            cl = ln - _rect_clip(half[pa[ap]], u) - _rect_clip(half[pb[ap]], u)
+            vx = u[:, 0] * cl
+            vy = u[:, 1] * cl
+            mn = L / 10
+            vx = np.where(np.abs(vx) < mn, np.where(vx >= 0, 1, -1) * mn, vx)
+            vy = np.where(np.abs(vy) < mn, np.where(vy >= 0, 1, -1) * mn, vy)
+            d2 = vx * vx + vy * vy
+            mag = opts["repulsion"] / d2
+            dn = np.sqrt(d2)
+            f[ap, 0] = mag * vx / dn
+            f[ap, 1] = mag * vy / dn
+            add(pa, -f)
+            add(pb, f)
+        # gravity toward the center of each component's bounding box, beyond the gravity range
+        c = ((per_comp(np.minimum, X - half) + per_comp(np.maximum, X + half)) / 2)[cid]
+        dc = X - c
+        reach = (est * opts["gravity_range"])[cid]
+        out = ((np.abs(dc[:, 0]) + half[:, 0]) > reach) | ((np.abs(dc[:, 1]) + half[:, 1]) > reach)
+        F[out] -= opts["gravity"] * dc[out]
+        disp = np.clip(cool * F, -cool * max_disp, cool * max_disp)
+        disp[~free | ~live[cid]] = 0
+        X += disp
+        total_now = np.bincount(cid, np.abs(disp).sum(1), m)
+        if it % 10 == 0:
+            write_back()
+            yield
+    write_back()
 
 
 def _separation(ca, cb, ha, hb, buffer):
@@ -3280,8 +3337,8 @@ def install(session):
                     edgeElasticity=0.45, gravity=0.25, gravityRange=3.8, nodeSeparation=75,
                     sampleSize=25, iterations=2500):
         """Runs fCoSE (Balci & Dogrusoz 2022, as in Cytoscape.js): a fast spectral
-        draft, then the CoSE spring embedder to tidy it. Good all-round quality,
-        fast on large graphs. Pinned (fixed) nodes stay where they are.
+        draft, then the CoSE spring embedder to tidy it. Good all-round quality
+        up to a few thousand nodes; for larger graphs use drlLayout(). Pinned (fixed) nodes stay where they are.
         Components are packed side by side.
 
         Arguments:

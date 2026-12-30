@@ -134,3 +134,41 @@ def test_partitions_color_as_classes_and_stay_so_after_reload(tmp_path):
     assert t.graph.node_schema["frag"].categorical and t.graph.node_schema["q"].categorical
     assert t.run("addNodeField('partition', INTEGER, 0)\nfor i, n in enumerate(g.nodes): n.partition = i\npartition >> color")
     assert "gradient" not in str(t.rec.of("text")[-2:])
+
+
+def test_pajek_file_with_a_byte_order_mark(tmp_path):
+    # a BOM before *Vertices hid the vertex section: no labels, no coordinates, isolates lost
+    p = tmp_path / "bom.net"
+    p.write_text('\ufeff*Vertices 3\n 1 AAAS 0.1 0.3\n 2 abbe 0.5 0.2\n 3 lone 0.9 0.9\n*Edgeslist\n 1 2\n', encoding="utf-8")
+    s = _s()
+    s.run(f'makeFromPajek({str(p)!r})')
+    assert ev(s, "len(g.nodes)") == 3
+    assert ev(s, "sorted(n.label for n in g.nodes)") == ["AAAS", "abbe", "lone"]
+
+
+def test_fresh_start_needs_execute_true():
+    out = []
+    from guess.session import Session
+    s = Session(out.append)
+    s.run("freshStart()")
+    s.run("freshStart(execute=1)")
+    assert not any(m.get("type") == "freshStart" for m in out)
+    s.run("freshStart(execute=true)")
+    assert any(m.get("type") == "freshStart" for m in out)
+
+
+def test_free_memory_offered_after_replacing_a_big_graph_and_forgets_undo():
+    from guess.session import Session
+    out = []
+    s = Session(out.append)
+    s.FREE_OFFER_ELEMENTS = 50          # karate: 34 nodes + 78 edges
+    s.current_cell = 1
+    s.run('makeSample("karate")')
+    s.current_cell = 2
+    s.run('makeSample("florentine")')
+    said = " ".join(str(m) for m in out)
+    assert "undo is keeping the graph before this one (34 nodes, 78 edges)" in said and "freeMemory()" in said
+    assert s.undo_stack
+    s.run("freeMemory()")
+    assert not s.undo_stack and not s.redo_stack
+    assert ev(s, "len(g.nodes)") == 15

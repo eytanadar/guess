@@ -27,3 +27,6 @@ desktop/app/
 desktop/build/
 desktop/dist/
 /styleguides
+
+# downloaded benchmark graphs (not ours to distribute)
+/bench-graphs/

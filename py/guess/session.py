@@ -201,6 +201,8 @@ class Session:
         nethops.install(self)
         from . import stresslayouts
         stresslayouts.install(self)
+        from . import openord
+        openord.install(self)
         from . import densitymap
         densitymap.install(self)
         from . import netstats
@@ -478,11 +480,38 @@ class Session:
     def register_command(self, name, fn):
         if name in self.CHART_COMMANDS:
             fn = self._recording(fn)
+        if name in self.TIDY_READERS:
+            fn = self._tidying(fn)
         if name.startswith("make") and name != "makeFromSession":
             from . import provenance
             fn = provenance.recording(self, name, fn)
         runtime.command(fn)
         self._bind(name, fn, kind="command")
+
+    # file readers whose node names are made console-ready (Richard Alba -> Richard_Alba); not GDF,
+    # GUESS's own format, whose names are kept as written
+    TIDY_READERS = frozenset(
+        "makeFrom" + f for f in ("GT", "VNA", "TLP", "Gephi", "RData", "Pajek", "GML", "GraphML", "DOT", "Mermaid", "DL",
+                                 "GEXF", "CSV", "Excel", "EdgeList", "AdjList", "LGL", "DIMACS", "SIF", "NNF",
+                                 "CYJS", "CX", "XGMML", "CYS", "BibTeX", "TGF", "JSON", "MITAB", "PSIMI", "SBML",
+                                 "KGML", "GPML", "BioPAX", "PDB", "RDF"))
+
+    def _tidying(self, fn):
+        import functools
+
+        @functools.wraps(fn)
+        def reader(*args, **kwargs):
+            g0, c0 = self.graph, getattr(self.graph, "_clears", 0)
+            out = fn(*args, **kwargs)
+            if self.graph is g0 and getattr(g0, "_clears", 0) == c0:
+                return out                       # added to the graph (a node table): its names stay
+            k = self.graph.tidy_names()
+            if k:
+                from .model import note
+                note(f"{k} node name{'s' * (k != 1)} changed to work in the console (spaces and punctuation "
+                     "became _, as Richard Alba -> Richard_Alba); labels keep the text")
+            return out
+        return reader
 
     def _recording(self, fn):
         import functools
@@ -703,6 +732,7 @@ class Session:
             self.executed_cells.append(cell)
             self._recorded_at = len(self.executed)
         gen = self.graph_gen
+        size_before = (len(self.graph._nodes), len(self.graph._edges))
         self._stopped = False
         ui_before = self._ui_snapshot() if cell is not None else None
         opened, emit = [], self.emit
@@ -722,6 +752,7 @@ class Session:
                 self._recorded_at = None
             if ok and cell is not None and self.graph_gen != gen:
                 self._lay_out_new_graph()
+                self._offer_free_memory(*size_before)
         finally:
             self._run_depth -= 1
             self.pictures = 0
@@ -779,10 +810,34 @@ class Session:
             else:
                 self._run("randomLayout(smooth=3)", False, "<auto layout>")
                 self.say("the new graph had no positions: placed at random, pulled toward neighbors; ",
-                         run_link("lay it out", "fcoseLayout()"),
-                         " (fCoSE, fast on large graphs), or pick one from the Layout menu")
+                         run_link("lay it out", "drlLayout()"),
+                         " (DrL, made for large graphs), or pick one from the Layout menu")
         finally:
             sys.stdout = old
+
+    FREE_OFFER_ELEMENTS = 50_000     # nodes + edges of the graph a load replaced (kept for undo)
+    FREE_OFFER_HEAP = 1_500_000_000  # bytes of browser memory Python has taken (tabs get 2-4 GB)
+
+    def _offer_free_memory(self, nodes_before, edges_before):
+        """After a load: when undo is keeping a big graph from before it, or Python's memory
+        in the browser is large, offer freeMemory() as a link."""
+        try:
+            import pyodide_js                       # the browser: how big Python's memory has grown
+            heap = int(pyodide_js._module.HEAPU8.length)
+        except Exception:
+            heap = 0
+        big = nodes_before + edges_before >= self.FREE_OFFER_ELEMENTS
+        if big or (heap >= self.FREE_OFFER_HEAP and (self.undo_stack or self.redo_stack)):
+            from .outformats import run_link
+            old, sys.stdout = sys.stdout, _Writer(self)
+            try:
+                what = (f"the graph before this one ({nodes_before:,} nodes, {edges_before:,} edges)" if big
+                        else "earlier steps")
+                size = f"; Python is using {heap / 1e9:.1f} GB" if heap else ""
+                self.say(f"undo is keeping {what}{size}: ", run_link("free it", "freeMemory()"),
+                         " (undo starts again from here)")
+            finally:
+                sys.stdout = old
 
     def _mark_derived(self, g, fields_before, source):
         """Fields a command made in this run are calculated (tooltips list them after the data).

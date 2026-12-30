@@ -242,6 +242,8 @@ def test_compressed_graph_files_open(tmp_path):
     (tmp_path / "g.gml.gz").write_bytes(gzip.compress(gml))
     (tmp_path / "g.gml.bz2").write_bytes(bz2.compress(gml))
     (tmp_path / "e.csv.xz").write_bytes(lzma.compress(edges))
+    from compression import zstd
+    (tmp_path / "g.gml.zst").write_bytes(zstd.compress(gml))
     with zipfile.ZipFile(tmp_path / "one.zip", "w") as z:
         z.writestr("data/e.csv", edges)
         z.writestr("__MACOSX/data/._e.csv", b"junk")
@@ -250,7 +252,7 @@ def test_compressed_graph_files_open(tmp_path):
         z.writestr("e.csv", edges)
         z.writestr("g.gml", gml)
     s = _s()
-    for name, n in (("g.gml.gz", 2), ("g.gml.bz2", 2), ("e.csv.xz", 3), ("one.zip", 3)):
+    for name, n in (("g.gml.gz", 2), ("g.gml.bz2", 2), ("e.csv.xz", 3), ("g.gml.zst", 2), ("one.zip", 3)):
         assert s.run(f"makeFromFile({str(tmp_path / name)!r})"), name
         assert len(s.graph._nodes) == n, name
     two = str(tmp_path / "two.zip")

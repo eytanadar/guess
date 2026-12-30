@@ -19,7 +19,7 @@ from .model import progress
 
 SRC = Path(__file__).parent / "kernel" / "ergm_kernel.c"
 SRCS = [SRC, SRC.with_name("latent_kernel.c"), SRC.with_name("paths_kernel.c"),
-        SRC.with_name("stats_kernel.c")]   # one library (and one .wasm)
+        SRC.with_name("stats_kernel.c"), SRC.with_name("openord_kernel.c")]   # one library (and one .wasm)
 CACHE_DIR = None          # the shared library's folder (None: the user's cache); tests may set it
 CHUNK = 100_000           # toggles per call: the time limit and interrupts are checked between calls
 _BACKEND = [None]         # the loaded backend, or False once CPython couldn't build one
@@ -162,8 +162,8 @@ def build(folder=None):
         if Path(cc).stem.lower() == "cl":
             cmd = [cc, "/nologo", "/O2", "/LD", *map(str, SRCS), f"/Fe{tmp}", f"/Fo{tmp}.obj"]
         else:   # -static-libgcc: no libgcc DLL beside it; -lm: sqrt
-            cmd = [cc, "-O2", "-shared", *(["-static-libgcc"] if win else ["-fPIC"]), "-o", tmp, *map(str, SRCS),
-                   *([] if win else ["-lm"])]
+            cmd = [cc, "-O2", "-shared", *(["-static-libgcc"] if win else ["-fPIC", "-pthread"]), "-o", tmp,
+                   *map(str, SRCS), *([] if win else ["-lm"])]
         r = subprocess.run(cmd, capture_output=True, timeout=120, cwd=folder)
         for junk in (".obj", ".lib", ".exp"):             # cl's by-products
             Path(tmp).with_suffix(junk).unlink(missing_ok=True)

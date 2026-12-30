@@ -52,7 +52,8 @@ def test_sif_spaces(s, tmp_path):
 
 def test_sif_tabs_allow_spaces_in_names(s, tmp_path):
     load(s, tmp_path, "b.sif", "protein one\tbinds\tprotein two\tthree\nlonely node\n", "makeFromSIF")
-    assert set(s.graph._nodes) == {"protein one", "protein two", "three", "lonely node"}
+    assert set(s.graph._nodes) == {"protein_one", "protein_two", "three", "lonely_node"}
+    assert s.graph.getNodeByName("protein one").label == "protein one"
     assert s.run(f"makeFromSIF({str(tmp_path / 'b.sif')!r}, directed=true)")
     assert all(e._directed for e in s.graph._edges_list())
 

@@ -21,7 +21,7 @@ def test_space_separated_table_with_a_header(s, tmp_path):
     f.write_text("# languages\nLanguage Region Meaning Word\nA north water wa|b\nB south water wo\nA north fire fi\n")
     for extra in ("", ", delimiter=' '"):
         run(s, f"makeFromCSV({str(f)!r}, source='Meaning', target='Word'{extra})")
-        assert set(s.graph._nodes) == {"fi", "fire", "wa|b", "water", "wo"} and len(s.graph._edges) == 3
+        assert set(s.graph._nodes) == {"fi", "fire", "wa_b", "water", "wo"} and len(s.graph._edges) == 3
     t = tmp_path / "tilde.txt"
     t.write_text("Meaning~Word\nwater~wa\nfire~fi\n")
     assert not s.run(f"makeFromCSV({str(t)!r}, source='Meaning', target='Word')")

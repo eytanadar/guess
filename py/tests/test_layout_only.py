@@ -91,4 +91,4 @@ def test_a_big_new_graph_in_the_console_is_smoothed_and_offers_a_layout():
     s.current_cell = 1
     assert s.run("makeSimpleRandom(2000, 4000)")
     said = " ".join(str(m) for m in r.msgs)
-    assert "pulled toward neighbors" in said and "fcoseLayout()" in said
+    assert "pulled toward neighbors" in said and "drlLayout()" in said

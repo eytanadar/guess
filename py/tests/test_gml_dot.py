@@ -123,3 +123,49 @@ def test_dot_reader_maps_more_attributes(tmp_path):
     assert ("r", "b") in es and es[("r", "b")]._directed            # dir=back reverses
     assert not es[("r", "a")]._directed and not es[("r", "a")].visible
     assert g.getNodeByName("c").cluster == "x" and g.getNodeByName("c").clusterlabel == "Group X"
+
+
+def test_netzschleuder_pos_is_the_layout(tmp_path):
+    # graph-tool writes a vector property as one string: _pos "x, y"
+    gml = 'graph [ node [ id 0 _pos "1.5, -2" ] node [ id 1 _pos "3, 4" ] edge [ source 0 target 1 ] ]'
+    g = load(tmp_path, "nz.gml", gml, "makeFromGML").graph
+    assert (g.getNodeByName("n0").x, g.getNodeByName("n0").y) == (0, 0) and g.getNodeByName("n1").y == 1000  # scaled to fit 1000
+    assert "_pos" not in g.node_schema
+    # a node without one: no layout from the file, the text stays a field
+    g = load(tmp_path, "half.gml", gml.replace(' _pos "3, 4"', ""), "makeFromGML").graph
+    assert "_pos" in g.node_schema and g.getNodeByName("n0").x != 1.5
+    # GraphML, as Netzschleuder also ships it
+    gml = """<graphml><key id="k0" for="node" attr.name="_pos" attr.type="string"/><graph edgedefault="undirected">
+      <node id="a"><data key="k0">1.5, -2</data></node><node id="b"><data key="k0">3, 4</data></node>
+      <edge source="a" target="b"/></graph></graphml>"""
+    g = load(tmp_path, "nz.graphml", gml, "makeFromGraphML").graph
+    assert (g.getNodeByName("b").x, g.getNodeByName("b").y) == (250, 1000) and "_pos" not in g.node_schema
+
+
+def test_names_from_a_name_field_work_in_the_console(tmp_path):
+    gml = ('graph [ node [ id 0 name "Richard Alba" ] node [ id 1 name "Jean-Paul" ] node [ id 2 name "Jean Paul" ] '
+           'edge [ source 0 target 1 ] ]')
+    s = load(tmp_path, "nz.gml", gml, "makeFromGML")
+    g = s.graph
+    assert sorted(n._name for n in g._nodes_list()) == ["Jean_Paul", "Jean_Paul_2", "Richard_Alba"]
+    alba = g.getNodeByName("Richard Alba")                 # the text still finds it
+    assert alba is s.ns["Richard_Alba"] and alba.label == "Richard Alba" and "name_" not in g.node_schema
+    # id= picks the field; GDF keeps names as written
+    s = load(tmp_path, "nz.gml", gml.replace("name", "who"), "makeFromGML")
+    assert s.graph.getNodeByName("n0").label is None
+    p = tmp_path / "nz.gml"
+    assert s.run(f"makeFromGML({str(p)!r}, id='who')") and s.graph.getNodeByName("Richard_Alba").label == "Richard Alba"
+    (tmp_path / "x.gdf").write_text("nodedef>name VARCHAR\n'a b'\nedgedef>node1 VARCHAR,node2 VARCHAR\n")
+    assert s.run(f"makeFromGDF({str(tmp_path / 'x.gdf')!r})") and [n._name for n in s.graph._nodes_list()] == ["a b"]
+
+
+def test_a_height_attribute_is_data_not_node_size(tmp_path):
+    # Netzschleuder's pokemon have a height; GML sizes nodes with graphics [ w h ], GUESS's GraphML with n_height
+    g = load(tmp_path, "p.gml", 'graph [ node [ id 0 height 7 ] node [ id 1 height 70 ] ]', "makeFromGML").graph
+    assert g.getNodeByName("n1").height_ == 70 and g.getNodeByName("n1").height == 10
+    xml = """<graphml><key id="key0" for="node" attr.name="height" attr.type="double"/><graph>
+      <node id="a"><data key="key0">70</data></node></graph></graphml>"""
+    g = load(tmp_path, "p.graphml", xml, "makeFromGraphML").graph
+    assert g.getNodeByName("a").height_ == 70 and g.getNodeByName("a").height == 10
+    g = load(tmp_path, "q.graphml", xml.replace("key0", "n_height"), "makeFromGraphML").graph
+    assert g.getNodeByName("a").height == 70
