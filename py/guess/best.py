@@ -345,9 +345,12 @@ def weights_differ(gr, wname="weight"):
 
 
 def default_backbones(gr, wname="weight"):
-    """What bestBackbone() tries: every backbone but marginal (for counts only), and threshold only when the
-    weights differ."""
-    return [x for x in BACKBONES if (weights_differ(gr, wname) or x != "threshold") and x != "marginal"]
+    """What bestBackbone() tries: every backbone but those tried only when named (marginal, ecm and polya
+    are for counts, ultrametric repeats pathfinder, the others are slow on big graphs); threshold and lans
+    only when the weights differ, local_degree and lspar only when they don't."""
+    weighted = weights_differ(gr, wname)
+    return [x for x in BACKBONES if x not in NAMED_ONLY_BACKBONES
+            and x not in (UNWEIGHTED_BACKBONES if weighted else WEIGHTED_BACKBONES)]
 
 
 def menu_choices(session, cmd):
@@ -373,8 +376,8 @@ def menu_choices(session, cmd):
                 "default": default_backbones(session.graph),
                 "note": "Each method keeps a fifth of the edges; they are scored on how much of the weight, the nodes, "
                         "the giant component, node strengths and communities the backbone keeps, and the best one's "
-                        "edges are shown (showAll() brings the rest back). threshold only makes sense when edge "
-                        "weights differ."}
+                        "edges are highlighted over the faded graph (showAll() ends that). threshold and lans only make sense "
+                        "when edge weights differ."}
     if cmd == "bestModel":
         return {"title": "Which model fits best", "ok": "Compare them", "groups": [("Models", list(MODELS))],
                 "default": list(MODELS),
@@ -391,7 +394,14 @@ def menu_choices(session, cmd):
                 "default": ATTACKS,
                 "note": "Each attack removes nodes in its own order; they are ranked by how fast the largest piece "
                         "shrinks and how many nodes it takes. The graph isn't changed."}
-    raise GuessError(f"no menu dialog for {cmd}")
+    from . import bestmore
+    c = bestmore.menu_choices(session, cmd)
+    if c is None:
+        from . import bestviews
+        c = bestviews.menu_choices(session, cmd)
+    if c is None:
+        raise GuessError(f"no menu dialog for {cmd}")
+    return c
 
 
 DEFAULT_CLUSTERS = ["louvainClusters()", "leidenClusters()", "infomapClusters()", "walktrapClusters()",
@@ -531,9 +541,14 @@ def fit_models(n, pairs, which):
 # ---- backbones -----------------------------------------------------------------------
 
 BACKBONE_MEASURES = {"edges": False, "weight": True, "nodes": True, "giant": True,
-                     "strength": True, "communities": True}
-BACKBONES = ["disparity", "noise", "marginal", "threshold", "strongest", "quadrilateral", "spanning", "pathfinder"]
-PVALUE_BACKBONES = ("disparity", "marginal")
+                     "strength": True, "communities": True, "reachability": True, "components": True,
+                     "entropy": True, "weight_ks": True, "degree_ks": True, "transitivity": True}
+BACKBONES = ["disparity", "noise", "marginal", "lans", "ecm", "polya", "threshold", "strongest", "quadrilateral",
+             "local_degree", "lspar", "spanning", "pathfinder", "metric", "ultrametric", "doubly_stochastic", "pmfg"]
+PVALUE_BACKBONES = ("disparity", "marginal", "noise", "lans", "ecm", "polya")
+NAMED_ONLY_BACKBONES = ("marginal", "ecm", "polya", "metric", "ultrametric", "doubly_stochastic", "pmfg")
+WEIGHTED_BACKBONES = ("threshold", "lans")          # tried by default only when the weights differ
+UNWEIGHTED_BACKBONES = ("local_degree", "lspar")    # tried by default only when they don't
 
 
 def binomial_upper(k, n, p):
@@ -575,10 +590,307 @@ def binomial_upper(k, n, p):
     return out
 
 
+def noise_z(n, pairs, w):
+    """The noise-corrected backbone (Coscia & Neffke 2017): each edge's lift over what its ends' strengths
+    predict, mapped to (-1, 1), in standard deviations of its Bayesian (beta-binomial) posterior. Each
+    undirected edge counts both ways: N_ij = w, N_i. = s_i, N.j = s_j, N.. = the sum of all strengths."""
+    a, b = pairs[:, 0], pairs[:, 1]
+    s = np.bincount(a, w, n) + np.bincount(b, w, n)
+    N, ni, nj = s.sum(), s[a], s[b]
+    kappa = N / (ni * nj)
+    lift = (kappa * w - 1) / (kappa * w + 1)
+    mean = ni * nj / (N * N)
+    var = ni * nj * (N - ni) * (N - nj) / (N ** 4 * (N - 1))
+    var = np.maximum(var, 1e-300)
+    a0 = mean ** 2 / var * (1 - mean) - mean
+    b0 = mean / var * (1 - mean ** 2) - (1 - mean)
+    p = (a0 + w) / (a0 + w + N - w + b0)
+    var_n = p * (1 - p) * N
+    d = 1 / (ni * nj) - N * (ni + nj) / (ni * nj) ** 2
+    sd = np.sqrt(var_n * (2 * (kappa + w * d) / (kappa * w + 1) ** 2) ** 2)
+    return lift / np.maximum(sd, 1e-300)
+
+
+def doubly_stochastic(n, pairs, w, tol=1e-9, rounds=10000):
+    """Sinkhorn-Knopp on the symmetric weight matrix: r_i w_ij c_j, with every row and column summing to 1
+    (Slater 2009). Fails when no such scaling exists, as for a star."""
+    a, b = pairs[:, 0], pairs[:, 1]
+    on = (np.bincount(a, w, n) + np.bincount(b, w, n)) > 0
+
+    def times(v):                              # the weight matrix times v
+        return np.bincount(a, w * v[b], n) + np.bincount(b, w * v[a], n)
+    r = c = on.astype(float)
+    with np.errstate(all="ignore"):            # no scaling: r and c run off to 0 and infinity
+        for _ in range(rounds):
+            r = np.where(on, 1 / np.where(on, times(c), 1), 0)
+            c = np.where(on, 1 / np.where(on, times(r), 1), 0)
+            err = np.abs(r * times(c) - 1)[on].max()
+            if not np.isfinite(err):
+                break
+            if err < tol:
+                return w * np.sqrt(r[a] * c[b] * r[b] * c[a])   # the symmetric scaling x_i w x_j, x = sqrt(rc)
+    raise GuessError("doubly_stochastic: the weights can't be scaled so every node's sum is 1 "
+                     "(this happens with stars and other lopsided graphs)")
+
+
+def lans_pvalues(n, pairs, w):
+    """LANS (Foti, Hughes & Rockmore 2011): at each end, the share of that node's edges strictly heavier;
+    the smaller end wins, and a leaf's only edge counts 0 there (as netbone)."""
+    m = len(pairs)
+    ends = np.concatenate([pairs[:, 0], pairs[:, 1]]).astype(np.int64)
+    rank_w = np.unique(w, return_inverse=True)[1].astype(np.int64)
+    R = int(rank_w.max()) + 1 if m else 1
+    key = ends * R + np.concatenate([rank_w, rank_w])
+    K = np.sort(key)
+    at_most = np.searchsorted(K, key, "right") - np.searchsorted(K, ends * R, "left")
+    k = np.bincount(ends, minlength=n)[ends]
+    p = np.where(k > 1, 1 - at_most / np.maximum(k, 1), 0.0)
+    return np.minimum(p[:m], p[m:])
+
+
+def ecm_pvalues(n, pairs, w, tol=1e-8, rounds=200):
+    """The enhanced configuration model filter (Gemmetto, Cardillo & Garlaschelli 2017): the maximum-entropy
+    model keeping every node's degree and strength on average, fitted by Newton's method with a line search
+    (after netbone, MIT); an edge's p-value is the model's chance of a weight at least as large."""
+    wi = np.maximum(np.rint(w), 1)
+    used = np.unique(pairs)
+    if len(used) > 1500:
+        raise GuessError("ecm fits a dense model: up to 1500 linked nodes")
+    pos = np.full(n, -1)
+    pos[used] = np.arange(len(used))
+    a, b = pos[pairs[:, 0]], pos[pairs[:, 1]]
+    c = len(used)
+    deg = np.bincount(a, minlength=c) + np.bincount(b, minlength=c).astype(float)
+    st = np.bincount(a, wi, c) + np.bincount(b, wi, c)
+    off = ~np.eye(c, dtype=bool)
+
+    def logit(pa, pb):                         # log(p / (1 - p)), p = x_i x_j y_i y_j / (1 - y_i y_j + x_i x_j y_i y_j)
+        return -pa - pb - np.log(-np.expm1(-pb))
+
+    def evaluate(al, be):
+        pa = al[:, None] + al[None, :]
+        pb = np.where(off, be[:, None] + be[None, :], 1.0)
+        lg = logit(pa, pb)
+        sp = np.logaddexp(0.0, lg)
+        p = np.where(off, np.exp(lg - sp), 0.0)
+        q, oq = np.exp(-pb), -np.expm1(-pb)
+        mean = p / oq
+        value = float(al @ deg + be @ st + np.where(off, sp, 0.0).sum() / 2)
+        grad = np.concatenate([deg - p.sum(1), st - mean.sum(1)])
+        return value, grad, (p * (1 - p), mean * (1 - p), p * (1 + q) / oq ** 2 - mean ** 2)
+
+    def feasible(be):
+        return len(be) < 2 or np.partition(be, 1)[:2].sum() > 0
+
+    al = -np.log(deg / math.sqrt(deg.sum()))
+    be = -np.log(np.sqrt(np.clip(1 - deg / st, 0.1, 0.9)))
+    scale = 1 + np.concatenate([deg, st])
+    from .model import check_time
+    value, grad, terms = evaluate(al, be)
+    for _ in range(rounds):
+        if np.max(np.abs(grad) / scale) <= tol:
+            break
+        check_time()
+        H = np.block([[np.diag(x.sum(1)) + x for x in terms[:2]], [np.diag(terms[1].sum(1)) + terms[1],
+                                                                    np.diag(terms[2].sum(1)) + terms[2]]])
+        try:
+            step = np.linalg.solve(H + 1e-12 * max(1.0, H.diagonal().max()) * np.eye(2 * c), -grad)
+        except np.linalg.LinAlgError:
+            step = -grad
+        slope = float(grad @ step)
+        if not slope < 0:
+            step, slope = -grad, -float(grad @ grad)
+        size = 1.0
+        for _ in range(60):                    # backtracking (Armijo) line search
+            ta, tb = al + size * step[:c], be + size * step[c:]
+            if feasible(tb):
+                trial = evaluate(ta, tb)
+                if trial[0] <= value + 1e-4 * size * slope:
+                    break
+            size /= 2
+        else:
+            break
+        al, be = ta, tb
+        value, grad, terms = trial
+    pa, pb = al[a] + al[b], be[a] + be[b]
+    logp = -np.logaddexp(0.0, -logit(pa, pb))
+    return np.minimum(np.exp(logp - (wi - 1) * pb), 1.0)
+
+
+_lgamma = np.frompyfunc(math.lgamma, 1, 1)
+
+
+def _betaln(x, y):
+    return np.asarray(_lgamma(x) + _lgamma(y) - _lgamma(np.add(x, y)), float)
+
+
+def polya_pvalues(n, pairs, w, a=None):
+    """The Polya filter (Marcaccioli & Livan 2019): at each end of degree k and strength s, an edge's
+    weight is beta-binomial(s, 1/a, (k-1)/a), the urn that reinforces a link each time it is drawn; the
+    smaller end's upper tail wins. a defaults to its maximum-likelihood value (weights rounded to counts)."""
+    wi = np.maximum(np.rint(w), 1)
+    ends = np.concatenate([pairs[:, 0], pairs[:, 1]])
+    k = np.bincount(ends, minlength=n)
+    s = np.rint(np.bincount(ends, np.concatenate([wi, wi]), n))
+    rows = np.stack([np.concatenate([wi, wi]), k[ends], s[ends]], 1)
+    rows = rows[rows[:, 1] > 1]
+    if not len(rows):
+        return np.ones(len(pairs)), math.nan
+    terms, counts = np.unique(rows, axis=0, return_counts=True)
+    tw, tk, ts = terms.T
+
+    def loglik(x):
+        if x < 1e-4:
+            return float(counts @ (tw * np.log(1 / tk) + (ts - tw) * np.log1p(-1 / tk)))
+        return float(counts @ (_betaln(1 / x + tw, (tk - 1) / x + ts - tw) - _betaln(1 / x, (tk - 1) / x)))
+    if a is None:
+        grid = np.logspace(-4, 4, 81)
+        i = int(np.argmax([loglik(x) for x in grid]))
+        lo, hi = math.log(grid[max(i - 1, 0)]), math.log(grid[min(i + 1, 80)])
+        for _ in range(60):                    # golden-section search in log a
+            m1, m2 = hi - (hi - lo) * 0.618034, lo + (hi - lo) * 0.618034
+            if loglik(math.exp(m1)) < loglik(math.exp(m2)):
+                lo = m1
+            else:
+                hi = m2
+        a = math.exp((lo + hi) / 2)
+    a = float(a)
+    p = np.ones(2 * len(pairs))
+    tw2, tk2, ts2 = np.concatenate([wi, wi]), k[ends], s[ends]
+    from .model import check_time
+    for kk, ss in {(int(x), int(y)) for x, y in zip(tk2, ts2) if x > 1}:
+        check_time()
+        sel = (tk2 == kk) & (ts2 == ss)
+        lo_w = int(tw2[sel].min())
+        x = np.arange(lo_w, ss + 1, dtype=float)
+        logc = np.asarray(_lgamma(ss + 1) - _lgamma(x + 1) - _lgamma(ss - x + 1), float)
+        if a < 1e-4:
+            logpmf = logc + x * math.log(1 / kk) + (ss - x) * math.log1p(-1 / kk)
+        else:
+            logpmf = logc + _betaln(1 / a + x, (kk - 1) / a + ss - x) - float(_betaln(1 / a, (kk - 1) / a))
+        tail = np.logaddexp.accumulate(logpmf[::-1])[::-1]
+        p[sel] = np.minimum(np.exp(tail[(tw2[sel] - lo_w).astype(int)]), 1.0)
+    m = len(pairs)
+    return np.minimum(p[:m], p[m:]), a
+
+
+def _reach(n, pairs, nodes):
+    """Among the given nodes: the share of pairs joined by a path, and the number of components."""
+    parent = np.arange(n)
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for x, y in pairs.tolist():
+        rx, ry = find(x), find(y)
+        if rx != ry:
+            parent[ry] = rx
+    sizes = np.unique([find(i) for i in np.flatnonzero(nodes)], return_counts=True)[1]
+    L = int(nodes.sum())
+    return (float((sizes * (sizes - 1)).sum()) / (L * (L - 1)) if L > 1 else 0.0), len(sizes)
+
+
+def _transitivity(n, pairs):
+    if not len(pairs):
+        return 0.0
+    t = igr.module().Graph(n, pairs.tolist()).transitivity_undirected()
+    return 0.0 if t != t else t
+
+
+def _entropy(w):
+    """Shannon entropy (bits) of the weight values' distribution."""
+    if not len(w):
+        return 0.0
+    p = np.unique(w, return_counts=True)[1] / len(w)
+    return float(-(p * np.log2(p)).sum())
+
+
+def _ks(x, y):
+    """Two-sample Kolmogorov-Smirnov distance (the largest gap between the two ECDFs)."""
+    if not len(x) or not len(y):
+        return 1.0
+    x, y = np.sort(x), np.sort(y)
+    v = np.concatenate([x, y])
+    return float(np.abs(np.searchsorted(x, v, "right") / len(x) - np.searchsorted(y, v, "right") / len(y)).max())
+
+
+def _closeness(a, b):
+    """How close two positive values are: min(a/b, b/a), 1 when equal."""
+    return min(a, b) / max(a, b) if max(a, b) > 0 else 1.0
+
+
+def benjamini_hochberg(p):
+    """Benjamini-Hochberg adjusted p-values (false discovery rate)."""
+    m = len(p)
+    if not m:
+        return p
+    order = np.argsort(p, kind="stable")
+    adj = p[order] * m / np.arange(1, m + 1)
+    adj = np.minimum.accumulate(adj[::-1])[::-1]
+    out = np.empty(m)
+    out[order] = np.minimum(adj, 1.0)
+    return out
+
+
+def strictly_better(ends, score):
+    """For each (node, score) entry, how many entries of the same node score strictly higher."""
+    k = len(ends)
+    order = np.lexsort((-np.asarray(score, float), ends))
+    se, ss = ends[order], np.asarray(score, float)[order]
+    new = np.ones(k, bool)
+    new[1:] = (se[1:] != se[:-1]) | (ss[1:] != ss[:-1])
+    first = np.maximum.accumulate(np.where(new, np.arange(k), 0))      # where each run of ties starts
+    out = np.empty(k)
+    out[order] = first - np.searchsorted(se, se)
+    return out
+
+
+def end_rank_score(n, pairs, at_a, at_b, floor=False):
+    """For the local sparsifiers: each edge's rank among all its end's edges (best first, by at_a at its
+    first end and at_b at its second; tied edges share a rank), as log(rank - 1) / log(degree), the
+    smallest of the two ends. An edge stays at exponent e exactly when this is below e (each node keeps
+    its top ceil(degree^e) edges); with floor, log(rank) / log(degree) at most e (top floor(degree^e))."""
+    m = len(pairs)
+    ends = np.concatenate([pairs[:, 0], pairs[:, 1]])
+    better = strictly_better(ends, np.concatenate([at_a, at_b]))
+    d = np.bincount(ends, minlength=n)[ends]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        if floor:
+            val = np.where(d > 1, np.log(better + 1) / np.log(np.maximum(d, 2)), 0.0)
+        else:
+            val = np.where((better > 0) & (d > 1), np.log(np.maximum(better, 1)) / np.log(np.maximum(d, 2)), -np.inf)
+    return np.minimum(val[:m], val[m:])
+
+
+def edge_jaccard(n, pairs):
+    """The Jaccard similarity of each edge's ends' neighborhoods."""
+    nb = [set() for _ in range(n)]
+    for x, y in pairs.tolist():
+        nb[x].add(y)
+        nb[y].add(x)
+    out = np.empty(len(pairs))
+    for e, (x, y) in enumerate(pairs.tolist()):
+        small, big = (nb[x], nb[y]) if len(nb[x]) < len(nb[y]) else (nb[y], nb[x])
+        common = sum(1 for z in small if z in big)
+        out[e] = common / (len(nb[x]) + len(nb[y]) - common)
+    return out
+
+
 def backbone_pvalues(method, n, pairs, w):
     """Each pair's p-value under the method's null model (small: the edge stands out)."""
     a, b = pairs[:, 0], pairs[:, 1]
     s = np.bincount(a, w, n) + np.bincount(b, w, n)
+    if method == "lans":
+        return lans_pvalues(n, pairs, w)
+    if method == "ecm":
+        return ecm_pvalues(n, pairs, w)
+    if method == "polya":
+        return polya_pvalues(n, pairs, w)[0]
+    if method == "noise":                      # the paper's footnote 2: N.. unit draws, each landing on (i, j)
+        N = s.sum()                            # with chance s_i s_j / N..^2 (its delta rule keeps most edges)
+        return binomial_upper(np.rint(w), N, s[a] * s[b] / (N * N))
     if method == "disparity":                  # Serrano et al. 2009: the p-value at the edge's stronger end
         k = np.bincount(pairs.ravel(), minlength=n)
 
@@ -593,7 +905,7 @@ def backbone_pvalues(method, n, pairs, w):
     return binomial_upper(wi, T, np.minimum(s[a] * s[b] / (2 * T * T), 1.0))
 
 
-def backbone_mask(method, n, pairs, w, keep, alpha=None):
+def backbone_mask(method, n, pairs, w, keep, alpha=None, fdr=False):
     """Which of the pairs a backbone keeps. Ranked methods keep the top `keep` share;
     with alpha, disparity and marginal keep the edges significant at that level."""
     from .stresslayouts import backbone as quad, union_of_max_spanning_trees
@@ -603,8 +915,58 @@ def backbone_mask(method, n, pairs, w, keep, alpha=None):
     k = np.bincount(pairs.ravel(), minlength=n)
     if method == "quadrilateral":
         return quad(n, pairs, keep)
-    if method == "pathfinder":                 # PFNET(r=inf, q=n-1): the union of maximum spanning trees
+    if method in ("pathfinder", "ultrametric"):   # PFNET(r=inf, q=n-1): the union of maximum spanning trees
         return union_of_max_spanning_trees(n, pairs, w)
+    if method == "metric":                     # Simas et al. 2021: no indirect path is shorter, distance 1/w
+        if not (w > 0).all():
+            raise GuessError("metric: every weight must be above 0 (distance is 1/weight)")
+        G = igr.module().Graph(n, pairs.tolist())
+        src = np.unique(a)
+        # shortcut: a row of distances per source node, fine to a few thousand nodes; Dijkstra per edge beyond
+        D = np.array(G.distances(source=src.tolist(), weights=(1 / w).tolist()))
+        row = np.searchsorted(src, a)
+        return 1 / w <= D[row, b] * (1 + 1e-9)
+    if method == "doubly_stochastic":          # Slater 2009: the highest cut at which each component holds together
+        score = doubly_stochastic(n, pairs, w)
+        parent = list(range(n))
+
+        def root(x):
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+        joined = []
+        for e in np.lexsort((np.arange(m), -score)):
+            ra, rb = root(a[e]), root(b[e])
+            if ra != rb:
+                parent[rb] = ra
+                joined.append(e)
+        cut = {}                               # a component's cut: the score of the edge that joined it last
+        for e in joined:
+            r = root(a[e])
+            cut[r] = min(cut.get(r, np.inf), score[e])
+        lo = np.array([cut.get(root(x), np.inf) for x in a])
+        return score >= lo - 1e-8              # ties (to Sinkhorn's precision) join together
+    if method == "pmfg":                       # Tumminello et al. 2005: heaviest first, while still planar
+        from .graphtests import _planar
+        from .model import check_time
+        adj = [set() for _ in range(n)]
+        mask = np.zeros(m, bool)
+        most = 3 * (len(np.unique(pairs)) - 2)
+        for e in np.lexsort((np.arange(m), -w)):
+            check_time()
+            x, y = int(a[e]), int(b[e])
+            adj[x].add(y)
+            adj[y].add(x)
+            if _planar(adj):
+                mask[e] = True
+                most -= 1
+                if most <= 0:
+                    break
+            else:
+                adj[x].discard(y)
+                adj[y].discard(x)
+        return mask
     if method == "spanning":
         order = np.lexsort((np.arange(m), -w))
         parent = list(range(n))
@@ -625,28 +987,67 @@ def backbone_mask(method, n, pairs, w, keep, alpha=None):
         score = w.copy()
     elif method in PVALUE_BACKBONES:
         pv = backbone_pvalues(method, n, pairs, w)
-        if alpha is not None:                  # Serrano keeps p < alpha, Dianati p <= alpha
-            return pv < alpha if method == "disparity" else pv <= alpha
-        score = -pv
-    elif method == "noise":                    # after Coscia & Neffke 2017: (w - expected) / sd, binomial null
-        T = s.sum() / 2
-        p = s[a] * s[b] / (4 * T * T)
-        score = (w - T * p) / np.sqrt(np.maximum(T * p * (1 - p), 1e-12))
+        if fdr:
+            pv = benjamini_hochberg(pv)
+        if alpha is not None:                  # Serrano and Coscia keep p < alpha, Dianati p <= alpha
+            return pv <= alpha if method == "marginal" else pv < alpha
+        score = noise_z(n, pairs, w) if method == "noise" else -pv   # z: p-values tie at 0 for strong edges
+    elif method == "local_degree":             # Hamann et al. 2016: each node keeps its links to its best-linked neighbors
+        k = np.bincount(pairs.ravel(), minlength=n).astype(float)
+        score = -end_rank_score(n, pairs, k[b], k[a], floor=True)
+    elif method == "lspar":                    # Satuluri et al. 2011: each node keeps its most similar neighbors (Jaccard)
+        jac = edge_jaccard(n, pairs)
+        score = -end_rank_score(n, pairs, jac, jac)
     elif method == "strongest":                # its best rank among either end's edges (as keepStrongest)
-        best = np.full(m, m, float)
-        for side in (a, b):
-            order = np.lexsort((-w, side))
-            pos = np.empty(m, float)
-            starts = np.searchsorted(side[order], side[order])
-            pos[order] = np.arange(m) - starts
-            best = np.minimum(best, pos)
-        score = -best + w / (w.max() + 1) * 0.5   # ties by weight
+        better = strictly_better(np.concatenate([a, b]), np.concatenate([w, w]))
+        score = -np.minimum(better[:m], better[m:]) + w / (w.max() + 1) * 0.5   # ties by weight
     else:
         raise GuessError(f"bestBackbone: no method {method!r} (methods: {', '.join(BACKBONES)})")
     count = max(1, min(m, math.ceil(keep * m)))
     mask = np.zeros(m, bool)
     mask[np.lexsort((np.arange(m), -score))[:count]] = True
     return mask
+
+
+def weight_cut(w, count):
+    """The `count` heaviest pairs (ties by order): a threshold backbone of a given size."""
+    mask = np.zeros(len(w), bool)
+    mask[np.lexsort((np.arange(len(w)), -w))[:count]] = True
+    return mask
+
+
+def backbone_base(n, pairs, w, weighted):
+    """The whole graph's side of the backbone measures, computed once."""
+    s0 = np.bincount(pairs[:, 0], w, n) + np.bincount(pairs[:, 1], w, n)
+    linked = s0 > 0
+    reach0, comps0 = _reach(n, pairs, linked)
+    return dict(weighted=weighted, s0=s0, linked=linked, comm0=_louvain(n, pairs, w)[0],
+                deg0=np.bincount(pairs.ravel(), minlength=n), reach0=reach0, comps0=comps0,
+                trans0=_transitivity(n, pairs), ent0=_entropy(w))
+
+
+def backbone_stats(n, pairs, w, mask, base, only=None):
+    """BACKBONE_MEASURES of the pairs a mask keeps (only: just these measures)."""
+    b = base
+    linked, weighted = b["linked"], b["weighted"]
+    P, W = pairs[mask], w[mask]
+    s = np.bincount(P[:, 0], W, n) + np.bincount(P[:, 1], W, n)
+    deg = np.bincount(P.ravel(), minlength=n)
+
+    def giant():
+        roots = np.array(igr.module().Graph(n, P.tolist()).connected_components().membership)
+        return np.bincount(roots[linked]).max() / linked.sum()
+    get = {"edges": lambda: mask.mean(), "weight": lambda: W.sum() / w.sum(),
+           "nodes": lambda: (deg[linked] > 0).mean(), "giant": giant,
+           "strength": lambda: _spearman(b["s0"][linked], s[linked]),
+           "communities": lambda: compare_partitions(b["comm0"][linked], _louvain(n, P, W)[0][linked]),
+           "reachability": lambda: _reach(n, P, linked)[0] / b["reach0"] if b["reach0"] else None,
+           "components": lambda: b["comps0"] / _reach(n, P, linked)[1],
+           "entropy": lambda: _closeness(_entropy(W), b["ent0"]) if weighted and b["ent0"] else None,
+           "weight_ks": lambda: 1 - _ks(w, W) if weighted else None,
+           "degree_ks": lambda: 1 - _ks(b["deg0"][linked], deg[linked]),
+           "transitivity": lambda: _closeness(_transitivity(n, P), b["trans0"]) if b["trans0"] else None}
+    return {k: _r(get[k](), 3) for k in (only or BACKBONE_MEASURES)}
 
 
 # ---- commands ------------------------------------------------------------------------
@@ -763,7 +1164,7 @@ def install(session):
 
     @cmd
     def bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name="best_class",
-                     consensus=False, weight=None):
+                     consensus=False, weight=None, gallery=False):
         """Run several community-detection methods and rank their partitions,
         returning a table best first (score 1 = best on every measure, 0 =
         worst). Each method keeps its own field (louvain_class, ...); click a
@@ -795,6 +1196,11 @@ def install(session):
             weight     an edge field of tie strengths, passed to the methods
                        that take weight= and used by the measures (default:
                        unweighted, every edge 1)
+            gallery    true opens a picture of each method's clusters, side
+                       by side, best first: nodes in its cluster colors, each
+                       cluster outlined by its convex hull ("ellipses" draws
+                       ellipses 2 standard deviations out instead); click
+                       one to color the graph by it
 
         Measures (undirected; weighted with weight=):
           modularity   edges inside clusters beyond chance (higher)
@@ -880,10 +1286,27 @@ def install(session):
             print(f"best: {best['method']} ({best['clusters']} clusters) -> {f.name}; {f.name} >> color shows it")
         if any("_run" in r for r in rows):
             print("click a method's name to color by its clusters")
+        if gallery:
+            _cluster_gallery(gr, nodes, rows, labs, "ellipse" if gallery == "ellipses" else "hull")
         out = table(session, rows, "method")
         if apply:
             out.stands_for = f          # bestClusters() >> color: the winner's field
         return out
+
+    def _cluster_gallery(gr, nodes, rows, labs, shape):
+        from .clusterview import emit_tiles, method_tile, outline
+        from .colors import distinctColors
+        xy = np.array([(v.x + v.width / 2, v.y + v.height / 2) for v in nodes])
+        pad = float(np.hypot(*np.ptp(xy, 0))) * 0.02 or 1.0
+        tiles = []
+        for r in sorted((r for r in rows if "score" in r), key=lambda r: -r["score"]):
+            lab = labs[r["method"]]
+            pal = distinctColors(int(lab.max()) + 1)
+            hulls = [(outline(xy[lab == c], pad, shape), pal[c]) for c in range(len(pal)) if (lab == c).sum() > 1]
+            tiles.append(method_tile(gr, r["method"], f"score {r['score']}, {r['clusters']} clusters",
+                                     ncolor={v: pal[c] for v, c in zip(nodes, lab)}, hulls=hulls,
+                                     code=r.get("_run", {}).get("method")))
+        emit_tiles(session, "bestClusters", "Clusterings tried, best first", tiles, shared=True)
 
     def _consensus_row(methods, again, seeds, truth_lab, n, pairs, w, gr, nodes, labs):
         from .clustercompare import consensus_of
@@ -1075,11 +1498,12 @@ def install(session):
         return table(session, rows, "model")
 
     @cmd
-    def bestBackbone(methods=None, keep=0.2, weight="weight", weights=None, apply=True, name="backbone", alpha=None):
+    def bestBackbone(methods=None, keep=0.2, weight="weight", weights=None, apply=True, name="backbone", alpha=None,
+                     fdr=False, gallery=False):
         """Extract several backbones (the edges that matter most) and rank them
         by what they preserve. Direction is ignored and parallel edges are
         added up. Each backbone is kept as the edge field backbone_<method>
-        (click a method's name to show only it).
+        (click a method's name to highlight it over the faded graph).
 
         Arguments:
             methods  the methods to try, from the list below (default: all
@@ -1089,33 +1513,74 @@ def install(session):
             weight   the edge field holding the weights
             weights  how much each measure counts, as in bestLayout, or a
                      measure's name to rank by that alone
-            apply    true copies the winner into the edge field name and shows
-                     only its edges (showAll() brings the rest back)
+            apply    true copies the winner into the edge field name and
+                     highlights its edges over the faded graph (showAll()
+                     ends that)
             name     the edge field the winner is copied into
-            alpha    a significance level: disparity and marginal then keep
+            alpha    a significance level: the filters with p-values
+                     (disparity, noise, marginal, lans, ecm, polya) then keep
                      every edge whose p-value is below it (marginal: at most
                      it) instead of a share, and store the p-values in the
-                     edge fields pvalue_disparity and pvalue_marginal
+                     edge fields pvalue_<method>
+            fdr      true adjusts those p-values for testing every edge at
+                     once (Benjamini-Hochberg false discovery rate) before
+                     alpha is applied and before they are stored
+            gallery  true opens a picture of each backbone, best first, its
+                     edges dark over the light gray graph; click one to
+                     highlight it
 
         Methods:
           disparity      edges carrying an unusual share of a node's strength
                          (Serrano et al. 2009): p = (1 - w/s)^(k - 1) at the
                          end where it is smallest
-          noise          weight beyond what the ends' strengths predict, in
-                         standard deviations (after Coscia & Neffke 2017)
+          noise          the noise-corrected backbone (Coscia & Neffke
+                         2017): weight beyond what the ends' strengths
+                         predict, in standard deviations of its Bayesian
+                         estimate; with alpha, the paper's binomial p-value
+                         (weights rounded to whole numbers)
           marginal       the marginal likelihood filter (Dianati 2016), for
                          weights that count something: p = the chance of w or
                          more of the T = total weight draws landing on the
                          pair, each with probability s_i s_j / 2T^2 (weights
                          rounded to whole numbers; tried only when named)
+          lans           each edge against its own ends' weights, no model
+                         assumed (Foti et al. 2011): p = the share of an
+                         end's edges that are heavier; keeps every node
           threshold      the heaviest edges
           strongest      each edge's best rank among either end's edges
                          (as keepStrongest)
           quadrilateral  edges embedded in many 4-cycles (Nocaj et al. 2015;
                          ignores weights; as backboneLayout)
+          local_degree   each node keeps its links to its best-linked
+                         neighbors (Hamann et al. 2016; ignores weights)
+          lspar          each node keeps its links to the neighbors it shares
+                         most neighbors with (L-Spar, Satuluri et al. 2011;
+                         ignores weights)
           spanning       a maximum spanning tree (its own size)
           pathfinder     PFNET(r=inf), the union of maximum spanning trees
                          (its own size, as pathfinder)
+        threshold and lans are tried only when the weights differ,
+        local_degree and lspar only when they don't. Tried only when named:
+          ecm            the enhanced configuration model filter (Gemmetto
+                         et al. 2017): the chance of the weight under a
+                         model keeping every node's degree and strength
+                         (counts; up to 1500 nodes)
+          polya          the Polya urn filter (Marcaccioli & Livan 2019),
+                         with its reinforcement fitted by maximum
+                         likelihood (counts)
+          metric         the metric backbone (Simas et al. 2021): edges no
+                         indirect path beats, distance = 1/weight (its own
+                         size; as pathfinder(r=1))
+          ultrametric    the ultrametric backbone, the same edges as
+                         pathfinder under its other name
+          doubly_stochastic  weights scaled so every node's sum is 1, then
+                         the strongest until each component holds together
+                         (Slater 2009); fails when no scaling exists, as
+                         when two leaves hang off one node
+          pmfg           the planar maximally filtered graph (Tumminello et
+                         al. 2005): heaviest edges first, each kept if the
+                         graph stays planar (3(n - 2) edges; slow past a few
+                         thousand edges)
         Measures (higher is better):
           edges        share of edges kept (lower: a backbone should be small)
           weight       share of the total weight kept
@@ -1123,8 +1588,22 @@ def install(session):
           giant        share of nodes in the largest component
           strength     how well node strengths keep their order (Spearman)
           communities  how alike Louvain communities are before and after (NMI)
-        When the edges' weights are all the same, threshold is left out and
-        weight isn't scored."""
+          reachability share of node pairs still joined by a path, over the
+                       share before
+          components   components before over components after (isolated
+                       nodes count)
+          entropy      how close the weight values' Shannon entropy stays
+                       (the smaller over the larger)
+          weight_ks    1 - the Kolmogorov-Smirnov distance between the
+                       weights before and after
+          degree_ks    the same for the degrees
+          transitivity how close transitivity stays (smaller over larger)
+        The last six follow Yassin et al.'s comparisons of backbone methods
+        (2023, 2025). When the edges' weights are all the same, weight,
+        entropy and weight_ks aren't scored. With weights, each method's
+        row also keeps the measures of a weight cut keeping as many edges
+        (what it should beat), which plotBest draws as its baseline;
+        backboneSweep and backboneShuffle chart the methods further."""
         from .model import BOOL as BOOLEAN
         gr = g()
         wname = None if weight is None else str(getattr(weight, "name", weight))
@@ -1136,58 +1615,48 @@ def install(session):
             raise GuessError("bestBackbone: keep= is a share of the edges, between 0 and 1")
         if alpha is not None and not 0 <= float(alpha) <= 1:
             raise GuessError("bestBackbone: alpha= is a significance level, between 0 and 1")
-        wts = weights_for("bestBackbone", weights, BACKBONE_MEASURES, set() if weighted else {"weight"})
         nodes, pairs, w, members = _undirected(gr, wname if weighted else None)
         n, m = len(nodes), len(pairs)
         if m < 3:
             raise GuessError("bestBackbone needs a graph with a few edges")
-        s0 = np.bincount(pairs[:, 0], w, n) + np.bincount(pairs[:, 1], w, n)
-        linked = s0 > 0
-        comm0 = _louvain(n, pairs, w)[0]
+        base = backbone_base(n, pairs, w, weighted)
+        unscored = ({"weight", "entropy", "weight_ks"} if not weighted else set()) | ({"transitivity"} if not base["trans0"] else set())
+        wts = weights_for("bestBackbone", weights, BACKBONE_MEASURES, unscored)
         rows, masks = [], {}
         from .model import check_time
         for meth in which:
             check_time()
             t0 = time.perf_counter()
             try:
-                mask = backbone_mask(str(meth), n, pairs, w, keep, None if alpha is None else float(alpha))
+                mask = backbone_mask(str(meth), n, pairs, w, keep, None if alpha is None else float(alpha), bool(fdr))
             except GuessError as e:
                 rows.append({"method": str(meth), "error": str(e)})
                 continue
             if alpha is not None and str(meth) in PVALUE_BACKBONES:
                 pf = gr.addEdgeField(f"pvalue_{meth}", DOUBLE, None)
-                for pv, es in zip(backbone_pvalues(str(meth), n, pairs, w).tolist(), members):
+                pvs = backbone_pvalues(str(meth), n, pairs, w)
+                for pv, es in zip((benjamini_hochberg(pvs) if fdr else pvs).tolist(), members):
                     for e in es:
                         pf.set(e, pv)
-            P, W = pairs[mask], w[mask]
-            s = np.bincount(P[:, 0], W, n) + np.bincount(P[:, 1], W, n)
-            deg = np.bincount(P.ravel(), minlength=n)
-            parent = np.arange(n)
-
-            def find(x):
-                while parent[x] != x:
-                    parent[x] = parent[parent[x]]
-                    x = parent[x]
-                return x
-            for a, b in P:
-                ra, rb = find(a), find(b)
-                if ra != rb:
-                    parent[rb] = ra
-            roots = np.array([find(i) for i in range(n)])
-            comm = _louvain(n, P, W)[0]
             f = gr.addEdgeField(f"{name}_{meth}", BOOLEAN, False)
             for keepit, es in zip(mask, members):
                 for e in es:
                     f.set(e, bool(keepit))
             masks[str(meth)] = mask
-            rows.append({"method": str(meth), "edges": _r(mask.mean(), 3), "weight": _r(W.sum() / w.sum(), 3),
-                         "nodes": _r((deg[linked] > 0).mean(), 3),
-                         "giant": _r(np.bincount(roots[linked]).max() / linked.sum(), 3),
-                         "strength": _r(_spearman(s0[linked], s[linked]), 3),
-                         "communities": _r(compare_partitions(comm0[linked], comm[linked]), 3),
+            row = {"method": str(meth), **backbone_stats(n, pairs, w, mask, base)}
+            if weighted and str(meth) != "threshold":   # a weight cut of the same size: what the method should beat
+                row["_baseline"] = backbone_stats(n, pairs, w, weight_cut(w, int(mask.sum())), base)
+            rows.append({**row,
                          "time": round(time.perf_counter() - t0, 3),
-                         "_run": {"method": f"showOnly({f.name} == true)"}})
+                         "_run": {"method": f"highlightOnly({f.name} == true)"}})
         rank(rows, wts, BACKBONE_MEASURES)
+        if gallery:
+            from .clusterview import method_gallery
+            def paint(r):                   # the backbone in orange; nodes it leaves out and its other edges gray
+                kept = [e for keepit, es in zip(masks[r["method"]], members) if keepit for e in es]
+                touched = {nd for e in kept for nd in (e._n1, e._n2)}
+                return {nd: "110,110,110" for nd in gr.nodes if nd not in touched}, {e: "230,85,13" for e in kept}
+            method_gallery(session, gr, "Backbones, best first", rows, "method", paint, edge_focus=True)
         best = max((r for r in rows if "score" in r), key=lambda r: r["score"], default=None)
         if apply and best is not None:
             f = gr.addEdgeField(str(getattr(name, "name", name)), BOOLEAN, False)
@@ -1195,10 +1664,10 @@ def install(session):
                 for e in es:
                     f.set(e, bool(keepit))
             with contextlib.redirect_stdout(io.StringIO()):
-                session.ns["showOnly"]([e for keepit, es in zip(masks[best["method"]], members) if keepit for e in es])
-            print(f"best: {best['method']} ({int(masks[best['method']].sum())} of {m} links) -> {f.name}; "
-                  "showAll() brings the rest back")
-        print("click a method's name to show only its backbone")
+                session.ns["highlightOnly"]([e for keepit, es in zip(masks[best["method"]], members) if keepit for e in es])
+            print(f"best: {best['method']} ({int(masks[best['method']].sum())} of {m} links) -> {f.name}, highlighted; "
+                  "showAll() ends the highlight")
+        print("click a method's name to highlight its backbone")
         return table(session, rows, "method")
 
 

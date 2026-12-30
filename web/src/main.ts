@@ -1283,6 +1283,8 @@ const term = new Console($("#console"), {
   cellHover: (cell) => void cellHover(cell),
   forget: (cell) => void request((id) => ({ type: "forgetCell", id, cell })),
   preview: (state, keep) => void previewState(state, keep),
+  previewHighlight: (expr) => void previewHighlight(expr),
+  previewKept: (key) => void previewKept(key),
   peek: (expr, ev) => void peekCode(expr, ev),
   pin: (id, title, onClose) => dock.pane(id, title, "right", onClose),
   unpin: (id) => dock.close(id),
@@ -1302,6 +1304,40 @@ const term = new Console($("#console"), {
  *  bestLayout row); null goes back. Positions are asked for each time: a state
  *  can be saved again under the same name. */
 let previewToken = 0;
+let highlightToken = 0;
+/** Hovering a highlightOnly(expr) row: what expr picks out stays bright, the rest fades, until the pointer leaves;
+ *  a colorize(field) row shows that coloring instead. */
+async function previewHighlight(expr: string | null) {
+  const token = ++highlightToken;
+  if (!expr) {
+    renderer.previewEmphasis(null);
+    return clearPreview();
+  }
+  const info = await request<PeekInfo | null>((id) => ({ type: "peek", id, expr }));
+  if (token !== highlightToken) return;
+  const c = info?.colors;
+  if (c?.n || c?.e) renderer.setPreviewColors(c?.n ? new Map(c.n) : null, c?.e ? new Map(c.e) : null);   // colorize(field)
+  else renderer.previewEmphasis(info?.items ?? null);
+}
+
+let keptToken = 0;
+/** Hovering a row with a kept preview, shown until the pointer leaves: bends (bestBundling),
+ *  positions (bestEmbedding) or elements to highlight (bestSample). */
+async function previewKept(key: string | null) {
+  const token = ++keptToken;
+  if (!key) {
+    renderer.previewBends(null);
+    renderer.previewEmphasis(null);
+    return renderer.previewLayout(null);
+  }
+  const p = await request<{ bends?: [number, number[]][]; pos?: number[]; items?: ["n" | "e", number][] } | null>(
+    (id) => ({ type: "query", id, what: "rowPreview", kind: key }));
+  if (token !== keptToken || !p) return;
+  if (p.bends) renderer.previewBends(new Map(p.bends));
+  if (p.pos) renderer.previewLayout(p.pos);
+  if (p.items) renderer.previewEmphasis(p.items);
+}
+
 async function previewState(state: string | null, keep = false) {
   const token = ++previewToken;
   if (keep) return renderer.keepPreview();
@@ -2007,7 +2043,9 @@ function onConsoleHover(items: Item[] | null, el: HTMLElement | null, ev: MouseE
   }
   lastConsoleEl = el;
   highlightItems(items);
-  if (el.dataset.k === "g") {
+  if (el.dataset.k === "g" && !items.length && el.closest("tr.preview-row")) {
+    hideTip();                             // a bestX row stands for no elements: its hover previews the method instead
+  } else if (el.dataset.k === "g") {
     const t = groupTip(el);
     tipToken++;
     showTip(t.title, t.lines, ev.clientX, ev.clientY);

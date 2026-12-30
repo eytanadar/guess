@@ -443,6 +443,10 @@ export class Renderer {
   /** hoverStyle(): the highlight's color and outline width (px), the rest's opacity while
    *  something is highlighted, and whether a node's neighbors stay bright with it */
   private hoverStyle = { color: HIGHLIGHT, width: 2.5, dim: 1, neighbors: true };
+  /** highlightOnly(): what stays bright, and the opacity of the rest */
+  private emph: { nodes: Set<number>; edges: Set<number>; dim: number; v: number } | null = null;
+  /** hovering a highlightOnly row: a preview drawn instead of emph until the pointer leaves */
+  private emphPreview: { nodes: Set<number>; edges: Set<number>; dim: number } | null = null;
   /** what stays bright while dimming for a highlight (the highlight, plus neighbors) */
   private hlKeep: { nodes: Set<number>; edges: Set<number> } | null = null;
   /** node id → incident edge ids, for the focus BFS; null after the edges change */
@@ -706,6 +710,8 @@ export class Renderer {
       return;
     }
     this.dropPreview();
+    this.previewBends(null);                // real changes: a hovered row's bends and highlight go first
+    this.emphPreview = null;
     this.finishAnim();
     this.adj = null;
     this.zgEdgesDirty = true;
@@ -970,6 +976,12 @@ export class Renderer {
     if (JSON.stringify(hs) !== JSON.stringify(this.hoverStyle)) {
       this.hoverStyle = hs;
       this.updateHlKeep();
+    }
+    const em = ov.emphasis ?? null;
+    if ((em?.v ?? null) !== (this.emph?.v ?? null)) {
+      this.emph = em && { nodes: new Set(em.nodes), edges: new Set(em.edges), dim: em.dim, v: em.v };
+      this.invalidate();
+      this.labelsDirty = true;
     }
     const outline = !!ov.labels?.outline, cull = !!ov.labels?.cull, along = !!ov.labels?.along;
     const auto = ov.labels?.auto ?? true;
@@ -1354,6 +1366,38 @@ export class Renderer {
     this.drawOverlay();
   }
 
+  /** the edges' own bends, while previewBends shows others */
+  private bendsFrom: Map<number, number[] | null | undefined> | null = null;
+  /** Draw edges with these bends ([x, y, ...] by edge id; the rest straight), on the display only; null puts theirs back. */
+  previewBends(bends: Map<number, number[]> | null) {
+    if (!bends && !this.bendsFrom) return;
+    if (!this.bendsFrom) this.bendsFrom = new Map([...this.edges.values()].map((e) => [e.i, e.b]));
+    for (const e of this.edges.values()) e.b = bends ? bends.get(e.i) ?? null : this.bendsFrom.get(e.i) ?? null;
+    if (!bends) this.bendsFrom = null;
+    this.invalidate();
+  }
+
+  /** A preview of highlightOnly: these nodes and edges (and the edges' ends) bright, the rest faded; null ends it. */
+  previewEmphasis(items: ["n" | "e", number][] | null) {
+    if (!items && !this.emphPreview) return;
+    if (items) {
+      const nodes = new Set<number>(), edges = new Set<number>();
+      for (const [k, id] of items) {
+        if (k === "n") nodes.add(id);
+        else {
+          edges.add(id);
+          const e = this.edges.get(id);
+          if (e) { nodes.add(e.s); nodes.add(e.t); }
+        }
+      }
+      if (!edges.size)
+        for (const [i, e] of this.edges) if (nodes.has(e.s) && nodes.has(e.t)) edges.add(i);
+      this.emphPreview = { nodes, edges, dim: this.emph?.dim ?? 0.15 };
+    } else this.emphPreview = null;
+    this.invalidate();
+    this.labelsDirty = true;
+  }
+
   /** hoverStyle(dim=): what stays bright while something is highlighted; redraws when that changes */
   private updateHlKeep() {
     const had = this.hlKeep !== null;
@@ -1389,11 +1433,13 @@ export class Renderer {
     }
   }
 
-  /** 1, or hoverStyle's dim for a node (an edge with edge=true) outside the highlight */
+  /** 1, or the fade of a node (an edge with edge=true) outside highlightOnly's set and the hover highlight */
   private hlFade(id: number, edge = false): number {
+    const em = this.emphPreview ?? this.emph;
+    const f = em && !(edge ? em.edges : em.nodes).has(id) ? em.dim : 1;    // highlightOnly()
     const k = this.hlKeep;
-    if (!k) return 1;
-    return (edge ? k.edges.has(id) : k.nodes.has(id)) ? 1 : this.hoverStyle.dim;
+    if (!k) return f;
+    return f * ((edge ? k.edges.has(id) : k.nodes.has(id)) ? 1 : this.hoverStyle.dim);
   }
 
   private labelFade(key: string): number {

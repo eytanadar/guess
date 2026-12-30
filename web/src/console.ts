@@ -52,6 +52,10 @@ export interface ConsoleHost {
   /** Hovering a table row that stands for a saved state: preview it on the display
    *  (null: left it; keep: it is being loaded for real, so leave the display as it is). */
   preview?(state: string | null, keep?: boolean): void;
+  /** Hovering a row whose link is highlightOnly(expr) or colorize(field): preview it (null: end it) */
+  previewHighlight?(expr: string | null): void;
+  /** Hovering a row with a kept preview (session.keep_preview): show it (null: end it) */
+  previewKept?(key: string | null): void;
   /** A cell was deleted: drop its commands from the session's history. */
   forget?(cell: number): void;
   /** After every command and watched-cell refresh (e.g. the history panel follows). */
@@ -148,12 +152,22 @@ export class Console {
    *  start an animation for each), and go back when the pointer leaves. */
   private previewRow(tr: Element | null) {
     const link = tr?.classList.contains("preview-row") && !tr.closest(".stale")
-      ? tr.querySelector<HTMLElement>("[data-preview]") : null;
-    const state = link?.dataset.preview ?? null;
-    if (state === this.previewing) return;
+      ? tr.querySelector<HTMLElement>("[data-preview], [data-highlight], [data-kept]") : null;
+    const state = link?.dataset.preview ?? null, expr = link?.dataset.highlight ?? null, kept = link?.dataset.kept ?? null;
+    const key = state ?? (expr && `h:${expr}`) ?? (kept && `v:${kept}`);
+    if (key === this.previewing) return;
+    const was = this.previewing;
     clearTimeout(this.previewTimer);
-    this.previewing = state;
-    this.previewTimer = window.setTimeout(() => this.host.preview?.(state), state ? 150 : 100);
+    this.previewing = key;
+    this.previewTimer = window.setTimeout(() => {
+      const wasHighlight = !!was?.startsWith("h:"), wasKept = !!was?.startsWith("v:");
+      if (wasHighlight && !expr) this.host.previewHighlight?.(null);
+      if (wasKept && !kept) this.host.previewKept?.(null);
+      if (was && !wasHighlight && !wasKept && !state) this.host.preview?.(null);
+      if (kept) this.host.previewKept?.(kept);
+      if (expr) this.host.previewHighlight?.(expr);
+      if (state) this.host.preview?.(state);
+    }, key ? 150 : 100);
   }
 
   constructor(root: HTMLElement, private host: ConsoleHost) {
@@ -261,8 +275,11 @@ export class Console {
         ev.stopPropagation();
         clearTimeout(this.previewTimer);
         this.host.preview?.(null, true);
+        if (run.dataset.highlight) this.host.previewHighlight?.(null);    // the click's own highlight takes over
+        if (run.dataset.kept) this.host.previewKept?.(null);
         // still over the row: don't preview it again; leaving it has nothing to undo
-        this.previewing = run.dataset.preview ?? null;
+        this.previewing = run.dataset.preview ?? (run.dataset.highlight ? `h:${run.dataset.highlight}` : null)
+          ?? (run.dataset.kept ? `v:${run.dataset.kept}` : null);
         void this.submit(run.dataset.run!);
         return;
       }
@@ -1074,7 +1091,19 @@ export class Console {
    * or it fails. */
   private async execute(code: string, hidden = false, badge?: string, focus = true): Promise<boolean> {
     this.endLive();
+    // switching the view again (another state, another highlight) right after switching it: the
+    // earlier switch wasn't acted on, so its cell is replaced rather than piling up
+    const view = !hidden && !badge && isViewSwitch(code);
+    if (view) {
+      const cells = this.out.querySelectorAll<HTMLElement>(":scope > .cell");
+      const last = cells[cells.length - 1];
+      if (last?.dataset.view === "1" && last.classList.contains("ok")) {
+        if (Number(last.dataset.n) === this.cellCount) this.cellCount--;     // the new cell takes its number
+        last.remove();
+      }
+    }
     const cell = this.newCell(redactKeys(code), hidden);   // a key in setApiKey("…") is never shown or kept
+    if (view) cell.root.dataset.view = "1";
     if (badge) {
       const b = el("span", "cell-badge");
       b.textContent = badge;
@@ -2092,6 +2121,16 @@ export class Console {
 
 // ---- helpers -------------------------------------------------------------------------
 
+/** One line that only changes what is shown, not the graph: going to a saved state, highlighting,
+ *  showing a subset, moving the camera, or drawing a sample without a new tab (bestSample's rows). */
+const VIEW_LINE = /^\s*(?:(?:morph|loadState|showTime|highlightOnly|showOnly|showAll|center|select)\(.*\)|\w+\s*,\s*\w+\s*=\s*sampleGraph\(.*\btab\s*=\s*false\b.*\))\s*;?\s*$/;
+
+/** Code that only switches the view (every line a VIEW_LINE), so a following switch can replace its cell. */
+export function isViewSwitch(code: string): boolean {
+  const lines = code.split("\n").filter((l) => l.trim() && !l.trim().startsWith("#"));
+  return lines.length > 0 && lines.every((l) => VIEW_LINE.test(l));
+}
+
 /** The [from, to) of what hovering offset `pos` of `code` should show: a
  *  comparison (with its whole chain, as in 3 < degree < 6) when the name is part
  *  of one, the whole expression when on & | and or not, otherwise the name.
@@ -2407,6 +2446,8 @@ export function renderSeg(s: Seg): Node {
     if (s.x?.length) span.dataset.x = JSON.stringify(s.x);
     if (s.q) span.dataset.q = s.q;
     if (s.p) span.dataset.preview = s.p;
+    if (s.h) span.dataset.highlight = s.h;
+    if (s.v) span.dataset.kept = s.v;
     if (s.r) {
       span.dataset.run = s.r;
       span.classList.add("run-link");
@@ -2519,7 +2560,7 @@ function renderTable(s: Extract<Seg, { tbl: unknown }>): HTMLElement {
   const body = el("tbody");
   const trs = rows.map((r) => {
     const tr = el("tr");
-    if (r.some((c) => typeof c === "object" && "p" in c && c.p)) tr.classList.add("preview-row");
+    if (r.some((c) => typeof c === "object" && (("p" in c && c.p) || ("h" in c && c.h) || ("v" in c && c.v)))) tr.classList.add("preview-row");
     // a row is a group of its own: hovering a plain cell (a number) shows that row's
     // elements, not the whole table's
     tr.dataset.k = "g";

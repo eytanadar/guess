@@ -1,6 +1,6 @@
 // Dock area: user widget panels (from the Python `ui` API) and linked charts.
 import type { ChartMsg, PanelRec, TilesMsg, WidgetRec } from "./protocol";
-import { ask } from "./dialog";
+import { ask, onClose } from "./dialog";
 import { svgToPDF } from "./svgpdf";
 import { toVegaLite } from "./vegalite";
 
@@ -833,7 +833,7 @@ export class Dock {
     // dots shrink as a tile fills, and never take more than a few percent of it
     const mid = [...sz].sort((a, b) => a - b)[Math.floor(n / 2)] || 1;
     const base = Math.max(1, Math.min(3.2, 24 / Math.sqrt(n + 6))) * (S / 110) ** 0.5;
-    const r = (k: number) => Math.max(0.8, Math.min(base * 1.6, base * Math.sqrt(sz[k] / mid)));
+    const r = (k: number) => Math.max(0.8, Math.min(base * 1.6, base * Math.sqrt(sz[k] / mid)) * (tile.nodeScale ?? 1));
     const added = new Set(tile.added ?? []), addedE = new Set(tile.addedEdges ?? []);
     const ghosts = tile.ghosts ?? [];
     // in a view, only the nodes in it, and the edges that may cross it
@@ -852,6 +852,18 @@ export class Dock {
     const bg = tile.ecolors ? this.host.graphBg?.() : undefined;
     const dark = bg !== undefined ? 0.299 * (bg >> 16) + 0.587 * ((bg >> 8) & 255) + 0.114 * (bg & 255) < 128 : this.host.dark?.() ?? true;
     const themed = (c: number, node: boolean) => dark ? c : c === (node ? 0x9ceefd : 0xfcd870) ? (node ? 0x2b8cbe : 0xb8860b) : c;
+    // an edge's bends (tile.paths), in tile pixels; none: a straight line
+    const bends = (k: number) => {
+      const p = tile.paths?.[k / 2] ?? [];
+      const out: [number, number][] = [];
+      for (let i = 0; i + 1 < p.length; i += 2) out.push([gx(p[i]), gy(p[i + 1])]);
+      return out;
+    };
+    const hullPts = (h: { points: number[] }) => {
+      const out: [number, number][] = [];
+      for (let i = 0; i + 1 < h.points.length; i += 2) out.push([gx(h.points[i]), gy(h.points[i + 1])]);
+      return out;
+    };
     let pic: Element;
     if (images) {
       // a picture (PNG) instead of an element per node and edge: much lighter for many or big clusters
@@ -863,6 +875,19 @@ export class Dock {
       if (bg !== undefined) {
         cx.fillStyle = hex(bg);
         cx.fillRect(0, 0, S, H);
+      }
+      for (const h of tile.hulls ?? []) {       // outlines behind everything: a faint fill, a stroked edge
+        const pts = hullPts(h);
+        if (pts.length < 3) continue;
+        cx.beginPath();
+        pts.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y)));
+        cx.closePath();
+        cx.fillStyle = cx.strokeStyle = hex(h.color);
+        cx.globalAlpha = 0.12;
+        cx.fill();
+        cx.globalAlpha = 0.8;
+        cx.lineWidth = 1;
+        cx.stroke();
       }
       cx.strokeStyle = muted;
       cx.globalAlpha = 0.55;
@@ -876,12 +901,19 @@ export class Dock {
       }
       cx.globalAlpha = 0.55;
       if (tile.ecolors) {                 // a console picture: each edge in its own color, as in the graph
-        cx.lineWidth = 0.6;
-        for (let k = 0; k < tile.edges.length; k += 2) {
+        const faint = new Set(tile.faint ?? []);
+        // edge galleries: thick lines, thinner as more of them are drawn (a 400-edge backbone is not a blob)
+        const ew = tile.edgeWidth && Math.min(tile.edgeWidth, Math.max(0.8, 18 / Math.sqrt(tile.edges.length / 2 - faint.size || 1)));
+        const order = [...Array(tile.edges.length / 2).keys()].sort((i, j) => +faint.has(j) - +faint.has(i));
+        for (const i of order) {
+          const k = 2 * i;
           if (!crosses(tile.edges[k], tile.edges[k + 1])) continue;
+          cx.globalAlpha = faint.has(i) ? 0.12 : tile.faint || tile.edgeWidth ? 0.95 : 0.55;
+          cx.lineWidth = faint.has(i) ? 0.6 : ew || (tile.faint ? 1.6 : 0.6);
           cx.strokeStyle = hex(themed(tile.ecolors[k / 2], false));
           cx.beginPath();
           cx.moveTo(px(tile.edges[k]), py(tile.edges[k]));
+          for (const [x, y] of bends(k)) cx.lineTo(x, y);
           cx.lineTo(px(tile.edges[k + 1]), py(tile.edges[k + 1]));
           cx.stroke();
         }
@@ -892,6 +924,7 @@ export class Dock {
         for (let k = 0; k < tile.edges.length; k += 2) {
           if (addedE.has(k / 2) !== fresh || !crosses(tile.edges[k], tile.edges[k + 1])) continue;
           cx.moveTo(px(tile.edges[k]), py(tile.edges[k]));
+          for (const [x, y] of bends(k)) cx.lineTo(x, y);
           cx.lineTo(px(tile.edges[k + 1]), py(tile.edges[k + 1]));
         }
         cx.stroke();
@@ -919,6 +952,19 @@ export class Dock {
       svg.setAttribute("viewBox", `0 0 ${S} ${H}`);
       svg.setAttribute("class", "tile-svg");
       if (bg !== undefined) svg.style.background = hex(bg);
+      for (const h of tile.hulls ?? []) {
+        const pts = hullPts(h);
+        if (pts.length < 3) continue;
+        const poly = document.createElementNS(SVG, "polygon");
+        poly.setAttribute("points", pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "));
+        poly.setAttribute("class", "tile-hull");
+        poly.setAttribute("fill", hex(h.color));
+        poly.setAttribute("fill-opacity", "0.12");
+        poly.setAttribute("stroke", hex(h.color));
+        poly.setAttribute("stroke-opacity", "0.8");
+        poly.setAttribute("stroke-width", "1");
+        svg.append(poly);
+      }
       for (let k = 0; k < ghosts.length; k += 3) {
         const c = document.createElementNS(SVG, "circle");
         c.setAttribute("cx", gx(ghosts[k]).toFixed(1));
@@ -929,11 +975,32 @@ export class Dock {
       }
       const arcs = new Set<string>();
       for (let k = 0; k < tile.edges.length; k += 2) arcs.add(`${tile.edges[k]},${tile.edges[k + 1]}`);
-      for (let k = 0; k < tile.edges.length; k += 2) {
+      const faintE = new Set(tile.faint ?? []);
+      const ewS = tile.edgeWidth && Math.min(tile.edgeWidth, Math.max(0.8, 18 / Math.sqrt(tile.edges.length / 2 - faintE.size || 1)));
+      // faint edges (what a method left out) first, so the ones it kept are drawn over them
+      const edgeOrder = [...Array(tile.edges.length / 2).keys()].sort((i, j) => +faintE.has(j) - +faintE.has(i));
+      const fade = (s: SVGElement, k: number) => {
+        if (!tile.faint && !tile.edgeWidth) return;
+        s.style.opacity = faintE.has(k / 2) ? "0.15" : "1";
+        if (!faintE.has(k / 2)) s.style.strokeWidth = String(ewS || 1.6);
+      };
+      for (const i of edgeOrder) {
+        const k = 2 * i;
         const a = tile.edges[k], b = tile.edges[k + 1];
         if (!crosses(a, b)) continue;
         let x1 = px(a), y1 = py(a), x2 = px(b), y2 = py(b);
         const cls = addedE.has(k / 2) ? "tile-edge new" : "tile-edge";
+        const bent = bends(k);
+        if (bent.length) {                // a bundled / routed edge: a polyline through its bends, no arrowhead
+          const pl = document.createElementNS(SVG, "polyline");
+          pl.setAttribute("points", [[x1, y1], ...bent, [x2, y2]].map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "));
+          pl.setAttribute("class", cls);
+          pl.setAttribute("fill", "none");
+          if (tile.ecolors) pl.style.stroke = hex(themed(tile.ecolors[k / 2], false));
+          fade(pl, k);
+          svg.append(pl);
+          continue;
+        }
         const len = Math.hypot(x2 - x1, y2 - y1);
         if (tile.directed && len > 0) {
           // an arrowhead at the target; a mutual pair as two lines side by side
@@ -955,6 +1022,7 @@ export class Dock {
         line.setAttribute("y2", y2.toFixed(1));
         line.setAttribute("class", cls);
         if (tile.ecolors) line.style.stroke = hex(themed(tile.ecolors[k / 2], false));
+        fade(line, k);
         svg.append(line);
       }
       for (let k = 0; k < n; k++) {
@@ -2078,8 +2146,9 @@ export class Dock {
     const body = this.frame(m.id, m.title, "right");
     this.liveButton(m.id, !!m.canLive, !!m.live);
     this.exportButton(m.id, m.title);
+    this.expandButton(m.id, m.title);
     this.sources.set(m.id, m);
-    const done = this.drawVega(m, body, m.id);
+    const done = this.drawVega(m, body, m.id, { actions: false });     // the panel's ⤓ button downloads it
     this.vegaReady.set(m.id, done);
     await done;
   }
@@ -2094,7 +2163,50 @@ export class Dock {
     void this.drawVega(m, el, m.id);
   }
 
-  private async drawVega(m: VegaMsg, body: HTMLElement, key: string) {
+  /** ⤢ in a chart panel's header: the same chart, larger, in a dialog (still linked to the graph). */
+  private expandButton(id: string, title: string) {
+    const head = this.panels.get(id)?.querySelector("header");
+    if (!head || head.querySelector(".panel-expand")) return;
+    const b = document.createElement("button");
+    b.className = "panel-export panel-expand";
+    b.textContent = "⤢";
+    b.title = "Open this chart larger";
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      const m = this.sources.get(id);
+      if (m) this.chartDialog(m as VegaMsg, title);
+    };
+    head.querySelector(".panel-export")?.before(b);
+  }
+
+  private chartDialog(m: VegaMsg, title: string) {
+    const dlg = document.createElement("dialog");
+    dlg.className = "ask-dialog chart-dialog";
+    const h = document.createElement("h3");
+    h.textContent = title;
+    const body = document.createElement("div");
+    body.className = "chart-dialog-body";
+    const actions = document.createElement("div");
+    actions.className = "ask-actions";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "primary";
+    close.textContent = "Close";
+    close.onclick = () => dlg.close();
+    actions.append(close);
+    dlg.append(h, body, actions);
+    document.body.append(dlg);
+    const key = `big:${m.id}`;
+    onClose(dlg, () => {
+      this.vegas.get(key)?.destroy();
+      this.vegas.delete(key);
+    });
+    dlg.showModal();
+    close.focus();
+    void this.drawVega(m, body, key, { actions: false, scale: 1.6 });
+  }
+
+  private async drawVega(m: VegaMsg, body: HTMLElement, key: string, opts: { actions?: boolean; scale?: number } = {}) {
     body.classList.add("vega-body");
     this.vegas.get(key)?.destroy();
     this.vegas.delete(key);
@@ -2112,7 +2224,7 @@ export class Dock {
         context: (items, expr, title, ev) => h.context(items, ev, expr ?? undefined, title),
         brush: (expr) => h.brush?.(expr),
         resolve,
-      }, h.dark?.() ?? false);
+      }, h.dark?.() ?? false, opts);
       if (body.firstChild === holder) this.vegas.set(key, chart);
       else chart.destroy();
     } catch (e) {

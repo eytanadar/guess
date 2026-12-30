@@ -92,9 +92,23 @@ function selections(spec: any): Map<string, string> {
   return out;
 }
 
-export async function renderVega(body: HTMLElement, m: VegaMsg, hooks: VegaHooks, dark: boolean): Promise<VegaChart> {
+/** actions: vega-embed's own "…" menu (off where the panel has its own download button);
+ *  scale: fixed widths and heights times this (a chart opened larger) */
+export async function renderVega(body: HTMLElement, m: VegaMsg, hooks: VegaHooks, dark: boolean,
+                                 opts: { actions?: boolean; scale?: number } = {}): Promise<VegaChart> {
   const { default: embed } = await import("vega-embed");
   const spec = structuredClone(m.spec);
+  const scale = opts.scale ?? 1;
+  if (scale !== 1) {
+    const grow = (u: any) => {
+      if (!u || typeof u !== "object") return;
+      for (const k of ["width", "height"]) if (typeof u[k] === "number") u[k] = Math.round(u[k] * scale);
+      if (u.spec) grow(u.spec);
+      for (const k of ["layer", "hconcat", "vconcat", "concat"]) for (const c of u[k] ?? []) grow(c);
+    };
+    grow(spec);
+    if (spec.facet && spec.columns === 1) spec.columns = 3;     // panels stacked for the narrow dock: side by side when larger
+  }
   const key = rowKey(spec);
   const fields = new Set(key === "_edge" ? m.fields.e : m.fields.n);
   if (key) addHighlight(spec, key);
@@ -145,7 +159,7 @@ export async function renderVega(body: HTMLElement, m: VegaMsg, hooks: VegaHooks
     .slice(0, 6).map(([k, v]) => `${k}: ${typeof v === "number" && !Number.isInteger(v) ? v.toPrecision(4) : v}`);
 
   const res = await embed(body, spec, {
-    actions: { export: true, source: false, compiled: false, editor: false },
+    actions: opts.actions === false ? false : { export: true, source: false, compiled: false, editor: false },
     theme: dark ? "dark" : undefined,
     renderer: "svg",
     // Vega's own tooltips only for charts that ask for them

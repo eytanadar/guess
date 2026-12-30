@@ -1033,7 +1033,7 @@ tr.preview-row:hover td { background: var(--hover, rgba(127, 127, 127, 0.12)); }
 @media (max-width: 700px) { .cluster-hint { display: none; } }
 
 /* Altair (Vega-Lite) charts in the dock */
-.panel-body.vega-body { padding: 6px; overflow: auto; max-height: 60vh; }
+.panel-body.vega-body { display: block; padding: 6px; overflow: auto; max-height: 80vh; }   /* block, not centered flex: a tall chart would overflow above the top, out of scroll reach */
 .vega-body .vega-embed { display: block; width: 100%; }
 .vega-body > div { width: 100%; }
 .vega-body .vega-embed summary { opacity: 0.6; }
@@ -1439,3 +1439,7 @@ body.carrying, body.carrying * { cursor: copy !important; user-select: none; }
 .md-cell .cell-code h4 { font-size: 1.25em; margin: 5px 0 3px; }
 .md-cell .cell-code h5 { font-size: 1.1em; }
 .md-cell .cell-code h6 { font-size: 1em; margin: 4px 0; }
+/* a chart opened larger (⤢ in its panel) */
+.ask-dialog.chart-dialog { width: min(1100px, calc(100vw - 48px)); max-height: calc(100vh - 48px); }
+.chart-dialog-body { overflow: auto; max-height: calc(100vh - 170px); }
+.chart-dialog-body .vega-embed { display: block; width: 100%; }

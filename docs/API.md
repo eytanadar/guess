@@ -9,9 +9,9 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (512)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (520)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
-- [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (31)
+- [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (32)
 - [Clustering and generators](#clustering-and-generators) (12)
 - [More measures: Katz, prestige, bridging, cliques, MDS, k-brace; field tools and generators](#more-measures-katz-prestige-bridging-cliques-mds-k-brace;-field-tools-and-generators) (19)
 - [More clustering: Chinese Whispers, MCL, DBSCAN, MCODE, overlapping communities](#more-clustering-chinese-whispers-mcl-dbscan-mcode-overlapping-communities) (12)
@@ -355,6 +355,46 @@ drawn; the edge field backbone says which ones shaped the layout, e.g.
 - `keep`: the share of the strongest edges kept (default 0.2)
 - `length`: pixels per hop (default 50)
 
+### `backboneShuffle(methods=None, runs=20, alpha=0.05, seed=0, weight='weight')`
+
+Chart how many edges each backbone keeps from the real weights
+against the same edges with their weights shuffled (the same
+topology, the weights' signal gone): a filled dot for the real
+weights, a hollow one for the shuffles' mean and a bar for their
+range. A method that keeps about as much from shuffled weights is
+finding noise. Methods that keep a set share (threshold,
+strongest, ...) keep the same number either way and are left out.
+The graph isn't changed.
+
+**Arguments**
+
+- `methods`: the bestBackbone methods to try (default: those bestBackbone tries whose size depends on the weights)
+- `runs`: how many shuffles
+- `alpha`: the significance level of the methods with p-values
+- `seed`: random seed of the shuffles
+- `weight`: the edge field holding the weights
+
+Example: backboneShuffle(["disparity", "noise", "marginal"], runs=50)
+
+### `backboneSweep(methods=None, measure='giant', points=20, weight='weight')`
+
+Chart how a backbone measure changes as each backbone grows from a
+few edges to all of them (after Keegan's "How large should the
+backbone be?"): a line per ranked method, the share of edges kept
+across, the measure up. Methods with a size of their own (spanning,
+pathfinder, metric, ultrametric, pmfg, doubly_stochastic) are single
+squares; a cross marks where the methods with p-values stop at
+alpha = 0.05. The graph isn't changed.
+
+**Arguments**
+
+- `methods`: the bestBackbone methods to draw (default: those bestBackbone tries)
+- `measure`: one of bestBackbone's measures (default "giant", the share of nodes in the largest component)
+- `points`: how many sizes each ranked method is cut at
+- `weight`: the edge field holding the weights
+
+Example: backboneSweep(["disparity", "noise", "threshold"], "communities")
+
 ### `bergm(formula, priorMean=0, priorSD=10, chains=None, iterations=1000, burnin=100, aux=1000, gamma=0.5, seed=0, constraints=None, bipartite=None, chart=False)`
 
 Fits a Bayesian ERGM, as statnet's Bergm: instead of one estimate
@@ -401,12 +441,12 @@ method's name to color by it. The graph isn't changed.
 - `reinsert`: true passes reinsert=true to each attack that doesn't set it
 - `weights`: how much each measure counts in the ranking, as in bestLayout: a dict such as {"auc": 2, "removed": 1}, or one measure's name to rank by it alone
 
-### `bestBackbone(methods=None, keep=0.2, weight='weight', weights=None, apply=True, name='backbone', alpha=None)`
+### `bestBackbone(methods=None, keep=0.2, weight='weight', weights=None, apply=True, name='backbone', alpha=None, fdr=False, gallery=False)`
 
 Extract several backbones (the edges that matter most) and rank them
 by what they preserve. Direction is ignored and parallel edges are
 added up. Each backbone is kept as the edge field backbone_<method>
-(click a method's name to show only it).
+(click a method's name to highlight it over the faded graph).
 
 **Arguments**
 
@@ -414,9 +454,11 @@ added up. Each backbone is kept as the edge field backbone_<method>
 - `keep`: the share of edges the ranked methods keep (0 to 1), so they're compared at the same size
 - `weight`: the edge field holding the weights
 - `weights`: how much each measure counts, as in bestLayout, or a measure's name to rank by that alone
-- `apply`: true copies the winner into the edge field name and shows only its edges (showAll() brings the rest back)
+- `apply`: true copies the winner into the edge field name and highlights its edges over the faded graph (showAll() ends that)
 - `name`: the edge field the winner is copied into
-- `alpha`: a significance level: disparity and marginal then keep every edge whose p-value is below it (marginal: at most it) instead of a share, and store the p-values in the edge fields pvalue_disparity and pvalue_marginal
+- `alpha`: a significance level: the filters with p-values (disparity, noise, marginal, lans, ecm, polya) then keep every edge whose p-value is below it (marginal: at most it) instead of a share, and store the p-values in the edge fields pvalue_<method>
+- `fdr`: true adjusts those p-values for testing every edge at once (Benjamini-Hochberg false discovery rate) before alpha is applied and before they are stored
+- `gallery`: true opens a picture of each backbone, best first, its edges dark over the light gray graph; click one to highlight it
 
 Methods:
 
@@ -424,21 +466,58 @@ Methods:
 disparity      edges carrying an unusual share of a node's strength
                (Serrano et al. 2009): p = (1 - w/s)^(k - 1) at the
                end where it is smallest
-noise          weight beyond what the ends' strengths predict, in
-               standard deviations (after Coscia & Neffke 2017)
+noise          the noise-corrected backbone (Coscia & Neffke
+               2017): weight beyond what the ends' strengths
+               predict, in standard deviations of its Bayesian
+               estimate; with alpha, the paper's binomial p-value
+               (weights rounded to whole numbers)
 marginal       the marginal likelihood filter (Dianati 2016), for
                weights that count something: p = the chance of w or
                more of the T = total weight draws landing on the
                pair, each with probability s_i s_j / 2T^2 (weights
                rounded to whole numbers; tried only when named)
+lans           each edge against its own ends' weights, no model
+               assumed (Foti et al. 2011): p = the share of an
+               end's edges that are heavier; keeps every node
 threshold      the heaviest edges
 strongest      each edge's best rank among either end's edges
                (as keepStrongest)
 quadrilateral  edges embedded in many 4-cycles (Nocaj et al. 2015;
                ignores weights; as backboneLayout)
+local_degree   each node keeps its links to its best-linked
+               neighbors (Hamann et al. 2016; ignores weights)
+lspar          each node keeps its links to the neighbors it shares
+               most neighbors with (L-Spar, Satuluri et al. 2011;
+               ignores weights)
 spanning       a maximum spanning tree (its own size)
 pathfinder     PFNET(r=inf), the union of maximum spanning trees
                (its own size, as pathfinder)
+```
+
+threshold and lans are tried only when the weights differ,
+local_degree and lspar only when they don't. Tried only when named:
+
+```
+ecm            the enhanced configuration model filter (Gemmetto
+               et al. 2017): the chance of the weight under a
+               model keeping every node's degree and strength
+               (counts; up to 1500 nodes)
+polya          the Polya urn filter (Marcaccioli & Livan 2019),
+               with its reinforcement fitted by maximum
+               likelihood (counts)
+metric         the metric backbone (Simas et al. 2021): edges no
+               indirect path beats, distance = 1/weight (its own
+               size; as pathfinder(r=1))
+ultrametric    the ultrametric backbone, the same edges as
+               pathfinder under its other name
+doubly_stochastic  weights scaled so every node's sum is 1, then
+               the strongest until each component holds together
+               (Slater 2009); fails when no scaling exists, as
+               when two leaves hang off one node
+pmfg           the planar maximally filtered graph (Tumminello et
+               al. 2005): heaviest edges first, each kept if the
+               graph stays planar (3(n - 2) edges; slow past a few
+               thousand edges)
 ```
 
 Measures (higher is better):
@@ -450,12 +529,53 @@ nodes        share of linked nodes still linked
 giant        share of nodes in the largest component
 strength     how well node strengths keep their order (Spearman)
 communities  how alike Louvain communities are before and after (NMI)
+reachability share of node pairs still joined by a path, over the
+             share before
+components   components before over components after (isolated
+             nodes count)
+entropy      how close the weight values' Shannon entropy stays
+             (the smaller over the larger)
+weight_ks    1 - the Kolmogorov-Smirnov distance between the
+             weights before and after
+degree_ks    the same for the degrees
+transitivity how close transitivity stays (smaller over larger)
 ```
 
-When the edges' weights are all the same, threshold is left out and
-weight isn't scored.
+The last six follow Yassin et al.'s comparisons of backbone methods
+(2023, 2025). When the edges' weights are all the same, weight,
+entropy and weight_ks aren't scored. With weights, each method's
+row also keeps the measures of a weight cut keeping as many edges
+(what it should beat), which plotBest draws as its baseline;
+backboneSweep and backboneShuffle chart the methods further.
 
-### `bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name='best_class', consensus=False, weight=None)`
+### `bestBundling(methods=None, strength=0.85, weights=None, apply=True, gallery=False)`
+
+Bundle the edges with several methods (as bundleEdges) and keep the
+best. The whole search is one undo step.
+
+**Arguments**
+
+- `methods`: the methods to try, from: mingle, fdeb, path (default: all)
+- `strength`: 0 to 1: how far each pulls toward its bundles
+- `weights`: how much each measure counts, as in bestLayout, or a measure's name to rank by that alone
+- `apply`: false only compares: the edges stay as they were
+- `gallery`: true opens a picture of each method's bundled edges, side by side, best first; click one to bundle with it
+
+Measures (higher is better):
+
+```
+ink         the share of ink saved over straight edges: the drawing
+            is cut into a grid (500 cells across) and the cells the
+            edges pass through are counted
+distortion  how much longer edges get: the mean ratio of each drawn
+            edge's length to its straight length (lower)
+```
+
+time (seconds) is reported but not scored.
+
+Example: bestBundling(["mingle", "path"])
+
+### `bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name='best_class', consensus=False, weight=None, gallery=False)`
 
 Run several community-detection methods and rank their partitions,
 returning a table best first (score 1 = best on every measure, 0 =
@@ -473,6 +593,7 @@ method's name in the table to color by it.
 - `name`: the node field the winner is copied into
 - `consensus`: true also ranks a "consensus" row: the methods' partitions combined as consensusClusters(fields=...) does (each method counts once), stored in consensus_class. Its stability comes from combining each seed's reruns. It sits in the middle of the methods, so it tends to win on agreement; weights={"agreement": 0} drops that edge
 - `weight`: an edge field of tie strengths, passed to the methods that take weight= and used by the measures (default: unweighted, every edge 1)
+- `gallery`: true opens a picture of each method's clusters, side by side, best first: nodes in its cluster colors, each cluster outlined by its convex hull ("ellipses" draws ellipses 2 standard deviations out instead); click one to color the graph by it
 
 Measures (undirected; weighted with weight=):
 
@@ -512,6 +633,38 @@ a measure to compute its matrix as m.
 - `weights`: how much each measure counts in the ranking, as in bestLayout (there is one, r)
 
 Example: bestCommunication(fc)
+
+### `bestEmbedding(methods=None, dims=8, hide=0.1, weights=None, apply=True, name='emb', seed=0)`
+
+Embed the graph with several methods (as embed) and rank them by
+how well the coordinates describe it. Direction and edge weights are
+ignored.
+
+**Arguments**
+
+- `methods`: the methods to try, from: node2vec, spectral, svd, gsvd, random (default: all)
+- `dims`: how many dimensions
+- `hide`: the share of edges hidden for the link test (0 to 1)
+- `weights`: how much each measure counts, as in bestLayout, or a measure's name to rank by that alone
+- `apply`: true keeps the winner's coordinates in the node fields name0, name1, ...
+- `name`: the fields' prefix
+- `seed`: random seed for the hidden edges and the methods
+
+Measures (higher is better):
+
+```
+auc          link prediction: each method embeds the graph with the
+             hidden edges removed, and the cosine of two nodes'
+             vectors scores the pair; the chance a hidden edge
+             outscores an unlinked pair
+communities  how alike k-means on the full graph's coordinates (as
+             many groups as Louvain finds) and Louvain communities
+             are (NMI)
+```
+
+time (seconds, both embeddings) is reported but not scored.
+
+Example: bestEmbedding(["spectral", "svd"])
 
 ### `bestLayout(layouts=None, weights=None, apply=True, tries=1, gallery=False, cache=True)`
 
@@ -637,6 +790,108 @@ p=[0.01, 0.1, 0.3])) runs each call `samples` times (with seed=0,
 so yours isn't touched, and ranks them with the built-in models
 you list; the table has a column per parameter that varies. This is a
 search by simulation, not a likelihood fit.
+
+### `bestSample(methods=None, n=0.15, samples=3, seed=0, weights=None, gallery=False)`
+
+Draws samples of the graph with several sampleGraph methods and ranks
+them by how well a sample keeps the whole graph's shape (Leskovec &
+Faloutsos 2006): each measure is 1 minus the Kolmogorov-Smirnov distance
+between the sample's distribution and the whole graph's, averaged over
+the samples. Direction is ignored. The graph isn't changed; click a
+method's name to highlight one of its samples over the faded graph.
+
+**Arguments**
+
+- `methods`: the sampleGraph methods to try (default: all of them)
+- `n`: how many nodes each sample has, or a share of the nodes (below 1; default 0.15)
+- `samples`: how many samples each method draws (default 3)
+- `seed`: random seed of the first sample (the next ones add 1)
+- `weights`: how much each measure counts, as in bestLayout, or a measure's name to rank by that alone
+- `gallery`: true opens a picture of each method's first sample, best first: its nodes and edges in color, the rest gray; click one to highlight it
+
+Measures (higher is better):
+
+```
+degree      how alike the degree distributions are
+clustering  how alike the local clustering coefficients are
+hops        how alike the shortest path lengths are (from up to 50
+            sources each)
+components  how alike the component sizes are, as shares of the
+            nodes (each node counts its own component)
+```
+
+
+Example: bestSample(["forestfire", "nodes", "randomwalk"])
+
+### `bestSeeds(k=5, methods=None, model='cascade', beta=0.1, weight=None, samples=10000, seed=0, gallery=False)`
+
+Picks k seed nodes several ways and ranks them by how far something
+spreading from them is expected to reach: influenceMax's greedy picks
+against simple rules (the k nodes with the highest degree, PageRank,
+coreness, collective influence or betweenness, and k random nodes).
+Reach is estimated, as in influenceMax, from reverse-reachable sets
+(Borgs et al. 2014) drawn afresh, the same ones for every method.
+Each method's seeds are kept in the node field seeds_<method> (1 for
+its first pick, 2 for the next; 0 for the rest); hovering a method's
+name previews them over the faded graph, clicking keeps that.
+
+**Arguments**
+
+- `k`: how many seed nodes each method picks (default 5)
+- `methods`: the methods to try (default: all of them): influenceMax, degree, pagerank, coreness (k-core number, ties broken by degree), ci (collective influence, radius 2), betweenness, random. The rules ignore direction; the spread follows it
+- `model`: "cascade" or "linear", as in influenceMax
+- `beta`: the chance of passing it along an edge, for "cascade" (default 0.1)
+- `weight`: an edge field of contact weights, as in influenceMax
+- `samples`: how many reverse-reachable sets estimate reach (default 10000)
+- `seed`: random seed
+- `gallery`: true opens a picture of each method's seeds, best first: the seeds in red, the other nodes from gray to orange by how likely they are to be reached; click one to highlight its seeds
+
+Measures (higher is better):
+
+```
+spread  the expected number of nodes reached, seeds included
+```
+
+
+Example: bestSeeds(10, model="linear")
+
+### `bestSummary(methods=None, k=10, by=None, weights=None, apply=True, seed=0, gallery=False)`
+
+Summarize the graph several ways and rank the summaries by how well
+they describe it. Each summary is a model of which pairs are linked:
+structures (VoG) predicts the cells of its cliques, stars, chains and
+cores; snapGroups (k-SNAP) and supergraph group the nodes, and two
+groups (or one with itself) count as linked when more than half
+their pairs are. Direction is ignored.
+
+**Arguments**
+
+- `methods`: the summaries to try, from: structures, snapGroups, supergraph (default: all)
+- `k`: how many groups snapGroups ends with
+- `by`: a node field snapGroups starts from (without one it splits only where members link differently, so it may stop at one or two groups)
+- `weights`: how much each measure counts, as in bestLayout, or a measure's name to rank by that alone
+- `apply`: true runs the winner's command, so its node field (structure, snap_class or supernode) is kept
+- `seed`: random seed for supergraph
+- `gallery`: true opens a picture of each summary, best first, its nodes colored by group (structures: by the first structure each is in, gray when in none); click one to run it
+
+Measures (higher is better):
+
+```
+compression  how much shorter the network's description is with
+             the summary than as noise (1 - bits / bits as noise);
+             the summary's own bits (VoG's code for structures; the
+             group of each node and the linked group pairs for the
+             others) plus its errors, in VoG's code for all three
+wrong        pairs the summary gets wrong without corrections, as a
+             share of the edges (lower)
+size         structures, or groups plus linked group pairs (lower;
+             not scored unless weighted: a structure and a group
+             aren't the same unit)
+```
+
+time (seconds) is reported but not scored.
+
+Example: bestSummary(k=20)
 
 ### `betheHessianClusters(count=None, seed=0, name='bethe_class')`
 
@@ -6620,6 +6875,22 @@ they've all arrived).
 - `loop`: true starts over at the end, false stops there (default: unchanged)
 - `at`: a time in seconds to jump to first
 
+### `plotBest(table, baseline=None, measures=None, title=None)`
+
+Draw a bestX result (bestBackbone, bestSample, bestSeeds, ...) as
+a dot plot in the dock: a panel per measure, a row per method (best
+score on top), a blue dot for each method and an orange diamond for
+the baseline it should beat. Each panel says which way is better.
+
+**Arguments**
+
+- `table`: the table a bestX command returned
+- `baseline`: a method in the table to compare every other with (default: each row's own baseline when it has one, as bestBackbone's same-size weight cut; else "random" or "nodes" when the table has it; else none)
+- `measures`: the measures to draw (default: the command's measures in the table)
+- `title`: the chart's title
+
+Example: t = bestSeeds(); plotBest(t)
+
 ### `plotBox(data, column=None, by=None, observed=None, title=None, xlabel=None, ylabel=None)`
 
 Draw box plots in the dock: for each series the median, the
@@ -9626,6 +9897,17 @@ matrix as a chart, use the output format: x >> heatmap.)
 
 Example: heatMap(v1, palette="magma_r")
 
+### `highlightOnly(seq, dim=0.15)`
+
+Show everything, but draw only seq at full strength and the rest
+faded, so it stands out against the whole graph (display only: no
+colors or fields change). highlightOnly(None) or showAll() ends it.
+
+**Arguments**
+
+- `seq`: the nodes and edges to highlight, as in showOnly: a set of nodes keeps the edges among them; a set with edges keeps just those edges and their endpoints
+- `dim`: the opacity, 0-1, of everything else
+
 ### `interEdges(field)`
 
 Edges joining nodes with different values of the field.
@@ -9803,7 +10085,7 @@ Example: shortestPath(v1, v9).color = red
 
 ### `showAll()`
 
-Make every node and edge visible again.
+Make every node and edge visible again, and end highlightOnly.
 
 ### `showOnly(seq, induced=False)`
 

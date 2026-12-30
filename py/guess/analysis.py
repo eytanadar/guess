@@ -1134,11 +1134,49 @@ def install(session):
 
     @cmd
     def showAll():
-        """Make every node and edge visible again."""
+        """Make every node and edge visible again, and end highlightOnly."""
         for n in g._nodes_list():
             n.visible = True
         for e in g._edges_list():
             e.visible = True
+        highlightOnly(None)
+
+    @cmd
+    def highlightOnly(seq, dim=0.15):
+        """Show everything, but draw only seq at full strength and the rest
+        faded, so it stands out against the whole graph (display only: no
+        colors or fields change). highlightOnly(None) or showAll() ends it.
+
+        Arguments:
+            seq  the nodes and edges to highlight, as in showOnly: a set of
+                 nodes keeps the edges among them; a set with edges keeps
+                 just those edges and their endpoints
+            dim  the opacity, 0-1, of everything else"""
+        view = session.view
+        if seq is None:
+            if view.emphasis is not None:
+                view.emphasis = None
+                view.changed()
+            return
+        d = float(dim)
+        if not 0 <= d <= 1:
+            raise GuessError("highlightOnly: dim is an opacity, from 0 (hidden) to 1 (no fading)")
+        keep_n, keep_e = set(), set()
+        for x in elements_of(seq):
+            if isinstance(x, Node):
+                keep_n.add(x)
+            elif isinstance(x, Edge):
+                keep_e.add(x)
+                keep_n.update((x._n1, x._n2))
+        if not keep_e:
+            keep_e = {e for e in g._edges_list() if e._n1 in keep_n and e._n2 in keep_n}
+        for n in g._nodes_list():
+            n.visible = True
+        for e in g._edges_list():
+            e.visible = True
+        v = (view.emphasis or {}).get("v", 0) + 1
+        view.emphasis = {"nodes": sorted(n._id for n in keep_n), "edges": sorted(e._id for e in keep_e), "dim": d, "v": v}
+        view.changed()
 
     @cmd
     def revealUpTo(step, field="born"):

@@ -91,7 +91,7 @@ export type Seg =
   /** c: a list that starts collapsed; l: a label shown inside its brackets ([dept3: v1, …]) */
   /** r: code to run when it's clicked (a command link, e.g. a bestLayout row's layout) */
   /** p: a saved state that hovering the link's table row previews on the display */
-  | { g: Seg[]; a?: string; x?: ["n" | "e", number][]; q?: string; c?: number; l?: string; r?: string; p?: string }   // q: a query naming the members   // x: more members, linked but not shown
+  | { g: Seg[]; a?: string; x?: ["n" | "e", number][]; q?: string; c?: number; l?: string; r?: string; p?: string; h?: string; v?: string }   // q: a query naming the members   // x: more members, linked but not shown
   /** a color, shown as a swatch: col is [r, g, b, a], t the text it stands for, nm its name */
   | { col: [number, number, number, number]; t: string; nm?: string }
   /** a table (x >> table): each cell is output, so nodes in it stay linked; c: starts folded */
@@ -157,6 +157,8 @@ export interface Overlay {
   selStyle?: { color?: number; width?: number; dim?: number; hideLabels?: boolean } | null;
   /** hoverStyle(): highlight color and outline width (px), the rest's opacity (1 = no fading), neighbors kept bright */
   hoverStyle?: { color?: number; width?: number; dim?: number; neighbors?: boolean } | null;
+  /** highlightOnly(): drawn at full strength, the rest at dim; v changes whenever it does */
+  emphasis?: { nodes: number[]; edges: number[]; dim: number; v: number } | null;
   /** hoverFields(): the fields the tooltip shows at once, by kind (the rest after a moment) */
   hoverFields?: { n: string[]; e: string[] };
   /** labeled lines under the graph (hive plot axes) */
@@ -255,6 +257,16 @@ export interface TilesMsg {
            nids?: number[];
            /** each edge's color (0xRRGGBB), for a console picture drawn as the graph is */
            ecolors?: number[];
+           /** drawn nodes' size, times this (method galleries: small dots) */
+           nodeScale?: number;
+           /** line width of the edges that matter (not faint), in px (method galleries about edges) */
+           edgeWidth?: number;
+           /** edges (indices) drawn faint, behind the rest: what a method left out (bestBackbone(gallery=true)) */
+           faint?: number[];
+           /** closed outlines (x, y pairs, in the nodes' units), drawn stroked with a faint fill behind everything */
+           hulls?: { points: number[]; color: number }[];
+           /** per edge (as in edges), the x, y points it bends through; empty: a straight line */
+           paths?: number[][];
            /** code to run when the tile is clicked (a film strip frame: morph to it) */
            code?: string;
            /** the clickable tile's accessible name ("Load state x"), and the saved state it shows */
@@ -505,7 +517,7 @@ export type ToWorker =
   /** help index, field summaries (filters/style panel) or data-table rows */
   /** asking a model for code: the prompt for a request ("ask") or a check of the reply's code ("check") */
   | { type: "ai"; id: number; args: { do: "ask" | "check"; request?: string; code?: string; recent?: string[]; error?: string | null; compact?: boolean } }
-  | { type: "query"; id: number; what: "help" | "fields" | "table" | "hulls" | "workspace" | "timeline" | "suggest" | "summary" | "about" | "statePos" | "states" | "stateGallery" | "stateScene" | "best" | "fileUses"; kind?: string; ids?: number[] | null };
+  | { type: "query"; id: number; what: "help" | "fields" | "table" | "hulls" | "workspace" | "timeline" | "suggest" | "summary" | "about" | "statePos" | "rowPreview" | "states" | "stateGallery" | "stateScene" | "best" | "fileUses"; kind?: string; ids?: number[] | null };
 
 export interface DragContext {
   /** circleLayout(): nodes slide around the ring and reorder */

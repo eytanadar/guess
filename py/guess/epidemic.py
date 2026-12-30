@@ -349,6 +349,62 @@ class Offspring(dict):
                 f"{self.zero:.0%} infected no one, the top 20% caused {self.top20:.0%}>")
 
 
+def rr_sampler(gr, nodes, model, beta, wf, rng):
+    """The reverse-reachable set sampler of influenceMax (Borgs et al. 2014): a function giving
+    a random node's index and the indices of everyone who could have passed it on to it."""
+    n = len(nodes)
+    idx = {x: i for i, x in enumerate(nodes)}
+    out, _ = contacts(gr, beta, wf)
+    rev = [[] for _ in nodes]               # who can pass it to node i, with the chance (cascade) or weight (linear)
+    for u, lst in out.items():
+        for v, p in lst:
+            if model == "cascade":
+                rev[idx[v]].append((idx[u], p))
+    if model == "linear":
+        for e in gr._edges_list():
+            if e._n1 is e._n2:
+                continue
+            w = wf.get(e) if wf is not None else 1.0
+            w = float(w) if isinstance(w, (int, float)) and not isinstance(w, bool) and w > 0 else 0.0
+            a, b = idx[e._n1], idx[e._n2]
+            rev[b].append((a, w))
+            if not e._directed:
+                rev[a].append((b, w))
+        for i, lst in enumerate(rev):      # each node follows one in-neighbor, chosen by weight
+            tot = sum(w for _, w in lst)
+            rev[i] = [(u, w / tot) for u, w in lst] if tot > 0 else []
+
+    def rr_set():
+        """A random node and everyone who could have passed it on to it."""
+        v = rng.randrange(n)
+        rr_set.root = v
+        seen = {v}
+        if model == "cascade":
+            todo = [v]
+            while todo:
+                x = todo.pop()
+                for u, p in rev[x]:
+                    if u not in seen and rng.random() < p:
+                        seen.add(u)
+                        todo.append(u)
+        else:
+            x = v
+            while rev[x]:
+                r, u = rng.random(), None
+                for cand, p in rev[x]:
+                    r -= p
+                    if r < 0:
+                        u = cand
+                        break
+                if u is None or u in seen:
+                    break
+                seen.add(u)
+                x = u
+        return seen
+
+    return rr_set
+
+
 def nb_dispersion(xs):
     """Maximum-likelihood dispersion k of a negative binomial with the sample's mean."""
     xs = [int(x) for x in xs]
@@ -442,56 +498,9 @@ def install(session):
         n = len(nodes)
         if not 0 < k <= n:
             raise GuessError(f"k should be between 1 and the number of nodes ({n})")
-        idx = {x: i for i, x in enumerate(nodes)}
         wf = weight_field(weight)
-        out, _ = contacts(gr, beta, wf)
-        rev = [[] for _ in nodes]               # who can pass it to node i, with the chance (cascade) or weight (linear)
-        for u, lst in out.items():
-            for v, p in lst:
-                if model == "cascade":
-                    rev[idx[v]].append((idx[u], p))
-        if model == "linear":
-            for e in gr._edges_list():
-                if e._n1 is e._n2:
-                    continue
-                w = wf.get(e) if wf is not None else 1.0
-                w = float(w) if isinstance(w, (int, float)) and not isinstance(w, bool) and w > 0 else 0.0
-                a, b = idx[e._n1], idx[e._n2]
-                rev[b].append((a, w))
-                if not e._directed:
-                    rev[a].append((b, w))
-            for i, lst in enumerate(rev):      # each node follows one in-neighbor, chosen by weight
-                tot = sum(w for _, w in lst)
-                rev[i] = [(u, w / tot) for u, w in lst] if tot > 0 else []
         rng = random.Random(int(seed))
-
-        def rr_set():
-            """A random node and everyone who could have passed it on to it."""
-            v = rng.randrange(n)
-            seen = {v}
-            if model == "cascade":
-                todo = [v]
-                while todo:
-                    x = todo.pop()
-                    for u, p in rev[x]:
-                        if u not in seen and rng.random() < p:
-                            seen.add(u)
-                            todo.append(u)
-            else:
-                x = v
-                while rev[x]:
-                    r, u = rng.random(), None
-                    for cand, p in rev[x]:
-                        r -= p
-                        if r < 0:
-                            u = cand
-                            break
-                    if u is None or u in seen:
-                        break
-                    seen.add(u)
-                    x = u
-            return seen
-
+        rr_set = rr_sampler(gr, nodes, model, beta, wf, rng)
         theta = int(samples)
         sets = [list(rr_set()) for _ in range(theta)]
         member = [[] for _ in nodes]            # node -> the sets it is in

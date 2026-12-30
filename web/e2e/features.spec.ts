@@ -2375,10 +2375,32 @@ test("best* tables: clicking a method runs its link", async ({ page }) => {
   await expect(page.locator(".cell").last()).toContainText("colorize(walktrap_class)");
   await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
   await run(page, "bestBackbone()");
-  await page.locator(".cell").last().locator("table .run-link", { hasText: "spanning" }).click();
-  await expect(page.locator(".cell").last()).toContainText("showOnly(backbone_spanning == true)");
-  await run(page, "print(len([e for e in g.edges if e.visible]))");
-  await expect(page.locator(".cell").last().locator(".cell-out")).toContainText("33");
+  // hovering a row previews its backbone (the rest faded); leaving ends it; clicking keeps it
+  const preview = () => page.evaluate(() => (window as any).__guess.renderer.emphPreview?.edges.size ?? null);
+  const spanning = page.locator(".cell").last().locator("table .run-link", { hasText: "spanning" });
+  await spanning.hover();
+  await expect.poll(preview).toBe(33);
+  await page.locator("#graph").hover({ position: { x: 5, y: 5 } });
+  await expect.poll(preview).toBeNull();
+  await spanning.click();
+  await expect(page.locator(".cell").last()).toContainText("highlightOnly(backbone_spanning == true)");
+  await expect.poll(() => page.evaluate(() => (window as any).__guess.renderer.emph?.edges.size ?? null)).toBe(33);
+  await run(page, "print(len([e for e in g.edges if e.backbone_spanning]), all(e.visible for e in g.edges))");
+  await expect(page.locator(".cell").last().locator(".cell-out")).toContainText("33 True");
+  expect(await lastError(page)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("bestClusters and bestBundling galleries draw hulls and bent edges", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await boot(page);
+  await run(page, 'makeSample("karate")');
+  await run(page, "bestClusters(['louvainClusters()', 'walktrapClusters()'], seeds=1, gallery=true)");
+  await expect(page.locator("polygon.tile-hull").first()).toBeVisible({ timeout: 20000 });
+  await run(page, "bestBundling(['mingle', 'path'], gallery=true)");
+  await expect(page.locator("polyline.tile-edge").first()).toBeAttached({ timeout: 20000 });
+  await page.screenshot({ path: "test-results/best-galleries.png" });
   expect(await lastError(page)).toBeNull();
   expect(errors).toEqual([]);
 });
@@ -3241,4 +3263,68 @@ test("neo4jLogin asks for the password once and keeps it only in memory", async 
   await run(page, 'opts = dict(password="topsecret")');
   expect(await page.locator(".console-out").innerText()).not.toMatch(/topsecret|pw-secret/);
   expect(await page.evaluate(() => localStorage.getItem("guess.history") ?? "")).not.toMatch(/topsecret|pw-secret/);
+});
+
+test("best* rows preview on hover: bundles, embedding positions, samples", async ({ page }) => {
+  await boot(page);
+  await run(page, 'makeSample("lesmis")');
+  const bent = () => page.evaluate(() => [...(window as any).__guess.renderer.edges.values()].filter((e: any) => e.b?.length).length);
+  const firstX = () => page.evaluate(() => [...(window as any).__guess.renderer.nodes.values()][0].x);
+  await run(page, 'bestBundling(apply=false)');
+  expect(await bent()).toBe(0);
+  const row = page.locator(".cell").last().locator("table .run-link").first();
+  await row.hover();
+  await expect.poll(bent).toBeGreaterThan(50);
+  await page.locator("#graph").hover({ position: { x: 5, y: 5 } });
+  await expect.poll(bent).toBe(0);
+  await row.click();
+  await expect.poll(bent).toBeGreaterThan(50);
+  await run(page, 'removeBundles()');
+  await run(page, 'bestEmbedding(["spectral", "svd"], apply=false)');
+  const x0 = await firstX();
+  const erow = page.locator(".cell").last().locator("table .run-link").first();
+  await erow.hover();
+  await expect.poll(firstX).not.toBe(x0);
+  await page.locator("#graph").hover({ position: { x: 5, y: 5 } });
+  await expect.poll(firstX).toBeCloseTo(x0, 3);
+  await run(page, 'bestSample(["random_node", "snowball"], samples=1)');
+  const prev = () => page.evaluate(() => (window as any).__guess.renderer.emphPreview?.nodes.size ?? null);
+  await page.locator(".cell").last().locator("table .run-link").first().hover();
+  await expect.poll(prev).toBeGreaterThan(5);
+});
+
+test("a docked chart opens larger in a dialog, without vega's own menu", async ({ page }) => {
+  await boot(page);
+  await run(page, 'makeFromGDF("karate.gdf")');
+  await run(page, "t = bestClusters()\nplotBest(t)");
+  const panel = page.locator(".panel", { has: page.locator(".vega-body svg") }).last();
+  await expect(panel.locator(".vega-body svg")).toBeVisible();
+  await expect(panel.locator(".vega-embed details")).toHaveCount(0);       // the ⤓ button downloads instead
+  await panel.locator(".panel-expand").click();
+  const dlg = page.locator("dialog.chart-dialog");
+  await expect(dlg.locator("svg")).toBeVisible();
+  const small = await panel.locator(".vega-body svg").boundingBox();
+  const big = await dlg.locator("svg").first().boundingBox();
+  expect(big!.width).toBeGreaterThan(small!.width * 2);
+  await dlg.getByRole("button", { name: "Close" }).click();
+  await expect(dlg).toHaveCount(0);
+});
+
+test("switching the view again replaces the last view switch's cell", async ({ page }) => {
+  await boot(page);
+  await run(page, 'makeFromGDF("karate.gdf")');
+  const cells = page.locator("#console .cell");
+  const n0 = await cells.count();
+  await run(page, "highlightOnly(degree > 5)");
+  await run(page, "highlightOnly(degree > 8)");          // not acted on: replaces the one before
+  await expect(cells).toHaveCount(n0 + 1);
+  await expect(cells.last()).toContainText("degree > 8");
+  await run(page, "print(1)");                           // something else in between: kept
+  await run(page, "showAll()");
+  await expect(cells).toHaveCount(n0 + 3);
+  await run(page, "bestBackbone(apply=false)");
+  const links = cells.nth(n0 + 3).locator("table .run-link");
+  await links.nth(0).click();
+  await links.nth(1).click();                            // clicking rows one after another: one cell
+  await expect(cells).toHaveCount(n0 + 5);
 });

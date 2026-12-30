@@ -17,6 +17,7 @@ import ast
 import heapq
 import inspect
 import io
+import keyword
 import math
 import tokenize
 
@@ -442,13 +443,37 @@ def _assigned_prop(toks, i):
     return None
 
 
+def _open_literal(text):
+    """Where the innermost still-open ( or [ starts, when it opens a tuple or list
+    literal (not a call or an index), else None."""
+    stack, prev = [], None
+    try:
+        for t in tokenize.generate_tokens(io.StringIO(text).readline):
+            if t.type == tokenize.OP and t.string in "([{":
+                stack.append((t, prev))
+            elif t.type == tokenize.OP and t.string in ")]}" and stack:
+                stack.pop()
+            prev = t
+    except (tokenize.TokenError, IndentationError):
+        pass                              # the brackets still open at the end
+    if not stack:
+        return None
+    t, before = stack[-1]
+    if t.string == "{" or before is None or (before.type == tokenize.NAME and not keyword.iskeyword(before.string)) \
+            or before.string in (")", "]") or before.type == tokenize.STRING:
+        return None
+    lines = text.splitlines(keepends=True)
+    return sum(len(x) for x in lines[:t.start[0] - 1]) + t.start[1]
+
+
 def _call_param(session, code, a):
     """(function name, parameter name, function) for an argument starting at offset a."""
     from .session import _call_context, _positional_name
     import re
     ctx = _call_context(code[:a])
     if not ctx:
-        return None
+        lit = _open_literal(code[:a])     # an item of a tuple or list argument: models=("density", "degrees")
+        return _call_param(session, code, lit) if lit is not None else None
     func, arg, k = ctx[:3]
     fn = session.ns.get(func)
     from . import channels
@@ -553,7 +578,8 @@ def _string(session, code, toks, i, a, b):
     if cp and cp[1]:
         opts = session._choices(cp[0], cp[1])
         if opts:
-            spot = _choice(a, b, text, [lit(o) for o in opts])
+            # a value of its own (cugTest("kstar(2)")) stays in the list, as the current one
+            spot = _choice(a, b, text, [lit(o) for o in ([] if v in opts else [v]) + opts])
             if (cp[0], cp[1]) == ("labelFont", "family"):
                 spot["font"] = True               # the list shows each name in its own font
             return spot

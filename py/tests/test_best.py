@@ -31,6 +31,27 @@ def test_best_clusters_can_rank_a_consensus_of_the_methods():
     assert [r["method"] for r in rows] == ["louvainClusters()"]
 
 
+def test_best_clusters_gallery_outlines_each_cluster():
+    s = planted()
+    assert s.run("circleLayout()")
+    for shape, sides in (("true", None), ('"ellipses"', 24)):
+        rows = ev(s, f"bestClusters(['louvainClusters()', 'walktrapClusters()'], seeds=1, gallery={shape})").value
+        t = [m for m in s.rec.msgs if m.get("type") == "tiles"][-1]
+        assert [x["label"] for x in t["tiles"]] == [r["method"] for r in sorted(rows, key=lambda r: -r["score"])]
+        for x, r in zip(t["tiles"], sorted(rows, key=lambda r: -r["score"])):
+            assert len(x["hulls"]) == r["clusters"] and x["code"] == r["_run"]["method"]
+            assert len({x["nodes"][4 * k + 3] for k in range(len(x["nodes"]) // 4)}) == r["clusters"]
+            assert all(len(h["points"]) // 2 == sides for h in x["hulls"]) if sides else True
+
+
+def test_outline_hull_encloses_its_points():
+    from guess.clusterview import outline
+    pts = outline([(0, 0), (4, 0), (0, 3), (4, 3), (2, 1)], 0.5)
+    xs, ys = pts[::2], pts[1::2]
+    assert min(xs) == -0.5 and max(xs) == 4.5 and min(ys) == -0.5 and max(ys) == 3.5
+    assert len(outline([(1, 1), (2, 2)], 0.1)) >= 6            # a pair: still a closed shape
+
+
 def test_one_big_cluster_scores_worst_conductance():
     import numpy as np
     from guess.best import partition_stats
@@ -73,8 +94,8 @@ def test_best_backbone_keeps_fields_and_shows_the_winner():
     methods = {r["method"] for r in rows}
     assert {"disparity", "noise", "threshold", "spanning", "pathfinder"} <= methods
     assert ev(s, "len([e for e in g.edges if e.backbone_spanning])") == 33          # a tree on 34 nodes
-    shown = ev(s, "len([e for e in g.edges if e.visible])")
-    assert shown == ev(s, "len([e for e in g.edges if e.backbone])") < ev(s, "len(g.edges)")
+    assert ev(s, "len([e for e in g.edges if e.visible])") == ev(s, "len(g.edges)")       # highlighted, not hidden
+    assert len(s.view.emphasis["edges"]) == ev(s, "len([e for e in g.edges if e.backbone])") < ev(s, "len(g.edges)")
     rows = ev(planted(), "bestBackbone()").value               # no weight field: no threshold
     assert "threshold" not in {r["method"] for r in rows}
 

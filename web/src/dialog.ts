@@ -2,7 +2,7 @@
 import { codeBlock } from "./help";
 
 /** When the dialog closes: remove it, give focus back to where it was, then call done. */
-function onClose(dlg: HTMLDialogElement, done: () => void) {
+export function onClose(dlg: HTMLDialogElement, done: () => void) {
   const back = document.activeElement as HTMLElement | null;
   dlg.addEventListener("close", () => {
     dlg.remove();

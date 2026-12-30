@@ -753,11 +753,12 @@ bestBackbone()
 frLayout()
 ```
 
-**How it works.** `bestBackbone()` extracts seven backbones. Some keep the
+**How it works.** `bestBackbone()` extracts eight backbones. Some keep the
 top 20% of ties by their own score:
 
 - the disparity filter;
-- a noise-corrected score;
+- the noise-corrected filter;
+- LANS, which tests each tie against its ends' other ties;
 - the heaviest ties;
 - each tie's rank among its ends' ties.
 
@@ -775,9 +776,10 @@ Pathfinder wins (0.84). It keeps 46% of the ties and 58% of the weight,
 leaves no character cut off, and keeps the communities close (NMI 0.86).
 The 20% backbones are smaller but cut off half the cast.
 
-**What you get.** The winner's ties are shown, and stored in the edge field
-`backbone`; `showAll()` brings back the rest. Each method's backbone is
-kept as `backbone_<method>`. Click a method's name to see it.
+**What you get.** The winner's ties are highlighted over the faded network,
+and stored in the edge field `backbone`; `showAll()` ends the highlight.
+Each method's backbone is kept as `backbone_<method>`. Click a method's
+name to highlight it.
 
 **Variations.** `bestBackbone(keep=0.1)` sets the size of the ranked
 backbones. `weights={"edges": 3}` cares most about size.

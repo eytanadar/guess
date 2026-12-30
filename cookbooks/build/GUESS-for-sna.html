@@ -1316,10 +1316,11 @@ structure.</p>
 <span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>bestBackbone()</span>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>frLayout()</span></code></pre></div>
 <p><strong>How it works.</strong> <code>bestBackbone()</code> extracts
-seven backbones. Some keep the top 20% of ties by their own score:</p>
+eight backbones. Some keep the top 20% of ties by their own score:</p>
 <ul>
 <li>the disparity filter;</li>
-<li>a noise-corrected score;</li>
+<li>the noise-corrected filter;</li>
+<li>LANS, which tests each tie against its ends’ other ties;</li>
 <li>the heaviest ties;</li>
 <li>each tie’s rank among its ends’ ties.</li>
 </ul>
@@ -1335,11 +1336,11 @@ connected, and the communities.</p>
 <p>Pathfinder wins (0.84). It keeps 46% of the ties and 58% of the
 weight, leaves no character cut off, and keeps the communities close
 (NMI 0.86). The 20% backbones are smaller but cut off half the cast.</p>
-<p><strong>What you get.</strong> The winner’s ties are shown, and
-stored in the edge field <code>backbone</code>; <code>showAll()</code>
-brings back the rest. Each method’s backbone is kept as
-<code>backbone_&lt;method&gt;</code>. Click a method’s name to see
-it.</p>
+<p><strong>What you get.</strong> The winner’s ties are highlighted over
+the faded network, and stored in the edge field <code>backbone</code>;
+<code>showAll()</code> ends the highlight. Each method’s backbone is
+kept as <code>backbone_&lt;method&gt;</code>. Click a method’s name to
+highlight it.</p>
 <p><strong>Variations.</strong> <code>bestBackbone(keep=0.1)</code> sets
 the size of the ranked backbones. <code>weights={&quot;edges&quot;: 3}</code>
 cares most about size.</p>

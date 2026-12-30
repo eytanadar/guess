@@ -1517,7 +1517,8 @@ family: `forceAtlas2Layout(linLog=true)` (energy), `frLayout` (spring),
 `kkLayout` (stress), `lglLayout` (multilevel) and `motifLayout` (structure
 first). *Layout → Choose the best layout…* offers the rest, grouped by family,
 and Analyze and File have the same kind of dialog for `bestClusters`, `bestBackbone`,
-`bestModel`, `bestLinks` and `bestAttack`. Edges count as straight lines between node
+`bestModel`, `bestLinks`, `bestEmbedding`, `bestSummary` and `bestAttack` (View has
+one for `bestBundling`). Edges count as straight lines between node
 centers. With labels showing, `bestLayout` measures `labelClutter` with every
 layout scaled to the size of the drawing you started from, so a layout
 doesn't win just by spreading the nodes far apart (which shrinks the labels
@@ -1982,12 +1983,17 @@ takes your own list, `weights=` works as in `bestLayout`, and `each=`
 stops a method after that many seconds. `consensus=true` adds a
 `consensus` row: the methods' partitions combined as `consensusClusters`
 does, scored on the same measures (and kept in `consensus_class`), so it
-wins only when combining beats every single method.
+wins only when combining beats every single method. `gallery=true` opens a
+picture of each method's clusters side by side, best first: the nodes in
+that method's cluster colors and each cluster outlined by its convex hull
+(`gallery="ellipses"` draws ellipses two standard deviations out instead);
+click one to color the graph by it.
 
 ```python
 makeLFR(250, mu=0.3)
 bestClusters(truth=community)             # which method recovers the planted groups?
 bestClusters(truth=community, consensus=true)   # ... and does combining them do better?
+bestClusters(gallery=true)                # each method's clusters, outlined, side by side
 bestClusters(["louvainClusters(resolution=2)", "sbmClusters(count=6)"], weights="modularity")
 makeFromGDF("sample.gdf")
 ```
@@ -2506,7 +2512,11 @@ relaxes the bundles toward straight lines. The View menu has both.
 from the longest edge down, each edge is drawn along the shortest path
 between its ends through other edges, if that path is less than
 `distortion=` (2) times as long, so a bundle never suggests a tie that
-isn't there.
+isn't there. `bestBundling()` tries all three and keeps the one that saves
+the most ink (the grid cells the edges pass through, against straight
+edges) while lengthening the edges least; undo goes back.
+`bestBundling(gallery=true)` also opens a picture of each method's bundles,
+best first; click one to bundle with it.
 
 ```python
 bundleEdges()                       # MINGLE
@@ -3882,7 +3892,11 @@ eigenvectors of the normalized Laplacian), `"svd"` (the adjacency matrix's
 singular vectors), `"gsvd"` (the same with hubs scaled down) and `"random"`
 (FastRP, a random projection smoothed over three steps). With
 `twoMode=kind`, `"svd"` and `"gsvd"` factor the two-mode matrix, so people
-and the events they attend share one space. `wlColors(iterations=3)` colors
+and the events they attend share one space. `bestEmbedding()` compares the
+methods: each embeds the graph with a tenth of its edges hidden and is scored
+on how often the cosine of two nodes' vectors ranks a hidden edge above an
+unlinked pair (AUC), and on how well k-means on its coordinates recovers the
+Louvain communities (NMI); the winner's coordinates are kept. `wlColors(iterations=3)` colors
 the nodes by Weisfeiler-Lehman refinement into `wl_class`: nodes with
 different neighborhoods (up to that many steps out) get different colors, and
 two graphs whose color counts differ can't be isomorphic.
@@ -3998,7 +4012,9 @@ command, `spread` is seeded: run again, it gives the same outbreak, and
 `seed=1`, `seed=2`, ... (or `seed=None`) give others. `influenceMax(k)` picks the k seeds that reach
 the most nodes on average under the cascade or linear threshold model
 (greedy, on reverse-reachable samples), and stores each node's own
-expected reach in `influence`. For spread that has already happened, give
+expected reach in `influence`. `bestSeeds(k)` compares its picks with the top k
+nodes by degree, PageRank, coreness, collective influence and betweenness,
+and k random ones, by expected reach on the same fresh samples. For spread that has already happened, give
 a node field with when each node took something up (a number or a date,
 empty if never): `adoptionCurve(adopted)` shows adoptions and the hazard
 per period, fits a Bass curve and tests whether exposure (the share of a
@@ -4930,20 +4946,52 @@ use(home)
   co-citation and co-word maps. An edge stays only if no path joins its ends
   more closely; `r=` and `q=` as in Pajek.
 - `bestBackbone(weight=)`: tries several backbones and ranks them by what
-  they keep. The methods are the disparity filter, a noise-corrected score,
-  the heaviest edges, each edge's rank at its ends, quadrilateral
-  embeddedness, a maximum spanning tree and Pathfinder. The ranked methods
-  keep the top `keep=0.2` share of the edges. The measures are the share
-  of edges kept (lower), and the share of weight, nodes, the largest
-  component, node-strength order and Louvain communities kept (higher).
+  they keep. The methods are the disparity filter, the noise-corrected
+  filter, LANS, the heaviest edges, each edge's rank at its ends,
+  quadrilateral embeddedness, a maximum spanning tree and Pathfinder. On
+  unweighted graphs, local degree and L-Spar replace LANS and the heaviest
+  edges. The ranked methods keep the top `keep=0.2` share of the edges.
+  The measures are the share of edges kept (lower), and how much is kept
+  of the weight, nodes, largest component, node-strength order, Louvain
+  communities, reachability, components, weight entropy, weight and
+  degree distributions (Kolmogorov–Smirnov) and transitivity (higher).
   Each backbone is kept as the edge field `backbone_<method>`, and the
-  winner's edges are shown (`showAll()` brings the rest back).
-  `methods="marginal"` adds the marginal likelihood filter (Dianati 2016),
-  for weights that count something. `alpha=0.05` makes the disparity and
-  marginal filters keep every edge significant at that level instead of a
-  share, and stores each edge's p-value in `pvalue_disparity` or
-  `pvalue_marginal`, so `len(pvalue_disparity < a)` sweeps alpha without
-  rerunning: `bestBackbone("disparity", alpha=0.05)`.
+  winner's edges are highlighted over the faded graph (`showAll()` ends
+  that); clicking a method's name highlights its backbone the same way.
+  `highlightOnly(seq)` does this for any nodes and edges.
+  Some methods run only when named in `methods=`:
+  - `"marginal"`, `"ecm"` and `"polya"`: the marginal likelihood
+    filter (Dianati 2016), the enhanced configuration model filter
+    (Gemmetto et al. 2017; up to 1500 nodes) and the Pólya urn filter
+    (Marcaccioli & Livan 2019), for weights that count something;
+  - `"metric"`: the metric backbone, the same as `pathfinder(r=1)`;
+  - `"ultrametric"`: Pathfinder under its other name;
+  - `"doubly_stochastic"`: Slater's filter, which fails on graphs whose
+    weights can't be scaled, such as two leaves on one node;
+  - `"pmfg"`: the planar maximally filtered graph, slow past a few
+    thousand edges.
+
+  `alpha=0.05` makes the filters with p-values (disparity, noise,
+  marginal, LANS, ECM, Pólya) keep every edge significant at that level
+  instead of a share; `fdr=true` first adjusts the p-values for testing
+  every edge (Benjamini–Hochberg). It stores each edge's p-value in
+  `pvalue_<method>`, so
+  `len(pvalue_disparity < a)` sweeps alpha without rerunning:
+  `bestBackbone("disparity", alpha=0.05)`.
+
+  `gallery=true` opens a small picture of each backbone, best first,
+  its edges dark over the gray graph (`bestSample`, `bestSeeds` and
+  `bestSummary` take it too). `plotBest(t)` draws any bestX table `t` as
+  a dot plot, a panel per measure: on weighted graphs each backbone gets
+  an orange diamond for a weight cut keeping as many edges, which it
+  should beat on what it aims at (Keegan's "what survives"). Two charts
+  follow Keegan's nx-backbone gallery: `backboneSweep(measure="giant")`
+  draws a measure as each ranked backbone grows from few edges to all,
+  with the fixed-size methods as squares and alpha = 0.05 marked; and
+  `backboneShuffle()` compares the edges each method keeps from the real
+  weights with what it keeps when the weights are shuffled among the same
+  edges. A method that keeps as much from shuffled weights is finding
+  noise.
 - `generalizedCore(method, mode)`: k-cores by degree, sum of weights or
   strongest tie, counting in-, out- or all ties. `twoModeCore(kind, k1, k2)`
   is the (k1, k2)-core of a two-mode network.
@@ -5026,6 +5074,12 @@ Leskovec et al.; BSD license), ported to Python:
   shrinks (Navlakha et al.). It prints how much smaller the summary is;
   `lossless=false` drops the corrections and reports how many pairs the
   summary then gets wrong. Each node's supernode goes in `supernode`.
+- `bestSummary()`: runs the three above and ranks them by how much shorter
+  the network's description gets (in bits, with VoG's code for the errors
+  of all three; a grouping counts two groups as linked when more than half
+  their pairs are) and by how many pairs each gets wrong without
+  corrections. `by=` gives `snapGroups` a field to start from; the winner's
+  node field is kept.
 - `keyPlayers(k, goal=)`: the k nodes that together reach the most others
   (`"reach"`), whose removal breaks the network up most (`"fragment"`), or
   that are closest to everyone (`"closeness"`) (Borgatti's key player problem).
@@ -5091,7 +5145,10 @@ Leskovec et al.; BSD license), ported to Python:
   stored in `inclusion`, for Horvitz-Thompson estimates. `tab=false` opens
   nothing and returns the sample's nodes and edges (`vs, es =
   sampleGraph(50, "nodes", tab=false)`), fast enough to repeat hundreds of
-  times;
+  times; `bestSample()` draws samples with each method and ranks them by
+  how closely they keep the graph's degree, clustering, path length and
+  component size distributions (1 minus the Kolmogorov-Smirnov distance,
+  after Leskovec and Faloutsos 2006), without changing the graph;
   `densification(year)` fits edges ~ nodes^a as a timestamped network grows
   (a = 1: constant mean degree, a > 1: densifying, a = 2: dense);
   `inferNetwork(cascades)` infers who infected whom from infection times

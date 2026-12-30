@@ -475,6 +475,9 @@ class View:
         self.hover_fields = {"n": [], "e": []}   # fields the hover tooltip shows at once (hoverFields)
         self.sel_style = None       # selectionStyle(): {"color", "width", "dim", "hideLabels"}; None = the default
         self.hover_style = None     # hoverStyle(): {"color", "width", "dim", "neighbors"}; None = the default
+        # highlightOnly(): {"nodes": [ids], "edges": [ids], "dim", "v"} drawn bright, the rest faded; None = off.
+        # shortcut: not kept in saved sessions (ids change on load), only in states
+        self.emphasis = None
         self.meta = None            # metaNetwork(): the node field holding each node's class; None = "nodeclass"
         self._next = 1
         self.dirty = True
@@ -492,8 +495,9 @@ class View:
         label options, styles) stay."""
         had = bool(self.legends or self.hulls or self.guides or self.pie or self.drag or getattr(self, "slides", None)
                    or self.map or self.image or self.drawings or getattr(self, "messages", None)
-                   or self.density or self.zoom_groups)
+                   or self.density or self.zoom_groups or self.emphasis)
         self.messages = {}
+        self.emphasis = None                  # highlightOnly() named the old graph's ids
         self.zoom_groups = None
         self.routing = None
         self.meta = None
@@ -556,7 +560,8 @@ class View:
                 "hull_groups": [_copy_group(g) for g in self.hull_groups],
                 "messages": [(m, list(m._nodes), list(m._edges), dict(m._look)) for m in self.messages.values()],
                 "hover_fields": {k: list(v) for k, v in self.hover_fields.items()},
-                "sel_style": self.sel_style, "hover_style": self.hover_style, "meta": self.meta}
+                "sel_style": self.sel_style, "hover_style": self.hover_style, "meta": self.meta,
+                "emphasis": self.emphasis}
 
     def restore(self, snap):
         self.hulls = {}
@@ -597,6 +602,7 @@ class View:
         self.hover_fields = {k: list(v) for k, v in snap.get("hover_fields", {"n": [], "e": []}).items()}
         self.sel_style = snap.get("sel_style")
         self.hover_style = snap.get("hover_style")
+        self.emphasis = snap.get("emphasis")
         self.session.emit({"type": "slides", "slides": [{"note": s["note"]} for s in self.slides], "index": None})
         for n in self.session.graph._nodes_list():
             self.session.graph._mark(n)
@@ -622,7 +628,7 @@ class View:
                 "curvature": self.curvature, "edgeColor": self.edge_color, "directedStyle": self.directed,
                 "lombardi": self.lombardi, "groupLinks": getattr(self.session, "group_links", None), "labels": dict(self.labels), "styles": list(self.styles),
                 "borderWidth": self.border_width, "raiseChanged": self.raise_changed, "selStyle": self.sel_style, "hoverStyle": self.hover_style,
-                "hoverFields": {k: list(v) for k, v in self.hover_fields.items()}, "drag": self._drag_record(),
+                "emphasis": self.emphasis, "hoverFields": {k: list(v) for k, v in self.hover_fields.items()}, "drag": self._drag_record(),
                 "guides": self.guides, "guidesNote": self.guides_note, "map": self.map, "drawings": self.drawings, "hulls": hulls,
                 "density": densitymap.record(self.session, self.density),
                 "multi": multiedges.record(self.session, self.multi),

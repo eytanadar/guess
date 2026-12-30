@@ -89,7 +89,8 @@ def test_every_pick_the_best_menu_item_has_a_dialog_with_its_defaults_ticked():
     s = _s()
     html = (Path(__file__).resolve().parents[2] / "web" / "index.html").read_text()
     cmds = re.findall(r'data-best="(\w+)"', html)
-    assert {"bestLayout", "bestClusters", "bestBackbone", "bestModel", "bestLinks", "bestAttack"} <= set(cmds)
+    assert {"bestLayout", "bestClusters", "bestBackbone", "bestModel", "bestLinks", "bestAttack",
+            "bestSample", "bestSeeds", "bestEmbedding", "bestBundling", "bestSummary"} <= set(cmds)
     for cmd in cmds:
         c = menu_choices(s, cmd)
         offered = [x for _, xs in c["groups"] for x in xs]

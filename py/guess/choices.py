@@ -121,7 +121,7 @@ FIXED = {
     "toUndirected.combine": ["sum", "max", "min", "mean"],
     "mainPath.weights": ["spc", "splc", "spnp"],
     "mainPath.method": ["local", "global"],
-    "showMatrix.order": None,                         # a field, or "rcm" / "seriation" / "dendrogram": see below
+    "showMatrix.order": ["rcm", "seriation", "dendrogram"],   # or a field, written unquoted
     "tergm.estimate": ["MLE", "MPLE", "EGMME"],
     "simulateEGP.process": ["LERGM", "CRSAOM", "CI", "DS", "CTERGM"],
     "egpHazard.process": ["LERGM", "CRSAOM", "CI", "DS", "CTERGM"],
@@ -273,6 +273,12 @@ FIXED = {
     "hierarchicalClusters.linkage": ["average", "single", "complete", "ward"],
     "embed.method": ["node2vec", "spectral", "svd", "gsvd", "random"],
     "simplify.combine": ["sum", "max", "min", "mean", "first", "last"],
+    "cugTest.models": ["density", "gnp", "degrees", "man", "size", "sbm", "dcsbm"],
+    "extinctions.orders": ["random", "degree", "least", "basal"],      # or a node field
+    "colaLayout.flow": ["x", "y"],
+    "castField.type": ["INTEGER", "DOUBLE", "BOOLEAN", "VARCHAR"],
+    "resize.which": ["width", "height"],
+    "setApiKey.provider": ["anthropic", "openai", "ollama", "lmstudio", "custom"],
     "useModel.model": None,                           # depends on the provider; left to useModel's own help
 }
 
@@ -300,13 +306,14 @@ EDGE_FIELD = ["chineseWhispersClusters.weight", "layoutStates.weight", "ergm.mis
               "spongeClusters.sign",
               "harmonicScores.weight", "walkDistance.weight", "diffuseValues.weight", "kCentersClusters.weight", "secondOrderCentrality.weight",
               "nestedness.weight", "twoModeStats.weight", "twoModeClusters.weight", "bicluster.weight",
-              "stableMatching.prefer", "stableMatching.preferBack", "rankFromPreferences.weight", "bestBackbone.weight",
+              "stableMatching.prefer", "stableMatching.preferBack", "rankFromPreferences.weight", "bestBackbone.weight", "backboneSweep.weight", "backboneShuffle.weight",
               "communication.weight", "bestCommunication.weight", "lesion.weight",
               "financialContagion.exposure"]
 # parameters naming a meta-network class (orgdesign)
 _ATKR = ("agent", "task", "knowledge", "resource")
 ORG_CLASSES = {"congruence": _ATKR, "workload": _ATKR, "exclusivity": _ATKR, "taskCompletion": _ATKR,
-               "keyEntities": _ATKR, "situationAwareness": ("agent",), "potentialErrors": ("agent", "task", "knowledge")}
+               "keyEntities": _ATKR, "situationAwareness": ("agent",), "potentialErrors": ("agent", "task", "knowledge"),
+               "metaMatrix": ("rows", "cols"), "addTwoMode": ("classes",)}
 
 
 def _fields(session, kind):
@@ -333,14 +340,32 @@ def install(session):
             vals = statnetdata.names() if key.endswith("name") else list(statnetdata.PACKAGES)
         if vals is not None:
             session.choices.setdefault(key, vals)
-    from . import attacks, best, communication
+    from . import attacks, best, bestmore, bestviews, communication, demo, inference, layoutquality, snaptime
+    from .model import EDGE_MARKS
+    from .temporalpaths import DIRECTIONS
     for key, vals in {"bestClusters.weights": best.CLUSTER_MEASURES, "bestLinks.weights": best.LINK_MEASURES,
                       "bestModel.weights": best.MODEL_MEASURES, "bestBackbone.weights": best.BACKBONE_MEASURES,
                       "bestModel.models": best.MODELS, "bestBackbone.methods": best.BACKBONES,
+                      "backboneSweep.methods": best.BACKBONES, "backboneSweep.measure": best.BACKBONE_MEASURES,
+                      "backboneShuffle.methods": best.BACKBONES,
                       "bestLinks.methods": LINK_METHODS, "dismantle.method": attacks.METHODS,
                       "robustness.orders": attacks.METHODS, "bestAttack.weights": attacks.ATTACK_MEASURES,
+                      "bestSample.methods": bestmore.SAMPLE_METHODS, "bestSample.weights": bestmore.SAMPLE_MEASURES,
+                      "bestEmbedding.methods": bestviews.EMBEDDINGS, "bestEmbedding.weights": bestviews.EMBEDDING_MEASURES,
+                      "bestBundling.methods": bestviews.BUNDLINGS, "bestBundling.weights": bestviews.BUNDLING_MEASURES,
+                      "bestSummary.methods": bestviews.SUMMARIES, "bestSummary.weights": bestviews.SUMMARY_MEASURES,
+                      "bestSeeds.methods": bestmore.SEED_METHODS, "bestSeeds.model": ["cascade", "linear"],
                       "communication.measure": communication.MEASURES, "bestCommunication.measures": communication.MEASURES,
-                      "lesion.measure": ["communicability", "spe", "spl", "hops", "search", "transitivity"]}.items():
+                      "lesion.measure": ["communicability", "spe", "spl", "hops", "search", "transitivity"],
+                      # commands given as text: the defaults they try, as a start
+                      "bestClusters.methods": best.DEFAULT_CLUSTERS, "bestAttack.methods": attacks.ATTACKS,
+                      "bestLayout.layouts": layoutquality.DEFAULT_LAYOUTS,
+                      "cugTest.measure": inference.CUG_MEASURES,          # or an ergm term or a function
+                      "statsOverTime.measures": snaptime.MEASURES, "edgeMarkBy.marks": EDGE_MARKS,
+                      "simulateEvents.model": FIXED["relationalEvents.stats"],
+                      "demo.step": [x.lower() for x in demo.LEVELS],
+                      **{f"{fn}.direction": DIRECTIONS for fn in ("spellDurations", "temporalCentrality",
+                                                                  "temporalPath", "temporalReach")}}.items():
         session.choices.setdefault(key, list(vals))
     for key in NODE_FIELD:
         session.choices.setdefault(key, _fields(session, NODE))

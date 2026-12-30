@@ -1882,6 +1882,340 @@ with lines to each node. The mouse wheel resizes it, Shift+wheel scrolls
 long lists, and a click pins it. `excentricLens(true, radius=80)` turns it
 on from the console.
 
+# Choosing among methods
+
+Most questions in network analysis have several methods that answer them.
+There are seven common ways to find communities, a dozen ways to pick out a
+backbone, and three ways to bundle edges, and they rarely agree. The `best`
+commands run the candidates on your network and measure each result against
+what the method is meant to deliver. They don't settle which one is right,
+because that depends on what you want the result for. They do show what each
+method gives up, and the charts below show whether the winner won by much.
+
+## How the best commands rank methods [Basic]{.level}
+
+**You want** to know which of several methods suits your network, and how
+much better it is than the runner-up.
+
+```python
+makeFromGDF("karate.gdf")
+t = bestClusters()
+plotBest(t, measures=["modularity", "stability"])
+```
+
+![bestClusters on the karate club, drawn as a dot plot with a panel per measure](img/app-core-best-plot.png)
+
+**How it works.** `bestClusters()` runs seven community methods and
+measures each result: its modularity, its conductance, how much of the
+network's weight falls inside communities, how stable it is from one random
+seed to the next, and how well it agrees with the others. Each measure is
+rescaled across the methods, from 0 for the worst to 1 for the best, and
+the score is the average. In other words, a score says where a method falls
+among the ones tried, not how good it is in any absolute sense. Leiden wins
+here with 0.916; Infomap (0.867) and Louvain (0.84) are close behind.
+Louvain finds the same four communities as Leiden (modularity 0.4198) but
+loses points because a different seed sometimes gives a different answer
+(stability 0.92 against 1.0).
+
+A single score hides a good deal, and `plotBest(t)` puts it back. It draws
+a panel per measure, with a row per method, best on top, and each panel says
+which way is better (`measures=` picks the panels, here the two that split
+Leiden from Louvain). A method that wins every panel is a safe choice. One
+that wins on average while trailing on the measure you care about isn't.
+
+Every `best` command's table works the same way. Pointing at a method's name
+previews its result on the graph (its communities in color here), clicking
+the name applies it, and `gallery=true` opens a small picture of each
+result, best first. The winner is applied unless you pass `apply=false`.
+
+**Variations.**
+
+- `weights="modularity"` ranks by one measure alone, and
+  `weights={"stability": 2, "modularity": 1}` counts stability twice.
+- When you know the right answer for part of the network, give it:
+  `bestClusters(truth=club)` adds agreement with the club's split (NMI) as a
+  measure. Label propagation then wins, since it matches the split best
+  (NMI 0.69 against Louvain's 0.59) even though its modularity is lower.
+- `bestClusters(gallery=true)` outlines each community with its convex
+  hull, and `gallery="ellipses"` with an ellipse.
+- The other commands in this family are `bestLayout` ([Try settings side by
+  side](#try-settings-side-by-side-intermediate)), `bestModel` (*SNA*),
+  `bestAttack` (*Infrastructure*) and `bestCommunication` (*Brain*), and the
+  recipes that follow.
+
+**Pitfalls.** Since scores are relative, adding a poor method to the list
+raises everyone else's. A method scoring 0 is only the worst of those
+tried, and it may still be perfectly good. Read the measures, not just the
+score.
+
+## Choose a backbone [Intermediate]{.level}
+
+**You have** a weighted network too dense to read. **You want** the
+backbone that keeps the most of its structure.
+
+::: ingredients
+**Ingredients:** `lesmis.gdf` · `bestBackbone` · `plotBest` · `backboneSweep`
+:::
+
+```python
+makeFromGDF("lesmis.gdf")
+t = bestBackbone(gallery=true)
+```
+
+![Each backbone of Les Misérables in orange over the faded network, best first](img/app-core-best-backbone.png)
+
+**How it works.** `bestBackbone()` extracts eight backbones from the 254
+co-appearances among the 77 characters and measures what each keeps: the
+share of nodes, of weight and of each node's strength, whether the network
+stays in one piece, whether its communities and distances survive, and how
+alike its degree and weight distributions stay. The methods that rank edges
+(disparity, noise, threshold and the rest) are cut to the same size, 20% of
+the edges, so they compete on equal terms. Quadrilateral (0.86) and
+Pathfinder (0.848) come out on top. Each keeps a little under half of the
+edges and leaves every character connected. The spanning tree (0.723)
+keeps 30% and also connects everyone, but it has no triangles left at all.
+In the gallery each backbone is drawn in orange over the faded network, so
+the difference is easy to see: the 20% methods leave the minor characters
+stranded.
+
+Is a backbone better than simply keeping the heaviest edges? `plotBest(t)`
+answers that directly. For each backbone it draws an orange diamond for a
+plain weight cut of the same size, and a method whose dot sits on the
+wrong side of its diamond does no better than a threshold.
+
+```python
+plotBest(t)
+backboneSweep()
+```
+
+The trouble with comparing ranked methods at 20% is that 20% was an
+arbitrary choice. `backboneSweep()` cuts each method at twenty sizes and
+draws a line of the largest component's share against the share of edges
+kept. At 20% of the edges, LANS keeps 40% of the characters in one piece,
+the disparity filter 38%, a weight threshold 31% and the noise-corrected
+filter only 16%. By half the edges, LANS is at 84%. A cross on each line marks
+where a method with p-values stops at alpha = 0.05, which is the size it
+would choose for itself.
+
+**Variations.**
+
+- `bestBackbone(keep=0.1)` sets the size of the ranked methods to 10%.
+- `bestBackbone(["disparity", "lans"], alpha=0.05, fdr=true)` cuts the
+  methods with p-values at a significance level instead, corrected for
+  testing every edge at once (Benjamini–Hochberg).
+- `backboneSweep(measure="communities")` follows another measure as the
+  backbone grows.
+
+**Pitfalls.** A backbone keeps edges, not meaning. When the weights are
+counts of co-appearances, as here, a heavy edge between two major
+characters is expected, and the methods that correct for node strength
+(disparity, noise, LANS) are right to discount it. Which correction you want
+is a question about your data, and no score answers it.
+
+**See also.** [*SNA: Keep only the ties that matter (backbones)*](GUESS-for-sna.html#keep-only-the-ties-that-matter-backbones-intermediate) and [Thin a dense network](#thin-a-dense-network-intermediate).
+
+## Is the backbone reading the weights? [Intermediate]{.level}
+
+**You have** a backbone. **You want** some reason to believe the edges it
+keeps are signal rather than noise.
+
+```python
+makeFromGDF("lesmis.gdf")
+backboneShuffle()
+```
+
+![How many edges each backbone keeps from the real weights (filled) and from shuffled ones (hollow)](img/app-core-best-shuffle.png)
+
+**How it works.** `backboneShuffle()` asks whether a method is reading the weights
+at all. It shuffles the weights among the edges twenty times, which keeps
+the network but destroys whatever the weights meant, and counts what each
+method keeps. LANS keeps 43% of the edges from the real weights and 29%
+from shuffled ones, and Pathfinder 46% against 35%. The disparity filter is
+the odd one out: it keeps 3.5% of the real edges and 6.2% of the shuffled
+ones. On this network, then, its test finds more structure in noise than
+in the data.
+
+Methods that keep a fixed share of the edges, such as a threshold or the
+k strongest per node, keep the same number either way and are left out of
+the chart.
+
+**Pitfalls.** A method that keeps fewer edges from shuffled weights isn't
+proven right; it has only passed a test a bad method would fail. Twenty
+shuffles give a rough range, and `runs=100` a steadier one.
+
+## Choose a sampling method [Intermediate]{.level}
+
+**You want** to study a sample of a network that is too big to handle
+whole, and you want the sample to look like the network.
+
+```python
+makeFromGDF("lesmis.gdf")
+t = bestSample(n=0.3)
+plotBest(t)
+```
+
+**How it works.** `bestSample(n=0.3)` draws three samples of 30% of the
+nodes with each of ten methods and compares them with the whole network on
+four distributions: degrees, clustering coefficients, distances and
+component sizes. Each measure is one minus the largest gap between the two
+cumulative distributions (the Kolmogorov–Smirnov distance), so 1 means the
+sample has the network's shape exactly. A random walk wins (0.911), and
+Metropolis (0.874) and the induced subgraph of random nodes (0.858) follow.
+Picking nodes or edges at random and keeping only the edges drawn with them
+does badly (0.436 and 0.079). The sample falls apart into small pieces, so its
+components look nothing like the network's.
+
+`plotBest` marks the `nodes` method as the baseline, because it is what
+most people would do without thinking. Pointing at a method's name shows one
+of its samples on the graph.
+
+**Pitfalls.** The winner depends on the measure you care about. Traceroute
+sampling keeps distances best (0.912) but distorts clustering badly
+(0.283). With `weights="hops"` it wins. On a network this small, three
+samples are a thin basis; `samples=10` steadies the averages.
+
+## Choose seeds for spreading [Intermediate]{.level}
+
+**You want** to start something spreading (a rumor, a product, a vaccine
+campaign in reverse) from a few nodes, and you want to know whether a
+simple rule picks them as well as an optimizer.
+
+```python
+makeFromGDF("lesmis.gdf")
+t = bestSeeds(3)
+plotBest(t)
+```
+
+**How it works.** `bestSeeds(3)` picks three seeds seven ways: greedy
+influence maximization, the three nodes with the highest degree, PageRank,
+coreness, collective influence or betweenness, and three at random. Each
+set of seeds is scored by how many characters a cascade starting from it
+reaches on average, with every contact passing it on with probability 0.1,
+estimated from the same 10,000 samples for every method. The optimizer
+reaches 17.3 characters, and the top three by degree reach 17.1. Random
+seeds reach 6.3. In other words, on this network the simplest rule gets
+within 1% of the optimizer, and nearly any sensible rule beats chance by a
+factor of two or more.
+
+**Variations.** `gallery=true` draws each method's seeds in red and shades
+every other node by how likely it is to be reached. `model="linear"` uses
+the linear threshold model instead of the cascade.
+
+**Pitfalls.** Seeds chosen by degree tend to share neighbors, so their
+reach overlaps. With `beta=0.1` that hardly matters here, but it can
+matter on networks with dense cores, and more so as k grows, which is where
+the optimizer earns its keep.
+
+## Choose an embedding [Advanced]{.level}
+
+**You want** coordinates for every node, to use in a classifier or a
+similarity search, and you want the method that captures the network best.
+
+```python
+makeFromGDF("karate.gdf")
+t = bestEmbedding()
+plotBest(t)
+```
+
+**How it works.** `bestEmbedding()` embeds the network five ways in eight
+dimensions and gives each two tests. In the first, 10% of the edges are
+hidden, the network is embedded without them, and the method has to rank
+the hidden pairs above pairs that were never linked (the area under the
+curve, where 0.5 is chance). In the second, k-means on the coordinates
+should find the communities Louvain finds. SVD predicts links best (0.722),
+node2vec finds the communities best (0.703), and node2vec wins overall
+(0.921). The spectral embedding scores 0.306 on the link test, worse than
+chance, since its vectors describe the network's large-scale shape, and
+the cosine of two of them says little about a single missing edge. Pointing at a
+method's name moves the nodes to its first two coordinates; clicking it
+keeps the coordinates and lays the graph out by them.
+
+**Pitfalls.** The karate club has 78 edges, so hiding 10% leaves eight to
+test, and that is too few to trust. With `seed=3` the same command gives
+SVD an AUC of 0.75 instead of 0.722, and FastRP (`random`, a random
+projection smoothed over the network) wins the link test with 0.822. Only
+spectral's last place survives every seed. On a network this small, run
+it with several seeds before believing a ranking.
+
+## Choose an edge bundling [Intermediate]{.level}
+
+**You want** to draw a dense network with its edges bundled into flows,
+and you want the bundling that saves the most ink without bending edges
+out of recognition.
+
+```python
+makeFromGDF("lesmis.gdf")
+bestBundling(gallery=true)
+```
+
+![Three bundlings of Les Misérables side by side, best first](img/app-core-best-bundling.png)
+
+**How it works.** `bestBundling()` bundles the edges three ways (MINGLE,
+force-directed and path bundling) and measures two things. The first is ink:
+the drawing is cut into a fine grid, and the share of cells the edges no
+longer pass through is the ink saved. The second is distortion: how much
+longer the drawn edges are than straight ones. Path bundling wins (0.827),
+saving 27% of the ink while lengthening edges by 5%. Force-directed
+bundling saves only 10%, and MINGLE saves 15% but lengthens edges by 12%.
+Pointing at a method's name shows its bundles on the graph; clicking it
+keeps them.
+
+**Pitfalls.** Bundling is a drawing, not an analysis: an edge inside a
+bundle can no longer be followed by eye from end to end. Any layout
+straightens the edges again.
+
+## Choose a summary [Advanced]{.level}
+
+**You want** a short description of a network: a handful of groups and
+structures that says most of what the edges say.
+
+```python
+makeFromGDF("lesmis.gdf")
+bestSummary(apply=false)
+```
+
+**How it works.** `bestSummary()` treats each summary as a guess at which
+pairs are linked and asks how many bits it saves over describing the
+network as noise (the minimum description length idea behind VoG). The
+supergraph (0.923), which groups the characters into supernodes and
+links the groups (40 groups and links in all), and VoG's structures
+(0.922), five cliques, stars and chains, end up nearly tied. The structures compress a little better (21% against 18%), but get
+more pairs wrong (45% of the edges against 34%). k-SNAP, started without a
+field to group by, stops at a single group and summarizes nothing.
+
+**Variations.** `louvainClusters(seed=1);` and then
+`bestSummary(by=louvain_class, apply=false)` start k-SNAP from the
+communities instead, and `gallery=true` draws each summary with its groups
+in color.
+
+**Pitfalls.** A summary that compresses well isn't necessarily one a
+person can read: 40 groups and links are still a lot to take in. The
+`size` column counts what a reader would have to look at.
+
+## Choose a link predictor [Intermediate]{.level}
+
+**You want** to guess which missing ties are most likely to exist, and you
+want the scoring rule that guesses best on your network.
+
+```python
+makeFromGDF("karate.gdf")
+t = bestLinks()
+plotBest(t)
+```
+
+**How it works.** `bestLinks()` hides 10% of the edges three times over,
+scores every unlinked pair with each rule, and checks how high the hidden
+edges rank (AUC) and how many of the top 20 guesses are hidden edges
+(precision). Resource allocation wins (AUC 0.697), with Adamic–Adar (0.690)
+and common neighbors (0.665) close behind. Jaccard trails at 0.574 and gets none
+of its top 20 right. The three leaders all reward shared neighbors with few
+other ties, and the club's two factions are full of those. Clicking a
+rule's name runs `predictLinks` with it.
+
+**Pitfalls.** The spread columns are as informative as the means: with
+eight hidden edges per round, the AUCs vary by about 0.06 from round to
+round, more than the gap between the top three. `folds=10` narrows it.
+
 # Change over time
 
 ## Save, compare and animate states [Intermediate]{.level}

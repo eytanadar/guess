@@ -122,28 +122,38 @@ def _unit_rows(X):
 
 def _matrix_embed(gr, method, dims, seed, name, twoMode):
     """embed's matrix methods, after scikit-network's Spectral, SVD, GSVD and RandomProjection."""
-    from .walks import _components, _edges
+    from .walks import _edges
     from .twomode import two_mode
-    if twoMode is not None:
-        R, C, M, _f, _side = two_mode(gr, twoMode, None, None, "embed")
-        A = None
-    else:
+    if twoMode is None:
         nodes, _idx, I, J, W = _edges(gr, None)
-        n = len(nodes)
-        if n < 3:
+        if len(nodes) < 3:
             raise GuessError("embed needs at least three nodes")
-        A = np.zeros((n, n))
+        A = np.zeros((len(nodes), len(nodes)))
         np.add.at(A, (I, J), W)
-        R = C = nodes
-        M = A
-        if method in ("spectral", "random") and len(set(_components(n, I, J).tolist())) > 1:
+        return _store_embedding(gr, nodes, embed_array(A, method, dims, seed), name)
+    R, C, M, _f, _side = two_mode(gr, twoMode, None, None, "embed")
+    Xr, Xc = _svd_embed(M, method, dims, "embed needs some links between the two sides")
+    done = set(R) | set(C)
+    return _store_embedding(gr, list(R) + list(C), np.vstack([Xr, Xc]), name,
+                            [x for x in gr._nodes_list() if x not in done])
+
+
+def embed_array(A, method, dims, seed=0):
+    """embed's coordinates (one row per node) of the symmetric adjacency matrix A, with
+    its defaults for node2vec."""
+    from .walks import _components
+    n = len(A)
+    if method == "node2vec":
+        return _node2vec([np.flatnonzero(r).tolist() for r in A], dims, 10, 40, 5, 1.0, 1.0, seed)
+    if method in ("spectral", "random"):
+        I, J = np.nonzero(A)
+        if len(set(_components(n, I, J).tolist())) > 1:
             A = A + 1.0 / n          # scikit-network regularizes a disconnected graph so every node is reached
     if method == "spectral":
         d = 1 / np.sqrt(A.sum(1))
         k = max(1, min(dims, n - 2))
         _vals, V = np.linalg.eigh(d[:, None] * A * d[None, :])
-        X = d[:, None] * V[:, ::-1][:, 1:k + 1]      # largest eigenvalues of the walk = smallest of the Laplacian
-        return _store_embedding(gr, nodes, _unit_rows(X), name)
+        return _unit_rows(d[:, None] * V[:, ::-1][:, 1:k + 1])   # largest eigenvalues of the walk = smallest of the Laplacian
     if method == "random":
         k = min(dims, n)
         G, _r = np.linalg.qr(np.random.default_rng(seed).normal(size=(n, k)))
@@ -151,9 +161,14 @@ def _matrix_embed(gr, method, dims, seed, name, twoMode):
         for _ in range(3):
             F = 0.5 * (A @ F)
             X += F
-        return _store_embedding(gr, nodes, _unit_rows(X), name)
+        return _unit_rows(X)
+    return _svd_embed(A, method, dims, "embed needs some edges")[0]
+
+
+def _svd_embed(M, method, dims, empty):
+    """svd / gsvd: (row coordinates, column coordinates) of M."""
     if not M.size or not M.any():
-        raise GuessError("embed needs some links between the two sides" if twoMode is not None else "embed needs some edges")
+        raise GuessError(empty)
     dr = dc = None
     if method == "gsvd":
         with np.errstate(divide="ignore"):
@@ -164,11 +179,7 @@ def _matrix_embed(gr, method, dims, seed, name, twoMode):
     Xr, Xc = U[:, :k] * S[:k], Vt[:k].T          # scikit-network's factor_singular=0: rows carry the singular values
     if method == "gsvd":
         Xr, Xc = _unit_rows(dr[:, None] * Xr), _unit_rows(dc[:, None] * Xc)
-    if twoMode is None:
-        return _store_embedding(gr, nodes, Xr, name)
-    done = set(R) | set(C)
-    return _store_embedding(gr, list(R) + list(C), np.vstack([Xr, Xc]), name,
-                            [x for x in gr._nodes_list() if x not in done])
+    return Xr, Xc
 
 
 def install(session):

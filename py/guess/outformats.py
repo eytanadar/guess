@@ -387,16 +387,24 @@ def node_code(session, n):
 
 
 _MORPH = re.compile(r"""morph\((['"])(.+?)\1\)""")
+_HIGHLIGHT = re.compile(r"highlightOnly\((.+)\)|colorize\((\w+)\)")
 
 
-def run_link(text, code):
+def run_link(text, code, preview=None):
     """Output that runs `code` when clicked (a command link), for say(), say_table()
     and table cells. Code that morphs to a saved state also gets "p", the state, so
-    hovering its table row previews that state's layout on the display."""
+    hovering its table row previews that state's layout on the display; code that is
+    highlightOnly(expr) or colorize(field) gets "h", the expr or field, so hovering the row
+    previews that highlight or coloring."""
     seg = {"g": [str(text)], "r": str(code)}
     m = _MORPH.match(str(code))
     if m:
         seg["p"] = m.group(2)
+    if preview:                                  # a kept preview (session.keep_preview), shown while hovering the row
+        seg["v"] = str(preview)
+    m = _HIGHLIGHT.fullmatch(str(code))
+    if m:                                        # hovering the row previews the highlight or coloring; clicking keeps it
+        seg["h"] = m.group(1) or m.group(2)
     return seg
 
 
@@ -476,7 +484,7 @@ def _records(recs, fields, sort_name, descending, rows):
     """A list of records (a dict per row, as groupStats returns): a column per key."""
     from .session import GROUP_SHOWN
     # a row's "_links" {column: elements} links that cell's value to the elements it counts
-    cols = [_field_name(f) for f in fields] if fields else list(dict.fromkeys(k for r in recs for k in r if k not in ("_links", "_run")))
+    cols = [_field_name(f) for f in fields] if fields else list(dict.fromkeys(k for r in recs for k in r if not str(k).startswith("_")))
 
     def cell(x):
         if _linked_pair(x):
@@ -496,7 +504,7 @@ def _records(recs, fields, sort_name, descending, rows):
         v = r.get(c)
         code = (r.get("_run") or {}).get(c)
         if code:                                  # a "_run" {column: code} cell is a command link
-            return run_link(plain_text(v), code)
+            return run_link(plain_text(v), code, (r.get("_preview") or {}).get(c))
         if items:
             return _cell((plain_text(v) if not isinstance(v, float) else f"{v:.4g}", items))
         if c in P_COLUMNS and isinstance(v, float) and 0 <= v < 0.0001:
@@ -756,7 +764,7 @@ def _record_cols(v):
     """For a list of dicts (a table of records): its first key and its numeric columns."""
     if not (isinstance(v, (list, tuple)) and v and all(isinstance(r, dict) for r in v)):
         return None
-    keys = [k for k in dict.fromkeys(k for r in v for k in r) if k not in ("_links", "_run")]
+    keys = [k for k in dict.fromkeys(k for r in v for k in r) if not str(k).startswith("_")]
     return keys[0], [k for k in keys if any(_num(r.get(k)) for r in v)]
 
 

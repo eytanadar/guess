@@ -39,6 +39,84 @@ def emit_tiles(session, key, title, tiles, columns=None, live=False, images=Fals
                        **({"side": side} if side != "right" else {}), **({"shared": True} if shared else {})})
 
 
+def outline(xy, pad, shape="hull"):
+    """A closed outline around points [(x, y), ...] as a flat [x, y, ...] list: their convex hull
+    grown by pad, or shape="ellipse": the ellipse 2 standard deviations out (plus pad)."""
+    import numpy as np
+    p = np.asarray(xy, float)
+    t = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+    ring = np.c_[np.cos(t), np.sin(t)]
+    if shape == "ellipse":
+        val, vec = np.linalg.eigh(np.cov(p.T) if len(p) > 1 else np.zeros((2, 2)))
+        out = p.mean(0) + (ring * (2 * np.sqrt(np.maximum(val, 0)) + pad)) @ vec.T
+        return [float(v) for v in out.ravel()]
+    p = np.unique((p[:, None, :] + pad * ring[None, ::3]).reshape(-1, 2), axis=0)    # a ring of 8 around each point
+
+    def half(pts):                      # Andrew's monotone chain, one side
+        h = []
+        for q in pts:
+            while len(h) > 1 and ((h[-1][0] - h[-2][0]) * (q[1] - h[-2][1])
+                                  - (h[-1][1] - h[-2][1]) * (q[0] - h[-2][0])) <= 0:
+                h.pop()
+            h.append(q)
+        return h[:-1]
+    return [float(v) for q in half(p) + half(p[::-1]) for v in q]
+
+
+def method_tile(g, label, caption="", ncolor=None, ecolor=None, code=None, tip=None, hulls=None, paths=None,
+                edge_focus=False):
+    """A gallery tile of the whole graph as laid out now, for comparing methods (bestX(gallery=true)):
+    ncolor / ecolor map a node / edge to a color (anything colors.to_rgba_int takes; missing: as drawn,
+    edges a light gray); code runs when the tile is clicked. hulls: outlines [(points, color), ...]
+    (points [x, y, ...] as outline() gives); paths: edge -> the (x, y) points it bends through."""
+    nodes = [n for n in g._nodes_list() if n.visible]
+    index = {n._id: k for k, n in enumerate(nodes)}
+    edges = [e for e in g._edges_list() if e.visible and e._n1._id in index and e._n2._id in index
+             and e._n1 is not e._n2]
+    ncolor, ecolor = ncolor or {}, ecolor or {}
+
+    def rgb(c, default):
+        return colors.to_rgba_int(c if c is not None else default)[0]
+    tile = {
+        "label": str(label), "caption": caption or f"{len(nodes)} nodes, {len(edges)} edges",
+        "nodes": [c for n in nodes for c in (n.x + n.width / 2, n.y + n.height / 2, max(n.width, n.height) or 1.0,
+                                             rgb(ncolor.get(n), n.color or "cornflowerblue"))],
+        "edges": [c for e in edges for c in (index[e._n1._id], index[e._n2._id])],
+        "ecolors": [rgb(ecolor.get(e), "230,85,13" if edge_focus and not ecolor else "150,150,150") for e in edges],
+        "nids": [n._id for n in nodes], "ids": [],
+        "nodeScale": 0.6,           # small dots: the tiles compare what each method does to the edges and groups
+    }
+    if edge_focus:                  # the edges are the point (backbones, bundles): pin-point nodes, thick edges
+        tile["nodeScale"], tile["edgeWidth"] = 0.3, 2.2
+    if hulls:
+        tile["hulls"] = [{"points": list(p), "color": rgb(c, "gray")} for p, c in hulls]
+    if paths:
+        tile["paths"] = [[float(v) for q in paths.get(e, ()) for v in q] for e in edges]
+    if ecolor:                                   # the edges it picks out stand out; the rest are drawn faint
+        tile["faint"] = [k for k, e in enumerate(edges) if e not in ecolor]
+    if code:
+        tile["code"] = code
+    if tip:
+        tile["tip"] = list(tip)
+    return tile
+
+
+def method_gallery(session, g, title, rows, key, paint, edge_focus=False):
+    """bestX(gallery=true): a method_tile per scored row, best first, captioned with its score;
+    paint(row) -> (ncolor, ecolor). Clicking a tile runs the row's link code."""
+    rows = sorted((r for r in rows if "score" in r), key=lambda r: -r["score"])
+    tiles = [method_tile(g, r[key], f"score {r['score']}", *paint(r), code=next(iter(r.get("_run", {}).values()), None),
+                         edge_focus=edge_focus)
+             for r in rows]
+    emit_tiles(session, f"best:{title}", title, tiles, shared=True)
+
+
+def mix(t, lo=(220, 220, 220), hi=(253, 141, 60)):
+    """A color between lo (t = 0) and hi (t = 1), as "r,g,b"."""
+    t = max(0.0, min(1.0, float(t)))
+    return ",".join(str(round(a + (b - a) * t)) for a, b in zip(lo, hi))
+
+
 def group_tile(g, grp, label, q=None, relayout=False):
     """A tile drawing a group of nodes and the visible edges among them: in place, or
     relayout=true laid out on its own."""

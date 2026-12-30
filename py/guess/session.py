@@ -244,6 +244,10 @@ class Session:
         measures.install(self)
         best.install(self)
         attacks.install(self)
+        from . import bestcharts, bestmore, bestviews
+        bestmore.install(self)
+        bestviews.install(self)
+        bestcharts.install(self)
         communication.install(self)
         moreclusters.install(self)
         clustercompare.install(self)
@@ -1643,6 +1647,8 @@ class Session:
         if what == "fileUses":                     # a dropped file: what it could be (kind: its path)
             from .fileuses import uses
             return uses(self, kind)
+        if what == "rowPreview":                   # hovering a bestX row: what it would show (kind: its key)
+            return getattr(self, "row_previews", {}).get(kind)
         if what == "statePos":
             # a saved state's node positions as [id, x, y, ...] (kind: the state's name),
             # for previewing it on the display without loading it
@@ -2192,6 +2198,15 @@ class Session:
 
     # ---- hovering code -------------------------------------------------------------
     _PEEK_OK = None
+
+    def keep_preview(self, payload):
+        """Keep what hovering a table row previews, for the "rowPreview" query: {"bends": [[edge id,
+        [x, y, ...]], ...]}, {"pos": [node id, x, y, ...]} or {"items": [["n" | "e", id], ...]}.
+        Returns its key, for a row's "_preview"."""
+        store = self.__dict__.setdefault("row_previews", {})
+        key = f"p{len(store)}"
+        store[key] = payload
+        return key
 
     def peek(self, expr):
         """What a name or a query in executed code means now, for hovering it:

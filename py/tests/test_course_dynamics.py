@@ -164,3 +164,67 @@ def test_walk_sample_jumps_after_idle_steps():
     means = [st.mean(v.degree for v in s.ns["sampleGraph"](600, "metropolis", flyback=0, jump=10, seed=i,
                                                             tab=False)[0]) for i in range(100)]
     assert abs(st.mean(means) - 7.584) < 0.1
+
+
+def test_metric_ultrametric_pmfg_noise_and_doubly_stochastic_backbones():
+    s = _s('makeSample("lesmis")')
+    # nx-backbone 1.0.0 (BSD) on the same 254 weighted edges: metric_backbone keeps 163, ultrametric_backbone
+    # 118, planar_maximally_filtered_graph 162, and noise_corrected_filter's nc_pvalue is below .05 for 126
+    s.ns["bestBackbone"](["metric", "ultrametric", "pmfg"], apply=False)
+    count = lambda f: sum(1 for e in s.graph._edges_list() if getattr(e, f))
+    assert [count("backbone_" + m) for m in ("metric", "ultrametric", "pmfg")] == [163, 118, 162]
+    s.run('pathfinder(r=1, name="pf1")')
+    assert all(bool(e.pf1) == bool(e.backbone_metric) for e in s.graph._edges_list())
+    s.ns["bestBackbone"]("noise", alpha=0.05, apply=False)
+    assert count("backbone_noise") == 126 == sum(1 for e in s.graph._edges_list() if e.pvalue_noise < 0.05)
+    rows = s.ns["bestBackbone"]("doubly_stochastic", apply=False).value   # two leaves on one node: no scaling
+    assert "can't be scaled" in rows[0]["error"]
+    # doubly_stochastic_filter on K6 with these weights keeps (0,1) (0,3) (1,4) (2,5) (4,5)
+    s = _s('makeFromEdgeList([(str(i), str(j)) for i in range(6) for j in range(i + 1, 6)])')
+    s.run('for e in g.edges: e.weight = 1 + (int(e.node1.name) * 7 + int(e.node2.name) * 3) % 5')
+    s.ns["bestBackbone"]("doubly_stochastic", apply=False)
+    assert sorted(tuple(sorted((int(e._n1._name), int(e._n2._name)))) for e in s.graph._edges_list()
+                  if e.backbone_doubly_stochastic) == [(0, 1), (0, 3), (1, 4), (2, 5), (4, 5)]
+
+
+def test_lans_ecm_polya_fdr_and_local_sparsifiers():
+    import numpy as np
+    from guess.best import _undirected, end_rank_score, edge_jaccard
+    s = _s('makeSample("lesmis")')
+    # nx-backbone 1.0.0 on the same graph: lans_filter, ecm_filter and polya_filter (a fitted: 0.3397)
+    # give p < .05 for 109, 72 and 12 edges
+    got = []
+    for m in ("lans", "ecm", "polya"):
+        s.ns["bestBackbone"](m, alpha=0.05, apply=False)
+        got.append(sum(1 for e in s.graph._edges_list() if getattr(e, "backbone_" + m)))
+    assert got == [109, 72, 12]
+    s.ns["bestBackbone"]("lans", alpha=0.05, fdr=True, apply=False)
+    assert sum(1 for e in s.graph._edges_list() if e.backbone_lans) < 109
+    assert all(e.pvalue_lans >= 0 for e in s.graph._edges_list())
+    # nx-backbone's local_degree(s=0.3) keeps 34 karate edges and lspar(s=0.5) keeps 61
+    s = _s()
+    nodes, pairs, _w, _m = _undirected(s.graph, None)
+    n = len(nodes)
+    k = np.bincount(pairs.ravel(), minlength=n).astype(float)
+    assert (end_rank_score(n, pairs, k[pairs[:, 1]], k[pairs[:, 0]], floor=True) <= 0.3).sum() == 34
+    j = edge_jaccard(n, pairs)
+    assert (end_rank_score(n, pairs, j, j) < 0.5).sum() == 61
+    rows = s.ns["bestBackbone"](["local_degree", "lspar", "spanning", "disparity"], apply=False).value
+    assert {"local_degree", "lspar"} <= {r["method"] for r in rows if "error" not in r}
+    assert all(0 <= r["reachability"] <= 1 and 0 <= r["degree_ks"] <= 1 for r in rows if "error" not in r)
+
+
+def test_highlight_only_fades_the_rest_and_show_all_ends_it():
+    s = _s()
+    s.run("showOnly(g.nodes[:3])")
+    s.ns["bestBackbone"]("spanning", apply=True)
+    view = s.view
+    kept = {e._id for e in s.graph._edges_list() if e.backbone}
+    assert set(view.emphasis["edges"]) == kept and all(e.visible for e in s.graph._edges_list())
+    assert s.run("highlightOnly(g.nodes[:2], dim=0.3)") and view.emphasis["dim"] == 0.3
+    assert len(view.emphasis["nodes"]) == 2
+    s.run("showAll()")
+    assert view.emphasis is None
+    s.run("highlightOnly(g.nodes[:2])")
+    s.run('makeSample("karate")')                  # a new graph: the old ids mean nothing
+    assert view.emphasis is None
