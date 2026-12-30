@@ -774,8 +774,8 @@ def polya_pvalues(n, pairs, w, a=None):
     return np.minimum(p[:m], p[m:]), a
 
 
-def _reach(n, pairs, nodes):
-    """Among the given nodes: the share of pairs joined by a path, and the number of components."""
+def _roots(n, pairs):
+    """Each node's component, as one of its nodes (union-find: no igraph, which the page loads late)."""
     parent = np.arange(n)
 
     def find(x):
@@ -787,7 +787,12 @@ def _reach(n, pairs, nodes):
         rx, ry = find(x), find(y)
         if rx != ry:
             parent[ry] = rx
-    sizes = np.unique([find(i) for i in np.flatnonzero(nodes)], return_counts=True)[1]
+    return np.array([find(i) for i in range(n)], np.intp)
+
+
+def _reach(n, pairs, nodes):
+    """Among the given nodes: the share of pairs joined by a path, and the number of components."""
+    sizes = np.unique(_roots(n, pairs)[np.flatnonzero(nodes)], return_counts=True)[1]
     L = int(nodes.sum())
     return (float((sizes * (sizes - 1)).sum()) / (L * (L - 1)) if L > 1 else 0.0), len(sizes)
 
@@ -795,7 +800,16 @@ def _reach(n, pairs, nodes):
 def _transitivity(n, pairs):
     if not len(pairs):
         return 0.0
-    t = igr.module().Graph(n, pairs.tolist()).transitivity_undirected()
+    ig = igr.module()
+    if ig is not None:
+        t = ig.Graph(n, pairs.tolist()).transitivity_undirected()
+    else:                                      # in the page before igraph has loaded
+        from .algorithms import _nx
+        nx = _nx()
+        G = nx.Graph()
+        G.add_nodes_from(range(n))
+        G.add_edges_from(map(tuple, pairs.tolist()))
+        t = nx.transitivity(G)
     return 0.0 if t != t else t
 
 
@@ -920,12 +934,20 @@ def backbone_mask(method, n, pairs, w, keep, alpha=None, fdr=False):
     if method == "metric":                     # Simas et al. 2021: no indirect path is shorter, distance 1/w
         if not (w > 0).all():
             raise GuessError("metric: every weight must be above 0 (distance is 1/weight)")
-        G = igr.module().Graph(n, pairs.tolist())
         src = np.unique(a)
-        # shortcut: a row of distances per source node, fine to a few thousand nodes; Dijkstra per edge beyond
-        D = np.array(G.distances(source=src.tolist(), weights=(1 / w).tolist()))
-        row = np.searchsorted(src, a)
-        return 1 / w <= D[row, b] * (1 + 1e-9)
+        ig = igr.module()
+        if ig is not None:
+            # shortcut: a row of distances per source node, fine to a few thousand nodes; Dijkstra per edge beyond
+            D = np.array(ig.Graph(n, pairs.tolist()).distances(source=src.tolist(), weights=(1 / w).tolist()))
+            row = np.searchsorted(src, a)
+            return 1 / w <= D[row, b] * (1 + 1e-9)
+        from .algorithms import _nx                # in the page before igraph has loaded
+        nx = _nx()
+        G = nx.Graph()
+        G.add_nodes_from(range(n))
+        G.add_weighted_edges_from((x, y, 1 / v) for (x, y), v in zip(pairs.tolist(), w.tolist()))
+        dist = {s: nx.single_source_dijkstra_path_length(G, s) for s in src.tolist()}
+        return np.array([1 / v <= dist[x].get(y, np.inf) * (1 + 1e-9) for x, y, v in zip(a.tolist(), b.tolist(), w.tolist())])
     if method == "doubly_stochastic":          # Slater 2009: the highest cut at which each component holds together
         score = doubly_stochastic(n, pairs, w)
         parent = list(range(n))
@@ -1035,7 +1057,7 @@ def backbone_stats(n, pairs, w, mask, base, only=None):
     deg = np.bincount(P.ravel(), minlength=n)
 
     def giant():
-        roots = np.array(igr.module().Graph(n, P.tolist()).connected_components().membership)
+        roots = _roots(n, P)
         return np.bincount(roots[linked]).max() / linked.sum()
     get = {"edges": lambda: mask.mean(), "weight": lambda: W.sum() / w.sum(),
            "nodes": lambda: (deg[linked] > 0).mean(), "giant": giant,

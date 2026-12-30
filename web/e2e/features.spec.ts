@@ -3328,3 +3328,12 @@ test("switching the view again replaces the last view switch's cell", async ({ p
   await links.nth(1).click();                            // clicking rows one after another: one cell
   await expect(cells).toHaveCount(n0 + 5);
 });
+
+test("best charts can be drawn in the console, right after start-up", async ({ page }) => {
+  await boot(page);
+  await run(page, 'makeFromGDF("lesmis.gdf")');
+  await run(page, "plotBest(bestBackbone(apply=false), measures=['weight', 'giant'], inline=true)");
+  const cell = page.locator("#console .cell").last();
+  await expect(cell.locator(".error")).toHaveCount(0);
+  await expect(cell.locator(".vega-embed svg")).toBeVisible();
+});

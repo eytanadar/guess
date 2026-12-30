@@ -92,3 +92,17 @@ def test_best_charts_can_be_drawn_in_the_console():
         assert m.get("inline", False) == ("inline=true" in code), code
     inl = [m for m in s.rec.msgs if m.get("type") == "vega" and m.get("inline")][0]
     assert inl["spec"]["columns"] == 3                 # the console is wider than the dock
+
+
+def test_best_backbone_works_before_igraph_loads():
+    """The page loads igraph in the background: bestBackbone must not need it, and must agree with it."""
+    from guess import igr
+    s = _lesmis()
+    code = "bestBackbone(['metric', 'pathfinder', 'disparity'], apply=false)"
+    with_ig = [{k: v for k, v in r.items() if k != "time"} for r in ev(s, code).value]
+    igr.ENABLED[0] = False
+    try:
+        without = [{k: v for k, v in r.items() if k != "time"} for r in ev(s, code).value]
+    finally:
+        igr.ENABLED[0] = True
+    assert without == with_ig
