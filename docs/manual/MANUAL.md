@@ -4980,7 +4980,7 @@ use(home)
   `bestBackbone("disparity", alpha=0.05)`.
 
   `gallery=true` opens a small picture of each backbone, best first,
-  its edges dark over the gray graph (`bestSample`, `bestSeeds` and
+  its edges in orange over the faded graph (`bestSample`, `bestSeeds` and
   `bestSummary` take it too). `plotBest(t)` draws any bestX table `t` as
   a dot plot, a panel per measure: on weighted graphs each backbone gets
   an orange diamond for a weight cut keeping as many edges, which it
@@ -4991,7 +4991,9 @@ use(home)
   `backboneShuffle()` compares the edges each method keeps from the real
   weights with what it keeps when the weights are shuffled among the same
   edges. A method that keeps as much from shuffled weights is finding
-  noise.
+  noise. All three draw in the dock; `inline=true` draws them in the
+  console under the cell instead, and the ⤢ button on a docked chart
+  opens it larger.
 - `generalizedCore(method, mode)`: k-cores by degree, sum of weights or
   strongest tie, counting in-, out- or all ties. `twoModeCore(kind, k1, k2)`
   is the (k1, k2)-core of a two-mode network.

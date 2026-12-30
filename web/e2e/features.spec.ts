@@ -3335,5 +3335,5 @@ test("best charts can be drawn in the console, right after start-up", async ({ p
   await run(page, "plotBest(bestBackbone(apply=false), measures=['weight', 'giant'], inline=true)");
   const cell = page.locator("#console .cell").last();
   await expect(cell.locator(".error")).toHaveCount(0);
-  await expect(cell.locator(".vega-embed svg")).toBeVisible();
+  await expect(page.locator("#console .inline-chart svg").last()).toBeVisible();
 });
