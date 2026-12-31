@@ -68,6 +68,36 @@ test("work is autosaved and restored on reload", async ({ page }) => {
   await expect(page.locator(".cell").last().locator(".result").last()).toHaveText(/red\s*\['x'\] False/);
 });
 
+test("an autosave from another GUESS version is restored with a note; one it can't read offers a download", async ({ page }) => {
+  const put = (key: string, value: string) => page.evaluate(([k, v]) => new Promise<void>((resolve, reject) => {
+    const req = indexedDB.open("guess", 1);
+    req.onsuccess = () => {
+      const tx = req.result.transaction("kv", "readwrite");
+      tx.objectStore("kv").put(v, k);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    };
+  }), [key, value]);
+  await boot(page);
+  await run(page, "v1.color = red");
+  await page.waitForTimeout(3000);                 // the autosave runs 2 s after a change
+  await put("autosaveVersion", "2.20260101");
+  await page.reload();
+  const out = page.locator(".console-out");
+  await expect(out).toContainText("This session was saved by GUESS 2.20260101", { timeout: 90_000 });
+  await expect(out.locator(".note-action", { hasText: "Start fresh" })).toBeVisible();
+  await page.reload();                             // said once
+  await expect(out).toContainText("Restored your previous session", { timeout: 90_000 });
+  await expect(out).not.toContainText("This session was saved by");
+  await put("autosave", "this is not a GUESS session");
+  await put("autosaveVersion", "2.20260101");
+  await page.reload();
+  await expect(out).toContainText("couldn't be restored by GUESS", { timeout: 90_000 });
+  const [dl] = await Promise.all([page.waitForEvent("download"),
+    out.locator(".note-action", { hasText: "Download the old session" }).click()]);
+  expect(dl.suggestedFilename()).toBe("autosave.guess");
+});
+
 test("the shared-autosave warning sits below a restored console, not above it", async ({ page, context }) => {
   await boot(page);
   await run(page, "v1.color = red");

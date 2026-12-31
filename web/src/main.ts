@@ -936,6 +936,7 @@ function scheduleAutosave() {
     savedRevision = r[0];
     await store.set("autosave", r[1]);
     await store.set("autosaveBy", windowId);
+    await store.set("autosaveVersion", VERSION);
     savedBy = windowId;
   }, 2000);
 }
@@ -5127,6 +5128,25 @@ async function restoreAutosave(): Promise<boolean> {
   if (log) term.restoreLog(log, "The console from your last visit (not run again; the graph, fields and states are restored)");
   const ok = await term.submit(`makeFromSession("autosave.guess")`, { boot: true });
   if (sharedNote) term.moveToEnd(sharedNote);
+  const by = await store.get<string>("autosaveVersion");   // none: saved before versions were kept
+  if (by !== VERSION) {
+    // a newer GUESS may read files differently: a restored graph keeps what the old one made of them
+    const d = term.note(ok
+      ? `This session was saved by ${by ? `GUESS ${by}` : "an earlier GUESS"}; this is ${VERSION}. ` +
+        "The graph is restored as that version read it, so a fix since then won't show until you load the file again. "
+      : `Your saved session (from ${by ? `GUESS ${by}` : "an earlier GUESS"}) couldn't be restored by GUESS ${VERSION}, ` +
+        "so you have the sample graph; the next autosave replaces the old session. ");
+    const action = (label: string, run: () => void) => {
+      const b = d.appendChild(document.createElement("button"));
+      b.type = "button";
+      b.className = "note-action";
+      b.textContent = label;
+      b.onclick = run;
+    };
+    if (!ok) action("Download the old session", () => void download("autosave.guess", new Blob([saved], { type: "text/plain" })));
+    action("Start fresh", () => void freshStart());
+    if (ok) await store.set("autosaveVersion", VERSION);   // said once, not on every reload
+  }
   return ok;
 }
 

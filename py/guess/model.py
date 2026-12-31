@@ -1808,15 +1808,22 @@ class Journal:
     order, each touched field value's previous value (first change only), and
     copies of g.deleted / g.bends if they changed."""
 
-    __slots__ = ("ops", "values", "deleted", "bends")
+    __slots__ = ("ops", "values", "deleted", "bends", "first_node", "first_edge")
 
-    def __init__(self):
+    def __init__(self, graph=None):
         self.ops = []          # ("add"|"rem", elem) | ("field"|"unfield", schema, name, Field)
         self.values = {}       # (id(elem), name) -> (elem, name, old value or _UNSET)
         self.deleted = None
         self.bends = None
+        # ids only grow, so elements numbered from here on were added while this records: undoing
+        # removes them outright, so their field changes needn't be kept (a quarter of a big load's memory)
+        inf = float("inf")
+        self.first_node = graph._next_node_id if graph is not None else inf
+        self.first_edge = graph._next_edge_id if graph is not None else inf
 
     def note(self, elem, name):
+        if elem._id >= (self.first_edge if isinstance(elem, Edge) else self.first_node):
+            return
         key = (id(elem), name)
         if key not in self.values:
             self.values[key] = (elem, name, elem._vals.get(name, _UNSET))
@@ -2235,8 +2242,15 @@ class Graph:
         restored = GSet(annotation="restored")
         self._touch("deleted")
         j = self.journal
+        # both dicts are kept in id order, so the last id is the largest: elements put back after it
+        # need no re-sort (redo re-adds a load one element at a time: sorting each time was quadratic)
+        last_n = next(reversed(self._nodes.values()))._id if self._nodes else -1
+        last_e = next(reversed(self._edges)) if self._edges else -1
+        unsorted = False
         for x in items:
             if isinstance(x, Node) and x._name not in self._nodes and x._g is self:
+                unsorted |= x._id < last_n
+                last_n = max(last_n, x._id)
                 self._nodes[x._name] = x
                 self._node_ids[x._id] = x
                 self._version += 1
@@ -2251,6 +2265,8 @@ class Graph:
         for x in items:
             if (isinstance(x, Edge) and x._id not in self._edges and x._g is self
                     and self._nodes.get(x._n1._name) is x._n1 and self._nodes.get(x._n2._name) is x._n2):
+                unsorted |= x._id < last_e
+                last_e = max(last_e, x._id)
                 self._edges[x._id] = x
                 self._n_directed += x._directed
                 x._n1._inc[x._id] = x
@@ -2263,7 +2279,7 @@ class Graph:
                     j.ops.append(("add", x))
                 restored.append(x)
         # restored elements went in at the end: put them back where they were (ids grow in creation order)
-        if restored:
+        if unsorted:
             self._nodes = dict(sorted(self._nodes.items(), key=lambda kv: kv[1]._id))
             self._edges = dict(sorted(self._edges.items()))
         return restored

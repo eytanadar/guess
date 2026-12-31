@@ -578,7 +578,7 @@ class Session:
             return
         g = self.graph
         before = self._undo_snapshot()
-        outer, g.journal = g.journal, Journal()
+        outer, g.journal = g.journal, Journal(g)
         emit = self.emit
         self.emit = lambda m: emit(m) if m.get("type") in ("chart", "vega", "tiles") else None
         old_out, old_err = sys.stdout, sys.stderr
@@ -723,7 +723,7 @@ class Session:
         fields_before = (set(g.node_schema), set(g.edge_schema), g.source)
         top = self.undo_stack[-1] if self.undo_stack else None
         ns_before = dict(self.ns)
-        g.journal = Journal()
+        g.journal = Journal(g)
         self._history_op = False
         self._recorded = self._pin_selection(source) + source if interactive and not quiet and \
             compiler.as_script(source) is source else source
@@ -976,7 +976,8 @@ class Session:
         mode = getattr(self.view, "edge_color", "original")
         if mode == "original" or journal is None:
             return
-        if any(name == "color" and isinstance(elem, Edge) for elem, name, _old in journal.values.values()):
+        if any(name == "color" and isinstance(elem, Edge) for elem, name, _old in journal.values.values()) or \
+                any(op[0] == "add" and isinstance(op[1], Edge) and "color" in op[1]._vals for op in journal.ops):
             self.emit({"type": "text", "text": f"note: edges are drawn in their nodes' colors (setEdgeColorMode(\"{mode}\")), "
                                                f"so their own color doesn't show; setEdgeColorMode(\"original\") shows it\n"})
 
@@ -1369,8 +1370,9 @@ class Session:
         """Inside size(…), color(…) after >>: that channel's options, and their values."""
         from . import channels
         m = re.match(r"\s*(?:([A-Za-z_]\w*)\s*=(?!=)\s*)?((['\"]?)([\w\-]*))$", arg)
+        cmd = channels.COMMANDS.get(ch) or channels.BY_COMMAND.get(ch)
         if m and m.group(1):
-            vals = self._choices(channels.COMMANDS[ch], m.group(1))
+            vals = self._choices(cmd, m.group(1))
             if vals is not None:
                 q, part = m.group(3) or '"', m.group(4)
                 return {"prefix": m.group(2), "items": [f"{q}{v}{q}" for v in vals if str(v).startswith(part)][:200]}
@@ -1380,7 +1382,14 @@ class Session:
         w = re.match(r"\s*([A-Za-z_]\w*)$", arg)
         if w:
             given = set(re.findall(r"[(,]\s*([A-Za-z_]\w*)\s*=(?!=)", text[text.rfind("("):]))
-            kws = [k + "=" for k in (*channels.OPTIONS[ch], "legend", "title") if k.startswith(w.group(1)) and k not in given]
+            opts = channels.OPTIONS.get(ch)
+            if opts is None:             # hull, border, ...: one command each, so its own settings (bar the field)
+                try:
+                    opts = [k for k, v in list(inspect.signature(self.ns[cmd]).parameters.items())[1:]
+                            if v.kind not in (v.VAR_POSITIONAL, v.VAR_KEYWORD)]
+                except (KeyError, TypeError, ValueError):
+                    opts = []
+            kws = [k + "=" for k in (*opts, "legend", "title") if k.startswith(w.group(1)) and k not in given]
             out["items"] = kws + [i for i in out["items"] if i + "=" not in kws]
         return out
 
@@ -2437,7 +2446,7 @@ class Session:
         an error message."""
         g = self.graph
         before = self._undo_snapshot()
-        outer, g.journal = g.journal, Journal()
+        outer, g.journal = g.journal, Journal(g)
         emit, self.emit = self.emit, (lambda msg: None)
         old_out, old_err = sys.stdout, sys.stderr
         sys.stdout = sys.stderr = io.StringIO()

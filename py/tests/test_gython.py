@@ -323,3 +323,11 @@ def test_completions_find_a_later_word(s):
     assert items.index("layoutStates") < items.index("frLayout")             # names starting with it first
     assert "louvainClusters" in s.completions("clusters")["items"]
     assert "frLayout" not in s.completions("la")["items"]                     # short words: starts only
+
+
+def test_completions_inside_single_command_channels(s):
+    assert s.run("makeSample('karate')\nleidenClusters()")
+    assert "shape=" in s.completions("leiden_class >> hull(sh")["items"]
+    assert '"box"' in s.completions('leiden_class >> hull(shape="b')["items"]
+    s.completions("club >> border(wi")
+    s.completions("club >> label(")

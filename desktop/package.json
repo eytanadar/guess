@@ -1,7 +1,7 @@
 {
   "name": "guess-desktop",
   "productName": "GUESS",
-  "version": "2.0.20261229",
+  "version": "2.0.20261230",
   "private": true,
   "license": "MIT",
   "description": "GUESS, the graph exploration system, as a desktop app",
@@ -54,11 +54,11 @@
     "nsis": {
       "artifactName": "GUESS-Setup-${version}.${ext}"
     },
-    "buildVersion": "2.0.2026.1229"
+    "buildVersion": "2.0.2026.1230"
   },
   "devDependencies": {
     "electron": "45.7.0",
     "electron-builder": "26.18.0"
   },
-  "shortVersionWindows": "2.0.2026.1229"
+  "shortVersionWindows": "2.0.2026.1230"
 }
