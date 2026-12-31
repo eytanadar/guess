@@ -3062,7 +3062,7 @@ test("an uploaded file without positions is laid out; a large one gets a link th
   const link = page.locator(".cell").last().locator(".run-link", { hasText: "lay it out" });
   await expect(link).toBeVisible();
   await link.click();
-  await expect(page.locator(".cell").last()).toContainText("drlLayout()");
+  await expect(page.locator(".cell").last()).toContainText("forceAtlasGLayout()");
   await expect(page.locator(".cell").last()).not.toHaveClass(/running/);
   await run(page, "from guess.model import unplaced\nprint(unplaced(g))");
   await expect(page.locator(".cell").last()).toContainText("False");

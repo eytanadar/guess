@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { boot, lastError, run } from "./helpers";
 
@@ -85,4 +87,49 @@ test("openOrdLayout runs in the WebAssembly kernel", async ({ page }) => {
   expect(await lastError(page)).toBeNull();
   await expect(page.locator(".cell").last()).toContainText("spread True");
   await expect(page.locator(".cell").last()).not.toContainText("DrL");
+});
+
+// forceAtlasGLayout's forces (py/guess/kernel/fa2g_kernel.c, in the same .wasm): the same bytes as
+// the native library for the same graph, start and seed (LinLog and the overlap pass included)
+test("forceAtlasGLayout runs in the WebAssembly kernel like the native one", async ({ page }) => {
+  const code = "import hashlib, numpy as np, guess.forceatlasg as F\n"
+    + "n = 80\np = np.array(sorted({(min(i, j), max(i, j)) for i in range(n) for j in ((i + 1) % n, i * 7 % n) if i != j}))\n"
+    + "m = 1.0 + np.bincount(p.reshape(-1), minlength=n)\nxy = np.stack([np.arange(n) % 9, np.arange(n) // 9], 1) * 3.0\n"
+    + "o = dict(scaling=2.0, gravity=1.0, strong=0.0, linlog=1.0, jitter=1.0, iterations=80, dissuade=0.0)\n"
+    + "a = F.force(F.backend(), n, p, np.ones(len(p)), m, xy, F._params(o), 7)\n"
+    + "b = F.force(F.backend(), n, p, np.ones(len(p)), m, a, F._params(o, 40), 7, radius=np.full(n, .5))\n"
+    + "print('fa2g', hashlib.sha1(b.tobytes()).hexdigest()[:16])";
+  const py = join(import.meta.dirname, "..", "..", "py");
+  const native = execFileSync(join(py, ".venv", "bin", "python"), ["-c", code], { cwd: py, env: { ...process.env, PYTHONPATH: py } })
+    .toString().trim();
+  expect(native).toMatch(/^fa2g [0-9a-f]{16}$/);
+  await boot(page);
+  await expect.poll(async () => {
+    await run(page, "import guess.forceatlasg as F\nprint('fa2g', F.backend() is not None)");
+    return page.locator(".cell").last().textContent();
+  }, { timeout: 60_000 }).toContain("fa2g True");
+  await run(page, code);
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText(native);
+  await run(page, "makeSample('karate')\nforceAtlasGLayout(seed=2)\nxs = [n.x for n in g.nodes]\nprint('spread', max(xs) - min(xs) > 50)");
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText("spread True");
+  await expect(page.locator(".cell").last()).not.toContainText("forceAtlas2Layout lays");
+  // the time for a 6,000-node graph of 60 clusters, here and in native Python (logged; the
+  // .wasm runs one thread, the native library up to 8)
+  const big = "import numpy as np, os, tempfile, time\nr = np.random.default_rng(1)\n"
+    + "a = np.r_[np.repeat(np.arange(6000), 3), r.integers(0, 6000, 1500)]\n"
+    + "b = np.r_[np.repeat(np.arange(6000) // 100 * 100, 3) + r.integers(0, 100, 18000), r.integers(0, 6000, 1500)]\n"
+    + "f = os.path.join(tempfile.mkdtemp(), 'fa2g6k.txt')\n"
+    + "open(f, 'w').write(''.join(f'{x} {y}\\n' for x, y in zip(a, b) if x != y))\n"
+    + "makeFromEdgeList(f)\nt = time.perf_counter()\nforceAtlasGLayout()\n"
+    + "print('fa2g6k', len(g.nodes), round(time.perf_counter() - t, 2))";
+  const nativeBig = execFileSync(join(py, ".venv", "bin", "python"), ["-c",
+    "from guess.session import Session\nout = []\ns = Session(lambda m: out.append(m.get('text', '')) if m.get('type') == 'text' else None)\n"
+    + `s.run(${JSON.stringify(big)})\nprint(''.join(out).strip())`], { cwd: py, env: { ...process.env, PYTHONPATH: py } })
+    .toString().trim();
+  await run(page, big);
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText("fa2g6k");
+  console.log(`forceAtlasGLayout, 6,000 nodes: page ${(await page.locator(".cell").last().textContent())?.match(/fa2g6k \d+ ([\d.]+)/)?.[1]} s, native ${nativeBig.match(/fa2g6k \d+ ([\d.]+)/)?.[1]} s`);
 });

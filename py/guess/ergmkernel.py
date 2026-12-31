@@ -19,7 +19,8 @@ from .model import progress
 
 SRC = Path(__file__).parent / "kernel" / "ergm_kernel.c"
 SRCS = [SRC, SRC.with_name("latent_kernel.c"), SRC.with_name("paths_kernel.c"),
-        SRC.with_name("stats_kernel.c"), SRC.with_name("openord_kernel.c")]   # one library (and one .wasm)
+        SRC.with_name("stats_kernel.c"), SRC.with_name("openord_kernel.c"),
+        SRC.with_name("fa2g_kernel.c")]   # one library (and one .wasm)
 CACHE_DIR = None          # the shared library's folder (None: the user's cache); tests may set it
 CHUNK = 100_000           # toggles per call: the time limit and interrupts are checked between calls
 _BACKEND = [None]         # the loaded backend, or False once CPython couldn't build one

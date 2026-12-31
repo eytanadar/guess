@@ -1464,6 +1464,7 @@ stopLayout()
 | `randomLayout()`, `randomLayout(smooth=3)` | random positions; smooth= then pulls each node toward its neighbors a few times (quick, much shorter edges) |
 | `drlLayout()`, `lglLayout()`, `umapLayout()` | for large graphs (igraph, section 7.9): DrL (tens of thousands of nodes, clusters well apart), LGL (grown from a root), UMAP (tight islands) |
 | `openOrdLayout(edgeCut=0.8)` | OpenOrd, DrL's successor, compiled into GUESS: two to three times faster than `drlLayout()` on 40,000 nodes, with a sixth of the memory. `edgeCut=` from 0 to 1 sets how far apart clusters pull; `multilevel=true` merges clusters, lays out the smaller graph, then spreads them back out. Pieces of the graph are packed side by side |
+| `forceAtlasGLayout()` | ForceAtlas for GUESS: ForceAtlas2's forces, compiled, on a multilevel scheme (merge neighbours down to a few hundred nodes, lay that out from a pivot-MDS sketch, spread back out). Tens of thousands of nodes in seconds, with evener spacing and fewer crossings than `forceAtlas2Layout()`; a last pass pushes overlapping nodes apart (`preventOverlap=false` skips it). `linLog=true` for tighter, further-apart clusters; `stress=1` evens out edge lengths a little more. Takes ForceAtlas2's `dissuadeHubs=`, `edgeWeightInfluence=` and `gravitySources=`, and `continuous=true` keeps it running between cells. Pieces of the graph are packed side by side |
 | `dhLayout()` | Davidson–Harel: even spacing, few crossings; small graphs |
 | `dotLayout(rankdir="TB", clusters=None)` | Graphviz dot: layers with few crossings, long edges routed around nodes; `clusters=dept` keeps groups together |
 | `neatoLayout()` | Graphviz neato (stress majorization): distances on screen follow distances in the graph; the best quality up to a few thousand nodes |
@@ -1531,9 +1532,12 @@ scaling and turning. Neither is scored, but give `displacement` a weight to
 prefer layouts that keep the shape of the drawing you have. Crossings
 and overlaps count on a log scale, so one hopeless layout doesn't make the
 rest look alike. By default `bestLayout` tries one quick layout from each
-family: `forceAtlas2Layout(linLog=true)` (energy), `frLayout` (spring),
+family: `forceAtlasGLayout` (spring), `forceAtlas2Layout(linLog=true)` (energy),
 `kkLayout` (stress), `lglLayout` (multilevel) and `motifLayout` (structure
-first). *Layout → Choose the best layout…* offers the rest, grouped by family,
+first). Above 2,000 nodes it tries layouts made for large graphs instead:
+`forceAtlasGLayout`, `frLayout`, `openOrdLayout` and
+`openOrdLayout(multilevel=true)`, plus `forceAtlas2Layout(linLog=true)` up to
+20,000 nodes. *Layout → Choose the best layout…* offers the rest, grouped by family,
 and Analyze and File have the same kind of dialog for `bestClusters`, `bestBackbone`,
 `bestModel`, `bestLinks`, `bestEmbedding`, `bestSummary` and `bestAttack` (View has
 one for `bestBundling`). Edges count as straight lines between node

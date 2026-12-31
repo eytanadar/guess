@@ -728,3 +728,15 @@ def test_snapshot_pairs_int32_indices_past_46k_nodes():
     s.src = np.array([99_999, 5, 70_000, 99_998], np.int32)
     s.dst = np.array([99_998, 99_999, 99_999, 99_999], np.int32)
     assert s.pairs.tolist() == [[5, 99_999], [70_000, 99_999], [99_998, 99_999]]
+
+
+def test_pivot_mds_keeps_a_near_clique_in_view():
+    from types import SimpleNamespace
+    from guess.layouts import _pivot_mds
+    from guess.forceatlasg import _csr
+    n = 20
+    pairs = np.array([(i, j) for i in range(n) for j in range(i + 1, n)])[1:]   # K20 less one edge
+    snap = SimpleNamespace(n=n, pairs=pairs, degree=np.bincount(pairs.reshape(-1), minlength=n))
+    off, adj = _csr(n, pairs, np.zeros(len(pairs)))[:2]
+    snap.csr = off.astype(np.intp), adj.astype(np.intp)
+    assert np.abs(_pivot_mds(snap, None)).max() < 1e4    # was 1e18

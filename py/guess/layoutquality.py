@@ -27,14 +27,28 @@ LAYOUT_FAMILIES = [
                "bigAngleLayout()"]),
     ("Stress and embeddings", ["kkLayout()", "sgdLayout()", "neatoLayout()", "mdsLayout()", "pivotMDSLayout()",
                                "spectralLayout()", "umapLayout()", "ricciLayout()", "backboneLayout()"]),
-    ("Large graphs", ["openOrdLayout()", "drlLayout()", "lglLayout()", "sfdpLayout()"]),
+    ("Large graphs", ["forceAtlasGLayout()", "openOrdLayout()", "drlLayout()", "lglLayout()", "sfdpLayout()"]),
     ("Circles and structure", ["circleLayout()", "circoLayout()", "lombardiLayout()", "tutteLayout()",
                                "motifLayout()", "hairballLayout()", "randomLayout()"]),
     ("Layers and trees", ["sugiyamaLayout()", "dotLayout()", "elkLayout()", "dagLayout()", "treeLayout()",
                           "bubbleTreeLayout()"]),
 ]
-# one per family, each quick: picked by rank over ten graphs of 15 to 600 nodes (MDS and circle came last)
-DEFAULT_LAYOUTS = ["forceAtlas2Layout(linLog=true)", "frLayout()", "kkLayout()", "lglLayout()", "motifLayout()"]
+# one per family, each quick: picked by rank over twelve graphs of 15 to 2,000 nodes (bench-graphs/run_small.py,
+# 2026-12-30): forceAtlasG ranked first (mean 2.6 of 9), frLayout 6.1
+DEFAULT_LAYOUTS = ["forceAtlasGLayout()", "forceAtlas2Layout(linLog=true)", "kkLayout()", "lglLayout()", "motifLayout()"]
+# bigger graphs, by mean rank over eight graphs of 5k to 53k nodes (bench-graphs/, 2026-12-30): kk and motif
+# need all distances and fCoSE stalls on pieces of a few thousand nodes; ForceAtlas2 passed 10 minutes at 53k;
+# DrL lost to OpenOrd on every graph
+MID_LAYOUTS = ["forceAtlasGLayout()", "frLayout()", "openOrdLayout()", "openOrdLayout(multilevel=true)",
+               "forceAtlas2Layout(linLog=true)"]
+LARGE_LAYOUTS = MID_LAYOUTS[:4]
+MID_NODES, LARGE_NODES = 2000, 20000
+
+
+def default_layouts(gr):
+    """What bestLayout() tries when no layouts are named: depends on the graph's size."""
+    n = len(gr.nodes)
+    return DEFAULT_LAYOUTS if n <= MID_NODES else MID_LAYOUTS if n <= LARGE_NODES else LARGE_LAYOUTS
 STRESS_SOURCES = 100   # BFS sources sampled for stress on big graphs
 # fields no layout reads: changing them keeps bestLayout's cached runs
 _STYLE_ONLY = {"x", "y", "color", "strokecolor", "strokewidth", "labelcolor", "style", "image",
@@ -121,7 +135,7 @@ def _overlaps(c, r):
         d = np.hypot(*(c[rows, None, :] - c[None, :, :]).transpose(2, 0, 1))
         hit = (d < (r[rows, None] + r[None, :]) * 0.999) & (cols[None, :] > rows[:, None])
         count += int(hit.sum())
-    return round(count * scale)
+    return count
 
 
 def _stress(c, E, n):
@@ -428,10 +442,13 @@ def install(session):
             layouts  a list of layouts to try: commands, e.g. [kkLayout,
                      frLayout, lglLayout], or calls with options in quotes,
                      e.g. "forceAtlas2Layout(linLog=true)", "circleLayout(dept)"
-                     (the two can be mixed); default: one quick layout from
-                     each family: forceAtlas2Layout(linLog=true) (energy),
-                     frLayout (spring), kkLayout (stress), lglLayout
-                     (multilevel) and motifLayout (structure first)
+                     (the two can be mixed); default: up to 2,000 nodes, one
+                     quick layout from each family: forceAtlasGLayout (spring),
+                     forceAtlas2Layout(linLog=true) (energy), kkLayout (stress), lglLayout
+                     (multilevel) and motifLayout (structure first); above
+                     that, forceAtlasGLayout, frLayout, openOrdLayout and
+                     openOrdLayout(multilevel=true), plus
+                     forceAtlas2Layout(linLog=true) up to 20,000 nodes
             weights  how much each measure counts, e.g. {"crossings": 3,
                      "overlaps": 0} (the others keep their defaults: 1, and 0
                      for edgeOrthogonality), or a measure's name to rank by
@@ -467,7 +484,7 @@ def install(session):
         setting.
 
         Example: bestLayout(weights={"crossings": 3})"""
-        cands = DEFAULT_LAYOUTS if layouts is None else [layouts] if isinstance(layouts, str) else list(layouts)
+        cands = default_layouts(session.graph) if layouts is None else [layouts] if isinstance(layouts, str) else list(layouts)
         if not cands:
             raise GuessError("bestLayout needs at least one layout")
         from .best import weights_for

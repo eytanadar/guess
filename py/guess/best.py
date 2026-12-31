@@ -357,10 +357,11 @@ def menu_choices(session, cmd):
     """The dialog of a "Choose the best …" menu item for cmd: its title, note, the candidates in groups, and
     the command's own defaults (ticked; choosing exactly those runs cmd() plainly)."""
     from .attacks import ATTACKS
-    from .layoutquality import DEFAULT_LAYOUTS, LAYOUT_FAMILIES
+    from .layoutquality import LAYOUT_FAMILIES, default_layouts
     from .measures import METHODS
     if cmd == "bestLayout":
-        return {"title": "Pick the best layout", "ok": "Try them", "groups": LAYOUT_FAMILIES, "default": DEFAULT_LAYOUTS,
+        return {"title": "Pick the best layout", "ok": "Try them", "groups": LAYOUT_FAMILIES,
+                "default": default_layouts(session.graph),
                 "note": "Each layout you tick runs from the current positions, is scored on crossings, overlaps, "
                         "stress, edge lengths and angles, and the best one is kept (undo goes back). Slow layouts "
                         "make this slow on big graphs."}

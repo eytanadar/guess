@@ -203,6 +203,8 @@ class Session:
         stresslayouts.install(self)
         from . import openord
         openord.install(self)
+        from . import forceatlasg
+        forceatlasg.install(self)
         from . import densitymap
         densitymap.install(self)
         from . import netstats
@@ -810,8 +812,8 @@ class Session:
             else:
                 self._run("randomLayout(smooth=3)", False, "<auto layout>")
                 self.say("the new graph had no positions: placed at random, pulled toward neighbors; ",
-                         run_link("lay it out", "drlLayout()"),
-                         " (DrL, made for large graphs), or pick one from the Layout menu")
+                         run_link("lay it out", "forceAtlasGLayout()"),
+                         " (ForceAtlas G, made for large graphs), or pick one from the Layout menu")
         finally:
             sys.stdout = old
 

@@ -9,7 +9,7 @@ Commands can be called without parentheses when they take no arguments
 
 ## Contents
 
-- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (524)
+- [Graph structure, loading and saving, mapping, view](#graph-structure-loading-and-saving-mapping-view) (525)
 - [Undo, redo, history and logging](#undo-redo-history-and-logging) (6)
 - [Statistics, communities, filters and paths](#statistics-communities-filters-and-paths) (32)
 - [Clustering and generators](#clustering-and-generators) (12)
@@ -679,7 +679,7 @@ it. The whole search is one undo step.
 
 **Arguments**
 
-- `layouts`: a list of layouts to try: commands, e.g. [kkLayout, frLayout, lglLayout], or calls with options in quotes, e.g. "forceAtlas2Layout(linLog=true)", "circleLayout(dept)" (the two can be mixed); default: one quick layout from each family: forceAtlas2Layout(linLog=true) (energy), frLayout (spring), kkLayout (stress), lglLayout (multilevel) and motifLayout (structure first)
+- `layouts`: a list of layouts to try: commands, e.g. [kkLayout, frLayout, lglLayout], or calls with options in quotes, e.g. "forceAtlas2Layout(linLog=true)", "circleLayout(dept)" (the two can be mixed); default: up to 2,000 nodes, one quick layout from each family: forceAtlasGLayout (spring), forceAtlas2Layout(linLog=true) (energy), kkLayout (stress), lglLayout (multilevel) and motifLayout (structure first); above that, forceAtlasGLayout, frLayout, openOrdLayout and openOrdLayout(multilevel=true), plus forceAtlas2Layout(linLog=true) up to 20,000 nodes
 - `weights`: how much each measure counts, e.g. {"crossings": 3, "overlaps": 0} (the others keep their defaults: 1, and 0 for edgeOrthogonality), or a measure's name to rank by that alone, e.g. "stress"
 - `apply`: false only compares: the graph stays as it was
 - `tries`: runs each layout that many times, the first from the current positions and the others from random ones, and keeps its best run
@@ -3491,6 +3491,36 @@ noverlapLayout(), neighborhoods and relative positions change less.
 **Arguments**
 
 - `margin`: the gap left between nodes that overlapped
+
+### `forceAtlasGLayout(linLog=False, scaling=None, gravity=1.0, strongGravity=False, iterations=None, multilevel=True, stress=0.0, preventOverlap=True, dissuadeHubs=False, edgeWeightInfluence=1.0, gravitySources=None, continuous=False, seed=0)`
+
+ForceAtlas for GUESS: ForceAtlas2's forces on a multilevel scheme,
+for large graphs (tens of thousands of nodes in seconds). Each
+connected piece is laid out on its own, starting from a pivot-MDS
+sketch of a coarsened graph, and the pieces are packed side by side.
+
+**Arguments**
+
+- `linLog`: true draws clusters tighter and further apart (fewer crossings, less even spacing); default false
+- `scaling`: repulsion strength (default 2, or 10 under 100 nodes)
+- `gravity`: pull toward each piece's center (default 1)
+- `strongGravity`: true makes gravity grow with distance
+- `iterations`: most steps at each level (default 500); it stops sooner once nodes settle
+- `multilevel`: false lays out the whole graph at once from the pivot-MDS sketch (slower on large graphs)
+- `stress`: above 0 also pulls nodes toward distances in hops from 100 spread-out nodes, evening out edge lengths (try 1)
+- `preventOverlap`: true (default) ends with a pass that pushes overlapping nodes apart (ForceAtlas2's adjust sizes)
+- `dissuadeHubs`: true pulls hubs less toward their neighbors, so they go to the periphery (authorities central)
+- `edgeWeightInfluence`: 0 ignores weights, 1 (default) uses them, more than 1 exaggerates them
+- `gravitySources`: nodes that act as extra centers of gravity: every node is pulled toward the nearest of them (in hops) instead of the center (MultiGravity ForceAtlas2)
+- `continuous`: true keeps it running between cells from where the nodes are, in one level (stopLayout() or Esc ends it): drag nodes or change the graph and it carries on from there
+- `seed`: any number repeats the layout; None varies it
+
+Pinned nodes (fixed = true) stay where they are and the others are laid
+out around them from where they are, in one level; the layout then keeps
+your coordinates (no packing of pieces).
+
+Example: forceAtlasGLayout(linLog=true, stress=1)
+Example: forceAtlasGLayout(gravitySources=[v1, v2], dissuadeHubs=true)
 
 ### `freeMemory()`
 
@@ -6603,7 +6633,7 @@ oneSidedLinks("one-way", cost=0.5, steps=500)
 - `seed`: random seed for whose turn it is and for ties
 - `show`: true prints the summary
 
-### `openOrdLayout(edgeCut=0.8, seed=0, multilevel=False, iterations=None)`
+### `openOrdLayout(edgeCut=0.8, seed=0, multilevel=False, iterations=None, temperature=None, attraction=None, damping=None, threads=1)`
 
 OpenOrd's layout for large graphs (DrL's successor): five rounds of
 simulated annealing over a density grid that pull clusters together and
@@ -6616,8 +6646,17 @@ The graph's pieces are packed side by side afterward.
 - `seed`: any number repeats the layout; None varies it
 - `multilevel`: true runs OpenOrd's multilevel scheme: lay out, merge clusters into nodes, lay out that smaller graph, then spread each cluster back out and polish; a number gives how many times to merge (true is 1). Slower, with cleaner clusters on big graphs
 - `iterations`: a dict of stage names (liquid, expansion, cooldown, crunch, simmer) to iteration counts, overriding OpenOrd's 200, 200, 200, 50 and 100
+- `temperature`: a dict of stage names to how far nodes jump at random when the stage starts (OpenOrd: 2000, 2000, 2000, 250, 250; expansion and simmer cool it as they go)
+- `attraction`: a dict of stage names to how hard edges pull (OpenOrd: 10, 10, 1, 1, .5)
+- `damping`: a dict of stage names to how far a node moves toward its neighbors' center each round, 0 to 1 (OpenOrd: 1, 1, .1, .25, 0)
+- `threads`: how many threads move nodes (native Python only; the browser uses one); more than 1 moves nodes in batches, as OpenOrd's parallel version, which gives a slightly different layout than 1, the same for any number above 1
+
+Pinned nodes (fixed = true) stay where they are and the others are laid
+out around them; the layout then keeps your coordinates (no packing of
+pieces), and multilevel is single-level.
 
 Example: openOrdLayout(edgeCut=0.95, multilevel=true)
+Example: openOrdLayout(attraction={"liquid": 20}, threads=8)
 
 ### `openProject(filename)`
 
@@ -12403,6 +12442,9 @@ thousands of nodes in seconds, with clusters pulled well apart.
 - `preset`: "default", "coarsen" (more separated clusters), "coarsest", "refine" (polish the current layout) or "final"
 - `seed`: any number repeats the layout; None varies it
 
+DrL can't keep pinned nodes (fixed = true) in place, so with any pinned
+openOrdLayout() (DrL's successor) lays the graph out around them.
+
 Example: drlLayout("coarsen")
 
 ### `eigenvectorClusters(count=None, name='eigen_class', weight=None)`
@@ -13044,7 +13086,7 @@ broken first.
 
 Runs fCoSE (Balci & Dogrusoz 2022, as in Cytoscape.js): a fast spectral
 draft, then the CoSE spring embedder to tidy it. Good all-round quality
-up to a few thousand nodes; for larger graphs use drlLayout(). Pinned (fixed) nodes stay where they are.
+up to a few thousand nodes; for larger graphs use forceAtlasGLayout(). Pinned (fixed) nodes stay where they are.
 Components are packed side by side.
 
 **Arguments**
@@ -17752,7 +17794,7 @@ findPattern([('a','b'), ('b','c'), ('c','a')])
 **Large-graph layout**
 
 ```python
-drlLayout()
+forceAtlasGLayout()
 ```
 
 **Layered drawing (Graphviz)**

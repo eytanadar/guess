@@ -194,3 +194,15 @@ def test_best_layout_doesnt_leave_lombardi_arcs_on_other_layouts():
     assert all(a == 0 for a in ev(s, "[e.arc for e in g.edges]"))
     s.run('bestLayout(["lombardiLayout()"])')                               # lombardi winning keeps its arcs
     assert any(a != 0 for a in ev(s, "[e.arc for e in g.edges]"))
+
+
+def test_default_layouts_depend_on_size():
+    from guess.layoutquality import default_layouts, DEFAULT_LAYOUTS, MID_LAYOUTS, LARGE_LAYOUTS
+
+    class G:
+        def __init__(self, n):
+            self.nodes = range(n)
+    assert default_layouts(G(50)) == DEFAULT_LAYOUTS
+    assert default_layouts(G(5000)) == MID_LAYOUTS
+    assert default_layouts(G(50000)) == LARGE_LAYOUTS
+    assert "kkLayout()" not in MID_LAYOUTS and "forceAtlas2Layout(linLog=true)" not in LARGE_LAYOUTS

@@ -39,7 +39,7 @@ def test_a_large_graph_gets_a_quick_placement_and_a_link(tmp_path):
     assert s.run(f"makeFromCSV({str(f)!r})")
     assert not unplaced(s.graph)                  # randomLayout(smooth=3): quick at any size
     assert "pulled toward neighbors" in repr(out)
-    assert "'r': 'drlLayout()'" in repr(out)
+    assert "'r': 'forceAtlasGLayout()'" in repr(out)
 
 
 def test_generators_that_dont_place_their_nodes_get_the_same():
@@ -53,4 +53,4 @@ def test_generators_that_dont_place_their_nodes_get_the_same():
     s.current_cell = 2
     assert s.run("makeSimpleRandom(1500, 3000)")
     assert not unplaced(s.graph)
-    assert "'r': 'drlLayout()'" in repr(out)
+    assert "'r': 'forceAtlasGLayout()'" in repr(out)

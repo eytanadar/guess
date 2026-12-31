@@ -233,7 +233,7 @@ EXAMPLES = [
         ("Similar nodes", "similarTo(v1).color = red", "jaccard neighbors similarity"),
         ("Likely missing links", "predictLinks(10)", "link prediction adamic adar"),
         ("Find a pattern", "findPattern([('a','b'), ('b','c'), ('c','a')])", "subgraph isomorphism motif triangle"),
-        ("Large-graph layout", "drlLayout()", "igraph drl openord big"),
+        ("Large-graph layout", "forceAtlasGLayout()", "forceatlas drl openord big"),
         ("Layered drawing (Graphviz)", "dotLayout(rankdir='LR')", "dot hierarchy dag graphviz sugiyama"),
         ("Stress layout (Graphviz)", "neatoLayout()", "neato stress majorization graphviz"),
         ("Remove overlaps, keep shape", "prismLayout()", "prism overlap graphviz"),

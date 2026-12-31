@@ -2425,7 +2425,10 @@ def _pivot_mds(snap, rng, pivots=50):
     X = U[:, :2] * S[:2]
     if len(snap.pairs):
         el = np.hypot(*(X[snap.pairs[:, 0]] - X[snap.pairs[:, 1]]).T)
-        med = float(np.median(el[el > 0])) if (el > 0).any() else 1.0
+        # nodes with the same hops to every pivot (a near-clique's) share a spot up to rounding:
+        # their 1e-16 "edges" are not lengths, and scaling by them sent the rest to 1e18
+        real = el > 1e-9 * max(float(np.ptp(X, 0).max()), 1e-300)
+        med = float(np.median(el[real])) if real.any() else 1.0
         X *= 50.0 / med
     return X
 
@@ -3338,7 +3341,7 @@ def install(session):
                     sampleSize=25, iterations=2500):
         """Runs fCoSE (Balci & Dogrusoz 2022, as in Cytoscape.js): a fast spectral
         draft, then the CoSE spring embedder to tidy it. Good all-round quality
-        up to a few thousand nodes; for larger graphs use drlLayout(). Pinned (fixed) nodes stay where they are.
+        up to a few thousand nodes; for larger graphs use forceAtlasGLayout(). Pinned (fixed) nodes stay where they are.
         Components are packed side by side.
 
         Arguments:
