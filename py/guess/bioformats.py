@@ -1159,7 +1159,7 @@ def install(session):
     def load(filename, reader, label, **kw):
         if not os.path.exists(str(filename)):
             raise GuessError(f"no file named {filename!r}")
-        with open(filename, encoding="utf-8", errors="replace") as fh:
+        with open(filename, encoding="utf-8-sig", errors="replace") as fh:
             text = fh.read()
         g.clear()
         result = reader(g, text, **kw)
@@ -1300,7 +1300,7 @@ def install(session):
         Example: makeFromPDB("1ubq") or makeFromPDB("protein.pdb")"""
         src = str(source)
         if os.path.exists(src):
-            with open(src, encoding="utf-8", errors="replace") as fh:
+            with open(src, encoding="utf-8-sig", errors="replace") as fh:
                 text = fh.read()
             name = os.path.basename(src)
         elif re.fullmatch(r"[0-9][A-Za-z0-9]{3}", src):

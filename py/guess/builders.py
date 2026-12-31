@@ -79,7 +79,7 @@ def fresh_ident(gr, col, value):
 def read_pairs(filename, a=None, b=None, weight=None):
     """(a, b, [(a value, b value, weight)]) from a CSV or TSV with one row per
     pair; a and b default to the first two columns (makeFromTwoMode, addTwoMode)."""
-    with open(filename, encoding="utf-8", errors="replace", newline="") as fh:
+    with open(filename, encoding="utf-8-sig", errors="replace", newline="") as fh:
         sample = fh.read(4096)
         fh.seek(0)
         delim = "\t" if sample.count("\t") > sample.count(",") else ","
@@ -180,7 +180,7 @@ def install(session):
 
         Example: makeFromText("story.txt", {"Holmes": ["Holmes", "Sherlock"],
         "Adler": ["Irene Adler", "Miss Adler", "the woman"]})"""
-        with open(filename, encoding="utf-8", errors="replace") as fh:
+        with open(filename, encoding="utf-8-sig", errors="replace") as fh:
             text = fh.read()
         if window is not None:
             window = int(window)
@@ -296,7 +296,7 @@ def install(session):
             stopwords  extra words to leave out
 
         Example: makeFromSentences("article.txt")"""
-        with open(filename, encoding="utf-8", errors="replace") as fh:
+        with open(filename, encoding="utf-8-sig", errors="replace") as fh:
             units = split_units(fh.read(), by)
         if not units:
             raise GuessError(f"{filename} has no text")
@@ -369,7 +369,7 @@ def install(session):
         Example: makeFromGenealogy("people.csv")"""
         import networkx as nx
         if isinstance(table, str):
-            with open(table, encoding="utf-8", errors="replace", newline="") as fh:
+            with open(table, encoding="utf-8-sig", errors="replace", newline="") as fh:
                 sample = fh.read(4096)
                 fh.seek(0)
                 rows = list(csv.DictReader(fh, delimiter="\t" if sample.count("\t") > sample.count(",") else ","))
@@ -523,7 +523,7 @@ def install(session):
             mutual     true keeps only pairs that are in each other's top count
 
         Example: makeFromSimilarity("profiles.csv")"""
-        with open(filename, encoding="utf-8", errors="replace", newline="") as fh:
+        with open(filename, encoding="utf-8-sig", errors="replace", newline="") as fh:
             sample = fh.read(4096)
             fh.seek(0)
             delim = "\t" if sample.count("\t") > sample.count(",") else ","

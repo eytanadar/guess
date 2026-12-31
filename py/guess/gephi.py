@@ -135,7 +135,7 @@ def _workspaces(data):
         m = re.fullmatch(r"Workspace_(\d+)_graphstore_bytes", name)
         if m:
             k = m.group(1)
-            meta = z.read(f"Workspace_{k}_xml").decode("utf-8", "replace") if f"Workspace_{k}_xml" in z.namelist() else ""
+            meta = z.read(f"Workspace_{k}_xml").decode("utf-8-sig", "replace") if f"Workspace_{k}_xml" in z.namelist() else ""
             title = re.search(r'name="([^"]*)"', meta)
             found.append(('status="open"' not in meta, int(k), title.group(1) if title else f"Workspace {k}", name))
     if not found:

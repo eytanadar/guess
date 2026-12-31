@@ -319,23 +319,25 @@ def load(session, data):
 
 
 def install(session):
-    def saveSession(filename="session.guess"):
+    def saveSession(filename="session.guess", bom=False):
         """Saves the graph, fields, states, hulls, legends and view to a .guess
         file (downloaded by the browser), with the console's cells, notes and
         pictures, shown again (not run) when the file is opened. User
         variables are not saved.
 
         Arguments:
-            filename  the file to write (default session.guess)"""
+            filename  the file to write (default session.guess)
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
         text = json.dumps(serialize(session))
-        _write_and_offer(session, filename, text, ".guess")
+        _write_and_offer(session, filename, text, ".guess", bom=bom)
 
     def makeFromSession(filename):
         """Loads a .guess session file, replacing the current graph.
 
         Arguments:
             filename  the .guess file to read"""
-        with open(filename, encoding="utf-8") as fh:
+        with open(filename, encoding="utf-8-sig") as fh:
             data = json.load(fh)
         load(session, data)
         if isinstance(data.get("console"), list) and data["console"] and os.path.basename(filename) != "autosave.guess":
@@ -345,7 +347,7 @@ def install(session):
         note(f"loaded session {os.path.basename(filename)}: "
               f"{len(session.graph._nodes)} nodes, {len(session.graph._edges)} edges")
 
-    def exportApp(filename="app.guess", script=None):
+    def exportApp(filename="app.guess", script=None, bom=False):
         """Saves a session that opens as an app: with ?app=1 the console is hidden
         and a script runs on load, e.g. to dock panels and set graphevents
         handlers.
@@ -353,20 +355,22 @@ def install(session):
         Arguments:
             filename  the file to write (default app.guess)
             script    the code to run on load: Gython source, or the name of a .py
-                      file (default: none)"""
+                      file (default: none)
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
         if script is not None and os.path.exists(str(script)):
-            with open(script, encoding="utf-8") as fh:
+            with open(script, encoding="utf-8-sig") as fh:
                 script = fh.read()
         text = json.dumps(serialize(session, script=script, app=True))
-        _write_and_offer(session, filename, text, ".guess")
+        _write_and_offer(session, filename, text, ".guess", bom=bom)
 
     for fn in (saveSession, makeFromSession, exportApp):
         session.register_command(fn.__name__, fn)
 
 
-def _write_and_offer(session, filename, text, ext=""):
+def _write_and_offer(session, filename, text, ext="", bom=False):
     from .webexport import _offer_text      # a name ending in .zip gets a zip
-    _offer_text(session, filename, text, ext)
+    _offer_text(session, filename, text, ext, bom)
 
 
 __all__ = ["serialize", "load", "install", "NODE", "EDGE", "Edge"]

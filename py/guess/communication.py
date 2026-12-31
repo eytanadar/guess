@@ -453,7 +453,7 @@ def install(session):
         import os
         if not os.path.isfile(str(filename)):
             raise GuessError(f"no file named {filename!r}")
-        with open(filename, encoding="utf-8", errors="replace") as fh:
+        with open(filename, encoding="utf-8-sig", errors="replace") as fh:
             text = fh.read()
         dialect = "\t" if "\t" in text.split("\n", 1)[0] else ("," if "," in text.split("\n", 1)[0] else None)
         rows = [r for r in (csv.reader(io.StringIO(text), delimiter=dialect) if dialect else

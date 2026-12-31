@@ -182,12 +182,12 @@ class Manager:
         path = os.path.join(self.folder, "extensions.json")
         if not os.path.exists(path):
             return []
-        with open(path, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8-sig") as fh:
             index = json.load(fh)
         out = []
         for r in index:
             try:
-                with open(os.path.join(self.folder, r["filename"]), encoding="utf-8") as fh:
+                with open(os.path.join(self.folder, r["filename"]), encoding="utf-8-sig") as fh:
                     out.append({**r, "source": fh.read()})
             except OSError:
                 self.say(f"extension {r.get('filename')}: its file is missing from {self.folder}")
@@ -354,7 +354,7 @@ def install(session):
         return fn
 
     def _read(filename):
-        with open(filename, encoding="utf-8") as fh:
+        with open(filename, encoding="utf-8-sig") as fh:
             return fh.read()
 
     @cmd

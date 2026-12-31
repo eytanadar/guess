@@ -37,7 +37,7 @@ from .model import DOUBLE, NODE, GSet, GuessError, as_field
 def read_table(filename, id=None, columns=None):  # noqa: A002
     """Rows of a CSV/TSV: (header, rows as dicts, numeric column names). A
     column named id (or id=...) and text columns are not numeric data."""
-    with open(filename, encoding="utf-8", errors="replace", newline="") as fh:
+    with open(filename, encoding="utf-8-sig", errors="replace", newline="") as fh:
         sample = fh.read(4096)
         fh.seek(0)
         delim = "\t" if sample.count("\t") > sample.count(",") else ","

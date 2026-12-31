@@ -166,7 +166,7 @@ def checks(session, save):
                 ns[reopen](name)
                 assert _edges_print(g()) == before, f"{name} came back different"
             else:
-                assert open(name, encoding="utf-8").read().count("\n") > len(g()._edges), f"{name} is short"
+                assert open(name, encoding="utf-8-sig").read().count("\n") > len(g()._edges), f"{name} is short"
 
     def host():
         from . import hostfs
@@ -183,7 +183,7 @@ def checks(session, save):
             failed = hostfs.flush()
             assert not failed, failed
             hostfs._orig["remove"](hostfs._mirror(p))          # read it back from the disk, not the copy
-            assert open(p, encoding="utf-8").read() == text
+            assert open(p, encoding="utf-8-sig").read() == text
             assert os.listdir(folder) == ["naïve name 名.csv"], os.listdir(folder)
             os.remove(p)
         finally:

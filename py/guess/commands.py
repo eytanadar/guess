@@ -88,8 +88,9 @@ def install(session):
     def makeFromVNA(filename, id=None):  # noqa: A002
         """Replace the current graph with a NetDraw VNA
         file: node attributes become node fields, each relation column of the
-        ties an edge field (ties are directed; a row with every relation 0 is no
-        tie), and the node and tie properties (x, y, color, size, shortlabel,
+        ties an edge field (ties are directed, unless every tie has its reverse
+        with the same values: then one undirected edge per pair; a row with every
+        relation 0 is no tie), and the node and tie properties (x, y, color, size, shortlabel,
         active) set positions, colors, sizes, labels and what's visible.
 
         Arguments:
@@ -103,7 +104,8 @@ def install(session):
     @cmd
     def makeFromTLP(filename, id=None):  # noqa: A002
         """Replace the current graph with a Tulip TLP
-        file: its nodes and (directed) edges, labels, positions, colors and sizes
+        file: its nodes and edges (directed, except those exportTLP marked
+        undirected; node names too, from exportTLP's "name" property), labels, positions, colors and sizes
         (viewLabel, viewLayout, viewColor, viewSize), its other properties as
         fields, and each node's subgraph (cluster) in the node field `subgraph`.
 
@@ -285,7 +287,7 @@ def install(session):
         return [_field(f) for f in (fields if isinstance(fields, (list, tuple)) else [fields])]
 
     @cmd
-    def exportPajek(filename=None, partitions=None, vectors=None):
+    def exportPajek(filename=None, partitions=None, vectors=None, bom=False):
         """Write the graph for Pajek: vertices with labels and positions,
         directed edges as *Arcs and undirected ones as *Edges with their
         weights (and time ranges). Offered as a download.
@@ -299,6 +301,8 @@ def install(session):
                         A text field is numbered 1, 2, ... in sorted order
             vectors     number node fields (one, or a list) to write as Pajek
                         vectors in the project
+            bom         true starts the file with a UTF-8 byte-order mark (Excel needs one
+                        to read accented or non-Latin text; default false)
 
         Example: exportPajek("graph.net")
         Example: exportPajek("g.paj", partitions=[cluster], vectors=pagerank)"""
@@ -308,7 +312,7 @@ def install(session):
         if filename is None:
             filename = "graph.paj" if parts or vecs else "graph.net"
         name = os.path.splitext(os.path.basename(filename))[0]
-        _offer(filename, formats.write_pajek(g, parts, vecs, name), ".paj" if parts or vecs else ".net")
+        _offer(filename, formats.write_pajek(g, parts, vecs, name), ".paj" if parts or vecs else ".net", bom=bom)
 
     def _read_text(filename):
         if not os.path.isfile(str(filename)):
@@ -376,7 +380,7 @@ def install(session):
         return GSet(nodes, f.name)
 
     @cmd
-    def exportPartition(field, filename=None):
+    def exportPartition(field, filename=None, bom=False):
         """Write a node field as a Pajek partition, in the vertex order
         exportPajek uses. A text field is numbered 1, 2, ... in sorted order;
         no value is 0. Offered as a download.
@@ -384,23 +388,27 @@ def install(session):
         Arguments:
             field     the node field to write (a field or its name)
             filename  file to write (default: the field's name + .clu)
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)
 
         Example: exportPartition(cluster)"""
         f = _field(field)
-        _offer(filename or f"{f.name}.clu", formats.write_pajek_values(g, f, "partition"), ".clu")
+        _offer(filename or f"{f.name}.clu", formats.write_pajek_values(g, f, "partition"), ".clu", bom=bom)
 
     @cmd
-    def exportVector(field, filename=None):
+    def exportVector(field, filename=None, bom=False):
         """Write a number node field as a Pajek vector, in the vertex order
         exportPajek uses. Offered as a download.
 
         Arguments:
             field     the number node field to write (a field or its name)
             filename  file to write (default: the field's name + .vec)
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)
 
         Example: exportVector(pagerank)"""
         f = _field(field)
-        _offer(filename or f"{f.name}.vec", formats.write_pajek_values(g, f, "vector"), ".vec")
+        _offer(filename or f"{f.name}.vec", formats.write_pajek_values(g, f, "vector"), ".vec", bom=bom)
 
     @cmd
     def makeFromGML(filename, id=None):  # noqa: A002
@@ -483,6 +491,8 @@ def install(session):
     @cmd
     def makeFromDL(filename):
         """Replace the current graph with a UCINET DL file (fullmatrix, edgelist1, nodelist1).
+        Ties are directed, unless every tie has its reverse with the same weight
+        (a symmetric network): then one undirected edge per pair.
 
         Arguments:
             filename  path of the DL file to read"""
@@ -865,44 +875,50 @@ def install(session):
             at += 1 + words[at]
         _load_edges(filename, "GraphDB", ["Source", "Target"], rows, directed, [str(i) for i in range(n)])
 
-    def _offer(filename, text, ext=""):
+    def _offer(filename, text, ext="", bom=False):
         from .webexport import _offer_text      # a name ending in .zip gets a zip
-        _offer_text(session, filename, text, ext)
+        _offer_text(session, filename, text, ext, bom)
 
     @cmd
-    def exportGEXF(filename="graph.gexf"):
+    def exportGEXF(filename="graph.gexf", bom=False):
         """Write the graph as GEXF 1.3 for Gephi (offered as a download).
 
         Arguments:
-            filename  file to write"""
-        _offer(filename, gexf.write_gexf(g), ".gexf")
+            filename  file to write
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
+        _offer(filename, gexf.write_gexf(g), ".gexf", bom=bom)
 
     @cmd
-    def exportCSV(filename="edges.csv", table="edges"):
+    def exportCSV(filename="edges.csv", table="edges", bom=False):
         """Write the edge table (Source, Target, Type, Weight, Label and edge
         fields) or the node table as CSV. Offered as a download.
 
         Arguments:
             filename  file to write
             table     "edges" or "nodes"
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)
 
         Example: exportCSV("nodes.csv", "nodes")"""
         if table not in ("edges", "nodes"):
             raise GuessError('table is "edges" or "nodes"')
-        _offer(filename, gexf.write_csv(g, table), ".csv")
+        _offer(filename, gexf.write_csv(g, table), ".csv", bom=bom)
 
     @cmd
-    def exportGML(filename):
+    def exportGML(filename, bom=False):
         """Write the graph as GML (networkx, igraph, yEd, Cytoscape and Gephi read
         it): fields, positions, colors and sizes. Offered as a download.
 
         Arguments:
-            filename  file to write"""
+            filename  file to write
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
         text = formats.write_gml(g)
-        _offer(filename, text, ".gml")
+        _offer(filename, text, ".gml", bom=bom)
 
     @cmd
-    def exportDOT(filename="graph.dot", clusters="cluster", layout=True):
+    def exportDOT(filename="graph.dot", clusters="cluster", layout=True, bom=False):
         """Write the graph for Graphviz: positions (fixed nodes pinned with !),
         sizes, shapes, colors, labels, hidden elements and every user field.
         makeFromDOT reads it back. Offered as a download.
@@ -913,14 +929,16 @@ def install(session):
                       subgraphs, e.g. "louvain_class"
             layout    false leaves positions out so Graphviz lays the graph
                       out itself
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)
 
         Example: exportDOT("graph.dot", clusters="louvain_class")"""
         from . import dot
         text = dot.write_dot(g, clusters=clusters, layout=layout)
-        _offer(filename, text, ".dot")
+        _offer(filename, text, ".dot", bom=bom)
 
     @cmd
-    def exportTikZ(filename="graph.tex", width=8):
+    def exportTikZ(filename="graph.tex", width=8, bom=False):
         """Write the graph as a TikZ picture for LaTeX, from the node and
         edge fields: positions, sizes, shapes,
         colors, visible labels, line styles, arrows and arcs (hidden elements are
@@ -933,13 +951,15 @@ def install(session):
         Arguments:
             filename  file to write
             width     width of the picture in cm
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)
 
         Example: exportTikZ("fig.tex")"""
         from . import tikz
-        _offer(filename, tikz.write_tikz(g, width=float(width), session=session), ".tex")
+        _offer(filename, tikz.write_tikz(g, width=float(width), session=session), ".tex", bom=bom)
 
     @cmd
-    def exportMermaid(filename="graph.mmd", direction="LR", clusters="cluster"):
+    def exportMermaid(filename="graph.mmd", direction="LR", clusters="cluster", bom=False):
         """Write the graph as a Mermaid flowchart, to paste into Markdown
         (GitHub, GitLab, Notion, Obsidian) or the Mermaid live editor: node
         labels and shapes, directed (-->) and undirected (---) links with
@@ -951,28 +971,34 @@ def install(session):
             filename   file to write
             direction  flow direction: "TB", "BT", "LR" or "RL"
             clusters   name of the node field that groups nodes into subgraphs
+            bom        true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                       read accented or non-Latin text; default false)
 
         Example: exportMermaid("graph.mmd")"""
         from . import mermaid
-        _offer(filename, mermaid.write_mermaid(g, direction=direction, clusters=clusters), ".mmd")
+        _offer(filename, mermaid.write_mermaid(g, direction=direction, clusters=clusters), ".mmd", bom=bom)
 
     @cmd
-    def exportGraphML(filename):
+    def exportGraphML(filename, bom=False):
         """Write the graph as GraphML (offered as a download in the browser).
 
         Arguments:
-            filename  file to write"""
+            filename  file to write
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
         text = formats.write_graphml(g)
-        _offer(filename, text, ".graphml")
+        _offer(filename, text, ".graphml", bom=bom)
 
     @cmd
-    def exportGDF(filename):
+    def exportGDF(filename, bom=False):
         """Write the graph to a GDF file (offered as a download in the browser).
 
         Arguments:
-            filename  file to write"""
+            filename  file to write
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
         text = gdf.write(g)
-        _offer(filename, text, ".gdf")
+        _offer(filename, text, ".gdf", bom=bom)
 
     @cmd
     def execfile(filename):
@@ -981,7 +1007,7 @@ def install(session):
 
         Arguments:
             filename  path of the script to run"""
-        with open(filename, encoding="utf-8") as fh:
+        with open(filename, encoding="utf-8-sig") as fh:
             src = fh.read()
         from . import compiler, extensions
         try:

@@ -141,7 +141,7 @@ _TLP_TYPE = {INT: "int", DOUBLE: "double", BOOL: "bool"}
 def write_tlp(graph):
     nodes = graph._nodes_list()
     num = {n: i for i, n in enumerate(nodes)}
-    edges = list(_both_ways(graph))
+    edges = [(e._n1, e._n2, e) for e in graph._edges_list()]   # once each: "directed" below says which way
     out = ['(tlp "2.3"', f"(nb_nodes {len(nodes)})", f"(nodes 0..{len(nodes) - 1})" if nodes else "(nodes)"]
     out += [f"(edge {k} {num[a]} {num[b]})" for k, (a, b, _e) in enumerate(edges)]
 
@@ -155,6 +155,9 @@ def write_tlp(graph):
     def rgba(c):
         return "({},{},{},{})".format(*colors.parse(c, (100, 149, 237, 255)))
 
+    prop("string", "name", "", [(num[n], n._name) for n in nodes])        # read back as the node names
+    if any(not e._directed for e in graph._edges_list()):   # Tulip's edges all have a direction
+        prop("bool", "directed", "true", (), [(k, "false") for k, (_a, _b, e) in enumerate(edges) if not e._directed])
     prop("string", "viewLabel", "", [(num[n], _label(n)) for n in nodes])
     prop("layout", "viewLayout", "(0,0,0)", [(num[n], f"({n.x / 50:g},{-n.y / 50:g},0)") for n in nodes])
     prop("color", "viewColor", "(0,0,0,255)", [(num[n], rgba(n.color)) for n in nodes],
@@ -296,66 +299,76 @@ def install(session):
         session.register_command(fn.__name__, fn)
         return fn
 
-    def text(filename, body, ext=""):
-        _offer_text(session, filename, body, ext)
+    def text(filename, body, ext="", bom=False):
+        _offer_text(session, filename, body, ext, bom)
         note(f"wrote {os.path.basename(filename)}")
 
     @cmd
-    def exportTGF(filename="graph.tgf"):
+    def exportTGF(filename="graph.tgf", bom=False):
         """Writes the graph as Trivial Graph Format (yEd): node names and labels,
         then edges with their labels. makeFromTGF reads it back (as directed
         edges). Offered as a download.
 
         Arguments:
-            filename  the name to save under (default "graph.tgf")"""
-        text(filename, write_tgf(session.graph), ".tgf")
+            filename  the name to save under (default "graph.tgf")
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
+        text(filename, write_tgf(session.graph), ".tgf", bom=bom)
 
     @cmd
-    def exportSIF(filename="graph.sif"):
+    def exportSIF(filename="graph.sif", bom=False):
         """Writes the graph as Cytoscape's SIF: one line per edge (source,
         interaction, target; the interaction from the edge field `interaction`,
         `relation` or `predicate`, or the label) and each unconnected node on
         its own. Names only: no fields or positions. Offered as a download.
 
         Arguments:
-            filename  the name to save under (default "graph.sif")"""
-        text(filename, write_sif(session.graph), ".sif")
+            filename  the name to save under (default "graph.sif")
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
+        text(filename, write_sif(session.graph), ".sif", bom=bom)
 
     @cmd
-    def exportNNF(filename="graph.nnf", network="graph"):
+    def exportNNF(filename="graph.nnf", network="graph", bom=False):
         """Writes the graph as Cytoscape's nested network format: each edge in its
         network with its interaction. Offered as a download.
 
         Arguments:
             filename  the name to save under (default "graph.nnf")
             network   the network name for unconnected nodes and for edges with
-                      no `network` field value (default "graph")"""
-        text(filename, write_nnf(session.graph, network), ".nnf")
+                      no `network` field value (default "graph")
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
+        text(filename, write_nnf(session.graph, network), ".nnf", bom=bom)
 
     @cmd
-    def exportXGMML(filename="graph.xgmml"):
+    def exportXGMML(filename="graph.xgmml", bom=False):
         """Writes the graph as XGMML (Cytoscape): names, labels, every user field,
         positions, sizes, shapes, colors and edge widths. makeFromXGMML reads it
         back. Offered as a download.
 
         Arguments:
             filename  the name to save under (default "graph.xgmml"); its stem
-                      also becomes the graph's title"""
+                      also becomes the graph's title
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
         title = os.path.splitext(os.path.basename(filename))[0]
-        text(filename, write_xgmml(session.graph, title), ".xgmml")
+        text(filename, write_xgmml(session.graph, title), ".xgmml", bom=bom)
 
     @cmd
-    def exportDL(filename="graph.dl"):
+    def exportDL(filename="graph.dl", bom=False):
         """Writes the graph as UCINET DL (an edge list with weights). UCINET ties
         are directed, so an undirected edge is written both ways. Offered as a
         download.
 
         Arguments:
-            filename  the name to save under (default "graph.dl")"""
-        text(filename, write_dl(session.graph), ".dl")
+            filename  the name to save under (default "graph.dl")
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
+        text(filename, write_dl(session.graph), ".dl", bom=bom)
 
     @cmd
-    def exportVNA(filename="graph.vna"):
+    def exportVNA(filename="graph.vna", bom=False):
         """Writes the graph as NetDraw VNA: node fields, positions, colors, sizes,
         labels and hidden nodes, and ties with their weight and text fields
         (number edge fields are left out: VNA reads a tie's only number as its
@@ -363,18 +376,22 @@ def install(session):
         Offered as a download.
 
         Arguments:
-            filename  the name to save under (default "graph.vna")"""
-        text(filename, write_vna(session.graph), ".vna")
+            filename  the name to save under (default "graph.vna")
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
+        text(filename, write_vna(session.graph), ".vna", bom=bom)
 
     @cmd
-    def exportTLP(filename="graph.tlp"):
+    def exportTLP(filename="graph.tlp", bom=False):
         """Writes the graph as a Tulip TLP file: labels, positions, colors, sizes
         and every user field as properties. Tulip edges are directed, so an
         undirected edge is written both ways. Offered as a download.
 
         Arguments:
-            filename  the name to save under (default "graph.tlp")"""
-        text(filename, write_tlp(session.graph), ".tlp")
+            filename  the name to save under (default "graph.tlp")
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
+        text(filename, write_tlp(session.graph), ".tlp", bom=bom)
 
     def node_field(field):
         if isinstance(field, str):
@@ -384,7 +401,7 @@ def install(session):
         return field
 
     @cmd
-    def exportPermutation(field, filename=None):
+    def exportPermutation(field, filename=None, bom=False):
         """Writes a Pajek permutation: each vertex's place, 1 to n, when the nodes
         are sorted by a field (smallest first), in the vertex order exportPajek
         uses. readPermutation reads it back. Offered as a download.
@@ -393,13 +410,15 @@ def install(session):
             field     the node field to sort by
             filename  the name to save under (default: the field's name plus
                       ".per", e.g. degree.per)
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)
 
         Example: exportPermutation(degree)"""
         f = node_field(field)
-        text(filename or f"{f.name}.per", write_permutation(session.graph, f))
+        text(filename or f"{f.name}.per", write_permutation(session.graph, f), bom=bom)
 
     @cmd
-    def exportCluster(nodes, filename="cluster.cls"):
+    def exportCluster(nodes, filename="cluster.cls", bom=False):
         """Writes a Pajek cluster (.cls): the vertex numbers of some nodes, in the
         vertex order exportPajek uses. readCluster reads it back. Offered as a
         download.
@@ -408,6 +427,8 @@ def install(session):
             nodes     the nodes: a set, a list, or a true/false node field (its
                       true nodes)
             filename  the name to save under (default "cluster.cls")
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)
 
         Example: exportCluster(degree > 3)"""
         g = session.graph
@@ -419,10 +440,10 @@ def install(session):
             members = [n for n in g._nodes_list() if nodes.get(n)]
         else:
             members = [x for x in elements_of(nodes) if isinstance(x, Node)]
-        text(filename, write_cluster(g, members), ".cls")
+        text(filename, write_cluster(g, members), ".cls", bom=bom)
 
     @cmd
-    def exportPajekZip(filename="graph.zip", partitions=None, vectors=None, clusters=None, permutations=None):
+    def exportPajekZip(filename="graph.zip", partitions=None, vectors=None, clusters=None, permutations=None, bom=False):
         """Writes a zip of Pajek files: the network (graph.net), a project with
         everything in it (graph.paj, which Pajek opens in one go), and a file
         per node field. By default every field is written: a partition (.clu)
@@ -437,6 +458,8 @@ def install(session):
             vectors       node field(s) to write as vectors (.vec)
             clusters      true/false node field(s) to write as clusters (.cls)
             permutations  node field(s) to write as permutations (.per)
+            bom           true starts the file with a UTF-8 byte-order mark (Excel needs one
+                          to read accented or non-Latin text; default false)
 
         Example: exportPajekZip("g.zip", partitions=[dept], vectors=pagerank)"""
         g = session.graph
@@ -468,7 +491,7 @@ def install(session):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
             for name, body in files.items():
-                z.writestr(f"{stem}/{name}", body)
+                z.writestr(f"{stem}/{name}", "\ufeff" + body if bom else body)
         _offer_bytes(session, filename, buf.getvalue())
         note(f"wrote {os.path.basename(filename)}: " + ", ".join(files))
 
@@ -485,7 +508,7 @@ def install(session):
         note(f"wrote {os.path.basename(filename)}")
 
     @cmd
-    def exportRDF(filename="graph.nt"):
+    def exportRDF(filename="graph.nt", bom=False):
         """Writes the graph as RDF N-Triples (also valid Turtle): each node is a
         resource (its `uri` field, or urn:guess:node:<name>) with an rdfs:label
         and its fields as typed values; each edge a triple whose property is the
@@ -494,6 +517,8 @@ def install(session):
 
         Arguments:
             filename  the name to save under (default "graph.nt"; "graph.ttl"
-                      works too)"""
-        text(filename, write_rdf(session.graph), ".nt")
+                      works too)
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
+        text(filename, write_rdf(session.graph), ".nt", bom=bom)
 

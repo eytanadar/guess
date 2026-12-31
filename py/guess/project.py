@@ -133,7 +133,7 @@ def install(session):
             script = "# GUESS project: each '# %%' line starts a cell\n" + "".join(
                 f"\n# %%\n{as_script(redact(src)).rstrip()}\n" for src in session.executed if not src.lstrip().startswith(saves))
         elif os.path.isfile(str(script)):
-            with open(str(script), encoding="utf-8") as fh:
+            with open(str(script), encoding="utf-8-sig") as fh:
                 script = fh.read()
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:

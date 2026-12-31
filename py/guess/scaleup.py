@@ -83,7 +83,7 @@ def install(session):
 
     def load(filename, id):  # noqa: A002
         from .builders import _ident
-        with open(filename, encoding="utf-8", errors="replace", newline="") as fh:
+        with open(filename, encoding="utf-8-sig", errors="replace", newline="") as fh:
             sample = fh.read(4096)
             fh.seek(0)
             rows = list(csv.DictReader(fh, delimiter="\t" if sample.count("\t") > sample.count(",") else ","))

@@ -59,7 +59,7 @@ def read_events(gr, events, who="relationalEvents"):
                              "(sender, receiver, time) or a CSV file")
         rows = [(e._n1._name, e._n2._name, f.get(e)) for e in gr._edges_list()]
     elif isinstance(events, str):
-        with open(events, newline="") as fh:
+        with open(events, newline="", encoding="utf-8-sig") as fh:
             rows = [[x.strip() for x in r] for r in csv.reader(fh) if r and any(x.strip() for x in r)]
         if rows and len(rows[0]) > 2 and _num(rows[0][2]) is None and to_time(rows[0][2]) is None:
             rows = rows[1:]                      # a header

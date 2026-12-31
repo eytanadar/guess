@@ -2789,7 +2789,7 @@ goes back to the original (the message names it).
 
 Example: expandLayers(kind)
 
-### `exportCluster(nodes, filename='cluster.cls')`
+### `exportCluster(nodes, filename='cluster.cls', bom=False)`
 
 Writes a Pajek cluster (.cls): the vertex numbers of some nodes, in the
 vertex order exportPajek uses. readCluster reads it back. Offered as a
@@ -2799,10 +2799,11 @@ download.
 
 - `nodes`: the nodes: a set, a list, or a true/false node field (its true nodes)
 - `filename`: the name to save under (default "cluster.cls")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportCluster(degree > 3)
 
-### `exportCSV(filename='edges.csv', table='edges')`
+### `exportCSV(filename='edges.csv', table='edges', bom=False)`
 
 Write the edge table (Source, Target, Type, Weight, Label and edge
 fields) or the node table as CSV. Offered as a download.
@@ -2811,10 +2812,11 @@ fields) or the node table as CSV. Offered as a download.
 
 - `filename`: file to write
 - `table`: "edges" or "nodes"
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportCSV("nodes.csv", "nodes")
 
-### `exportDL(filename='graph.dl')`
+### `exportDL(filename='graph.dl', bom=False)`
 
 Writes the graph as UCINET DL (an edge list with weights). UCINET ties
 are directed, so an undirected edge is written both ways. Offered as a
@@ -2823,8 +2825,9 @@ download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.dl")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportDOT(filename='graph.dot', clusters='cluster', layout=True)`
+### `exportDOT(filename='graph.dot', clusters='cluster', layout=True, bom=False)`
 
 Write the graph for Graphviz: positions (fixed nodes pinned with !),
 sizes, shapes, colors, labels, hidden elements and every user field.
@@ -2835,6 +2838,7 @@ makeFromDOT reads it back. Offered as a download.
 - `filename`: file to write
 - `clusters`: name of the node field that groups nodes into cluster subgraphs, e.g. "louvain_class"
 - `layout`: false leaves positions out so Graphviz lays the graph out itself
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportDOT("graph.dot", clusters="louvain_class")
 
@@ -2849,23 +2853,25 @@ download.
 
 - `filename`: the name to save under (default "graph.xlsx")
 
-### `exportGDF(filename)`
+### `exportGDF(filename, bom=False)`
 
 Write the graph to a GDF file (offered as a download in the browser).
 
 **Arguments**
 
 - `filename`: file to write
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportGEXF(filename='graph.gexf')`
+### `exportGEXF(filename='graph.gexf', bom=False)`
 
 Write the graph as GEXF 1.3 for Gephi (offered as a download).
 
 **Arguments**
 
 - `filename`: file to write
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportGML(filename)`
+### `exportGML(filename, bom=False)`
 
 Write the graph as GML (networkx, igraph, yEd, Cytoscape and Gephi read
 it): fields, positions, colors and sizes. Offered as a download.
@@ -2873,16 +2879,18 @@ it): fields, positions, colors and sizes. Offered as a download.
 **Arguments**
 
 - `filename`: file to write
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportGraphML(filename)`
+### `exportGraphML(filename, bom=False)`
 
 Write the graph as GraphML (offered as a download in the browser).
 
 **Arguments**
 
 - `filename`: file to write
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportMermaid(filename='graph.mmd', direction='LR', clusters='cluster')`
+### `exportMermaid(filename='graph.mmd', direction='LR', clusters='cluster', bom=False)`
 
 Write the graph as a Mermaid flowchart, to paste into Markdown
 (GitHub, GitLab, Notion, Obsidian) or the Mermaid live editor: node
@@ -2896,10 +2904,11 @@ elements are left out. Offered as a download.
 - `filename`: file to write
 - `direction`: flow direction: "TB", "BT", "LR" or "RL"
 - `clusters`: name of the node field that groups nodes into subgraphs
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportMermaid("graph.mmd")
 
-### `exportNNF(filename='graph.nnf', network='graph')`
+### `exportNNF(filename='graph.nnf', network='graph', bom=False)`
 
 Writes the graph as Cytoscape's nested network format: each edge in its
 network with its interaction. Offered as a download.
@@ -2908,8 +2917,9 @@ network with its interaction. Offered as a download.
 
 - `filename`: the name to save under (default "graph.nnf")
 - `network`: the network name for unconnected nodes and for edges with no `network` field value (default "graph")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportPajek(filename=None, partitions=None, vectors=None)`
+### `exportPajek(filename=None, partitions=None, vectors=None, bom=False)`
 
 Write the graph for Pajek: vertices with labels and positions,
 directed edges as *Arcs and undirected ones as *Edges with their
@@ -2920,11 +2930,12 @@ weights (and time ranges). Offered as a download.
 - `filename`: file to write (default: graph.net, or graph.paj when partitions or vectors are given); a name ending in .zip writes a zip of Pajek files (as exportPajekZip)
 - `partitions`: node fields (one, or a list) to write as Pajek partitions; giving any makes a Pajek project (.paj). A text field is numbered 1, 2, ... in sorted order
 - `vectors`: number node fields (one, or a list) to write as Pajek vectors in the project
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportPajek("graph.net")
 Example: exportPajek("g.paj", partitions=[cluster], vectors=pagerank)
 
-### `exportPajekZip(filename='graph.zip', partitions=None, vectors=None, clusters=None, permutations=None)`
+### `exportPajekZip(filename='graph.zip', partitions=None, vectors=None, clusters=None, permutations=None, bom=False)`
 
 Writes a zip of Pajek files: the network (graph.net), a project with
 everything in it (graph.paj, which Pajek opens in one go), and a file
@@ -2941,10 +2952,11 @@ instead. Offered as a download.
 - `vectors`: node field(s) to write as vectors (.vec)
 - `clusters`: true/false node field(s) to write as clusters (.cls)
 - `permutations`: node field(s) to write as permutations (.per)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportPajekZip("g.zip", partitions=[dept], vectors=pagerank)
 
-### `exportPartition(field, filename=None)`
+### `exportPartition(field, filename=None, bom=False)`
 
 Write a node field as a Pajek partition, in the vertex order
 exportPajek uses. A text field is numbered 1, 2, ... in sorted order;
@@ -2954,10 +2966,11 @@ no value is 0. Offered as a download.
 
 - `field`: the node field to write (a field or its name)
 - `filename`: file to write (default: the field's name + .clu)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportPartition(cluster)
 
-### `exportPermutation(field, filename=None)`
+### `exportPermutation(field, filename=None, bom=False)`
 
 Writes a Pajek permutation: each vertex's place, 1 to n, when the nodes
 are sorted by a field (smallest first), in the vertex order exportPajek
@@ -2967,6 +2980,7 @@ uses. readPermutation reads it back. Offered as a download.
 
 - `field`: the node field to sort by
 - `filename`: the name to save under (default: the field's name plus ".per", e.g. degree.per)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportPermutation(degree)
 
@@ -2985,7 +2999,7 @@ match. Offered as a download.
 
 Example: exportProject("study.zip", files=["edges.csv", "helpers.py"])
 
-### `exportRDF(filename='graph.nt')`
+### `exportRDF(filename='graph.nt', bom=False)`
 
 Writes the graph as RDF N-Triples (also valid Turtle): each node is a
 resource (its `uri` field, or urn:guess:node:<name>) with an rdfs:label
@@ -2996,8 +3010,9 @@ makeFromRDF reads it back. Offered as a download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.nt"; "graph.ttl" works too)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportSIF(filename='graph.sif')`
+### `exportSIF(filename='graph.sif', bom=False)`
 
 Writes the graph as Cytoscape's SIF: one line per edge (source,
 interaction, target; the interaction from the edge field `interaction`,
@@ -3007,8 +3022,9 @@ its own. Names only: no fields or positions. Offered as a download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.sif")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportTGF(filename='graph.tgf')`
+### `exportTGF(filename='graph.tgf', bom=False)`
 
 Writes the graph as Trivial Graph Format (yEd): node names and labels,
 then edges with their labels. makeFromTGF reads it back (as directed
@@ -3017,8 +3033,9 @@ edges). Offered as a download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.tgf")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportTikZ(filename='graph.tex', width=8)`
+### `exportTikZ(filename='graph.tex', width=8, bom=False)`
 
 Write the graph as a TikZ picture for LaTeX, from the node and
 edge fields: positions, sizes, shapes,
@@ -3033,10 +3050,11 @@ Offered as a download.
 
 - `filename`: file to write
 - `width`: width of the picture in cm
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportTikZ("fig.tex")
 
-### `exportTLP(filename='graph.tlp')`
+### `exportTLP(filename='graph.tlp', bom=False)`
 
 Writes the graph as a Tulip TLP file: labels, positions, colors, sizes
 and every user field as properties. Tulip edges are directed, so an
@@ -3045,8 +3063,9 @@ undirected edge is written both ways. Offered as a download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.tlp")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportVector(field, filename=None)`
+### `exportVector(field, filename=None, bom=False)`
 
 Write a number node field as a Pajek vector, in the vertex order
 exportPajek uses. Offered as a download.
@@ -3055,10 +3074,11 @@ exportPajek uses. Offered as a download.
 
 - `field`: the number node field to write (a field or its name)
 - `filename`: file to write (default: the field's name + .vec)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportVector(pagerank)
 
-### `exportVNA(filename='graph.vna')`
+### `exportVNA(filename='graph.vna', bom=False)`
 
 Writes the graph as NetDraw VNA: node fields, positions, colors, sizes,
 labels and hidden nodes, and ties with their weight and text fields
@@ -3069,8 +3089,9 @@ Offered as a download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.vna")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportXGMML(filename='graph.xgmml')`
+### `exportXGMML(filename='graph.xgmml', bom=False)`
 
 Writes the graph as XGMML (Cytoscape): names, labels, every user field,
 positions, sizes, shapes, colors and edge widths. makeFromXGMML reads it
@@ -3079,6 +3100,7 @@ back. Offered as a download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.xgmml"); its stem also becomes the graph's title
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 ### `exposureClasses(treated, share=0)`
 
@@ -4858,6 +4880,8 @@ Example: makeFromDIMACS("flow.dimacs")
 ### `makeFromDL(filename)`
 
 Replace the current graph with a UCINET DL file (fullmatrix, edgelist1, nodelist1).
+Ties are directed, unless every tie has its reverse with the same weight
+(a symmetric network): then one undirected edge per pair.
 
 **Arguments**
 
@@ -5367,7 +5391,8 @@ makeFromTimeSeries("runs.csv", day="run", beep="step", method="lasso")
 ### `makeFromTLP(filename, id=None)`
 
 Replace the current graph with a Tulip TLP
-file: its nodes and (directed) edges, labels, positions, colors and sizes
+file: its nodes and edges (directed, except those exportTLP marked
+undirected; node names too, from exportTLP's "name" property), labels, positions, colors and sizes
 (viewLabel, viewLayout, viewColor, viewSize), its other properties as
 fields, and each node's subgraph (cluster) in the node field `subgraph`.
 
@@ -5399,8 +5424,9 @@ Example: makeFromTwoMode("paper-authors.csv", "paper", "author")
 
 Replace the current graph with a NetDraw VNA
 file: node attributes become node fields, each relation column of the
-ties an edge field (ties are directed; a row with every relation 0 is no
-tie), and the node and tie properties (x, y, color, size, shortlabel,
+ties an edge field (ties are directed, unless every tie has its reverse
+with the same values: then one undirected edge per pair; a row with every
+relation 0 is no tie), and the node and tie properties (x, y, color, size, shortlabel,
 active) set positions, colors, sizes, labels and what's visible.
 
 **Arguments**
@@ -8169,7 +8195,7 @@ Example: saomTest(s, transTrip + cycle3)
 saomTest(s, time=true)
 ```
 
-### `saveRuns(runs, filename)`
+### `saveRuns(runs, filename, bom=False)`
 
 Writes simulation runs as a time-series table, one row per step
 of each run: columns run, step and one per node (its name), the
@@ -8183,6 +8209,7 @@ sorted order, which it prints.
 
 - `runs`: a history (from voter, ising, degroot, simulateStates, schelling) or a spread result, or a list of them
 - `filename`: the CSV file to write
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: saveRuns([ising(0.3, seed=s, show=false) for s in range(10)], "spins.csv")
 
@@ -9810,7 +9837,7 @@ Start recording every successful command (save with stopLog()).
 
 redo() re-applies the last command undone with undo().
 
-### `saveHistory(filename='history.py')`
+### `saveHistory(filename='history.py', bom=False)`
 
 Download every command run this session as a script. Each cell
 starts with a `# %%` line: opening the file in GUESS runs it as those
@@ -9819,6 +9846,7 @@ cells again (execfile runs it as one script).
 **Arguments**
 
 - `filename`: name of the script file
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: saveHistory("work.py")
 
@@ -15169,7 +15197,7 @@ Example: writeToNeo4j([pagerank, louvain])
 
 ## Standalone web pages (exportHTML)
 
-### `exportEmbed(filename='graph.json', title=None, hidden=False, fields=True, states=None, sliders=None, script=True)`
+### `exportEmbed(filename='graph.json', title=None, hidden=False, fields=True, states=None, sliders=None, script=True, bom=False)`
 
 Writes the graph for embedding in your own web page: the data as JSON
 and, next to it, guess-view.js. The element does everything
@@ -15184,6 +15212,7 @@ exportHTML's page does, and several can share a page.
 - `states`: a list of states saved with saveState, e.g. [1999, 2000], or true for every saved state: adds a player that animates between them (positions, sizes, colors and which elements are visible)
 - `sliders`: a list of number fields, e.g. ["degree", "weight"]: adds a slider per field that hides nodes or edges below it
 - `script`: false skips writing guess-view.js, when you already have it
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 In the page:
 
@@ -15200,7 +15229,7 @@ the node's name, label and fields, or is null).
 
 Example: exportEmbed("graph.json")
 
-### `exportHTML(filename='graph.html', title=None, hidden=False, fields=True, states=None, sliders=None)`
+### `exportHTML(filename='graph.html', title=None, hidden=False, fields=True, states=None, sliders=None, bom=False)`
 
 Writes the graph as one self-contained web page: open it in any browser, from disk or a web server, with nothing
 else to install. It shows the graph as drawn here (colors, sizes,
@@ -15216,6 +15245,7 @@ and click a legend entry to hide or show that color.
 - `fields`: false leaves the data fields out (a smaller, more private page)
 - `states`: a list of states saved with saveState, e.g. [1999, 2000], or true for every saved state: adds a player that animates between them (positions, sizes, colors and which elements are visible)
 - `sliders`: a list of number fields, e.g. ["degree", "weight"]: adds a slider per field that hides nodes or edges below it
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportHTML("graph.html", sliders=["degree"])
 
@@ -15259,7 +15289,7 @@ disconnectAssistant() disconnects the AI assistant (see connectAssistant).
 
 ## Cytoscape formats: SIF, NNF, Cytoscape.js JSON, CX/CX2, XGMML, .cys sessions
 
-### `exportCYJS(filename='graph.cyjs')`
+### `exportCYJS(filename='graph.cyjs', bom=False)`
 
 Write the graph as Cytoscape.js JSON, which Cytoscape (File → Import
 → Network from File) and Cytoscape.js read: every field as data,
@@ -15269,6 +15299,7 @@ width, height, shape) for a style to map.
 **Arguments**
 
 - `filename`: the file to write
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 ### `makeFromCX(filename, directed=True, id=None)`
 
@@ -15476,7 +15507,7 @@ Example: makeFromSBML("model.xml")
 
 ## Import and export: Excel, RDF, Bluesky, JSON, KML, shapefiles, standalone HTML
 
-### `exportJSON(filename='graph.json', format='graphology')`
+### `exportJSON(filename='graph.json', format='graphology', bom=False)`
 
 Write the graph for sigma.js and graphology (graph.import(data)):
 nodes with label, x, y, size, color and every data field, edges with
@@ -15487,10 +15518,11 @@ Offered as a download.
 
 - `filename`: file to write
 - `format`: "graphology", or "sigma" for the older sigma.js JSON ({nodes: [{id, label, x, y, size, color, attributes}], edges: [...]}) that Gephi's JSON Exporter makes
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportJSON("graph.json")
 
-### `exportKML(filename='graph.kml', lat=None, lon=None)`
+### `exportKML(filename='graph.kml', lat=None, lon=None, bom=False)`
 
 Write the graph for Google Earth and other maps: each node with
 coordinates a placemark (its color, label and fields), each edge
@@ -15502,6 +15534,7 @@ download.
 - `filename`: file to write
 - `lat`: node field holding latitude (default: found by name, latitude or lat)
 - `lon`: node field holding longitude (default: found by name, longitude, lon or lng)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportKML("x.kml", lat="y", lon="x")
 
@@ -16425,7 +16458,7 @@ View(name) puts one of GUESS's own views inside a panel or tab: "table"
 
 ## Sessions and apps
 
-### `exportApp(filename='app.guess', script=None)`
+### `exportApp(filename='app.guess', script=None, bom=False)`
 
 Saves a session that opens as an app: with ?app=1 the console is hidden
 and a script runs on load, e.g. to dock panels and set graphevents
@@ -16435,6 +16468,7 @@ handlers.
 
 - `filename`: the file to write (default app.guess)
 - `script`: the code to run on load: Gython source, or the name of a .py file (default: none)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 ### `makeFromSession(filename)`
 
@@ -16444,7 +16478,7 @@ Loads a .guess session file, replacing the current graph.
 
 - `filename`: the .guess file to read
 
-### `saveSession(filename='session.guess')`
+### `saveSession(filename='session.guess', bom=False)`
 
 Saves the graph, fields, states, hulls, legends and view to a .guess
 file (downloaded by the browser), with the console's cells, notes and
@@ -16454,6 +16488,7 @@ variables are not saved.
 **Arguments**
 
 - `filename`: the file to write (default session.guess)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 ## Checking an install (selfCheck)
 

@@ -62,9 +62,12 @@ def _offer_bytes(session, filename, data, ext=""):
                   "b64": base64.b64encode(data).decode()})
 
 
-def _offer_text(session, filename, text, ext=""):
+def _offer_text(session, filename, text, ext="", bom=False):
     """Write a text file and offer it as a download; a name ending in .zip
-    gets a zip holding the text (see _zipped)."""
+    gets a zip holding the text (see _zipped). bom: start it with a UTF-8
+    byte-order mark (Excel reads a CSV without one in the old Windows encoding)."""
+    if bom and not text.startswith("\ufeff"):
+        text = "\ufeff" + text
     if str(filename).lower().endswith(".zip"):
         return _offer_bytes(session, filename, text.encode("utf-8"), ext)
     with open(filename, "w", encoding="utf-8") as fh:
@@ -448,7 +451,7 @@ def _table_rows(path, sheet=None):
         if not sheets:
             raise GuessError(f"{os.path.basename(path)} has no sheets")
         return sheets[_pick_sheet(sheets, 0 if sheet is None else sheet, path)]
-    with open(path, encoding="utf-8", errors="replace") as fh:
+    with open(path, encoding="utf-8-sig", errors="replace") as fh:
         return gexf._rows(fh.read())
 
 
@@ -915,7 +918,7 @@ def install(session):
         return fn
 
     @cmd
-    def exportJSON(filename="graph.json", format="graphology"):  # noqa: A002
+    def exportJSON(filename="graph.json", format="graphology", bom=False):  # noqa: A002
         """Write the graph for sigma.js and graphology (graph.import(data)):
         nodes with label, x, y, size, color and every data field, edges with
         weight, size, color and fields; hidden elements are marked hidden.
@@ -926,10 +929,12 @@ def install(session):
             format    "graphology", or "sigma" for the older sigma.js JSON
                       ({nodes: [{id, label, x, y, size, color, attributes}],
                       edges: [...]}) that Gephi's JSON Exporter makes
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)
 
         Example: exportJSON("graph.json")"""
         data = to_json(session.graph, format)
-        _offer_text(session, filename, json.dumps(data, indent=1, ensure_ascii=False), ".json")
+        _offer_text(session, filename, json.dumps(data, indent=1, ensure_ascii=False), ".json", bom=bom)
         note(f"wrote {len(data['nodes'])} nodes, {len(data['edges'])} edges to {os.path.basename(filename)}")
 
     @cmd
@@ -946,7 +951,7 @@ def install(session):
                       (default: the JSON node keys)
 
         Example: makeFromJSON("graph.json")"""
-        with open(filename, encoding="utf-8", errors="replace") as fh:
+        with open(filename, encoding="utf-8-sig", errors="replace") as fh:
             text = fh.read()
         session.graph.clear()
         nn, ne = read_json(session.graph, text)
@@ -956,7 +961,7 @@ def install(session):
         note(f"loaded {nn} nodes, {ne} edges from {os.path.basename(filename)} (graphology / sigma.js JSON)")
 
     @cmd
-    def exportKML(filename="graph.kml", lat=None, lon=None):
+    def exportKML(filename="graph.kml", lat=None, lon=None, bom=False):
         """Write the graph for Google Earth and other maps: each node with
         coordinates a placemark (its color, label and fields), each edge
         between two placed nodes a line (its color and width). Offered as a
@@ -968,12 +973,14 @@ def install(session):
                       latitude or lat)
             lon       node field holding longitude (default: found by name,
                       longitude, lon or lng)
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)
 
         Example: exportKML("x.kml", lat="y", lon="x")"""
         g = session.graph
         flat, flon = _geo_fields(g, lat, lon, "exportKML")
         text, nn, ne, missing = to_kml(g, flat, flon)
-        _offer_text(session, filename, text, ".kml")
+        _offer_text(session, filename, text, ".kml", bom=bom)
         note = f" ({missing} nodes without coordinates left out)" if missing else ""
         print(f"wrote {nn} placemarks and {ne} lines to {os.path.basename(filename)}{note}")
 
@@ -1152,7 +1159,7 @@ def install(session):
 
         Example: makeFromRDF("data.ttl")"""
         g = session.graph
-        with open(filename, encoding="utf-8", errors="replace") as fh:
+        with open(filename, encoding="utf-8-sig", errors="replace") as fh:
             text = fh.read()
         fmt = (format or "").lower().lstrip(".")
         if not fmt:

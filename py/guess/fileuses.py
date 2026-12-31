@@ -47,7 +47,7 @@ def uses(session, path):
         return [[m, f"makeFromFile({q}, {m!r})".replace("'", '"')] for m in inside] if len(inside) > 1 else []
     if path.lower().endswith((".gz", ".bz2", ".xz", ".zst")):
         return []
-    with open(path, encoding="utf-8", errors="replace") as fh:
+    with open(path, encoding="utf-8-sig", errors="replace") as fh:
         text = fh.read(262144)
     ext = os.path.splitext(path)[1].lower()
     q = repr(path).replace("'", '"')

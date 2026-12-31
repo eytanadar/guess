@@ -55,7 +55,7 @@ def package_files(target, tests=False):
 
 def _parse(path):
     try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
+        with open(path, encoding="utf-8-sig", errors="replace") as fh:
             src = fh.read()
         return ast.parse(src), src.count("\n") + 1
     except (SyntaxError, ValueError):

@@ -161,7 +161,7 @@ def install(session):
         return page_data(session, visible_only=not hidden, fields=bool(fields), states=states,
                          sliders=sliders, title=title)
 
-    def exportHTML(filename="graph.html", title=None, hidden=False, fields=True, states=None, sliders=None):
+    def exportHTML(filename="graph.html", title=None, hidden=False, fields=True, states=None, sliders=None, bom=False):
         """Writes the graph as one self-contained web page: open it in any browser, from disk or a web server, with nothing
         else to install. It shows the graph as drawn here (colors, sizes,
         shapes, labels, legends, images) and lets the reader pan and zoom,
@@ -180,16 +180,18 @@ def install(session):
                       which elements are visible)
             sliders   a list of number fields, e.g. ["degree", "weight"]: adds
                       a slider per field that hides nodes or edges below it
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)
 
         Example: exportHTML("graph.html", sliders=["degree"])"""
         name = title or getattr(session.graph, "name", None) or "Graph"
         text = render(_data(str(name), hidden, fields, states, sliders), str(name))
-        _write_and_offer(session, str(filename), text, ".html")
+        _write_and_offer(session, str(filename), text, ".html", bom=bom)
         n = sum(1 for _ in session.graph._nodes_list())
         note(f"wrote {filename}: a standalone page of {n} nodes")
 
     def exportEmbed(filename="graph.json", title=None, hidden=False, fields=True, states=None, sliders=None,
-                    script=True):
+                    script=True, bom=False):
         """Writes the graph for embedding in your own web page: the data as JSON
         and, next to it, guess-view.js. The element does everything
         exportHTML's page does, and several can share a page.
@@ -207,6 +209,8 @@ def install(session):
             sliders   a list of number fields, e.g. ["degree", "weight"]: adds
                       a slider per field that hides nodes or edges below it
             script    false skips writing guess-view.js, when you already have it
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)
 
         In the page:
             <script src="guess-view.js"></script>
@@ -219,9 +223,9 @@ def install(session):
 
         Example: exportEmbed("graph.json")"""
         filename = str(filename)
-        _write_and_offer(session, filename, _blob(_data(title, hidden, fields, states, sliders)), ".json")
+        _write_and_offer(session, filename, _blob(_data(title, hidden, fields, states, sliders)), ".json", bom=bom)
         if script:
-            _write_and_offer(session, os.path.join(os.path.dirname(filename), "guess-view.js"), SCRIPT)
+            _write_and_offer(session, os.path.join(os.path.dirname(filename), "guess-view.js"), SCRIPT, bom=bom)
         print(f"wrote {filename}" + (" and guess-view.js" if script else "") + ". In your page:\n"
               f'  <script src="guess-view.js"></script>\n'
               f'  <guess-graph src="{os.path.basename(filename)}" style="height:500px"></guess-graph>')

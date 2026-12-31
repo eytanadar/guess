@@ -240,7 +240,7 @@ def install(session):
     def read(filename):
         if not os.path.isfile(str(filename)):
             raise GuessError(f"no file named {filename!r}")
-        with open(filename, encoding="utf-8", errors="replace") as fh:
+        with open(filename, encoding="utf-8-sig", errors="replace") as fh:
             return fh.read()
 
     def layout():

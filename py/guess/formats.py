@@ -791,6 +791,30 @@ def write_gml(graph):
 # UCINET DL (fullmatrix, edgelist1, nodelist1)
 # --------------------------------------------------------------------------
 
+def _symmetric_to_undirected(graph):
+    """UCINET and NetDraw have only directed ties, and draw an undirected network as a symmetric
+    one: when every tie has its reverse with the same values, keep one undirected edge per pair
+    (so a network written both ways comes back as it was). Returns the edge count."""
+    edges = graph._edges_list()
+    pair = {}
+    for e in edges:
+        if not e._directed or (e._n1._id, e._n2._id) in pair:
+            return len(edges)                          # already mixed, or parallel ties: leave as read
+        pair[(e._n1._id, e._n2._id)] = e
+    if not edges or any(pair.get((e._n2._id, e._n1._id)) is None
+                        or pair[(e._n2._id, e._n1._id)]._vals != e._vals for e in edges):
+        return len(edges)
+    for e in edges:
+        if e._n1._id <= e._n2._id:                     # keep a -> b, drop its b -> a
+            back = pair[(e._n2._id, e._n1._id)]
+            if back is not e:
+                graph.removeEdge(back)
+            object.__setattr__(e, "_directed", False)
+            graph._n_directed -= 1
+    graph._version += 1
+    return len(graph._edges)
+
+
 def read_dl(graph, text):
     m = re.search(r"\bdata\s*:", text, re.I)
     if not text.lstrip().lower().startswith("dl") or not m:
@@ -841,7 +865,7 @@ def read_dl(graph, text):
                 edges += 1
     else:
         raise GuessError(f"unsupported DL format: {fmt}")
-    return n, edges
+    return n, _symmetric_to_undirected(graph)
 
 
 # ---- NetDraw VNA ---------------------------------------------------------------------
@@ -855,8 +879,9 @@ def read_vna(graph, text):
     ID column, then attributes: node fields), *Node properties (x, y, color as
     a Windows BGR number, size, shortlabel, active), *Tie data (from, to, then one
     column per relation: edge fields; a row whose relation values are all 0 is
-    no tie) and *Tie properties (color, size, active). Ties are directed; with one
-    numeric relation its value is also the weight."""
+    no tie) and *Tie properties (color, size, active). Ties are directed, unless
+    every tie has its reverse with the same values (a symmetric network): then one
+    undirected edge per pair. With one numeric relation its value is also the weight."""
     from .gexf import _infer
     sections, cur = {}, None
     for raw in text.splitlines():
@@ -975,7 +1000,7 @@ def read_vna(graph, text):
             e.color = bgr(p["color"])
         if p.get("active", "").lower() == "false":
             e.visible = False
-    return len(graph._nodes), ne
+    return len(graph._nodes), _symmetric_to_undirected(graph)
 
 
 # ---- Tulip TLP ---------------------------------------------------------------------
@@ -1025,7 +1050,9 @@ def _tlp_tuple(v):
 
 
 def read_tlp(graph, text):
-    """Read a Tulip .tlp file; returns (nodes, edges). Nodes and (directed) edges;
+    """Read a Tulip .tlp file; returns (nodes, edges). Nodes and (directed) edges
+    (a bool property "directed" marks undirected edges false; a unique string
+    property "name" names the nodes, as exportTLP writes them);
     viewLabel, viewLayout (positions, y flipped), viewColor and viewSize set the
     label, position, color and size of the nodes (and edges) that give one;
     other properties become fields (bool, int, double/metric, string, others as
@@ -1079,6 +1106,23 @@ def read_tlp(graph, text):
         default = next((x for x in it if isinstance(x, list) and x and x[0] == "default"), None)
         vals = [(x[0], int(x[1]), x[2]) for x in it[4:]
                 if isinstance(x, list) and len(x) >= 3 and x[0] in ("node", "edge")]
+        if pname == "directed" and ptype == "bool":     # GUESS writes undirected edges as false
+            d = default[2] if default and len(default) > 2 else "true"
+            given = {i: v for k, i, v in vals if k == "edge"}
+            for i, e in edges.items():
+                if str(given.get(i, d)).lower() == "false" and e._directed:
+                    object.__setattr__(e, "_directed", False)
+                    graph._n_directed -= 1
+            graph._version += 1
+            continue
+        if pname == "name" and ptype == "string":       # GUESS writes the node names: use them when unique
+            names = {i: v for k, i, v in vals if k == "node" and i in nodes}
+            if len(names) == len(nodes) and len(set(names.values())) == len(names) and all(names.values()):
+                for i in names:                         # two passes: a name may be another node's n<i>
+                    graph.renameNode(nodes[i], f"__tlp_{i}")
+                for i, v in names.items():
+                    graph.renameNode(nodes[i], v)
+                continue
         view = {"viewLabel": "label", "viewLayout": "pos", "viewColor": "color", "viewSize": "size"}.get(pname)
         if view is None and pname.startswith("view"):
             continue                                  # Tulip's other drawing settings (shape, font, ...)

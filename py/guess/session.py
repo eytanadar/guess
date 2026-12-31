@@ -349,20 +349,22 @@ class Session:
             """history() lists every command run this session, in order."""
             self.history()
 
-        def saveHistory(filename="history.py"):
+        def saveHistory(filename="history.py", bom=False):
             """Download every command run this session as a script. Each cell
             starts with a `# %%` line: opening the file in GUESS runs it as those
             cells again (execfile runs it as one script).
 
             Arguments:
                 filename  name of the script file
+                bom       true starts the file with a UTF-8 byte-order mark (Excel needs one
+                          to read accented or non-Latin text; default false)
 
             Example: saveHistory("work.py")"""
             import os
             text = "# GUESS history: each '# %%' line starts a cell\n" + "".join(
                 f"\n# %%\n{compiler.as_script(ai_redact(src)).rstrip()}\n" for src in self.executed)
             from .webexport import _offer_text      # a name ending in .zip gets a zip
-            _offer_text(self, filename, text, ".py")
+            _offer_text(self, filename, text, ".py", bom=bom)
 
         for fn in (undo, redo, history, saveHistory):
             self.register_command(fn.__name__, fn)

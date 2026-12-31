@@ -38,7 +38,7 @@ class _Reader:
         return int(self.array("u8", 1)[0])
 
     def string(self):
-        return self.take(self.u64()).decode("utf-8", "replace")
+        return self.take(self.u64()).decode("utf-8-sig", "replace")
 
 
 def read_gt(graph, data):

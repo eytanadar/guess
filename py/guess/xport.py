@@ -30,7 +30,7 @@ def ibm_to_float(b):
 
 def _text(b):
     try:
-        return b.decode("utf-8").rstrip()
+        return b.decode("utf-8-sig").rstrip()
     except UnicodeDecodeError:
         return b.decode("latin-1").rstrip()
 

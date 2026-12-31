@@ -5900,7 +5900,7 @@ are saved with the session.
 | `figure("fig.pdf", width=3.5, legends="right")` | the whole graph at a printed size for a paper (PDF, SVG, PNG or JPEG, by the ending), legends beside it (below) |
 | `printFigure()` | prints the graph and its legends (*File → Print…*, Cmd+P) |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
-| `exportXGMML("g.xgmml")`, `exportExcel("g.xlsx")`, `exportVNA("g.vna")`, `exportTLP("g.tlp")` | the graph, its fields, positions, colors and sizes, for Cytoscape, Excel, NetDraw and Tulip. NetDraw and Tulip ties are directed, so an undirected edge is written both ways |
+| `exportXGMML("g.xgmml")`, `exportExcel("g.xlsx")`, `exportVNA("g.vna")`, `exportTLP("g.tlp")` | the graph, its fields, positions, colors and sizes, for Cytoscape, Excel, NetDraw and Tulip. NetDraw ties are directed, so an undirected edge is written both ways, and a file where every tie has its reverse reads back undirected; Tulip files keep the names and which edges are undirected |
 | `exportDL("g.dl")`, `exportTGF(...)`, `exportSIF(...)`, `exportNNF(...)` | just the network (names, labels, weights or interactions), for UCINET, yEd and Cytoscape |
 | `exportRDF("g.nt")` | RDF N-Triples (also Turtle): node fields as typed values, edges as triples named by `predicate` or the label |
 | `exportPermutation(degree)`, `exportCluster(degree > 3)` | a Pajek permutation (`.per`) or cluster (`.cls`), alongside `exportPartition` and `exportVector` |

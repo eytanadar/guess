@@ -195,7 +195,7 @@ def k_function(net, e, t, distances, D=None):
 def read_events(events, ex="x", ey="y"):
     """[(x, y)] from a list of pairs, a list of dicts/rows, or a CSV/TSV file with x and y columns."""
     if isinstance(events, str):
-        with open(events, encoding="utf-8", errors="replace", newline="") as fh:
+        with open(events, encoding="utf-8-sig", errors="replace", newline="") as fh:
             sample = fh.read(4096)
             fh.seek(0)
             events = list(csv.DictReader(fh, delimiter="\t" if sample.count("\t") > sample.count(",") else ","))

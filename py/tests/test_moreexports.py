@@ -20,7 +20,7 @@ e2 = addUndirectedEdge(b, c); e2.weight = 1.5; e2.kind = "knows"
 CASES = {"tgf": ("exportTGF", 2, False, False, False), "sif": ("exportSIF", 2, False, False, False),
          "nnf": ("exportNNF", 2, False, False, False), "xgmml": ("exportXGMML", 2, True, True, True),
          "dl": ("exportDL", 3, False, False, True), "vna": ("exportVNA", 3, True, True, True),
-         "tlp": ("exportTLP", 3, True, True, True), "xlsx": ("exportExcel", 2, True, True, True),
+         "tlp": ("exportTLP", 2, True, True, True), "xlsx": ("exportExcel", 2, True, True, True),
          "nt": ("exportRDF", 2, True, False, False)}
 
 
@@ -95,3 +95,33 @@ def test_any_export_named_zip_is_zipped(tmp_path, monkeypatch):
     assert s.run('makeFromFile("a.zip")') and len(s.graph._nodes) == 4
     # names without .zip are unchanged: plain text
     assert s.run('exportGEXF("q.gexf")') and open("q.gexf").read().startswith("<?xml")
+
+
+@pytest.mark.parametrize("ext", ["dl", "vna", "tlp"])
+def test_an_undirected_graph_comes_back_undirected(ext, tmp_path, monkeypatch):
+    # DL and VNA only have directed ties: an undirected edge is written both ways, and a fully
+    # symmetric file reads back as undirected; TLP marks undirected edges and keeps the names
+    monkeypatch.chdir(tmp_path)
+    s = _s()
+    assert s.run("makeSample('florentine')\nfor e in g.edges[:3]: e.weight = 2.5")
+    want = sorted((e._n1._name, e._n2._name, e.weight) for e in s.graph.edges)
+    cmd = {"dl": "exportDL", "vna": "exportVNA", "tlp": "exportTLP"}[ext]
+    assert s.run(f'{cmd}("out.{ext}")') and s.run(f'makeFromFile("out.{ext}")'), s.rec.of("error")[-1:]
+    g = s.graph
+    assert g._n_directed == 0
+    assert sorted((e._n1._name, e._n2._name, e.weight) for e in g.edges) == want
+
+
+def test_a_directed_network_with_one_way_ties_stays_directed(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    open("d.dl", "w").write("dl n=3 format=edgelist1\nlabels:\na,b,c\ndata:\na b 1\nb a 1\nb c 1\n")
+    s = _s()
+    assert s.run('makeFromFile("d.dl")'), s.rec.of("error")
+    assert (len(s.graph._edges), s.graph._n_directed) == (3, 3)
+
+
+def test_tlp_names_that_look_like_its_own_numbers(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    s = _s()
+    assert s.run("g.clear()\na = addNode('n1'); b = addNode('n0'); addEdge(a, b)\nexportTLP('x.tlp')\nmakeFromFile('x.tlp')")
+    assert sorted(s.graph._nodes) == ["n0", "n1"] and len(s.graph._edges) == 1

@@ -253,7 +253,7 @@ def install(session):
         if isinstance(events, str):
             if not os.path.isfile(events):
                 raise GuessError(f"{what}: {events!r} is neither a node field nor a file")
-            with open(events, newline="") as fh:
+            with open(events, newline="", encoding="utf-8-sig") as fh:
                 rows = [[x.strip() for x in r] for r in csv.reader(fh) if r and any(x.strip() for x in r)]
             if rows:
                 tcol = 1 if len(rows[0]) == 2 else 2

@@ -822,12 +822,12 @@ def cys_networks(data):
             edge_tab if ("cyedge" in low or "edge" in os.path.basename(low)) else None
         if target is None:
             continue
-        for k, rec in _read_cytable(z.read(n).decode("utf-8", errors="replace")).items():
+        for k, rec in _read_cytable(z.read(n).decode("utf-8-sig", errors="replace")).items():
             target.setdefault(k, {}).update(rec)
     # views: network id -> {node id: (x, y, w, h, fill, outline, shape)}
     views = {}
     for vf in view_files:
-        root = _parse_xml(z.read(vf).decode("utf-8", errors="replace"), vf)
+        root = _parse_xml(z.read(vf).decode("utf-8-sig", errors="replace"), vf)
         nid = _lattr(root, "networkId")
         pos = {}
         for el in root.iter():
@@ -843,7 +843,7 @@ def cys_networks(data):
             views.setdefault(nid, pos)
     out = []
     for nf in net_files:
-        root = _parse_xml(z.read(nf).decode("utf-8", errors="replace"), nf)
+        root = _parse_xml(z.read(nf).decode("utf-8-sig", errors="replace"), nf)
         types = {"node": {}, "edge": {}}
         directed = (_lattr(root, "directed") or "1").strip().lower() in ("1", "true")
         ndef, edef = {}, {}
@@ -922,7 +922,7 @@ def install(session):
         return fn
 
     def text_of(filename):
-        with open(filename, encoding="utf-8", errors="replace") as fh:
+        with open(filename, encoding="utf-8-sig", errors="replace") as fh:
             return fh.read()
 
     def done(filename, label, nn, ne, extra=""):
@@ -998,16 +998,18 @@ def install(session):
         done(filename, "Cytoscape.js JSON", nn, ne)
 
     @cmd
-    def exportCYJS(filename="graph.cyjs"):
+    def exportCYJS(filename="graph.cyjs", bom=False):
         """Write the graph as Cytoscape.js JSON, which Cytoscape (File → Import
         → Network from File) and Cytoscape.js read: every field as data,
         positions, and each node's color, size and shape as data (color,
         width, height, shape) for a style to map.
 
         Arguments:
-            filename  the file to write"""
+            filename  the file to write
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)"""
         from .persist import _write_and_offer
-        _write_and_offer(session, str(filename), write_cyjs(session.graph), ".cyjs")
+        _write_and_offer(session, str(filename), write_cyjs(session.graph), ".cyjs", bom=bom)
 
     @cmd
     def makeFromCX(filename, directed=True, id=None):  # noqa: A002

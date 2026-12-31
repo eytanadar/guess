@@ -595,7 +595,7 @@ def install(session):
         if isinstance(time, str):
             if not os.path.isfile(time):
                 raise GuessError(f"inferNetwork: {time!r} is neither a node field nor a file")
-            with open(time, newline="") as fh:
+            with open(time, newline="", encoding="utf-8-sig") as fh:
                 rows = [r for r in csv.reader(fh) if r and any(x.strip() for x in r)]
             try:
                 float(rows[0][-1])

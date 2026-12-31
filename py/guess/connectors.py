@@ -63,7 +63,7 @@ def http(url, method="GET", body=None, headers=None, binary=False):
     try:
         with urllib.request.urlopen(r, timeout=60) as resp:  # noqa: S310 - user-supplied URL by design
             data = resp.read()
-            return data if binary else data.decode("utf-8", errors="replace")
+            return data if binary else data.decode("utf-8-sig", errors="replace")
     except urllib.error.HTTPError as e:     # as in the browser: the status and the start of what the server said
         raise GuessError(f"{url}: HTTP {e.code} {e.reason} {e.read()[:300].decode('utf-8', 'replace')}".rstrip()) from None
 
@@ -337,7 +337,7 @@ def install(session):
         if b"\0" in raw[:8192]:                       # not text (a shapefile, an image, ...)
             raise GuessError(f"GUESS can't read {os.path.basename(name)}: it isn't a text file or a graph format GUESS knows"
                              + (" (a shapefile: save its attribute table as CSV)" if ext in (".shp", ".shx", ".dbf") else ""))
-        text = raw.decode("utf-8", errors="replace")
+        text = raw.decode("utf-8-sig", errors="replace")
         found = detect_format(text, ext)
         if found not in dict(_LOADERS):
             raise GuessError(f"GUESS can't tell what kind of file {name} is")
@@ -790,7 +790,7 @@ def install(session):
 
         Example: makeFromMathGenealogy(18231)"""
         if isinstance(ids, str) and not ids.strip().isdigit():
-            with open(ids, encoding="utf-8") as fh:
+            with open(ids, encoding="utf-8-sig") as fh:
                 data = json.load(fh)
             # geneagrapher -f json saves the payload; a saved backend reply has it inside
             return genealogy_graph(session, genealogy_reply(data) if isinstance(data, dict) and "kind" in data else data)

@@ -55,7 +55,7 @@ def install(session):
                       {"aspect": "process"} (default: every row)
 
         Example: readSets("go.csv")"""
-        with open(filename, encoding="utf-8", errors="replace", newline="") as fh:
+        with open(filename, encoding="utf-8-sig", errors="replace", newline="") as fh:
             sample = fh.read(4096)
             fh.seek(0)
             delim = "\t" if sample.count("\t") > sample.count(",") else ","

@@ -388,7 +388,7 @@ def install(session):
         return hist
 
     @cmd
-    def saveRuns(runs, filename):
+    def saveRuns(runs, filename, bom=False):
         """Writes simulation runs as a time-series table, one row per step
         of each run: columns run, step and one per node (its name), the
         table makeFromTimeSeries(filename, day="run", beep="step") reads to
@@ -401,6 +401,8 @@ def install(session):
             runs      a history (from voter, ising, degroot, simulateStates,
                       schelling) or a spread result, or a list of them
             filename  the CSV file to write
+            bom       true starts the file with a UTF-8 byte-order mark (Excel needs one to
+                      read accented or non-Latin text; default false)
 
         Example: saveRuns([ising(0.3, seed=s, show=false) for s in range(10)], "spins.csv")"""
         runs = runs if isinstance(runs, (list, tuple)) and not isinstance(runs, History) and \
@@ -421,7 +423,7 @@ def install(session):
         code = {v: i for i, v in enumerate(text)}
         if text:
             print("states written as " + ", ".join(f"{v} = {i}" for v, i in code.items()))
-        with open(filename, "w", newline="", encoding="utf-8") as fh:
+        with open(filename, "w", newline="", encoding="utf-8-sig" if bom else "utf-8") as fh:
             w = csv.writer(fh)
             w.writerow(["run", "step"] + [n._name for n in nodes])
             for k, t in enumerate(tables):
