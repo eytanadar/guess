@@ -68,8 +68,8 @@ def test_list_of_networks(fake):
     assert (len(g._nodes), len(g._edges)) == (23, 30)                 # R: 15 + 8 nodes, 20 + 10 edges
     net, part, wealth = (g.node_schema[f].get for f in ("network", "part", "wealth"))
     assert {net(n) for n in g._nodes.values()} == {"whole", "first8"}
-    assert part(g._nodes["first8:Acciaiuoli"]) == "first8" and part(g._nodes["whole:Acciaiuoli"]) is None
-    assert wealth(g._nodes["whole:Medici"]) == 103
+    assert part(g._nodes["first8_Acciaiuoli"]) == "first8" and part(g._nodes["whole_Acciaiuoli"]) is None
+    assert wealth(g._nodes["whole_Medici"]) == 103
 
 
 def test_names_cover_the_table():

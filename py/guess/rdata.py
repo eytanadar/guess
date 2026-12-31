@@ -376,7 +376,7 @@ def build_network(graph, net, nets=None):
         if len(set(names)) < len(names):
             names = [f"{nm}_{i + 1}" for i, nm in enumerate(names)]
         if label is not None:
-            names = [f"{label}:{nm}" for nm in names]
+            names = [f"{label}_{nm}" for nm in names]
             extra = {k: v for k, v in gal_raw.items() if k not in _GAL_STRUCTURE and isinstance(v, RObj)
                      and v.kind != "list" and len(v.values) == 1 and not v.attr("dim")}
             vals = [{**extra, **v, "network": RObj("character", [label])} for v in vals]

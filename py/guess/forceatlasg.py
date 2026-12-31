@@ -224,7 +224,7 @@ def component(k, n, pairs, w, opt, seed, rng, multilevel=True, anchor=None):
 
 
 def install(session):
-    from .layouts import _FOREVER, _binpack_positions, _bfs_hops, _Layouts, _node_arg, _run_or_loop
+    from .layouts import _FOREVER, _binpack_positions, _bfs_hops, _noverlap_gen, _Layouts, _node_arg, _run_or_loop
     from .model import Node, elements_of
 
     lay = _Layouts(session)
@@ -251,7 +251,8 @@ def install(session):
                                  from 100 spread-out nodes, evening out edge
                                  lengths (try 1)
             preventOverlap       true (default) ends with a pass that pushes
-                                 overlapping nodes apart (ForceAtlas2's adjust sizes)
+                                 overlapping nodes apart (ForceAtlas2's adjust sizes),
+                                 then nudges any still overlapping (Noverlap)
             dissuadeHubs         true pulls hubs less toward their neighbors, so
                                  they go to the periphery (authorities central)
             edgeWeightInfluence  0 ignores weights, 1 (default) uses them, more than
@@ -390,6 +391,10 @@ def install(session):
         keep_pos, s.pos = s.pos, P
         try:
             P = _binpack_positions(s, False)
+            if preventOverlap:       # the force pass leaves a dense core's last overlaps (2,242 on dic28)
+                s.pos = P
+                for P in _noverlap_gen(s, rng, 0.0, 1.0):
+                    pass
         finally:
             s.pos = keep_pos
         lay.apply(s, P)

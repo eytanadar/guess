@@ -2790,6 +2790,10 @@ def _noverlap_gen(snap, rng, margin=5.0, ratio=1.2, max_iter=1000):
             break
         d = C[ii] - C[jj]
         dist = np.hypot(d[:, 0], d[:, 1])
+        # pushed pairs end up exactly touching, which _close_pairs still reports: stop when
+        # none sinks in by 0.1% (dic28 ran all 1,000 steps after its last overlap at ~250)
+        if (dist > (reach[ii] + reach[jj]) * .999).all():
+            break
         zero = dist == 0
         if zero.any():
             ang = rng.random(int(zero.sum())) * 2 * math.pi

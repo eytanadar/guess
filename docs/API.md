@@ -3508,7 +3508,7 @@ sketch of a coarsened graph, and the pieces are packed side by side.
 - `iterations`: most steps at each level (default 500); it stops sooner once nodes settle
 - `multilevel`: false lays out the whole graph at once from the pivot-MDS sketch (slower on large graphs)
 - `stress`: above 0 also pulls nodes toward distances in hops from 100 spread-out nodes, evening out edge lengths (try 1)
-- `preventOverlap`: true (default) ends with a pass that pushes overlapping nodes apart (ForceAtlas2's adjust sizes)
+- `preventOverlap`: true (default) ends with a pass that pushes overlapping nodes apart (ForceAtlas2's adjust sizes), then nudges any still overlapping (Noverlap)
 - `dissuadeHubs`: true pulls hubs less toward their neighbors, so they go to the periphery (authorities central)
 - `edgeWeightInfluence`: 0 ignores weights, 1 (default) uses them, more than 1 exaggerates them
 - `gravitySources`: nodes that act as extra centers of gravity: every node is pulled toward the nearest of them (in hops) instead of the center (MultiGravity ForceAtlas2)

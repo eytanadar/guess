@@ -79,7 +79,8 @@ itself, and your work is autosaved in the browser. If you close the tab and
 come back, the graph, the history and the display are where you left them.
 Python variables you defined are not kept, but the commands that made them
 are in the history. *Start fresh*, at the end of *Edit → Settings*, forgets all of it (the saved
-session, the history, your settings) and starts again with the sample graph.
+session, the history, your settings) and starts again with the sample graph;
+`freshStart(execute=true)` does the same from the console.
 To start with the sample graph once without forgetting anything, add `?new` to the
 address; add `?blank` as well (`?new&blank`) to start with an empty graph. A file dropped on the page while GUESS is still starting opens once it is
 ready, after the saved session has been restored.
@@ -372,6 +373,11 @@ center()
 Made a mess? Press **Cmd/Ctrl+Z** (when the cursor isn't in the code cell),
 choose *Edit → Undo*, or type `undo()`. Each command is one step, and
 undone cells are struck through in the console. Redo brings them back.
+Undo keeps a copy of a graph you replaced by loading another, so after
+loading a large graph over a large one the console offers `freeMemory()`.
+It forgets the undo history and the table-row previews; the graph, saved
+states and your variables stay. In the browser the page itself shrinks only
+when it's reloaded.
 
 A cell that stops with an error is undone by itself: nothing it did before
 the error is kept, not even its variables, the panels and charts it opened or the
@@ -442,7 +448,7 @@ be a new graph or `readMatrix`, and a list of its node names a new graph or
 node positions is laid out with `frLayout()` as it opens, when it has up to
 1,000 nodes; a larger one is placed at random and pulled toward its
 neighbors (`randomLayout(smooth=3)`, quick at any size, edges much shorter
-than a plain scatter), with a *lay it out* link (`fcoseLayout()`) after the
+than a plain scatter), with a *lay it out* link (`drlLayout()`) after the
 "loaded" line. Random-graph generators that don't place their nodes
 (`makeSimpleRandom`, `makeErdosRenyiRandom`, ...) get the same. The other
 generators (`makeRMat`, `makeLFR`, `makePriceModel`, ...) run `frLayout()` up
@@ -450,12 +456,22 @@ to 3,000 nodes and `randomLayout(smooth=3)` above that, in scripts too. This hap
 only for commands run in the console: scripts and explainers get the nodes
 where the file or generator left them.
 
-Compressed files open too: a `.gz`, `.bz2` or `.xz` file is unpacked and the
+Compressed files open too: a `.gz`, `.bz2`, `.xz` or `.zst` file is unpacked and the
 file inside opened as usual (`makeFromFile("net.graphml.gz")`; the readers
 themselves unpack them too: `makeFromGraphML("net.graphml.gz")`). A `.zip`
 holding one graph file opens it; one holding several asks which, and in the
 console you name it: `makeFromFile("data.zip", "edges.csv")`. 7-Zip (`.7z`)
 and Unix `.Z` files aren't read: unpack those first.
+
+Node names from files are made to work as console variables: spaces and
+punctuation become `_` (`Richard Alba` is the node `Richard_Alba`, its label
+keeps the text, and `getNodeByName("Richard Alba")` still finds it); repeats
+get `_2`. GDF files keep their names as written. Readers of formats with node
+fields take `id=` to name the nodes by one of them (`makeFromGML("f.gml",
+id="label")`). Netzschleuder's layout (`_pos`, from graph-tool) places the
+nodes when the file has no other positions, and an attribute called `width`
+or `height` (a pokemon's height) is kept as data in `width_` or `height_`
+rather than sizing the nodes.
 
 | extension | format | command |
 |---|---|---|
@@ -463,7 +479,8 @@ and Unix `.Z` files aren't read: unpack those first.
 | `.gexf` | Gephi | `makeFromGEXF("f.gexf")` |
 | `.gephi` | Gephi project (the graph, its columns, colors, sizes, positions and time intervals; not the appearance or layout settings) | `makeFromGephi("f.gephi")` |
 | `.graphml`, `.xml` | GraphML (a node attribute `name` names the nodes, repeats made unique as `Woman_2`; the GraphML id is kept in `graphml_id`) | `makeFromGraphML("f.graphml")` |
-| `.gml` | GML (networkx, igraph, yEd, Cytoscape) | `makeFromGML("f.gml")` |
+| `.gml` | GML (networkx, igraph, yEd, Cytoscape; a node attribute `name` names the nodes) | `makeFromGML("f.gml")` |
+| `.gt` | graph-tool (as Netzschleuder offers its networks, `.gt.zst`; pickled Python values aren't read) | `makeFromGT("f.gt.zst")` |
 | `.dot`, `.gv` | Graphviz DOT | `makeFromDOT("f.dot")` |
 | `.json` | graphology / sigma.js JSON (sigma.js 2+, and the older sigma JSON that Gephi exports), or Cytoscape.js JSON: GUESS tells them apart | `makeFromJSON("f.json")` |
 | `.mmd`, `.mermaid` | Mermaid flowchart (laid out in layers in its own direction; subgraphs become a `cluster` field and labeled hulls) | `makeFromMermaid("f.mmd")` |
@@ -1446,6 +1463,8 @@ stopLayout()
 | `scatterLayout(x, y)` | a scatter plot of two fields |
 | `randomLayout()`, `randomLayout(smooth=3)` | random positions; smooth= then pulls each node toward its neighbors a few times (quick, much shorter edges) |
 | `drlLayout()`, `lglLayout()`, `umapLayout()` | for large graphs (igraph, section 7.9): DrL (tens of thousands of nodes, clusters well apart), LGL (grown from a root), UMAP (tight islands) |
+| `openOrdLayout(edgeCut=0.8)` | OpenOrd, DrL's successor, compiled into GUESS: two to three times faster than `drlLayout()` on 40,000 nodes, with a sixth of the memory. `edgeCut=` from 0 to 1 sets how far apart clusters pull; `multilevel=true` merges clusters, lays out the smaller graph, then spreads them back out. Pieces of the graph are packed side by side |
+| `forceAtlasGLayout()` | ForceAtlas for GUESS: ForceAtlas2's forces, compiled, on a multilevel scheme (merge neighbours down to a few hundred nodes, lay that out from a pivot-MDS sketch, spread back out). Tens of thousands of nodes in seconds, with evener spacing and fewer crossings than `forceAtlas2Layout()`; a last pass pushes overlapping nodes apart (`preventOverlap=false` skips it). `linLog=true` for tighter, further-apart clusters; `stress=1` evens out edge lengths a little more. Takes ForceAtlas2's `dissuadeHubs=`, `edgeWeightInfluence=` and `gravitySources=`, and `continuous=true` keeps it running between cells. Pieces of the graph are packed side by side |
 | `dhLayout()` | Davidson–Harel: even spacing, few crossings; small graphs |
 | `dotLayout(rankdir="TB", clusters=None)` | Graphviz dot: layers with few crossings, long edges routed around nodes; `clusters=dept` keeps groups together |
 | `neatoLayout()` | Graphviz neato (stress majorization): distances on screen follow distances in the graph; the best quality up to a few thousand nodes |
@@ -1513,11 +1532,15 @@ scaling and turning. Neither is scored, but give `displacement` a weight to
 prefer layouts that keep the shape of the drawing you have. Crossings
 and overlaps count on a log scale, so one hopeless layout doesn't make the
 rest look alike. By default `bestLayout` tries one quick layout from each
-family: `forceAtlas2Layout(linLog=true)` (energy), `frLayout` (spring),
+family: `forceAtlasGLayout` (spring), `forceAtlas2Layout(linLog=true)` (energy),
 `kkLayout` (stress), `lglLayout` (multilevel) and `motifLayout` (structure
-first). *Layout → Choose the best layout…* offers the rest, grouped by family,
+first). Above 2,000 nodes it tries layouts made for large graphs instead:
+`forceAtlasGLayout`, `frLayout`, `openOrdLayout` and
+`openOrdLayout(multilevel=true)`, plus `forceAtlas2Layout(linLog=true)` up to
+20,000 nodes. *Layout → Choose the best layout…* offers the rest, grouped by family,
 and Analyze and File have the same kind of dialog for `bestClusters`, `bestBackbone`,
-`bestModel`, `bestLinks` and `bestAttack`. Edges count as straight lines between node
+`bestModel`, `bestLinks`, `bestEmbedding`, `bestSummary` and `bestAttack` (View has
+one for `bestBundling`). Edges count as straight lines between node
 centers. With labels showing, `bestLayout` measures `labelClutter` with every
 layout scaled to the size of the drawing you started from, so a layout
 doesn't win just by spreading the nodes far apart (which shrinks the labels
@@ -1982,12 +2005,17 @@ takes your own list, `weights=` works as in `bestLayout`, and `each=`
 stops a method after that many seconds. `consensus=true` adds a
 `consensus` row: the methods' partitions combined as `consensusClusters`
 does, scored on the same measures (and kept in `consensus_class`), so it
-wins only when combining beats every single method.
+wins only when combining beats every single method. `gallery=true` opens a
+picture of each method's clusters side by side, best first: the nodes in
+that method's cluster colors and each cluster outlined by its convex hull
+(`gallery="ellipses"` draws ellipses two standard deviations out instead);
+click one to color the graph by it.
 
 ```python
 makeLFR(250, mu=0.3)
 bestClusters(truth=community)             # which method recovers the planted groups?
 bestClusters(truth=community, consensus=true)   # ... and does combining them do better?
+bestClusters(gallery=true)                # each method's clusters, outlined, side by side
 bestClusters(["louvainClusters(resolution=2)", "sbmClusters(count=6)"], weights="modularity")
 makeFromGDF("sample.gdf")
 ```
@@ -2506,7 +2534,11 @@ relaxes the bundles toward straight lines. The View menu has both.
 from the longest edge down, each edge is drawn along the shortest path
 between its ends through other edges, if that path is less than
 `distortion=` (2) times as long, so a bundle never suggests a tie that
-isn't there.
+isn't there. `bestBundling()` tries all three and keeps the one that saves
+the most ink (the grid cells the edges pass through, against straight
+edges) while lengthening the edges least; undo goes back.
+`bestBundling(gallery=true)` also opens a picture of each method's bundles,
+best first; click one to bundle with it.
 
 ```python
 bundleEdges()                       # MINGLE
@@ -3882,7 +3914,11 @@ eigenvectors of the normalized Laplacian), `"svd"` (the adjacency matrix's
 singular vectors), `"gsvd"` (the same with hubs scaled down) and `"random"`
 (FastRP, a random projection smoothed over three steps). With
 `twoMode=kind`, `"svd"` and `"gsvd"` factor the two-mode matrix, so people
-and the events they attend share one space. `wlColors(iterations=3)` colors
+and the events they attend share one space. `bestEmbedding()` compares the
+methods: each embeds the graph with a tenth of its edges hidden and is scored
+on how often the cosine of two nodes' vectors ranks a hidden edge above an
+unlinked pair (AUC), and on how well k-means on its coordinates recovers the
+Louvain communities (NMI); the winner's coordinates are kept. `wlColors(iterations=3)` colors
 the nodes by Weisfeiler-Lehman refinement into `wl_class`: nodes with
 different neighborhoods (up to that many steps out) get different colors, and
 two graphs whose color counts differ can't be isomorphic.
@@ -3998,7 +4034,9 @@ command, `spread` is seeded: run again, it gives the same outbreak, and
 `seed=1`, `seed=2`, ... (or `seed=None`) give others. `influenceMax(k)` picks the k seeds that reach
 the most nodes on average under the cascade or linear threshold model
 (greedy, on reverse-reachable samples), and stores each node's own
-expected reach in `influence`. For spread that has already happened, give
+expected reach in `influence`. `bestSeeds(k)` compares its picks with the top k
+nodes by degree, PageRank, coreness, collective influence and betweenness,
+and k random ones, by expected reach on the same fresh samples. For spread that has already happened, give
 a node field with when each node took something up (a number or a date,
 empty if never): `adoptionCurve(adopted)` shows adoptions and the hazard
 per period, fits a Bass curve and tests whether exposure (the share of a
@@ -4930,20 +4968,54 @@ use(home)
   co-citation and co-word maps. An edge stays only if no path joins its ends
   more closely; `r=` and `q=` as in Pajek.
 - `bestBackbone(weight=)`: tries several backbones and ranks them by what
-  they keep. The methods are the disparity filter, a noise-corrected score,
-  the heaviest edges, each edge's rank at its ends, quadrilateral
-  embeddedness, a maximum spanning tree and Pathfinder. The ranked methods
-  keep the top `keep=0.2` share of the edges. The measures are the share
-  of edges kept (lower), and the share of weight, nodes, the largest
-  component, node-strength order and Louvain communities kept (higher).
+  they keep. The methods are the disparity filter, the noise-corrected
+  filter, LANS, the heaviest edges, each edge's rank at its ends,
+  quadrilateral embeddedness, a maximum spanning tree and Pathfinder. On
+  unweighted graphs, local degree and L-Spar replace LANS and the heaviest
+  edges. The ranked methods keep the top `keep=0.2` share of the edges.
+  The measures are the share of edges kept (lower), and how much is kept
+  of the weight, nodes, largest component, node-strength order, Louvain
+  communities, reachability, components, weight entropy, weight and
+  degree distributions (Kolmogorov–Smirnov) and transitivity (higher).
   Each backbone is kept as the edge field `backbone_<method>`, and the
-  winner's edges are shown (`showAll()` brings the rest back).
-  `methods="marginal"` adds the marginal likelihood filter (Dianati 2016),
-  for weights that count something. `alpha=0.05` makes the disparity and
-  marginal filters keep every edge significant at that level instead of a
-  share, and stores each edge's p-value in `pvalue_disparity` or
-  `pvalue_marginal`, so `len(pvalue_disparity < a)` sweeps alpha without
-  rerunning: `bestBackbone("disparity", alpha=0.05)`.
+  winner's edges are highlighted over the faded graph (`showAll()` ends
+  that); clicking a method's name highlights its backbone the same way.
+  `highlightOnly(seq)` does this for any nodes and edges.
+  Some methods run only when named in `methods=`:
+  - `"marginal"`, `"ecm"` and `"polya"`: the marginal likelihood
+    filter (Dianati 2016), the enhanced configuration model filter
+    (Gemmetto et al. 2017; up to 1500 nodes) and the Pólya urn filter
+    (Marcaccioli & Livan 2019), for weights that count something;
+  - `"metric"`: the metric backbone, the same as `pathfinder(r=1)`;
+  - `"ultrametric"`: Pathfinder under its other name;
+  - `"doubly_stochastic"`: Slater's filter, which fails on graphs whose
+    weights can't be scaled, such as two leaves on one node;
+  - `"pmfg"`: the planar maximally filtered graph, slow past a few
+    thousand edges.
+
+  `alpha=0.05` makes the filters with p-values (disparity, noise,
+  marginal, LANS, ECM, Pólya) keep every edge significant at that level
+  instead of a share; `fdr=true` first adjusts the p-values for testing
+  every edge (Benjamini–Hochberg). It stores each edge's p-value in
+  `pvalue_<method>`, so
+  `len(pvalue_disparity < a)` sweeps alpha without rerunning:
+  `bestBackbone("disparity", alpha=0.05)`.
+
+  `gallery=true` opens a small picture of each backbone, best first,
+  its edges in orange over the faded graph (`bestSample`, `bestSeeds` and
+  `bestSummary` take it too). `plotBest(t)` draws any bestX table `t` as
+  a dot plot, a panel per measure: on weighted graphs each backbone gets
+  an orange diamond for a weight cut keeping as many edges, which it
+  should beat on what it aims at (Keegan's "what survives"). Two charts
+  follow Keegan's nx-backbone gallery: `backboneSweep(measure="giant")`
+  draws a measure as each ranked backbone grows from few edges to all,
+  with the fixed-size methods as squares and alpha = 0.05 marked; and
+  `backboneShuffle()` compares the edges each method keeps from the real
+  weights with what it keeps when the weights are shuffled among the same
+  edges. A method that keeps as much from shuffled weights is finding
+  noise. All three draw in the dock; `inline=true` draws them in the
+  console under the cell instead, and the ⤢ button on a docked chart
+  opens it larger.
 - `generalizedCore(method, mode)`: k-cores by degree, sum of weights or
   strongest tie, counting in-, out- or all ties. `twoModeCore(kind, k1, k2)`
   is the (k1, k2)-core of a two-mode network.
@@ -5026,6 +5098,12 @@ Leskovec et al.; BSD license), ported to Python:
   shrinks (Navlakha et al.). It prints how much smaller the summary is;
   `lossless=false` drops the corrections and reports how many pairs the
   summary then gets wrong. Each node's supernode goes in `supernode`.
+- `bestSummary()`: runs the three above and ranks them by how much shorter
+  the network's description gets (in bits, with VoG's code for the errors
+  of all three; a grouping counts two groups as linked when more than half
+  their pairs are) and by how many pairs each gets wrong without
+  corrections. `by=` gives `snapGroups` a field to start from; the winner's
+  node field is kept.
 - `keyPlayers(k, goal=)`: the k nodes that together reach the most others
   (`"reach"`), whose removal breaks the network up most (`"fragment"`), or
   that are closest to everyone (`"closeness"`) (Borgatti's key player problem).
@@ -5091,7 +5169,10 @@ Leskovec et al.; BSD license), ported to Python:
   stored in `inclusion`, for Horvitz-Thompson estimates. `tab=false` opens
   nothing and returns the sample's nodes and edges (`vs, es =
   sampleGraph(50, "nodes", tab=false)`), fast enough to repeat hundreds of
-  times;
+  times; `bestSample()` draws samples with each method and ranks them by
+  how closely they keep the graph's degree, clustering, path length and
+  component size distributions (1 minus the Kolmogorov-Smirnov distance,
+  after Leskovec and Faloutsos 2006), without changing the graph;
   `densification(year)` fits edges ~ nodes^a as a timestamped network grows
   (a = 1: constant mean degree, a > 1: densifying, a = 2: dense);
   `inferNetwork(cascades)` infers who infected whom from infection times
@@ -8814,6 +8895,48 @@ drawn; the edge field backbone says which ones shaped the layout, e.g.
 - `keep`: the share of the strongest edges kept (default 0.2)
 - `length`: pixels per hop (default 50)
 
+### `backboneShuffle(methods=None, runs=20, alpha=0.05, seed=0, weight='weight', inline=False)`
+
+Chart how many edges each backbone keeps from the real weights
+against the same edges with their weights shuffled (the same
+topology, the weights' signal gone): a filled dot for the real
+weights, a hollow one for the shuffles' mean and a bar for their
+range. A method that keeps about as much from shuffled weights is
+finding noise. Methods that keep a set share (threshold,
+strongest, ...) keep the same number either way and are left out.
+The graph isn't changed.
+
+**Arguments**
+
+- `methods`: the bestBackbone methods to try (default: those bestBackbone tries whose size depends on the weights)
+- `runs`: how many shuffles
+- `alpha`: the significance level of the methods with p-values
+- `seed`: random seed of the shuffles
+- `weight`: the edge field holding the weights
+- `inline`: true draws the chart in the console under the cell, not in the dock
+
+Example: backboneShuffle(["disparity", "noise", "marginal"], runs=50)
+
+### `backboneSweep(methods=None, measure='giant', points=20, weight='weight', inline=False)`
+
+Chart how a backbone measure changes as each backbone grows from a
+few edges to all of them (after Keegan's "How large should the
+backbone be?"): a line per ranked method, the share of edges kept
+across, the measure up. Methods with a size of their own (spanning,
+pathfinder, metric, ultrametric, pmfg, doubly_stochastic) are single
+squares; a cross marks where the methods with p-values stop at
+alpha = 0.05. The graph isn't changed.
+
+**Arguments**
+
+- `methods`: the bestBackbone methods to draw (default: those bestBackbone tries)
+- `measure`: one of bestBackbone's measures (default "giant", the share of nodes in the largest component)
+- `points`: how many sizes each ranked method is cut at
+- `weight`: the edge field holding the weights
+- `inline`: true draws the chart in the console under the cell, not in the dock
+
+Example: backboneSweep(["disparity", "noise", "threshold"], "communities")
+
 ### `bergm(formula, priorMean=0, priorSD=10, chains=None, iterations=1000, burnin=100, aux=1000, gamma=0.5, seed=0, constraints=None, bipartite=None, chart=False)`
 
 Fits a Bayesian ERGM, as statnet's Bergm: instead of one estimate
@@ -8860,12 +8983,12 @@ method's name to color by it. The graph isn't changed.
 - `reinsert`: true passes reinsert=true to each attack that doesn't set it
 - `weights`: how much each measure counts in the ranking, as in bestLayout: a dict such as {"auc": 2, "removed": 1}, or one measure's name to rank by it alone
 
-### `bestBackbone(methods=None, keep=0.2, weight='weight', weights=None, apply=True, name='backbone', alpha=None)`
+### `bestBackbone(methods=None, keep=0.2, weight='weight', weights=None, apply=True, name='backbone', alpha=None, fdr=False, gallery=False)`
 
 Extract several backbones (the edges that matter most) and rank them
 by what they preserve. Direction is ignored and parallel edges are
 added up. Each backbone is kept as the edge field backbone_<method>
-(click a method's name to show only it).
+(click a method's name to highlight it over the faded graph).
 
 **Arguments**
 
@@ -8873,9 +8996,11 @@ added up. Each backbone is kept as the edge field backbone_<method>
 - `keep`: the share of edges the ranked methods keep (0 to 1), so they're compared at the same size
 - `weight`: the edge field holding the weights
 - `weights`: how much each measure counts, as in bestLayout, or a measure's name to rank by that alone
-- `apply`: true copies the winner into the edge field name and shows only its edges (showAll() brings the rest back)
+- `apply`: true copies the winner into the edge field name and highlights its edges over the faded graph (showAll() ends that)
 - `name`: the edge field the winner is copied into
-- `alpha`: a significance level: disparity and marginal then keep every edge whose p-value is below it (marginal: at most it) instead of a share, and store the p-values in the edge fields pvalue_disparity and pvalue_marginal
+- `alpha`: a significance level: the filters with p-values (disparity, noise, marginal, lans, ecm, polya) then keep every edge whose p-value is below it (marginal: at most it) instead of a share, and store the p-values in the edge fields pvalue_<method>
+- `fdr`: true adjusts those p-values for testing every edge at once (Benjamini-Hochberg false discovery rate) before alpha is applied and before they are stored
+- `gallery`: true opens a picture of each backbone, best first, its edges dark over the light gray graph; click one to highlight it
 
 Methods:
 
@@ -8883,21 +9008,58 @@ Methods:
 disparity      edges carrying an unusual share of a node's strength
                (Serrano et al. 2009): p = (1 - w/s)^(k - 1) at the
                end where it is smallest
-noise          weight beyond what the ends' strengths predict, in
-               standard deviations (after Coscia & Neffke 2017)
+noise          the noise-corrected backbone (Coscia & Neffke
+               2017): weight beyond what the ends' strengths
+               predict, in standard deviations of its Bayesian
+               estimate; with alpha, the paper's binomial p-value
+               (weights rounded to whole numbers)
 marginal       the marginal likelihood filter (Dianati 2016), for
                weights that count something: p = the chance of w or
                more of the T = total weight draws landing on the
                pair, each with probability s_i s_j / 2T^2 (weights
                rounded to whole numbers; tried only when named)
+lans           each edge against its own ends' weights, no model
+               assumed (Foti et al. 2011): p = the share of an
+               end's edges that are heavier; keeps every node
 threshold      the heaviest edges
 strongest      each edge's best rank among either end's edges
                (as keepStrongest)
 quadrilateral  edges embedded in many 4-cycles (Nocaj et al. 2015;
                ignores weights; as backboneLayout)
+local_degree   each node keeps its links to its best-linked
+               neighbors (Hamann et al. 2016; ignores weights)
+lspar          each node keeps its links to the neighbors it shares
+               most neighbors with (L-Spar, Satuluri et al. 2011;
+               ignores weights)
 spanning       a maximum spanning tree (its own size)
 pathfinder     PFNET(r=inf), the union of maximum spanning trees
                (its own size, as pathfinder)
+```
+
+threshold and lans are tried only when the weights differ,
+local_degree and lspar only when they don't. Tried only when named:
+
+```
+ecm            the enhanced configuration model filter (Gemmetto
+               et al. 2017): the chance of the weight under a
+               model keeping every node's degree and strength
+               (counts; up to 1500 nodes)
+polya          the Polya urn filter (Marcaccioli & Livan 2019),
+               with its reinforcement fitted by maximum
+               likelihood (counts)
+metric         the metric backbone (Simas et al. 2021): edges no
+               indirect path beats, distance = 1/weight (its own
+               size; as pathfinder(r=1))
+ultrametric    the ultrametric backbone, the same edges as
+               pathfinder under its other name
+doubly_stochastic  weights scaled so every node's sum is 1, then
+               the strongest until each component holds together
+               (Slater 2009); fails when no scaling exists, as
+               when two leaves hang off one node
+pmfg           the planar maximally filtered graph (Tumminello et
+               al. 2005): heaviest edges first, each kept if the
+               graph stays planar (3(n - 2) edges; slow past a few
+               thousand edges)
 ```
 
 Measures (higher is better):
@@ -8909,12 +9071,53 @@ nodes        share of linked nodes still linked
 giant        share of nodes in the largest component
 strength     how well node strengths keep their order (Spearman)
 communities  how alike Louvain communities are before and after (NMI)
+reachability share of node pairs still joined by a path, over the
+             share before
+components   components before over components after (isolated
+             nodes count)
+entropy      how close the weight values' Shannon entropy stays
+             (the smaller over the larger)
+weight_ks    1 - the Kolmogorov-Smirnov distance between the
+             weights before and after
+degree_ks    the same for the degrees
+transitivity how close transitivity stays (smaller over larger)
 ```
 
-When the edges' weights are all the same, threshold is left out and
-weight isn't scored.
+The last six follow Yassin et al.'s comparisons of backbone methods
+(2023, 2025). When the edges' weights are all the same, weight,
+entropy and weight_ks aren't scored. With weights, each method's
+row also keeps the measures of a weight cut keeping as many edges
+(what it should beat), which plotBest draws as its baseline;
+backboneSweep and backboneShuffle chart the methods further.
 
-### `bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name='best_class', consensus=False, weight=None)`
+### `bestBundling(methods=None, strength=0.85, weights=None, apply=True, gallery=False)`
+
+Bundle the edges with several methods (as bundleEdges) and keep the
+best. The whole search is one undo step.
+
+**Arguments**
+
+- `methods`: the methods to try, from: mingle, fdeb, path (default: all)
+- `strength`: 0 to 1: how far each pulls toward its bundles
+- `weights`: how much each measure counts, as in bestLayout, or a measure's name to rank by that alone
+- `apply`: false only compares: the edges stay as they were
+- `gallery`: true opens a picture of each method's bundled edges, side by side, best first; click one to bundle with it
+
+Measures (higher is better):
+
+```
+ink         the share of ink saved over straight edges: the drawing
+            is cut into a grid (500 cells across) and the cells the
+            edges pass through are counted
+distortion  how much longer edges get: the mean ratio of each drawn
+            edge's length to its straight length (lower)
+```
+
+time (seconds) is reported but not scored.
+
+Example: bestBundling(["mingle", "path"])
+
+### `bestClusters(methods=None, weights=None, apply=True, truth=None, seeds=3, each=None, name='best_class', consensus=False, weight=None, gallery=False)`
 
 Run several community-detection methods and rank their partitions,
 returning a table best first (score 1 = best on every measure, 0 =
@@ -8932,6 +9135,7 @@ method's name in the table to color by it.
 - `name`: the node field the winner is copied into
 - `consensus`: true also ranks a "consensus" row: the methods' partitions combined as consensusClusters(fields=...) does (each method counts once), stored in consensus_class. Its stability comes from combining each seed's reruns. It sits in the middle of the methods, so it tends to win on agreement; weights={"agreement": 0} drops that edge
 - `weight`: an edge field of tie strengths, passed to the methods that take weight= and used by the measures (default: unweighted, every edge 1)
+- `gallery`: true opens a picture of each method's clusters, side by side, best first: nodes in its cluster colors, each cluster outlined by its convex hull ("ellipses" draws ellipses 2 standard deviations out instead); click one to color the graph by it
 
 Measures (undirected; weighted with weight=):
 
@@ -8972,6 +9176,38 @@ a measure to compute its matrix as m.
 
 Example: bestCommunication(fc)
 
+### `bestEmbedding(methods=None, dims=8, hide=0.1, weights=None, apply=True, name='emb', seed=0)`
+
+Embed the graph with several methods (as embed) and rank them by
+how well the coordinates describe it. Direction and edge weights are
+ignored.
+
+**Arguments**
+
+- `methods`: the methods to try, from: node2vec, spectral, svd, gsvd, random (default: all)
+- `dims`: how many dimensions
+- `hide`: the share of edges hidden for the link test (0 to 1)
+- `weights`: how much each measure counts, as in bestLayout, or a measure's name to rank by that alone
+- `apply`: true keeps the winner's coordinates in the node fields name0, name1, ...
+- `name`: the fields' prefix
+- `seed`: random seed for the hidden edges and the methods
+
+Measures (higher is better):
+
+```
+auc          link prediction: each method embeds the graph with the
+             hidden edges removed, and the cosine of two nodes'
+             vectors scores the pair; the chance a hidden edge
+             outscores an unlinked pair
+communities  how alike k-means on the full graph's coordinates (as
+             many groups as Louvain finds) and Louvain communities
+             are (NMI)
+```
+
+time (seconds, both embeddings) is reported but not scored.
+
+Example: bestEmbedding(["spectral", "svd"])
+
 ### `bestLayout(layouts=None, weights=None, apply=True, tries=1, gallery=False, cache=True)`
 
 Tries several layouts from the current positions, measures each with
@@ -8983,7 +9219,7 @@ it. The whole search is one undo step.
 
 **Arguments**
 
-- `layouts`: a list of layouts to try: commands, e.g. [kkLayout, frLayout, lglLayout], or calls with options in quotes, e.g. "forceAtlas2Layout(linLog=true)", "circleLayout(dept)" (the two can be mixed); default: one quick layout from each family: forceAtlas2Layout(linLog=true) (energy), frLayout (spring), kkLayout (stress), lglLayout (multilevel) and motifLayout (structure first)
+- `layouts`: a list of layouts to try: commands, e.g. [kkLayout, frLayout, lglLayout], or calls with options in quotes, e.g. "forceAtlas2Layout(linLog=true)", "circleLayout(dept)" (the two can be mixed); default: up to 2,000 nodes, one quick layout from each family: forceAtlasGLayout (spring), forceAtlas2Layout(linLog=true) (energy), kkLayout (stress), lglLayout (multilevel) and motifLayout (structure first); above that, forceAtlasGLayout, frLayout, openOrdLayout and openOrdLayout(multilevel=true), plus forceAtlas2Layout(linLog=true) up to 20,000 nodes
 - `weights`: how much each measure counts, e.g. {"crossings": 3, "overlaps": 0} (the others keep their defaults: 1, and 0 for edgeOrthogonality), or a measure's name to rank by that alone, e.g. "stress"
 - `apply`: false only compares: the graph stays as it was
 - `tries`: runs each layout that many times, the first from the current positions and the others from random ones, and keeps its best run
@@ -9096,6 +9332,108 @@ p=[0.01, 0.1, 0.3])) runs each call `samples` times (with seed=0,
 so yours isn't touched, and ranks them with the built-in models
 you list; the table has a column per parameter that varies. This is a
 search by simulation, not a likelihood fit.
+
+### `bestSample(methods=None, n=0.15, samples=3, seed=0, weights=None, gallery=False)`
+
+Draws samples of the graph with several sampleGraph methods and ranks
+them by how well a sample keeps the whole graph's shape (Leskovec &
+Faloutsos 2006): each measure is 1 minus the Kolmogorov-Smirnov distance
+between the sample's distribution and the whole graph's, averaged over
+the samples. Direction is ignored. The graph isn't changed; click a
+method's name to highlight one of its samples over the faded graph.
+
+**Arguments**
+
+- `methods`: the sampleGraph methods to try (default: all of them)
+- `n`: how many nodes each sample has, or a share of the nodes (below 1; default 0.15)
+- `samples`: how many samples each method draws (default 3)
+- `seed`: random seed of the first sample (the next ones add 1)
+- `weights`: how much each measure counts, as in bestLayout, or a measure's name to rank by that alone
+- `gallery`: true opens a picture of each method's first sample, best first: its nodes and edges in color, the rest gray; click one to highlight it
+
+Measures (higher is better):
+
+```
+degree      how alike the degree distributions are
+clustering  how alike the local clustering coefficients are
+hops        how alike the shortest path lengths are (from up to 50
+            sources each)
+components  how alike the component sizes are, as shares of the
+            nodes (each node counts its own component)
+```
+
+
+Example: bestSample(["forestfire", "nodes", "randomwalk"])
+
+### `bestSeeds(k=5, methods=None, model='cascade', beta=0.1, weight=None, samples=10000, seed=0, gallery=False)`
+
+Picks k seed nodes several ways and ranks them by how far something
+spreading from them is expected to reach: influenceMax's greedy picks
+against simple rules (the k nodes with the highest degree, PageRank,
+coreness, collective influence or betweenness, and k random nodes).
+Reach is estimated, as in influenceMax, from reverse-reachable sets
+(Borgs et al. 2014) drawn afresh, the same ones for every method.
+Each method's seeds are kept in the node field seeds_<method> (1 for
+its first pick, 2 for the next; 0 for the rest); hovering a method's
+name previews them over the faded graph, clicking keeps that.
+
+**Arguments**
+
+- `k`: how many seed nodes each method picks (default 5)
+- `methods`: the methods to try (default: all of them): influenceMax, degree, pagerank, coreness (k-core number, ties broken by degree), ci (collective influence, radius 2), betweenness, random. The rules ignore direction; the spread follows it
+- `model`: "cascade" or "linear", as in influenceMax
+- `beta`: the chance of passing it along an edge, for "cascade" (default 0.1)
+- `weight`: an edge field of contact weights, as in influenceMax
+- `samples`: how many reverse-reachable sets estimate reach (default 10000)
+- `seed`: random seed
+- `gallery`: true opens a picture of each method's seeds, best first: the seeds in red, the other nodes from gray to orange by how likely they are to be reached; click one to highlight its seeds
+
+Measures (higher is better):
+
+```
+spread  the expected number of nodes reached, seeds included
+```
+
+
+Example: bestSeeds(10, model="linear")
+
+### `bestSummary(methods=None, k=10, by=None, weights=None, apply=True, seed=0, gallery=False)`
+
+Summarize the graph several ways and rank the summaries by how well
+they describe it. Each summary is a model of which pairs are linked:
+structures (VoG) predicts the cells of its cliques, stars, chains and
+cores; snapGroups (k-SNAP) and supergraph group the nodes, and two
+groups (or one with itself) count as linked when more than half
+their pairs are. Direction is ignored.
+
+**Arguments**
+
+- `methods`: the summaries to try, from: structures, snapGroups, supergraph (default: all)
+- `k`: how many groups snapGroups ends with
+- `by`: a node field snapGroups starts from (without one it splits only where members link differently, so it may stop at one or two groups)
+- `weights`: how much each measure counts, as in bestLayout, or a measure's name to rank by that alone
+- `apply`: true runs the winner's command, so its node field (structure, snap_class or supernode) is kept
+- `seed`: random seed for supergraph
+- `gallery`: true opens a picture of each summary, best first, its nodes colored by group (structures: by the first structure each is in, gray when in none); click one to run it
+
+Measures (higher is better):
+
+```
+compression  how much shorter the network's description is with
+             the summary than as noise (1 - bits / bits as noise);
+             the summary's own bits (VoG's code for structures; the
+             group of each node and the linked group pairs for the
+             others) plus its errors, in VoG's code for all three
+wrong        pairs the summary gets wrong without corrections, as a
+             share of the edges (lower)
+size         structures, or groups plus linked group pairs (lower;
+             not scored unless weighted: a structure and a group
+             aren't the same unit)
+```
+
+time (seconds) is reported but not scored.
+
+Example: bestSummary(k=20)
 
 ### `betheHessianClusters(count=None, seed=0, name='bethe_class')`
 
@@ -11694,6 +12032,60 @@ noverlapLayout(), neighborhoods and relative positions change less.
 
 - `margin`: the gap left between nodes that overlapped
 
+### `forceAtlasGLayout(linLog=False, scaling=None, gravity=1.0, strongGravity=False, iterations=None, multilevel=True, stress=0.0, preventOverlap=True, dissuadeHubs=False, edgeWeightInfluence=1.0, gravitySources=None, continuous=False, seed=0)`
+
+ForceAtlas for GUESS: ForceAtlas2's forces on a multilevel scheme,
+for large graphs (tens of thousands of nodes in seconds). Each
+connected piece is laid out on its own, starting from a pivot-MDS
+sketch of a coarsened graph, and the pieces are packed side by side.
+
+**Arguments**
+
+- `linLog`: true draws clusters tighter and further apart (fewer crossings, less even spacing); default false
+- `scaling`: repulsion strength (default 2, or 10 under 100 nodes)
+- `gravity`: pull toward each piece's center (default 1)
+- `strongGravity`: true makes gravity grow with distance
+- `iterations`: most steps at each level (default 500); it stops sooner once nodes settle
+- `multilevel`: false lays out the whole graph at once from the pivot-MDS sketch (slower on large graphs)
+- `stress`: above 0 also pulls nodes toward distances in hops from 100 spread-out nodes, evening out edge lengths (try 1)
+- `preventOverlap`: true (default) ends with a pass that pushes overlapping nodes apart (ForceAtlas2's adjust sizes)
+- `dissuadeHubs`: true pulls hubs less toward their neighbors, so they go to the periphery (authorities central)
+- `edgeWeightInfluence`: 0 ignores weights, 1 (default) uses them, more than 1 exaggerates them
+- `gravitySources`: nodes that act as extra centers of gravity: every node is pulled toward the nearest of them (in hops) instead of the center (MultiGravity ForceAtlas2)
+- `continuous`: true keeps it running between cells from where the nodes are, in one level (stopLayout() or Esc ends it): drag nodes or change the graph and it carries on from there
+- `seed`: any number repeats the layout; None varies it
+
+Pinned nodes (fixed = true) stay where they are and the others are laid
+out around them from where they are, in one level; the layout then keeps
+your coordinates (no packing of pieces).
+
+Example: forceAtlasGLayout(linLog=true, stress=1)
+Example: forceAtlasGLayout(gravitySources=[v1, v2], dissuadeHubs=true)
+
+### `freeMemory()`
+
+Forgets what GUESS keeps only for undoing and previewing: the undo
+and redo history (which holds a whole graph after a load, so the load
+can be undone) and what hovering best* table rows previews. Then
+Python's garbage collector runs. The graph, saved states, other graph
+tabs and your variables stay. In the browser, Python reuses the freed
+memory, but the page doesn't shrink until it's reloaded.
+
+Example: freeMemory()
+
+### `freshStart(execute=False)`
+
+Does what Settings → Start fresh does: forgets what GUESS saved in this
+browser (the autosaved session, the command history, settings and panel
+sizes, uploaded files) and reloads the page with the sample graph. Only
+freshStart(execute=true) does it; without it, nothing happens.
+
+**Arguments**
+
+- `execute`: true to clear everything and reload (default false)
+
+Example: freshStart(execute=true)
+
 ### `generalizedCore(method='degree', mode='all', weight='weight', name='gcore')`
 
 Gives each node its generalized core number (Batagelj and Zaversnik
@@ -12879,8 +13271,8 @@ revealUpTo(step) replays the growth.
 
 Replace the graph with an adjacency list, as networkx's read_adjlist
 reads it: each line is a node followed by its neighbours (a line with
-one name is a node without edges here). Compressed files (.gz, .bz2,
-.xz) are unpacked.
+one name is a node without edges here). Compressed files (.gz, .bz2, .xz,
+.zst) are unpacked.
 
 **Arguments**
 
@@ -13011,7 +13403,7 @@ Replace the current graph with a UCINET DL file (fullmatrix, edgelist1, nodelist
 
 - `filename`: path of the DL file to read
 
-### `makeFromDOT(filename)`
+### `makeFromDOT(filename, id=None)`
 
 Replace the current graph with a Graphviz DOT file (.dot, .gv): node
 and edge statements, subgraphs (cluster_* members get a `cluster` field),
@@ -13021,6 +13413,7 @@ penwidth and weight map to GUESS, other attributes become fields.
 **Arguments**
 
 - `filename`: path of the .dot or .gv file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the DOT node ids)
 
 ### `makeFromEdgeList(filename, directed=False, comments='#', delimiter=None)`
 
@@ -13028,7 +13421,7 @@ Replace the graph with an edge list, one edge per line, in the format
 networkx's read_edgelist reads: a source and a target, then optionally
 a weight or networkx's data dict ({} or {'weight': 2}; its keys become
 edge fields). Lines with fewer than two names are skipped. Compressed
-files (.gz, .bz2, .xz) are unpacked. Unlike networkx's Graph, every
+files (.gz, .bz2, .xz, .zst) are unpacked. Unlike networkx's Graph, every
 line is an edge: a repeated or reciprocal line is a parallel edge
 (the load says how many); simplify("last", loops=false) then merges
 them as networkx does, the last line winning.
@@ -13102,7 +13495,7 @@ the printout gives the share of couples in it (structural endogamy).
 
 Example: makeFromGenealogy("people.csv")
 
-### `makeFromGephi(filename)`
+### `makeFromGephi(filename, id=None)`
 
 Replace the current graph with the
 graph in a Gephi project: nodes and edges, their columns as fields,
@@ -13113,10 +13506,11 @@ change over time become text ("3 [1920, 1925]; 5 [1925, 1930]").
 **Arguments**
 
 - `filename`: path of the .gephi project file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the Gephi node ids)
 
 Example: makeFromGephi("project.gephi")
 
-### `makeFromGEXF(filename)`
+### `makeFromGEXF(filename, id=None)`
 
 Replace the current graph with a GEXF file (Gephi's format): attributes,
 colors, positions, sizes, edge weights and thickness.
@@ -13124,6 +13518,7 @@ colors, positions, sizes, edge weights and thickness.
 **Arguments**
 
 - `filename`: path of the .gexf file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the GEXF node ids)
 
 ### `makeFromGloBI(taxa, interaction='eats', limit=500, server='https://api.globalbioticinteractions.org')`
 
@@ -13143,7 +13538,7 @@ GloBI and the sources you use.
 
 Example: makeFromGloBI(["Vulpes vulpes", "Lynx lynx"])
 
-### `makeFromGML(filename)`
+### `makeFromGML(filename, id=None)`
 
 Replace the current graph with a GML file (Graph Modeling Language, as
 written by networkx, igraph, yEd and Cytoscape: labels, graphics x/y,
@@ -13153,6 +13548,7 @@ compatibility with GUESS 2006, a GraphML (XML) file works too.
 **Arguments**
 
 - `filename`: path of the .gml (or GraphML) file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: a name attribute, else labels, when every node has a different one; else the GML ids)
 
 ### `makeFromGraphDB(filename, directed=True)`
 
@@ -13168,13 +13564,28 @@ Nodes are named 0 to n - 1.
 
 Example: makeFromGraphDB("si2_b03_m200.A00")
 
-### `makeFromGraphML(filename)`
+### `makeFromGraphML(filename, id=None)`
 
 Replace the current graph with a GraphML file.
 
 **Arguments**
 
 - `filename`: path of the .graphml file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: a name attribute when every node has one; else the GraphML ids)
+
+### `makeFromGT(filename, id=None)`
+
+Replace the current graph with a graph-tool .gt file (as Netzschleuder
+offers its networks, often compressed: .gt.zst): vertex and edge
+property maps become fields, a vertex "name" names the nodes and _pos
+places them. Pickled Python objects aren't read (unpickling runs code).
+
+**Arguments**
+
+- `filename`: path of the .gt file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the name property when every vertex has a different one; else n0, n1, ...)
+
+Example: makeFromGT("network.gt.zst")
 
 ### `makeFromImports(target, external=False, tests=False, level=None)`
 
@@ -13257,7 +13668,7 @@ and class colors.
 
 Example: makeFromMermaid("chart.mmd")
 
-### `makeFromPajek(filename, network=None)`
+### `makeFromPajek(filename, network=None, id=None)`
 
 Replace the current graph with a Pajek
 network; nodes are named pajek1, pajek2, ... with the file's labels.
@@ -13274,6 +13685,7 @@ field), vector (DOUBLE field), permutation (INTEGER field) and cluster
 
 - `filename`: path of the Pajek file (.net, or a .paj project)
 - `network`: for a .paj project, which network to load: its number (1, 2, ...) or its name (default: the first)
+- `id`: the node field to name the nodes by, e.g. id="label" (default: pajek1, pajek2, ...)
 
 Example: makeFromPajek("file.net")
 
@@ -13492,7 +13904,7 @@ makeFromTimeSeries("esm.csv", id="id", day="day", beep="beep",
 method="mlVAR") or makeFromTimeSeries("spins.csv", method="granger") or
 makeFromTimeSeries("runs.csv", day="run", beep="step", method="lasso")
 
-### `makeFromTLP(filename)`
+### `makeFromTLP(filename, id=None)`
 
 Replace the current graph with a Tulip TLP
 file: its nodes and (directed) edges, labels, positions, colors and sizes
@@ -13502,6 +13914,7 @@ fields, and each node's subgraph (cluster) in the node field `subgraph`.
 **Arguments**
 
 - `filename`: path of the .tlp file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: n0, n1, ... from the Tulip node numbers)
 
 Example: makeFromTLP("graph.tlp")
 
@@ -13522,7 +13935,7 @@ project(kind, "author"). Repeated rows add to the weight.
 
 Example: makeFromTwoMode("paper-authors.csv", "paper", "author")
 
-### `makeFromVNA(filename)`
+### `makeFromVNA(filename, id=None)`
 
 Replace the current graph with a NetDraw VNA
 file: node attributes become node fields, each relation column of the
@@ -13533,6 +13946,7 @@ active) set positions, colors, sizes, labels and what's visible.
 **Arguments**
 
 - `filename`: path of the .vna file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the VNA node ids)
 
 Example: makeFromVNA("net.vna")
 
@@ -14759,6 +15173,31 @@ oneSidedLinks("one-way", cost=0.5, steps=500)
 - `seed`: random seed for whose turn it is and for ties
 - `show`: true prints the summary
 
+### `openOrdLayout(edgeCut=0.8, seed=0, multilevel=False, iterations=None, temperature=None, attraction=None, damping=None, threads=1)`
+
+OpenOrd's layout for large graphs (DrL's successor): five rounds of
+simulated annealing over a density grid that pull clusters together and
+cut long edges so clusters separate. Tens of thousands of nodes in seconds.
+The graph's pieces are packed side by side afterward.
+
+**Arguments**
+
+- `edgeCut`: how much edge cutting, from 0 (none: one round blob) to 1 (most: clusters far apart); OpenOrd's default 0.8
+- `seed`: any number repeats the layout; None varies it
+- `multilevel`: true runs OpenOrd's multilevel scheme: lay out, merge clusters into nodes, lay out that smaller graph, then spread each cluster back out and polish; a number gives how many times to merge (true is 1). Slower, with cleaner clusters on big graphs
+- `iterations`: a dict of stage names (liquid, expansion, cooldown, crunch, simmer) to iteration counts, overriding OpenOrd's 200, 200, 200, 50 and 100
+- `temperature`: a dict of stage names to how far nodes jump at random when the stage starts (OpenOrd: 2000, 2000, 2000, 250, 250; expansion and simmer cool it as they go)
+- `attraction`: a dict of stage names to how hard edges pull (OpenOrd: 10, 10, 1, 1, .5)
+- `damping`: a dict of stage names to how far a node moves toward its neighbors' center each round, 0 to 1 (OpenOrd: 1, 1, .1, .25, 0)
+- `threads`: how many threads move nodes (native Python only; the browser uses one); more than 1 moves nodes in batches, as OpenOrd's parallel version, which gives a slightly different layout than 1, the same for any number above 1
+
+Pinned nodes (fixed = true) stay where they are and the others are laid
+out around them; the layout then keeps your coordinates (no packing of
+pieces), and multilevel is single-level.
+
+Example: openOrdLayout(edgeCut=0.95, multilevel=true)
+Example: openOrdLayout(attraction={"liquid": 20}, threads=8)
+
 ### `openProject(filename)`
 
 Open a project: a zip of data files and Python or Gython scripts
@@ -15078,6 +15517,23 @@ they've all arrived).
 - `speed`: playback speed (2 is twice as fast; default: unchanged)
 - `loop`: true starts over at the end, false stops there (default: unchanged)
 - `at`: a time in seconds to jump to first
+
+### `plotBest(table, baseline=None, measures=None, title=None, inline=False)`
+
+Draw a bestX result (bestBackbone, bestSample, bestSeeds, ...) as
+a dot plot in the dock: a panel per measure, a row per method (best
+score on top), a blue dot for each method and an orange diamond for
+the baseline it should beat. Each panel says which way is better.
+
+**Arguments**
+
+- `table`: the table a bestX command returned
+- `baseline`: a method in the table to compare every other with (default: each row's own baseline when it has one, as bestBackbone's same-size weight cut; else "random" or "nodes" when the table has it; else none)
+- `measures`: the measures to draw (default: the command's measures in the table)
+- `title`: the chart's title
+- `inline`: true draws the chart in the console under the cell, not in the dock
+
+Example: t = bestSeeds(); plotBest(t)
 
 ### `plotBox(data, column=None, by=None, observed=None, title=None, xlabel=None, ylabel=None)`
 
@@ -18085,6 +18541,17 @@ matrix as a chart, use the output format: x >> heatmap.)
 
 Example: heatMap(v1, palette="magma_r")
 
+### `highlightOnly(seq, dim=0.15)`
+
+Show everything, but draw only seq at full strength and the rest
+faded, so it stands out against the whole graph (display only: no
+colors or fields change). highlightOnly(None) or showAll() ends it.
+
+**Arguments**
+
+- `seq`: the nodes and edges to highlight, as in showOnly: a set of nodes keeps the edges among them; a set with edges keeps just those edges and their endpoints
+- `dim`: the opacity, 0-1, of everything else
+
 ### `interEdges(field)`
 
 Edges joining nodes with different values of the field.
@@ -18262,7 +18729,7 @@ Example: shortestPath(v1, v9).color = red
 
 ### `showAll()`
 
-Make every node and edge visible again.
+Make every node and edge visible again, and end highlightOnly.
 
 ### `showOnly(seq, induced=False)`
 
@@ -20515,6 +20982,9 @@ thousands of nodes in seconds, with clusters pulled well apart.
 - `preset`: "default", "coarsen" (more separated clusters), "coarsest", "refine" (polish the current layout) or "final"
 - `seed`: any number repeats the layout; None varies it
 
+DrL can't keep pinned nodes (fixed = true) in place, so with any pinned
+openOrdLayout() (DrL's successor) lays the graph out around them.
+
 Example: drlLayout("coarsen")
 
 ### `eigenvectorClusters(count=None, name='eigen_class', weight=None)`
@@ -20618,18 +21088,18 @@ community is internally connected) and stores them in a node field
 
 Example: leidenClusters(objective="CPM", resolution=0.01)
 
-### `lglLayout(root=None, seed=0)`
+### `lglLayout(root=None, seed=0, binpack=True)`
 
 The Large Graph Layout: grows the drawing outward from a root node,
-suited to big, tree-like networks. A graph in pieces gets its pieces drawn
-on top of each other; binPackLayout() afterward separates them.
+suited to big, tree-like networks.
 
 **Arguments**
 
-- `root`: the node to grow from (default: a random one)
+- `root`: the node to grow from (default: a random one; in a graph in pieces, each other piece grows from a random node of its own)
 - `seed`: any number repeats the layout; None varies it
+- `binpack`: true lays out each piece separately and packs the pieces side by side (default); false runs LGL once on the whole graph, which lays out only the root's piece and leaves the rest where they were
 
-Example: lglLayout(v1)
+Example: lglLayout(v1), lglLayout(binpack=false)
 
 ### `louvainHierarchy(depth=2, resolution=1.0, seed=0, name='louvain_tree_class', weight=None)`
 
@@ -21155,8 +21625,8 @@ broken first.
 ### `fcoseLayout(quality='default', seed=0, idealEdgeLength=50, nodeRepulsion=4500, edgeElasticity=0.45, gravity=0.25, gravityRange=3.8, nodeSeparation=75, sampleSize=25, iterations=2500)`
 
 Runs fCoSE (Balci & Dogrusoz 2022, as in Cytoscape.js): a fast spectral
-draft, then the CoSE spring embedder to tidy it. Good all-round quality,
-fast on large graphs. Pinned (fixed) nodes stay where they are.
+draft, then the CoSE spring embedder to tidy it. Good all-round quality
+up to a few thousand nodes; for larger graphs use forceAtlasGLayout(). Pinned (fixed) nodes stay where they are.
 Components are packed side by side.
 
 **Arguments**
@@ -23043,7 +23513,7 @@ file's extension or, when the extension doesn't say (.xml, .txt, .json,
 ...), from its content: GraphML, XGMML, SBML, PSI-MI, KGML or GPML in .xml;
 PSI-MI TAB, SIF or CSV in .txt; Cytoscape.js JSON or CX in .json. A Pajek
 .clu, .vec, .per or .cls adds a field to the current graph instead
-(readPartition, ...). Compressed files (.gz, .bz2, .xz, .zip) are unpacked
+(readPartition, ...). Compressed files (.gz, .bz2, .xz, .zst, .zip) are unpacked
 first. A SAS transport file (.xpt) is read by makeFromCSV. A zip with an
 __init__.gy is a project: openProject runs it.
 Opening a file in the page (File -> Open, or dropping it) does this.
@@ -23340,7 +23810,7 @@ width, height, shape) for a style to map.
 
 - `filename`: the file to write
 
-### `makeFromCX(filename, directed=True)`
+### `makeFromCX(filename, directed=True, id=None)`
 
 Replace the graph with a network in CX2 or CX (version 1), the
 formats of NDEx and Cytoscape's exchange format: attributes (typed as
@@ -23352,10 +23822,11 @@ gets the id added).
 
 - `filename`: the .cx2 or .cx file to read
 - `directed`: true loads edges directed (CX edges have a direction, as in Cytoscape); false loads them undirected
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the CX node ids)
 
 Example: makeFromCX("network.cx2")
 
-### `makeFromCYJS(filename)`
+### `makeFromCYJS(filename, id=None)`
 
 Replace the graph with Cytoscape.js JSON, as Cytoscape exports for
 the web (File → Export → Network to File → Cytoscape.js JSON) and as
@@ -23368,6 +23839,7 @@ format.
 **Arguments**
 
 - `filename`: the .cyjs (JSON) file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the Cytoscape node ids)
 
 Example: makeFromCYJS("network.cyjs")
 
@@ -23416,7 +23888,7 @@ in the edge field `interaction` (colorize(interaction) shows it).
 
 Example: makeFromSIF("network.sif")
 
-### `makeFromXGMML(filename)`
+### `makeFromXGMML(filename, id=None)`
 
 Replace the graph with an XGMML file, Cytoscape's XML format: node
 and edge attributes (typed: string, integer, real, boolean; lists
@@ -23427,6 +23899,7 @@ fault) are repaired as they are read.
 **Arguments**
 
 - `filename`: the .xgmml file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the XGMML node ids)
 
 Example: makeFromXGMML("network.xgmml")
 
@@ -23647,7 +24120,7 @@ makeFromCSV("data.xlsx") does the same.
 
 Example: makeFromExcel("data.xlsx")
 
-### `makeFromJSON(filename)`
+### `makeFromJSON(filename, id=None)`
 
 Replace the graph with graphology JSON
 (sigma.js 2 and later; what exportJSON writes) or the older sigma.js
@@ -23658,6 +24131,7 @@ every other attribute as a field.
 **Arguments**
 
 - `filename`: path of the JSON file to read
+- `id`: the node field to name the nodes by, e.g. id="label" (default: the JSON node keys)
 
 Example: makeFromJSON("graph.json")
 
@@ -25860,7 +26334,7 @@ findPattern([('a','b'), ('b','c'), ('c','a')])
 **Large-graph layout**
 
 ```python
-drlLayout()
+forceAtlasGLayout()
 ```
 
 **Layered drawing (Graphviz)**
