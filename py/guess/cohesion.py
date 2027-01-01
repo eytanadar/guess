@@ -786,20 +786,26 @@ def install(session):
           lubness        share of pairs with a least upper bound: a common
                          boss that every other common boss reaches
         Undirected edges count both ways. Returns a dict (None where a score
-        has nothing to measure). Up to 1000 nodes."""
+        has nothing to measure). Up to 2000 nodes."""
         nx = _nx()
         gr = g()
         nodes = gr._nodes_list()
         n = len(nodes)
         if n < 2:
             raise GuessError("krackhardt needs at least two nodes")
-        if n > 1000:
-            raise GuessError(f"krackhardt checks every pair of nodes; {n} is too many (1000 at most)")
+        if n > 2000:
+            raise GuessError(f"krackhardt checks every pair of nodes; {n} is too many (2000 at most)")
         G = _directed(gr)
         idx = {v: i for i, v in enumerate(nodes)}
         R = np.eye(n, dtype=bool)                    # R[a, b]: a reaches b (itself included)
-        for v in nodes:
-            R[idx[v], [idx[u] for u in nx.descendants(G, v)]] = True
+        ig = igr.module()
+        if ig is not None:
+            H = ig.Graph(n=n, edges=[(idx[a], idx[b]) for a, b in G.edges()], directed=True)
+            for lo in range(0, n, 512):
+                R[lo:lo + 512] = np.isfinite(np.array(H.distances(source=range(lo, min(n, lo + 512)), mode="out"), float))
+        else:
+            for v in nodes:
+                R[idx[v], [idx[u] for u in nx.descendants(G, v)]] = True
         comps = [sorted(idx[v] for v in c) for c in nx.weakly_connected_components(G)]
         joined = sum(len(c) * (len(c) - 1) // 2 for c in comps)
         iu = np.triu_indices(n, 1)

@@ -171,9 +171,10 @@ def distances(L):
     return np.minimum(D, np.where(np.eye(n, dtype=bool), np.minimum(np.diag(L), 0), np.inf)) if n else D
 
 
-def walk_pointers(nxt_to, target, cost, n):
+def walk_pointers(nxt_to, target, cost, n, m=None):
     """Follow next hops from every node toward target at once, adding cost(u, v) per step:
-    (total per source, arrived?)."""
+    (total per source, arrived?). With m instead of cost, adds m[i, v] + m[v, i] for each
+    node v after the source i on its path."""
     pos = np.arange(n)
     total = np.zeros(n)
     done = pos == target
@@ -183,10 +184,30 @@ def walk_pointers(nxt_to, target, cost, n):
         if not live.any():
             break
         step = nxt_to[pos[live]]
-        total[live] += cost(pos[live], step)
+        src = np.flatnonzero(live)
+        total[live] += cost(pos[live], step) if m is None else m[src, step] + m[step, src]
         pos[live] = step
         done = done | (pos == target)
     return total, done
+
+
+def _walk_sum(nxt_to, target, c, n):
+    """Along each node's next hops to target: the sum of c over the path's nodes, the
+    number of steps, arrived?"""
+    pos = np.arange(n)
+    total = c.copy()
+    steps = np.zeros(n, np.int64)
+    done = pos == target
+    ok = nxt_to >= 0
+    for _ in range(n):
+        live = ~done & ok[pos]
+        if not live.any():
+            break
+        pos[live] = nxt_to[pos[live]]
+        total[live] += c[pos[live]]
+        steps[live] += 1
+        done = done | (pos == target)
+    return total, steps, done
 
 
 def navigation(L, W, coords):
@@ -262,12 +283,14 @@ def search_information(W, D, nxt):
     return out
 
 
+TRANSITIVITY_MAX = 2000         # Floyd-Warshall first: about 30 s at 2000
+
+
 def path_transitivity(W, nxt):
     """Goni et al. 2014: the density of local detours around each shortest path."""
     n = len(W)
-    if n > 500:
-        # shortcut: a Python loop over every pair's path, fine to ~500 nodes; vectorize for bigger
-        raise GuessError("transitivity: at most 500 nodes")
+    if n > TRANSITIVITY_MAX:
+        raise GuessError(f"transitivity: at most {TRANSITIVITY_MAX} nodes (Floyd-Warshall's paths are n^3)")
     A = (W > 0).astype(float)
     s = W.sum(1)
     num = W @ A.T + A @ W.T                                   # sum over k next to both u and v of w_uk + w_vk
@@ -275,19 +298,18 @@ def path_transitivity(W, nxt):
     with np.errstate(divide="ignore", invalid="ignore"):
         m = np.where(den > 0, num / den, 0.0)
     out = np.full((n, n), np.nan)
-    for i in range(n):
-        for j in range(n):
-            if i == j:
-                continue
-            path, x = [i], i
-            while x != j and x >= 0 and len(path) <= n:
-                x = nxt[x, j]
-                path.append(x)
-            if x != j:
-                continue
-            p = np.array(path)
-            k = len(p)
-            out[i, j] = m[np.ix_(p, p)].sum() / (k * (k - 1))
+    diag = np.diag(m).copy()
+    for j in range(n):
+        # the paths to j form a tree, so a path's sum of m over its node pairs is the sum, over its
+        # nodes a, of c(a) = m[a, a] + m between a and each node after it; two walks give c, then the sums
+        if j % 64 == 0:
+            check_time()
+        c, done = walk_pointers(nxt[:, j], j, None, n, m=m)
+        c += diag
+        total, steps, done = _walk_sum(nxt[:, j], j, c, n)
+        k = steps + 1
+        ok = done & (np.arange(n) != j)
+        out[ok, j] = total[ok] / (k[ok] * (k[ok] - 1))
     return out
 
 

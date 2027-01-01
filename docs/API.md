@@ -6913,8 +6913,8 @@ backbone used to map co-citation and co-word networks: an edge is kept
 only if no path of at most q edges joins its ends more closely. Each
 edge gets a true/false field; showOnly(in_pathfinder) shows the backbone.
 Returns the kept edges. The default (r = infinity, any number of steps,
-undirected) is fast on any size; other settings compare all paths and
-handle up to 1000 nodes.
+undirected) is a spanning-tree pass; other settings search paths from
+every edge's tail (Dijkstra, or q rounds over the edges).
 
 **Arguments**
 
@@ -11301,7 +11301,7 @@ lubness        share of pairs with a least upper bound: a common
 ```
 
 Undirected edges count both ways. Returns a dict (None where a score
-has nothing to measure). Up to 1000 nodes.
+has nothing to measure). Up to 2000 nodes.
 
 ### `lambdaSets(k=2, name='lambda_class')`
 
