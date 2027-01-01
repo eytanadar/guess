@@ -1005,6 +1005,8 @@ def install(session):
             iterations  how many steps to run (default 400)
             seed        seed for the random starting positions (default 0)"""
         import random
+
+        from .layouts import _accumulate, _repulsion
         nodes = [n for n in g().nodes if n.visible]
         if not nodes:
             return (100.0, 100.0)
@@ -1018,62 +1020,60 @@ def install(session):
         for k_, (i, j) in enumerate(pairs):
             inc[i].append((k_, 1))
             inc[j].append((k_, -1))
-        theta = [0.0] * len(pairs)
         k = 1.0 / math.sqrt(max(n, 1))
         steps = int(iterations)
         t0 = 0.15
         cap = math.radians(75)
         pi_ = np.array([i for i, _ in pairs], dtype=int)
         pj_ = np.array([j for _, j in pairs], dtype=int)
-        # shortcut: repulsion is a dense n x n step (n = 2000 is ~100 MB a step); chunk it for bigger graphs
+        m = len(pairs)
+        theta = np.zeros(m)
+        # each edge twice, once from each end: (node, edge, sign)
+        node_of = np.concatenate([pi_, pj_])
+        e_of = np.concatenate([np.arange(m), np.arange(m)])
+        sg_of = np.concatenate([np.ones(m), -np.ones(m)])
+        deg = np.bincount(node_of, minlength=n)
+        fan = deg[node_of] >= 2
+        node_of, e_of, sg_of = node_of[fan], e_of[fan], sg_of[fan]
+        has_u = deg[pi_] >= 2                          # u wants an angle for this edge
+        has_v = deg[pj_] >= 2
+        both = has_u & has_v
         for it in range(steps):
-            # every pair at once: sum_j (p_i - p_j) f_ij = p_i * sum_j f_ij - (f @ p)_i
-            dx = pos[:, 0, None] - pos[None, :, 0]
-            dy = pos[:, 1, None] - pos[None, :, 1]
-            d = np.sqrt(dx * dx + dy * dy)
-            d[d == 0] = 1e-6
-            f = (k * k * 0.05) / (d * d * d)
-            np.fill_diagonal(f, 0.0)
-            disp = pos * f.sum(1)[:, None] - f @ pos
-            if len(pairs):
+            disp = (k * k * 0.05) * np.asarray(_repulsion(pos, 3))   # k^2/d^3 along p_i - p_j; a grid past 1,200 nodes
+            if m:
                 ev_ = pos[pi_] - pos[pj_]
                 de = np.hypot(ev_[:, 0], ev_[:, 1])
                 de[de == 0] = 1e-6
                 pull = ev_ * ((de - k) / de * 0.5)[:, None]
-                np.subtract.at(disp, pi_, pull)
-                np.add.at(disp, pj_, pull)
-            if it > steps * 0.25:
+                disp -= _accumulate(n, pi_, pj_, pull)
+            if it > steps * 0.25 and m:
                 # each node's ideal fan: equal angles, turned to fit its current tangents
-                chord = np.arctan2(pos[pj_, 1] - pos[pi_, 1], pos[pj_, 0] - pos[pi_, 0]).tolist() if len(pairs) else []
-                want = {}
-                for v in range(n):
-                    d = len(inc[v])
-                    if d < 2:
-                        continue
-                    tang = sorted(((chord[e] + (0 if sg > 0 else math.pi) + sg * theta[e]) % (2 * math.pi), e, sg)
-                                  for e, sg in inc[v])
-                    step = 2 * math.pi / d
-                    offs = [tang[q][0] - q * step for q in range(d)]
-                    rot = math.atan2(sum(math.sin(o) for o in offs), sum(math.cos(o) for o in offs))
-                    for q, (t, e, sg) in enumerate(tang):
-                        want[(e, sg)] = rot + q * step
-                for e, (i, j) in enumerate(pairs):
-                    cu, cv = chord[e], chord[e] + math.pi
-                    wu, wv = want.get((e, 1)), want.get((e, -1))
-                    tu = _wrap(wu - cu) if wu is not None else theta[e]          # the arc u would like
-                    tv = -_wrap(wv - cv) if wv is not None else theta[e]         # the arc v would like
-                    theta[e] = max(-cap, min(cap, theta[e] + 0.5 * ((tu + tv) / 2 - theta[e])))
-                    if wu is None or wv is None:
-                        continue
-                    # tangential force: turn the chord so both ends' wishes agree
-                    phi = max(-0.3, min(0.3, (tu - tv) / 2))
-                    dx, dy = pos[j][0] - pos[i][0], pos[j][1] - pos[i][1]
-                    c, s_ = math.cos(phi * 0.5), math.sin(phi * 0.5)
-                    rx, ry = dx * c - dy * s_ - dx, dx * s_ + dy * c - dy
-                    disp[j, 0] += 0.9 * rx / 2
-                    disp[j, 1] += 0.9 * ry / 2
-                    disp[i, 0] -= 0.9 * rx / 2
-                    disp[i, 1] -= 0.9 * ry / 2
+                chord = np.arctan2(pos[pj_, 1] - pos[pi_, 1], pos[pj_, 0] - pos[pi_, 0])
+                tang = (chord[e_of] + np.where(sg_of > 0, 0, math.pi) + sg_of * theta[e_of]) % (2 * math.pi)
+                o = np.lexsort((sg_of, e_of, tang, node_of))
+                nd_o = node_of[o]
+                first = np.r_[0, np.flatnonzero(np.diff(nd_o)) + 1]
+                q = np.arange(len(o)) - np.repeat(first, np.diff(np.r_[first, len(o)]))
+                step = 2 * math.pi / deg[nd_o]
+                offs = tang[o] - q * step
+                rot = np.arctan2(np.bincount(nd_o, np.sin(offs), n), np.bincount(nd_o, np.cos(offs), n))
+                want = np.empty(len(o))
+                want[o] = rot[nd_o] + q * step
+                wu = np.full(m, np.nan)
+                wv = np.full(m, np.nan)
+                fwd = sg_of > 0
+                wu[e_of[fwd]] = want[fwd]
+                wv[e_of[~fwd]] = want[~fwd]
+                tu = np.where(has_u, (wu - chord + math.pi) % (2 * math.pi) - math.pi, theta)       # the arc u would like
+                tv = np.where(has_v, -((wv - chord) % (2 * math.pi) - math.pi), theta)   # the arc v would like (chord + pi seen from v)
+                theta = np.clip(theta + 0.5 * ((tu + tv) / 2 - theta), -cap, cap)
+                # tangential force: turn the chord so both ends' wishes agree
+                phi = np.clip((tu - tv) / 2, -0.3, 0.3)[both]
+                dx = pos[pj_[both], 0] - pos[pi_[both], 0]
+                dy = pos[pj_[both], 1] - pos[pi_[both], 1]
+                c, s_ = np.cos(phi * 0.5), np.sin(phi * 0.5)
+                r = np.stack([dx * c - dy * s_ - dx, dx * s_ + dy * c - dy], 1) * 0.45
+                disp += _accumulate(n, pj_[both], pi_[both], r)
             temp = t0 * (steps - it) / steps
             dl = np.hypot(disp[:, 0], disp[:, 1])
             dl[dl == 0] = 1e-9
@@ -1086,10 +1086,12 @@ def install(session):
             nd.x, nd.y = (x - min(xs)) * scale, (y - min(ys)) * scale
         straightenEdges()
         before = lombardiness()
-        for e, t in zip(edges, theta):
+        for e, t in zip(edges, theta.tolist()):
             e.arc = round(math.degrees(t), 2)
         lombardiEdges(iterations=150)                  # polish the arcs for the final positions
-        return (round(before, 1), round(lombardiness(), 1))
+        result = (round(before, 1), round(lombardiness(), 1))
+        session._layouts.finish()                      # fit the view, as the other layouts do
+        return result
 
     for fn in (makeFromMap, colorGraph, edgeCrossings, expandLayers, spectrum, spectralBisection, laplacianMatrix,
                spectralClusters, betheHessianClusters, nonBacktrackingMatrix, conductance,

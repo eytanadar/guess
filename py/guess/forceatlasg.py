@@ -23,6 +23,7 @@ LENGTH = 40.0          # pixels for the median edge, as openOrdLayout and sgdLay
 PIVOTS = 100           # pivots for the stress term
 WORK = 2_000_000       # nodes + arcs updated per kernel call: progress and interrupts between calls
 THETA = 1.2            # Barnes-Hut: a cell this many times smaller than its distance counts as one body
+BH_THETA = 0.5         # the same, for the spring layouts' repulsion (they were exact: keep it close)
 REFINE = 5             # levels after the coarsest get this fraction of the steps
 TOL = .002             # settled: nodes move under this many edge lengths a step for 10 steps
 THREADS = min(8, os.cpu_count() or 1)   # native only: the same layout with any number
@@ -38,9 +39,10 @@ def backend():
         return None
     if isinstance(b, K._Native):
         import ctypes
-        P, I = ctypes.c_void_p, ctypes.c_int
+        P, I, D = ctypes.c_void_p, ctypes.c_int, ctypes.c_double
         for name, res, args in (("fg_new", P, [I, P, P, P, P, P, P, P, ctypes.c_uint32, I, P, P, P, P]),
-                                ("fg_run", I, [P, I]), ("fg_get", None, [P, P]), ("fg_free", None, [P])):
+                                ("fg_run", I, [P, I]), ("fg_get", None, [P, P]), ("fg_free", None, [P]),
+                                ("fg_repulsion", I, [I, P, P, I, D, D, I, P])):
             f = getattr(b.lib, name)
             f.restype, f.argtypes = res, args
         return b
@@ -89,6 +91,25 @@ def steps(k, n, pairs, w, mass, xy, params, seed, fixed=None, piv=None, hops=Non
     finally:
         if st:
             k.call("fg_free", st)
+        k.release(mark)
+
+
+def repulsion(P, power, cutoff=None, mass=None, theta=None):
+    """sum_j mass_j (p_i - p_j) / d^power by Barnes-Hut in the kernel (n x 2), or None without
+    it (or with an older .wasm)."""
+    k = backend()
+    if k is None or (not isinstance(k, K._Native) and not hasattr(k.ex, "fg_repulsion")):
+        return None
+    n = len(P)
+    mark = k.mark()
+    try:
+        out = k.put(np.zeros(2 * n, float))
+        m = k.put(np.asarray(mass, float)) if mass is not None else 0
+        ok = k.call("fg_repulsion", n, k.put(np.asarray(P, float).reshape(-1)), m, int(power),
+                    float(cutoff) if cutoff is not None else 0.0, float(BH_THETA if theta is None else theta),
+                    THREADS, out)
+        return k.read(out, float, 2 * n).reshape(n, 2) if ok else None
+    finally:
         k.release(mark)
 
 

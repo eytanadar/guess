@@ -387,10 +387,7 @@ def _separate(X, r, pad, iters=120):
     I = J = None
     for it in range(iters):
         if I is None or it % 10 == 0:
-            diff = X[:, None, :] - X[None, :, :]
-            dist = np.hypot(diff[..., 0], diff[..., 1])
-            need = r[:, None] + r[None, :] + pad
-            I, J = np.nonzero(np.triu(dist < need, 1))
+            I, J = _overlapping(X, r, pad)
             if not len(I):
                 break
         d = X[I] - X[J]
@@ -409,9 +406,30 @@ def _separate(X, r, pad, iters=120):
         # smaller circle moves more), a little more than needed to settle fast
         share = r[J] / np.maximum(r[I] + r[J], 1e-9)
         step = (over * 0.55 / dist)[:, None] * d
-        np.add.at(X, I, step * (2 * share)[:, None])
-        np.add.at(X, J, -step * (2 * (1 - share))[:, None])
+        f, g = step * (2 * share)[:, None], step * (2 * (1 - share))[:, None]
+        X[:, 0] += np.bincount(I, f[:, 0], k) - np.bincount(J, g[:, 0], k)
+        X[:, 1] += np.bincount(I, f[:, 1], k) - np.bincount(J, g[:, 1], k)
     return X
+
+
+def _overlapping(X, r, pad):
+    """Pairs (i < j, in row order) of circles closer than r_i + r_j + pad: a sweep along x
+    proposes the pairs whose spans x +- (r + pad / 2) overlap."""
+    k = len(X)
+    lo, top = X[:, 0] - r - pad / 2, X[:, 0] + r + pad / 2
+    o = np.argsort(lo, kind="stable")
+    hi = np.searchsorted(lo[o], top[o], "right")
+    cnt = np.maximum(hi - np.arange(k) - 1, 0)
+    if not cnt.sum():
+        return np.zeros(0, np.intp), np.zeros(0, np.intp)
+    s = np.repeat(np.arange(k), cnt)
+    t = np.arange(len(s)) - np.repeat(np.cumsum(cnt) - cnt, cnt) + s + 1
+    I, J = np.minimum(o[s], o[t]), np.maximum(o[s], o[t])
+    d = X[I] - X[J]
+    close = np.hypot(d[:, 0], d[:, 1]) < r[I] + r[J] + pad
+    I, J = I[close], J[close]
+    order = np.lexsort((J, I))
+    return I[order], J[order]
 
 
 def _min_area_rotation(P):

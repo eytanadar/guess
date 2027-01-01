@@ -17,22 +17,40 @@ import numpy as np
 from .layouts import _accumulate, _jitter_coincident, _Layouts, _repulsion
 
 CROSS_EVERY = 5   # recompute crossings every few steps on bigger graphs
+CROSS_SAMPLE = 2_000_000   # most edge pairs tested at once; past it a random sample, its forces scaled up
 
 
-def _crossings(P, a, b):
-    """Index pairs (i, j) of edges that cross (edges sharing a node excluded)."""
+def _crossings(P, a, b, rng=None, limit=CROSS_SAMPLE):
+    """(i, j, scale): index pairs of edges that cross (edges sharing a node excluded). A sweep
+    along x proposes the pairs whose x ranges overlap; with more than `limit` of them (a tangled
+    start: nearly every pair), a random `limit` are tested and scale says how many each stands for."""
     m = len(a)
     if m < 2:
-        return np.zeros(0, np.intp), np.zeros(0, np.intp)
-    I, J = np.triu_indices(m, 1)
-    keep = (a[I] != a[J]) & (a[I] != b[J]) & (b[I] != a[J]) & (b[I] != b[J])
+        return np.zeros(0, np.intp), np.zeros(0, np.intp), 1.0
+    x0, x1 = np.minimum(P[a, 0], P[b, 0]), np.maximum(P[a, 0], P[b, 0])
+    y0, y1 = np.minimum(P[a, 1], P[b, 1]), np.maximum(P[a, 1], P[b, 1])
+    o = np.argsort(x0, kind="stable")
+    hi = np.searchsorted(x0[o], x1[o], "right")         # sorted edges k > r with x0 <= this x1 overlap in x
+    cnt = np.maximum(hi - np.arange(m) - 1, 0)
+    ends = np.cumsum(cnt)
+    total, scale = int(ends[-1]), 1.0
+    if total > limit:
+        idx = (rng or np.random.default_rng(0)).integers(0, total, limit)
+        scale = total / limit
+    else:
+        idx = np.arange(total)
+    r = np.searchsorted(ends, idx, "right")            # the r-th sorted edge with its (idx - start)-th partner
+    k = idx - (ends[r] - cnt[r]) + r + 1
+    I, J = o[r], o[k]
+    keep = (y0[I] <= y1[J]) & (y0[J] <= y1[I])
+    keep &= (a[I] != a[J]) & (a[I] != b[J]) & (b[I] != a[J]) & (b[I] != b[J])
     I, J = I[keep], J[keep]
-    p, q, r, s = P[a[I]], P[b[I]], P[a[J]], P[b[J]]
+    p, q, r_, s = P[a[I]], P[b[I]], P[a[J]], P[b[J]]
 
     def orient(u, v, w):
         return np.sign((v[:, 0] - u[:, 0]) * (w[:, 1] - u[:, 1]) - (v[:, 1] - u[:, 1]) * (w[:, 0] - u[:, 0]))
-    hit = (orient(p, q, r) * orient(p, q, s) < 0) & (orient(r, s, p) * orient(r, s, q) < 0)
-    return I[hit], J[hit]
+    hit = (orient(p, q, r_) * orient(p, q, s) < 0) & (orient(r_, s, p) * orient(r_, s, q) < 0)
+    return I[hit], J[hit], scale
 
 
 def _unit(v):
@@ -52,16 +70,18 @@ def bigangle_gen(snap, rng, length, iterations, cosine, sine):
     pairs = {(min(x, y), max(x, y)) for x, y in zip(snap.src[keep].tolist(), snap.dst[keep].tolist())}
     E = np.array(sorted(pairs), np.intp).reshape(-1, 2)
     a, b = E[:, 0], E[:, 1]
-    adj = [[] for _ in range(n)]
-    for x, y in pairs:
-        adj[x].append(y)
-        adj[y].append(x)
-    hubs = [(v, np.array(nb)) for v, nb in enumerate(adj) if len(nb) >= 2]
+    # each node's neighbors (both ends of every edge), for nodes with two or more
+    hub = np.concatenate([a, b])
+    nbr = np.concatenate([b, a])
+    deg = np.bincount(hub, minlength=n)
+    fan = deg[hub] >= 2
+    hub, nbr = hub[fan], nbr[fan]
     l = float(length)
     ks, kr = 1.0, 0.5 * l ** 3          # two nodes on one edge settle a little past l
     kcos, ksin = cosine * l / 2, sine * l / 2
     temp0 = l / 2
     ci = cj = np.zeros(0, np.intp)
+    cscale = 1.0
     for it in range(iterations):
         F = kr * np.asarray(_repulsion(C, 3))                  # (p_i - p_j)/d^3: unit direction / d^2
         d = C[b] - C[a]
@@ -70,25 +90,27 @@ def bigangle_gen(snap, rng, length, iterations, cosine, sine):
         F += _accumulate(n, a, b, d / ln[:, None] * (ks * (ln - l))[:, None])
         if kcos and len(E) > 1:
             if it % (1 if len(E) <= 300 else CROSS_EVERY) == 0:
-                ci, cj = _crossings(C, a, b)
+                ci, cj, cscale = _crossings(C, a, b, rng)
             if len(ci):
                 u, w = _unit(C[b[ci]] - C[a[ci]]), _unit(C[b[cj]] - C[a[cj]])
                 cos = (u * w).sum(1)[:, None]
-                f1, f2 = kcos * cos * w, kcos * cos * u   # acute: a toward d, b toward c (and vice versa)
+                f1, f2 = kcos * cscale * cos * w, kcos * cscale * cos * u   # acute: a toward d, b toward c (and vice versa)
                 F += _accumulate(n, a[ci], b[ci], f1) + _accumulate(n, a[cj], b[cj], f2)
-        if ksin:
-            for v, nb in hubs:
-                rel = C[nb] - C[v]
-                ang = np.arctan2(rel[:, 1], rel[:, 0])
-                o = np.argsort(ang)
-                nb, ang = nb[o], ang[o]
-                gap = (np.roll(ang, -1) - ang) % (2 * math.pi)   # from each edge to the next, counter-clockwise
-                mag = ksin * np.sin((2 * math.pi / len(nb) - gap) / 2)
-                nxt = np.roll(nb, -1)
-                ang2 = np.roll(ang, -1)
-                # the first of the pair turns clockwise, the next counter-clockwise (apart when the gap is small)
-                np.add.at(F, nb, mag[:, None] * np.stack([np.sin(ang), -np.cos(ang)], 1))
-                np.add.at(F, nxt, mag[:, None] * np.stack([-np.sin(ang2), np.cos(ang2)], 1))
+        if ksin and len(hub):
+            rel = C[nbr] - C[hub]
+            ang = np.arctan2(rel[:, 1], rel[:, 0])
+            o = np.lexsort((ang, hub))                     # each node's edges, counter-clockwise
+            h, nb, ang = hub[o], nbr[o], ang[o]
+            start = np.r_[0, np.flatnonzero(np.diff(h)) + 1]
+            last = np.r_[start[1:], len(h)] - 1
+            nx = np.arange(len(h)) + 1                     # the next edge round the node (the last wraps to the first)
+            nx[last] = start
+            gap = (ang[nx] - ang) % (2 * math.pi)
+            mag = ksin * np.sin((2 * math.pi / deg[h] - gap) / 2)
+            ang2 = ang[nx]
+            # the first of the pair turns clockwise, the next counter-clockwise (apart when the gap is small)
+            F[:, 0] += np.bincount(nb, mag * np.sin(ang), n) - np.bincount(nb[nx], mag * np.sin(ang2), n)
+            F[:, 1] += np.bincount(nb, -mag * np.cos(ang), n) + np.bincount(nb[nx], mag * np.cos(ang2), n)
         temp = temp0 * (1 - it / iterations) + 0.5
         dl = np.hypot(F[:, 0], F[:, 1])
         big = dl > temp

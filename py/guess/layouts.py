@@ -36,7 +36,8 @@ def auto_box(snap, room=8.0):
         return BOX
     d = max(float(snap.size.max(axis=1).mean()), 1.0)
     return round(room * d * max(snap.n, 2) ** 0.5)
-_EXACT_N = 1200       # above this, pairwise repulsion uses the grid approximation
+_EXACT_N = 1200       # above this, pairwise repulsion uses the grid approximation (without the C kernel)
+_BH_N = 300           # above this, the C kernel's Barnes-Hut sum (forceatlasg.repulsion) when it is there
 _BLOCK = 2_000_000    # max elements in one temporary pairwise block
 _KK_FAST = 1000       # Kamada-Kawai on larger components uses sampled stress majorization
 
@@ -313,9 +314,10 @@ def _repulsion(P, power=2, cutoff=None, coincident=False, mass=None):
     """Sum over other nodes of (p_i - p_j)/d**power, ignoring pairs with d >= cutoff
     (each term weighted by mass[j] when masses are given).
 
-    Exact for small graphs; for large graphs uses a uniform grid: exact for
-    nodes in the 3x3 neighboring cells, cell-centroid monopoles beyond (when
-    there is no cutoff or the cutoff spans more than one cell).  With
+    Exact for small graphs; for larger ones a Barnes-Hut sum in the C kernel, or
+    without it a uniform grid: exact for nodes in the 3x3 neighboring cells,
+    cell-centroid monopoles beyond (when there is no cutoff or the cutoff spans
+    more than one cell).  With
     ``coincident=True`` also returns a mask of nodes sharing a position.
     """
     n = len(P)
@@ -327,6 +329,11 @@ def _repulsion(P, power=2, cutoff=None, coincident=False, mass=None):
     if coincident:
         key = np.unique(P, axis=0, return_inverse=True, return_counts=True)
         co = key[2][key[1].ravel()] > 1
+    if n > _BH_N and power in (1, 2, 3, 4):
+        from .forceatlasg import repulsion
+        F = repulsion(P, power, cutoff, mass)
+        if F is not None:
+            return (F, co) if coincident else F
     if n <= _EXACT_N:
         F = _rep_dense(P, P, power, cut2, mass)
         return (F, co) if coincident else F

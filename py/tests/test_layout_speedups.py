@@ -1,0 +1,80 @@
+"""The faster paths of several layouts give what the brute-force ones did."""
+import numpy as np
+import pytest
+
+from guess import bigangle, motiflayout
+from guess.forceatlasg import repulsion
+from guess.layouts import _rep_dense
+from guess.netops import _koren
+
+
+def test_koren_finds_the_exact_eigenvectors():
+    rng = np.random.default_rng(1)
+    n = 300
+    E = {(min(i, j), max(i, j)) for i in range(1, n) for j in (int(rng.integers(0, i)), max(0, i - 1))}
+    E = np.array(sorted(E))
+    a, b = np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]]
+    M = np.zeros((n, n))
+    M[a, b] = 1
+    inv = 1 / np.sqrt(M.sum(1))
+    _vals, V = np.linalg.eigh(np.eye(n) - inv[:, None] * M * inv[None, :])
+    Q, _ = np.linalg.qr(V[:, 1:3] * inv[:, None])
+    K = _koren(np.arange(n), a, b, n)
+    for i in range(2):
+        assert np.linalg.norm(Q.T @ (K[:, i] / np.linalg.norm(K[:, i]))) > 0.999
+
+
+def test_crossing_sweep_finds_every_crossing():
+    rng = np.random.default_rng(2)
+    P = rng.uniform(0, 1000, (300, 2))
+    E = rng.integers(0, 300, (300, 2))
+    a, b = E[E[:, 0] != E[:, 1], 0], E[E[:, 0] != E[:, 1], 1]
+    I, J, scale = bigangle._crossings(P, a, b)
+    I2, J2 = np.triu_indices(len(a), 1)
+    keep = (a[I2] != a[J2]) & (a[I2] != b[J2]) & (b[I2] != a[J2]) & (b[I2] != b[J2])
+    I2, J2 = I2[keep], J2[keep]
+
+    def o(u, v, w):
+        return np.sign((v[:, 0] - u[:, 0]) * (w[:, 1] - u[:, 1]) - (v[:, 1] - u[:, 1]) * (w[:, 0] - u[:, 0]))
+    p, q, r, s = P[a[I2]], P[b[I2]], P[a[J2]], P[b[J2]]
+    hit = (o(p, q, r) * o(p, q, s) < 0) & (o(r, s, p) * o(r, s, q) < 0)
+    assert scale == 1.0
+    assert {tuple(sorted(x)) for x in zip(I.tolist(), J.tolist())} == {tuple(sorted(x)) for x in zip(I2[hit].tolist(), J2[hit].tolist())}
+    _I, _J, scale = bigangle._crossings(P, a, b, limit=100)      # past the limit: a sample, scaled up
+    assert scale > 1
+
+
+def test_overlap_sweep_finds_every_overlap():
+    rng = np.random.default_rng(3)
+    X = rng.uniform(0, 400, (500, 2))
+    r = rng.uniform(2, 12, 500)
+    r[:2] = 150
+    I, J = motiflayout._overlapping(X, r, 4.0)
+    d = np.hypot(*(X[:, None, :] - X[None, :, :]).transpose(2, 0, 1))
+    I2, J2 = np.nonzero(np.triu(d < r[:, None] + r[None, :] + 4.0, 1))
+    assert I.tolist() == I2.tolist() and J.tolist() == J2.tolist()
+
+
+@pytest.mark.parametrize("power,cut", [(2, None), (3, None), (2, 100.0), (4, 60.0)])
+def test_kernel_repulsion_matches_the_exact_sum(power, cut):
+    rng = np.random.default_rng(4)
+    P = rng.uniform(0, 400, (800, 2))
+    got = repulsion(P, power, cut)
+    if got is None:
+        pytest.skip("no C kernel here")
+    want = _rep_dense(P, P, power, None if cut is None else cut * cut)
+    err = np.linalg.norm(got - want, axis=1) / np.linalg.norm(want, axis=1)
+    if cut is None:
+        assert np.median(err) < 0.02                              # Barnes-Hut
+    else:
+        assert err.max() < 1e-9                                   # with a cutoff: exact
+
+
+def test_lombardi_fits_the_view_like_other_layouts():
+    from guess.session import Session
+    msgs = []
+    s = Session(msgs.append)
+    assert s.run("makeSample('karate')")
+    msgs.clear()
+    assert s.run("lombardiLayout(iterations=20)")
+    assert any(m.get("type") == "center" for m in msgs)

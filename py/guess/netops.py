@@ -979,43 +979,40 @@ def install(session):
         normalized Laplacian with the smallest non-zero eigenvalues (Hall 1970;
         Pajek's Layout/EigenValues): connected nodes land close and clusters
         separate, with no randomness. Each component is laid out on its own,
-        then they are packed (binPackLayout). Exact eigenvectors: up to a few
-        thousand nodes."""
+        then they are packed (binPackLayout). Components up to 1,500 nodes get
+        exact eigenvectors; bigger ones Koren's power iteration (2003), which
+        works from the edges alone."""
         from .layouts import _binpack_positions
         lay = session._layouts
         s = lay.snap()
         n = s.n
-        if n > 5000:
-            raise GuessError(f"spectralLayout handles up to 5000 nodes (this graph has {n})")
-        A = np.zeros((n, n))
         keep = s.src != s.dst
-        A[s.src[keep], s.dst[keep]] = 1
-        A = np.maximum(A, A.T)
+        a = np.concatenate([s.src[keep], s.dst[keep]])
+        b = np.concatenate([s.dst[keep], s.src[keep]])
+        pair = np.unique(a.astype(np.int64) * n + b)            # one entry per ordered pair, as in the 0/1 matrix
+        a, b = (pair // n).astype(np.intp), (pair % n).astype(np.intp)
+        comp = _spectral_components(n, a, b)
         P = s.pos.copy()
-        seen = np.zeros(n, bool)
-        spacing = max(float(np.median(s.size)) * 4, 30.0)
-        for start in range(n):
-            if seen[start]:
-                continue
-            comp, stack = [], [start]
-            seen[start] = True
-            while stack:
-                v = stack.pop()
-                comp.append(v)
-                for u in np.flatnonzero(A[v]):
-                    if not seen[u]:
-                        seen[u] = True
-                        stack.append(u)
-            c = np.array(sorted(comp))
+        spacing = max(float(np.median(s.size)) * 4, 30.0) if n else 30.0
+        order = np.argsort(comp, kind="stable")
+        bounds = np.flatnonzero(np.diff(comp[order])) + 1
+        for c in np.split(order, bounds) if n else []:
             if len(c) < 3:
                 P[c] = s.pos[c[0]] + np.arange(len(c))[:, None] * spacing
                 continue
-            M = A[np.ix_(c, c)]
-            d = M.sum(1)
-            inv = 1 / np.sqrt(d)
-            L = np.eye(len(c)) - inv[:, None] * M * inv[None, :]
-            _vals, vecs = np.linalg.eigh(L)
-            X = vecs[:, 1:3] * inv[:, None]            # back to the random-walk eigenvectors
+            if len(c) <= 1500:
+                M = np.zeros((len(c), len(c)))
+                loc = np.full(n, -1, np.intp)
+                loc[c] = np.arange(len(c))
+                inside = loc[a] >= 0
+                M[loc[a[inside]], loc[b[inside]]] = 1
+                d = M.sum(1)
+                inv = 1 / np.sqrt(d)
+                L = np.eye(len(c)) - inv[:, None] * M * inv[None, :]
+                _vals, vecs = np.linalg.eigh(L)
+                X = vecs[:, 1:3] * inv[:, None]            # back to the random-walk eigenvectors
+            else:
+                X = _koren(c, a, b, n)
             X = X - X.mean(0)
             span = np.abs(X).max() or 1.0
             P[c] = X / span * spacing * math.sqrt(len(c)) - s.size[c] / 2
@@ -1129,3 +1126,42 @@ def install(session):
               f"(alpha {a:g}: negative ties inside + positive ties between)"
               + (f"; {empty} of the {k} groups came out empty: the best split needs fewer" if empty else ""))
         return out
+
+
+def _spectral_components(n, a, b):
+    """Component label per node from the (symmetric) edge arrays: min-label propagation."""
+    lab = np.arange(n)
+    while len(a):
+        new = lab.copy()
+        np.minimum.at(new, a, lab[b])
+        new = new[new]                                  # jump: follow labels to their own labels
+        if (new == lab).all():
+            break
+        lab = new
+    return lab
+
+
+def _koren(c, a, b, n, dims=2, tol=1e-11, max_steps=50000):
+    """The random-walk eigenvectors 2..dims+1 of one component (Koren, "On spectral graph
+    drawing", 2003): power iteration on (I + D^-1 A) / 2, D-orthogonal to the earlier ones."""
+    loc = np.full(n, -1, np.intp)
+    loc[c] = np.arange(len(c))
+    inside = loc[a] >= 0
+    ea, eb = loc[a[inside]], loc[b[inside]]
+    k = len(c)
+    deg = np.bincount(ea, minlength=k).astype(float)
+    rng = np.random.default_rng(0)
+    U = [np.ones(k) / math.sqrt(k)]
+    for _ in range(dims):
+        u = rng.standard_normal(k)
+        u /= np.linalg.norm(u)
+        for _step in range(max_steps):
+            prev = u
+            for w in U:                                 # D-orthogonalize against the earlier vectors
+                u = u - (u @ (deg * w)) / (w @ (deg * w)) * w
+            u = 0.5 * (u + np.bincount(ea, u[eb], minlength=k) / deg)
+            u /= np.linalg.norm(u) or 1.0
+            if abs(u @ prev) > 1 - tol:
+                break
+        U.append(u)
+    return np.stack(U[1:], 1)

@@ -8953,8 +8953,9 @@ spectralLayout() places the nodes by the eigenvectors of the
 normalized Laplacian with the smallest non-zero eigenvalues (Hall 1970;
 Pajek's Layout/EigenValues): connected nodes land close and clusters
 separate, with no randomness. Each component is laid out on its own,
-then they are packed (binPackLayout). Exact eigenvectors: up to a few
-thousand nodes.
+then they are packed (binPackLayout). Components up to 1,500 nodes get
+exact eigenvectors; bigger ones Koren's power iteration (2003), which
+works from the edges alone.
 
 ### `spectrum(matrix='laplacian', weight=None, vectors=False, k=None)`
 

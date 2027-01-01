@@ -133,3 +133,27 @@ test("forceAtlasGLayout runs in the WebAssembly kernel like the native one", asy
   await expect(page.locator(".cell").last()).toContainText("fa2g6k");
   console.log(`forceAtlasGLayout, 6,000 nodes: page ${(await page.locator(".cell").last().textContent())?.match(/fa2g6k \d+ ([\d.]+)/)?.[1]} s, native ${nativeBig.match(/fa2g6k \d+ ([\d.]+)/)?.[1]} s`);
 });
+
+// the spring layouts' repulsion (fg_repulsion in the same .wasm): Barnes-Hut without a cutoff,
+// an exact range search with one; the same bytes as the native library (one thread below 4,096 nodes)
+test("the spring layouts' repulsion runs in the WebAssembly kernel like the native one", async ({ page }) => {
+  const code = "import hashlib, numpy as np, guess.forceatlasg as F\n"
+    + "P = np.random.default_rng(4).uniform(0, 400, (1000, 2))\nm = np.random.default_rng(5).uniform(1, 3, 1000)\n"
+    + "out = [F.repulsion(P, 2), F.repulsion(P, 3, 100.0), F.repulsion(P, 2, mass=m), F.repulsion(P, 4, 60.0)]\n"
+    + "print('rep', hashlib.sha1(b''.join(o.tobytes() for o in out)).hexdigest()[:16])";
+  const py = join(import.meta.dirname, "..", "..", "py");
+  const native = execFileSync(join(py, ".venv", "bin", "python"), ["-c", code], { cwd: py, env: { ...process.env, PYTHONPATH: py } })
+    .toString().trim();
+  expect(native).toMatch(/^rep [0-9a-f]{16}$/);
+  await boot(page);
+  await expect.poll(async () => {
+    await run(page, "import guess.forceatlasg as F, numpy as np\nprint('bh', F.repulsion(np.eye(2), 2) is not None)");
+    return page.locator(".cell").last().textContent();
+  }, { timeout: 60_000 }).toContain("bh True");
+  await run(page, code);
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText(native);
+  await run(page, "makeBarabasiAlbert(400, 2, seed=1)\nphysicsLayout()\nxs = [n.x for n in g.nodes]\nprint('spread', max(xs) - min(xs) > 50)");
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText("spread True");
+});

@@ -249,6 +249,102 @@ static void repulse_all(fg_t *s) {
     for (int i = 0; i < s->n; i++) repulse(s, i);
 }
 
+/* Repulsion for the other spring layouts (layouts.py's _repulsion): F_i = sum_j m_j (p_i - p_j) / d^power.
+   With no cutoff, Barnes-Hut (a far enough cell, by theta, counts as one body at its centre of
+   mass); with one, exact: the tree finds the pairs closer than the cutoff. */
+static inline double inv_pow(double d2, int pw) {
+    double w = 1;
+    for (; pw >= 2; pw -= 2) w /= d2;
+    if (pw) w /= FSQRT(d2);
+    return w;
+}
+
+static void rp_one(fg_t *s, int i, int pw, double cut2) {
+    int stack[4 * MAXD + 8], top = 0;
+    double fx = 0, fy = 0, xi = s->x[i], yi = s->y[i];
+    stack[top++] = 0;
+    while (top) {
+        int c = stack[--top];
+        if (s->cm[c] <= 0) continue;
+        if (s->leaf[c]) {
+            for (int b = s->body[c]; b >= 0; b = s->next[b]) {
+                if (b == i) continue;
+                double dx = xi - s->x[b], dy = yi - s->y[b], d2 = dx * dx + dy * dy;
+                if (d2 <= 0 || (cut2 > 0 && d2 >= cut2)) continue;
+                double f = s->m[b] * inv_pow(d2, pw);
+                fx += dx * f; fy += dy * f;
+            }
+            continue;
+        }
+        if (cut2 > 0) {                            /* a range search: skip cells whose box is wholly past the cutoff */
+            double h = s->size[c] / 2, bx = xi - s->mx[c], by = yi - s->my[c];
+            bx = (bx < 0 ? -bx : bx) - h; by = (by < 0 ? -by : by) - h;
+            if (bx < 0) bx = 0;
+            if (by < 0) by = 0;
+            if (bx * bx + by * by >= cut2) continue;
+        } else {
+            double dx = xi - s->cx[c], dy = yi - s->cy[c], d2 = dx * dx + dy * dy;
+            if (d2 > 0 && s->size[c] * s->size[c] < s->theta2 * d2) {
+                double f = s->cm[c] * inv_pow(d2, pw);
+                fx += dx * f; fy += dy * f;
+                continue;
+            }
+        }
+        for (int q = 0; q < 4; q++) if (s->kid[4 * c + q] >= 0) stack[top++] = s->kid[4 * c + q];
+    }
+    s->fx[i] = fx; s->fy[i] = fy;
+}
+
+typedef struct { fg_t *s; int lo, hi, pw; double cut2; } rp_span_t;
+static void *rp_span(void *a) {
+    rp_span_t *p = a;
+    for (int i = p->lo; i < p->hi; i++) rp_one(p->s, i, p->pw, p->cut2);
+    return 0;
+}
+
+/* xy: n (x, y) pairs; mass: per node, or null for 1; cut <= 0: no cutoff; out: n (fx, fy).
+   1, or 0 when out of memory. */
+EXPORT int fg_repulsion(int n, const double *xy, const double *mass, int power, double cut,
+                        double theta, int threads, double *out) {
+    fg_t *s = kalloc(sizeof(fg_t));
+    if (!s) return 0;
+    char *z = (char *)s;
+    for (size_t k = 0; k < sizeof(fg_t); k++) z[k] = 0;
+    s->n = n;
+    double **a[5] = {&s->x, &s->y, &s->m, &s->fx, &s->fy};
+    for (int k = 0; k < 5; k++) {
+        *a[k] = kalloc(8 * (size_t)n + 8);
+        if (!*a[k]) { fg_free(s); return 0; }
+    }
+    s->next = kalloc(4 * (size_t)n + 4);
+    if (!s->next) { fg_free(s); return 0; }
+    for (int i = 0; i < n; i++) { s->x[i] = xy[2 * i]; s->y[i] = xy[2 * i + 1]; s->m[i] = mass ? mass[i] : 1; }
+    s->theta2 = theta * theta;
+    if (n < 1 || !build(s)) { fg_free(s); return n < 1; }
+    rp_span_t sp[FG_MAX_THREADS];
+    int nt = threads < 1 ? 1 : threads > FG_MAX_THREADS ? FG_MAX_THREADS : threads;
+    if (n < 4096) nt = 1;
+    for (int k = 0; k < nt; k++) {
+        sp[k].s = s; sp[k].pw = power; sp[k].cut2 = cut > 0 ? cut * cut : 0;
+        sp[k].lo = (int)((long long)n * k / nt); sp[k].hi = (int)((long long)n * (k + 1) / nt);
+    }
+#ifdef FG_THREADS
+    pthread_t tid[FG_MAX_THREADS];
+    int started[FG_MAX_THREADS];
+    for (int k = 1; k < nt; k++) started[k] = !pthread_create(&tid[k], 0, rp_span, &sp[k]);
+    rp_span(&sp[0]);
+    for (int k = 1; k < nt; k++) {
+        if (started[k]) pthread_join(tid[k], 0);
+        else rp_span(&sp[k]);
+    }
+#else
+    for (int k = 0; k < nt; k++) rp_span(&sp[k]);
+#endif
+    for (int i = 0; i < n; i++) { out[2 * i] = s->fx[i]; out[2 * i + 1] = s->fy[i]; }
+    fg_free(s);
+    return 1;
+}
+
 /* one iteration: 1 while there are more, 0 at the cap or once it has settled */
 static int step(fg_t *s) {
     int n = s->n;
