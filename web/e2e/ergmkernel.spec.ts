@@ -157,3 +157,23 @@ test("the spring layouts' repulsion runs in the WebAssembly kernel like the nati
   expect(await lastError(page)).toBeNull();
   await expect(page.locator(".cell").last()).toContainText("spread True");
 });
+
+// Ollivier-Ricci curvature's transport problems (ot_batch in the same .wasm): exact, so the
+// same numbers as the native library
+test("ricci curvature's transport runs in the WebAssembly kernel like the native one", async ({ page }) => {
+  const code = "makeSample('karate')\nprint('ricci', repr(round(sum(e.ricci for e in g.edges), 9)), repr(round(min(e.ricci for e in g.edges), 9)))";
+  const py = join(import.meta.dirname, "..", "..", "py");
+  const native = execFileSync(join(py, ".venv", "bin", "python"), ["-c",
+    "from guess.session import Session\nout = []\ns = Session(lambda m: out.append(m.get('text', '')) if m.get('type') == 'text' else None)\n"
+    + `s.run(${JSON.stringify(code)})\nprint(''.join(out).strip())`], { cwd: py, env: { ...process.env, PYTHONPATH: py } })
+    .toString().trim().split("\n").pop() ?? "";
+  expect(native).toMatch(/^ricci -?[\d.]+ -?[\d.]+$/);
+  await boot(page);
+  await expect.poll(async () => {
+    await run(page, "import guess.netstats as N\nprint('ot', N._ot_backend() is not None)");
+    return page.locator(".cell").last().textContent();
+  }, { timeout: 60_000 }).toContain("ot True");
+  await run(page, code);
+  expect(await lastError(page)).toBeNull();
+  await expect(page.locator(".cell").last()).toContainText(native);
+});

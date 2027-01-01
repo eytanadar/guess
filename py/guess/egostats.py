@@ -262,10 +262,22 @@ def install(session):
         nb = _adj(gr, mode)
         n1 = max(len(nb) - 1, 1)
         reach, dw = {}, {}
-        for v in nb:
-            d = _hops(nb, v)
-            reach[v] = sum(1 for x in d.values() if 0 < x <= k) / n1
-            dw[v] = sum(1.0 / x for x in d.values() if x > 0) / n1
+        from . import igr
+        ig = igr.module()
+        if ig is not None and len(nb) > 1:              # in C: arcs along which v reaches w
+            order = list(nb)
+            at = {v: i for i, v in enumerate(order)}
+            H = ig.Graph(n=len(order), edges=[(at[v], at[w]) for v in order for w in nb[v]], directed=True)
+            within = H.neighborhood_size(order=k, mode="out")
+            harm = H.harmonic_centrality(mode="out", normalized=False)
+            for i, v in enumerate(order):
+                reach[v] = (within[i] - 1) / n1
+                dw[v] = harm[i] / n1
+        else:
+            for v in nb:
+                d = _hops(nb, v)
+                reach[v] = sum(1 for x in d.values() if 0 < x <= k) / n1
+                dw[v] = sum(1.0 / x for x in d.values() if x > 0) / n1
         name = str(getattr(name, "name", name))
         store(dw, "dw" + name)
         return store(reach, name)

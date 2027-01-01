@@ -1,6 +1,10 @@
 """Measures from Newman, Networks, ch. 7 that GUESS's other modules lack:
 Katz centrality with a chosen alpha and beta, structural balance of signed
 networks, k-components, and regular-equivalence similarity."""
+import math
+
+import numpy as np
+
 from .algorithms import store_partition
 from .model import scatter_position, INT as INTEGER, GSet, GuessError, note
 
@@ -24,6 +28,9 @@ def regular_similarity(graph, alpha=0.9):
     S = np.linalg.inv(np.eye(n) - (float(alpha) / lam) * A)
     d = np.sqrt(np.clip(np.diag(S), 1e-12, None))
     return nodes, S / np.outer(d, d)
+
+
+KATZ_DENSE = 1000      # past this many nodes an undirected, unsigned graph's Katz runs on its edges
 
 
 def install(session):
@@ -58,27 +65,62 @@ def install(session):
         n = len(nodes)
         if n == 0:
             raise GuessError("the graph has no nodes")
-        A = np.zeros((n, n))
         w = None if weight is None else str(getattr(weight, "name", weight))
         if w is not None and w not in gr.edge_schema:
             raise GuessError(f"there's no edge field {w!r}")
+        src, dst, val = [], [], []                      # arcs j -> i with what they pass on: A_ij
         for e in gr._edges_list():
             if e._n1 is e._n2:
                 continue
             v = 1.0 if w is None else getattr(e, w, None)
             v = _sign(e, w) if isinstance(v, str) else float(v or 0)
-            A[idx[e._n2], idx[e._n1]] += v              # A_ij = 1 for an edge from j to i
+            src.append(idx[e._n1]); dst.append(idx[e._n2]); val.append(v)
             if not e._directed:
-                A[idx[e._n1], idx[e._n2]] += v
-        kappa = float(max(abs(np.linalg.eigvals(A))))
+                src.append(idx[e._n2]); dst.append(idx[e._n1]); val.append(v)
+        src, dst, val = np.array(src, np.intp), np.array(dst, np.intp), np.array(val, float)
+        # shortcut: directed and signed graphs keep the dense eigenvalues (power iteration needn't converge there)
+        sparse = n > KATZ_DENSE and not (val < 0).any() and not any(e._directed for e in gr._edges_list())
+        if sparse:
+            kappa = _perron_root(n, src, dst, val)
+        else:
+            A = np.zeros((n, n))
+            np.add.at(A, (dst, src), val)
+            kappa = float(max(abs(np.linalg.eigvals(A))))
         limit = 1.0 / kappa if kappa > 1e-12 else float("inf")
         a = 0.85 * limit if alpha is None else float(alpha)
         if a < 0 or a >= limit:
             raise GuessError(f"alpha must be at least 0 and below 1/kappa1 = {limit:.4g}")
-        x = np.linalg.solve(np.eye(n) - a * A, np.full(n, float(beta)))
+        if sparse:                                      # x = beta + a A x, iterated: converges as (a kappa1)^k
+            x = np.full(n, float(beta))
+            for _ in range(200_000):
+                nxt = float(beta) + a * np.bincount(dst, val * x[src], n)
+                done = np.abs(nxt - x).max() <= 1e-12 * max(np.abs(nxt).max(), 1e-300)
+                x = nxt
+                if done:
+                    break
+        else:
+            x = np.linalg.solve(np.eye(n) - a * A, np.full(n, float(beta)))
         f = session.ns["setField"]({v: float(x[i]) for i, v in enumerate(nodes)}, str(name))
         f.alpha, f.limit = a, limit
         return f
+
+    def _perron_root(n, src, dst, val):
+        """The largest eigenvalue of a symmetric non-negative A (its spectral radius), by power
+        iteration on A + I: the shift keeps a bipartite graph's -kappa1 from matching kappa1."""
+        x = np.ones(n) / math.sqrt(n)
+        lam = 0.0
+        for _ in range(100_000):
+            y = x + np.bincount(dst, val * x[src], n)
+            nrm = float(np.linalg.norm(y))
+            if nrm == 0:
+                return 0.0
+            y /= nrm
+            new = float(y @ (y + np.bincount(dst, val * y[src], n))) / float(y @ y)   # Rayleigh-style estimate of kappa1 + 1
+            if abs(new - lam) <= 1e-13 * max(new, 1.0) and np.abs(y - x).max() < 1e-9:
+                lam = new
+                break
+            lam, x = new, y
+        return max(lam - 1.0, 0.0)
 
     def _sign(e, field):
         v = getattr(e, field, None)

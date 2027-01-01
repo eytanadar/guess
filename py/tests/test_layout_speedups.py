@@ -78,3 +78,48 @@ def test_lombardi_fits_the_view_like_other_layouts():
     msgs.clear()
     assert s.run("lombardiLayout(iterations=20)")
     assert any(m.get("type") == "center" for m in msgs)
+
+
+def test_kernel_transport_matches_networkx():
+    from guess import netstats
+    if netstats._ot_backend() is None:
+        pytest.skip("no C kernel here")
+    rng = np.random.default_rng(6)
+    probs, mats = [], {}
+    for k in range(40):
+        a, b = int(rng.integers(1, 9)), int(rng.integers(1, 9))
+        tot = int(a * b * rng.integers(1, 4))
+        sa = rng.multinomial(tot, np.ones(a) / a)
+        sb = rng.multinomial(tot, np.ones(b) / b)
+        xs, ys = [f"s{k}_{i}" for i in range(a)], [f"t{k}_{j}" for j in range(b)]
+        mats[(xs[0], ys[0])] = rng.integers(0, 50, (a, b))
+        probs.append((xs, sa.tolist(), ys, sb.tolist(), 1))
+    costs = lambda xs, ys: mats[(xs[0], ys[0])]
+    fast = netstats._w1_batch(probs, costs)
+    keep = netstats._ot_backend
+    netstats._ot_backend = lambda: None                 # networkx's network simplex
+    try:
+        slow = netstats._w1_batch(probs, costs)
+    finally:
+        netstats._ot_backend = keep
+    assert fast.tolist() == slow.tolist()
+
+
+def test_sparse_katz_and_igraph_reach_match_the_dense_and_python_ones():
+    import guess.igr as igr
+    import guess.metrics as M
+    from tests.test_small_batch import _s
+    res = {}
+    for dense in (True, False):
+        keep = M.KATZ_DENSE
+        M.KATZ_DENSE = 10 ** 9 if dense else 10
+        igr.ENABLED[0] = not dense
+        try:
+            s = _s()
+            assert s.run("makeBarabasiAlbert(200, 3, seed=1)\nkatzCentrality()\nreachCentrality(2)")
+            res[dense] = [(n.katz, n.reach, n.dwreach) for n in s.graph.nodes]
+        finally:
+            M.KATZ_DENSE = keep
+            igr.ENABLED[0] = True
+    for a, b in zip(res[True], res[False]):
+        assert a[0] == pytest.approx(b[0], rel=1e-9) and a[1] == b[1] and a[2] == pytest.approx(b[2], rel=1e-12)

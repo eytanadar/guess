@@ -175,17 +175,9 @@ def install(session):
     def _centre(n):
         return n.x + n.width / 2, n.y + n.height / 2
 
-    def edgeCrossings(pairs=False):
-        """Counts the pairs of edges that cross in the current drawing, with edges
-        as they are drawn: straight, routed through bends (bundling, orthogonal
-        routing) or curved (curvedEdges); edges sharing a node don't count. A
-        planar network can be drawn with no crossings; finding such a drawing is
-        another matter.
-
-        Arguments:
-            pairs  true returns the crossing pairs of edges instead of the count
-
-        Example: for e1, e2 in edgeCrossings(pairs=true): e1.color = red"""
+    def crossing_index():
+        """The drawn edges (in sweep order) and index arrays I, J of the pairs that cross, in
+        edgeCrossings' order; layoutStats reads these without making pairs of edges."""
         from .edgepaths import edge_path
         gr = g()
         k = getattr(session.view, "curvature", 0.0) if gr is session.graph else 0.0
@@ -197,24 +189,8 @@ def install(session):
             segs.append((e, path, min(xs), max(xs), min(ys), max(ys)))
         segs.sort(key=lambda s: s[2])
 
-        def cross(p, q):
-            """Two polylines cross (a proper crossing of any two of their segments)."""
-            for (x1, y1), (x2, y2) in zip(p, p[1:]):
-                for (u1, v1), (u2, v2) in zip(q, q[1:]):
-                    if max(u1, u2) < min(x1, x2) or min(u1, u2) > max(x1, x2) or max(v1, v2) < min(y1, y2) or min(v1, v2) > max(y1, y2):
-                        continue
-                    if (orient(x1, y1, x2, y2, u1, v1) * orient(x1, y1, x2, y2, u2, v2) < 0 and
-                            orient(u1, v1, u2, v2, x1, y1) * orient(u1, v1, u2, v2, x2, y2) < 0):
-                        return True
-            return False
-
-        def orient(ax, ay, bx, by, cx, cy):
-            v = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
-            return 0 if abs(v) < 1e-9 else (1 if v > 0 else -1)
-        out, count = [], 0
         if not segs:
-            return out if pairs else count
-        import numpy as np
+            return [], np.zeros(0, np.intp), np.zeros(0, np.intp)
         m = len(segs)
         LX = np.array([s_[2] for s_ in segs]); HX = np.array([s_[3] for s_ in segs])
         LY = np.array([s_[4] for s_ in segs]); HY = np.array([s_[5] for s_ in segs])
@@ -223,32 +199,91 @@ def install(session):
         P0 = np.array([s_[1][0] for s_ in segs], float); P1 = np.array([s_[1][-1] for s_ in segs], float)
 
         def sign(ax, ay, bx, by, cx, cy):
-            v = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)      # as orient(), elementwise
+            v = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)      # orientation; under 1e-9 counts as collinear
             return np.where(np.abs(v) < 1e-9, 0, np.where(v > 0, 1, -1))
-        for i in range(m):
-            # candidates: later edges overlapping in x (sorted by left end), then in y, sharing no node
-            stop = int(np.searchsorted(LX, HX[i], side="right"))
-            j = np.arange(i + 1, max(stop, i + 1))
-            j = j[~((HY[j] < LY[i]) | (LY[j] > HY[i]))]
-            j = j[(A[j] != A[i]) & (A[j] != B[i]) & (B[j] != A[i]) & (B[j] != B[i])]
-            if not len(j):
-                continue
-            hits = []
-            if straight[i]:
-                js = j[straight[j]]                  # segment against segment, in numpy
-                x1, y1 = P0[i]; x2, y2 = P1[i]
-                u1, v1, u2, v2 = P0[js, 0], P0[js, 1], P1[js, 0], P1[js, 1]
-                box = ~((np.maximum(u1, u2) < min(x1, x2)) | (np.minimum(u1, u2) > max(x1, x2)) |
-                        (np.maximum(v1, v2) < min(y1, y2)) | (np.minimum(v1, v2) > max(y1, y2)))
-                hit = box & (sign(x1, y1, x2, y2, u1, v1) * sign(x1, y1, x2, y2, u2, v2) < 0) & \
+        # every edge's polyline as segments, flattened: edge e's are nseg[e] rows from first[e]
+        nseg = np.array([len(s_[1]) - 1 for s_ in segs], np.intp)
+        first = np.concatenate([[0], np.cumsum(nseg)[:-1]])
+        pts = [np.asarray(s_[1], float) for s_ in segs]
+        S0 = np.concatenate([q[:-1] for q in pts]) if pts else np.zeros((0, 2))
+        S1 = np.concatenate([q[1:] for q in pts]) if pts else np.zeros((0, 2))
+        SLX, SHX = np.minimum(S0[:, 0], S1[:, 0]), np.maximum(S0[:, 0], S1[:, 0])
+        SLY, SHY = np.minimum(S0[:, 1], S1[:, 1]), np.maximum(S0[:, 1], S1[:, 1])
+
+        def polylines_cross(I, J, chunk=4_000_000):
+            """For each pair (I[k], J[k]): a proper crossing between any of their segments."""
+            out = np.zeros(len(I), bool)
+            per = nseg[I] * nseg[J]
+            ends = np.cumsum(per)
+            lo = 0
+            while lo < len(I):
+                hi = int(np.searchsorted(ends, (ends[lo] - per[lo]) + chunk, "right"))
+                hi = min(max(hi, lo + 1), len(I))
+                c_ = per[lo:hi]
+                K = np.repeat(np.arange(lo, hi), c_)
+                r = np.arange(len(K)) - np.repeat(np.cumsum(c_) - c_, c_)
+                nj = nseg[J[K]]
+                a_, b_ = first[I[K]] + r // nj, first[J[K]] + r % nj
+                box = ~((SHX[b_] < SLX[a_]) | (SLX[b_] > SHX[a_]) | (SHY[b_] < SLY[a_]) | (SLY[b_] > SHY[a_]))
+                K, a_, b_ = K[box], a_[box], b_[box]              # most segment pairs are nowhere near
+                x1, y1, x2, y2 = S0[a_, 0], S0[a_, 1], S1[a_, 0], S1[a_, 1]
+                u1, v1, u2, v2 = S0[b_, 0], S0[b_, 1], S1[b_, 0], S1[b_, 1]
+                h = (sign(x1, y1, x2, y2, u1, v1) * sign(x1, y1, x2, y2, u2, v2) < 0) & \
                     (sign(u1, v1, u2, v2, x1, y1) * sign(u1, v1, u2, v2, x2, y2) < 0)
-                hits.extend(js[hit].tolist())
-                j = j[~straight[j]]
-            hits.extend(int(x) for x in j if cross(segs[i][1], segs[x][1]))
-            count += len(hits)
-            if pairs:
-                out.extend((segs[i][0], segs[x][0]) for x in sorted(hits))
-        return out if pairs else count
+                out[lo:hi] = np.bincount(K[h] - lo, minlength=hi - lo) > 0
+                lo = hi
+            return out
+
+        stop = np.searchsorted(LX, HX, side="right")
+        cnt = np.maximum(stop - np.arange(m) - 1, 0)   # later edges overlapping in x (sorted by left end)
+        ends = np.cumsum(cnt)
+        found_i, found_j = [np.zeros(0, np.intp)], [np.zeros(0, np.intp)]
+        row = 0
+        while row < m:
+            # candidate pairs for a run of rows at a time (about 4M), in row order then column order
+            last = int(np.searchsorted(ends, (ends[row] - cnt[row]) + 4_000_000, side="right"))
+            last = min(max(last, row + 1), m)
+            rows = np.arange(row, last)
+            c_ = cnt[row:last]
+            I = np.repeat(rows, c_)
+            J = np.arange(len(I)) - np.repeat(np.cumsum(c_) - c_, c_) + I + 1
+            keep = ~((HY[J] < LY[I]) | (LY[J] > HY[I]))
+            keep &= (A[J] != A[I]) & (A[J] != B[I]) & (B[J] != A[I]) & (B[J] != B[I])
+            I, J = I[keep], J[keep]
+            hit = np.zeros(len(I), bool)
+            both = straight[I] & straight[J]
+            si, sj = I[both], J[both]
+            x1, y1, x2, y2 = P0[si, 0], P0[si, 1], P1[si, 0], P1[si, 1]
+            u1, v1, u2, v2 = P0[sj, 0], P0[sj, 1], P1[sj, 0], P1[sj, 1]
+            box = ~((np.maximum(u1, u2) < np.minimum(x1, x2)) | (np.minimum(u1, u2) > np.maximum(x1, x2)) |
+                    (np.maximum(v1, v2) < np.minimum(y1, y2)) | (np.minimum(v1, v2) > np.maximum(y1, y2)))
+            hit[both] = box & (sign(x1, y1, x2, y2, u1, v1) * sign(x1, y1, x2, y2, u2, v2) < 0) & \
+                (sign(u1, v1, u2, v2, x1, y1) * sign(u1, v1, u2, v2, x2, y2) < 0)
+            rest = np.flatnonzero(~both)                     # a routed or curved edge: every segment pair
+            if len(rest):
+                hit[rest] = polylines_cross(I[rest], J[rest])
+            found_i.append(I[hit])
+            found_j.append(J[hit])
+            row = last
+        return [s_[0] for s_ in segs], np.concatenate(found_i), np.concatenate(found_j)
+
+    def edgeCrossings(pairs=False):
+        """Counts the pairs of edges that cross in the current drawing, with edges
+        as they are drawn: straight, routed through bends (bundling, orthogonal
+        routing) or curved (curvedEdges); edges sharing a node don't count. A
+        planar network can be drawn with no crossings; finding such a drawing is
+        another matter.
+
+        Arguments:
+            pairs  true returns the crossing pairs of edges instead of the count
+
+        Example: for e1, e2 in edgeCrossings(pairs=true): e1.color = red"""
+        edges, I, J = crossing_index()
+        if pairs:
+            return [(edges[a_], edges[b_]) for a_, b_ in zip(I.tolist(), J.tolist())]
+        return len(I)
+
+    session.crossing_index = crossing_index
 
     def expandLayers(field, order=None, directed=False, name="layers"):
         """Turns a multiplex network (one set of nodes, several kinds of edge, told

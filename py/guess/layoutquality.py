@@ -95,17 +95,42 @@ def _node_edge_overlaps(c, r, E):
         scale = len(E) / CROSS_SAMPLE
         E = E[np.random.default_rng(0).choice(len(E), CROSS_SAMPLE, replace=False)]
     a, b = c[E[:, 0]], c[E[:, 1]]
-    ab = b - a
-    L2 = np.maximum((ab ** 2).sum(1), 1e-12)
+    # only a node whose box meets the edge's box can touch it: join the x ranges, then check y
+    nlo, nhi = c[:, 0] - r, c[:, 0] + r
+    elo, ehi = np.minimum(a[:, 0], b[:, 0]), np.maximum(a[:, 0], b[:, 0])
     count = 0
-    for s in range(0, len(c), 256):
-        p = c[s:s + 256, None, :]
-        t = np.clip(((p - a) * ab).sum(2) / L2, 0, 1)
-        d = np.hypot(*(a + t[..., None] * ab - p).transpose(2, 0, 1))
-        ids = np.arange(s, s + len(p))[:, None]
-        hit = (d < r[s:s + 256, None] * 0.999) & (E[:, 0] != ids) & (E[:, 1] != ids)
-        count += int(hit.sum())
+    for V, W in _interval_pairs(nlo, nhi, elo, ehi):      # V nodes, W edges
+        ylo, yhi = np.minimum(a[W, 1], b[W, 1]), np.maximum(a[W, 1], b[W, 1])
+        ok = (c[V, 1] + r[V] >= ylo) & (c[V, 1] - r[V] <= yhi) & (E[W, 0] != V) & (E[W, 1] != V)
+        V, W = V[ok], W[ok]
+        ab = b[W] - a[W]
+        L2 = np.maximum((ab ** 2).sum(1), 1e-12)
+        p = c[V]
+        t = np.clip(((p - a[W]) * ab).sum(1) / L2, 0, 1)
+        d = np.hypot(*(a[W] + t[:, None] * ab - p).T)
+        count += int((d < r[V] * 0.999).sum())
     return round(count * scale)
+
+
+def _interval_pairs(alo, ahi, blo, bhi, chunk=4_000_000):
+    """(i, j) index arrays, in chunks, of every interval i of a meeting interval j of b (closed
+    ends): the pairs where b's starts within a's, then those where a's starts inside b's."""
+    for (xlo, xhi, ylo), swap in (((alo, ahi, blo), False), ((blo, bhi, alo), True)):
+        o = np.argsort(ylo, kind="stable")
+        ys = ylo[o]
+        lo = np.searchsorted(ys, xlo, "left" if not swap else "right")   # ties count once: b's start at a's goes first
+        hi = np.searchsorted(ys, xhi, "right")
+        cnt = np.maximum(hi - lo, 0)
+        ends = np.cumsum(cnt)
+        start = 0
+        while start < len(cnt):
+            stop = int(np.searchsorted(ends, (ends[start] - cnt[start]) + chunk, "right"))
+            stop = min(max(stop, start + 1), len(cnt))
+            c_ = cnt[start:stop]
+            X = np.repeat(np.arange(start, stop), c_)
+            Y = o[np.arange(len(X)) - np.repeat(np.cumsum(c_) - c_, c_) + np.repeat(lo[start:stop], c_)]
+            yield (Y, X) if swap else (X, Y)
+            start = stop
 
 
 def _nearest(c):
@@ -220,13 +245,17 @@ def _sampled_crossings(c, E):
 
 def _crossing_angle(pairs):
     """Mean acute angle (degrees) at which crossing edges meet; 90 when nothing crosses."""
-    if not pairs:
+    at = {}                                    # each edge once
+    ij = np.array([(at.setdefault(e, len(at)), at.setdefault(f, len(at))) for e, f in pairs], np.intp).reshape(-1, 2)
+    return _crossing_angle_of(list(at), ij[:, 0], ij[:, 1])
+
+
+def _crossing_angle_of(edges, I, J):
+    """The same from edgeCrossings' edges and the index arrays of the crossing pairs."""
+    if not len(I):
         return 90.0
-    vec = {}                                   # each edge's direction, read once
-    for e in {x for pair in pairs for x in pair}:
-        vec[e] = (e.node2.x - e.node1.x, e.node2.y - e.node1.y)
-    U = np.array([vec[e] for e, _f in pairs], float)
-    V = np.array([vec[f] for _e, f in pairs], float)
+    vec = np.array([(e.node2.x - e.node1.x, e.node2.y - e.node1.y) for e in edges], float)
+    U, V = vec[I], vec[J]
     t = np.degrees(np.arctan2(np.abs(U[:, 0] * V[:, 1] - U[:, 1] * V[:, 0]), (U * V).sum(1)))
     return float(np.minimum(t, 180 - t).mean())
 
@@ -369,8 +398,8 @@ def layout_stats(session, label_scale=1.0):
     if len(E) > CROSS_EXACT:
         crossings, angle = _sampled_crossings(c, E)
     else:
-        pairs = session.ns["edgeCrossings"](pairs=True)
-        crossings, angle = len(pairs), _crossing_angle(pairs)
+        edges, I, J = session.crossing_index()
+        crossings, angle = len(I), _crossing_angle_of(edges, I, J)
     out = {
         "crossings": crossings,
         "crossingAngle": round(angle, 2),

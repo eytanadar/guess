@@ -212,3 +212,91 @@ EXPORT int sbm_kl_pass(int n, int k, const int32_t *off, const int32_t *adj, con
     kfree(moved); kfree(best); kfree(lg); kfree(xlx); kfree(cnt); kfree(S); kfree(F); kfree(M);
     return 0;
 }
+
+/* Exact earth mover's distances for Ollivier-Ricci curvature (netstats._w1_batch). Problem k
+   moves whole-number supplies sa (ra[k] sources) to demands sb (rb[k] sinks, the same total) at
+   costs c (ra x rb, row major, >= 0). Successive shortest paths: Dijkstra with potentials on the
+   dense residual graph S -> sources -> sinks -> T (arcs back wherever flow runs). out[k]: the
+   least total cost. Returns 0, or -1 out of memory. */
+#define OT_INF (INT64_MAX / 4)
+EXPORT int ot_batch(int nprob, const int32_t *ra, const int32_t *rb, const int64_t *sa, const int64_t *sb,
+                    const int64_t *c, double *out) {
+    int amax = 0, bmax = 0;
+    for (int k = 0; k < nprob; k++) { if (ra[k] > amax) amax = ra[k]; if (rb[k] > bmax) bmax = rb[k]; }
+    size_t V = (size_t)amax + bmax + 2;
+    int64_t *f = kalloc(8 * ((size_t)amax * bmax + 1)), *pi = kalloc(8 * V), *dist = kalloc(8 * V);
+    int64_t *rs = kalloc(8 * ((size_t)amax + 1)), *rd = kalloc(8 * ((size_t)bmax + 1));
+    int32_t *prev = kalloc(4 * V);
+    unsigned char *done = kalloc(V);
+    if (!f || !pi || !dist || !rs || !rd || !prev || !done) {
+        kfree(f); kfree(pi); kfree(dist); kfree(rs); kfree(rd); kfree(prev); kfree(done);
+        return -1;
+    }
+    for (int k = 0; k < nprob; k++) {
+        int A = ra[k], B = rb[k], S = A + B, T = A + B + 1, nv = A + B + 2;
+        int64_t left = 0;
+        for (int i = 0; i < A; i++) { rs[i] = sa[i]; left += sa[i]; }
+        for (int j = 0; j < B; j++) rd[j] = sb[j];
+        for (int x = 0; x < A * B; x++) f[x] = 0;
+        for (int v = 0; v < nv; v++) pi[v] = 0;
+        while (left > 0) {
+            for (int v = 0; v < nv; v++) { dist[v] = OT_INF; done[v] = 0; prev[v] = -1; }
+            dist[S] = 0;
+            for (;;) {
+                int u = -1;
+                for (int v = 0; v < nv; v++) if (!done[v] && dist[v] < OT_INF && (u < 0 || dist[v] < dist[u])) u = v;
+                if (u < 0) break;
+                done[u] = 1;
+                if (u == T) break;
+                int64_t du = dist[u] + pi[u];
+                if (u == S) {
+                    for (int i = 0; i < A; i++) if (rs[i] > 0 && du - pi[i] < dist[i]) { dist[i] = du - pi[i]; prev[i] = S; }
+                } else if (u < A) {                              /* a source: every sink, and S back where it was supplied */
+                    const int64_t *cu = c + (size_t)u * B;
+                    for (int j = 0; j < B; j++) {
+                        int64_t nd = du + cu[j] - pi[A + j];
+                        if (!done[A + j] && nd < dist[A + j]) { dist[A + j] = nd; prev[A + j] = u; }
+                    }
+                } else {                                         /* a sink: sources back along flow, and T while it still wants */
+                    int j = u - A;
+                    for (int i = 0; i < A; i++) {
+                        if (f[(size_t)i * B + j] <= 0 || done[i]) continue;
+                        int64_t nd = du - c[(size_t)i * B + j] - pi[i];
+                        if (nd < dist[i]) { dist[i] = nd; prev[i] = u; }
+                    }
+                    if (rd[j] > 0 && du - pi[T] < dist[T]) { dist[T] = du - pi[T]; prev[T] = u; }
+                }
+            }
+            if (dist[T] >= OT_INF) break;                        /* unbalanced input: stop */
+            int64_t dt = dist[T];
+            for (int v = 0; v < nv; v++) pi[v] += dist[v] < dt ? dist[v] : dt;
+            /* the path T <- sink <- source (<- sink <- source)* <- S: its bottleneck, then push */
+            int last = prev[T];
+            int64_t b = rd[last - A];
+            int v = last;
+            while (1) {
+                int i = prev[v];                                 /* source feeding sink v */
+                int w = prev[i];
+                if (w == S) { if (rs[i] < b) b = rs[i]; break; }
+                if (f[(size_t)i * B + (w - A)] < b) b = f[(size_t)i * B + (w - A)];
+                v = w;
+            }
+            v = last;
+            while (1) {
+                int i = prev[v], w = prev[i];
+                f[(size_t)i * B + (v - A)] += b;
+                if (w == S) { rs[i] -= b; break; }
+                f[(size_t)i * B + (w - A)] -= b;
+                v = w;
+            }
+            rd[last - A] -= b;
+            left -= b;
+        }
+        double tot = 0;
+        for (int i = 0; i < A; i++) for (int j = 0; j < B; j++) tot += (double)f[(size_t)i * B + j] * (double)c[(size_t)i * B + j];
+        out[k] = tot;
+        sa += A; sb += B; c += (size_t)A * B;
+    }
+    kfree(f); kfree(pi); kfree(dist); kfree(rs); kfree(rd); kfree(prev); kfree(done);
+    return 0;
+}

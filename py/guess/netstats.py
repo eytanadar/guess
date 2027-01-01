@@ -67,23 +67,75 @@ def _masses(alpha):
     return a.numerator, a.denominator
 
 
-def _w1(nx, a, b, nb, cost, p, q):
-    """Earth mover's distance between m_a and m_b (m_x = alpha on x and
-    (1 - alpha)/deg(x) on each neighbor), in units of the whole-number
-    `cost(x, y)`; solved exactly by networkx's network simplex."""
+OT_CHUNK = 2_000_000    # cost entries sent to the kernel per call
+
+
+def _w1_problem(a, b, nb, p, q):
+    """The transport from m_a to m_b (m_x = alpha on x and (1 - alpha)/deg(x) on each
+    neighbor) in whole numbers: (sources, their masses), (sinks, their masses), and the scale
+    that turns a cost back into one of unit mass."""
     da, db = len(nb[a]), len(nb[b])
-    scale = q * da * db                       # every mass becomes a whole number
     src = {a: p * da * db, **{x: (q - p) * db for x in nb[a]}}
     dst = {b: p * da * db, **{y: (q - p) * da for y in nb[b]}}
-    G = nx.DiGraph()
-    for x, m in src.items():
-        G.add_node(("s", x), demand=-m)
-    for y, m in dst.items():
-        G.add_node(("t", y), demand=m)
-    for x in src:
-        for y in dst:
-            G.add_edge(("s", x), ("t", y), weight=cost(x, y))
-    return nx.network_simplex(G)[0] / scale
+    return list(src), list(src.values()), list(dst), list(dst.values()), q * da * db
+
+
+def _ot_backend():
+    """The kernel if it has ot_batch (a page's older .wasm may not), else None."""
+    from . import ergmkernel as K
+    k = K.backend()
+    if k is None:
+        return None
+    if isinstance(k, K._Native):
+        import ctypes
+        P = ctypes.c_void_p
+        k.lib.ot_batch.restype, k.lib.ot_batch.argtypes = ctypes.c_int, [ctypes.c_int, P, P, P, P, P, P]
+        return k
+    return k if hasattr(k.ex, "ot_batch") else None
+
+
+def _w1_batch(problems, costs):
+    """Earth mover's distances, exact, in units of unit mass: problems from _w1_problem,
+    costs(xs, ys) the whole-number cost matrix (len(xs) x len(ys)). In the C kernel when it is
+    there, else networkx's network simplex one problem at a time."""
+    out = np.empty(len(problems))
+    k = _ot_backend()
+    if k is None:
+        nx = _nx()
+        for i, (xs, ms, ys, md, scale) in enumerate(problems):
+            C = costs(xs, ys)
+            G = nx.DiGraph()
+            for u, m in enumerate(ms):
+                G.add_node(("s", u), demand=-m)
+            for v, m in enumerate(md):
+                G.add_node(("t", v), demand=m)
+            for u in range(len(xs)):
+                for v in range(len(ys)):
+                    G.add_edge(("s", u), ("t", v), weight=int(C[u, v]))
+            out[i] = nx.network_simplex(G)[0] / scale
+        return out
+    start = 0
+    while start < len(problems):
+        end, size = start, 0
+        while end < len(problems) and (end == start or size + len(problems[end][0]) * len(problems[end][2]) <= OT_CHUNK):
+            size += len(problems[end][0]) * len(problems[end][2])
+            end += 1
+        part = problems[start:end]
+        ra = np.array([len(x[0]) for x in part], np.int32)
+        rb = np.array([len(x[2]) for x in part], np.int32)
+        sa = np.concatenate([np.asarray(x[1], np.int64) for x in part])
+        sb = np.concatenate([np.asarray(x[3], np.int64) for x in part])
+        c = np.concatenate([np.asarray(costs(x[0], x[2]), np.int64).reshape(-1) for x in part])
+        mark = k.mark()
+        try:
+            res = k.put(np.zeros(len(part)))
+            if k.call("ot_batch", len(part), k.put(ra), k.put(rb), k.put(sa), k.put(sb), k.put(c), res) != 0:
+                raise MemoryError("ricci curvature: the kernel ran out of memory")
+            out[start:end] = k.read(res, float, len(part)) / np.array([x[4] for x in part], float)
+        finally:
+            k.release(mark)
+        start = end
+    return out
 
 
 def _ricci_work(nb, pairs):
@@ -92,7 +144,6 @@ def _ricci_work(nb, pairs):
 
 def ollivier_ricci(graph, alpha=0.5):
     """kappa(a, b) = 1 - W1(m_a, m_b) with hop distances."""
-    nx = _nx()
     nb = _simple(graph)
     if _ricci_work(nb, [(e._n1, e._n2) for e in graph._edges_list()]) > RICCI_BUDGET:
         raise GuessError("ricci curvature solves one transport problem per edge and this graph has "
@@ -113,11 +164,26 @@ def ollivier_ricci(graph, alpha=0.5):
                 frontier = nxt
             near[x] = d
         return near[x]
-    return _per_edge(graph, lambda a, b: 1.0 - _w1(nx, a, b, nb, lambda x, y: dist_from(x)[y], p, q))
+    keys = list(dict.fromkeys((e._n1, e._n2) if e._n1._id < e._n2._id else (e._n2, e._n1)
+                              for e in graph._edges_list() if e._n1 is not e._n2))
+    w1 = _w1_batch([_w1_problem(a, b, nb, p, q) for a, b in keys],
+                   lambda xs, ys: np.array([[dist_from(x)[y] for y in ys] for x in xs], np.int64))
+    kappa = dict(zip(keys, (1.0 - w1).tolist()))
+    return _per_edge(graph, lambda a, b: kappa[(a, b)])
 
 
 def weighted_apsp(n, pairs, w):
-    """All-pairs shortest path lengths (Floyd-Warshall); inf when unreachable."""
+    """All-pairs shortest path lengths (igraph's Dijkstra, or Floyd-Warshall without it); inf
+    when unreachable."""
+    from . import igr
+    ig = igr.module()
+    if ig is not None and n:
+        H = ig.Graph(n=n, edges=np.asarray(pairs).tolist())
+        wl = np.asarray(w, float).tolist()
+        D = np.empty((n, n))
+        for lo in range(0, n, 512):
+            D[lo:lo + 512] = np.array(H.distances(source=range(lo, min(n, lo + 512)), weights=wl), float)
+        return D
     D = np.full((n, n), np.inf)
     np.fill_diagonal(D, 0.0)
     if len(pairs):
@@ -139,7 +205,6 @@ def ricci_flow(n, pairs, iterations=10, alpha=0.5):
     (negative curvature) stretch, edges inside groups shrink. `pairs`: an
     (m, 2) array of distinct undirected node indices. Returns (lengths, D)
     with D the final all-pairs shortest path lengths."""
-    nx = _nx()
     if n > FLOW_NODES:
         raise GuessError(f"ricciLayout keeps all-pairs lengths: up to {FLOW_NODES} nodes")
     nb = [set() for _ in range(n)]
@@ -154,8 +219,9 @@ def ricci_flow(n, pairs, iterations=10, alpha=0.5):
     D = weighted_apsp(n, pairs, w)
     for _ in range(int(iterations)):
         cost = np.rint(np.where(np.isfinite(D), D, 0) * 1e6).astype(np.int64)    # integer costs
-        kap = np.array([1.0 - _w1(nx, a, b, nb, lambda x, y: int(cost[x, y]), p, q) / 1e6 / D[a, b]
-                        for a, b in pairs.tolist()])
+        w1 = _w1_batch([_w1_problem(a, b, nb, p, q) for a, b in pairs.tolist()],
+                       lambda xs, ys: cost[np.ix_(xs, ys)])
+        kap = 1.0 - w1 / 1e6 / D[pairs[:, 0], pairs[:, 1]]
         w = np.maximum(w - kap * w, 1e-3)
         w *= len(w) / w.sum()
         D = weighted_apsp(n, pairs, w)
