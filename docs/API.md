@@ -12438,7 +12438,7 @@ scores it.
 
 Example: dendrogramScore("tsd")
 
-### `dhLayout(seed=0)`
+### `dhLayout(seed=0, warm=False)`
 
 The Davidson-Harel layout: simulated annealing that spreads nodes evenly
 and avoids edge crossings and nodes on edges. Slow but tidy: for figures
@@ -12447,6 +12447,7 @@ of up to a few hundred nodes (refuses above 2,000).
 **Arguments**
 
 - `seed`: any number repeats the layout; None varies it
+- `warm`: true skips the annealing and only fine-tunes the current positions: about 3x faster, a polish for a force layout (e.g. forceAtlasGLayout(), then dhLayout(warm=true))
 
 ### `dominatorTree(root, name='idom')`
 
@@ -12835,14 +12836,22 @@ Example: walktrapClusters(8)
 
 ## Graphviz layouts: dot, neato, sfdp, fdp, circo, twopi, osage; overlap removal
 
-### `circoLayout(mindist=0.5)`
+### `circoLayout(mindist=0.5, leafRows=1, root=None, oneBlock=False)`
 
 Puts the biconnected parts of the graph on circles, chained together:
-shows rings and cycles (pathways, loops).
+shows rings and cycles (pathways, loops). Each circle is ordered to cut
+edge crossings. GUESS's own version of Graphviz's circo: it runs without
+Graphviz and on thousands of nodes; graphvizLayout("circo") runs
+Graphviz's.
 
 **Arguments**
 
 - `mindist`: space between neighbors on a circle, in inches (0.5: edges about as long as frLayout's; Graphviz's own default, 1, spreads the drawing about twice as wide)
+- `leafRows`: rows for a node's leaves (neighbours tied to nothing else): 1 puts them all on one arc, as circo does; 2 or 3 stagger big fans of leaves over that many rows, for tighter fans
+- `root`: a node: the circle holding it goes in the middle (default: the biggest circle)
+- `oneBlock`: true puts every node on one circle, ordered to cut crossings, instead of one circle per biconnected part
+
+Example: circoLayout(leafRows=2)
 
 ### `dotLayout(rankdir='TB', clusters=None, nodesep=0.25, ranksep=0.5, route=True)`
 
@@ -12957,13 +12966,21 @@ tens of thousands of nodes) with good global structure.
   ```
 - `K`: ideal edge length in inches (default: Graphviz's)
 
-### `twopiLayout(root=None)`
+### `twopiLayout(root=None, ranksep=1)`
 
-Places nodes on rings by their distance from a root (Graphviz's twopi).
+Places nodes on rings by their distance from a root, each node's
+subtree in its own wedge. Like Graphviz's twopi, but GUESS's own (no
+Graphviz needed): each ring is only as big as its nodes need, so the
+rings stay circles without nodes overlapping; graphvizLayout("twopi")
+runs Graphviz's.
+
+Edges whose weight is 0 are left out of the rings (as in twopi); a
+piece of the graph they split off is drawn on its own.
 
 **Arguments**
 
-- `root`: the center node, a node or its name (default: chosen by Graphviz)
+- `root`: the center node, a node or its name, or a list with one node for each separate piece of the graph (default: the middle of a longest path)
+- `ranksep`: least gap between rings, in inches (default 1); a list gives the gap ring by ring, e.g. [1, 2, 0.5], the last one repeating outward
 
 Example: twopiLayout(v1)
 

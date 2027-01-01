@@ -514,33 +514,111 @@ def install(session):
         run_layout("fdp", {"overlap": overlap, "sep": "+4"}, clusters=cluster_arg(clusters))
 
     @cmd
-    def circoLayout(mindist=0.5):
+    def circoLayout(mindist=0.5, leafRows=1, root=None, oneBlock=False):
         """Puts the biconnected parts of the graph on circles, chained together:
-        shows rings and cycles (pathways, loops).
+        shows rings and cycles (pathways, loops). Each circle is ordered to cut
+        edge crossings. GUESS's own version of Graphviz's circo: it runs without
+        Graphviz and on thousands of nodes; graphvizLayout("circo") runs
+        Graphviz's.
 
         Arguments:
-            mindist  space between neighbors on a circle, in inches (0.5: edges
-                     about as long as frLayout's; Graphviz's own default, 1,
-                     spreads the drawing about twice as wide)"""
-        run_layout("circo", {"overlap": "false", "mindist": float(mindist)})
+            mindist   space between neighbors on a circle, in inches (0.5: edges
+                      about as long as frLayout's; Graphviz's own default, 1,
+                      spreads the drawing about twice as wide)
+            leafRows  rows for a node's leaves (neighbours tied to nothing else):
+                      1 puts them all on one arc, as circo does; 2 or 3 stagger
+                      big fans of leaves over that many rows, for tighter fans
+            root      a node: the circle holding it goes in the middle (default:
+                      the biggest circle)
+            oneBlock  true puts every node on one circle, ordered to cut
+                      crossings, instead of one circle per biconnected part
+
+        Example: circoLayout(leafRows=2)"""
+        from .circolayout import circo_positions
+        from .layouts import _binpack_positions
+        s = lay.snap()
+        if s.n == 0:
+            return
+        gap = float(mindist) * 72 / PT                  # inches to GUESS units
+        r0 = _root_index(s, root, "circoLayout")
+        big = s.size.max(1)
+        P = s.pos + s.size / 2
+        local = np.full(s.n, -1, np.intp)
+        pairs = s.pairs
+        for comp in s.components:
+            c = np.asarray(comp, np.intp)
+            local[c] = np.arange(len(c))
+            inside = (local[pairs[:, 0]] >= 0) & (local[pairs[:, 1]] >= 0)
+            here = int(local[r0]) if r0 is not None and local[r0] >= 0 else None
+            P[c] = circo_positions(len(c), local[pairs[inside]], big[c], gap, max(1, int(leafRows)), here,
+                                   bool(oneBlock))
+            local[c] = -1
+        keep, s.pos = s.pos, P - s.size / 2
+        P = _binpack_positions(s, False)
+        s.pos = keep
+        lay.apply(s, P)
+
+    def _root_index(s, root, what):
+        """Snapshot index of a node given as a node or its name (None: None)."""
+        if root is None:
+            return None
+        node = root if isinstance(root, Node) else g().getNodeByName(str(root))
+        if node is None:
+            raise GuessError(f"{what}: no node {root!r}")
+        return s.index.get(node._id)
 
     @cmd
-    def twopiLayout(root=None):
-        """Places nodes on rings by their distance from a root (Graphviz's twopi).
+    def twopiLayout(root=None, ranksep=1):
+        """Places nodes on rings by their distance from a root, each node's
+        subtree in its own wedge. Like Graphviz's twopi, but GUESS's own (no
+        Graphviz needed): each ring is only as big as its nodes need, so the
+        rings stay circles without nodes overlapping; graphvizLayout("twopi")
+        runs Graphviz's.
+
+        Edges whose weight is 0 are left out of the rings (as in twopi); a
+        piece of the graph they split off is drawn on its own.
 
         Arguments:
-            root  the center node, a node or its name (default: chosen by
-                  Graphviz)
+            root     the center node, a node or its name, or a list with one
+                     node for each separate piece of the graph (default: the
+                     middle of a longest path)
+            ranksep  least gap between rings, in inches (default 1); a list
+                     gives the gap ring by ring, e.g. [1, 2, 0.5], the last
+                     one repeating outward
 
         Example: twopiLayout(v1)"""
-        attrs = {"overlap": "false", "ranksep": 1}
-        if root is not None:
-            if not isinstance(root, Node):
-                root = g().getNodeByName(str(root))
-                if root is None:
-                    raise GuessError("twopiLayout needs a node")
-            attrs["root"] = str(root._id)
-        run_layout("twopi", attrs)
+        from .circolayout import pieces, ring_positions
+        from .layouts import _binpack_positions
+        s = lay.snap()
+        if s.n == 0:
+            return
+        roots = root if isinstance(root, (list, tuple, set)) else ([] if root is None else [root])
+        ridx = [_root_index(s, x, "twopiLayout") for x in roots]
+        seps = [float(x) for x in (ranksep if isinstance(ranksep, (list, tuple)) else [ranksep])]
+        if not seps or min(seps) <= 0:
+            raise GuessError("twopiLayout: ranksep should be a positive number or a list of them")
+        sep = np.array(seps) * 72 / PT
+        big = s.size.max(1)
+        P = s.pos + s.size / 2
+        # the rings follow edges with a nonzero weight (twopi's weight=0 leaves an edge out)
+        keep = (s.src != s.dst) & (s.weight != 0)
+        a, b = np.minimum(s.src[keep], s.dst[keep]), np.maximum(s.src[keep], s.dst[keep])
+        key = np.unique(a.astype(np.int64) * s.n + b)
+        pairs = np.stack([key // s.n, key % s.n], 1).astype(np.intp) if len(key) else np.zeros((0, 2), np.intp)
+        comps = pieces(s.n, pairs)
+        local = np.full(s.n, -1, np.intp)
+        for comp in comps:
+            c = np.asarray(comp, np.intp)
+            local[c] = np.arange(len(c))
+            inside = (local[pairs[:, 0]] >= 0) & (local[pairs[:, 1]] >= 0)
+            mine = [int(local[i]) for i in ridx if i is not None and local[i] >= 0]
+            P[c] = ring_positions(len(c), local[pairs[inside]], big[c], sep, mine[0] if mine else None)
+            local[c] = -1
+        keep, s.pos = s.pos, P - s.size / 2
+        s.__dict__["components"] = comps      # pack the pieces the rings were drawn in
+        P = _binpack_positions(s, False)
+        s.pos = keep
+        lay.apply(s, P)
 
     @cmd
     def osageLayout(clusters):

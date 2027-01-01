@@ -1045,19 +1045,28 @@ def install(session):
         place(I, layout, s, pull=True)
 
     @cmd
-    def dhLayout(seed=0):
+    def dhLayout(seed=0, warm=False):
         """The Davidson-Harel layout: simulated annealing that spreads nodes evenly
         and avoids edge crossings and nodes on edges. Slow but tidy: for figures
         of up to a few hundred nodes (refuses above 2,000).
 
         Arguments:
-            seed  any number repeats the layout; None varies it"""
+            seed  any number repeats the layout; None varies it
+            warm  true skips the annealing and only fine-tunes the current
+                  positions: about 3x faster, a polish for a force layout
+                  (e.g. forceAtlasGLayout(), then dhLayout(warm=true))"""
         need("dhLayout")
         s, I = layout_graph()
-        if len(I.nodes) > 2000:
+        n = len(I.nodes)
+        if n > 2000:
             raise GuessError("dhLayout is meant for small graphs (up to about 2,000 nodes); try drlLayout()")
+        kw = {"fineiter": 3}          # igraph's default (up to 10 rounds) takes ~2x as long for no fewer crossings
+        if warm and n > 1:
+            P = np.asarray(s.pos, float)
+            P = (P - P.mean(0)) / (float(np.ptp(P, 0).max()) or 1.0) * (math.sqrt(n) * 10)   # igraph's box
+            kw.update(seed=P.tolist(), maxiter=0)
         with _Seeded(seed):
-            layout = I.G.layout_davidson_harel()
+            layout = I.G.layout_davidson_harel(**kw)
         place(I, layout, s)
 
     @cmd

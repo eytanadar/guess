@@ -123,3 +123,54 @@ def test_sparse_katz_and_igraph_reach_match_the_dense_and_python_ones():
             igr.ENABLED[0] = True
     for a, b in zip(res[True], res[False]):
         assert a[0] == pytest.approx(b[0], rel=1e-9) and a[1] == b[1] and a[2] == pytest.approx(b[2], rel=1e-12)
+
+
+def test_circo_layout_runs_without_graphviz_and_cuts_crossings():
+    import guess.circolayout as C
+    from tests.test_small_batch import _s
+    s = _s()
+    assert s.run("makeSample('karate')\naddNode('alone')\ncircoLayout()"), s.rec.of("error")
+    assert s.run("st_ = layoutStats()") and s.ns["st_"]["overlaps"] == 0
+    assert s.run("makeBarabasiAlbert(200, 1, seed=1)\ncircoLayout(leafRows=2)\nst_ = layoutStats()"), s.rec.of("error")
+    assert s.ns["st_"]["overlaps"] == 0 and s.ns["st_"]["crossings"] == 0      # a tree: no crossings
+    # one block: every node on one circle, fewer crossings than the start order
+    rng = np.random.default_rng(1)
+    E = [(a, b) for a in range(40) for b in range(a + 1, 40) if rng.random() < 0.12]
+    def crossings(order):
+        pos = {v: k for k, v in enumerate(order)}
+        ch = [tuple(sorted((pos[a], pos[b]))) for a, b in E]
+        return sum(1 for a, b in ch for c, d in ch if a < c < b < d)
+    keep = C.CROSS_PASSES
+    C.CROSS_PASSES = 0
+    start = crossings(C.order_circle(list(range(40)), E))
+    C.CROSS_PASSES = keep
+    assert crossings(C.order_circle(list(range(40)), E)) < start
+    P = C.circo_positions(6, np.array([(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 5), (5, 3)]), np.full(6, 12.0), 12.0)
+    assert np.isfinite(P).all() and len({tuple(np.round(p, 6)) for p in P}) == 6
+
+
+def test_twopi_rings_stay_circles_without_overlaps_and_take_twopis_options():
+    import collections
+    from tests.test_small_batch import _s
+    s = _s()
+    assert s.run("makeRandomTree(500, seed=1)\ntwopiLayout(nd0, ranksep=[1, 3])\nst_ = layoutStats()"), s.rec.of("error")
+    assert s.ns["st_"]["overlaps"] == 0
+    root = s.graph.getNodeByName("nd0")
+    P = {n: np.array([n.x + n.width / 2, n.y + n.height / 2]) for n in s.graph.nodes}
+    hop, q = {root: 0}, collections.deque([root])
+    while q:
+        v = q.popleft()
+        for u in v.getNeighbors():
+            if u not in hop:
+                hop[u] = hop[v] + 1
+                q.append(u)
+    ring = collections.defaultdict(list)
+    for v, h in hop.items():
+        ring[h].append(np.hypot(*(P[v] - P[root])))
+    for h, d in ring.items():
+        assert np.ptp(d) < 1e-6                              # every ring a circle around the root
+    assert ring[2][0] - ring[1][0] == pytest.approx(3 * (ring[1][0] - ring[0][0]))   # ranksep ring by ring
+    # weight 0 leaves an edge out of the rings: cutting a tree edge splits it into two ring sets
+    assert s.run("makeRandomTree(30, seed=2)\ne_ = list(g.edges)[0]\ne_.weight = 0\ntwopiLayout()"), s.rec.of("error")
+    assert s.run("circoLayout(oneBlock=true)\ncircoLayout(root=nd3, leafRows=2)"), s.rec.of("error")
+    assert not s.run("twopiLayout(ranksep=0)")
