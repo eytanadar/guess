@@ -59,7 +59,7 @@ def _forman(graph):
     return _per_edge(graph, lambda a, b: float(4 - len(nb[a]) - len(nb[b]) + 3 * len(nb[a] & nb[b])))
 
 
-RICCI_BUDGET = 1_000_000     # sum over edges of (deg a + 1)(deg b + 1): transport problems solved
+RICCI_BUDGET = 5_000_000     # sum over edges of (deg a + 1)(deg b + 1): transport problems solved
 
 
 def _masses(alpha):
@@ -195,7 +195,7 @@ def weighted_apsp(n, pairs, w):
     return D
 
 
-FLOW_NODES = 1500           # dense all-pairs lengths, recomputed every round
+FLOW_NODES = 3000           # dense all-pairs lengths, recomputed every round (about 45 s at 3000)
 
 
 def ricci_flow(n, pairs, iterations=10, alpha=0.5):

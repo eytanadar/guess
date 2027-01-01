@@ -168,6 +168,72 @@ def rege_matrix(X, iterations=3):
     return M
 
 
+AGGLOMERATE_EXACT = 1000   # up to here the closest pair is found afresh each merge (n^3); past it the chain
+
+
+def _lance_williams(D, a, b, size, method):
+    if method == "single":
+        return np.minimum(D[a], D[b])
+    if method == "complete":
+        return np.maximum(D[a], D[b])
+    if method == "ward":
+        return ((size[a] + size) * D[a] + (size[b] + size) * D[b] - size * D[a, b]) / (size[a] + size[b] + size)
+    return (size[a] * D[a] + size[b] * D[b]) / (size[a] + size[b])
+
+
+def _nn_chain(D, method):
+    """The same clustering by the nearest-neighbor chain (Murtagh 1983; n^2 time, valid for
+    these four linkages): follow nearest neighbors until two are each other's, merge them, go
+    on from the rest of the chain. Merges come out of height order, so they are sorted and
+    renumbered (union-find on the leaves) into the usual convention. Ties may pair up
+    differently from the exact scan."""
+    n = len(D)
+    size = np.ones(n)
+    raw = []                                  # (height, leaf in a, leaf in b): slots keep their first leaf
+    chain = []
+    alive = np.ones(n, bool)
+    while len(raw) < n - 1:
+        if not chain:
+            chain.append(int(np.flatnonzero(alive)[0]))
+        a = chain[-1]
+        row = D[a]
+        b = int(np.argmin(row))
+        if len(chain) > 1 and row[chain[-2]] <= row[b]:
+            b = chain[-2]                     # ties go back down the chain, so it can't cycle
+        if not np.isfinite(row[b]):
+            break
+        if len(chain) > 1 and b == chain[-2]:
+            chain.pop(); chain.pop()
+            h = float(row[b])
+            raw.append((math.sqrt(h) if method == "ward" else h, min(a, b), max(a, b)))
+            keep, dead = min(a, b), max(a, b)
+            new = _lance_williams(D, keep, dead, size, method)
+            D[keep, :] = D[:, keep] = new
+            D[dead, :] = D[:, dead] = np.inf
+            D[keep, keep] = np.inf
+            size[keep] += size[dead]
+            alive[dead] = False
+        else:
+            chain.append(b)
+    raw.sort(key=lambda x: x[0])
+    parent = list(range(n))
+    label = list(range(n))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    merges, heights = [], []
+    for step, (h, x, y) in enumerate(raw):
+        rx, ry = find(x), find(y)
+        merges.append((min(label[rx], label[ry]), max(label[rx], label[ry])))
+        heights.append(h)
+        parent[ry] = rx
+        label[rx] = n + step
+    return merges, heights
+
+
 def agglomerate(S, method="average"):
     """Agglomerative clustering of a similarity matrix (Lance-Williams updates on
     max(S) - S): merges in igraph's/scipy's convention and their heights."""
@@ -177,6 +243,8 @@ def agglomerate(S, method="average"):
     if method == "ward":                       # Lance-Williams on squared distances (R's ward.D2)
         D = D ** 2
     np.fill_diagonal(D, np.inf)
+    if n > AGGLOMERATE_EXACT:
+        return _nn_chain(D, method)
     ids, size = list(range(n)), np.ones(n)
     merges, heights = [], []
     for step in range(n - 1):
@@ -1065,8 +1133,8 @@ def install(session):
             raise GuessError('linkage should be "average", "single", "complete" or "ward"')
         if n < 2:
             raise GuessError("hierarchicalClusters needs at least two nodes")
-        if n > 1000:
-            raise GuessError(f"hierarchicalClusters compares every pair; {n} nodes is too many (1000 at most)")
+        if n > 5000:
+            raise GuessError(f"hierarchicalClusters holds every pair; {n} nodes is too many (5000 at most)")
         if isinstance(similarity, str):
             if similarity == "structural":
                 S = profile_correlation(_matrix(gr, nodes, igr.weight_name(gr, weight, "hierarchicalClusters")))

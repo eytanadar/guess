@@ -376,8 +376,8 @@ def install(session):
         only if no path of at most q edges joins its ends more closely. Each
         edge gets a true/false field; showOnly(in_pathfinder) shows the backbone.
         Returns the kept edges. The default (r = infinity, any number of steps,
-        undirected) is fast on any size; other settings compare all paths and
-        handle up to 1000 nodes.
+        undirected) is a spanning-tree pass; other settings search paths from
+        every edge's tail (Dijkstra, or q rounds over the edges).
 
         Arguments:
             weight     the edge field to use
@@ -394,8 +394,6 @@ def install(session):
         nodes = gr._nodes_list()
         n = len(nodes)
         idx = {x: i for i, x in enumerate(nodes)}
-        D = np.full((n, n), np.inf) if n <= 1000 else None
-        np.fill_diagonal(D, 0)
         directed = any(e._directed for e in gr._edges_list())
         edges, skipped = [], []
         for e in gr._edges_list():
@@ -406,12 +404,7 @@ def install(session):
                 skipped.append(e)                    # no similarity: not a tie the backbone could use
                 continue
             d = w if distances else 1 / w
-            a, b = idx[e._n1], idx[e._n2]
-            if D is not None:
-                D[a, b] = min(D[a, b], d)
-                if not e._directed:
-                    D[b, a] = min(D[b, a], d)
-            edges.append((e, a, b, d))
+            edges.append((e, idx[e._n1], idx[e._n2], d))
         rr = float(r)
         if rr < 1:
             raise GuessError("r should be 1 or more (math.inf for the longest step)")
@@ -444,31 +437,10 @@ def install(session):
                         parent[rb] = ra
             print(f"Pathfinder (r=inf, q=n-1): {len(kept)} of {len(edges)} edges kept ({f.name})")
             return GSet(kept, "Pathfinder backbone")
-        if n > 1000:
-            raise GuessError(f"pathfinder with r={r} or q={q} (or directed edges) handles up to 1000 nodes; "
-                             "the default r=inf, q=None works on any size")
-
-        def comb(x, y):
-            if math.isinf(rr):
-                return np.maximum(x, y)
-            if rr == 1:
-                return x + y
-            return (x ** rr + y ** rr) ** (1 / rr)
-        W = D.copy()
-        if q is None or int(q) >= n - 1:
-            for k in range(n):                       # Floyd-Warshall in the (min, comb) algebra
-                D = np.minimum(D, comb(D[:, k:k + 1], D[k:k + 1, :]))
-        else:
-            P = W.copy()
-            for _ in range(int(q) - 1):              # paths of at most q steps
-                step = np.full((n, n), np.inf)
-                for k in range(n):
-                    step = np.minimum(step, comb(P[:, k:k + 1], W[k:k + 1, :]))
-                P = np.minimum(P, step)
-            D = P
+        closest = _pathfinder_closest(n, edges, rr, None if q is None or int(q) >= n - 1 else int(q))
         kept = []
-        for e, a, b, d in edges:
-            ok = d <= D[a, b] * (1 + 1e-12)
+        for (e, a, b, d), c in zip(edges, closest.tolist()):
+            ok = d <= c * (1 + 1e-12)
             f.set(e, bool(ok))
             if ok:
                 kept.append(e)
@@ -1165,3 +1137,57 @@ def _koren(c, a, b, n, dims=2, tol=1e-11, max_steps=50000):
                 break
         U.append(u)
     return np.stack(U[1:], 1)
+
+
+def _pathfinder_closest(n, edges, rr, q):
+    """For each (edge, a, b, length): how closely a path of at most q steps (any number when q is
+    None) joins a to b, a path's length being its steps' r-norm (r = inf: its longest step).
+    Only the rows of edge tails are searched, a block of sources at a time: Dijkstra on w^r in
+    igraph for finite r and any number of steps, else rounds of relaxation over the edges."""
+    tails = np.array([x[1] for x in edges], np.intp)
+    heads = np.array([x[2] for x in edges], np.intp)
+    lens = np.array([x[3] for x in edges], float)
+    back = np.array([not x[0]._directed for x in edges], bool)
+    src = np.concatenate([tails, heads[back]])                 # arcs: undirected edges both ways
+    dst = np.concatenate([heads, tails[back]])
+    inf_r = math.isinf(rr)
+    w = np.concatenate([lens, lens[back]])
+    if not inf_r:
+        w = w ** rr
+    out = np.full(len(edges), np.inf)
+    if not len(edges):
+        return out
+    sources = np.unique(tails)
+    from . import igr
+    ig = igr.module()
+    if not inf_r and q is None and ig is not None:
+        H = ig.Graph(n=n, edges=list(zip(src.tolist(), dst.tolist())), directed=True)
+        wl = w.tolist()
+        for lo in range(0, len(sources), 256):
+            S = sources[lo:lo + 256]
+            rows = np.array(H.distances(source=S.tolist(), weights=wl, mode="out"), float)
+            k = np.searchsorted(S, tails)
+            mine = (k < len(S)) & (S[np.minimum(k, len(S) - 1)] == tails)
+            out[mine] = rows[k[mine], heads[mine]]
+        return out ** (1 / rr)
+    o = np.argsort(dst, kind="stable")                         # arcs by head, for per-head minima
+    src_o, w_o = src[o], w[o]
+    uh, first = np.unique(dst[o], return_index=True)
+    block = max(1, 4_000_000 // max(len(src), n))
+    rounds = q if q is not None else n - 1
+    for lo in range(0, len(sources), block):
+        S = sources[lo:lo + block]
+        P = np.full((len(S), n), np.inf)
+        P[np.arange(len(S)), S] = 0.0
+        for _ in range(rounds):
+            cand = np.maximum(P[:, src_o], w_o) if inf_r else P[:, src_o] + w_o
+            best = np.minimum.reduceat(cand, first, axis=1)
+            new = P.copy()
+            new[:, uh] = np.minimum(P[:, uh], best)
+            if np.array_equal(new, P):
+                break
+            P = new
+        k = np.searchsorted(S, tails)
+        mine = (k < len(S)) & (S[np.minimum(k, len(S) - 1)] == tails)
+        out[mine] = P[k[mine], heads[mine]]
+    return out if inf_r else out ** (1 / rr)

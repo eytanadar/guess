@@ -258,6 +258,60 @@ def man_moments(n, M, A):
     return np.array([float(x) for x in E]), np.array([[float(x) for x in r] for r in C])
 
 
+def _triad_position_counts(n, A, code_pos):
+    """Each node's count of the 36 triad positions, from its neighbours outward: triads with
+    a tie to v are listed (both others next to v; one next to v and the third tied to it);
+    the rest are counted, since their code depends only on the ties v has or the other two
+    share. A position ignores which of the other two is which, so pairs go in either order."""
+    counts = np.zeros((n, 36), np.int64)
+    if n < 3:
+        return counts
+    keys = A[:, 0] * n + A[:, 1]                    # sorted, as _arcs gives them
+
+    def arc(x, y):
+        return _in_sorted(x * n + y, keys).astype(np.int64)
+    U = np.unique(np.concatenate([A, A[:, ::-1]]), axis=0) if len(A) else np.zeros((0, 2), np.int64)
+    ptr = np.searchsorted(U[:, 0], np.arange(n + 1))
+    nbr = U[:, 1]
+    pu = U[U[:, 0] < U[:, 1]]                       # every tied pair once
+    pt = arc(pu[:, 0], pu[:, 1]) + 2 * arc(pu[:, 1], pu[:, 0])
+    t_mut, t_asym = int((pt == 3).sum()), int((pt < 3).sum())
+    for v in range(n):
+        N = nbr[ptr[v]:ptr[v + 1]]
+        d = len(N)
+        vv = np.full(d, v)
+        vu = arc(vv, N) + 2 * arc(N, vv)            # v's ties with each neighbour
+        codes, weights = [], []
+        # both others next to v
+        i, j = np.triu_indices(d, 1)
+        a, b = N[i], N[j]
+        ab = arc(a, b) + 2 * arc(b, a)
+        codes.append(vu[i] + 4 * vu[j] + 16 * ab)
+        weights.append(np.ones(len(a), np.int64))
+        # one next to v (u), the third (w) tied to u but not to v
+        deg = ptr[N + 1] - ptr[N]
+        uu = np.repeat(np.arange(d), deg)
+        w = nbr[np.concatenate([np.arange(ptr[x], ptr[x + 1]) for x in N])] if d else np.zeros(0, np.int64)
+        away = (w != v) & ~_in_sorted(w, N)
+        uu, w = uu[away], w[away]
+        uw = arc(N[uu], w) + 2 * arc(w, N[uu])
+        codes.append(vu[uu] + 16 * uw)
+        weights.append(np.ones(len(w), np.int64))
+        # one next to v, the third tied to neither
+        codes.append(vu)
+        weights.append(n - 1 - d - np.bincount(uu, minlength=d))
+        # neither next to v: the pair's own tie (null, one-way, mutual)
+        seen = np.concatenate([ab, uw])
+        mut = t_mut - int((vu == 3).sum()) - int((seen == 3).sum())
+        asym = t_asym - int((vu < 3).sum()) - int(((seen == 1) | (seen == 2)).sum())
+        rest = n - 1 - d
+        codes.append(np.array([0, 16, 48]))
+        weights.append(np.array([rest * (rest - 1) // 2 - mut - asym, asym, mut]))
+        c, wt = np.concatenate(codes), np.concatenate(weights)
+        counts[v] = np.bincount(code_pos[c], weights=wt, minlength=36).astype(np.int64)
+    return counts
+
+
 def triad_positions():
     """(position of node 0 for each of the 64 Tricodes, the 36 positions as (type, ties out,
     ties in)); a position is a Tricode up to swapping nodes 1 and 2, and (type, out, in) tells
@@ -1204,20 +1258,8 @@ def install(session):
             name  the start of the 36 field names (default triadpos)"""
         from .outformats import Formatted, to_format
         n, A = _arcs(g())
-        # shortcut: n^3 / 2 work over every triad (5 s at 600 nodes); count only connected triads if bigger graphs need it
-        if n > 1000:
-            raise GuessError(f"triadPositions handles up to 1000 nodes (this graph has {n})")
-        M = np.zeros((n, n), np.int64)
-        M[A[:, 0], A[:, 1]] = 1
         code_pos, labels = triad_positions()
-        counts = np.zeros((n, 36), np.int64)
-        iu, ju = np.triu_indices(n, 1)
-        tie = M[iu, ju] + 2 * M[ju, iu]               # the u-w pair's bits 16 and 32
-        for v in range(n):
-            keep = (iu != v) & (ju != v)
-            u, w = iu[keep], ju[keep]
-            code = M[v, u] + 2 * M[u, v] + 4 * M[v, w] + 8 * M[w, v] + 16 * tie[keep]
-            counts[v] = np.bincount(code_pos[code], minlength=36)
+        counts = _triad_position_counts(n, A, code_pos)
         nodes, gr = g()._nodes_list(), g()
         for j in range(36):
             f = gr.addNodeField(f"{name}{j + 1}", INT, None)
