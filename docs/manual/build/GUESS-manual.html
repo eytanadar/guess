@@ -516,8 +516,6 @@ formats: tables, summaries and counts in the console</a></li>
 scales: ColorBrewer, viridis, turbo, Tableau and more</a></li>
 <li><a href="#examples" id="toc-examples">Examples</a></li>
 <li><a href="#fields" id="toc-fields">Fields</a></li>
-<li><a href="#gython-syntax" id="toc-gython-syntax">Gython
-syntax</a></li>
 </ul></li>
 </ul>
 </nav>
@@ -30782,70 +30780,8 @@ editing the graph): <code>pagerank</code>, <code>hub</code>,
 <code>betweenness</code>, <code>degrank</code>, <code>hits</code>,
 <code>rwbetweenness</code>, <code>knn</code>; edge field
 <code>betweenness</code>.</p>
-<h2 id="gython-syntax">Gython syntax</h2>
-<p>Gython is Python 3 plus these graph operators (see the CHI 2006
-paper):</p>
-<table>
-<colgroup>
-<col style="width: 50%" />
-<col style="width: 50%" />
-</colgroup>
-<thead>
-<tr>
-<th>expression</th>
-<th>meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>freq &gt; 10</code></td>
-<td>elements whose field matches (<code>==</code>, <code>!=</code>,
-<code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>,
-<code>&gt;=</code>, <code>like</code>)</td>
-</tr>
-<tr>
-<td><code>(freq &gt; 10).color = blue</code></td>
-<td>setting a field on a set sets it on every element</td>
-</tr>
-<tr>
-<td><code>a &amp; b</code>, <code>a | b</code></td>
-<td>intersection / union of element sets</td>
-</tr>
-<tr>
-<td><code>a -&gt; b</code>, <code>a &lt;- b</code></td>
-<td>directed edges from a to b / from b to a</td>
-</tr>
-<tr>
-<td><code>a &lt;-&gt; b</code>, <code>a - b</code></td>
-<td>undirected edges between a and b</td>
-</tr>
-<tr>
-<td><code>a ? b</code></td>
-<td>any edges between a and b</td>
-</tr>
-<tr>
-<td><code>s.difference(t)</code></td>
-<td>set difference</td>
-</tr>
-<tr>
-<td><code>bob[1999].color</code></td>
-<td>a value in a saved state</td>
-</tr>
-<tr>
-<td><code>Node rcontains 5</code></td>
-<td>range queries (<code>rcontains</code>, <code>roverlaps</code>,
-<code>rcontained</code>)</td>
-</tr>
-<tr>
-<td><code>g.nodes</code>, <code>g.edges</code></td>
-<td>all nodes / edges</td>
-</tr>
-<tr>
-<td><code>sel</code></td>
-<td>the current display selection</td>
-</tr>
-</tbody>
-</table>
+<p>Gython’s operators and syntax are listed in Appendix B of the
+manual.</p>
 <!-- a Copy button on every code block (included after the body of the HTML manual and cookbooks) -->
 <style>
 div.sourceCode, pre { position: relative; }

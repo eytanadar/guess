@@ -124,20 +124,7 @@ def main():
               "as `n.<field>`; `recompute()` after editing the graph): "
               + ", ".join(f"`{k}`" for k in LAZY) + "; edge field `betweenness`.", ""]
     lines += [
-        "## Gython syntax", "",
-        "Gython is Python 3 plus these graph operators (see the CHI 2006 paper):", "",
-        "| expression | meaning |", "|---|---|",
-        "| `freq > 10` | elements whose field matches (`==`, `!=`, `<`, `>`, `<=`, `>=`, `like`) |",
-        "| `(freq > 10).color = blue` | setting a field on a set sets it on every element |",
-        "| `a & b`, `a \\| b` | intersection / union of element sets |",
-        "| `a -> b`, `a <- b` | directed edges from a to b / from b to a |",
-        "| `a <-> b`, `a - b` | undirected edges between a and b |",
-        "| `a ? b` | any edges between a and b |",
-        "| `s.difference(t)` | set difference |",
-        "| `bob[1999].color` | a value in a saved state |",
-        "| `Node rcontains 5` | range queries (`rcontains`, `roverlaps`, `rcontained`) |",
-        "| `g.nodes`, `g.edges` | all nodes / edges |",
-        "| `sel` | the current display selection |",
+        "Gython's operators and syntax are listed in Appendix B of the manual.",
         "",
     ]
     OUT.write_text("\n".join(lines))
