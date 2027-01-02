@@ -117,3 +117,30 @@ test("exportHTML page draws group pies, thumbnails and matrices", async ({ page,
     await p.close();
   }
 });
+
+test("exportHTML draws group shapes as the app does (map, line, blob ...)", async ({ page, context }) => {
+  await boot(page);
+  const files = await exported(page,
+    "center()\nencircleBy(dept, 'map')\nencircle(dept == 'dept1', 'line')\nencircle(dept == 'dept2', 'blob', connect=true);\n" +
+    "encircle(dept == 'dept3', 'ellipse');\nexportHTML('g.html')");
+  const app = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    return r.hulls.map((h: any) => ({ sh: h.sh ?? "hull", rings: r.hullOutline(h) }));
+  });
+  const p = await context.newPage();
+  const errors: string[] = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.setContent(files["g.html"]);
+  await p.waitForTimeout(300);
+  const html = await p.evaluate(() => {
+    const D = (document.querySelector("guess-graph") as any).data;
+    const shown = D.nodes.filter((n: any) => n.v !== false);
+    return D.hulls.map((h: any) => ({ sh: h.sh ?? "hull", rings: (window as any).eval("GuessOutlines").hullOutline(h, shown) }));
+  });
+  expect(errors).toEqual([]);
+  expect(html.map((h: any) => h.sh).sort()).toEqual(app.map((h: any) => h.sh).sort());
+  expect(new Set(html.map((h: any) => h.sh))).toEqual(new Set(["map", "line", "blob", "ellipse"]));
+  const key = (h: any) => `${h.sh}:${JSON.stringify(h.rings.map((r: number[][]) => r.map(([x, y]) => [Math.round(x), Math.round(y)])))}`;
+  expect(html.map(key).sort()).toEqual(app.map(key).sort());
+  await p.screenshot({ path: test.info().outputPath("exported-shapes.png") });
+});

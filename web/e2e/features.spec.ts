@@ -1226,6 +1226,44 @@ test("boxes, ellipses and blobs enclose their groups", async ({ page }) => {
   await page.screenshot({ path: test.info().outputPath("hover.png") });
 });
 
+test("map regions tile their groups and lines thread through them", async ({ page }) => {
+  await boot(page);
+  await run(page, "center()\nencircleBy(dept, 'map')\nl = encircle(dept == 'dept1', 'line', color='200,0,0,80')");
+  const res = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const inside = (rings: number[][][], x: number, y: number) => {
+      let k = false;
+      for (const ring of rings)
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [xi, yi] = ring[i], [xj, yj] = ring[j];
+          if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) k = !k;
+        }
+      return k;
+    };
+    const mid = (id: number) => { const n = r.nodes.get(id); return [n.x + n.w / 2, n.y + n.h / 2]; };
+    const all = [...r.nodes.keys()] as number[];
+    return r.hulls.map((h: any) => {
+      const rings = r.hullOutline(h), mine = new Set(h.nodes);
+      return { sh: h.sh, rings: rings.length > 0,
+               members: h.nodes.every((id: number) => inside(rings, ...(mid(id) as [number, number]))),
+               others: all.filter((id) => !mine.has(id) && inside(rings, ...(mid(id) as [number, number]))).length };
+    });
+  });
+  const maps = res.filter((h: any) => h.sh === "map"), line = res.find((h: any) => h.sh === "line");
+  expect(maps.length).toBeGreaterThan(3);
+  for (const m of maps) expect(m).toEqual({ sh: "map", rings: true, members: true, others: 0 });   // every node is in its own country only
+  expect(line).toMatchObject({ sh: "line", rings: true, members: true });
+  // the SVG (and so PDF) figure draws the same outlines as the screen: each shape's first ring is in it
+  const svg = await page.evaluate(() => {
+    const r = (window as any).__guess.renderer;
+    const out = r.exportSVG();
+    return r.hulls.map((h: any) => { const [x, y] = r.hullOutline(h)[0][0]; return out.includes(`M${x.toFixed(2)},${y.toFixed(2)}L`); });
+  });
+  expect(svg.every(Boolean)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath("maps.png") });
+  expect(await lastError(page)).toBeNull();
+});
+
 test("messages travel along edges, with a bar to pause, scrub and change speed", async ({ page }) => {
   await boot(page);
   await run(page, "center()\nm = sendMessage(v1, v9, duration=2)");

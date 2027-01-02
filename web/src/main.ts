@@ -2459,7 +2459,7 @@ function openHullMenu(id: number, x: number, y: number) {
     const text = v.trim();
     await run(`${hull}.label = ${text ? JSON.stringify(text) : "None"}`);
   });
-  menuChips("Shape", ["hull", "ellipse", "box", "roundbox", "blob", "bubble"], rec?.sh ?? "hull", (v) => run(`${hull}.shape = "${v}"`));
+  menuChips("Shape", ["hull", "ellipse", "box", "roundbox", "blob", "bubble", "map", "line"], rec?.sh ?? "hull", (v) => run(`${hull}.shape = "${v}"`));
   if (label) {
     menuChips("Label", ["auto", "top", "bottom", "left", "right", "center"], rec?.la ? "" : rec?.lp ?? "auto",
       (v) => run(`${hull}.labelpos = "${v}"`));

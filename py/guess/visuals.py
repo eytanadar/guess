@@ -16,13 +16,13 @@ from .model import NODE, Edge, GSet, GuessError, Node, elements_of, note
 DEFAULT_CURVATURE = 1.2    # Gephi's default arc curviness (radius = length / curvature)
 
 
-HULL_SHAPES = ("hull", "box", "roundbox", "ellipse", "blob", "bubble")
+HULL_SHAPES = ("hull", "box", "roundbox", "ellipse", "blob", "bubble", "map", "line")
 
 
 def _hull_shape(shape):
     s = str(shape).lower()
     if s not in HULL_SHAPES:
-        raise GuessError('the shape around a group is "hull", "box", "roundbox", "ellipse", "blob" or "bubble"')
+        raise GuessError('the shape around a group is "hull", "box", "roundbox", "ellipse", "blob", "bubble", "map" or "line"')
     return s
 
 
@@ -96,7 +96,8 @@ class ConvexHull:
     a box or an ellipse, either upright or turned to fit the group (rotate),
     or a blob (metaballs: a soft outline that hugs the nodes, in pieces if
     the group is spread out, or one piece with connect=true), or a bubble
-    (Bubble Sets: one piece that bends around the nodes outside the group).
+    (Bubble Sets: one piece that bends around the nodes outside the group),
+    a map region (GMap: the plane nearest its nodes) or a line (LineSets).
     Returned by encircle and encircleBy (and a set's .encircle()); .color
     (the fill), .strokecolor (None: a darker fill), .strokewidth (0: no
     outline), .shape, .rotate, .padding, .connect and .visible can be
@@ -159,7 +160,7 @@ class ConvexHull:
 
     def __repr__(self):
         sh, rot = self._look["shape"], self._look["rotate"]
-        kind = sh if sh in ("hull", "blob") else ("turned " if rot else "") + sh
+        kind = sh if sh in ("hull", "blob", "bubble", "map", "line") else ("turned " if rot else "") + sh
         if sh == "blob" and self._look["connect"]:
             kind = "connected blob"
         live = f", live: {self._query}" if self._query else ""
@@ -714,9 +715,30 @@ def install(session):
                    box with rounded corners; "hull", the convex hull; "blob", a
                    soft outline hugging the nodes (metaballs); "bubble", a Bubble
                    Set (Collins et al. 2009): one outline that winds around the
-                   nodes not in the group, so it doesn't take them in
+                   nodes not in the group, so it doesn't take them in; "map", a
+                   country on a map (GMap, Gansner et al. 2010): the part of the
+                   plane nearer its nodes than any other node, out to about the
+                   layout's spacing (plus padding), so neighbouring groups share
+                   borders; "line", a LineSet (Alper et al. 2011): a smooth band
+                   threaded through the nodes in a short route, padding wide on
+                   each side (groups may overlap)
             color  the fill color (default: each group gets its own light color)"""
-        return _encircle(seq, shape, color, False, **look)
+        before = list(view.hulls)
+        h = _encircle(seq, shape, color, False, **look)
+        _earlier_note(before, [h])
+        return h
+
+    def _earlier_note(before, made):
+        """After new shapes: say that the ones drawn before are still there, with a link
+        that removes just those."""
+        from .model import QUIET
+        from .outformats import run_link
+        mine = {getattr(h, "_id", None) for h in made}
+        old = [i for i in before if i in view.hulls and i not in mine]
+        if old and not QUIET[0]:
+            n = len(old)
+            session.say(f"note: {n} shape{'s' if n > 1 else ''} drawn before {'are' if n > 1 else 'is'} still shown. ",
+                        run_link("Remove them" if n > 1 else "Remove it", f"removeConvexHulls({old!r})"))
 
     def _encircle(seq, shape, color, auto, **look):
         """encircle; auto: a color chosen by a command, its opacity left to the theme."""
@@ -788,8 +810,10 @@ def install(session):
         if label is not None:
             spec["label"] = label
         spec["removed"] = []
+        before = list(view.hulls)
         hulls = _refresh_group(spec, restyle=True)
         view.changed()
+        _earlier_note(before, hulls)
         return Hulls(hulls)
 
     def _group_label(spec, v):
@@ -878,6 +902,9 @@ def install(session):
             for h in seq:
                 if getattr(h, "_id", h) in view.hulls:
                     removeConvexHull(h)
+            # an encircleBy with none of its shapes left is over, not following the field any more
+            left = {h._query for h in view.hulls.values() if h._query}
+            view.hull_groups[:] = [s for s in view.hull_groups if left.intersection(s["queries"])]
         view.changed()
 
     def getConvexHulls():

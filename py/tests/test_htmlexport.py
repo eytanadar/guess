@@ -78,3 +78,17 @@ def test_export_html_hulls_and_arcs(s, tmp_path):
     assert d["hulls"][0]["nodes"] == [ids["bob"], ids["alice"]] and d["hulls"][0]["lb"] == "pair"
     assert any(abs(e.get("k", 0)) > 0.5 for e in d["edges"])
     assert "strokewidth" not in d["nodes"][0]["f"]                     # drawing plumbing stays out of the tooltip
+
+
+def test_group_shape_outlines_are_the_apps_and_up_to_date():
+    import pathlib
+    import shutil
+    import subprocess
+    import pytest
+    from guess.htmlexport import SCRIPT
+    assert "const GuessOutlines" in SCRIPT and SCRIPT.startswith("/* guess-view.js")
+    if not shutil.which("node"):
+        pytest.skip("no node to compile web/src/outlines.ts with")
+    root = pathlib.Path(__file__).resolve().parents[2]
+    r = subprocess.run(["node", str(root / "web/scripts/outlines-js.mjs"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr

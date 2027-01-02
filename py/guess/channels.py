@@ -48,7 +48,7 @@ BY_COMMAND = {"label": "labelBy", "border": "borderBy", "linestyle": "lineStyleB
               "bundle": "bundleEdges"}
 COMMANDS = {"color": "colorize", "size": "resize", "shape": "shapeBy", "labelsize": "labelSizeBy"}
 ZOOM_LIMITS = ("labelzoom", "minzoom", "maxzoom")
-OPTIONS = {"color": ("start", "middle", "end", "palette", "transform", "midpoint", "order"),
+OPTIONS = {"color": ("start", "middle", "end", "palette", "transform", "midpoint", "order", "adjacent"),
            "size": ("start", "end", "transform"),
            "labelsize": ("start", "end", "transform"),
            "shape": ("levels", "transform", "order"),
@@ -198,6 +198,9 @@ def pipe(session, a, ch):
         categorical = pal == "distinct" or (pal is not None and scales.get(pal).categorical)
         if numeric and "order" not in opts and (cols or (pal is not None and not categorical) or "midpoint" in opts):
             # numbers with a range or a scale: colors in proportion to the values (colorBy)
+            if opts.pop("adjacent", False):
+                raise GuessError("adjacent= is for groups (dept >> color(adjacent=true)); "
+                                 "a range of colors follows the numbers")
             start, end = (cols[0], cols[-1]) if cols else (None, None)
             middle = cols[1] if len(cols) == 3 else None
             session.ns["colorBy"](f, start, end, middle, **opts)
@@ -396,3 +399,58 @@ def install(session):
     for name in ("border", "hull", "bundle"):
         session.ns[name] = Channel(name)
     session.ns["__gchan__"] = gchan
+
+
+# what field /> channel sets back to the default, per kind of element
+RESET = {"color": ("color",), "shape": ("style",), "labelsize": ("labelsize",), "label": ("label", "labelvisible"),
+         "border": ("strokecolor",), "linestyle": ("linestyle",), "edgemark": ("edgemark",),
+         **{z: (z,) for z in ZOOM_LIMITS}}
+
+
+def reset(session, a, ch):
+    """``field /> channel``: undo ``field >> channel``. The channel goes back to its default on
+    the field's elements, the field no longer counts as driving it, and its legends go;
+    ``/> hull`` removes the field's shapes and ``/> bundle`` straightens the edges."""
+    if isinstance(ch, _NotChannel) or ch.name in ("x", "y"):
+        raise GuessError(f"{ch.name} has nothing to reset: positions come from a layout")
+    if _is_groups(a):
+        a = groups_field(session, a)
+    from .model import as_field
+    f = as_field(session.graph, a, f"/> {ch.name}")
+    g = session.graph
+    view = session.view
+    if ch.name == "hull":
+        keep = [s for s in view.hull_groups if s["field"] != f.name]
+        gone = [h for h in view.hulls.values() if (h._query or "").startswith(f"{f.name} == ")]
+        view.hull_groups[:] = keep
+        for h in gone:
+            view.hulls.pop(h._id, None)
+        view.changed()
+        return None
+    if ch.name == "bundle":
+        session.ns["removeBundles"]()
+        return None
+    if ch.name == "size":
+        names = ("width",) if f.kind == EDGE or ch.said in ("width",) else \
+            ("height",) if ch.said == "height" else ("width", "height")
+    else:
+        names = RESET[ch.name]
+    schema = g.edge_schema if f.kind == EDGE else g.node_schema
+    names = [n for n in names if n in schema]
+    if not names:
+        raise GuessError(f"{'edges' if f.kind == EDGE else 'nodes'} have no {ch.said} to reset")
+    for x in f.elements():
+        for n in names:
+            setattr(x, n, schema[n].default)
+    enc = "size" if ch.name == "size" else ch.name
+    encs = g.encodings.get((f.kind, f.name), [])
+    if enc in encs:
+        encs.remove(enc)
+        if not encs:
+            del g.encodings[(f.kind, f.name)]
+    for lid, lg in list(view.legends.items()):
+        auto = getattr(lg, "_auto", None) or {}
+        if auto.get("field") == f.name and auto.get("kind", f.kind) == f.kind:
+            del view.legends[lid]
+    view.changed()
+    return None

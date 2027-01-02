@@ -1142,6 +1142,16 @@ def install(session):
                  "scatterplot", "histogram"):
         session.ns[name] = session.out_formats[name]
     session.ns["__gpipe__"] = lambda a, b: gpipe(session, a, b)
+
+    def gop(op, a, b, _edges=session.ns["__gop__"]):
+        from . import channels
+        ch = channels.as_channel(b) if op == "rm_dir" else None
+        if ch is not None:                 # dept /> color: undo dept >> color
+            if isinstance(a, channels.Mapping):
+                a = a.field
+            return channels.reset(session, a, ch)
+        return _edges(op, a, b)
+    session.ns["__gop__"] = gop
     session.ns["__gmark__"] = gmark
     session.ns["__ghole__"] = lambda y, f: ghole(session, y, f)
     session.ns["__glift__"] = glift

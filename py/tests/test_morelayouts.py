@@ -268,3 +268,84 @@ def test_force_atlas_gravity_sources(g):
     assert agree / total > 0.8
     assert "gravitySources" in error(g, "forceAtlas2Layout(iterations=1, gravitySources=[])")
 
+
+
+def _boxes(s):
+    """groupInABoxLayout's guides as {label: (x0, y0, x1, y1)}: four sides, then the label."""
+    out, sides = {}, []
+    for gd in s.view.guides:
+        if gd["label"]:
+            xs = [v for d in sides for v in (d["x1"], d["x2"])]
+            ys = [v for d in sides for v in (d["y1"], d["y2"])]
+            out[gd["label"]] = (min(xs), min(ys), max(xs), max(ys))
+            sides = []
+        else:
+            sides.append(gd)
+    return out
+
+
+def _check_boxes(s, field, padding):
+    nodes = s.graph._nodes_list()
+    box = _boxes(s)
+    label = {n._name: "(none)" if getattr(n, field) is None else str(getattr(n, field)) for n in nodes}
+    assert set(box) == set(label.values())
+    for n in nodes:                                       # every node inside its group's box
+        x0, y0, x1, y1 = box[label[n._name]]
+        assert x0 - 1e-6 <= n.x and n.x + n.width <= x1 + 1e-6, n._name
+        assert y0 - 1e-6 <= n.y and n.y + n.height <= y1 + 1e-6, n._name
+    rs = list(box.values())                               # boxes don't overlap
+    for i, a in enumerate(rs):
+        for b in rs[i + 1:]:
+            assert min(a[2], b[2]) - max(a[0], b[0]) <= 1e-6 or min(a[3], b[3]) - max(a[1], b[1]) <= 1e-6
+    if padding == 0:                                      # areas follow group sizes
+        count = {k: list(label.values()).count(k) for k in box}
+        area = {k: (r[2] - r[0]) * (r[3] - r[1]) for k, r in box.items()}
+        per = [area[k] / count[k] for k in box]
+        assert max(per) / min(per) < 1.001
+
+
+def test_group_in_a_box(g):
+    for code in ("groupInABoxLayout(dept)", "groupInABoxLayout(dept, padding=0)",
+                 "groupInABoxLayout('dept', inner='circle')", "groupInABoxLayout(dept, inner='keep', padding=4)"):
+        run(g, code)
+        _check_boxes(g, "dept", 0 if "padding=0" in code else 10)
+    assert g.view.guides_note == "dept"
+    run(g, "groupInABoxLayout(dept, outlines=false)")
+    assert g.view.guides == []
+    run(g, "groupInABoxLayout(dept)")
+    run(g, "gemLayout(3)")
+    assert g.view.guides == []                           # another layout clears the boxes
+    assert "inner" in error(g, "groupInABoxLayout(dept, inner='grid')")
+
+
+def test_group_in_a_box_odd_groups(g):
+    run(g, "v1.dept = None\nv2.dept = 'alone'\ngroupInABoxLayout(dept, padding=0)")   # missing value, singleton
+    _check_boxes(g, "dept", 0)
+    run(g, "g.nodes.dept = 'one'\ngroupInABoxLayout(dept)")                          # one group
+    _check_boxes(g, "dept", 10)
+    run(g, "makeRandomTree(300)\n__c = louvainClusters()\ngroupInABoxLayout(louvain_class, padding=0)")
+    _check_boxes(g, "louvain_class", 0)
+
+
+def test_group_in_a_box_nests_finer_fields(g):
+    run(g, "makeRandomTree(300, seed=2)\n__lv = louvainLevels()\ngroupInABoxLayout(*__lv[:2], padding=4)")
+    gr = g.graph
+    coarse, fine = str(g.ns["__lv"][0].name), str(g.ns["__lv"][1].name)
+    def boxes(name):
+        out = {}
+        for n in gr.nodes:
+            k = getattr(n, name)
+            x0, y0, x1, y1 = n.x, n.y, n.x + n.width, n.y + n.height
+            b = out.get(k, (x0, y0, x1, y1))
+            out[k] = (min(b[0], x0), min(b[1], y0), max(b[2], x1), max(b[3], y1))
+        return out
+    top = boxes(coarse)
+    keys = list(top)
+    for i, a in enumerate(keys):                      # coarse groups don't share room
+        for b in keys[i + 1:]:
+            A, B = top[a], top[b]
+            assert A[2] <= B[0] or B[2] <= A[0] or A[3] <= B[1] or B[3] <= A[1]
+    parent = {getattr(n, fine): getattr(n, coarse) for n in gr.nodes}
+    for k, (x0, y0, x1, y1) in boxes(fine).items():   # each finer group inside its coarse one
+        P = top[parent[k]]
+        assert P[0] <= x0 and P[1] <= y0 and x1 <= P[2] and y1 <= P[3]

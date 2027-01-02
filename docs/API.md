@@ -33,7 +33,7 @@ Commands can be called without parentheses when they take no arguments
 - [Layouts](#layouts) (38)
 - [Spatial networks: proximity graphs (Gabriel, Delaunay, nearest neighbors) and interaction models (gravity, Rihll-Wilson, radiation)](#spatial-networks-proximity-graphs-gabriel-delaunay-nearest-neighbors-and-interaction-models-gravity-rihll-wilson-radiation) (3)
 - [Structure-aware layout (motifLayout, after LUMINA)](#structure-aware-layout-motiflayout-after-lumina) (1)
-- [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (7)
+- [More layouts: multipartite, concentric, ordered, circle packing, isometric layers](#more-layouts-multipartite-concentric-ordered-circle-packing-isometric-layers) (8)
 - [Display: hulls, legends, background, edges, labels, selection, export](#display-hulls-legends-background-edges-labels-selection-export) (55)
 - [Styles and visual mappings](#styles-and-visual-mappings) (15)
 - [Pie nodes, borders and edge bundling](#pie-nodes-borders-and-edge-bundling) (6)
@@ -1577,7 +1577,7 @@ methods sometimes use five.
 - `show`: true (default) also colors the nodes by class
 - `name`: node field to store the class in (default "color_class")
 
-### `colorize(field, *cs, palette=None, transform=None, order=None)`
+### `colorize(field, *cs, palette=None, transform=None, order=None, adjacent=False)`
 
 Pick colors to suit a field: each value its own clearly different
 color for text, true/false and group ids (louvain_class and the like;
@@ -1598,6 +1598,7 @@ when it has none).
 - `palette`: a palette name (see palettes): a categorical one ("Set2", "tableau10") gives the largest group its first color; a sequential or diverging one ("Blues", "viridis", "RdBu") runs over the sorted values; "distinct" treats any field, numbers included, as classes, each value its own color. colorize(field, "Set2") is the same
 - `transform`: for numbers: "linear", "log", "sqrt" or "rank" (default: chosen from the values)
 - `order`: the class order for this call, as for the field's order: a list of values, "value", "text" or "rank" (sorted, the palette's colors from its first; with "pajek", whole-number classes otherwise get the color of their number)
+- `adjacent`: true: for classes of a node field, groups tied by more edges get more different colors (the same palette, handed out by ties between groups instead of by size), so neighbouring communities stand apart
 
 With "pajek", whole-number classes get Pajek's color for their number,
 as Pajek draws a partition (class 0 cyan, 1 yellow, 2 lime green, ...),
@@ -12913,6 +12914,10 @@ nodes).
   "voronoi", "compress")
   ```
 
+Over 1000 nodes, mode "major" with model "shortpath" runs GUESS's sparse
+stress (pivots plus sampled pairs: seconds where Graphviz takes minutes)
+unless a node is pinned.
+
 ### `osageLayout(clusters)`
 
 Packs each value's nodes into a rectangle and packs the rectangles
@@ -12927,7 +12932,9 @@ Example: osageLayout(dept)
 ### `prismLayout(method='prism', sep=4)`
 
 Moves nodes apart until none overlap, keeping the shape of the current
-layout (Graphviz's PRISM). Works after any layout.
+layout. Works after any layout. "prism" is GUESS's own version of
+Graphviz's PRISM (no Graphviz needed; seconds on 10,000 nodes); the
+other methods run Graphviz's.
 
 **Arguments**
 
@@ -13624,6 +13631,27 @@ nodes it links to (Gephi's Dual Circle Layout).
 - `count`: how many nodes go on the inner circle (default: the square root of the number of nodes)
 - `field`: the node field that picks the inner nodes
 
+### `groupInABoxLayout(field, *finer, inner='stress', padding=10, outlines=True)`
+
+Give each value of a field (a community, a department) its own box
+and lay its nodes out inside it (Group-in-a-Box, Rodrigues et al.
+2011). The boxes form a squarified treemap, each with an area
+proportional to its group's size, ordered so that groups sharing many
+edges sit next to each other. Nodes without a value get a box of their
+own. More fields nest: groupInABoxLayout(louvain_level1, louvain_level2)
+splits each coarse group's box into boxes for its finer groups (the
+levels of louvainLevels(), or of a hierarchical clustering cut at a few
+counts). Any later layout removes the drawn, labeled boxes.
+
+**Arguments**
+
+- `field`: the node field whose values are the groups, e.g. louvain_class
+- `inner`: how each innermost group is laid out: "stress" (its own edges), "circle", or "keep" (the current layout's shape, fitted to the box)
+- `padding`: the gap between boxes, and between a box and its nodes
+- `outlines`: false leaves out the drawn, labeled boxes
+
+Example: groupInABoxLayout(louvain_class)
+
 ### `hairballLayout(neighbors=True, logX=False, logY=False, width=1000, height=1000)`
 
 Draw a Hairball Buster plot (node-neighbor
@@ -13855,7 +13883,7 @@ all.
 **Arguments**
 
 - `seq`: the nodes (or edges), or a query as a string, encircle("dept == 'dept3'", "blob"), for a live shape: its nodes are whatever the query matches as the graph changes
-- `shape`: "ellipse" (the default), turned to fit; "box"; "roundbox", a box with rounded corners; "hull", the convex hull; "blob", a soft outline hugging the nodes (metaballs); "bubble", a Bubble Set (Collins et al. 2009): one outline that winds around the nodes not in the group, so it doesn't take them in
+- `shape`: "ellipse" (the default), turned to fit; "box"; "roundbox", a box with rounded corners; "hull", the convex hull; "blob", a soft outline hugging the nodes (metaballs); "bubble", a Bubble Set (Collins et al. 2009): one outline that winds around the nodes not in the group, so it doesn't take them in; "map", a country on a map (GMap, Gansner et al. 2010): the part of the plane nearer its nodes than any other node, out to about the layout's spacing (plus padding), so neighbouring groups share borders; "line", a LineSet (Alper et al. 2011): a smooth band threaded through the nodes in a short route, padding wide on each side (groups may overlap)
 - `color`: the fill color (default: each group gets its own light color)
 
 ### `encircleBy(field, shape='ellipse', smallest=2, **look)`
@@ -17152,6 +17180,24 @@ dept >> hull('blob', connect=true)
 encircle(dept == 'dept1', 'bubble')
 ```
 
+**Groups as countries on a map**
+
+```python
+encircleBy(dept, 'map')
+```
+
+**A line through each group**
+
+```python
+encircle(dept == 'dept1', 'line')
+```
+
+**Tied groups in different colors**
+
+```python
+colorize(dept, adjacent=true)
+```
+
 **Ask an AI for code**
 
 ```python
@@ -17353,6 +17399,12 @@ g.edges.visible = false
 
 ```python
 circlePackLayout(dept)
+```
+
+**A box per group**
+
+```python
+groupInABoxLayout(dept)
 ```
 
 **Layers in 3D-style planes**

@@ -1590,8 +1590,35 @@ def install(session):
         return _extreme(field, count, seq, False)
 
     # ---- visual mapping ---------------------------------------------------------
+    def _spread(field, groups, cols):
+        """cols reordered so groups tied by many edges get colors far apart (CIE Lab): groups
+        with the most ties choose first, each the color least like those of its tied groups,
+        weighted by the ties (sum of weight / (distance + 1)); unused colors first."""
+        import numpy as np
+        if field.kind != NODE:
+            raise GuessError("colorize(..., adjacent=true) needs a node field (groups of nodes tied by edges)")
+        at = {n._id: k for k, grp in enumerate(groups) for n in grp}
+        W = np.zeros((len(groups), len(groups)))
+        for e in session.graph.edges:
+            a, b = at.get(e._n1._id), at.get(e._n2._id)
+            if a is not None and b is not None and a != b:
+                W[a, b] += 1
+                W[b, a] += 1
+        uniq = list(dict.fromkeys(cols))
+        rgb = [colors.to_rgba_int(u)[0] for u in uniq]
+        lab = colors._rgb_to_lab(np.array([[(c >> sh & 255) / 255 for sh in (16, 8, 0)] for c in rgb]))
+        near = 1 / (np.sqrt(((lab[:, None] - lab[None]) ** 2).sum(2)) + 1)
+        got = np.full(len(groups), -1)
+        free = np.ones(len(uniq), bool)
+        for g in sorted(range(len(groups)), key=lambda g: -W[g].sum()):     # stable: ties keep size order
+            done = got >= 0
+            cost = near[:, got[done]] @ W[g, done] + np.where(free, 0, 1e9 if free.any() else 0)
+            got[g] = int(np.argmin(cost))                    # ties: the palette's earlier color
+            free[got[g]] = False
+        return [uniq[c] for c in got]
+
     @cmd
-    def colorize(field, *cs, palette=None, transform=None, order=None):
+    def colorize(field, *cs, palette=None, transform=None, order=None, adjacent=False):
         """Pick colors to suit a field: each value its own clearly different
         color for text, true/false and group ids (louvain_class and the like;
         the largest group first, see distinctColors), a gradient for numbers
@@ -1621,6 +1648,10 @@ def install(session):
                        (sorted, the palette's colors from its first; with
                        "pajek", whole-number classes otherwise get the color
                        of their number)
+            adjacent   true: for classes of a node field, groups tied by
+                       more edges get more different colors (the same
+                       palette, handed out by ties between groups instead
+                       of by size), so neighbouring communities stand apart
 
         With "pajek", whole-number classes get Pajek's color for their number,
         as Pajek draws a partition (class 0 cyan, 1 yellow, 2 lime green, ...),
@@ -1670,7 +1701,10 @@ def install(session):
                           f"they repeat ({field.name} >> color(palette=\"distinct\") gives each its own)")
             else:
                 groups = sorted(group_by(field.elements(), field), key=lambda grp: order_key(field)(field.get(grp[0])))   # dept2 before dept10; bins in order
-            for grp, c in zip(groups, sc.colors(len(groups))):
+            cols = sc.colors(len(groups))
+            if adjacent and sc.categorical:
+                cols = _spread(field, groups, cols)
+            for grp, c in zip(groups, cols):
                 grp.color = c
             return
         if not cs:
@@ -1687,7 +1721,8 @@ def install(session):
             if len(groups) > colors._DISTINCT_MAX:
                 print(f"note: {len(groups)} values but only {colors._DISTINCT_MAX} distinct colors; "
                       f"they repeat from value {colors._DISTINCT_MAX + 1} on (the largest groups come first)")
-            for grp, c in zip(groups, colors.distinctColors(len(groups))):
+            cols = colors.distinctColors(len(groups))
+            for grp, c in zip(groups, _spread(field, groups, cols) if adjacent else cols):
                 grp.color = c
             return
         if len(cs) not in (2, 3):

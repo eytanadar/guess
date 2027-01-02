@@ -6,6 +6,7 @@
     orderedLayout(field)             one axis from a field, a force on the other (Ordered Layout, EventGraphLayout)
     hairballLayout()                 the Hairball Buster plot: rank by degree against degree
     circlePackLayout(field, ...)     nested circles by one or more fields (Circle Pack)
+    groupInABoxLayout(field)         one treemap box per group, each laid out inside (Group-in-a-Box)
     isometricLayout(field)           stacked layers seen at an angle (Isometric Layout, Network Splitter 3D)
 
 Like every layout they write positions as one undo step, leave `fixed` nodes
@@ -660,6 +661,135 @@ def install(session):
                 if label and len(groups) <= 120:
                     guides.append(_label_guide(cx, cy - r - 10, label))
             set_guides(guides, " / ".join(f.name for f in flds))
+
+    # ---- group-in-a-box ------------------------------------------------------------
+    @cmd
+    def groupInABoxLayout(field, *finer, inner="stress", padding=10, outlines=True):
+        """Give each value of a field (a community, a department) its own box
+        and lay its nodes out inside it (Group-in-a-Box, Rodrigues et al.
+        2011). The boxes form a squarified treemap, each with an area
+        proportional to its group's size, ordered so that groups sharing many
+        edges sit next to each other. Nodes without a value get a box of their
+        own. More fields nest: groupInABoxLayout(louvain_level1, louvain_level2)
+        splits each coarse group's box into boxes for its finer groups (the
+        levels of louvainLevels(), or of a hierarchical clustering cut at a few
+        counts). Any later layout removes the drawn, labeled boxes.
+
+        Arguments:
+            field     the node field whose values are the groups, e.g.
+                      louvain_class
+            inner     how each innermost group is laid out: "stress" (its own
+                      edges), "circle", or "keep" (the current layout's shape,
+                      fitted to the box)
+            padding   the gap between boxes, and between a box and its nodes
+            outlines  false leaves out the drawn, labeled boxes
+
+        Example: groupInABoxLayout(louvain_class)"""
+        from .hierlayouts import _squarify
+        from .layouts import _local_edges, _pmds_embed, _stress_fast_gen, auto_box
+        flds = [_node_field(graph(), f, "groupInABoxLayout") for f in (field, *finer)]
+        inner = str(inner).lower()
+        if inner not in ("stress", "circle", "keep"):
+            raise GuessError('groupInABoxLayout inner should be "stress", "circle" or "keep"')
+        s = lay.snap()
+        if s.n == 0:
+            return lay.finish()
+        pad = max(0.0, float(padding))
+        levels = [_values(f, s) for f in flds]
+        P = s.pos.copy()
+        half = s.size / 2
+        rng = np.random.default_rng(0)
+        p = s.pairs
+        # boxes in all: too many outlines (or labels) make noise, not structure
+        total = sum(len({_sort_key(v) for v in vals}) for vals in levels)
+        draw, label = outlines and total <= 300, outlines and total <= 120
+        head = 20.0 if label else pad / 2
+        guides = []
+
+        def lay_group(idx, ix, iy, iw, ih):
+            k = len(idx)
+            ei, ej = _local_edges(s, idx)
+            if inner == "keep":
+                X = s.pos[idx] + half[idx]
+            elif inner == "stress" and k > 2 and len(ei):
+                indptr = np.zeros(k + 1, np.intp)
+                np.cumsum(np.bincount(ei, minlength=k), out=indptr[1:])
+                D = _bfs_hops(indptr, ej[np.lexsort((ej, ei))], k, np.arange(k))
+                D[D < 0] = D.max() + 1                   # pieces of a group sit a hop apart
+                X = _pmds_embed(D, rng)
+                for X in _stress_fast_gen(X, D, ei, ej, np.zeros(k, bool), rng):
+                    pass
+            else:
+                X = _ring_positions(k, 1.0, 0.0, 0.0)
+            # fit the centers so the node boxes stay inside, keeping the shape
+            lo, hi = X.min(0), X.max(0)
+            span = hi - lo
+            room = np.array([iw, ih]) - 2 * half[idx].max(0)
+            ok = span > 1e-9
+            sc = float((np.maximum(room[ok], 0) / span[ok]).min()) if ok.any() else 0.0
+            P[idx] = (X - (lo + hi) / 2) * sc + (ix + iw / 2, iy + ih / 2) - half[idx]
+
+        def split(idx, rect, depth):
+            vals = levels[depth]
+            keys = sorted({_sort_key(vals[i]) for i in idx})
+            gid = {kk: g for g, kk in enumerate(keys)}
+            grp_of = np.full(s.n, -1)
+            grp_of[idx] = [gid[_sort_key(vals[i])] for i in idx]
+            ng = len(keys)
+            if ng == 1 and depth > 0:                    # one finer group: no box inside the box
+                if depth + 1 < len(levels):
+                    return split(idx, rect, depth + 1)
+                return lay_group(idx, *rect)
+            members = [idx[grp_of[idx] == g] for g in range(ng)]
+            labels = ["(none)" if kk[0] == 2 else str(vals[m[0]]) for kk, m in zip(keys, members)]
+            size = np.array([len(m) for m in members], float)
+            # the order: a chain that steps to the group with the most edges to the
+            # last one placed (then to all placed, then the biggest); squarify keeps
+            # neighbors in the list next to each other
+            ties = [{} for _ in range(ng)]
+            a, b = grp_of[p[:, 0]], grp_of[p[:, 1]]
+            cross = (a != b) & (a >= 0) & (b >= 0)
+            for x, y in zip(a[cross].tolist(), b[cross].tolist()):
+                ties[x][y] = ties[x].get(y, 0) + 1
+                ties[y][x] = ties[y].get(x, 0) + 1
+            score = size / (size.max() + 1)          # < 1: a tie-breaker under whole edge counts
+            placed = np.zeros(ng, bool)
+            cur, order = int(np.argmax(size)), []
+            while True:
+                order.append(cur)
+                placed[cur] = True
+                if len(order) == ng:
+                    break
+                for y, w in ties[cur].items():
+                    score[y] += w
+                nxt = [y for y in ties[cur] if not placed[y]]
+                cur = (max(nxt, key=lambda y: (ties[cur][y], score[y])) if nxt
+                       else int(np.argmax(np.where(placed, -np.inf, score))))
+            x0, y0, w0, h0 = rect
+            area = w0 * h0 / len(idx)
+            rects = dict(zip(order, _squarify([float(size[g]) * area for g in order], x0, y0, w0, h0)))
+            for g in order:
+                x, y, w, h = rects[g]
+                g2 = min(pad / 2, w / 4, h / 4)
+                bx, by, bw, bh = x + g2, y + g2, w - 2 * g2, h - 2 * g2       # the outline
+                hb = min(head, bh / 3)
+                ix, iy, iw, ih = bx + g2, by + hb, max(0.0, bw - 2 * g2), max(0.0, bh - hb - g2)   # room inside
+                if depth + 1 < len(levels):
+                    split(members[g], (ix, iy, iw, ih), depth + 1)
+                else:
+                    lay_group(members[g], ix, iy, iw, ih)
+                if draw:
+                    guides.extend({"x1": x1, "y1": y1, "x2": x2, "y2": y2, "label": ""}
+                                  for x1, y1, x2, y2 in ((bx, by, bx + bw, by), (bx + bw, by, bx + bw, by + bh),
+                                                         (bx + bw, by + bh, bx, by + bh), (bx, by + bh, bx, by)))
+                    if label:
+                        guides.append(_label_guide(bx + bw / 2, by + hb / 2, labels[g]))
+
+        side = float(auto_box(s)) * (1 + 0.15 * (len(levels) - 1))     # nested headers and gaps need room
+        split(np.arange(s.n), (0.0, 0.0, side, side), 0)
+        lay.apply(s, P)
+        if guides:
+            set_guides(guides, flds[0].name)
 
     # ---- isometric layers ------------------------------------------------------------
     @cmd

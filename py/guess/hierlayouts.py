@@ -121,19 +121,23 @@ def _postorder(tops, kids):
 
 
 def _squarify(areas, x, y, w, h):
-    """Rectangles (x, y, w, h) for areas (sorted largest first, summing to
-    w * h): rows are added while they make the worst aspect ratio no worse."""
+    """Rectangles (x, y, w, h) for areas (summing to w * h), in order: rows
+    are added while they make the worst aspect ratio no worse. Sorted largest
+    first gives the squarest cells; another order (groupInABoxLayout's) keeps
+    neighbors in the list next to each other."""
     out, i, n = [], 0, len(areas)
     while i < n:
         short = min(w, h) or 1e-9
 
         def worst(s, big, small):
-            return max(short * short * big / (s * s), s * s / (short * short * small))
+            return max(short * short * big / (s * s), s * s / (short * short * max(small, 1e-12)))
         row, s = [areas[i]], areas[i]
+        hi = lo = areas[i]
         j = i + 1
-        while j < n and worst(s + areas[j], row[0], areas[j]) <= worst(s, row[0], row[-1]):
+        while j < n and worst(s + areas[j], max(hi, areas[j]), min(lo, areas[j])) <= worst(s, hi, lo):
             row.append(areas[j])
             s += areas[j]
+            hi, lo = max(hi, areas[j]), min(lo, areas[j])
             j += 1
         s = s or 1e-9
         if w >= h:                       # a column down the left side

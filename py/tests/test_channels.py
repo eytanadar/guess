@@ -245,3 +245,30 @@ def test_label_border_linestyle_hull_bundle():
     fails(s, "dept >> linestyle", "needs an edge field")
     fails(s, "freq >> hull", "needs a node field")
     fails(s, "dept >> border(legend=true)", "legendFor")
+
+
+def test_field_reset_pipe_undoes_a_channel():
+    from tests.test_small_batch import _s
+    s = _s()
+    code = ("dept >> color\nlegendFor(dept)\ndept /> color\n"
+            "freq >> width\nfreq /> width\ndept >> hull\ndept /> hull\ndept >> size\ndept /> size\n"
+            "n0_, n1_ = g.nodes[0], g.nodes[1]\nn0_ +> n1_\ngone_ = n0_ /> n1_\nleft_ = len(n0_ -> n1_)")
+    assert s.run(code), s.rec.of("error")
+    g = s.session.graph if hasattr(s, "session") else s.graph
+    assert {n.color for n in g.nodes} == {g.node_schema["color"].default}
+    assert not g.encodings and not s.view.legends and not s.view.hulls
+    assert {e.width for e in g.edges} == {g.edge_schema["width"].default}
+    assert {n.width for n in g.nodes} == {g.node_schema["width"].default}
+    assert s.ns["gone_"] is not None                     # nodes on both sides: still removes edges
+    assert s.ns["left_"] == 0
+    assert not s.run("dept /> x") and "positions" in s.rec.of("error")[-1]["summary"]
+
+
+def test_color_pipe_takes_adjacent():
+    from tests.test_small_batch import _s
+    a, b = _s(), _s()
+    assert a.run("dept >> color(adjacent=true)"), a.rec.of("error")
+    assert b.run("colorize(dept, adjacent=true)"), b.rec.of("error")
+    assert [n.color for n in a.graph.nodes] == [n.color for n in b.graph.nodes]
+    assert not a.run("freq >> color(white, red, adjacent=true)")
+    assert "adjacent= is for groups" in a.rec.of("error")[-1]["summary"]

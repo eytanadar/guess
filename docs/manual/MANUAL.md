@@ -398,7 +398,9 @@ are linked (0.0076).
 Other commands do more interesting things. `dept >> color` gives each
 department its own color, chosen to be as different from each other as
 possible. `freq >> color(blue, red)` colors the edges along a range from
-blue to red by their frequency.
+blue to red by their frequency. `dept /> color` resets it: the colors go back
+to the default and the field's legends go (`freq /> width`, `dept /> hull` and
+`dept /> bundle` likewise).
 
 Let's try something a little more interesting:
 
@@ -1165,6 +1167,7 @@ to add or remove edges:
 | `a +> b`, `a <+ b` | adds a directed edge from a to b (from b to a) |
 | `a <+> b` | adds an undirected edge |
 | `a /> b`, `a </ b`, `a </> b` | removes what `a -> b`, `a <- b`, `a <-> b` find |
+| `field /> channel` | resets what `field >> channel` did, e.g. `dept /> color` |
 
 Between sets they add an edge for every pair (no self-loops) and say how many,
 and they give the new or removed edges, so you can set a field at once or put
@@ -1467,10 +1470,10 @@ stopLayout()
 | `forceAtlasGLayout()` | ForceAtlas for GUESS: ForceAtlas2's forces, compiled, on a multilevel scheme (merge neighbours down to a few hundred nodes, lay that out from a pivot-MDS sketch, spread back out). Tens of thousands of nodes in seconds, with evener spacing and fewer crossings than `forceAtlas2Layout()`; a last pass pushes overlapping nodes apart (`preventOverlap=false` skips it). `linLog=true` for tighter, further-apart clusters; `stress=1` evens out edge lengths a little more. Takes ForceAtlas2's `dissuadeHubs=`, `edgeWeightInfluence=` and `gravitySources=`, and `continuous=true` keeps it running between cells. Pieces of the graph are packed side by side |
 | `dhLayout()` | Davidson–Harel: even spacing, few crossings; small graphs. `dhLayout(warm=true)` only fine-tunes the current positions, about three times faster (e.g. after `forceAtlasGLayout()`) |
 | `dotLayout(rankdir="TB", clusters=None)` | Graphviz dot: layers with few crossings, long edges routed around nodes; `clusters=dept` keeps groups together |
-| `neatoLayout()` | Graphviz neato (stress majorization): distances on screen follow distances in the graph; the best quality up to a few thousand nodes |
+| `neatoLayout()` | Graphviz neato (stress majorization): distances on screen follow distances in the graph; over 1000 nodes GUESS's own sparse stress (pivots plus sampled pairs) runs instead, in seconds on 10,000 nodes |
 | `circoLayout()` | each biconnected part on its own circle, ordered to cut crossings, the circles hung off each other where they share a node (like Graphviz's circo, but GUESS's own: no Graphviz needed, thousands of nodes in seconds; `graphvizLayout("circo")` runs Graphviz's). `leafRows=2` staggers a hub's leaves over two rows, for tighter fans; `root=` picks the middle circle; `oneBlock=true` puts every node on one circle |
 | `twopiLayout(root)` | rings by distance from a root, each subtree in its own wedge (like Graphviz's twopi, but GUESS's own: each ring only as big as its nodes need, so rings stay circles without overlaps). `ranksep=` sets the gap between rings in inches, or ring by ring as a list (`[1, 2, 0.5]`); edges with weight 0 are left out of the rings; `root=` can list one node per piece. `graphvizLayout("twopi")` runs Graphviz's |
-| `sfdpLayout()`, `fdpLayout(clusters=)`, `osageLayout(field)` | other Graphviz engines: multilevel force (large graphs), force with cluster boxes, packed groups |
+| `sfdpLayout()`, `fdpLayout(clusters=)`, `osageLayout(field)` | other Graphviz engines: multilevel force (large graphs), force with cluster boxes, packed groups; their overlap="prism" (fdp's default too) is GUESS's own PRISM pass |
 | `graphvizLayout(engine, **attrs)` | any Graphviz engine with any graph attributes, e.g. `graphvizLayout("neato", mode="sgd")` |
 | `bipartiteLayout(field)` | a two-mode network in two rows |
 | `multipartiteLayout(field)` | one column per value of a field, each ordered to reduce crossings (`vertical=true` for rows) |
@@ -1478,12 +1481,13 @@ stopLayout()
 | `dualCircleLayout(count)` | the `count` busiest nodes on an inner circle, the rest outside, near the hubs they link to |
 | `orderedLayout(field)` | one axis fixed by a field (a year, a step), ForceAtlas2 on the other |
 | `circlePackLayout(field, …)` | nodes packed into nested, labeled circles by one or more fields |
+| `groupInABoxLayout(field, ...)` | a squarified-treemap box per value, its area by the group's size, groups with many ties side by side; each group laid out inside its labeled box (`inner="stress"`, `"circle"` or `"keep"`); more fields nest boxes, e.g. `groupInABoxLayout(*louvainLevels())` (Group-in-a-Box) |
 | `isometricLayout(field)` | the current layout stacked into tilted layers by a field (the layer is stored in `zlayer`) |
 | `multilevelLayout(field, mode)` | a multilevel network as stacked planes, each laid out by stress: `"separate"` (each level by its own ties), `"all"` (one joint layout), `"fix1"`/`"fix2"` (one level by its ties, the others over their neighbours) (graphlayouts) |
 | `hairballLayout()` | the Hairball Buster plot: nodes by degree rank, with a tick under each neighbor |
 | `motifLayout()` | structure-aware: rings for cycles, stars for hubs with leaves, grids for nodes with the same neighbors (below) |
 | `binPackLayout()` | packs the connected components side by side |
-| `prismLayout()` | separate overlapping nodes while keeping the layout's shape (Graphviz PRISM); works after any layout |
+| `prismLayout()` | separate overlapping nodes while keeping the layout's shape (GUESS's own PRISM, no Graphviz needed; the other methods run Graphviz's); works after any layout |
 | `noverlapLayout()`, `labelAdjustLayout()` | nudge nodes until they (or their labels) don't overlap |
 | `rotateLayout(90)`, `mirrorLayout()`, `rescaleLayout(0.5)`, `translateLayout(dx, dy)`, `moveLayout(x, y)` | transform the current layout; `rescaleLayout(nodes, 1.5)` spreads out just those nodes |
 
@@ -1772,6 +1776,7 @@ says what the field means:
 multipartiteLayout(dept)               # a column per department
 concentricLayout(degree)               # the best connected in the middle
 circlePackLayout(dept)                 # departments as packed circles
+groupInABoxLayout(dept)                # a box per department, sized by its headcount
 gemLayout()
 isometricLayout(dept)                  # the layout as stacked, tilted planes
 multilevelLayout(dept, "fix1")         # the first department laid out, the rest over it
@@ -2173,6 +2178,7 @@ the same arrow that shows a value as a table (`louvainClusters() >> table`):
 
 ```python
 dept >> color                           # a distinct color per department
+dept >> color(adjacent=true)            # ... groups tied by many edges get the most different colors
 betweenness >> size                     # node sizes from betweenness
 dept >> shape                           # a shape per department
 freq >> width                           # edge widths (freq is an edge field)
@@ -2333,6 +2339,7 @@ The same mappings have their own commands, which older scripts use. Each
 
 ```python
 colorize(dept)                          # a distinct color per value
+colorize(dept, adjacent=true)           # ... groups tied by many edges get the most different colors
 colorize(degree)                        # a number: a gradient (sqrt or log when skewed)
 colorBy(betweenness, yellow, red)       # a gradient between two colors you choose
 colorBy(freq, yellow, red, transform='log')   # transforms: 'linear', 'log', 'sqrt', 'rank'
@@ -6650,6 +6657,10 @@ dept >> hull                                  # one ellipse per department
 removeConvexHulls()
 ```
 
+New shapes don't replace the ones already drawn. When shapes from before
+are still shown, the console says how many, with a **Remove them** link
+that removes just those (end the line with `;` to skip the note).
+
 `"blob"` draws a soft outline that hugs the nodes, like drops of liquid
 (metaballs): nodes close together melt into one shape, a node far from the
 rest gets its own, and a ring of nodes leaves a hole in the middle.
@@ -6673,6 +6684,23 @@ cover other nodes:
 ```python
 encircle(dept == 'dept3', "bubble")
 removeConvexHulls()
+```
+
+`"map"` draws each group as a country on a map (GMap, Gansner, Hu and
+Kobourov, 2010): the part of the drawing nearer to its nodes than to any
+other node, out to about the layout's spacing between nodes (plus
+`padding`). Neighbouring groups meet along shared borders and empty space
+stays empty, so `encircleBy(louvain_class, "map")` turns a clustered layout
+into a map of its communities. `"line"` draws a LineSet (Alper, Henry Riche
+and others, 2011): a smooth band threaded through the group's nodes in a
+short route, `padding` wide on each side. Lines cross rather than cover
+each other, so they suit groups that overlap or are spread out:
+
+```python
+encircleBy(dept, "map")
+removeConvexHulls()
+encircle(dept == 'dept1', "line")
+encircle(dept == 'dept2', "line")
 ```
 
 Every shape is filled with `color` and outlined with `strokecolor`

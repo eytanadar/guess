@@ -222,6 +222,9 @@ def crowding(snap, window):
     return overlaps, gap
 
 
+NEATO_SPARSE = 1000    # above this, neatoLayout's stress is GUESS's sparse stress
+
+
 def install(session):
     from .layouts import _Layouts
     lay = _Layouts(session)
@@ -242,6 +245,21 @@ def install(session):
         from .model import as_field
         return as_field(g(), f, "this", tuple(kind_ok))
 
+    def prism_pass(s, P, sep=4):
+        """Our PRISM on top-left positions P: no two nodes within `sep` points of each other.
+        Pinned nodes go back where they were."""
+        from .prism import remove_overlaps
+        half = s.size / 2 + float(sep) / PT / 2
+        Q = remove_overlaps(P + s.size / 2, half, s.pairs) - s.size / 2
+        Q[s.fixed] = P[s.fixed]
+        return Q
+
+    def sep_points(attrs):
+        try:
+            return float(str(attrs.get("sep", "+4")).lstrip("+"))
+        except ValueError:
+            return 4.0
+
     def run_layout(engine, attrs, *, clusters=None, with_pos=False, nop=0, len_field=None,
                    route=False, align=False):
         run = need()
@@ -250,10 +268,19 @@ def install(session):
             return
         edges = [e for e in g()._edges_list() if e._n1._id in s.index and e._n2._id in s.index]
         directed = any(e._directed for e in edges)
+        attrs = dict(attrs)
+        # wasm Graphviz has no GTS, so its "prism" is a slow all-pairs Voronoi pass (and fdp's
+        # default, 9:prism, a slow force pass): ours runs after instead
+        ours = engine in ("neato", "fdp", "sfdp") and (
+            str(attrs.get("overlap", "")).lower() == "prism" or (engine == "fdp" and "overlap" not in attrs))
+        if ours:
+            attrs["overlap"] = "true"
         text = build_dot(s, edges, directed=directed, graph_attrs=attrs, clusters=clusters,
                          with_pos=with_pos, len_field=len_field)
         result = parse(run(text, engine, nop))
         P = positions(result, s)
+        if ours:
+            P = prism_pass(s, P, sep_points(attrs))
         if align:     # keep the drawing where it was (overlap removal shifts and grows it)
             keep = ~s.fixed
             if keep.any():
@@ -483,8 +510,46 @@ def install(session):
                      (default: all the same)
             overlap  a Graphviz overlap setting: "prism" removes node overlaps
                       afterwards, "true" leaves them (also "false", "scale",
-                      "voronoi", "compress")"""
+                      "voronoi", "compress")
+
+        Over 1000 nodes, mode "major" with model "shortpath" runs GUESS's sparse
+        stress (pivots plus sampled pairs: seconds where Graphviz takes minutes)
+        unless a node is pinned."""
         lf = _field_of(field, ("edge",)) if field is not None else None
+        s = lay.snap()
+        if (s.n > NEATO_SPARSE and str(mode).lower() == "major" and str(model).lower() == "shortpath"
+                and not s.fixed.any() and str(overlap).lower() in ("prism", "true", "false")):
+            from .circolayout import pieces
+            from .layouts import _binpack_positions
+            from .sparsestress import sparse_stress
+            lens = np.ones(len(s.pairs))
+            if lf is not None:
+                by = {}
+                for e in g()._edges_list():
+                    v = lf.get(e)
+                    if isinstance(v, (int, float)) and v > 0 and e._n1._id in s.index and e._n2._id in s.index:
+                        by[(s.index[e._n1._id], s.index[e._n2._id])] = float(v)
+                        by[(s.index[e._n2._id], s.index[e._n1._id])] = float(v)
+                lens = np.array([by.get((int(a), int(b)), 1.0) for a, b in s.pairs])
+                lens /= np.median(lens)
+            lens *= 72 / PT                              # neato's default edge: an inch
+            P = s.pos + s.size / 2
+            local = np.full(s.n, -1, np.intp)
+            for comp in pieces(s.n, s.pairs):
+                c = np.asarray(comp, np.intp)
+                local[c] = np.arange(len(c))
+                inside = (local[s.pairs[:, 0]] >= 0) & (local[s.pairs[:, 1]] >= 0)
+                pr = local[s.pairs[inside]]
+                P[c] = sparse_stress(len(c), pr[:, 0], pr[:, 1], lens[inside]) if len(c) > 1 else 0.0
+                local[c] = -1
+            P -= s.size / 2
+            if str(overlap).lower() != "true":
+                P = prism_pass(s, P)
+            keep, s.pos = s.pos, P
+            P = _binpack_positions(s, False)
+            s.pos = keep
+            lay.apply(s, P)
+            return
         run_layout("neato", {"mode": mode, "model": model, "overlap": overlap, "sep": "+4"}, len_field=lf)
 
     @cmd
@@ -634,7 +699,9 @@ def install(session):
     @cmd
     def prismLayout(method="prism", sep=4):
         """Moves nodes apart until none overlap, keeping the shape of the current
-        layout (Graphviz's PRISM). Works after any layout.
+        layout. Works after any layout. "prism" is GUESS's own version of
+        Graphviz's PRISM (no Graphviz needed; seconds on 10,000 nodes); the
+        other methods run Graphviz's.
 
         Arguments:
             method  "prism", "voronoi", "scale" (spread evenly), "scalexy",
@@ -643,5 +710,14 @@ def install(session):
         m = str(method).lower()
         if m not in ("prism", "voronoi", "scale", "scalexy", "compress", "vpsc", "ortho"):
             raise GuessError('method should be "prism", "voronoi", "scale", "compress", "vpsc" or "ortho"')
+        if m == "prism":                                 # ours: no Graphviz needed
+            s = lay.snap()
+            if s.n:
+                P = prism_pass(s, s.pos.copy(), float(sep))
+                free = ~s.fixed
+                if free.any():                           # stays where it was
+                    P[free] += s.pos[free].mean(0) - P[free].mean(0)
+                lay.apply(s, P)
+            return
         run_layout("neato", {"overlap": m, "sep": f"+{float(sep):g}"}, with_pos=True, nop=1, align=True)
 

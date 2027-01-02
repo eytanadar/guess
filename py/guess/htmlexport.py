@@ -118,7 +118,7 @@ def page_data(session, visible_only=True, fields=True, states=None, sliders=None
         rec = h.record()
         members = [i for i in rec["nodes"] if i in keep]
         if h._look.get("visible", True) and members:
-            hulls.append({k: v for k, v in dict(rec, nodes=members).items() if k in ("nodes", "c", "a", "sc", "sa", "pad", "lb", "lc")})
+            hulls.append({k: v for k, v in dict(rec, nodes=members).items() if k in ("nodes", "c", "a", "sc", "sa", "sw", "pad", "lb", "lc", "sh", "rot", "join")})
     out = {"nodes": nodes, "edges": edges, "images": images, "legends": legends, "hulls": hulls, "background": bg,
            "curvature": session.view.curvature, "directed": session.view.directed}
     used = {r["mk"] for r in edges if "mk" in r}
@@ -437,24 +437,25 @@ function mount(host, root, D) {
     if (Math.abs(dx) * n.h >= Math.abs(dy) * n.w) return [dx > 0 ? n.x + n.w : n.x, n.y + (k + .5) * n.h / size, dx > 0 ? 1 : -1, 0];
     return [n.x + (k + .5) * n.w / size, dy > 0 ? n.y + n.h : n.y, 0, dy > 0 ? 1 : -1];
   }
-  // a hull: the convex hull of its shown members' corners, pushed out by its padding
+  // a group shape, outlined as on the GUESS display (GuessOutlines: the app's own code); the
+  // rings are kept until the shown nodes or their positions change (states, sliders)
+  const outlineCache = new Map();
   function drawHull(h, px) {
-    let pts = [];
-    for (const i of h.nodes) { const n = byId.get(i); if (n && shown(n)) pts.push([n.x, n.y], [n.x + n.w, n.y], [n.x, n.y + n.h], [n.x + n.w, n.y + n.h]); }
-    if (!pts.length) return;
-    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-    const lo = [], up = [];
-    for (const p of pts) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-    for (const p of pts.reverse()) { while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
-    pts = lo.slice(0, -1).concat(up.slice(0, -1));
-    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length, pad = h.pad ?? 6;
-    pts = pts.map(([x, y]) => { const d = Math.hypot(x - cx, y - cy) || 1; return [x + (x - cx) / d * pad, y + (y - cy) / d * pad]; });
-    ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
-    ctx.lineJoin = "round"; ctx.fillStyle = hex(h.c, h.a); ctx.fill();
-    ctx.strokeStyle = h.sc != null ? hex(h.sc, h.sa ?? 1) : hex(h.c, Math.min(1, h.a * 2)); ctx.lineWidth = 1.2 * px; ctx.stroke();
+    const vis = D.nodes.filter(shown);
+    let sig = vis.length;
+    for (const n of vis) sig = (sig * 31 + n.i * 7 + n.x * 13 + n.y * 17 + n.w + n.h) % 1e12;
+    let c = outlineCache.get(h);
+    if (!c || c.sig !== sig) outlineCache.set(h, c = { sig, rings: GuessOutlines.hullOutline(h, vis) });
+    const rings = c.rings;
+    if (!rings.length) return;
+    ctx.beginPath();
+    for (const r of rings) { r.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); }
+    ctx.lineJoin = "round"; ctx.fillStyle = hex(h.c, h.a); ctx.fill("evenodd");
+    if ((h.sw ?? 1) > 0) {
+      ctx.strokeStyle = h.sc != null ? hex(h.sc, h.sa ?? 1) : hex(h.c, Math.min(1, h.a * 2)); ctx.lineWidth = 1.2 * (h.sw ?? 1) * px; ctx.stroke();
+    }
     if (h.lb) {
-      const top = pts.reduce((a, b) => (b[1] < a[1] ? b : a));
+      const top = rings.flat().reduce((a, b) => (b[1] < a[1] ? b : a));
       ctx.fillStyle = h.lc != null ? hex(h.lc) : hex(h.c, 1); ctx.font = `600 ${12 * px}px system-ui, sans-serif`;
       ctx.textAlign = "center"; ctx.fillText(h.lb, top[0], top[1] - 4 * px); ctx.textAlign = "start";
     }
@@ -838,5 +839,10 @@ class GuessGraph extends HTMLElement {
 customElements.define("guess-graph", GuessGraph);
 })();
 """
+
+# the group-shape outlines go first, after the header line (the viewer's drawHull uses them)
+from .outlines_js import JS as _OUTLINES   # noqa: E402 - generated from web/src/outlines.ts
+_head, _, _rest = SCRIPT.partition("\n")
+SCRIPT = _head + "\n" + _OUTLINES + "\n" + _rest
 
 __all__ = ["install", "page_data", "render", "SCRIPT"]

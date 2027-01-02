@@ -174,3 +174,50 @@ def test_twopi_rings_stay_circles_without_overlaps_and_take_twopis_options():
     assert s.run("makeRandomTree(30, seed=2)\ne_ = list(g.edges)[0]\ne_.weight = 0\ntwopiLayout()"), s.rec.of("error")
     assert s.run("circoLayout(oneBlock=true)\ncircoLayout(root=nd3, leafRows=2)"), s.rec.of("error")
     assert not s.run("twopiLayout(ranksep=0)")
+
+
+def test_our_prism_and_sparse_neato_run_without_graphviz():
+    import pathlib
+    import guess.gv as gv
+    from guess.prism import overlapping, remove_overlaps
+    from tests.test_small_batch import _s
+    # a crowded drawing: every overlap goes, the shape stays
+    rng = np.random.default_rng(0)
+    C = rng.normal(size=(400, 2)) * 20
+    half = np.full((400, 2), 6.0)
+    assert len(overlapping(C, half)[0]) > 100
+    P = remove_overlaps(C, half)
+    assert len(overlapping(P, half)[0]) == 0
+    i, j = rng.integers(0, 400, 3000), rng.integers(0, 400, 3000)
+    assert np.corrcoef(np.hypot(*(C[i] - C[j]).T), np.hypot(*(P[i] - P[j]).T))[0, 1] > 0.85
+    s = _s()
+    keep = gv._RUNNER[0]
+    gv._RUNNER[0] = None                              # neither command may need Graphviz
+    try:
+        assert s.run("makeBarabasiAlbert(300, 2, seed=1)\nrandomLayout()\nprismLayout()\nst_ = layoutStats()"), s.rec.of("error")
+        assert s.ns["st_"]["overlaps"] == 0
+        # over NEATO_SPARSE nodes: sparse stress, two pieces packed, no overlaps
+        assert s.run("makeBarabasiAlbert(1100, 2, seed=1)\naddNode('alone')\nneatoLayout()\nst_ = layoutStats()"), s.rec.of("error")
+        assert s.ns["st_"]["overlaps"] == 0
+    finally:
+        gv._RUNNER[0] = keep
+    # sparse stress keeps graph distances: a grid comes out as a grid
+    import igraph as ig
+    from guess.sparsestress import sparse_stress
+    G = ig.Graph.Lattice([20, 20], circular=False)
+    E = np.array(G.get_edgelist())
+    X = sparse_stress(400, E[:, 0], E[:, 1], np.ones(len(E)), pivots=30)
+    D = np.array(G.distances(), float)
+    iu = np.triu_indices(400, 1)
+    e = np.hypot(*(X[iu[0]] - X[iu[1]]).T)
+    assert np.corrcoef(e, D[iu])[0, 1] > 0.95
+    # Graphviz's fdp default (9:prism, slow) and overlap="prism" become overlap=true plus ours
+    gv._RUNNER[0] = gv.node_runner(pathlib.Path(__file__).resolve().parents[2] / "web")
+    seen = []
+    real = gv._RUNNER[0]
+    gv._RUNNER[0] = lambda text, engine, nop: (seen.append(text), real(text, engine, nop))[1]
+    try:
+        assert s.run("makeSample('karate')\ngraphvizLayout('fdp')\nsfdpLayout()\nst_ = layoutStats()"), s.rec.of("error")
+        assert all('overlap="true"' in t or "overlap=true" in t for t in seen) and s.ns["st_"]["overlaps"] == 0
+    finally:
+        gv._RUNNER[0] = keep

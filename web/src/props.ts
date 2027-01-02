@@ -74,7 +74,7 @@ const CHOICES: Record<string, string[]> = {
 };
 // a shape's lists (py/guess/visuals.py: HULL_SHAPES, HULL_LABEL_POSITIONS, HULL_LABEL_SHAPES)
 const HULL_CHOICES: Record<string, string[]> = {
-  shape: ["hull", "box", "roundbox", "ellipse", "blob", "bubble"],
+  shape: ["hull", "box", "roundbox", "ellipse", "blob", "bubble", "map", "line"],
   labelpos: ["auto", "top", "bottom", "left", "right", "center"],
   labelshape: ["none", "pill", "box"],
 };
