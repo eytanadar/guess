@@ -282,3 +282,13 @@ def test_tilde_is_the_complement_of_a_set():
     assert s.run("a_ = ~(dept == 'dept1')\nb_ = not (dept == 'dept1')\nc_ = ~5\nd_ = (dept == 'dept1') & ~(dept == 'dept1')"), s.rec.of("error")
     assert s.ns["a_"] == s.ns["b_"] and len(s.ns["a_"]) > 0
     assert s.ns["c_"] == -6 and len(s.ns["d_"]) == 0
+
+
+def test_pipe_choices_switch_between_show_and_reset():
+    from guess import livecell
+    from tests.test_small_batch import _s
+    s = _s()
+    ops = lambda code: [(p["text"], p["options"]) for p in livecell.spots(s.session if hasattr(s, "session") else s, code) if p["kind"] == "op"]   # noqa: E731
+    assert ops("dept >> color") == [(">>", [">>", ">/>"])]
+    assert ops("dept >/> color") == [(">/>", [">>", ">/>"])]          # not == / != on its >
+    assert ops("dept >> table") == [] and ops("x = 8 >> 1") == []

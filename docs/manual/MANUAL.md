@@ -8453,7 +8453,7 @@ them, like `a <-> b`), and `a -= b` does the same. For the nodes in `a`
 but not in `b`, use `a.difference(b)`, `a & ~b` or `a & (not b)`.
 
 With code ligatures on (Settings), the editor draws the operators as
-symbols: `->` →, `<->` ↔, `+>` ⥅, `/>` ↛, `&` ∩, `\|` ∪, `~` ¬, `>>` ↦, `>/>` ⇸. The
+symbols: `->` →, `<->` ↔, `+>` ⥅, `/>` ↛, `&` ∩, `|` ∪, `~` ¬, `>>` ↦, `>/>` ⇸. The
 text stays as typed, so copying code gives plain ASCII.
 
 Things to know if you're coming from the 2006 version (Jython, i.e.

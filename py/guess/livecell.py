@@ -21,9 +21,12 @@ import keyword
 import math
 import tokenize
 
+from . import channels
+
 COMPARE = ["<", "<=", ">", ">=", "==", "!="]
 EQUALITY = ["==", "!="]                  # for text: dept == 'dept4'
 EDGE_OPS = ["->", "<-", "<->", "-", "?"]     # - : undirected edges between (v1 - v2)
+PIPES = [">>", ">/>"]                     # dept >> color, dept >/> color (reset)
 # property -> (low, high) for `x.prop = number`
 PROP_RANGES = {"size": (1, 50), "width": (0.5, 20), "height": (1, 100), "labelsize": (4, 48),
                "strokewidth": (0, 10), "arc": (-1, 1), "x": (-1000, 1000), "y": (-1000, 1000)}
@@ -72,6 +75,14 @@ def spots(session, code, more_args=True):
         a, b = off(t.start), off(t.end)
         # +> <+ <+> /> </ </> change the graph: no widget on their < or > (as the compiler reads them)
         adj = lambda k: k < n and toks[k].start == toks[k - 1].end   # noqa: E731
+        # field >> channel and field >/> channel: switch between showing and resetting
+        reset = t.string == ">" and s(i + 1) == "/" and adj(i + 1) and s(i + 2) == ">" and adj(i + 2)
+        if reset or t.string == ">>":
+            j = i + (3 if reset else 1)
+            if j < n and toks[j].type == tokenize.NAME and (toks[j].string in channels.NAMES or toks[j].string in channels.FIELD_CHANNELS):
+                out.append(_choice(a, off(toks[j - 1].end), ">/>" if reset else ">>", PIPES, "op"))
+            i = j
+            continue
         if t.string in "+/" and s(i + 1) == ">" and adj(i + 1):
             i += 2
             continue

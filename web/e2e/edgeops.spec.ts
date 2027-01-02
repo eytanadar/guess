@@ -54,3 +54,17 @@ test("set and pipe operators get glyphs too: & ∩, | ∪, ~ ¬, >> ↦, >/> ⇸
   expect(glyphs).toEqual([["&", "\u2229"], ["|", "\u222A"], ["~", "\u00AC"], [">>", "\u21A6"], [">/>", "\u21F8"]]);
   await page.locator(".cell-code").last().screenshot({ path: test.info().outputPath("glyphs.png") });
 });
+
+test("the pipe's menu switches between showing a field (>>) and resetting it (>/>)", async ({ page }) => {
+  await boot(page);
+  await run(page, "dept >> color");
+  const code = () => page.locator(".cell-code").last();
+  const pop = page.locator(".live-pop");
+  await code().locator(".live-val", { hasText: ">>" }).click();
+  await expect(pop.getByRole("option")).toHaveText([">>", ">/>"]);
+  await pop.getByRole("option", { name: ">/>", exact: true }).click();
+  await expect(code()).toHaveText("dept >/> color");
+  await code().locator(".live-val", { hasText: ">/>" }).click();
+  await expect(pop.getByRole("option")).toHaveText([">>", ">/>"]);     // not == and !=
+  expect(await lastError(page)).toBeNull();
+});

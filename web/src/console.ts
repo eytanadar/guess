@@ -1475,7 +1475,7 @@ export class Console {
     for (const p of lv.spots) {
       for (const b of [p.from, p.to]) {
         const t = tokens().find((x) => Number(x.dataset.from) < b && b < Number(x.dataset.from) + (x.textContent ?? "").length);
-        if (!t) continue;
+        if (!t || t.classList.contains("edge-op")) continue;      // an operator drawn as one glyph stays whole
         const k = b - Number(t.dataset.from);
         const rest = t.cloneNode() as HTMLElement;
         rest.textContent = t.textContent!.slice(k);

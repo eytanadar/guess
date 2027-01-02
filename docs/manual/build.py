@@ -166,7 +166,7 @@ def font_args():
 
 
 COMMON = ["--from", "markdown+raw_tex", "--resource-path", f"{HERE}:{ROOT}", "--toc", "--toc-depth=2",
-          "--syntax-highlighting=tango"]
+          "--syntax-highlighting=tango", "--lua-filter", str(HERE / "tools" / "pipes.lua")]
 
 FORMATS = {
     "pdf": ["--pdf-engine=xelatex", "-V", "geometry:margin=1in", "-V", "fontsize=11pt",

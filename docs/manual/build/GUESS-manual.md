@@ -398,7 +398,9 @@ are linked (0.0076).
 Other commands do more interesting things. `dept >> color` gives each
 department its own color, chosen to be as different from each other as
 possible. `freq >> color(blue, red)` colors the edges along a range from
-blue to red by their frequency.
+blue to red by their frequency. `dept >/> color` resets it: the colors go back
+to the default and the field's legends go (`freq >/> width`, `dept >/> hull` and
+`dept >/> bundle` likewise).
 
 Let's try something a little more interesting:
 
@@ -1042,8 +1044,10 @@ dept != 'dept3'
 freq > freq.avg                  # compare with a statistic
 ```
 
-Sets combine with `&` (intersection) and `|` (union), and with `.difference(...)`.
-`and`, `or` and `not` do the same on sets, a chained comparison is the
+Sets combine with `&` (intersection), `|` (union) and `~` (complement), and
+with `.difference(...)`. With code ligatures on, the editor draws them as
+∩, ∪ and ¬ (the text stays as typed). `and`, `or` and `not` do the same on
+sets, a chained comparison is the
 intersection of its parts, and `in` asks for any of several values:
 
 ```python
@@ -1053,8 +1057,15 @@ intersection of its parts, and `in` asks for any of several values:
 dept in ('dept1', 'dept2')               # the same
 3 < totaldegree <= 6                     # (totaldegree > 3) & (totaldegree <= 6)
 not (dept == 'dept1')                    # every other node
+~(dept == 'dept1')                       # the same
 g.nodes.difference(dept == 'dept1')      # the same
 ```
+
+| typed | shown as | meaning |
+|---|---|---|
+| `a & b` | a ∩ b | in both |
+| `a \| b` | a ∪ b | in either |
+| `~a` | ¬a | every other node (or edge) |
 
 Put each comparison in parentheses when you use `&` or `|`:
 `dept == 'dept1' & totaldegree > 3` means something else, and GUESS says so.
@@ -1132,12 +1143,12 @@ it: `(dept == 'dept3').set(color=orange, size=20)`,
 **Edges between sets.** The edge operators work between nodes and between sets
 of nodes:
 
-| expression | gives |
-|---|---|
-| `a -> b` | edges directed from a to b |
-| `a <- b` | edges directed from b to a |
-| `a <-> b`, `a - b` | edges between a and b (undirected, or either direction) |
-| `a ? b` | any edges between a and b |
+| expression | shown as | gives |
+|---|---|---|
+| `a -> b` | a → b | edges directed from a to b |
+| `a <- b` | a ← b | edges directed from b to a |
+| `a <-> b`, `a - b` | a ↔ b, a – b | edges between a and b (undirected, or either direction) |
+| `a ? b` | a ? b | any edges between a and b |
 
 So `v1 ? g.nodes` is every edge touching v1, and
 `(dept == 'dept1') - (dept == 'dept3')` is every edge between the two
@@ -1160,11 +1171,11 @@ be any set of edges. An edge set on its own next to an edge operator, as in
 **Adding and removing edges with operators.** Put a `+` or a `/` in the arrow
 to add or remove edges:
 
-| expression | does |
-|---|---|
-| `a +> b`, `a <+ b` | adds a directed edge from a to b (from b to a) |
-| `a <+> b` | adds an undirected edge |
-| `a /> b`, `a </ b`, `a </> b` | removes what `a -> b`, `a <- b`, `a <-> b` find |
+| expression | shown as | does |
+|---|---|---|
+| `a +> b`, `a <+ b` | a ⥅ b, a ⥆ b | adds a directed edge from a to b (from b to a) |
+| `a <+> b` | a ⥆⥅ b | adds an undirected edge |
+| `a /> b`, `a </ b`, `a </> b` | a ↛ b, a ↚ b, a ↮ b | removes what `a -> b`, `a <- b`, `a <-> b` find |
 
 Between sets they add an edge for every pair (no self-loops) and say how many,
 and they give the new or removed edges, so you can set a field at once or put
@@ -1444,7 +1455,7 @@ stopLayout()
 | `kkLayout()`, `weightedKKLayout()` | Kamada–Kawai (spring distances follow graph distance) |
 | `sgdLayout()` | stress layout by stochastic gradient descent (Zheng, Pawar & Goodman, the s_gd2 method): fast and reliable, from a random start; `weight=` an edge field as edge lengths |
 | `fcoseLayout()` | fCoSE (Balci & Dogrusoz), as in Cytoscape.js: a fast spectral draft, then the CoSE spring embedder; `quality="draft"` or `"proof"`, and `idealEdgeLength=`, `nodeRepulsion=`, `gravity=` |
-| `elkLayout()` | the Eclipse Layout Kernel (ELK), loaded in the background like Graphviz: `"layered"` (the default; edges routed), `"mrtree"`, `"radial"`, `"stress"`, `"force"`, `"box"`, `"rectpacking"`, …; `direction=`, `spacing=`, and any ELK option through `options={...}` |
+| `elkLayout()` | the Eclipse Layout Kernel (ELK), loaded in the background like Graphviz: `"layered"` (the default; edges routed), `"mrtree"`, `"radial"`, `"stress"`, `"force"`, `"box"`, `"rectpacking"`, …; `direction=`, `spacing=`, and any ELK option through `options={...}`; over 300 nodes `"stress"`, `"force"` and `"radial"` run GUESS's sparse stress, `forceAtlasGLayout()` and `twopiLayout()` instead (ELK's take minutes there) |
 | `colaLayout()` | Cola (WebCola, Dwyer et al.): stress layout with constraints; no overlapping nodes, `flow="y"` for downward edges, `alignment=` and `gapInequalities=`; stops after 4 s by default (`maxSimulationTime=None` to run to convergence) |
 | `ciseLayout(clusters)` | CiSE (Dogrusoz et al.): each cluster on its own circle, ordered to cut crossings, circles placed by a spring embedder; `clusters` is a field (`ciseLayout(louvain_class)`) or groups (`ciseLayout(groupBy(dept))`) |
 | `springLayout()`, `weightedSpringLayout(min, max)`, `isomLayout()`, `physicsLayout()` | other force and self-organizing layouts |
@@ -1465,10 +1476,12 @@ stopLayout()
 | `drlLayout()`, `lglLayout()`, `umapLayout()` | for large graphs (igraph, section 7.9): DrL (tens of thousands of nodes, clusters well apart), LGL (grown from a root), UMAP (tight islands) |
 | `openOrdLayout(edgeCut=0.8)` | OpenOrd, DrL's successor, compiled into GUESS: two to three times faster than `drlLayout()` on 40,000 nodes, with a sixth of the memory. `edgeCut=` from 0 to 1 sets how far apart clusters pull; `multilevel=true` merges clusters, lays out the smaller graph, then spreads them back out. Pieces of the graph are packed side by side |
 | `forceAtlasGLayout()` | ForceAtlas for GUESS: ForceAtlas2's forces, compiled, on a multilevel scheme (merge neighbours down to a few hundred nodes, lay that out from a pivot-MDS sketch, spread back out). Tens of thousands of nodes in seconds, with evener spacing and fewer crossings than `forceAtlas2Layout()`; a last pass pushes overlapping nodes apart (`preventOverlap=false` skips it). `linLog=true` for tighter, further-apart clusters; `stress=1` evens out edge lengths a little more. Takes ForceAtlas2's `dissuadeHubs=`, `edgeWeightInfluence=` and `gravitySources=`, and `continuous=true` keeps it running between cells. Pieces of the graph are packed side by side |
-| `dhLayout()` | Davidson–Harel: even spacing, few crossings; small graphs |
+| `dhLayout()` | Davidson–Harel: even spacing, few crossings; small graphs. `dhLayout(warm=true)` only fine-tunes the current positions, about three times faster (e.g. after `forceAtlasGLayout()`) |
 | `dotLayout(rankdir="TB", clusters=None)` | Graphviz dot: layers with few crossings, long edges routed around nodes; `clusters=dept` keeps groups together |
-| `neatoLayout()` | Graphviz neato (stress majorization): distances on screen follow distances in the graph; the best quality up to a few thousand nodes |
-| `sfdpLayout()`, `fdpLayout(clusters=)`, `circoLayout()`, `twopiLayout(root)`, `osageLayout(field)` | other Graphviz engines: multilevel force (large graphs), force with cluster boxes, circles, rings around a root, packed groups |
+| `neatoLayout()` | Graphviz neato (stress majorization): distances on screen follow distances in the graph; over 1000 nodes GUESS's own sparse stress (pivots plus sampled pairs) runs instead, in seconds on 10,000 nodes |
+| `circoLayout()` | each biconnected part on its own circle, ordered to cut crossings, the circles hung off each other where they share a node (like Graphviz's circo, but GUESS's own: no Graphviz needed, thousands of nodes in seconds; `graphvizLayout("circo")` runs Graphviz's). `leafRows=2` staggers a hub's leaves over two rows, for tighter fans; `root=` picks the middle circle; `oneBlock=true` puts every node on one circle |
+| `twopiLayout(root)` | rings by distance from a root, each subtree in its own wedge (like Graphviz's twopi, but GUESS's own: each ring only as big as its nodes need, so rings stay circles without overlaps). `ranksep=` sets the gap between rings in inches, or ring by ring as a list (`[1, 2, 0.5]`); edges with weight 0 are left out of the rings; `root=` can list one node per piece. `graphvizLayout("twopi")` runs Graphviz's |
+| `sfdpLayout()`, `fdpLayout(clusters=)`, `osageLayout(field)` | other Graphviz engines: multilevel force (large graphs), force with cluster boxes, packed groups; their overlap="prism" (fdp's default too) is GUESS's own PRISM pass |
 | `graphvizLayout(engine, **attrs)` | any Graphviz engine with any graph attributes, e.g. `graphvizLayout("neato", mode="sgd")` |
 | `bipartiteLayout(field)` | a two-mode network in two rows |
 | `multipartiteLayout(field)` | one column per value of a field, each ordered to reduce crossings (`vertical=true` for rows) |
@@ -1476,12 +1489,13 @@ stopLayout()
 | `dualCircleLayout(count)` | the `count` busiest nodes on an inner circle, the rest outside, near the hubs they link to |
 | `orderedLayout(field)` | one axis fixed by a field (a year, a step), ForceAtlas2 on the other |
 | `circlePackLayout(field, …)` | nodes packed into nested, labeled circles by one or more fields |
+| `groupInABoxLayout(field, ...)` | a squarified-treemap box per value, its area by the group's size, groups with many ties side by side; each group laid out inside its labeled box (`inner="stress"`, `"circle"` or `"keep"`); more fields nest boxes, e.g. `groupInABoxLayout(*louvainLevels())` (Group-in-a-Box) |
 | `isometricLayout(field)` | the current layout stacked into tilted layers by a field (the layer is stored in `zlayer`) |
 | `multilevelLayout(field, mode)` | a multilevel network as stacked planes, each laid out by stress: `"separate"` (each level by its own ties), `"all"` (one joint layout), `"fix1"`/`"fix2"` (one level by its ties, the others over their neighbours) (graphlayouts) |
 | `hairballLayout()` | the Hairball Buster plot: nodes by degree rank, with a tick under each neighbor |
 | `motifLayout()` | structure-aware: rings for cycles, stars for hubs with leaves, grids for nodes with the same neighbors (below) |
 | `binPackLayout()` | packs the connected components side by side |
-| `prismLayout()` | separate overlapping nodes while keeping the layout's shape (Graphviz PRISM); works after any layout |
+| `prismLayout()` | separate overlapping nodes while keeping the layout's shape (GUESS's own PRISM, no Graphviz needed; the other methods run Graphviz's); works after any layout |
 | `noverlapLayout()`, `labelAdjustLayout()` | nudge nodes until they (or their labels) don't overlap |
 | `rotateLayout(90)`, `mirrorLayout()`, `rescaleLayout(0.5)`, `translateLayout(dx, dy)`, `moveLayout(x, y)` | transform the current layout; `rescaleLayout(nodes, 1.5)` spreads out just those nodes |
 
@@ -1770,6 +1784,7 @@ says what the field means:
 multipartiteLayout(dept)               # a column per department
 concentricLayout(degree)               # the best connected in the middle
 circlePackLayout(dept)                 # departments as packed circles
+groupInABoxLayout(dept)                # a box per department, sized by its headcount
 gemLayout()
 isometricLayout(dept)                  # the layout as stacked, tilted planes
 multilevelLayout(dept, "fix1")         # the first department laid out, the rest over it
@@ -2167,10 +2182,13 @@ removePies()
 ## 7.2 Visualizing fields
 
 The quickest way to see a field is to send it to a visual channel with `>>`,
-the same arrow that shows a value as a table (`louvainClusters() >> table`):
+the same arrow that shows a value as a table (`louvainClusters() >> table`).
+With code ligatures on, the editor draws `>>` as ↦ (`dept ↦ color`), and
+`>/>`, which undoes a channel (`dept >/> color`), as ⇸:
 
 ```python
 dept >> color                           # a distinct color per department
+dept >> color(adjacent=true)            # ... groups tied by many edges get the most different colors
 betweenness >> size                     # node sizes from betweenness
 dept >> shape                           # a shape per department
 freq >> width                           # edge widths (freq is an edge field)
@@ -2331,6 +2349,7 @@ The same mappings have their own commands, which older scripts use. Each
 
 ```python
 colorize(dept)                          # a distinct color per value
+colorize(dept, adjacent=true)           # ... groups tied by many edges get the most different colors
 colorize(degree)                        # a number: a gradient (sqrt or log when skewed)
 colorBy(betweenness, yellow, red)       # a gradient between two colors you choose
 colorBy(freq, yellow, red, transform='log')   # transforms: 'linear', 'log', 'sqrt', 'rank'
@@ -5900,7 +5919,7 @@ are saved with the session.
 | `figure("fig.pdf", width=3.5, legends="right")` | the whole graph at a printed size for a paper (PDF, SVG, PNG or JPEG, by the ending), legends beside it (below) |
 | `printFigure()` | prints the graph and its legends (*File → Print…*, Cmd+P) |
 | `exportGDF("g.gdf")`, `exportGEXF(...)`, `exportGraphML(...)`, `exportGML(...)`, `exportDOT(...)`, `exportCSV(...)` | the graph and its fields |
-| `exportXGMML("g.xgmml")`, `exportExcel("g.xlsx")`, `exportVNA("g.vna")`, `exportTLP("g.tlp")` | the graph, its fields, positions, colors and sizes, for Cytoscape, Excel, NetDraw and Tulip. NetDraw and Tulip ties are directed, so an undirected edge is written both ways |
+| `exportXGMML("g.xgmml")`, `exportExcel("g.xlsx")`, `exportVNA("g.vna")`, `exportTLP("g.tlp")` | the graph, its fields, positions, colors and sizes, for Cytoscape, Excel, NetDraw and Tulip. NetDraw ties are directed, so an undirected edge is written both ways, and a file where every tie has its reverse reads back undirected; Tulip files keep the names and which edges are undirected |
 | `exportDL("g.dl")`, `exportTGF(...)`, `exportSIF(...)`, `exportNNF(...)` | just the network (names, labels, weights or interactions), for UCINET, yEd and Cytoscape |
 | `exportRDF("g.nt")` | RDF N-Triples (also Turtle): node fields as typed values, edges as triples named by `predicate` or the label |
 | `exportPermutation(degree)`, `exportCluster(degree > 3)` | a Pajek permutation (`.per`) or cluster (`.cls`), alongside `exportPartition` and `exportVector` |
@@ -6648,6 +6667,10 @@ dept >> hull                                  # one ellipse per department
 removeConvexHulls()
 ```
 
+New shapes don't replace the ones already drawn. When shapes from before
+are still shown, the console says how many, with a **Remove them** link
+that removes just those (end the line with `;` to skip the note).
+
 `"blob"` draws a soft outline that hugs the nodes, like drops of liquid
 (metaballs): nodes close together melt into one shape, a node far from the
 rest gets its own, and a ring of nodes leaves a hole in the middle.
@@ -6671,6 +6694,23 @@ cover other nodes:
 ```python
 encircle(dept == 'dept3', "bubble")
 removeConvexHulls()
+```
+
+`"map"` draws each group as a country on a map (GMap, Gansner, Hu and
+Kobourov, 2010): the part of the drawing nearer to its nodes than to any
+other node, out to about the layout's spacing between nodes (plus
+`padding`). Neighbouring groups meet along shared borders and empty space
+stays empty, so `encircleBy(louvain_class, "map")` turns a clustered layout
+into a map of its communities. `"line"` draws a LineSet (Alper, Henry Riche
+and others, 2011): a smooth band threaded through the group's nodes in a
+short route, `padding` wide on each side. Lines cross rather than cover
+each other, so they suit groups that overlap or are spread out:
+
+```python
+encircleBy(dept, "map")
+removeConvexHulls()
+encircle(dept == 'dept1', "line")
+encircle(dept == 'dept2', "line")
 ```
 
 Every shape is filled with `color` and outlined with `strokecolor`
@@ -7093,7 +7133,7 @@ press *Save*; *Cancel* leaves everything as it was.
 | | Arguments left at their defaults (…) | a panel to change, add and remove a command's arguments (section 14) |
 | | Show hidden commands | show the cells for node moves and cluster lassos |
 | | Code font | the font for code: any installed font (*List installed fonts* in Chrome and Edge), or a Google Fonts link such as `https://fonts.googleapis.com/css2?family=Fira+Code`; empty is JetBrains Mono, built in |
-| | Code ligatures | draw `->`, `<->`, `>=`, `!=` as single symbols in fonts that have them, and the edge operators `+>` `<+` `<+>` `/>` `</` `</>` as ⥅ ⥆ ↔ with a plus, ↛ ↚ ↮ (the text stays as typed); on by default |
+| | Code ligatures | draw `->`, `<->`, `>=`, `!=` as single symbols in fonts that have them, the edge operators `+>` `<+` `<+>` `/>` `</` `</>` as ⥅ ⥆ ↔ with a plus, ↛ ↚ ↮, and `&` `\|` `~` `>>` `>/>` as ∩ ∪ ¬ ↦ ⇸ (the text stays as typed); on by default |
 | Assistant → Language model | Provider, Address, Model, Key | the model that helps write Gython (section 2.4) |
 
 What belongs to a graph, such as its background, label font, curved edges
@@ -8393,13 +8433,16 @@ Gython is Python 3 with these additions:
 | `set.field = value` | sets the field on every member |
 | `x.set(field=value, ...)` | sets several fields on a node, edge or set; gives back x |
 | `set.field.avg` (`.sum`, `.min`, `.max`, `.median`) | summaries of the members' values |
-| `a & b`, `a \| b`; `a and b`, `a or b`, `not a` | intersection, union and complement of sets (in an `if` test, `and`/`or`/`not` are plain Python) |
+| `a & b`, `a \| b`, `~a`; `a and b`, `a or b`, `not a` | intersection, union and complement of sets, drawn as ∩ ∪ ¬ in the editor (in an `if` test, `and`/`or`/`not` are plain Python; `~` on a number is Python's) |
 | `print(f"... {node} ...")` | the nodes and edges in an f-string stay linked in the output |
 | `->`, `<-`, `<->`, `-`, `?` | edges between nodes or sets |
+| `a -(freq > 100)- b`, `-(…)->`, `<-(…)-`, `-(…)?` | the same, keeping only the edges that match the query in the middle |
 | `+>`, `<+`, `<+>`; `/>`, `</`, `</>` | add edges between nodes or sets; remove what `->`, `<-`, `<->` find |
 | `Node rcontains x`, `roverlaps`, `rcontained` | range queries |
 | `field['state']` | values in a saved state |
 | `true`, `false` | the same as `True`, `False` |
+| `field >> channel` (`color`, `size`, `width`, `shape`, `label`, `labelsize`, `border`, `linestyle`, `edgemark`, `hull`, `bundle`, `x`, `y`) | shows a field on a visual channel (`dept >> color`, `degree >> size(5, 40)`); `>>` is drawn as ↦ |
+| `field >/> channel` | resets what `field >> channel` did: the default look, and the field's legends go (`dept >/> color`); drawn as ⇸ |
 | `x >> table` (`summary`, `count`, `plain`, `folded`, `list`, `gallery`, or your own function) | shows `x` in that format; after a query it applies to the whole query (`dept == 'd1' >> table`). Otherwise `>>` is Python's shift |
 | `x >> table(docked=true)` | opens the data table with just those nodes or edges |
 | `[degree, pagerank] >> table` | every node, with just those columns (`docked=true` for the data table) |
@@ -8471,7 +8514,11 @@ is. Three exceptions:
 
 `a - b` between node sets is the 2006 edge operator (the edges between
 them, like `a <-> b`), and `a -= b` does the same. For the nodes in `a`
-but not in `b`, use `a.difference(b)` or `a & (not b)`.
+but not in `b`, use `a.difference(b)`, `a & ~b` or `a & (not b)`.
+
+With code ligatures on (Settings), the editor draws the operators as
+symbols: `->` →, `<->` ↔, `+>` ⥅, `/>` ↛, `&` ∩, `|` ∪, `~` ¬, `>>` ↦, `>/>` ⇸. The
+text stays as typed, so copying code gives plain ASCII.
 
 Things to know if you're coming from the 2006 version (Jython, i.e.
 Python 2):
@@ -10117,7 +10164,7 @@ methods sometimes use five.
 - `show`: true (default) also colors the nodes by class
 - `name`: node field to store the class in (default "color_class")
 
-### `colorize(field, *cs, palette=None, transform=None, order=None)`
+### `colorize(field, *cs, palette=None, transform=None, order=None, adjacent=False)`
 
 Pick colors to suit a field: each value its own clearly different
 color for text, true/false and group ids (louvain_class and the like;
@@ -10138,6 +10185,7 @@ when it has none).
 - `palette`: a palette name (see palettes): a categorical one ("Set2", "tableau10") gives the largest group its first color; a sequential or diverging one ("Blues", "viridis", "RdBu") runs over the sorted values; "distinct" treats any field, numbers included, as classes, each value its own color. colorize(field, "Set2") is the same
 - `transform`: for numbers: "linear", "log", "sqrt" or "rank" (default: chosen from the values)
 - `order`: the class order for this call, as for the field's order: a list of values, "value", "text" or "rank" (sorted, the palette's colors from its first; with "pajek", whole-number classes otherwise get the color of their number)
+- `adjacent`: true: for classes of a node field, groups tied by more edges get more different colors (the same palette, handed out by ties between groups instead of by size), so neighbouring communities stand apart
 
 With "pajek", whole-number classes get Pajek's color for their number,
 as Pajek draws a partition (class 0 cyan, 1 yellow, 2 lime green, ...),
@@ -11329,7 +11377,7 @@ goes back to the original (the message names it).
 
 Example: expandLayers(kind)
 
-### `exportCluster(nodes, filename='cluster.cls')`
+### `exportCluster(nodes, filename='cluster.cls', bom=False)`
 
 Writes a Pajek cluster (.cls): the vertex numbers of some nodes, in the
 vertex order exportPajek uses. readCluster reads it back. Offered as a
@@ -11339,10 +11387,11 @@ download.
 
 - `nodes`: the nodes: a set, a list, or a true/false node field (its true nodes)
 - `filename`: the name to save under (default "cluster.cls")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportCluster(degree > 3)
 
-### `exportCSV(filename='edges.csv', table='edges')`
+### `exportCSV(filename='edges.csv', table='edges', bom=False)`
 
 Write the edge table (Source, Target, Type, Weight, Label and edge
 fields) or the node table as CSV. Offered as a download.
@@ -11351,10 +11400,11 @@ fields) or the node table as CSV. Offered as a download.
 
 - `filename`: file to write
 - `table`: "edges" or "nodes"
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportCSV("nodes.csv", "nodes")
 
-### `exportDL(filename='graph.dl')`
+### `exportDL(filename='graph.dl', bom=False)`
 
 Writes the graph as UCINET DL (an edge list with weights). UCINET ties
 are directed, so an undirected edge is written both ways. Offered as a
@@ -11363,8 +11413,9 @@ download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.dl")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportDOT(filename='graph.dot', clusters='cluster', layout=True)`
+### `exportDOT(filename='graph.dot', clusters='cluster', layout=True, bom=False)`
 
 Write the graph for Graphviz: positions (fixed nodes pinned with !),
 sizes, shapes, colors, labels, hidden elements and every user field.
@@ -11375,6 +11426,7 @@ makeFromDOT reads it back. Offered as a download.
 - `filename`: file to write
 - `clusters`: name of the node field that groups nodes into cluster subgraphs, e.g. "louvain_class"
 - `layout`: false leaves positions out so Graphviz lays the graph out itself
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportDOT("graph.dot", clusters="louvain_class")
 
@@ -11389,23 +11441,25 @@ download.
 
 - `filename`: the name to save under (default "graph.xlsx")
 
-### `exportGDF(filename)`
+### `exportGDF(filename, bom=False)`
 
 Write the graph to a GDF file (offered as a download in the browser).
 
 **Arguments**
 
 - `filename`: file to write
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportGEXF(filename='graph.gexf')`
+### `exportGEXF(filename='graph.gexf', bom=False)`
 
 Write the graph as GEXF 1.3 for Gephi (offered as a download).
 
 **Arguments**
 
 - `filename`: file to write
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportGML(filename)`
+### `exportGML(filename, bom=False)`
 
 Write the graph as GML (networkx, igraph, yEd, Cytoscape and Gephi read
 it): fields, positions, colors and sizes. Offered as a download.
@@ -11413,16 +11467,18 @@ it): fields, positions, colors and sizes. Offered as a download.
 **Arguments**
 
 - `filename`: file to write
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportGraphML(filename)`
+### `exportGraphML(filename, bom=False)`
 
 Write the graph as GraphML (offered as a download in the browser).
 
 **Arguments**
 
 - `filename`: file to write
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportMermaid(filename='graph.mmd', direction='LR', clusters='cluster')`
+### `exportMermaid(filename='graph.mmd', direction='LR', clusters='cluster', bom=False)`
 
 Write the graph as a Mermaid flowchart, to paste into Markdown
 (GitHub, GitLab, Notion, Obsidian) or the Mermaid live editor: node
@@ -11436,10 +11492,11 @@ elements are left out. Offered as a download.
 - `filename`: file to write
 - `direction`: flow direction: "TB", "BT", "LR" or "RL"
 - `clusters`: name of the node field that groups nodes into subgraphs
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportMermaid("graph.mmd")
 
-### `exportNNF(filename='graph.nnf', network='graph')`
+### `exportNNF(filename='graph.nnf', network='graph', bom=False)`
 
 Writes the graph as Cytoscape's nested network format: each edge in its
 network with its interaction. Offered as a download.
@@ -11448,8 +11505,9 @@ network with its interaction. Offered as a download.
 
 - `filename`: the name to save under (default "graph.nnf")
 - `network`: the network name for unconnected nodes and for edges with no `network` field value (default "graph")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportPajek(filename=None, partitions=None, vectors=None)`
+### `exportPajek(filename=None, partitions=None, vectors=None, bom=False)`
 
 Write the graph for Pajek: vertices with labels and positions,
 directed edges as *Arcs and undirected ones as *Edges with their
@@ -11460,11 +11518,12 @@ weights (and time ranges). Offered as a download.
 - `filename`: file to write (default: graph.net, or graph.paj when partitions or vectors are given); a name ending in .zip writes a zip of Pajek files (as exportPajekZip)
 - `partitions`: node fields (one, or a list) to write as Pajek partitions; giving any makes a Pajek project (.paj). A text field is numbered 1, 2, ... in sorted order
 - `vectors`: number node fields (one, or a list) to write as Pajek vectors in the project
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportPajek("graph.net")
 Example: exportPajek("g.paj", partitions=[cluster], vectors=pagerank)
 
-### `exportPajekZip(filename='graph.zip', partitions=None, vectors=None, clusters=None, permutations=None)`
+### `exportPajekZip(filename='graph.zip', partitions=None, vectors=None, clusters=None, permutations=None, bom=False)`
 
 Writes a zip of Pajek files: the network (graph.net), a project with
 everything in it (graph.paj, which Pajek opens in one go), and a file
@@ -11481,10 +11540,11 @@ instead. Offered as a download.
 - `vectors`: node field(s) to write as vectors (.vec)
 - `clusters`: true/false node field(s) to write as clusters (.cls)
 - `permutations`: node field(s) to write as permutations (.per)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportPajekZip("g.zip", partitions=[dept], vectors=pagerank)
 
-### `exportPartition(field, filename=None)`
+### `exportPartition(field, filename=None, bom=False)`
 
 Write a node field as a Pajek partition, in the vertex order
 exportPajek uses. A text field is numbered 1, 2, ... in sorted order;
@@ -11494,10 +11554,11 @@ no value is 0. Offered as a download.
 
 - `field`: the node field to write (a field or its name)
 - `filename`: file to write (default: the field's name + .clu)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportPartition(cluster)
 
-### `exportPermutation(field, filename=None)`
+### `exportPermutation(field, filename=None, bom=False)`
 
 Writes a Pajek permutation: each vertex's place, 1 to n, when the nodes
 are sorted by a field (smallest first), in the vertex order exportPajek
@@ -11507,6 +11568,7 @@ uses. readPermutation reads it back. Offered as a download.
 
 - `field`: the node field to sort by
 - `filename`: the name to save under (default: the field's name plus ".per", e.g. degree.per)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportPermutation(degree)
 
@@ -11525,7 +11587,7 @@ match. Offered as a download.
 
 Example: exportProject("study.zip", files=["edges.csv", "helpers.py"])
 
-### `exportRDF(filename='graph.nt')`
+### `exportRDF(filename='graph.nt', bom=False)`
 
 Writes the graph as RDF N-Triples (also valid Turtle): each node is a
 resource (its `uri` field, or urn:guess:node:<name>) with an rdfs:label
@@ -11536,8 +11598,9 @@ makeFromRDF reads it back. Offered as a download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.nt"; "graph.ttl" works too)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportSIF(filename='graph.sif')`
+### `exportSIF(filename='graph.sif', bom=False)`
 
 Writes the graph as Cytoscape's SIF: one line per edge (source,
 interaction, target; the interaction from the edge field `interaction`,
@@ -11547,8 +11610,9 @@ its own. Names only: no fields or positions. Offered as a download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.sif")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportTGF(filename='graph.tgf')`
+### `exportTGF(filename='graph.tgf', bom=False)`
 
 Writes the graph as Trivial Graph Format (yEd): node names and labels,
 then edges with their labels. makeFromTGF reads it back (as directed
@@ -11557,8 +11621,9 @@ edges). Offered as a download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.tgf")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportTikZ(filename='graph.tex', width=8)`
+### `exportTikZ(filename='graph.tex', width=8, bom=False)`
 
 Write the graph as a TikZ picture for LaTeX, from the node and
 edge fields: positions, sizes, shapes,
@@ -11573,10 +11638,11 @@ Offered as a download.
 
 - `filename`: file to write
 - `width`: width of the picture in cm
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportTikZ("fig.tex")
 
-### `exportTLP(filename='graph.tlp')`
+### `exportTLP(filename='graph.tlp', bom=False)`
 
 Writes the graph as a Tulip TLP file: labels, positions, colors, sizes
 and every user field as properties. Tulip edges are directed, so an
@@ -11585,8 +11651,9 @@ undirected edge is written both ways. Offered as a download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.tlp")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportVector(field, filename=None)`
+### `exportVector(field, filename=None, bom=False)`
 
 Write a number node field as a Pajek vector, in the vertex order
 exportPajek uses. Offered as a download.
@@ -11595,10 +11662,11 @@ exportPajek uses. Offered as a download.
 
 - `field`: the number node field to write (a field or its name)
 - `filename`: file to write (default: the field's name + .vec)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportVector(pagerank)
 
-### `exportVNA(filename='graph.vna')`
+### `exportVNA(filename='graph.vna', bom=False)`
 
 Writes the graph as NetDraw VNA: node fields, positions, colors, sizes,
 labels and hidden nodes, and ties with their weight and text fields
@@ -11609,8 +11677,9 @@ Offered as a download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.vna")
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
-### `exportXGMML(filename='graph.xgmml')`
+### `exportXGMML(filename='graph.xgmml', bom=False)`
 
 Writes the graph as XGMML (Cytoscape): names, labels, every user field,
 positions, sizes, shapes, colors and edge widths. makeFromXGMML reads it
@@ -11619,6 +11688,7 @@ back. Offered as a download.
 **Arguments**
 
 - `filename`: the name to save under (default "graph.xgmml"); its stem also becomes the graph's title
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 ### `exposureClasses(treated, share=0)`
 
@@ -12048,7 +12118,7 @@ sketch of a coarsened graph, and the pieces are packed side by side.
 - `iterations`: most steps at each level (default 500); it stops sooner once nodes settle
 - `multilevel`: false lays out the whole graph at once from the pivot-MDS sketch (slower on large graphs)
 - `stress`: above 0 also pulls nodes toward distances in hops from 100 spread-out nodes, evening out edge lengths (try 1)
-- `preventOverlap`: true (default) ends with a pass that pushes overlapping nodes apart (ForceAtlas2's adjust sizes)
+- `preventOverlap`: true (default) ends with a pass that pushes overlapping nodes apart (ForceAtlas2's adjust sizes), then nudges any still overlapping (Noverlap)
 - `dissuadeHubs`: true pulls hubs less toward their neighbors, so they go to the periphery (authorities central)
 - `edgeWeightInfluence`: 0 ignores weights, 1 (default) uses them, more than 1 exaggerates them
 - `gravitySources`: nodes that act as extra centers of gravity: every node is pulled toward the nearest of them (in hops) instead of the center (MultiGravity ForceAtlas2)
@@ -13398,6 +13468,8 @@ Example: makeFromDIMACS("flow.dimacs")
 ### `makeFromDL(filename)`
 
 Replace the current graph with a UCINET DL file (fullmatrix, edgelist1, nodelist1).
+Ties are directed, unless every tie has its reverse with the same weight
+(a symmetric network): then one undirected edge per pair.
 
 **Arguments**
 
@@ -13907,7 +13979,8 @@ makeFromTimeSeries("runs.csv", day="run", beep="step", method="lasso")
 ### `makeFromTLP(filename, id=None)`
 
 Replace the current graph with a Tulip TLP
-file: its nodes and (directed) edges, labels, positions, colors and sizes
+file: its nodes and edges (directed, except those exportTLP marked
+undirected; node names too, from exportTLP's "name" property), labels, positions, colors and sizes
 (viewLabel, viewLayout, viewColor, viewSize), its other properties as
 fields, and each node's subgraph (cluster) in the node field `subgraph`.
 
@@ -13939,8 +14012,9 @@ Example: makeFromTwoMode("paper-authors.csv", "paper", "author")
 
 Replace the current graph with a NetDraw VNA
 file: node attributes become node fields, each relation column of the
-ties an edge field (ties are directed; a row with every relation 0 is no
-tie), and the node and tie properties (x, y, color, size, shortlabel,
+ties an edge field (ties are directed, unless every tie has its reverse
+with the same values: then one undirected edge per pair; a row with every
+relation 0 is no tie), and the node and tie properties (x, y, color, size, shortlabel,
 active) set positions, colors, sizes, labels and what's visible.
 
 **Arguments**
@@ -15427,8 +15501,8 @@ backbone used to map co-citation and co-word networks: an edge is kept
 only if no path of at most q edges joins its ends more closely. Each
 edge gets a true/false field; showOnly(in_pathfinder) shows the backbone.
 Returns the kept edges. The default (r = infinity, any number of steps,
-undirected) is fast on any size; other settings compare all paths and
-handle up to 1000 nodes.
+undirected) is a spanning-tree pass; other settings search paths from
+every edge's tail (Dijkstra, or q rounds over the edges).
 
 **Arguments**
 
@@ -16709,7 +16783,7 @@ Example: saomTest(s, transTrip + cycle3)
 saomTest(s, time=true)
 ```
 
-### `saveRuns(runs, filename)`
+### `saveRuns(runs, filename, bom=False)`
 
 Writes simulation runs as a time-series table, one row per step
 of each run: columns run, step and one per node (its name), the
@@ -16723,6 +16797,7 @@ sorted order, which it prints.
 
 - `runs`: a history (from voter, ising, degroot, simulateStates, schelling) or a spread result, or a list of them
 - `filename`: the CSV file to write
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: saveRuns([ising(0.3, seed=s, show=false) for s in range(10)], "spins.csv")
 
@@ -17466,8 +17541,9 @@ spectralLayout() places the nodes by the eigenvectors of the
 normalized Laplacian with the smallest non-zero eigenvalues (Hall 1970;
 Pajek's Layout/EigenValues): connected nodes land close and clusters
 separate, with no randomness. Each component is laid out on its own,
-then they are packed (binPackLayout). Exact eigenvectors: up to a few
-thousand nodes.
+then they are packed (binPackLayout). Components up to 1,500 nodes get
+exact eigenvectors; bigger ones Koren's power iteration (2003), which
+works from the edges alone.
 
 ### `spectrum(matrix='laplacian', weight=None, vectors=False, k=None)`
 
@@ -18350,7 +18426,7 @@ Start recording every successful command (save with stopLog()).
 
 redo() re-applies the last command undone with undo().
 
-### `saveHistory(filename='history.py')`
+### `saveHistory(filename='history.py', bom=False)`
 
 Download every command run this session as a script. Each cell
 starts with a `# %%` line: opening the file in GUESS runs it as those
@@ -18359,6 +18435,7 @@ cells again (execfile runs it as one script).
 **Arguments**
 
 - `filename`: name of the script file
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: saveHistory("work.py")
 
@@ -19812,7 +19889,7 @@ lubness        share of pairs with a least upper bound: a common
 ```
 
 Undirected edges count both ways. Returns a dict (None where a score
-has nothing to measure). Up to 1000 nodes.
+has nothing to measure). Up to 2000 nodes.
 
 ### `lambdaSets(k=2, name='lambda_class')`
 
@@ -20949,7 +21026,7 @@ scores it.
 
 Example: dendrogramScore("tsd")
 
-### `dhLayout(seed=0)`
+### `dhLayout(seed=0, warm=False)`
 
 The Davidson-Harel layout: simulated annealing that spreads nodes evenly
 and avoids edge crossings and nodes on edges. Slow but tidy: for figures
@@ -20958,6 +21035,7 @@ of up to a few hundred nodes (refuses above 2,000).
 **Arguments**
 
 - `seed`: any number repeats the layout; None varies it
+- `warm`: true skips the annealing and only fine-tunes the current positions: about 3x faster, a polish for a force layout (e.g. forceAtlasGLayout(), then dhLayout(warm=true))
 
 ### `dominatorTree(root, name='idom')`
 
@@ -21346,14 +21424,22 @@ Example: walktrapClusters(8)
 
 ## Graphviz layouts: dot, neato, sfdp, fdp, circo, twopi, osage; overlap removal
 
-### `circoLayout(mindist=0.5)`
+### `circoLayout(mindist=0.5, leafRows=1, root=None, oneBlock=False)`
 
 Puts the biconnected parts of the graph on circles, chained together:
-shows rings and cycles (pathways, loops).
+shows rings and cycles (pathways, loops). Each circle is ordered to cut
+edge crossings. GUESS's own version of Graphviz's circo: it runs without
+Graphviz and on thousands of nodes; graphvizLayout("circo") runs
+Graphviz's.
 
 **Arguments**
 
 - `mindist`: space between neighbors on a circle, in inches (0.5: edges about as long as frLayout's; Graphviz's own default, 1, spreads the drawing about twice as wide)
+- `leafRows`: rows for a node's leaves (neighbours tied to nothing else): 1 puts them all on one arc, as circo does; 2 or 3 stagger big fans of leaves over that many rows, for tighter fans
+- `root`: a node: the circle holding it goes in the middle (default: the biggest circle)
+- `oneBlock`: true puts every node on one circle, ordered to cut crossings, instead of one circle per biconnected part
+
+Example: circoLayout(leafRows=2)
 
 ### `dotLayout(rankdir='TB', clusters=None, nodesep=0.25, ranksep=0.5, route=True)`
 
@@ -21415,6 +21501,10 @@ nodes).
   "voronoi", "compress")
   ```
 
+Over 1000 nodes, mode "major" with model "shortpath" runs GUESS's sparse
+stress (pivots plus sampled pairs: seconds where Graphviz takes minutes)
+unless a node is pinned.
+
 ### `osageLayout(clusters)`
 
 Packs each value's nodes into a rectangle and packs the rectangles
@@ -21429,7 +21519,9 @@ Example: osageLayout(dept)
 ### `prismLayout(method='prism', sep=4)`
 
 Moves nodes apart until none overlap, keeping the shape of the current
-layout (Graphviz's PRISM). Works after any layout.
+layout. Works after any layout. "prism" is GUESS's own version of
+Graphviz's PRISM (no Graphviz needed; seconds on 10,000 nodes); the
+other methods run Graphviz's.
 
 **Arguments**
 
@@ -21468,13 +21560,21 @@ tens of thousands of nodes) with good global structure.
   ```
 - `K`: ideal edge length in inches (default: Graphviz's)
 
-### `twopiLayout(root=None)`
+### `twopiLayout(root=None, ranksep=1)`
 
-Places nodes on rings by their distance from a root (Graphviz's twopi).
+Places nodes on rings by their distance from a root, each node's
+subtree in its own wedge. Like Graphviz's twopi, but GUESS's own (no
+Graphviz needed): each ring is only as big as its nodes need, so the
+rings stay circles without nodes overlapping; graphvizLayout("twopi")
+runs Graphviz's.
+
+Edges whose weight is 0 are left out of the rings (as in twopi); a
+piece of the graph they split off is drawn on its own.
 
 **Arguments**
 
-- `root`: the center node, a node or its name (default: chosen by Graphviz)
+- `root`: the center node, a node or its name, or a list with one node for each separate piece of the graph (default: the middle of a longest path)
+- `ranksep`: least gap between rings, in inches (default 1); a list gives the gap ring by ring, e.g. [1, 2, 0.5], the last one repeating outward
 
 Example: twopiLayout(v1)
 
@@ -21492,6 +21592,11 @@ positions where the algorithm supports it.
 - `spacing`: the space between nodes (default: ELK's)
 - `route`: false keeps edges straight (only layered routes them)
 - `options`: a dict of any other ELK options, e.g. {"layered.spacing.nodeNodeBetweenLayers": 80} (the "elk." prefix is added)
+
+Over 300 nodes, "stress", "force" and "radial" run GUESS's own sparse
+stress (as neatoLayout), forceAtlasGLayout and twopiLayout instead:
+ELK's take minutes there.
+Pinned nodes, or options=, keep ELK's own.
 
 Example: elkLayout("layered", direction="RIGHT")
 
@@ -22118,6 +22223,27 @@ nodes it links to (Gephi's Dual Circle Layout).
 - `count`: how many nodes go on the inner circle (default: the square root of the number of nodes)
 - `field`: the node field that picks the inner nodes
 
+### `groupInABoxLayout(field, *finer, inner='stress', padding=10, outlines=True)`
+
+Give each value of a field (a community, a department) its own box
+and lay its nodes out inside it (Group-in-a-Box, Rodrigues et al.
+2011). The boxes form a squarified treemap, each with an area
+proportional to its group's size, ordered so that groups sharing many
+edges sit next to each other. Nodes without a value get a box of their
+own. More fields nest: groupInABoxLayout(louvain_level1, louvain_level2)
+splits each coarse group's box into boxes for its finer groups (the
+levels of louvainLevels(), or of a hierarchical clustering cut at a few
+counts). Any later layout removes the drawn, labeled boxes.
+
+**Arguments**
+
+- `field`: the node field whose values are the groups, e.g. louvain_class
+- `inner`: how each innermost group is laid out: "stress" (its own edges), "circle", or "keep" (the current layout's shape, fitted to the box)
+- `padding`: the gap between boxes, and between a box and its nodes
+- `outlines`: false leaves out the drawn, labeled boxes
+
+Example: groupInABoxLayout(louvain_class)
+
 ### `hairballLayout(neighbors=True, logX=False, logY=False, width=1000, height=1000)`
 
 Draw a Hairball Buster plot (node-neighbor
@@ -22349,7 +22475,7 @@ all.
 **Arguments**
 
 - `seq`: the nodes (or edges), or a query as a string, encircle("dept == 'dept3'", "blob"), for a live shape: its nodes are whatever the query matches as the graph changes
-- `shape`: "ellipse" (the default), turned to fit; "box"; "roundbox", a box with rounded corners; "hull", the convex hull; "blob", a soft outline hugging the nodes (metaballs); "bubble", a Bubble Set (Collins et al. 2009): one outline that winds around the nodes not in the group, so it doesn't take them in
+- `shape`: "ellipse" (the default), turned to fit; "box"; "roundbox", a box with rounded corners; "hull", the convex hull; "blob", a soft outline hugging the nodes (metaballs); "bubble", a Bubble Set (Collins et al. 2009): one outline that winds around the nodes not in the group, so it doesn't take them in; "map", a country on a map (GMap, Gansner et al. 2010): the part of the plane nearer its nodes than any other node, out to about the layout's spacing (plus padding), so neighbouring groups share borders; "line", a LineSet (Alper et al. 2011): a smooth band threaded through the nodes in a short route, padding wide on each side (groups may overlap)
 - `color`: the fill color (default: each group gets its own light color)
 
 ### `encircleBy(field, shape='ellipse', smallest=2, **look)`
@@ -23709,7 +23835,7 @@ Example: writeToNeo4j([pagerank, louvain])
 
 ## Standalone web pages (exportHTML)
 
-### `exportEmbed(filename='graph.json', title=None, hidden=False, fields=True, states=None, sliders=None, script=True)`
+### `exportEmbed(filename='graph.json', title=None, hidden=False, fields=True, states=None, sliders=None, script=True, bom=False)`
 
 Writes the graph for embedding in your own web page: the data as JSON
 and, next to it, guess-view.js. The element does everything
@@ -23724,6 +23850,7 @@ exportHTML's page does, and several can share a page.
 - `states`: a list of states saved with saveState, e.g. [1999, 2000], or true for every saved state: adds a player that animates between them (positions, sizes, colors and which elements are visible)
 - `sliders`: a list of number fields, e.g. ["degree", "weight"]: adds a slider per field that hides nodes or edges below it
 - `script`: false skips writing guess-view.js, when you already have it
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 In the page:
 
@@ -23740,7 +23867,7 @@ the node's name, label and fields, or is null).
 
 Example: exportEmbed("graph.json")
 
-### `exportHTML(filename='graph.html', title=None, hidden=False, fields=True, states=None, sliders=None)`
+### `exportHTML(filename='graph.html', title=None, hidden=False, fields=True, states=None, sliders=None, bom=False)`
 
 Writes the graph as one self-contained web page: open it in any browser, from disk or a web server, with nothing
 else to install. It shows the graph as drawn here (colors, sizes,
@@ -23756,6 +23883,7 @@ and click a legend entry to hide or show that color.
 - `fields`: false leaves the data fields out (a smaller, more private page)
 - `states`: a list of states saved with saveState, e.g. [1999, 2000], or true for every saved state: adds a player that animates between them (positions, sizes, colors and which elements are visible)
 - `sliders`: a list of number fields, e.g. ["degree", "weight"]: adds a slider per field that hides nodes or edges below it
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportHTML("graph.html", sliders=["degree"])
 
@@ -23799,7 +23927,7 @@ disconnectAssistant() disconnects the AI assistant (see connectAssistant).
 
 ## Cytoscape formats: SIF, NNF, Cytoscape.js JSON, CX/CX2, XGMML, .cys sessions
 
-### `exportCYJS(filename='graph.cyjs')`
+### `exportCYJS(filename='graph.cyjs', bom=False)`
 
 Write the graph as Cytoscape.js JSON, which Cytoscape (File → Import
 → Network from File) and Cytoscape.js read: every field as data,
@@ -23809,6 +23937,7 @@ width, height, shape) for a style to map.
 **Arguments**
 
 - `filename`: the file to write
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 ### `makeFromCX(filename, directed=True, id=None)`
 
@@ -24016,7 +24145,7 @@ Example: makeFromSBML("model.xml")
 
 ## Import and export: Excel, RDF, Bluesky, JSON, KML, shapefiles, standalone HTML
 
-### `exportJSON(filename='graph.json', format='graphology')`
+### `exportJSON(filename='graph.json', format='graphology', bom=False)`
 
 Write the graph for sigma.js and graphology (graph.import(data)):
 nodes with label, x, y, size, color and every data field, edges with
@@ -24027,10 +24156,11 @@ Offered as a download.
 
 - `filename`: file to write
 - `format`: "graphology", or "sigma" for the older sigma.js JSON ({nodes: [{id, label, x, y, size, color, attributes}], edges: [...]}) that Gephi's JSON Exporter makes
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportJSON("graph.json")
 
-### `exportKML(filename='graph.kml', lat=None, lon=None)`
+### `exportKML(filename='graph.kml', lat=None, lon=None, bom=False)`
 
 Write the graph for Google Earth and other maps: each node with
 coordinates a placemark (its color, label and fields), each edge
@@ -24042,6 +24172,7 @@ download.
 - `filename`: file to write
 - `lat`: node field holding latitude (default: found by name, latitude or lat)
 - `lon`: node field holding longitude (default: found by name, longitude, lon or lng)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 Example: exportKML("x.kml", lat="y", lon="x")
 
@@ -24965,7 +25096,7 @@ View(name) puts one of GUESS's own views inside a panel or tab: "table"
 
 ## Sessions and apps
 
-### `exportApp(filename='app.guess', script=None)`
+### `exportApp(filename='app.guess', script=None, bom=False)`
 
 Saves a session that opens as an app: with ?app=1 the console is hidden
 and a script runs on load, e.g. to dock panels and set graphevents
@@ -24975,6 +25106,7 @@ handlers.
 
 - `filename`: the file to write (default app.guess)
 - `script`: the code to run on load: Gython source, or the name of a .py file (default: none)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 ### `makeFromSession(filename)`
 
@@ -24984,7 +25116,7 @@ Loads a .guess session file, replacing the current graph.
 
 - `filename`: the .guess file to read
 
-### `saveSession(filename='session.guess')`
+### `saveSession(filename='session.guess', bom=False)`
 
 Saves the graph, fields, states, hulls, legends and view to a .guess
 file (downloaded by the browser), with the console's cells, notes and
@@ -24994,6 +25126,7 @@ variables are not saved.
 **Arguments**
 
 - `filename`: the file to write (default session.guess)
+- `bom`: true starts the file with a UTF-8 byte-order mark (Excel needs one to read accented or non-Latin text; default false)
 
 ## Checking an install (selfCheck)
 
@@ -25639,6 +25772,24 @@ dept >> hull('blob', connect=true)
 encircle(dept == 'dept1', 'bubble')
 ```
 
+**Groups as countries on a map**
+
+```python
+encircleBy(dept, 'map')
+```
+
+**A line through each group**
+
+```python
+encircle(dept == 'dept1', 'line')
+```
+
+**Tied groups in different colors**
+
+```python
+colorize(dept, adjacent=true)
+```
+
 **Ask an AI for code**
 
 ```python
@@ -25840,6 +25991,12 @@ g.edges.visible = false
 
 ```python
 circlePackLayout(dept)
+```
+
+**A box per group**
+
+```python
+groupInABoxLayout(dept)
 ```
 
 **Layers in 3D-style planes**
