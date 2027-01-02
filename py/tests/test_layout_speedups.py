@@ -221,3 +221,19 @@ def test_our_prism_and_sparse_neato_run_without_graphviz():
         assert all('overlap="true"' in t or "overlap=true" in t for t in seen) and s.ns["st_"]["overlaps"] == 0
     finally:
         gv._RUNNER[0] = keep
+
+
+def test_big_elk_stress_and_force_are_guess_own():
+    import guess.elk as elk
+    from tests.test_small_batch import _s
+    s = _s()
+    keep = elk._RUNNER[0]
+    elk._RUNNER[0] = None                              # no ELK needed above ELK_OWN nodes
+    try:
+        for alg in ("stress", "force", "radial"):
+            assert s.run(f"makeBarabasiAlbert({elk.ELK_OWN + 50}, 2, seed=1)\nelkLayout('{alg}')\nst_ = layoutStats()"), s.rec.of("error")
+            assert s.ns["st_"]["overlaps"] == 0
+            assert any("instead of ELK" in str(r) for r in s.rec.of("text"))
+        assert not s.run("g.nodes[0].fixed = true\nelkLayout('stress')")     # pinned: ELK's own, which needs ELK
+    finally:
+        elk._RUNNER[0] = keep

@@ -13006,6 +13006,11 @@ positions where the algorithm supports it.
 - `route`: false keeps edges straight (only layered routes them)
 - `options`: a dict of any other ELK options, e.g. {"layered.spacing.nodeNodeBetweenLayers": 80} (the "elk." prefix is added)
 
+Over 300 nodes, "stress", "force" and "radial" run GUESS's own sparse
+stress (as neatoLayout), forceAtlasGLayout and twopiLayout instead:
+ELK's take minutes there.
+Pinned nodes, or options=, keep ELK's own.
+
 Example: elkLayout("layered", direction="RIGHT")
 
 ## Cola layout (WebCola): constrained stress layout, no overlaps, flow

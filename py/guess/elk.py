@@ -19,6 +19,7 @@ _DIRECTIONS = ("RIGHT", "LEFT", "DOWN", "UP")
 REGISTER = ("layered", "stress", "mrtree", "radial", "force", "disco",
             "sporeOverlap", "sporeCompaction", "rectpacking")
 
+ELK_OWN = 300         # above this, elkLayout's stress and force are GUESS's own (ELK's take minutes)
 _RUNNER = [None]          # set by tests / tools: fn(json text) -> json text
 
 
@@ -119,6 +120,11 @@ def install(session):
                        {"layered.spacing.nodeNodeBetweenLayers": 80} (the
                        "elk." prefix is added)
 
+        Over 300 nodes, "stress", "force" and "radial" run GUESS's own sparse
+        stress (as neatoLayout), forceAtlasGLayout and twopiLayout instead:
+        ELK's take minutes there.
+        Pinned nodes, or options=, keep ELK's own.
+
         Example: elkLayout("layered", direction="RIGHT")"""
         if algorithm not in ALGORITHMS:
             raise GuessError(f"elkLayout: unknown algorithm {algorithm!r}; one of {', '.join(ALGORITHMS)}")
@@ -136,10 +142,21 @@ def install(session):
                 opts.setdefault("layered.spacing.nodeNodeBetweenLayers", float(spacing))
         if algorithm == "layered" and not route:
             opts.setdefault("edgeRouting", "POLYLINE")
-        run = need()
         s = lay.snap()
         if s.n == 0:
             return
+        if algorithm in ("stress", "force", "radial") and s.n > ELK_OWN and not options and not s.fixed.any():
+            # ELK's stress is all-pairs and its force all-pairs per step; its radial widens each ring in
+            # small steps, checking every pair on it each time: minutes here
+            if algorithm == "stress":
+                print(f"note: {s.n} nodes: GUESS's sparse stress instead of ELK's (as neatoLayout)")
+                return session._sparse_stress_layout(s)
+            if algorithm == "radial":
+                print(f"note: {s.n} nodes: twopiLayout() instead of ELK's radial layout")
+                return session.ns["twopiLayout"]()
+            print(f"note: {s.n} nodes: forceAtlasGLayout() instead of ELK's force layout")
+            return session.ns["forceAtlasGLayout"]()
+        run = need()
         g = session.graph
         edges = [e for e in g._edges_list() if e._n1._id in s.index and e._n2._id in s.index]
         text = json.dumps({"graph": build_graph(s, edges, algorithm, opts), "layoutOptions": {}})

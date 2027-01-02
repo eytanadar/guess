@@ -495,6 +495,42 @@ def install(session):
         run_layout("dot", {"rankdir": rd, "nodesep": nodesep, "ranksep": ranksep, "splines": "true"},
                    clusters=cluster_arg(clusters), route=bool(route))
 
+    def sparse_neato(s, lf=None, overlap="prism"):
+        """GUESS's sparse stress on snapshot s (each piece, packed), then our PRISM unless
+        overlap is "true". lf: an edge field of preferred lengths."""
+        from .circolayout import pieces
+        from .layouts import _binpack_positions
+        from .sparsestress import sparse_stress
+        lens = np.ones(len(s.pairs))
+        if lf is not None:
+            by = {}
+            for e in g()._edges_list():
+                v = lf.get(e)
+                if isinstance(v, (int, float)) and v > 0 and e._n1._id in s.index and e._n2._id in s.index:
+                    by[(s.index[e._n1._id], s.index[e._n2._id])] = float(v)
+                    by[(s.index[e._n2._id], s.index[e._n1._id])] = float(v)
+            lens = np.array([by.get((int(a), int(b)), 1.0) for a, b in s.pairs])
+            lens /= np.median(lens)
+        lens *= 72 / PT                              # neato's default edge: an inch
+        P = s.pos + s.size / 2
+        local = np.full(s.n, -1, np.intp)
+        for comp in pieces(s.n, s.pairs):
+            c = np.asarray(comp, np.intp)
+            local[c] = np.arange(len(c))
+            inside = (local[s.pairs[:, 0]] >= 0) & (local[s.pairs[:, 1]] >= 0)
+            pr = local[s.pairs[inside]]
+            P[c] = sparse_stress(len(c), pr[:, 0], pr[:, 1], lens[inside]) if len(c) > 1 else 0.0
+            local[c] = -1
+        P -= s.size / 2
+        if str(overlap).lower() != "true":
+            P = prism_pass(s, P)
+        keep, s.pos = s.pos, P
+        P = _binpack_positions(s, False)
+        s.pos = keep
+        lay.apply(s, P)
+
+    session._sparse_stress_layout = sparse_neato
+
     @cmd
     def neatoLayout(mode="major", model="shortpath", field=None, overlap="prism"):
         """Places nodes so their distances on screen follow their distances in the
@@ -519,37 +555,7 @@ def install(session):
         s = lay.snap()
         if (s.n > NEATO_SPARSE and str(mode).lower() == "major" and str(model).lower() == "shortpath"
                 and not s.fixed.any() and str(overlap).lower() in ("prism", "true", "false")):
-            from .circolayout import pieces
-            from .layouts import _binpack_positions
-            from .sparsestress import sparse_stress
-            lens = np.ones(len(s.pairs))
-            if lf is not None:
-                by = {}
-                for e in g()._edges_list():
-                    v = lf.get(e)
-                    if isinstance(v, (int, float)) and v > 0 and e._n1._id in s.index and e._n2._id in s.index:
-                        by[(s.index[e._n1._id], s.index[e._n2._id])] = float(v)
-                        by[(s.index[e._n2._id], s.index[e._n1._id])] = float(v)
-                lens = np.array([by.get((int(a), int(b)), 1.0) for a, b in s.pairs])
-                lens /= np.median(lens)
-            lens *= 72 / PT                              # neato's default edge: an inch
-            P = s.pos + s.size / 2
-            local = np.full(s.n, -1, np.intp)
-            for comp in pieces(s.n, s.pairs):
-                c = np.asarray(comp, np.intp)
-                local[c] = np.arange(len(c))
-                inside = (local[s.pairs[:, 0]] >= 0) & (local[s.pairs[:, 1]] >= 0)
-                pr = local[s.pairs[inside]]
-                P[c] = sparse_stress(len(c), pr[:, 0], pr[:, 1], lens[inside]) if len(c) > 1 else 0.0
-                local[c] = -1
-            P -= s.size / 2
-            if str(overlap).lower() != "true":
-                P = prism_pass(s, P)
-            keep, s.pos = s.pos, P
-            P = _binpack_positions(s, False)
-            s.pos = keep
-            lay.apply(s, P)
-            return
+            return sparse_neato(s, lf, overlap)
         run_layout("neato", {"mode": mode, "model": model, "overlap": overlap, "sep": "+4"}, len_field=lf)
 
     @cmd
