@@ -401,22 +401,22 @@ def install(session):
     session.ns["__gchan__"] = gchan
 
 
-# what field /> channel sets back to the default, per kind of element
+# what field >/> channel sets back to the default, per kind of element
 RESET = {"color": ("color",), "shape": ("style",), "labelsize": ("labelsize",), "label": ("label", "labelvisible"),
          "border": ("strokecolor",), "linestyle": ("linestyle",), "edgemark": ("edgemark",),
          **{z: (z,) for z in ZOOM_LIMITS}}
 
 
 def reset(session, a, ch):
-    """``field /> channel``: undo ``field >> channel``. The channel goes back to its default on
+    """``field >/> channel``: undo ``field >> channel``. The channel goes back to its default on
     the field's elements, the field no longer counts as driving it, and its legends go;
-    ``/> hull`` removes the field's shapes and ``/> bundle`` straightens the edges."""
+    ``>/> hull`` removes the field's shapes and ``>/> bundle`` straightens the edges."""
     if isinstance(ch, _NotChannel) or ch.name in ("x", "y"):
         raise GuessError(f"{ch.name} has nothing to reset: positions come from a layout")
     if _is_groups(a):
         a = groups_field(session, a)
     from .model import as_field
-    f = as_field(session.graph, a, f"/> {ch.name}")
+    f = as_field(session.graph, a, f">/> {ch.name}")
     g = session.graph
     view = session.view
     if ch.name == "hull":

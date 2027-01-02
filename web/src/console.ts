@@ -2376,13 +2376,16 @@ export const OP_GLYPHS: Record<string, string> = {
   "-": "\u2013", "->": "\u2192", "<-": "\u2190", "<->": "\u2194",
   "+>": "\u2945", "<+": "\u2946", "<+>": "\u2946\u2945",          // add: ⥅ ⥆ ⥆⥅
   "/>": "\u219B", "</": "\u219A", "</>": "\u21AE",                 // remove: ↛ ↚ ↮
+  "&": "\u2229", "|": "\u222A", "~": "\u00AC",                      // intersection, union, complement: ∩ ∪ ¬
+  ">>": "\u21A6", ">/>": "\u21F8",                               // x >> table, dept >> color: ↦; dept >/> color (reset): ⇸
 };
 // the code font draws these itself (ligatures); the rest of the table is drawn by edgeOpSpan
 const FONT_DRAWN = new Set(["-", "->", "<-", "<->"]);
-// longest first; <+ and </ before a number stay a comparison (x <+ 1), as the compiler reads them
+// longest first; <+ and </ before a number stay a comparison (x <+ 1), as the compiler reads them;
+// &=, |= and >>= stay as typed
 const EDGE_OP_RE = new RegExp(Object.keys(OP_GLYPHS).filter((k) => !FONT_DRAWN.has(k))
   .sort((a, b) => b.length - a.length)
-  .map((k) => k.replace(/[+/]/g, "\\$&") + (/[+/]$/.test(k) ? "(?!\\s*\\.?\\d)" : "")).join("|"), "g");
+  .map((k) => k.replace(/[+/|]/g, "\\$&") + (/[+/]$/.test(k) ? "(?!\\s*\\.?\\d)" : /^(&|\||>>)$/.test(k) ? "(?![=&|>])" : "")).join("|"), "g");
 
 function connector(c: string): string {
   return OP_GLYPHS[c] ?? c;

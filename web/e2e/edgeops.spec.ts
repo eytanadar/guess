@@ -46,3 +46,11 @@ test("with ligatures off the edge operators stay plain text", async ({ page }) =
   await expect(page.locator(".console-in .cm-content")).toContainText("</>");
   await expect(page.locator(".console-in .edge-op")).toHaveCount(0);
 });
+
+test("set and pipe operators get glyphs too: & ∩, | ∪, ~ ¬, >> ↦, >/> ⇸ (not &=, |=, >>=)", async ({ page }) => {
+  await boot(page);
+  await run(page, "a_ = (dept == 'dept1') & (freq > 0) | ~(dept == 'dept2')\ndept >> color\ndept >/> color\nk_ = 1\nk_ |= 2");
+  const glyphs = await page.locator(".cell-code").last().locator(".edge-op").evaluateAll((els) => els.map((e) => [e.textContent, (e as HTMLElement).dataset.g]));
+  expect(glyphs).toEqual([["&", "\u2229"], ["|", "\u222A"], ["~", "\u00AC"], [">>", "\u21A6"], [">/>", "\u21F8"]]);
+  await page.locator(".cell-code").last().screenshot({ path: test.info().outputPath("glyphs.png") });
+});

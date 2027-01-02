@@ -1145,11 +1145,15 @@ def install(session):
 
     def gop(op, a, b, _edges=session.ns["__gop__"]):
         from . import channels
-        ch = channels.as_channel(b) if op == "rm_dir" else None
-        if ch is not None:                 # dept /> color: undo dept >> color
+        if op == "reset":                  # dept >/> color: undo dept >> color
+            ch = channels.as_channel(b)
+            if ch is None:
+                raise GuessError(f">/> resets a channel, as in dept >/> color; {b!r} isn't one")
             if isinstance(a, channels.Mapping):
                 a = a.field
             return channels.reset(session, a, ch)
+        if op == "rm_dir" and channels.as_channel(b) is not None:
+            raise GuessError(f"/> removes edges between nodes; to reset a channel use >/>, as in dept >/> {channels.as_channel(b).said}")
         return _edges(op, a, b)
     session.ns["__gop__"] = gop
     session.ns["__gmark__"] = gmark

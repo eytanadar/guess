@@ -4,7 +4,8 @@ Stage 1 (tokens): the Gython infix operators are rewritten into a chained
 ``is`` comparison around a marker name, e.g. ``a->b`` becomes
 ``a is __gop_dir__ is b``. Python's own parser then gives them comparison
 precedence, which is where the original grammar (python.jjt) put them.
-The edge-editing operators +> <+ <+> (add) and /> </ </> (remove) are rewritten the same
+The edge-editing operators +> <+ <+> (add) and /> </ </> (remove), and >/> (reset a channel),
+are rewritten the same
 way (``__gop__('add_dir', a, b)``, ...); ``x <+ 1`` and ``x </ 2`` (a number after) are left alone.
 
 Stage 2 (AST):
@@ -20,7 +21,8 @@ Stage 2 (AST):
   * f-strings               -> ``__gfstr__`` (the same text, remembering the nodes and
     edges in it, so print() can link them)
   * ``a and b``, ``a or b``, ``not a`` used as values -> ``__gbool__`` / ``__gnot__``
-    (on query sets: intersection, union, complement). In the test of an if, while,
+    (on query sets: intersection, union, complement; ``~a`` -> ``__ginv__``, the complement
+    of a set, Python's ~ on anything else). In the test of an if, while,
     conditional expression, assert or comprehension filter they stay plain Python.
   * bare-name statement     -> ``__autocall__(name)`` (``randomLayout`` without parens)
   * top-level expressions   -> ``__display__(value)`` (interactive echo);
@@ -46,6 +48,7 @@ MARKERS = {
     "__gop_rm_dir__": "rm_dir",        # />   (remove what -> finds)
     "__gop_rm_rdir__": "rm_rdir",      # </
     "__gop_rm_bi__": "rm_bi",          # </>
+    "__gop_reset__": "reset",          # >/>  (undo field >> channel)
     "__gop_like__": "like",
     "__gop_roverlaps__": "roverlaps",
     "__gop_rcontains__": "rcontains",
@@ -53,7 +56,7 @@ MARKERS = {
     "__gop_rcontained__": "rcontained",
 }
 _MARKER_FOR = {v: k for k, v in MARKERS.items()}
-EDIT_OPS = {"add_dir", "add_rdir", "add_bi", "rm_dir", "rm_rdir", "rm_bi"}   # they change the graph
+EDIT_OPS = {"add_dir", "add_rdir", "add_bi", "rm_dir", "rm_rdir", "rm_bi", "reset"}   # they change the graph (or its look)
 WORD_OPS = {"like", "roverlaps", "rcontains", "rexact", "rcontained", "roverlap"}
 
 _OPEN = "([{"
@@ -145,6 +148,11 @@ def rewrite_tokens(source):
                 in_def = False
             elif s == "->" and not in_def:
                 edits.append((t.start, t.end, "dir"))
+            elif (s == ">" and nxt is not None and nxt.string == "/" and nxt.start == t.end
+                  and i + 2 < n and toks[i + 2].string == ">" and toks[i + 2].start == nxt.end):
+                edits.append((t.start, toks[i + 2].end, "reset"))  # dept >/> color (before /> would take its tail)
+                i += 3
+                continue
             elif s in "+/" and nxt is not None and nxt.string == ">" and nxt.start == t.end:
                 edits.append((t.start, nxt.end, "add_dir" if s == "+" else "rm_dir"))
                 i += 2
@@ -189,7 +197,8 @@ def rewrite_tokens(source):
 
 
 def edits_graph(source):
-    """Whether source uses an operator that adds or removes edges (+> <+ <+> /> </ </>):
+    """Whether source uses an operator that adds or removes edges (+> <+ <+> /> </ </>) or
+    resets a channel (>/>):
     code run to show what it means (hover, peek) must not run these."""
     out = rewrite_tokens(source)
     return out is not source and any(_MARKER_FOR[op] in out for op in EDIT_OPS)
@@ -623,6 +632,8 @@ class _Transformer(ast.NodeTransformer):
         node.operand = self.visit(node.operand)
         if isinstance(node.op, ast.Not):
             return ast.copy_location(_call("__gnot__", node.operand), node)
+        if isinstance(node.op, ast.Invert):              # ~s: the complement too (numbers: Python's ~)
+            return ast.copy_location(_call("__ginv__", node.operand), node)
         return node
 
     def visit_If(self, node):

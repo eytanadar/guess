@@ -398,9 +398,9 @@ are linked (0.0076).
 Other commands do more interesting things. `dept >> color` gives each
 department its own color, chosen to be as different from each other as
 possible. `freq >> color(blue, red)` colors the edges along a range from
-blue to red by their frequency. `dept /> color` resets it: the colors go back
-to the default and the field's legends go (`freq /> width`, `dept /> hull` and
-`dept /> bundle` likewise).
+blue to red by their frequency. `dept >/> color` resets it: the colors go back
+to the default and the field's legends go (`freq >/> width`, `dept >/> hull` and
+`dept >/> bundle` likewise).
 
 Let's try something a little more interesting:
 
@@ -1044,8 +1044,10 @@ dept != 'dept3'
 freq > freq.avg                  # compare with a statistic
 ```
 
-Sets combine with `&` (intersection) and `|` (union), and with `.difference(...)`.
-`and`, `or` and `not` do the same on sets, a chained comparison is the
+Sets combine with `&` (intersection), `|` (union) and `~` (complement), and
+with `.difference(...)`. With code ligatures on, the editor draws them as
+∩, ∪ and ¬ (the text stays as typed). `and`, `or` and `not` do the same on
+sets, a chained comparison is the
 intersection of its parts, and `in` asks for any of several values:
 
 ```python
@@ -1055,8 +1057,15 @@ intersection of its parts, and `in` asks for any of several values:
 dept in ('dept1', 'dept2')               # the same
 3 < totaldegree <= 6                     # (totaldegree > 3) & (totaldegree <= 6)
 not (dept == 'dept1')                    # every other node
+~(dept == 'dept1')                       # the same
 g.nodes.difference(dept == 'dept1')      # the same
 ```
+
+| typed | shown as | meaning |
+|---|---|---|
+| `a & b` | a ∩ b | in both |
+| `a \| b` | a ∪ b | in either |
+| `~a` | ¬a | every other node (or edge) |
 
 Put each comparison in parentheses when you use `&` or `|`:
 `dept == 'dept1' & totaldegree > 3` means something else, and GUESS says so.
@@ -1134,12 +1143,12 @@ it: `(dept == 'dept3').set(color=orange, size=20)`,
 **Edges between sets.** The edge operators work between nodes and between sets
 of nodes:
 
-| expression | gives |
-|---|---|
-| `a -> b` | edges directed from a to b |
-| `a <- b` | edges directed from b to a |
-| `a <-> b`, `a - b` | edges between a and b (undirected, or either direction) |
-| `a ? b` | any edges between a and b |
+| expression | shown as | gives |
+|---|---|---|
+| `a -> b` | a → b | edges directed from a to b |
+| `a <- b` | a ← b | edges directed from b to a |
+| `a <-> b`, `a - b` | a ↔ b, a – b | edges between a and b (undirected, or either direction) |
+| `a ? b` | a ? b | any edges between a and b |
 
 So `v1 ? g.nodes` is every edge touching v1, and
 `(dept == 'dept1') - (dept == 'dept3')` is every edge between the two
@@ -1162,12 +1171,11 @@ be any set of edges. An edge set on its own next to an edge operator, as in
 **Adding and removing edges with operators.** Put a `+` or a `/` in the arrow
 to add or remove edges:
 
-| expression | does |
-|---|---|
-| `a +> b`, `a <+ b` | adds a directed edge from a to b (from b to a) |
-| `a <+> b` | adds an undirected edge |
-| `a /> b`, `a </ b`, `a </> b` | removes what `a -> b`, `a <- b`, `a <-> b` find |
-| `field /> channel` | resets what `field >> channel` did, e.g. `dept /> color` |
+| expression | shown as | does |
+|---|---|---|
+| `a +> b`, `a <+ b` | a ⥅ b, a ⥆ b | adds a directed edge from a to b (from b to a) |
+| `a <+> b` | a ⥆⥅ b | adds an undirected edge |
+| `a /> b`, `a </ b`, `a </> b` | a ↛ b, a ↚ b, a ↮ b | removes what `a -> b`, `a <- b`, `a <-> b` find |
 
 Between sets they add an edge for every pair (no self-loops) and say how many,
 and they give the new or removed edges, so you can set a field at once or put
@@ -2174,7 +2182,9 @@ removePies()
 ## 7.2 Visualizing fields
 
 The quickest way to see a field is to send it to a visual channel with `>>`,
-the same arrow that shows a value as a table (`louvainClusters() >> table`):
+the same arrow that shows a value as a table (`louvainClusters() >> table`).
+With code ligatures on, the editor draws `>>` as ↦ (`dept ↦ color`), and
+`>/>`, which undoes a channel (`dept >/> color`), as ⇸:
 
 ```python
 dept >> color                           # a distinct color per department
@@ -7123,7 +7133,7 @@ press *Save*; *Cancel* leaves everything as it was.
 | | Arguments left at their defaults (…) | a panel to change, add and remove a command's arguments (section 14) |
 | | Show hidden commands | show the cells for node moves and cluster lassos |
 | | Code font | the font for code: any installed font (*List installed fonts* in Chrome and Edge), or a Google Fonts link such as `https://fonts.googleapis.com/css2?family=Fira+Code`; empty is JetBrains Mono, built in |
-| | Code ligatures | draw `->`, `<->`, `>=`, `!=` as single symbols in fonts that have them, and the edge operators `+>` `<+` `<+>` `/>` `</` `</>` as ⥅ ⥆ ↔ with a plus, ↛ ↚ ↮ (the text stays as typed); on by default |
+| | Code ligatures | draw `->`, `<->`, `>=`, `!=` as single symbols in fonts that have them, the edge operators `+>` `<+` `<+>` `/>` `</` `</>` as ⥅ ⥆ ↔ with a plus, ↛ ↚ ↮, and `&` `\|` `~` `>>` `>/>` as ∩ ∪ ¬ ↦ ⇸ (the text stays as typed); on by default |
 | Assistant → Language model | Provider, Address, Model, Key | the model that helps write Gython (section 2.4) |
 
 What belongs to a graph, such as its background, label font, curved edges
@@ -8359,13 +8369,16 @@ Gython is Python 3 with these additions:
 | `set.field = value` | sets the field on every member |
 | `x.set(field=value, ...)` | sets several fields on a node, edge or set; gives back x |
 | `set.field.avg` (`.sum`, `.min`, `.max`, `.median`) | summaries of the members' values |
-| `a & b`, `a \| b`; `a and b`, `a or b`, `not a` | intersection, union and complement of sets (in an `if` test, `and`/`or`/`not` are plain Python) |
+| `a & b`, `a \| b`, `~a`; `a and b`, `a or b`, `not a` | intersection, union and complement of sets, drawn as ∩ ∪ ¬ in the editor (in an `if` test, `and`/`or`/`not` are plain Python; `~` on a number is Python's) |
 | `print(f"... {node} ...")` | the nodes and edges in an f-string stay linked in the output |
 | `->`, `<-`, `<->`, `-`, `?` | edges between nodes or sets |
+| `a -(freq > 100)- b`, `-(…)->`, `<-(…)-`, `-(…)?` | the same, keeping only the edges that match the query in the middle |
 | `+>`, `<+`, `<+>`; `/>`, `</`, `</>` | add edges between nodes or sets; remove what `->`, `<-`, `<->` find |
 | `Node rcontains x`, `roverlaps`, `rcontained` | range queries |
 | `field['state']` | values in a saved state |
 | `true`, `false` | the same as `True`, `False` |
+| `field >> channel` (`color`, `size`, `width`, `shape`, `label`, `labelsize`, `border`, `linestyle`, `edgemark`, `hull`, `bundle`, `x`, `y`) | shows a field on a visual channel (`dept >> color`, `degree >> size(5, 40)`); `>>` is drawn as ↦ |
+| `field >/> channel` | resets what `field >> channel` did: the default look, and the field's legends go (`dept >/> color`); drawn as ⇸ |
 | `x >> table` (`summary`, `count`, `plain`, `folded`, `list`, `gallery`, or your own function) | shows `x` in that format; after a query it applies to the whole query (`dept == 'd1' >> table`). Otherwise `>>` is Python's shift |
 | `x >> table(docked=true)` | opens the data table with just those nodes or edges |
 | `[degree, pagerank] >> table` | every node, with just those columns (`docked=true` for the data table) |
@@ -8437,7 +8450,11 @@ is. Three exceptions:
 
 `a - b` between node sets is the 2006 edge operator (the edges between
 them, like `a <-> b`), and `a -= b` does the same. For the nodes in `a`
-but not in `b`, use `a.difference(b)` or `a & (not b)`.
+but not in `b`, use `a.difference(b)`, `a & ~b` or `a & (not b)`.
+
+With code ligatures on (Settings), the editor draws the operators as
+symbols: `->` →, `<->` ↔, `+>` ⥅, `/>` ↛, `&` ∩, `\|` ∪, `~` ¬, `>>` ↦, `>/>` ⇸. The
+text stays as typed, so copying code gives plain ASCII.
 
 Things to know if you're coming from the 2006 version (Jython, i.e.
 Python 2):

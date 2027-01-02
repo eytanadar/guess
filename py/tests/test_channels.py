@@ -250,8 +250,8 @@ def test_label_border_linestyle_hull_bundle():
 def test_field_reset_pipe_undoes_a_channel():
     from tests.test_small_batch import _s
     s = _s()
-    code = ("dept >> color\nlegendFor(dept)\ndept /> color\n"
-            "freq >> width\nfreq /> width\ndept >> hull\ndept /> hull\ndept >> size\ndept /> size\n"
+    code = ("dept >> color\nlegendFor(dept)\ndept >/> color\n"
+            "freq >> width\nfreq >/> width\ndept >> hull\ndept >/> hull\ndept >> size\ndept >/> size\n"
             "n0_, n1_ = g.nodes[0], g.nodes[1]\nn0_ +> n1_\ngone_ = n0_ /> n1_\nleft_ = len(n0_ -> n1_)")
     assert s.run(code), s.rec.of("error")
     g = s.session.graph if hasattr(s, "session") else s.graph
@@ -261,7 +261,9 @@ def test_field_reset_pipe_undoes_a_channel():
     assert {n.width for n in g.nodes} == {g.node_schema["width"].default}
     assert s.ns["gone_"] is not None                     # nodes on both sides: still removes edges
     assert s.ns["left_"] == 0
-    assert not s.run("dept /> x") and "positions" in s.rec.of("error")[-1]["summary"]
+    assert not s.run("dept >/> x") and "positions" in s.rec.of("error")[-1]["summary"]
+    assert not s.run("dept /> color") and ">/>" in s.rec.of("error")[-1]["summary"]   # the edge operator says which to use
+    assert not s.run("n0_ >/> n1_") and ">/>" in s.rec.of("error")[-1]["summary"]
 
 
 def test_color_pipe_takes_adjacent():
@@ -272,3 +274,11 @@ def test_color_pipe_takes_adjacent():
     assert [n.color for n in a.graph.nodes] == [n.color for n in b.graph.nodes]
     assert not a.run("freq >> color(white, red, adjacent=true)")
     assert "adjacent= is for groups" in a.rec.of("error")[-1]["summary"]
+
+
+def test_tilde_is_the_complement_of_a_set():
+    from tests.test_small_batch import _s
+    s = _s()
+    assert s.run("a_ = ~(dept == 'dept1')\nb_ = not (dept == 'dept1')\nc_ = ~5\nd_ = (dept == 'dept1') & ~(dept == 'dept1')"), s.rec.of("error")
+    assert s.ns["a_"] == s.ns["b_"] and len(s.ns["a_"]) > 0
+    assert s.ns["c_"] == -6 and len(s.ns["d_"]) == 0

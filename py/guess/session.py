@@ -121,6 +121,7 @@ class Session:
         self.ns["__display__"] = self.display
         self.ns["__display_attr__"] = self.display_attr
         self.ns["__gnot__"] = self._gnot
+        self.ns["__ginv__"] = self._ginv
         self.ns["__gfstr__"] = fstring
         self.ns["__at__"] = at_line
         self.ns["__quiet__"] = _Quiet
@@ -1566,6 +1567,12 @@ class Session:
             segs.append(text[pos:])
         return segs
 
+    def _ginv(self, v):
+        """``~s``: on a set of nodes (or edges), or a query shown in a format, the others
+        (as ``not s``); on anything else, Python's ~."""
+        from .outformats import Formatted
+        return self._gnot(v) if isinstance(v, (GSet, Formatted)) else ~v
+
     def _gnot(self, v):
         """``not s`` used as a value: on a set of nodes (or edges), the others."""
         from .outformats import Formatted
@@ -1648,7 +1655,7 @@ class Session:
         states and styles, for the Variables panel."""
         import types
         out = []
-        hidden = set(runtime.HELPERS) | {"__name__", "__builtins__", "__display__", "__display_attr__", "__gnot__", "__gfstr__", "__at__", "__quiet__", "_", "print", "__result__"}
+        hidden = set(runtime.HELPERS) | {"__name__", "__builtins__", "__display__", "__display_attr__", "__gnot__", "__ginv__", "__gfstr__", "__at__", "__quiet__", "_", "print", "__result__"}
         for name, v in self.ns.items():
             if name in hidden or name.startswith("__") or name in self.system:
                 continue
